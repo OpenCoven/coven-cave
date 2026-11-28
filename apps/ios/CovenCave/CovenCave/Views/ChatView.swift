@@ -400,6 +400,10 @@ struct ChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             messageScroll
+                // The session details menu covers the top of the transcript.
+                // While it is open, keep the covered rows out of VoiceOver and
+                // the accessibility audit; the menu owns that region.
+                .accessibilityHidden(showSessionDetails)
                 // While the "+" menu is up, the transcript becomes its scrim:
                 // a light dim signals the mode and any outside tap dismisses.
                 .overlay {
@@ -723,11 +727,15 @@ struct ChatView: View {
                 showSessionDetails = false
                 showSessionPicker = true
             } label: {
+                // The header pill and this row's accessibility value carry the
+                // full title. Cap the stacked value so a long title at
+                // accessibility sizes can't grow the row past the menu viewport.
                 sessionDetailRow(
                     "Conversation",
                     value: thread.title,
                     systemImage: "bubble.left.and.bubble.right",
-                    showsChevron: true
+                    showsChevron: true,
+                    stackedValueLineLimit: 2
                 )
             }
             .buttonStyle(.plain)
@@ -995,7 +1003,8 @@ struct ChatView: View {
     }
 
     private func sessionDetailRow(
-        _ label: String, value: String, systemImage: String, showsChevron: Bool = false
+        _ label: String, value: String, systemImage: String, showsChevron: Bool = false,
+        stackedValueLineLimit: Int? = nil
     ) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
@@ -1015,6 +1024,7 @@ struct ChatView: View {
                     Text(value)
                         .font(.footnote)
                         .foregroundStyle(chrome.textPrimary)
+                        .lineLimit(stackedValueLineLimit)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)

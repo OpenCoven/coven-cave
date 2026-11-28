@@ -127,4 +127,21 @@ assert.doesNotMatch(
   "the header does not duplicate the footer compose action",
 );
 
+// ── Session details menu: owns its region and stays reachable at XXXL ────────
+assert.match(
+  chatView,
+  /messageScroll\s*(?:\/\/[^\n]*\n\s*)*\.accessibilityHidden\(showSessionDetails\)/,
+  "the transcript the session menu covers leaves VoiceOver and the audit while the menu is open",
+);
+assert.match(
+  chatView,
+  /sessionDetailRow\(\s*"Conversation",[\s\S]*?stackedValueLineLimit: 2\s*\)/,
+  "a long conversation title cannot grow its menu row past the scroll viewport",
+);
+assert.match(
+  chatView,
+  /\.lineLimit\(stackedValueLineLimit\)/,
+  "the stacked session row honours its value line cap",
+);
+
 console.log("ios-chat-restyle.test.mjs: ok");
