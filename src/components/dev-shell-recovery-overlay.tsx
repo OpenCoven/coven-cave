@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  DEV_SHELL_FAILURE_EVENT,
   type DevShellRecoveryState,
   createDevShellRecovery,
 } from "@/lib/dev-shell-recovery";
@@ -56,8 +57,12 @@ export function DevShellRecoveryOverlay() {
 
     const onError = (event: ErrorEvent) => controller.report(event.error ?? event.message);
     const onRejection = (event: PromiseRejectionEvent) => controller.report(event.reason);
+    // Failures an error boundary caught, which never reach the listeners above.
+    const onBoundaryFailure = (event: Event) =>
+      controller.report((event as CustomEvent<unknown>).detail);
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
+    window.addEventListener(DEV_SHELL_FAILURE_EVENT, onBoundaryFailure);
 
     // The passive listeners above only fire when the app happens to reach for
     // the server, so poll as well: a window left idle must still notice.
@@ -72,6 +77,7 @@ export function DevShellRecoveryOverlay() {
       window.clearInterval(heartbeat);
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onRejection);
+      window.removeEventListener(DEV_SHELL_FAILURE_EVENT, onBoundaryFailure);
       controller.stop();
       controllerRef.current = null;
     };
