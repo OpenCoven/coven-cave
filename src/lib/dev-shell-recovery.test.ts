@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 
 import {
+  DEV_SHELL_FAILURE_EVENT,
   RELOAD_LOOP_WINDOW_MS,
   createDevShellRecovery,
   isRecoverableShellFailure,
   nextProbeDelayMs,
+  reportDevShellFailure,
 } from "@/lib/dev-shell-recovery";
 
 // Classification: only reload-curable failures may take over the window.
@@ -20,6 +22,17 @@ import {
   );
   assert.equal(isRecoverableShellFailure("Loading CSS chunk app-layout failed"), true);
   assert.equal(isRecoverableShellFailure("error loading dynamically imported module"), true);
+  // Turbopack's stale-module failure after the dev server rebuilt under the page.
+  assert.equal(
+    isRecoverableShellFailure(
+      new Error(
+        "Module [project]/src/lib/task-work-handoff.ts [app-client] (ecmascript) was instantiated " +
+          "because it was required from module [project]/src/components/chat-empty-state.tsx " +
+          "[app-client] (ecmascript), but the module factory is not available.",
+      ),
+    ),
+    true,
+  );
 
   assert.equal(
     isRecoverableShellFailure(new TypeError("Cannot read properties of undefined")),
@@ -28,6 +41,36 @@ import {
   );
   assert.equal(isRecoverableShellFailure(undefined), false);
   assert.equal(isRecoverableShellFailure({}), false);
+}
+
+// Error boundaries hand reload-curable failures to the overlay, in development only.
+{
+  const globals = globalThis as { window?: unknown };
+  const previousWindow = globals.window;
+  const previousEnv = process.env.NODE_ENV;
+  const target = new EventTarget();
+  const received: unknown[] = [];
+  target.addEventListener(DEV_SHELL_FAILURE_EVENT, (event) =>
+    received.push((event as CustomEvent<unknown>).detail),
+  );
+  globals.window = target;
+  const env = process.env as Record<string, string | undefined>;
+  try {
+    const stale = new Error("Module x was instantiated but the module factory is not available.");
+    env.NODE_ENV = "production";
+    reportDevShellFailure(stale);
+    assert.deepEqual(received, [], "production builds must never hand errors to the overlay");
+
+    env.NODE_ENV = "development";
+    reportDevShellFailure(new TypeError("Cannot read properties of undefined"));
+    assert.deepEqual(received, [], "ordinary errors stay with the boundary that caught them");
+
+    reportDevShellFailure(stale);
+    assert.deepEqual(received, [stale]);
+  } finally {
+    env.NODE_ENV = previousEnv;
+    globals.window = previousWindow;
+  }
 }
 
 // Backoff stays quick at first, then settles, and never runs off the end.
