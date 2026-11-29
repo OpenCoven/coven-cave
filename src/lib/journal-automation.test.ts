@@ -73,6 +73,7 @@ assert.ok(
 
 // ── The routine prompt (v4): one simple command, bounded to entry files ─────
 const SCRIPT = "/Users/val/.coven/cave/routine-scripts/journal-context.sh";
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 {
   const input = {
     familiarId: "astra",
@@ -117,7 +118,7 @@ const SCRIPT = "/Users/val/.coven/cave/routine-scripts/journal-context.sh";
 {
   const prompt = buildJournalRoutinePrompt({ familiarId: "nova", journalDir: "/j/familiars/nova", contextScriptPath: SCRIPT });
   assert.match(prompt, /^You are nova,/, "falls back to the id without a display name");
-  assert.match(prompt, new RegExp(`${SCRIPT.replace(/[.]/g, "\\.")} nova /j/familiars/nova - -\\n`), "a missing workspace and board are passed as -");
+  assert.match(prompt, new RegExp(`${escapeRegExp(SCRIPT)} nova /j/familiars/nova - -\\n`), "a missing workspace and board are passed as -");
   assert.match(prompt, /reflectedBy: nova\n/, "attributes the entry to the familiar id, not the display name");
 }
 {
