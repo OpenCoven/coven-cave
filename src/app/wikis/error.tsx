@@ -1,6 +1,10 @@
 "use client";
-import { Button } from "@/components/ui/button";
+import { useEffect } from "react";
 
-export default function WikiError({ reset }: { reset: () => void }) {
+import { Button } from "@/components/ui/button";
+import { reportDevShellFailure } from "@/lib/dev-shell-recovery";
+
+export default function WikiError({ error, reset }: { error: Error; reset: () => void }) {
+  useEffect(() => reportDevShellFailure(error), [error]);
   return <main role="alert"><p>Couldn't load your wikis. Try again.</p><Button onClick={reset}>Retry</Button></main>;
 }
