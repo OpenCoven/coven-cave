@@ -9,14 +9,15 @@ breaking config changes; patch releases stay additive.
 
 ## [0.5.23] - 2026-11-30
 
-> Chat pops out into its own window, the bell leads with what needs you, and Board tasks start and settle on their own.
+> Home leads with the composer, Chat pops out into its own window, and Board tasks start and settle on their own.
 
-Patch release on top of v0.5.22. Headline: **the right Chat panel opens in its
-own window** (#6480), the **Notifications popover puts what needs you first**
-(#6494), and **Board tasks start from their first message and settle when
-their run ends** (#6565, #6571, #6572, #6573). First use is a **shorter
-three-step setup** (#6489), and an **opt-in shortcut opens Quick Chat from any
-app** (#6535). **Chats now launch only in a confirmed project folder**
+Patch release on top of v0.5.22. Headline: **Home puts the composer first**,
+with what needs you and running work beneath it (#6438). **The right Chat
+panel opens in its own window** (#6480), the **Notifications popover puts
+what needs you first** (#6494), and **Board tasks start from their first
+message and settle when their run ends** (#6565, #6571, #6572, #6573). First
+use is a **shorter three-step setup** (#6489), and an **opt-in shortcut opens
+Quick Chat from any app** (#6535). **Chats now launch only in a confirmed project folder**
 (#6443): if a project's folder was never confirmed, the refusal offers
 Confirm folder in place (#6563).
 
@@ -42,6 +43,12 @@ Confirm folder in place (#6563).
   security key.
 
 ### Changed
+- **Home puts the composer first** (#6438). Below it, Home shows what needs
+  your attention, running work, runs whose outcome isn't known yet and how
+  recent that view is. Settled history opens on demand, and Continue is still
+  there. When you switch familiars, the previous familiar's Continue cards
+  stay hidden until the new familiar's work has loaded. Activity is shown in
+  place on Home.
 - **The bell puts what needs you first** (#6494). Replies waiting on you and
   past-due reminders sit in a Needs you section. Everything else follows under
   Today, Yesterday and Earlier, and daily summaries fold into one row. The
@@ -91,6 +98,13 @@ Confirm folder in place (#6563).
     Reopening a task whose first prompt never sent offers it again.
   - The first message to a task's chat starts the task, from any surface and
     only once, even with several Cave windows open.
+  - A task link opened while Cave is still starting up sends the task's first
+    prompt, instead of opening the task without it (#6596).
+- **A short Markdown attachment fills the preview** (#6591). A note with no
+  headings opened in a narrow column with every line hyphenated.
+- **A familiar's own chats are listed in Chat** (#6591). The chat list folded
+  away every conversation in a familiar's workspace, including ordinary chats.
+  It now folds only the automated runs, such as journals and reflections.
 - **Loaded chats survive a slow refresh** (#6568). Overlapping refreshes
   could drop a chat list that had already loaded while a later request
   stalled.
