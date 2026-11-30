@@ -16,6 +16,9 @@ assert.match(
   /"coven-cli": \{[\s\S]*packageName: reviewedPackage\("coven-cli"\)/,
   "the Coven CLI update action installs the reviewed maintenance-compatible package",
 );
+assert.match(source, /updateVersion = cli.latest/, "update version comes from the server registry check");
+assert.match(source, /cli.packageVerified && cli.compatible && !cli.outdated/, "current or newer installations avoid a reinstall");
+assert.match(source, /verification.current === updateVersion/, "the installed version must match the explicit update");
 for (const id of ["runtime-codex", "runtime-claude", "runtime-copilot", "runtime-openclaw"]) {
   assert.match(source, new RegExp(`reviewedPackage\\("${id}"\\)`));
 }
@@ -57,7 +60,7 @@ assert.doesNotMatch(
 );
 assert.match(
   source,
-  /const installOk = verification\s*\? isVerifiedReviewedInstallSuccess\(targetName, code, verification\)/,
+  /const installOk = verification\s*\? isVerifiedReviewedInstallSuccess\(targetName, code, verification, plan\.updateVersion\)/,
   "the final install outcome must use the reviewed version gate too",
 );
 assert.match(

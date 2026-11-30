@@ -112,12 +112,7 @@ assert.match(
   "SettingsShell should clean up the hashchange listener",
 );
 
-// Keyboard hint footer at the bottom of the shell.
-assert.match(
-  source,
-  /Esc back · ↑↓ navigate sections/,
-  "renders the keyboard hint footer below the content area",
-);
+assert.doesNotMatch(shellSource, /Tap a section to open|Esc back · ↑↓ navigate sections/, "navigation hints do not occupy a permanent row on every page");
 assert.match(
   sections,
   /"client-access"/,
@@ -143,11 +138,7 @@ assert.match(
   /@media \(prefers-reduced-motion: reduce\)/,
   "Client access preserves reduced-motion behavior",
 );
-assert.match(
-  source,
-  /isMobile \? \(pickerView \? "Tap a section to open" : "Back returns to Settings"\) : "Esc back · ↑↓ navigate sections"/,
-  "footer hint should match desktop keyboard navigation and mobile tap/back navigation",
-);
+
 
 assert.match(
   source,
@@ -180,12 +171,12 @@ assert.match(
 );
 assert.match(
   source,
-  /SECTIONS\.findIndex\(\(s\) => s\.id === section\)/,
+  /SECTIONS\.findIndex\(\(s\) => s\.id === focused\.dataset\.settingsSection\)/,
   "section index is looked up from SECTIONS",
 );
 assert.match(
   source,
-  /openSection\(SECTIONS\[next\]\.id\)/,
+  /if \(!isMobile\) openSection\(nextId\)/,
   "arrow-key section navigation should reuse openSection so the URL hash stays in sync",
 );
 
@@ -378,8 +369,8 @@ assert.doesNotMatch(
 
 assert.match(
   source,
-  /CovenCave control room/,
-  "Settings header should identify the desktop control-room context",
+  /activeSection\?\.label \?\? "Settings"/,
+  "Settings header identifies the active section",
 );
 
 assert.doesNotMatch(

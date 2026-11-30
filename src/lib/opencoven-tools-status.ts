@@ -609,8 +609,12 @@ async function toolStatus(
   tool: OpenCovenToolSpec,
   env: NodeJS.ProcessEnv,
 ): Promise<OpenCovenToolStatus> {
+  // The CLI override belongs to the Cave process. Child environments intentionally omit it.
+  const configuredPath = process.env.COVEN_BIN
+    ? covenBinaryFromEnvironment({ ...env, COVEN_BIN: process.env.COVEN_BIN })
+    : null;
   const [probe, latestCheck] = await Promise.all([
-    discoverOpenCovenTool(tool, { env }),
+    configuredPath ? probeOpenCovenBinaryAt(tool, configuredPath, env) : discoverOpenCovenTool(tool, { env }),
     checkNpmLatestVersion(tool, { env: () => env, refreshEnv: () => env }),
   ]);
   return composeOpenCovenToolStatus(tool, probe, latestCheck);

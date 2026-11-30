@@ -61,8 +61,8 @@ const cases: Array<{
     name: "update available",
     input: { ...base, latest: "1.3.0", outdated: true },
     state: "outdated",
-    action: null,
-    copy: "remains compatible",
+    action: "update",
+    copy: "Update available",
   },
   {
     name: "current",
