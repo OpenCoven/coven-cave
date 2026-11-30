@@ -22,6 +22,7 @@ import {
   refreshCovenSpawnEnv,
 } from "@/lib/coven-bin";
 import {
+  detectedCovenNpmLauncher,
   openCovenToolStatuses,
   verifyOpenCovenToolInstall,
   npmLaunchCommandForPath,
@@ -233,11 +234,6 @@ function npmBesideDetectedCoven(detected: string): { npmPath: string; prefix: st
  * without falsely asking a healthy CLI to be reinstalled.
  */
 async function npmForDetectedCoven(detected: string): Promise<{ npmPath: string; prefix: string } | null> {
-  // covenBin can return the real npm entry point instead of its global bin symlink.
-  const entrySuffix = ["lib", "node_modules", "@opencoven", "cli", "bin", "coven.js"].join(path.sep);
-  if (process.platform !== "win32" && detected.endsWith(path.sep + entrySuffix)) {
-    detected = path.join(/* turbopackIgnore: true */ detected.slice(0, -entrySuffix.length), "bin", "coven");
-  }
   const adjacent = npmBesideDetectedCoven(detected);
   if (adjacent) return adjacent;
   const resolved = await commandPath("npm", { refresh: true, refreshOnMiss: true });
@@ -246,19 +242,6 @@ async function npmForDetectedCoven(detected: string): Promise<{ npmPath: string;
     npmPath: resolved.path,
     prefix: process.platform === "win32" ? path.dirname(detected) : path.dirname(path.dirname(detected)),
   };
-}
-
-/**
- * npm publishes Windows command shims as `.cmd`/`.bat`, never as `.exe`.
- * A detected native `coven.exe` may be a separate, incompatible launcher;
- * using its directory as an npm prefix would install one CLI and then verify
- * the unrelated executable. Fall back to Cave's managed npm lane instead.
- */
-export function canRepairDetectedCovenWithHostNpm(
-  detected: string,
-  platform: NodeJS.Platform = process.platform,
-): boolean {
-  return platform !== "win32" || /\.(?:cmd|bat)$/i.test(detected);
 }
 
 function hostNpmSpawnEnv(npmPath: string, prefix: string): NodeJS.ProcessEnv {
@@ -295,8 +278,9 @@ async function spawnPlanFor(
         // Continue onto Cave's reviewed managed npm toolchain; never replace
         // the miss with a bare `coven`/`coven.exe` process lookup.
       }
-      if (detected && path.isAbsolute(detected) && canRepairDetectedCovenWithHostNpm(detected)) {
-        const npm = await npmForDetectedCoven(detected);
+      const launcher = detected && await detectedCovenNpmLauncher(detected);
+      if (launcher) {
+        const npm = await npmForDetectedCoven(launcher);
         if (!npm) return { npmMissing: true };
         const launch = npmLaunchCommandForPath(npm.npmPath);
         if (!launch) return { npmMissing: true };
@@ -305,7 +289,7 @@ async function spawnPlanFor(
           args: [...launch.fixedArgs, "install", "--global", target.packageName],
           env: hostNpmSpawnEnv(npm.npmPath, npm.prefix),
           shell: false,
-          verificationPath: detected,
+          verificationPath: launcher,
           traceLines: [
             "npm discovery: verified host npm for the detected Coven CLI prefix.",
             "Installer launch: host npm with fixed argv; shell disabled.",
