@@ -137,11 +137,14 @@ test("ChatView binds saved-history loading to current owner refs and keeps all r
   let active = false;
   const setters = Array.from({ length: 5 }, () => () => {});
   const keepLiveSession = () => true;
-  const run = new Function("startChatHistoryLoad", "sessionId", "isThreadSwitch", "flowBackedSession", "chatHistorySources", "turnsRef", "transcriptResetRevisionRef", "readLiveChatGeneration", "isLiveSnapshotActive", "keepLiveSession", "setTurns", "setActiveLeafId", "setHistoryState", "setLinkedContext", "setFlowTranscriptFallback", "startSpan", "THREAD_OPEN_SPAN", "markStartupSettled", "subscribeChatAccessInvalidation", body);
+  const observed: unknown[] = [];
+  let queuedReplies = 0;
+  const run = new Function("startChatHistoryLoad", "sessionId", "isThreadSwitch", "flowBackedSession", "chatHistorySources", "turnsRef", "transcriptResetRevisionRef", "readLiveChatGeneration", "isLiveSnapshotActive", "keepLiveSession", "setTurns", "setActiveLeafId", "setHistoryState", "setLinkedContext", "setFlowTranscriptFallback", "startSpan", "THREAD_OPEN_SPAN", "markStartupSettled", "subscribeChatAccessInvalidation", "setObservedRun", "drainNextQueuedMessage", body);
   const returned = run((options: Record<string, unknown>) => { captured = options; return cleanup; }, "chat", true, false, sources, turnsRef, resetRef,
     (id: string) => { assert.equal(id, "chat"); return active ? {} : null; }, () => active, keepLiveSession, ...setters,
     (name: string) => { spanCalls.push(name); return () => { spanCalls.push("painted"); }; }, "chat:thread-open", () => { settled += 1; },
-    (listener: typeof invalidateListener) => { invalidateListener = listener; return cleanup; });
+    (listener: typeof invalidateListener) => { invalidateListener = listener; return cleanup; },
+    (run: unknown) => observed.push(run), () => { queuedReplies++; });
   assert.equal(returned, cleanup, "React cleanup fences the delegated loader");
   assert.equal(captured?.sessionId, "chat");
   assert.equal(captured?.isThreadSwitch, true);
@@ -158,6 +161,11 @@ test("ChatView binds saved-history loading to current owner refs and keeps all r
   invalidateListener?.({ reason: "policy" });
   assert.deepEqual(invalidations, [true, false], "the owner injects scoped invalidation without importing runtime state into history");
   const view = captured?.view as import("./chat/history-load.ts").ChatHistoryView;
+  view.setFollowingRun({ runId: "owned-run" });
+  view.setFollowingRun(null);
+  assert.deepEqual(observed, [{ sessionId: "chat", runId: "owned-run" }, null]);
+  view.onFollowedReply();
+  assert.equal(queuedReplies, 1);
   assert.equal(view.readTurns(), turnsRef.current);
   const next = [{ id: "new", role: "user" as const, text: "New", createdAt: "2026-10-05T00:00:00.000Z" }];
   view.syncTurns(next);
