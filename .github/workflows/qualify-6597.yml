@@ -6,11 +6,11 @@ permissions:
   contents: read
 env:
   MODE: candidate
-  SOURCE: 85679229ec45c0799f975f9e892831d00fe3d69e
+  SOURCE: 422ccf71006fdbe49bf010534529c02355bae22e
 jobs:
   package:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -20,10 +20,13 @@ jobs:
         with:
           persist-credentials: false
       - shell: bash
-        run: cp .github/qualification/measure.py "$RUNNER_TEMP/measure6597.py"
+        run: |
+          cp .github/qualification/measure.py "$RUNNER_TEMP/measure6597.py"
+          cp .github/qualification/drill.ps1 .github/qualification/boundary.py "$RUNNER_TEMP/"
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           ref: ${{ env.SOURCE }}
+          fetch-depth: 2
           persist-credentials: false
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -44,3 +47,49 @@ jobs:
         with:
           name: inventory-${{ matrix.os }}
           path: ${{ runner.temp }}/6597-inventory.json
+      - if: runner.os == 'Windows'
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
+      - if: runner.os == 'Windows'
+        uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32
+        with:
+          workspaces: src-tauri -> target
+      - name: Build isolated qualification MSI
+        id: msi
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $config = @{build=@{beforeBuildCommand=''};bundle=@{createUpdaterArtifacts=$false;windows=@{wix=@{version='0.5.23'}}}}
+          $config | ConvertTo-Json -Depth 8 | Set-Content "$env:RUNNER_TEMP/qualify-msi.json"
+          pnpm exec tauri build --bundles msi --config "$env:RUNNER_TEMP/qualify-msi.json"
+          if ($LASTEXITCODE) { throw "MSI build exit $LASTEXITCODE" }
+          $files = @(Get-ChildItem src-tauri/target/release/bundle/msi/*.msi)
+          if ($files.Count -ne 1) { throw 'Expected one candidate MSI' }
+          mkdir "$env:RUNNER_TEMP/6597-msi"
+          Copy-Item $files[0].FullName "$env:RUNNER_TEMP/6597-msi/candidate.msi"
+          Copy-Item src-tauri/resources/server-archive/manifest.json "$env:RUNNER_TEMP/6597-msi/candidate-manifest.json"
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qualification-msi
+          path: ${{ runner.temp }}/6597-msi/
+          retention-days: 7
+      - name: Cold install, warm reuse, upgrade and rollback
+        if: runner.os == 'Windows' && steps.msi.outcome == 'success'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.5.22 --repo OpenCoven/coven-cave -p CovenCave_0.5.22_x64_en-US.msi -p SHA256SUMS -D "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE) { throw 'Could not download published baseline' }
+          $baseline = "$env:RUNNER_TEMP/CovenCave_0.5.22_x64_en-US.msi"
+          if (!(Select-String -Path "$env:RUNNER_TEMP/SHA256SUMS" -Pattern '28461699281ef384901b85a7c2164b7086d0a470258ea38a786ea73ff8a94674\s+\*?CovenCave_0.5.22_x64_en-US.msi' -Quiet)) { throw 'Published baseline checksum missing' }
+          & "$env:RUNNER_TEMP/drill.ps1" "$env:RUNNER_TEMP/6597-msi/candidate.msi" $baseline
+      - name: Write and extract at the ceiling, reject one more
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.msi.outcome == 'success' }}
+        shell: pwsh
+        run: python "$env:RUNNER_TEMP/boundary.py"
+      - if: ${{ !cancelled() && runner.os == 'Windows' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-installer-receipt
+          path: ${{ runner.temp }}/installer-receipt.jsonl
