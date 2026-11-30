@@ -1012,7 +1012,7 @@ export function AppearanceSection({ scrollTarget, searchJump }: { scrollTarget?:
             </code>
             .
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
               className="shrink-0"
@@ -1024,13 +1024,14 @@ export function AppearanceSection({ scrollTarget, searchJump }: { scrollTarget?:
             </Button>
             <input
               type="url"
+              aria-label="Theme URL"
               value={importUrl}
               onChange={(e) => {
                 setImportUrl(e.target.value);
                 setImportError(null);
               }}
               placeholder="https://tweakcn.com/r/themes/amethyst-haze"
-              className="focus-ring flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-presence)] transition-colors"
+              className="focus-ring min-w-0 basis-48 grow rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-presence)] transition-colors"
               onKeyDown={(e) => {
                 if (e.key === "Enter") void handleImport();
               }}

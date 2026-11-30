@@ -1,7 +1,12 @@
+import {
+  assertCurrentPinnedLaunchRootIn,
+  pinnedProjectRoot,
+} from "@/lib/server/project-root-pin";
 import { isMetaRunOrigin } from "@/lib/chat-origins";
 import { projectTextOffsets } from "@/lib/project-text-offsets";
 import { projectProgressDetails } from "@/lib/server/chat-display-projection";
 import { ReasoningBlockTracker } from "@/lib/server/chat-reasoning-projection";
+import { codexNeedsLogin } from "@/lib/server/codex-login-status";
 import { randomUUID } from "node:crypto";
 import type { ToolObservationContext } from "@/lib/server/chat-activity-projection";
 import { runtimeIdentityForLaunch, withReportedRuntimeModel } from "@/lib/chat-runtime-identity";
@@ -208,7 +213,9 @@ import {
 import {
   authorizeChatProjectLaunch,
   ChatProjectLaunchError,
+  chatProjectLaunchRefusalBody,
   projectlessGenerationLaunch,
+  projectRootPinIn,
 } from "@/lib/server/chat-project-launch";
 import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
@@ -260,6 +267,7 @@ import {
   stripConversationStubTurn,
   withConversationLock,
 } from "@/lib/cave-conversations";
+import { dispatchTaskOnFirstSend } from "@/lib/server/task-first-send";
 import { flowSessionReferenceFor, isUnstartedFlowDiscussion } from "@/lib/flow-session";
 import { loadFlowSessionState } from "@/lib/server/flow-store";
 import {
@@ -312,7 +320,8 @@ import {
   isSshRuntime,
 } from "@/lib/familiar-runtime";
 import { resolveRequestedRuntime, sshHostRegistry } from "@/lib/chat-hosts";
-import { parseConnectorIds, prepareTurnConnectors } from "@/lib/connectors";
+import { hasGitHubTokenInEnv, parseConnectorIds, prepareTurnConnectors } from "@/lib/connectors";
+import { hasGhStoredLogin } from "@/lib/server/gh-login-status";
 import {
   parseCostUsd,
   parseStreamJsonUsage,
@@ -884,6 +893,7 @@ async function startAdmittedChatStream(
 
 function openClawChatResponse(args: {
   admission: ChatRunAdmission;
+  assertLaunchFoldersUnchanged: () => Promise<void>;
   req: Request;
   body: SendBody;
   promptText: string;
@@ -1152,6 +1162,16 @@ function openClawChatResponse(args: {
       const gatewayAuth = openClawGatewayPairedDeviceAuthStatus(
         args.openClawGatewayCredentialStore,
       );
+      try {
+        await args.assertLaunchFoldersUnchanged();
+      } catch (error) {
+        if (!(error instanceof ChatProjectLaunchError)) throw error;
+        push({ kind: "error", code: error.code, message: error.message });
+        push({ kind: "done", durationMs: Date.now() - startedAt, isError: true, responseMetadata });
+        runBuffer?.finish();
+        close();
+        return;
+      }
       const gatewayDispatch = gatewayAuth.available
         ? await dispatchOpenClawGatewayTurn({
         sessionKey: gatewaySessionKey,
@@ -1353,11 +1373,17 @@ function openClawChatResponse(args: {
             ...persistedTurnControls(args.body, responseMetadata.retryModel),
           },
         }).then(async (created) => {
+          // The session's first prompt landed: start its task (#6562).
+          if (created) void dispatchTaskOnFirstSend(conversationId);
           if (created && ownsFirstExchangeTitle) {
             await setDefaultStubTitleAuto(conversationId, stubTitle);
           }
           return created;
-        }).catch(() => false);
+        }).catch(() => {
+          // A lost stub still saves the turn at stream close; don't strand the task.
+          void dispatchTaskOnFirstSend(conversationId);
+          return false;
+        });
         const abortGateway = (toolOutcome: string) => {
           settleOpenGatewayTools(toolOutcome);
           void gatewayDispatch.abort();
@@ -1581,7 +1607,14 @@ function openClawChatResponse(args: {
       let terminal = false;
       let localRecoveryAttempted = false;
       let stopChildOnLaunch = false;
-      const spawnChild = (mode: "gateway" | "local") => {
+      const spawnChild = async (mode: "gateway" | "local") => {
+        try {
+          await args.assertLaunchFoldersUnchanged();
+        } catch (error) {
+          if (!(error instanceof ChatProjectLaunchError)) throw error;
+          failChild(error);
+          return null;
+        }
         const argv = openClawAgentArgs(args.harnessPrompt, agentId, conversationId, mode, gatewaySessionKey);
         const launched = spawn(/* turbopackIgnore: true */ openclawLaunch.command, [...openclawLaunch.fixedArgs, ...argv], {
           windowsHide: true,
@@ -1672,17 +1705,25 @@ function openClawChatResponse(args: {
           ...persistedTurnControls(args.body, responseMetadata.retryModel),
         },
       }).then(async (created) => {
+        // The session's first prompt landed: start its task (#6562).
+        if (created) void dispatchTaskOnFirstSend(conversationId);
         if (created && ownsFirstExchangeTitle) {
           await setDefaultStubTitleAuto(conversationId, stubTitle);
         }
         return created;
-      }).catch(() => false);
+      }).catch(() => {
+        // A lost stub still saves the turn at stream close; don't strand the task.
+        void dispatchTaskOnFirstSend(conversationId);
+        return false;
+      });
 
-      const failChild = (err: NodeJS.ErrnoException) => {
+      const failChild = (err: NodeJS.ErrnoException | ChatProjectLaunchError) => {
         if (terminal) return;
         terminal = true;
         markChatRunTransportSettled(runHandle);
-        const failure = localRuntimeLaunchError("openclaw", err.code);
+        const failure = err instanceof ChatProjectLaunchError
+          ? { code: err.code, message: err.message }
+          : localRuntimeLaunchError("openclaw", err.code);
         pushProgress("openclaw-response", "OpenClaw bridge failed", "error", failure.message);
         push({ kind: "error", code: failure.code, message: failure.message });
         push({
@@ -1735,7 +1776,8 @@ function openClawChatResponse(args: {
             "Gateway CLI is unavailable; retrying embedded local OpenClaw",
             "running",
           );
-          child = spawnChild(executionMode);
+          child = await spawnChild(executionMode);
+          if (!child) return;
           attachChild(child);
           pushProgress("openclaw-local-retry", "Embedded local OpenClaw started", "done");
           return;
@@ -1941,7 +1983,8 @@ function openClawChatResponse(args: {
         close();
       }
       pushProgress("openclaw-start", "Starting OpenClaw bridge", "running", args.cwd);
-      child = spawnChild(executionMode);
+      child = await spawnChild(executionMode);
+      if (!child) return;
       attachChild(child);
       pushProgress("openclaw-start", "OpenClaw bridge started", "done");
       pushProgress("openclaw-response", "Waiting for OpenClaw response", "running");
@@ -2684,6 +2727,7 @@ async function postAdmittedChat(
               throw error;
             }
           },
+          projectRootPin: projectRootPinIn(projects),
         },
         {
           familiarId: body.familiarId,
@@ -2697,11 +2741,7 @@ async function postAdmittedChat(
   } catch (error) {
     if (error instanceof ChatProjectLaunchError) {
       return new Response(
-        JSON.stringify({
-          ok: false,
-          error: error.message,
-          code: error.code,
-        }),
+        JSON.stringify(chatProjectLaunchRefusalBody(error)),
         { status: error.status, headers: { "content-type": "application/json" } },
       );
     }
@@ -2720,6 +2760,25 @@ async function postAdmittedChat(
         JSON.stringify({ ok: false, error: error.message, code: error.code }),
         { status: error.status, headers: { "content-type": "application/json" } },
       );
+    }
+    throw error;
+  }
+  const assertProjectFoldersUnchanged = (currentProjects: Awaited<ReturnType<typeof loadProjects>>) => {
+    if (sshRuntime) return;
+    if (authorizedProjectId) {
+      const primary = currentProjects.find((project) => project.id === authorizedProjectId);
+      if (cwd !== authorizedProjectRoot) {
+        throw new ChatProjectLaunchError("project_root_moved", 409,
+          "The project folder changed while preparing this turn. Confirm its folder in project settings and retry.");
+      }
+      assertCurrentPinnedLaunchRootIn(currentProjects, authorizedProjectId, cwd, primary?.name);
+    }
+  };
+  try {
+    assertProjectFoldersUnchanged(await loadProjects());
+  } catch (error) {
+    if (error instanceof ChatProjectLaunchError) {
+      return Response.json(chatProjectLaunchRefusalBody(error), { status: error.status });
     }
     throw error;
   }
@@ -2746,10 +2805,19 @@ async function postAdmittedChat(
   // Connectors use credentials already granted to this familiar's spawn
   // env. Only a local launch has that env; ssh hosts, the Hermes API, and
   // OpenClaw report the connector unavailable rather than pretend it is on.
-  const turnConnectors = prepareTurnConnectors(
-    parseConnectorIds(body.connectors),
-    !sshRuntime && localRuntimePlan ? localRuntimePlan.env : null,
-  );
+  // With no GitHub token in that env, the desktop's stored gh login counts
+  // (#5845); only `gh auth status` is asked, no token is read or injected.
+  const requestedConnectors = parseConnectorIds(body.connectors);
+  const connectorEnv = !sshRuntime && localRuntimePlan ? localRuntimePlan.env : null;
+  const githubStoredLogin =
+    connectorEnv !== null &&
+    requestedConnectors.includes("github") &&
+    !hasGitHubTokenInEnv(connectorEnv)
+      ? await hasGhStoredLogin(connectorEnv)
+      : false;
+  const turnConnectors = prepareTurnConnectors(requestedConnectors, connectorEnv, {
+    githubStoredLogin,
+  });
   const grokCapabilities = grokDirect
     ? await probeReadyLocalRuntimeCapability({
         plan: localRuntimePlan,
@@ -3164,20 +3232,41 @@ async function postAdmittedChat(
       accessibleProjects.map((entry) => entry.project.root),
     ),
   );
-  const effectiveAccessibleProjects = accessibleProjects.filter((entry) =>
-    usableProjectRoots.has(entry.project.root.trim())
-  );
+  const effectiveAccessibleProjects = accessibleProjects.flatMap((entry) => {
+    if (!usableProjectRoots.has(entry.project.root.trim())) return [];
+    const pin = pinnedProjectRoot(entry.project);
+    return pin ? [{ ...entry, project: { ...entry.project, root: pin } }] : [];
+  });
   const omittedGrantCount = accessibleProjects.length - effectiveAccessibleProjects.length;
+  const assertLaunchFoldersUnchanged = async () => {
+    if (sshRuntime) return;
+    const currentProjects = await loadProjects();
+    assertProjectFoldersUnchanged(currentProjects);
+    for (const entry of effectiveAccessibleProjects) {
+      assertCurrentPinnedLaunchRootIn(
+        currentProjects,
+        entry.project.id,
+        entry.project.root,
+        entry.project.name,
+      );
+    }
+  };
   const grantedProjectRoots = effectiveAccessibleProjects.map((entry) => entry.project.root.trim());
   const grantedProjectRootAccess: Record<string, ProjectAccessLevel> = Object.fromEntries(
     effectiveAccessibleProjects.map((entry) => [entry.project.root.trim(), entry.access]),
   );
+  // Canonical pins can collapse alias registrations onto one root. Preserve
+  // #6216's most-permissive merge; a later read grant cannot erase a write grant.
+  for (const entry of effectiveAccessibleProjects) {
+    if (entry.access === "write") grantedProjectRootAccess[entry.project.root.trim()] = "write";
+  }
   const primaryProjectAccess = authorizedProjectId
     ? accessibleProjects.find((entry) => entry.project.id === authorizedProjectId)?.access
     : undefined;
   if (!sshRuntime && body.permissionMode !== "read" && primaryProjectAccess === "read") {
     return Response.json({ ok: false, code: "project_write_access_required",
       error: PROJECT_WRITE_ACCESS_REQUIRED_MESSAGE }, { status: 403 });
+
   }
   const runtimeResourceRoots = sshRuntime
     ? []
@@ -3390,7 +3479,15 @@ async function postAdmittedChat(
     : null;
 
   if (binding.harness === "openclaw" && !sshRuntime) {
+    try {
+      await assertLaunchFoldersUnchanged();
+    } catch (error) {
+      if (error instanceof ChatProjectLaunchError) return Response.json(
+        chatProjectLaunchRefusalBody(error), { status: error.status });
+      throw error;
+    }
     return openClawChatResponse({
+      assertLaunchFoldersUnchanged,
       admission,
       req,
       body,
@@ -3822,6 +3919,13 @@ async function postAdmittedChat(
   // before the child-run registry is installed. Keep this binding available
   // to `announceSession` without putting it in the temporal dead zone.
   let runHandle!: ChatRunHandle;
+  try {
+    await assertLaunchFoldersUnchanged();
+  } catch (error) {
+    if (error instanceof ChatProjectLaunchError) return Response.json(
+      { ok: false, code: error.code, error: error.message }, { status: error.status });
+    throw error;
+  }
   const stream = new ReadableStream<Uint8Array>({
     start: (controller) => startAdmittedChatStream(admission, async () => {
       try {
@@ -4426,6 +4530,8 @@ async function postAdmittedChat(
             ...persistedTurnControls(body, responseMetadata.retryModel),
           },
         }).then(async (created) => {
+          // The session's first prompt landed: start its task (#6562).
+          if (created) void dispatchTaskOnFirstSend(announcedId);
           if (created && ownsFirstExchangeTitle) {
             await setDefaultStubTitleAuto(
               announcedId,
@@ -4433,7 +4539,11 @@ async function postAdmittedChat(
             );
           }
           return created;
-        }).catch(() => undefined);
+        }).catch(() => {
+          // A lost stub still saves the turn at stream close; don't strand the task.
+          void dispatchTaskOnFirstSend(announcedId);
+          return undefined;
+        });
         push({ kind: "session", sessionId: announcedId });
       };
 
@@ -5700,8 +5810,18 @@ async function postAdmittedChat(
         }
       };
 
-      const runAttempt = (spawnArgs: string[], apiPrompt = harnessPrompt, authorityVerified = false): Promise<void> => {
-        if (runHandle.stopRequested) return Promise.resolve();
+      const runAttempt = async (spawnArgs: string[], apiPrompt = harnessPrompt, authorityVerified = false): Promise<void> => {
+        if (runHandle.stopRequested) return;
+        try {
+          await assertLaunchFoldersUnchanged();
+        } catch (error) {
+          if (!(error instanceof ChatProjectLaunchError)) throw error;
+          launchFailure = { code: error.code, message: error.message };
+          result.is_error = true;
+          pushProgress("project-root", "Project folder changed", "error", error.message);
+          push({ kind: "error", code: error.code, message: error.message, harness: binding.harness });
+          return;
+        }
         if (hermesApi) return runHermesApiAttempt(apiPrompt);
         // These files decide what a launch may write and what it starts outside
         // the sandbox. A retry reuses them, so each attempt checks them first,
@@ -5737,6 +5857,13 @@ async function postAdmittedChat(
               : openCodeDirect ? undefined : cwd,
           );
           const reportLaunchFailure = (err: NodeJS.ErrnoException) => {
+            if (err instanceof ChatProjectLaunchError) {
+              result.is_error = true;
+              const { code, message } = err;
+              launchFailure = { code, message };
+              push({ kind: "error", code, message });
+              return;
+            }
             let localLaunchError: { code: string; message: string } = localRuntimeLaunchError(
               localRuntimePlan?.runner ?? "coven",
               err.code,
@@ -6494,6 +6621,20 @@ async function postAdmittedChat(
       const runtimeProcessReason = binding.harness === "codex" && !codexDirect && !sshRuntime
         ? classifyRuntimeProcessFailure([...stderrTail, ...relayedErrTail].join("\n"))
         : "unknown";
+      // Older adapters sometimes return only an opaque failure. Ask the local
+      // runtime itself after all more specific recovery paths had their turn.
+      if (!launchFailure && !sshRuntime && !runHandle.stopRequested && !assistantText.trim()
+          && runtimeProcessReason === "unknown" && binding.harness === "codex" && codexDirectLaunch && localRuntimePlan
+          && codexLaunchAvailability?.state === "ready"
+          && await codexNeedsLogin(codexDirectLaunch, localRuntimePlan.env)
+          && !runHandle.stopRequested) {
+        const message = "Sign in to Codex, then retry your message.";
+        launchFailure = { code: "harness_auth_required", message };
+        result.is_error = true;
+        pushProgress("harness-auth", "Codex sign-in required", "error", message);
+        push({ kind: "error", ...launchFailure, harness: binding.harness });
+      }
+
       if (!launchFailure && !runtimeUsageLimit && !assistantText.trim()
           && (covenBackedProcessFailed || (result.is_error && runtimeProcessReason !== "unknown"))) {
         const failedRunner = binding.harness === "codex"
@@ -6598,6 +6739,7 @@ async function postAdmittedChat(
         assistantText = diagnostic;
         result.is_error = true;
         push({ kind: "assistant_chunk", text: diagnostic });
+        push({ kind: "error", code: "harness_empty_response", message: "The runtime returned no reply. Check its setup, then retry.", harness });
       }
 
       // Created-row leak sweep (bd cave-p08l): `coven run` registers the

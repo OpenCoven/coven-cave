@@ -1026,7 +1026,8 @@
 @container (max-width: 38rem) {
   .settings-profile__hero-status {
     width: 100%;
-    margin-left: 4.5rem;
+    flex-wrap: wrap;
+    margin-left: 0;
   }
 
   .settings-profile__name-row,

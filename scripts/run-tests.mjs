@@ -26,6 +26,8 @@ import { fileURLToPath } from "node:url";
 /** Suite name -> ordered list of repo-relative test file paths. */
 export const SUITES = {
   app: [
+    "src/lib/signal-sweep-identity.test.ts",
+    "src/lib/signal-sweep-launch.test.ts",
     "src/lib/first-use-execution.test.ts",
     "src/components/first-use-guide.behavior.test.tsx",
     "src/components/first-use-provider.behavior.test.tsx",
@@ -66,6 +68,7 @@ export const SUITES = {
     "src/lib/split-geometry.test.ts",
     "src/lib/chat-split.test.ts",
     "src/lib/chat-tab-events.test.ts",
+    "src/lib/chat-projects-retry.test.ts",
     "src/lib/chat-creation-refresh.test.ts",
     "src/lib/chat-session-ownership.test.ts",
     "src/lib/right-chat-session.test.ts",
@@ -110,6 +113,7 @@ export const SUITES = {
     "scripts/test-alias-loader.test.mjs",
     "scripts/research-package-config.test.mjs",
     "scripts/submissions-build-config.test.mjs",
+    "scripts/reflection-replay.test.mjs",
     "scripts/check-version-continuity.test.mjs",
     "scripts/maintenance-gate.test.mjs",
     "scripts/install-playwright-ci.test.mjs",
@@ -279,6 +283,7 @@ export const SUITES = {
     "scripts/doctor-exec-performance.test.mjs",
     "scripts/soak-performance.test.mjs",
     "scripts/native-harness-teardown.test.mjs",
+    "scripts/native-harness-command.test.mjs",
     "scripts/ios-performance-trace.test.mjs",
     "scripts/daemon-reliability-benchmark.test.mjs",
     "scripts/daemon-lifecycle-probe.test.mjs",
@@ -358,6 +363,7 @@ export const SUITES = {
     "src/components/chat-ui-block.test.tsx",
     "src/lib/coven-marker-directive.test.ts",
     "src/lib/connectors.test.ts",
+    "src/lib/server/gh-login-status.test.ts",
     "src/lib/citations-directive.test.ts",
     "src/lib/github-item-url.test.ts",
     "src/lib/github-sub-tags.test.ts",
@@ -459,6 +465,7 @@ export const SUITES = {
     "src/lib/home-feed.test.ts",
     "src/lib/home-greeting.test.ts",
     "src/lib/home-continue-paging.test.ts",
+    "src/lib/home-overview.test.ts",
     "src/lib/secret-validators.test.ts",
     "src/lib/session-pr-status.test.ts",
     "src/lib/merged-chat-auto-archive.test.ts",
@@ -579,6 +586,7 @@ export const SUITES = {
     "src/lib/theme-sync-keys.test.ts",
     "src/lib/theme-runtime.test.ts",
     "src/lib/preferences-schema.test.ts",
+    "src/lib/quick-chat-shortcut-pref.test.ts",
     "src/lib/sidecar-smoke-preferences.test.ts",
     "src/lib/app-preferences.test.ts",
     "src/lib/app-preferences-runtime.test.ts",
@@ -782,9 +790,11 @@ export const SUITES = {
     "src/components/projects-view.test.ts",
     "src/components/projects-view-repair-behavior.test.tsx",
     "src/components/projects-view-focus-latch.behavior.test.tsx",
+    "src/components/projects-view-supreme.behavior.test.tsx",
   "src/components/chat-surface-project-handoff.behavior.test.tsx",
     "src/components/familiar-studio-projects-tab-private-state.behavior.test.tsx",
     "src/components/project-settings-modal.test.ts",
+    "src/components/project-settings-folder-pin.behavior.test.tsx",
     "src/lib/projects/access-page.test.ts",
     "src/lib/projects/access-views.test.ts",
     "src/components/dnd-context-stable-ids.test.ts",
@@ -814,6 +824,7 @@ export const SUITES = {
     "src/components/new-card-modal.test.ts",
     "src/lib/active-familiar.test.ts",
     "src/lib/use-project-familiars.test.ts",
+    "src/lib/chat-loading-recovery.test.ts",
     "src/lib/project-scope.test.ts",
     "src/lib/use-projects.test.ts",
     "src/lib/use-projects-race.test.ts",
@@ -1084,6 +1095,7 @@ export const SUITES = {
     "src/lib/server/stuck-created-sweep.test.ts",
     "src/lib/server/stale-running-sweep.test.ts",
     "src/components/thread-signal-card.test.ts",
+    "src/components/thread-signal-card.behavior.test.tsx",
     "src/components/thread-signals-section.test.ts",
     "src/lib/thread-signal-dismissals.test.ts",
     "src/components/chat-view.test.ts",
@@ -1303,6 +1315,7 @@ export const SUITES = {
     "src/lib/onboarding-gate.test.ts",
     "src/lib/onboarding-prerequisites.test.ts",
     "src/lib/server/managed-node-toolchain.test.ts",
+    "src/lib/server/codex-login-status.test.ts",
     "src/lib/server/owned-directory-write.test.ts",
     "src/lib/server/onboarding-diagnostics.test.ts",
     "src/lib/server/onboarding-core-tools.test.ts",
@@ -1477,6 +1490,12 @@ export const SUITES = {
     "src/lib/env-local-bundle.test.ts",
     "src/lib/cave-board-schedule.test.ts",
     "src/lib/cave-board-orchestration.test.ts",
+    "src/lib/task-run-reconcile.test.ts",
+    "src/lib/server/task-run-liveness.test.ts",
+    "src/lib/server/task-chat-reuse.test.ts",
+    "src/lib/server/task-first-send.test.ts",
+    "src/lib/server/task-start-lock.test.ts",
+    "src/lib/task-work-handoff.test.ts",
     "src/lib/cave-board-schema-version.test.ts",
     "src/lib/enrich-steps-orchestration.test.ts",
     "src/lib/board-agentic-enhance.test.ts",
@@ -1538,6 +1557,10 @@ export const SUITES = {
     "src/app/api/chat/stream/status/route.test.ts",
     "src/lib/harness-failure.test.ts",
     "src/components/harness-fix-actions.test.ts",
+    "src/components/board-confirm-folder.test.ts",
+    "src/components/board-filter-hidden-sections.test.ts",
+    "src/lib/board-sections.test.ts",
+    "src/components/board-task-dispatch.test.ts",
     "src/components/board-inspector-debug.test.ts",
     "src/components/board-view-display.test.ts",
     "src/components/calendar-view-primitives.test.ts",
@@ -1556,6 +1579,9 @@ export const SUITES = {
     "src/components/settings-multihost.test.ts",
   ],
   api: [
+    "src/app/api/chat/signal-sweeps/route.integration.test.ts",
+    "src/lib/server/signal-sweep-store.test.ts",
+    "src/app/api/chat/send/coven-write-scope-refresh.test.ts",
     "src/app/api/onboarding/journey/route.behavior.test.ts",
     "src/app/api/project-grants/route-chat-grant.integration.test.ts",
     "src/app/api/onboarding/journey/route.integration.test.ts",
@@ -1631,10 +1657,13 @@ export const SUITES = {
     "src/lib/server/global-npm-install-lane.test.ts",
     "src/app/api/cave-home-migration/route.test.ts",
     "src/app/api/board/[id]/enhance/route.test.ts",
+    "src/app/api/board/[id]/lifecycle/route.test.ts",
     "src/app/api/queue/readiness/route.test.ts",
     "src/lib/server/agent-attachments.test.ts",
     "src/lib/server/voice-chat-create.test.ts",
     "src/lib/server/chat-project-launch.test.ts",
+    "src/lib/server/project-root-pin-regression.test.ts",
+    "src/lib/server/project-folder-confirmation.test.ts",
     "src/lib/server/daemon-connection-snapshot.test.ts",
     "src/lib/server/daemon-lifecycle-owner.behavior.test.ts",
     "src/lib/server/daemon-mutation-owner.behavior.test.ts",
@@ -1777,6 +1806,7 @@ export const SUITES = {
     "src/lib/process-execution.test.ts",
     "src/lib/process-boundary-contracts.test.ts",
     "src/app/api/projects/route.test.ts",
+    "src/app/api/projects/route-pin.integration.test.ts",
     "src/app/api/coven/exec/route.test.ts",
     "src/lib/coven-daemon.test.ts",
     "src/lib/coven-daemon-bytes.test.ts",
@@ -1806,6 +1836,7 @@ export const SUITES = {
     "src/lib/grok-compatibility.test.ts",
     "src/lib/codex-runtime-availability.test.ts",
     "src/app/api/harnesses/route.test.ts",
+    "src/app/api/harnesses/route-path-refresh.test.ts",
     "src/lib/claude-stream.test.ts",
     "src/lib/runtime-compatibility.test.ts",
     "src/lib/server/claude-runtime-compatibility.test.ts",
@@ -1822,6 +1853,7 @@ export const SUITES = {
     "src/app/api/board/orchestration-route.test.ts",
     "src/app/api/board/board-list-lean-route.test.ts",
     "src/app/api/board/[id]/chat/route.test.ts",
+    "src/app/api/board/[id]/chat/route-daemon.integration.test.ts",
     "src/app/api/sessions/route.test.ts",
     "src/app/api/sessions/list/route.test.ts",
     "src/lib/server/sessions-list.test.ts",
@@ -1994,6 +2026,8 @@ export const SUITES = {
     "src/lib/voice/openai-realtime.test.ts",
     "src/lib/voice/openai-voices.test.ts",
     "src/lib/voice/start-voice-chat.test.ts",
+    "src/lib/project-folder-refusal.test.ts",
+    "src/lib/task-launch-blockers.test.ts",
     "src/lib/voice/dictation-controller.test.ts",
     "src/lib/voice/use-dictation.test.ts",
     "src/app/api/voice/session/route.test.ts",
@@ -2313,6 +2347,7 @@ export const SUITES = {
 
 // `.mjs` tests that still need the TS type-stripper (most `.mjs` tests do not).
 const STRIP_TYPES_MJS = new Set([
+  "scripts/reflection-replay.test.mjs",
   "scripts/client-v1-conformance.test.mjs",
   // imports ../src/lib/performance-budgets.ts through cave-performance-report.mjs
   "scripts/cave-performance-report.test.mjs",
@@ -2337,6 +2372,10 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+  "src/lib/chat-loading-recovery.test.ts",
+  "src/lib/signal-sweep-identity.test.ts",
+  "src/app/api/chat/signal-sweeps/route.integration.test.ts",
+  "src/app/api/chat/send/coven-write-scope-refresh.test.ts",
   "src/app/api/project-grants/route-chat-grant.integration.test.ts",
   "src/app/api/onboarding/journey/route.integration.test.ts",
   "src/app/api/chat/send/route-read-project-admission.integration.test.ts",
@@ -2353,6 +2392,9 @@ const ALIAS_LOADER = new Set([
   "src/app/api/research/capability/route.test.ts",
   // Real PATCH /api/chat/model-state requests against a scratch home (#6098).
   "src/app/api/chat/model-state/route-handoff.integration.test.ts",
+  // Real project registration and confirm-folder requests (#6215).
+  "src/app/api/projects/route-pin.integration.test.ts",
+  "src/lib/server/project-folder-confirmation.test.ts",
   "src/lib/server/automation-consumer-routes.test.ts",
   // Real inbox store and route regressions reach @/lib runtime imports.
   "src/lib/cave-inbox-preservation.test.ts",
@@ -2486,6 +2528,11 @@ const ALIAS_LOADER = new Set([
   // "@/lib/research-missions" and "@/lib/link-organizer"
   "src/lib/daemon-desktop-auto-start.test.ts",
   "src/lib/cave-board-orchestration.test.ts",
+  // probe → verdict → board mutation; loads cave-board.ts through "@/lib/…" (#6562)
+  "src/lib/server/task-run-liveness.test.ts",
+  "src/lib/server/task-chat-reuse.test.ts",
+  "src/lib/server/task-first-send.test.ts",
+  "src/lib/server/task-start-lock.test.ts",
   "src/lib/cave-board-schema-version.test.ts",
   "src/lib/enrich-steps-orchestration.test.ts",
   "src/lib/board-agentic-enhance.test.ts",
@@ -2493,6 +2540,9 @@ const ALIAS_LOADER = new Set([
   // imports both board routes through the @/ alias (#5690)
   "src/app/api/board/board-list-lean-route.test.ts",
   "src/app/api/board/[id]/enhance/route.test.ts",
+  "src/app/api/board/[id]/lifecycle/route.test.ts",
+  // drives the real board chat route against a daemon double on a scratch socket (#6562)
+  "src/app/api/board/[id]/chat/route-daemon.integration.test.ts",
   "src/lib/chat-live-generation-identity.test.ts",
   "src/lib/podcast-script.test.ts",
   // resolves "@/lib/tool-visual" for the batch band's tint
@@ -2833,6 +2883,8 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/lib/signal-sweep-launch.test.ts",
+  "src/components/thread-signal-card.behavior.test.tsx",
   "src/components/notification-bell.behavior.test.tsx",
   "src/components/first-use-guide.behavior.test.tsx",
   "src/app/api/onboarding/journey/route.behavior.test.ts",
@@ -2920,6 +2972,8 @@ const VITEST_TESTS = new Set([
   "src/components/dashboard/dashboard-loading.test.tsx",
   "src/components/projects-view-repair-behavior.test.tsx",
   "src/components/projects-view-focus-latch.behavior.test.tsx",
+  "src/components/projects-view-supreme.behavior.test.tsx",
+  "src/components/project-settings-folder-pin.behavior.test.tsx",
   "src/components/chat-surface-project-handoff.behavior.test.tsx",
   "src/components/familiar-studio-projects-tab-private-state.behavior.test.tsx",
   "src/components/familiar-x-section-behavior.test.tsx",

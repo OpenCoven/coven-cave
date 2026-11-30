@@ -1,5 +1,6 @@
 "use client";
 
+import { createProjectsRetryCarry, type ProjectsRetryRoute } from "@/lib/chat-projects-retry";
 import { runAutoReflectionIfMissing } from "@/lib/auto-thread-reflection";
 import { useFirstUse } from "@/components/first-use-provider";
 
@@ -136,6 +137,7 @@ import {
   readNewSessionDefaults,
   writeNewSessionDefaults,
 } from "@/lib/chat-new-session-defaults";
+import { CHAT_REPLY_COMPLETED_EVENT } from "@/lib/setup-events";
 import { stampFirstReplyOnce } from "@/lib/first-run-stamps";
 import { buildQuotedPrompt, buildReplySnippet, type ReplyTarget } from "@/lib/chat-reply";
 import {
@@ -359,6 +361,7 @@ import {
   type ModelControlValues,
 } from "@/lib/model-control-capabilities";
 import { useProjects } from "@/lib/use-projects";
+import { confirmFolderInPlaceMessage, refusedUnconfirmedProjectId } from "@/lib/project-folder-refusal";
 import { useAutogrowTextarea } from "@/lib/use-autogrow-textarea";
 import { handlePlaceholderTab } from "@/lib/prompt-placeholders";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
@@ -474,6 +477,10 @@ const APPROVAL_RELOAD_REQUIRED = "Reload this chat before sending answers so the
 type Props = {
   familiar: Familiar;
   sessionId: string | null;
+  /** Opaque identity restored only for the original refused blank compose. */
+  retryComposeId?: string;
+  initialRetryRuntimeHost?: string | null;
+  projectsRetryPassive?: boolean;
   session?: SessionRow | null;
   projectRoot?: string;
   /** Prompt handed off from the home composer. Auto-sent once on mount so the
@@ -603,6 +610,21 @@ type FailedSend = {
   /** Snapshot from the attempt, never the controls currently visible later. */
   controls?: ChatSendControls;
 };
+const projectsRetryCarry = createProjectsRetryCarry<{
+  failed: FailedSend;
+  message: string;
+  root: string;
+  route: ProjectsRetryRoute;
+}>();
+
+export function readProjectsRetryRoute(): ProjectsRetryRoute | null {
+  return projectsRetryCarry.peek()?.route ?? null;
+}
+
+export function discardProjectsRetry(): void {
+  projectsRetryCarry.drop();
+}
+
 type ChatSendOptions = {
   promptOverride?: string;
   parentTurnId?: string | null;
@@ -881,6 +903,8 @@ function ChatErrorStrip({
   addingProject,
   onAddProject,
   onOpenProjects,
+  onConfirmFolder,
+  confirmingFolder,
   onUseHarness,
   harnessId,
   pickProjectOptions,
@@ -911,6 +935,11 @@ function ChatErrorStrip({
   /** When set, the chat's project folder is gone (project_root_unavailable):
    *  render a primary action that opens the Projects tab to re-point it (cave-ivcc). */
   onOpenProjects?: () => void;
+  /** When set, the server refused an unconfirmed project folder and named the
+   *  project: render a primary action that confirms that folder in place
+   *  (the settings Touch ID ceremony) and retries (#6560). */
+  onConfirmFolder?: () => void;
+  confirmingFolder?: boolean;
   /** Switch the familiar to this harness and retry (harness-failure fix row). */
   onUseHarness?: (harnessId: string) => void | Promise<void>;
   /** Open the Setup wizard overlay (soft, not a route change) when the coven
@@ -1071,6 +1100,17 @@ function ChatErrorStrip({
               {addingProject ? "Adding…" : (addProjectLabel ?? "Add project")}
             </button>
           ) : null}
+          {onConfirmFolder ? (
+            <button
+              type="button"
+              onClick={onConfirmFolder}
+              disabled={confirmingFolder || busy}
+              className={primaryBtn}
+            >
+              <Icon name={confirmingFolder ? "ph:arrows-clockwise" : "ph:seal-check"} width={11} className={confirmingFolder ? "animate-spin" : undefined} aria-hidden />
+              {confirmingFolder ? "Confirming…" : "Confirm folder"}
+            </button>
+          ) : null}
           {onOpenProjects ? (
             <button
               type="button"
@@ -1098,6 +1138,11 @@ function ChatErrorStrip({
           </button>
         </div>
       </div>
+      {code === "harness_empty_response" && onOpenSetup ? (
+        <div className="px-5 pb-2">
+          <button type="button" className={primaryBtn} onClick={onOpenSetup}>Open Setup</button>
+        </div>
+      ) : null}
       {usageLimit && onRetryWithModel ? (
         <UsageLimitFixRow
           model={usageLimitModel ?? null}
@@ -1356,7 +1401,7 @@ function AuthFixRow({
               announce(`Opening ${runtime} sign-in terminal.`);
             }} className={buttonClassName}>
               <Icon name="ph:plug" width={11} aria-hidden />
-              Connect {runtime}
+              Sign in to {runtime}
             </button>
           ) : null}
           <button type="button" onClick={() => copy(failure.loginCommand!)} className={buttonClassName}>
@@ -2137,7 +2182,7 @@ function conciseStreamError(error: unknown, fallback: string): string {
 // ── ChatView ──────────────────────────────────────────────────────────────────
 
 export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
-  { familiar, sessionId, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
+  { familiar, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
   ref,
 ) {
   const firstUse = useFirstUse();
@@ -2492,7 +2537,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // the familiar's own runtime binding. Only an explicit pick rides the send
   // body (deliberately per-session, not a sticky global pref: a forgotten
   // sticky remote host would silently run every new chat elsewhere).
-  const [runtimeHost, setRuntimeHost] = useState<string | null>(() => initialControls?.runtimeHost ?? null);
+  const [runtimeHost, setRuntimeHost] = useState<string | null>(() => initialRetryRuntimeHost !== undefined ? initialRetryRuntimeHost : initialControls?.runtimeHost ?? null);
   const sessionRuntimeHost = useMemo(() => {
     const parsed = parseConversationRuntime(session?.runtime);
     return parsed?.kind === "ssh" ? parsed.host : null;
@@ -2518,6 +2563,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     loadedSuccessfully: projectsLoadedSuccessfully,
     createProject,
     createProjectOrThrow,
+    confirmRoot,
     reload: reloadProjects,
   } = useProjects({ familiarId: familiar.id });
   const projects = useMemo(
@@ -2603,17 +2649,47 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }));
   }, []);
   const [lastFailedSend, setLastFailedSend] = useState<FailedSend | null>(null);
+  const lastFailedSendRef = useRef<FailedSend | null>(null);
+  useEffect(() => {
+    lastFailedSendRef.current = lastFailedSend;
+  }, [lastFailedSend]);
   // The working directory of a send that failed the 403 project-access check —
   // a chat whose cwd sits outside every registered project the familiar can
   // reach. Drives the error strip's "Add project" recovery action.
   const [projectAccessRoot, setProjectAccessRoot] = useState<string | null>(null);
-  // The chat's project folder no longer exists on disk (moved/deleted): the
-  // send 400s with code project_root_unavailable and Retry can never succeed —
-  // the recovery is re-pointing the project, not retrying (cave-ivcc).
-  const [projectRootMissing, setProjectRootMissing] = useState(false);
+  // The fix lives in Projects, and Retry can never succeed: the chat's project
+  // folder no longer exists on disk (400 project_root_unavailable, cave-ivcc),
+  // or a person must confirm the folder in project settings (409
+  // project_root_unconfirmed / project_root_moved, #6215).
+  const [projectsFixNeeded, setProjectsFixNeeded] = useState(false);
+  // The project the server refused as unconfirmed (409 project_root_unconfirmed
+  // with its id): the error strip confirms that folder in place (#6560).
+  // The project a refusal asks a person to confirm, tied to the message it
+  // came with: the button shows only while that message is on screen (#6560).
+  const [folderConfirm, setFolderConfirm] = useState<{ projectId: string; message: string } | null>(null);
+  // Read after the Touch ID await in confirmFolderAndRetry: render values
+  // captured at click time can be stale by then (#6560).
+  const sendGenerationRef = useRef(0);
+  const [confirmingFolder, setConfirmingFolder] = useState(false);
   // A project whose Write grant overlaps Cave's private state: Projects is
   // where that grant changes, so the error offers to open it there (#6451).
   const [privateStateProjectRoot, setPrivateStateProjectRoot] = useState<string | null>(null);
+  // Projects unmounts Chat. Keep only this explicit round trip in memory;
+  // opening any other recipient discards it, including in a reused view.
+  const [localRetryComposeId] = useState(() => crypto.randomUUID());
+  const retryChatId = sessionId ?? retryComposeId ?? localRetryComposeId;
+  const projectsRetryOwnedRef = useRef(false);
+  useEffect(() => {
+    const target = { familiarId: familiar.id, chatId: retryChatId };
+    const carried = projectsRetryPassive ? projectsRetryCarry.read(target) : projectsRetryCarry.returnTo(target);
+    if (!carried && !projectsRetryOwnedRef.current) return;
+    projectsRetryOwnedRef.current = Boolean(carried);
+    setLastFailedSend(carried?.failed ?? null);
+    setError(carried?.message ?? null);
+    setDebugError(null);
+    setPrivateStateProjectRoot(carried?.root ?? null);
+    if (carried) announce("Your refused message is ready to retry.");
+  }, [familiar.id, retryChatId, projectsRetryPassive, announce]);
   // 409 chat_run_active: the server still runs an earlier turn of this chat
   // that this view no longer tracks. Holds that chat's id so the error strip
   // can stop the earlier run; Retry then sends the preserved message.
@@ -3369,8 +3445,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   // Native UI tier: a coven:ui Button may PREFILL the composer for review. It
   // never sends; an existing draft is kept and the text is appended below it.
+  // The browser's undo stack can't hold this edit (React sets the value, and
+  // WebKit would merge it with the typing before it), so the composer keeps
+  // one explicit undo step: the first Cmd/Ctrl+Z while the composer still
+  // holds exactly the pre-filled text restores the earlier draft (#6521).
+  const prefillUndoRef = useRef<{ before: string; after: string } | null>(null);
   const prefillComposerFromUiBlock = useCallback((text: string) => {
-    setInput((current) => (current.trim() ? `${current.replace(/\s+$/, "")}\n\n${text}` : text));
+    const before = inputRef.current?.value ?? "";
+    const after = before.trim() ? `${before.replace(/\s+$/, "")}\n\n${text}` : text;
+    prefillUndoRef.current = { before, after };
+    setInput(after);
     requestAnimationFrame(() => {
       const field = inputRef.current;
       if (!field) return;
@@ -3649,6 +3733,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setLinkedContext(null);
     setFlowTranscriptFallback(null);
     setLastFailedSend(null);
+    projectsRetryCarry.drop();
     abortRef.current?.abort();
     abortRef.current = null;
     streamOwnerRef.current = false;
@@ -5392,6 +5477,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     submission?: { canSend: () => boolean; onPersisted: () => void },
   ) => {
     if (!firstUse.ensureIntroduction()) return;
+    if (text.trim() || outgoingAttachments.length > 0) projectsRetryCarry.drop();
     // A runtime picker writes the familiar binding through /api/config. Wait
     // for that read-modify-write before resolving the send body; otherwise an
     // immediate send can launch the old harness even though the chip already
@@ -5597,12 +5683,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       },
     };
     const projectRootForRequest = requestedProjectRoot;
+    sendGenerationRef.current += 1;
     setBusy(true);
     setError(null);
     setDebugError(null);
     setLastFailedSend(null);
     setProjectAccessRoot(null);
-    setProjectRootMissing(false);
+    setProjectsFixNeeded(false);
+    setFolderConfirm(null);
     setPrivateStateProjectRoot(null);
     setProjectRootRequired(false);
     setEarlierRunSessionId(null);
@@ -5863,7 +5951,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       if (accessGuard.revoked()) return;
       if (!res.ok) {
         const refusal = res.status === 409
-          ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown } | null
+          ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
         let surfacedMessage = message;
@@ -5888,11 +5976,27 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         // succeed — swap in actionable copy + an Open-projects fix (cave-ivcc).
         if (res.status === 400 && /project_root_unavailable|projectRoot does not exist/i.test(message)) {
           const missingRoot = (activeProjectRoot || session?.project_root || projectRoot || "").trim();
-          setProjectRootMissing(true);
+          setProjectsFixNeeded(true);
           surfacedMessage =
             missingRoot
               ? `This chat's project folder is missing (${missingRoot}) — it may have been moved or deleted. Open Projects to fix its path, or pick a different project for this chat.`
               : "This chat's project folder is missing — it may have been moved or deleted. Open Projects to fix its path, or pick a different project for this chat.";
+        }
+        // The project's folder needs a person to confirm it (#6215): never
+        // confirmed since folder pinning, or it now resolves somewhere else.
+        // The server's copy names the project and the fix.
+        if (
+          res.status === 409 &&
+          (refusal?.code === "project_root_unconfirmed" || refusal?.code === "project_root_moved")
+        ) {
+          const folderProjectId = refusedUnconfirmedProjectId(refusal);
+          setProjectsFixNeeded(!folderProjectId);
+          surfacedMessage = refusal.code === "project_root_moved"
+            ? "This project’s folder now resolves somewhere else. Confirm its folder in project settings before starting chat."
+            : folderProjectId
+              ? confirmFolderInPlaceMessage()
+              : "Confirm this project’s folder in project settings before starting chat. Projects added before folder pinning need this once.";
+          setFolderConfirm(folderProjectId ? { projectId: folderProjectId, message: surfacedMessage } : null);
         }
         // Missing, unregistered, and newly revoked project contexts all need a
         // fresh choice. Retry alone cannot repair them, so route every stable
@@ -6247,6 +6351,49 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   function retryLastSend() {
     retryFailedSend();
   }
+
+  // Confirm the refused project's folder in place (#6560). This is the same
+  // PUT /api/projects/[id] { confirmRoot } route and native Touch ID prompt as
+  // project settings, so the server still decides. Only a confirmed folder
+  // retries; a declined or unavailable prompt keeps the server's message.
+  //
+  // The Touch ID prompt can stay open while the person keeps working, so the
+  // retry is bound to what was failing when they clicked: the same send
+  // generation, the same chat, and the same preserved message. If any of
+  // those moved on, the folder is still confirmed but nothing is resent.
+  const confirmFolderAndRetry = async () => {
+    const target = folderConfirm;
+    if (!target || target.message !== error || confirmingFolder || busy) return;
+    const generation = sendGenerationRef.current;
+    const chatSession = currentSessionRef.current;
+    const pending = lastFailedSend;
+    setConfirmingFolder(true);
+    try {
+      const result = await confirmRoot(target.projectId);
+      if (!result.ok) {
+        // The strip is an alert region, so setting the error announces it.
+        // The same project stays confirmable beside the new message.
+        setFolderConfirm({ projectId: target.projectId, message: result.error });
+        setError(result.error);
+        return;
+      }
+      setFolderConfirm(null);
+      const stillPending =
+        pending !== null &&
+        sendGenerationRef.current === generation &&
+        currentSessionRef.current === chatSession &&
+        lastFailedSendRef.current === pending;
+      if (!stillPending) {
+        setError(null);
+        announce("Folder confirmed.", "polite");
+        return;
+      }
+      announce("Folder confirmed. Retrying your message.", "polite");
+      retryFailedSend();
+    } finally {
+      setConfirmingFolder(false);
+    }
+  };
 
   // Recovery for a harness/runtime failure: before a session exists, rebind
   // the familiar to the chosen adapter via /api/config, then retry the send.
@@ -7178,6 +7325,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           // cave-fy1q phase 3: first completed reply ever — no-op unless the
           // first-open anchor exists (fresh installs only).
           stampFirstReplyOnce();
+          window.dispatchEvent(new Event(CHAT_REPLY_COMPLETED_EVENT));
         }
         void refreshUsagePlan(ev.responseMetadata?.confirmedModel ?? ev.responseMetadata?.model ?? null);
         if (ev.sessionId) {
@@ -7339,6 +7487,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }
 
   const onComposerKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // One undo after a coven:ui pre-fill restores the draft it replaced.
+    const prefillUndo = prefillUndoRef.current;
+    if (prefillUndo) {
+      if (e.currentTarget.value !== prefillUndo.after) {
+        prefillUndoRef.current = null;
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === "z" || e.key === "Z")) {
+        e.preventDefault();
+        prefillUndoRef.current = null;
+        setInput(prefillUndo.before);
+        const field = e.currentTarget;
+        requestAnimationFrame(() => field.setSelectionRange(field.value.length, field.value.length));
+        announce("Draft restored.");
+        return;
+      }
+    }
     // ⌘⇧A opens the attach picker — the "+" menu's Attach-file shortcut.
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "a" || e.key === "A")) {
       e.preventDefault();
@@ -9001,16 +9164,29 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           }
           addingProject={addingProject}
           onAddProject={projectAccessRoot ? handleAddProject : undefined}
+          onConfirmFolder={
+            folderConfirm && error === folderConfirm.message
+              ? () => void confirmFolderAndRetry()
+              : undefined
+          }
+          confirmingFolder={confirmingFolder}
           onOpenProjects={
-            projectRootMissing
+            projectsFixNeeded
               ? () => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT))
               : privateStateProjectRoot
                 ? () => {
                     const root = privateStateProjectRoot;
-                    // Projects replaces this chat, and Retry goes with it. Put
-                    // the refused message back in the composer, whose draft
-                    // survives the trip, unless something newer is typed there.
+                    // Carry Retry’s original attachments and controls across Projects.
+                    // Preserve the existing text draft unless something newer
+                    // is typed there; attachments belong only to Retry.
                     const failed = lastFailedSend;
+                    if (failed) {
+                      projectsRetryOwnedRef.current = true;
+                      projectsRetryCarry.save({ familiarId: familiar.id, chatId: retryChatId }, {
+                        failed, message: error, root,
+                        route: { sessionId, familiarId: familiar.id, projectRoot: activeProjectRoot, composerDraftKey, composeId: retryChatId, runtimeHost },
+                      });
+                    }
                     if (failed && !failed.promptOverride && failed.text.trim() && !input.trim()) {
                       setInput(failed.text);
                       writeComposerDraft(scopedDraftKey, failed.text);
@@ -9050,10 +9226,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               : undefined
           }
           onDismiss={() => {
+            projectsRetryCarry.drop();
+            setLastFailedSend(null);
             setError(null);
             setDebugError(null);
             setProjectAccessRoot(null);
-            setProjectRootMissing(false);
+            setProjectsFixNeeded(false);
+            setFolderConfirm(null);
             setPrivateStateProjectRoot(null);
             setProjectRootRequired(false);
             setEarlierRunSessionId(null);
@@ -11159,19 +11338,20 @@ function RunActivityStrip({
         aria-expanded={expanded}
         aria-controls={panelId}
         aria-haspopup="dialog"
-        aria-label={live ? "Agent activity (running)" : "Last run summary"}
+        aria-label={live ? "Agent activity" : "Last run summary"}
+        aria-describedby={`${live || issues ? `${panelId}-headline ` : ""}${panelId}-counts`}
         title={live && runningTool && runningToolDetail ? `${runningTool.name}(${runningToolDetail})` : headline}
       >
         <Icon
           name={live ? "ph:circle-dashed" : issues ? "ph:warning-circle" : notices || unknown || rejected || cancelled ? "ph:info" : "ph:check-circle"}
           width={13}
-          className={`cave-run-activity__icon${live ? " animate-spin" : ""}`}
+          className="cave-run-activity__icon"
           aria-hidden
         />
         {/* A clean settled run is just its icon and counts on the title row;
             the trigger's name and tooltip still say "Last run". */}
-        {live || issues ? <span className="cave-run-activity__headline">{headline}</span> : null}
-        <span className="cave-run-activity__counts">
+        {live || issues ? <span id={`${panelId}-headline`} className="cave-run-activity__headline">{headline}</span> : null}
+        <span id={`${panelId}-counts`} className="cave-run-activity__counts">
           {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
           {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
           {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}

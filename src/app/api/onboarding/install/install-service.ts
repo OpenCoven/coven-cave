@@ -22,6 +22,7 @@ import {
   refreshCovenSpawnEnv,
 } from "@/lib/coven-bin";
 import {
+  openCovenToolStatuses,
   verifyOpenCovenToolInstall,
   npmLaunchCommandForPath,
   type OpenCovenToolVerification,
@@ -197,6 +198,7 @@ type SpawnPlan = {
   env: NodeJS.ProcessEnv;
   shell: boolean;
   verificationPath?: string;
+  updateVersion?: string;
   /** Sanitized, path-free facts retained independently from npm output. */
   traceLines: string[];
 };
@@ -231,6 +233,11 @@ function npmBesideDetectedCoven(detected: string): { npmPath: string; prefix: st
  * without falsely asking a healthy CLI to be reinstalled.
  */
 async function npmForDetectedCoven(detected: string): Promise<{ npmPath: string; prefix: string } | null> {
+  // covenBin can return the real npm entry point instead of its global bin symlink.
+  const entrySuffix = ["lib", "node_modules", "@opencoven", "cli", "bin", "coven.js"].join(path.sep);
+  if (process.platform !== "win32" && detected.endsWith(path.sep + entrySuffix)) {
+    detected = path.join(/* turbopackIgnore: true */ detected.slice(0, -entrySuffix.length), "bin", "coven");
+  }
   const adjacent = npmBesideDetectedCoven(detected);
   if (adjacent) return adjacent;
   const resolved = await commandPath("npm", { refresh: true, refreshOnMiss: true });
@@ -368,7 +375,7 @@ type NpmLaneView = {
 };
 
 export type OnboardingInstallView = {
-  status: "idle" | "running" | "done" | "started" | "busy" | "unavailable";
+  status: "idle" | "running" | "done" | "started" | "busy" | "unavailable" | "current";
   started?: true;
   target?: OnboardingInstallTarget;
   ok?: boolean;
@@ -466,7 +473,9 @@ function isVerifiedReviewedInstallSuccess(
   targetName: InstallTarget,
   exitCode: number | null,
   verification: OpenCovenToolVerification,
+  updateVersion?: string,
 ): boolean {
+  if (updateVersion) return isVerifiedOpenCovenInstallSuccess(exitCode, verification) && verification.current === updateVersion;
   if (targetName !== "coven-cli") {
     return isVerifiedOpenCovenInstallSuccess(exitCode, verification);
   }
@@ -779,13 +788,12 @@ async function finishInstallJob(
       try {
         verification = await verifyOpenCovenToolInstall(targetName, {
           binaryPath: plan.verificationPath,
-          env: plan.env,
         });
         installed = { path: verification.path };
         let resolutionHint: string | null = null;
         if (
           !plan.verificationPath &&
-          !isVerifiedReviewedInstallSuccess(targetName, code, verification)
+          !isVerifiedReviewedInstallSuccess(targetName, code, verification, plan.updateVersion)
         ) {
           // npm succeeded but PATH still resolves something that fails
           // verification — usually a stale launcher shadowing the fresh
@@ -795,7 +803,7 @@ async function finishInstallJob(
           const resolution = await resolveStaleOpenCovenLaunchers(
             targetName,
             targetName === "coven-cli"
-              ? reviewedPackageManifest("coven-cli").version
+              ? plan.updateVersion ?? reviewedPackageManifest("coven-cli").version
               : verification.latest,
           );
           for (const line of resolution.log) appendOutput(job, `${line}\n`);
@@ -805,7 +813,7 @@ async function finishInstallJob(
             installed = { path: verification.path };
           }
         }
-        if (!isVerifiedReviewedInstallSuccess(targetName, code, verification)) {
+        if (!isVerifiedReviewedInstallSuccess(targetName, code, verification, plan.updateVersion)) {
           verificationError = [
             verification.error ?? `Could not verify ${target.binary} after install.`,
             resolutionHint,
@@ -840,7 +848,7 @@ async function finishInstallJob(
     // not turn a successful exact-version install into a failure merely
     // because npm's mutable `latest` tag has advanced past that manifest.
     const installOk = verification
-      ? isVerifiedReviewedInstallSuccess(targetName, code, verification)
+      ? isVerifiedReviewedInstallSuccess(targetName, code, verification, plan.updateVersion)
       : !installError && code === 0 && !!installed.path;
     if (isOpenCovenToolInstallTarget(targetName)) {
       appendTrace(
@@ -1093,6 +1101,7 @@ async function runManagedNodeInstallJob(
 export async function startOnboardingInstall(
   targetName: OnboardingInstallTarget,
   installManagedNode = installManagedNodeToolchain,
+  updateCli = false,
 ): Promise<OnboardingInstallServiceResult> {
   const target = INSTALL_TARGETS[targetName];
 
@@ -1135,7 +1144,21 @@ export async function startOnboardingInstall(
     };
   }
 
-  const plan = await spawnPlanFor(targetName, target);
+  let updateVersion: string | undefined;
+  if (updateCli && targetName === "coven-cli") {
+    const [cli] = await openCovenToolStatuses();
+    if (cli?.latestCheck.status !== "verified" || !cli.latest || cli.discoveryError === "lookup-failed") {
+      return { status: 503, body: { status: "unavailable", ok: false, error: "Couldn’t verify the CLI update. Check the connection and try again." } };
+    }
+    if (cli.packageVerified && cli.compatible && !cli.outdated) {
+      return { status: 200, body: { status: "current", ok: true } };
+    }
+    updateVersion = cli.latest;
+  }
+  const installTarget = updateVersion && target.kind === "npm"
+    ? { ...target, packageName: `${reviewedPackageManifest("coven-cli").packageName}@${updateVersion}` }
+    : target;
+  const plan = await spawnPlanFor(targetName, installTarget);
   if (plan && "npmMissing" in plan) {
     return {
       status: 422,
@@ -1174,6 +1197,7 @@ export async function startOnboardingInstall(
     };
   }
 
+  if (updateVersion) plan.updateVersion = updateVersion;
   const recheck = jobs.get(targetName);
   if (recheck?.status === "running") {
     return { status: 200, body: jobView(recheck) };
@@ -1269,7 +1293,7 @@ export async function POST(req: Request) {
   // server's warm-up (or run it) off the event loop first (#5448).
   await warmHarnessSpawnPath();
 
-  let body: { target?: unknown; confirmInstall?: unknown };
+  let body: { target?: unknown; confirmInstall?: unknown; updateCli?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -1291,7 +1315,7 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
-  const result = await startOnboardingInstall(body.target);
+  const result = await startOnboardingInstall(body.target, undefined, body.updateCli === true);
   return NextResponse.json(result.body, {
     status: result.status,
     ...(result.status === 409 ? { headers: { "Retry-After": "2" } } : {}),
