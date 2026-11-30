@@ -49,6 +49,9 @@ Confirm folder in place (#6563).
   security key.
 
 ### Changed
+- Home and Chat browse by familiar. Each composer can choose a project or use that familiar’s workspace, and keeps its draft while you browse (#6603).
+- Reviews includes your own open pull requests by default. Settings lets you exclude them. Reviews of your own pull requests use comments (#5932).
+- The packaged sidecar now has an 8,946-file ceiling on all platforms (#6600). Release promotion checks that the final tag points to the validated candidate (#6607).
 - **Home puts the composer first** (#6438). Below it, Home shows what needs
   your attention, running work, runs whose outcome isn't known yet and how
   recent that view is. Settled history opens on demand, and Continue is still
