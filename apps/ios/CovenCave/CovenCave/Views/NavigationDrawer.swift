@@ -236,11 +236,21 @@ private struct DrawerNavRow: View {
     }
 }
 
+/// Only a stacked chat with a route to pop supplies an action. The rail is
+/// outside its navigation controller and owns the leading edge of the window.
+struct StackedChatBackAction: PreferenceKey {
+    static let defaultValue: (() -> Void)? = nil
+    static func reduce(value: inout (() -> Void)?, nextValue: () -> (() -> Void)?) {
+        value = nextValue() ?? value
+    }
+}
+
 /// One navigation frame for every connected destination and the response reader.
 /// Only padding changes with the actual window geometry, so rotation/folding
 /// never replaces the destination tree or its conversation/draft state.
 struct CaveNavigationHost<Content: View>: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.caveNavigationAllowed) private var inheritedNavigationAllowed
     var navigate: (@escaping () -> Void) -> Void = { $0() }
@@ -267,13 +277,19 @@ struct CaveNavigationHost<Content: View>: View {
                         isOpen: app.navigationDrawerOpen,
                         availableWidth: geometry.size.width
                     ))
-                if showsRail && !presentedChild && !app.navigationDrawerOpen {
-                    CaveNavigationRail(navigate: performNavigation)
-                        .frame(width: 64)
-                        .disabled(!canNavigate)
-                        .allowsHitTesting(!app.navigationDrawerOpen && !presentedChild)
-                        .accessibilityHidden(app.navigationDrawerOpen || presentedChild)
-                }
+                    .overlayPreferenceValue(StackedChatBackAction.self) { goBack in
+                        if showsRail && !presentedChild && !app.navigationDrawerOpen {
+                            CaveNavigationRail(navigate: performNavigation)
+                                .frame(width: 64)
+                                .contentShape(Rectangle())
+                                .simultaneousGesture(railBackGesture(goBack),
+                                                     isEnabled: canNavigate && app.selectedTab == .chats && goBack != nil)
+                                .disabled(!canNavigate)
+                                .allowsHitTesting(!app.navigationDrawerOpen && !presentedChild)
+                                .accessibilityHidden(app.navigationDrawerOpen || presentedChild)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                 // Retained SwiftUI composite chrome leaks AX children even
                 // when hidden. Remove chrome only; keep content and drawer
                 // expansion state owned by this stable host.
@@ -311,6 +327,16 @@ struct CaveNavigationHost<Content: View>: View {
         .onPreferenceChange(CaveNavigationExitBlockedKey.self) { exitBlocked = $0 }
         .onPreferenceChange(CaveNavigationPresentationActiveKey.self) { presentedChild = $0 }
     }
+
+    private func railBackGesture(_ goBack: (() -> Void)?) -> some Gesture {
+        DragGesture(minimumDistance: 16).onEnded { drag in
+            let fromLeading = layoutDirection == .leftToRight ? drag.startLocation.x : 64 - drag.startLocation.x
+            let inward = layoutDirection == .leftToRight ? drag.translation.width : -drag.translation.width
+            guard fromLeading <= 16, inward >= 64, inward > abs(drag.translation.height) * 2 else { return }
+            withAnimation(reduceMotion ? nil : .default) { goBack?() }
+        }
+    }
+
     private var canNavigate: Bool { inheritedNavigationAllowed && navigationEnabled && !exitBlocked }
 
     private func performNavigation(_ action: @escaping () -> Void) {
