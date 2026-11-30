@@ -189,7 +189,7 @@ try {
     "a non-integer budget would disable the gate rather than fail it",
   );
   assert.equal(SIDECAR_RUNTIME_BUDGETS.unpackedBytes, 200 * 1024 * 1024 - 1);
-  const reviewedHpke = declaredBudget.measurement.featureDelta;
+  const reviewedHpke = declaredBudget.previousMeasurement.featureDelta;
   assert.ok(reviewedHpke, "budget metadata must declare the reviewed HPKE feature delta");
   const hpkeRoot = path.join(destination, "node_modules", "@hpke");
   const hpkeMetrics = await sidecarRuntimeMetrics(hpkeRoot);
