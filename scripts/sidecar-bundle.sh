@@ -590,6 +590,20 @@ prune_foreign_native_packages "$DEST/node_modules"
 fix_node_pty_spawn_helpers "$DEST/node_modules"
 
 prune_sidecar_nonruntime_files "$DEST"
+
+# Turbopack chunks import sharp by a generated name. Forward each identical
+# staged copy to the canonical package, keeping its ESM and CJS entry points.
+for alias in "$DEST"/.next/node_modules/sharp-*; do
+  [ -d "$alias" ] || continue
+  if diff -qr "$DEST/node_modules/sharp" "$alias" >/dev/null; then
+    rm -rf "$alias"
+    mkdir "$alias"
+    printf '%s\n' '{"exports":{"import":"./index.mjs","require":"./index.cjs"}}' > "$alias/package.json"
+    printf '%s\n' 'export { default } from "sharp";' 'export * from "sharp";' > "$alias/index.mjs"
+    printf '%s\n' 'module.exports = require("sharp");' > "$alias/index.cjs"
+  fi
+done
+
 node "$ROOT/scripts/sidecar-runtime-closure.mjs" --verify "$DEST"
 
 # Sanity check
