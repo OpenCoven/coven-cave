@@ -788,7 +788,6 @@ async function finishInstallJob(
       try {
         verification = await verifyOpenCovenToolInstall(targetName, {
           binaryPath: plan.verificationPath,
-          env: plan.env,
         });
         installed = { path: verification.path };
         let resolutionHint: string | null = null;

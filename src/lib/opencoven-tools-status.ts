@@ -137,6 +137,8 @@ function firstSemver(text: string): string | null {
  *  responsive UI, which is otherwise a coin flip they'd lose occasionally. */
 const LOOKUP_TIMEOUT_MS = 1500;
 const VERSION_PROBE_TIMEOUT_MS = 2500;
+// A freshly installed native engine can incur cold-start or translation costs.
+const POST_INSTALL_PROBE_TIMEOUT_MS = 15_000;
 
 async function commandPath(
   binary: string,
@@ -586,7 +588,7 @@ export function composeOpenCovenToolReadinessStatus(
 
 export async function verifyOpenCovenToolInstall(
   id: OpenCovenToolId,
-  options: { binaryPath?: string; env?: NodeJS.ProcessEnv } = {},
+  options: { binaryPath?: string } = {},
 ): Promise<OpenCovenToolVerification<OpenCovenToolId>> {
   const tool = OPEN_COVEN_TOOLS.find((candidate) => candidate.id === id);
   if (!tool) throw new Error("unknown OpenCoven tool");
@@ -594,11 +596,11 @@ export async function verifyOpenCovenToolInstall(
   // Rebuild PATH before both discovery and registry lookup. This is the
   // authoritative post-install check: it must not inherit the pre-install
   // cache that made a stale launcher look like a successful update.
-  const env = options.env ?? await refreshCovenSpawnEnvAsync();
+  const env = await refreshCovenSpawnEnvAsync();
   const [probe, latestCheck] = await Promise.all([
     options.binaryPath
-      ? probeOpenCovenBinaryAt(tool, options.binaryPath, env)
-      : discoverOpenCovenTool(tool, { env }),
+      ? probeOpenCovenBinaryAt(tool, options.binaryPath, env, { timeoutMs: POST_INSTALL_PROBE_TIMEOUT_MS })
+      : discoverOpenCovenTool(tool, { env, timeoutMs: POST_INSTALL_PROBE_TIMEOUT_MS }),
     checkNpmLatestVersion(tool, { env: () => env, refreshEnv: () => env }),
   ]);
   const latest = latestCheck.status === "verified" ? latestCheck.latest : null;

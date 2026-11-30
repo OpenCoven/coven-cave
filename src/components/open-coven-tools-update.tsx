@@ -699,7 +699,7 @@ export function OpenCovenToolsUpdate({
                   {result.detail}
                 </p>
               ) : null}
-              {daemon && !result?.ok ? (
+              {daemon && !busy && !result?.ok ? (
                 <p
                   className={`mt-1 text-[length:var(--text-xs)] ${
                     daemon.health === "running"
@@ -712,10 +712,13 @@ export function OpenCovenToolsUpdate({
                   Daemon: {daemonLifecycleText(daemon)}
                 </p>
               ) : null}
-              {(busy && job?.tail) || (!busy && !result?.ok && result?.tail) ? (
-                <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-xs)] leading-4 text-[var(--text-muted)]">
-                  {busy ? job?.tail : result?.tail}
-                </pre>
+              {!busy && !result?.ok && result?.tail ? (
+                <details>
+                  <summary>Installation details</summary>
+                  <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-xs)] leading-4 text-[var(--text-muted)]">
+                    {result.tail}
+                  </pre>
+                </details>
               ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-2">

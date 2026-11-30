@@ -45,7 +45,7 @@ assert.match(
 );
 assert.match(
   source,
-  /verificationPath: detected[\s\S]*verifyOpenCovenToolInstall\(targetName, \{[\s\S]*binaryPath: plan\.verificationPath,[\s\S]*env: plan\.env/,
+  /verificationPath: detected[\s\S]*verifyOpenCovenToolInstall\(targetName, \{[\s\S]*binaryPath: plan\.verificationPath,\s*\}/,
   "post-install verification checks the exact CLI launcher that npm targeted",
 );
 assert.match(
