@@ -97,6 +97,7 @@ Confirm folder in place (#6563).
   The tray's Quick Chat window is unchanged.
 
 ### Fixed
+- On macOS and Linux, Cave setup preserves the standalone Coven CLI installed by Chat and installs its own copy in the Cave toolchain (#6514).
 - **Board tasks start, retry and settle** (#6565, #6571, #6572, #6573).
   - Retrying a failed or cancelled task unblocks it. Before, Dispatch stayed
     refused.
