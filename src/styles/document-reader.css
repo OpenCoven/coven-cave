@@ -23,7 +23,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.document-reader--rail .document-reader__layout {
+.document-reader--rail .document-reader__layout--rail {
   grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
 }
 
@@ -580,7 +580,7 @@ h6.document-reader__heading {
 }
 
 @container document-reader (max-width: 52rem) {
-  .document-reader--rail .document-reader__layout {
+  .document-reader--rail .document-reader__layout--rail {
     grid-template-columns: minmax(0, 1fr);
   }
 
