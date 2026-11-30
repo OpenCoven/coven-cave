@@ -239,14 +239,19 @@ process.exit(Number.isInteger(result.status) ? result.status : 127);
   return `${bin}${path.delimiter}${process.env.PATH}`;
 }
 
-function ghWrapper(payload, { status = 0, stderr = "", tailPath = process.env.PATH } = {}) {
+// The advisory gh 2.106+ prints to stderr when it detects an agent (#6584).
+const GH_AGENT_HINT =
+  "hint: if you need to wait for this pull request to be reviewed, merged, or closed before continuing, use this instead of polling:\n" +
+  "    gh event listen --resource https://github.com/OpenCoven/coven-cave/pull/4214 --event com.github.pull_request.state.changed.v1\n";
+
+function ghWrapper(payload, { status = 0, stderr = "", agentHint = false, tailPath = process.env.PATH } = {}) {
   const bin = mkdtempSync(path.join(tmpdir(), "wt-guard-gh-"));
   const executable = path.join(bin, "gh");
   const stateFile = path.join(bin, "state");
   const payloads = Array.isArray(payload) ? payload : [payload];
   writeFileSync(
     executable,
-    `#!/usr/bin/env node\nconst { existsSync, readFileSync, writeFileSync } = require("node:fs");\nconst payloads = ${JSON.stringify(payloads)};\nconst stateFile = ${JSON.stringify(stateFile)};\nconst count = existsSync(stateFile) ? Number(readFileSync(stateFile, "utf8")) : 0;\nwriteFileSync(stateFile, String(count + 1));\nprocess.stdout.write(payloads[Math.min(count, payloads.length - 1)]);\nprocess.stderr.write(${JSON.stringify(stderr)});\nprocess.exit(${status});\n`,
+    `#!/usr/bin/env node\nconst { existsSync, readFileSync, writeFileSync } = require("node:fs");\nconst payloads = ${JSON.stringify(payloads)};\nconst stateFile = ${JSON.stringify(stateFile)};\nconst count = existsSync(stateFile) ? Number(readFileSync(stateFile, "utf8")) : 0;\nwriteFileSync(stateFile, String(count + 1));\nprocess.stdout.write(payloads[Math.min(count, payloads.length - 1)]);\nprocess.stderr.write(${JSON.stringify(stderr)});\nif (${JSON.stringify(agentHint)} && (process.env.CLAUDECODE || process.env.AI_AGENT)) process.stderr.write(${JSON.stringify(GH_AGENT_HINT)});\nprocess.exit(${status});\n`,
   );
   chmodSync(executable, 0o755);
   return `${bin}${path.delimiter}${tailPath}`;
@@ -1148,6 +1153,38 @@ await test("strict merged PR proof refuses state, scope, identity, API, and drif
   assert.equal(apiDrift.status, 2, "PR API drift after fetch is refused");
   assert.match(apiDrift.stderr, /GitHub PR changed during retention proof/);
   assert.deepEqual(gitMetadataSnapshot(fixture.dir), metadataBefore, "all PR proof refusals change no refs or FETCH_HEAD");
+});
+
+await test("strict merged PR proof works inside an agent session and still refuses other gh stderr", () => {
+  const fixture = repoWithWorktree({ push: false });
+  const head = sh("git", ["-C", fixture.wt, "rev-parse", "HEAD"], fixture.dir).trim();
+  sh("git", ["-C", fixture.wt, "push", "-q", "origin", "HEAD:refs/pull/4214/head"], fixture.dir);
+  const agentEnv = { CLAUDECODE: "1", AI_AGENT: "claude-code" };
+
+  const agent = runStrict(strictGithubPrArgs(fixture.wt, head), fixture.dir, {
+    ...strictEnv(),
+    ...agentEnv,
+    PATH: ghWrapper(mergedPrPayload(head), {
+      agentHint: true,
+      tailPath: gitWrapper({ remoteUrl: "https://github.com/OpenCoven/coven-cave.git" }),
+    }),
+  });
+  assert.equal(
+    agent.status,
+    0,
+    `gh's agent-only hint must not refuse a valid merged-PR proof: ${agent.stderr}`,
+  );
+
+  const noisy = runStrict(strictGithubPrArgs(fixture.wt, head), fixture.dir, {
+    ...strictEnv(),
+    ...agentEnv,
+    PATH: ghWrapper(mergedPrPayload(head), {
+      stderr: "warning: something gh wants you to know\n",
+      tailPath: gitWrapper({ remoteUrl: "https://github.com/OpenCoven/coven-cave.git" }),
+    }),
+  });
+  assert.equal(noisy.status, 2, "any other gh stderr is still a strict refusal");
+  assert.match(noisy.stderr, /unexpected diagnostics/);
 });
 
 await test("strict lsof proof ignores only unresolved cwd paths outside the target", () => {

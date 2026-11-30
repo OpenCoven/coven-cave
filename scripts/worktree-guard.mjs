@@ -164,6 +164,13 @@ function strictGithubApi(endpoint, cwd, deadline) {
   const env = strictGitEnv();
   delete env.GH_HOST;
   delete env.GH_REPO;
+  // gh 2.106+ writes an agent-only "hint: ... gh event listen" to stderr for PR
+  // endpoints whenever either variable is set. That advisory text is not a
+  // diagnostic about the request, but the stderr check below cannot tell it
+  // apart, so every merged-PR proof refused inside an agent session (#6584).
+  // Drop the trigger rather than loosen the check.
+  delete env.CLAUDECODE;
+  delete env.AI_AGENT;
   env.GH_PAGER = "cat";
   env.GH_PROMPT_DISABLED = "1";
   const probe = spawnSync(
