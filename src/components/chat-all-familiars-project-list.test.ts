@@ -28,8 +28,8 @@ assert.match(
 
 assert.match(
   chatRouter,
-  /onSetActiveFamiliar\?\.\(next\.id\)/,
-  "Opening a chat or project-scoped launch from all-familiars mode should select that familiar before entering the chat",
+  /setView\(\{ kind: "chat", sessionId, familiarId: next\?\.id \?\?/,
+  "Opening a chat or project-scoped launch from all-familiars mode keeps that familiar on the opened chat",
 );
 
 assert.match(

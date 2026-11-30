@@ -56,6 +56,12 @@
   margin-left: auto;
   color: var(--text-muted);
 }
+.ui-popover.cave-project-picker__popover {
+  border-radius: var(--radius-card);
+}
+.cave-project-picker__popover--preferences {
+  width: min(26rem, calc(100vw - var(--space-4) * 2));
+}
 .cave-project-picker__filter {
   width: calc(100% - 12px);
   margin: 6px 6px var(--space-1);
@@ -90,6 +96,32 @@
 }
 .cave-project-picker__row .ui-popover-item {
   padding: 0;
+}
+.cave-project-picker__popover--preferences .cave-project-picker__row {
+  gap: var(--space-1);
+  padding: var(--space-1);
+}
+.cave-project-picker__popover--preferences .cave-project-picker__row .ui-popover-item {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 0;
+  min-height: var(--space-8);
+  padding-inline: var(--space-1);
+}
+.cave-project-picker__popover--preferences .ui-btn {
+  flex: none;
+  min-width: var(--space-8);
+  min-height: var(--space-8);
+  border-radius: var(--radius-control);
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .cave-project-picker__popover--preferences .ui-btn,
+  .cave-project-picker__popover--preferences .cave-project-picker__row .ui-popover-item {
+    min-height: var(--touch-target);
+  }
+  .cave-project-picker__popover--preferences .ui-btn {
+    min-width: var(--touch-target);
+  }
 }
 .cave-project-picker__option-name {
   overflow: hidden;

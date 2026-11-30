@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { bindingFor, loadConfig, recordSessionFamiliar, setSessionTitle } from "@/lib/cave-config";
-import { loadBoard, updateCard } from "@/lib/cave-board";
+import { loadBoard, readyToDispatch, recordLaunchBlocker, resolveLaunchBlockers, transitionCard, updateCard, type Card } from "@/lib/cave-board";
+import { projectFolderBlockerLabel, projectFolderBlockerRef, projectFolderConfirmedEvidence } from "@/lib/task-launch-blockers";
 import { loadProjects, projectById } from "@/lib/cave-projects";
 import { chatProjectAccessId } from "@/lib/chat-project-access";
 import { callDaemon, extractDaemonError } from "@/lib/coven-daemon";
@@ -12,7 +13,10 @@ import { readJsonBody, rejectNonLocalRequest } from "@/lib/server/api-security";
 import {
   authorizeChatProjectLaunch,
   ChatProjectLaunchError,
+  chatProjectLaunchRefusalBody,
+  projectRootPinIn,
 } from "@/lib/server/chat-project-launch";
+import { assertCurrentPinnedLaunchRoot } from "@/lib/server/project-root-pin";
 import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { isAllowedHarness, MAX_SESSION_JSON_BYTES, normalizeProjectRoot } from "@/lib/server/session-security";
 import { issueContentionKey, shouldIsolateInWorktree, type IssueWorktreeKind } from "@/lib/issue-worktree";
@@ -21,6 +25,8 @@ import { assertProjectAccess, ProjectAccessDeniedError } from "@/lib/project-per
 import { ensureAdapterManifestScaffold } from "@/lib/server/adapter-manifest-scaffold";
 import { isLocalCodexHarness } from "@/lib/local-codex";
 import { isSshRuntime } from "@/lib/familiar-runtime";
+import { claimFirstPromptHandoff, reservedFirstPromptPending, validReuseModelOverride } from "@/lib/server/task-chat-reuse";
+import { withTaskStartLock } from "@/lib/server/task-start-lock";
 
 // Match the daemon's "harness X is not a supported harness" rejection
 // from `/api/v1/sessions`. The daemon emits this when the requested
@@ -30,6 +36,25 @@ import { isSshRuntime } from "@/lib/familiar-runtime";
 const UNSUPPORTED_HARNESS_RE = /not a supported harness/i;
 
 export const dynamic = "force-dynamic";
+
+// #6562: one start per task at a time, in this server process here and
+// across processes through withTaskStartLock below. Two quick
+// presses (or two surfaces) used to both see no session, both reserve or
+// create one, and the second write orphaned the first. Each start now runs
+// after the previous one for the same task settles, so the later one sees
+// the session the earlier one recorded and reuses it.
+const taskStarts = new Map<string, Promise<unknown>>();
+
+function serializeTaskStart<T>(cardId: string, start: () => Promise<T>): Promise<T> {
+  const previous = taskStarts.get(cardId) ?? Promise.resolve();
+  const run = previous.then(start, start);
+  const settled = run.then(() => undefined, () => undefined);
+  taskStarts.set(cardId, settled);
+  void settled.then(() => {
+    if (taskStarts.get(cardId) === settled) taskStarts.delete(cardId);
+  });
+  return run;
+}
 
 export async function POST(
   req: Request,
@@ -44,8 +69,27 @@ export async function POST(
     MAX_SESSION_JSON_BYTES,
   );
   if (!parsed.ok) return parsed.response;
-  const body = parsed.body;
+  return serializeTaskStart(id, async () => {
+    // And across processes: another Cave server sharing this board may be
+    // starting the same task (#6562).
+    const locked = await withTaskStartLock(id, () => startTaskChat(id, parsed.body));
+    if (locked.ok) return locked.value;
+    console.warn(`[board-chat] task ${id} start refused: ${locked.error}`);
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "task_start_busy",
+        error: "This task is already starting in another Cave window. Try again in a moment.",
+      },
+      { status: 409 },
+    );
+  });
+}
 
+async function startTaskChat(
+  id: string,
+  body: { familiarId?: string | null; projectRoot?: string | null },
+): Promise<Response> {
   const board = await loadBoard();
   const card = board.cards.find((candidate) => candidate.id === id);
   if (!card) {
@@ -91,6 +135,56 @@ export async function POST(
   let projectRoot: string | null = null;
   const projects = await loadProjects();
 
+  // #6562: a refusal only a person can clear is recorded on the task once,
+  // so the board says what it waits on: a folder never confirmed (#6215), or
+  // one that now resolves somewhere else. Both are cleared by confirming the
+  // folder, and a later successful launch check resolves the blocker too.
+  // Best-effort: never masks the refusal. Returns the updated card so the
+  // refusal can carry it to the Board without waiting for a reload.
+  const recordFolderBlocker = async (
+    error: ChatProjectLaunchError,
+    knownProjectId: string | null = null,
+  ): Promise<Card | null> => {
+    if (error.code !== "project_root_unconfirmed" && error.code !== "project_root_moved") return null;
+    // The refusal names its project; a card filed only by folder has none.
+    const refusedProjectId = error.projectId ?? knownProjectId ?? card.projectId;
+    if (!refusedProjectId) return null;
+    const name = projects.find((project) => project.id === refusedProjectId)?.name ?? "";
+    try {
+      return await recordLaunchBlocker(card.id, {
+        ref: projectFolderBlockerRef(refusedProjectId),
+        kind: "human",
+        label: projectFolderBlockerLabel(name, error.code === "project_root_moved"),
+      });
+    } catch (recordError) {
+      console.warn(`[board-chat] could not record the folder blocker on ${card.id}:`, recordError instanceof Error ? recordError.message : recordError);
+      return null;
+    }
+  };
+  const refusal = (error: ChatProjectLaunchError, recorded: Card | null) =>
+    NextResponse.json(
+      { ...chatProjectLaunchRefusalBody(error), ...(recorded ? { card: recorded } : {}) },
+      { status: error.status },
+    );
+
+  // #6562: a started daemon session dispatches a ready, queued, triaged task,
+  // so the board shows it under Running. The check runs inside the board
+  // lock. A native Chat reservation has not sent the prompt yet; the Board
+  // dispatches it once the first send lands (lifecycle `onlyIfReady`).
+  const markTaskStarted = async (started: Card, sessionId: string): Promise<Card> => {
+    try {
+      return (await transitionCard(started.id, {
+        to: "dispatched",
+        reason: `Task chat started (session ${sessionId})`,
+        onlyIf: readyToDispatch,
+      })) ?? started;
+    } catch (error) {
+      // The chat started; a lifecycle refusal must not undo that.
+      console.warn(`[board-chat] could not dispatch ${started.id}:`, error instanceof Error ? error.message : error);
+      return started;
+    }
+  };
+
   if (card.projectId) {
     const assignedProject = projectById(card.projectId, projects);
     if (!assignedProject) {
@@ -135,6 +229,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "invalid project root" }, { status: 400 });
   }
 
+  let authorizedProjectId: string | null = card.projectId ?? null;
   try {
     const authorized = await authorizeChatProjectLaunch(
       {
@@ -160,6 +255,7 @@ export async function POST(
             throw error;
           }
         },
+        projectRootPin: projectRootPinIn(projects),
       },
       {
         familiarId,
@@ -168,23 +264,64 @@ export async function POST(
       },
     );
     projectRoot = authorized.root;
+    authorizedProjectId = authorized.projectId;
   } catch (error) {
     if (error instanceof ChatProjectLaunchError) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: error.message,
-          code: error.code,
-        },
-        { status: error.status },
-      );
+      return refusal(error, await recordFolderBlocker(error));
     }
     throw error;
   }
 
+  // #6562: the folder passed the pin check, so any task waiting on it to be
+  // confirmed waits no longer, however it was confirmed (the confirm button,
+  // a Touch ID root change, or settings). Idempotent and best-effort.
+  if (authorizedProjectId) {
+    const folderRef = projectFolderBlockerRef(authorizedProjectId);
+    if (card.dependencies?.some((dependency) => dependency?.ref === folderRef && dependency.state === "unresolved")) {
+      const name = projects.find((project) => project.id === authorizedProjectId)?.name ?? "";
+      try {
+        await resolveLaunchBlockers(folderRef, projectFolderConfirmedEvidence(name, new Date().toISOString()));
+      } catch (error) {
+        console.warn(`[board-chat] could not resolve ${folderRef}:`, error instanceof Error ? error.message : error);
+      }
+    }
+  }
+
+  const recheckProjectRoot = async (expectedRoot = projectRoot): Promise<Response | null> => {
+    if (!authorizedProjectId) return null;
+    try {
+      const projectName = projects.find((project) => project.id === authorizedProjectId)?.name ?? card.title;
+      await assertCurrentPinnedLaunchRoot(authorizedProjectId, expectedRoot, projectName);
+      return null;
+    } catch (error) {
+      if (error instanceof ChatProjectLaunchError) {
+        return refusal(error, await recordFolderBlocker(error, authorizedProjectId));
+      }
+      throw error;
+    }
+  };
+
   // A persisted card/session link can outlive deletion, permission changes, or
   // reassignment. Reuse it only after the same launch gate as a new session.
+  // #6562: a native Chat reservation whose first prompt never landed (the
+  // work view closed before the send, or the send failed) would reopen
+  // empty. Hand the prompt back so the work view sends it, exactly as a
+  // fresh reservation does. Never for a session that has a message, a run
+  // in flight, or a daemon record.
+  const pendingFirstPromptFields = async (reserved: Card) => {
+    if (!(await reservedFirstPromptPending(reserved))) return {};
+    const reuseModelOverride = validReuseModelOverride(card, binding.harness);
+    return {
+      projectRoot,
+      initialPrompt: buildInitialTaskChatPrompt(card),
+      ...(reuseModelOverride ? { initialModelOverride: reuseModelOverride } : {}),
+      bridge: "native-chat",
+    };
+  };
+
   if (card.sessionId) {
+    const rootChanged = await recheckProjectRoot();
+    if (rootChanged) return rootChanged;
     await recordSessionFamiliar(card.sessionId, familiarId);
     return NextResponse.json({
       ok: true,
@@ -192,6 +329,7 @@ export async function POST(
       card,
       sessionId: card.sessionId,
       familiarId,
+      ...(await pendingFirstPromptFields(card)),
     });
   }
 
@@ -280,9 +418,13 @@ export async function POST(
       .filter((g) => g.repo === ghLink.repo && g.number)
       .map((g) => issueContentionKey(g.repo, g.number));
     if (shouldIsolateInWorktree(activeKeys, issueContentionKey(ghLink.repo, ghLink.number))) {
+      const rootChanged = await recheckProjectRoot();
+      if (rootChanged) return rootChanged;
       try {
         const root = await resolveRepoRoot(projectRoot);
         if (root.ok) {
+          const beforeProvision = await recheckProjectRoot();
+          if (beforeProvision) return beforeProvision;
           const prov = await provisionIssueWorktree(root.repoRoot, {
             kind: ghLink.kind as IssueWorktreeKind,
             number: ghLink.number,
@@ -304,9 +446,12 @@ export async function POST(
   // package manager, or a registry adapter). The Board still owns worktree
   // isolation and the task link; Chat owns each runtime's launch contract.
   const reserveNativeChatTask = async () => {
+    const rootChanged = await recheckProjectRoot(sessionRoot);
+    if (rootChanged) return rootChanged;
     const sessionId = crypto.randomUUID();
     const updated = await updateCard(card.id, {
       sessionId,
+      nativeSessionId: sessionId,
       familiarId,
       ...(worktree
         ? { cwd: sessionRoot }
@@ -319,6 +464,8 @@ export async function POST(
       recordSessionFamiliar(sessionId, familiarId),
       setSessionTitle(sessionId, `Task: ${card.title.trim()}`),
     ]);
+    // This start hands out the first prompt; a reopen right after it must not.
+    claimFirstPromptHandoff(sessionId);
     return NextResponse.json({
       ok: true,
       reused: false,
@@ -388,6 +535,8 @@ export async function POST(
     return reserveNativeChatTask();
   }
 
+  const rootChanged = await recheckProjectRoot(sessionRoot);
+  if (rootChanged) return rootChanged;
   const res = await callDaemon<{ id: string; status: string }>({
     method: "POST",
     path: "/api/v1/sessions",
@@ -428,6 +577,20 @@ export async function POST(
         { status: 409 },
       );
     }
+    // #6562: the local daemon's socket refused or is missing, so the POST
+    // provably never landed. A trusted runtime can start through native Chat
+    // on this computer instead. Never for an SSH familiar or a server hub
+    // (that would run the task on the wrong host), and never after a timeout,
+    // which may have created the session.
+    if (
+      res.status === 0 &&
+      res.error === "daemon offline" &&
+      !sshBound &&
+      !hubAuthority &&
+      isTrustedChatHarness(binding.harness)
+    ) {
+      return reserveNativeChatTask();
+    }
     return NextResponse.json(
       { ok: false, error: daemonMsg ?? res.error ?? `daemon http ${res.status}` },
       { status: 502 },
@@ -455,11 +618,12 @@ export async function POST(
     recordSessionFamiliar(sessionId, familiarId),
     setSessionTitle(sessionId, `Task: ${card.title.trim()}`),
   ]);
+  const started = await markTaskStarted(updated, sessionId);
 
   return NextResponse.json({
     ok: true,
     reused: false,
-    card: updated,
+    card: started,
     sessionId,
     familiarId,
     worktree,

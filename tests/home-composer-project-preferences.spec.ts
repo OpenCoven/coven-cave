@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+import { setup } from "./chat-context-fixture";
+
+test("changing modes preserves the draft and pinning a project leaves its familiar default independent", async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() => localStorage.setItem("cave:workspace:familiar-filter:v1", '["cody"]'));
+  await page.goto("/?mode=home");
+  const mode = page.getByRole("button", { name: "Composer mode" });
+  const chip = page.locator(".home-composer-card-wrap").getByRole("button", { name: /^Project:/ });
+  const picker = page.getByRole("dialog", { name: "Choose project" });
+  await expect(mode).toHaveText(/Chat/);
+  await expect(chip).toContainText("Familiar workspace");
+  await page.getByRole("textbox", { name: "Chat message" }).fill("Keep this draft");
+  await mode.click();
+  await page.getByRole("menuitemradio", { name: "Plan" }).click();
+  await expect(page.getByRole("textbox", { name: "Plan request" })).toHaveValue("Keep this draft");
+  await chip.click();
+  await picker.getByRole("button", { name: "Pin Context beta", exact: true }).click();
+  await expect(picker.getByRole("button", { name: "Unpin Context beta" })).toBeFocused();
+  await expect(picker.getByRole("menuitemradio").nth(1)).toContainText("Context beta");
+  await expect(picker.getByRole("button", { name: "Familiar workspace is the default project" })).toBeVisible();
+  await picker.getByRole("button", { name: "Set Context alpha as default project" }).click();
+  await picker.getByRole("menuitemradio").filter({ hasText: "Context beta" }).click();
+  await expect(chip).toContainText("Context beta");
+  await page.reload();
+  await expect(chip).toContainText("Context alpha");
+  await chip.click();
+  await expect(picker.getByRole("button", { name: "Unpin Context beta" })).toBeVisible();
+  await picker.getByRole("button", { name: "Set Familiar workspace as default project" }).click();
+  await page.keyboard.press("Escape");
+  await expect(chip).toBeFocused();
+  await expect(chip).toContainText("Familiar workspace");
+});

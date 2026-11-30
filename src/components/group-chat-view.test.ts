@@ -721,7 +721,7 @@ test("coven Details drawer offers per-participant Debug (A5: no debug affordance
   // same machinery the rail's Debug action relies on.
   assert.match(
     chatSurface,
-    /const debugGroupSession = useCallback\(\s*\n\s*\(sessionId: string, familiarId: string\) => \{\s*\n\s*onSetActiveFamiliar\(familiarId\);\s*\n\s*setScope\("conversation"\);\s*\n\s*window\.setTimeout\(\(\) => \{\s*\n\s*routerRef\.current\?\.openSession\(sessionId\);\s*\n\s*requestDebugOpen\(\);/,
+    /const debugGroupSession = useCallback\(\s*\n\s*\(sessionId: string, familiarId: string\) => \{\s*\n\s*setScope\("conversation"\);\s*\n\s*window\.setTimeout\(\(\) => \{\s*\n\s*routerRef\.current\?\.openSession\(sessionId, undefined, undefined, familiarId\);\s*\n\s*requestDebugOpen\(\);/,
     "chat-surface opens the member session as a conversation and latches debug-open",
   );
   assert.match(

@@ -210,7 +210,8 @@ BASELINES.offScaleSpacingPx = 1494; // -1: banked — the Memories overhaul (#57
 // popover scaffold, and the new sheet is token-only. Measured 1493 on this
 // branch at origin/main cb1598389.
 BASELINES.offScaleSpacingPx = 1493;
-BASELINES.offScaleRadiusPx = 217;
+// Measured after the Home and Chat composer radius pass (#6589).
+BASELINES.offScaleRadiusPx = 188;
 // +5: the Review Deck cockpit ("Review Deck Cockpit v2.dc.html" handoff,
 // cave-8dj4q) binds five numbers no stylesheet can hold, and no more than
 // five: the two rail widths the USER DRAGS (one `style` object carrying

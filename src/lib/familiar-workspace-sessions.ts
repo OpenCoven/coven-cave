@@ -70,12 +70,26 @@ function matchesFamiliarWorkspacePrefix(
 }
 
 /**
- * Drop sessions whose `project_root` is a familiar-workspace root. Sessions
- * with no/rootless project (the "(no project)" bucket) are kept, as are all
- * sessions whose root is not inside the familiar-workspaces tree — which in
- * normal configurations means every real registered-project session, since
- * project roots live outside that tree. Pure — safe to call on the response
- * path.
+ * A conversation a person had with a familiar. Chats a familiar runs in its
+ * own workspace (Charm drafting a post, Nova answering a question) are still
+ * the operator's chats: they belong in the Chats list, not in the collapsed
+ * flood. Only the familiar's automated runs — journal narratives, reflections,
+ * enhance passes and generated dispatch rows with no saved conversation — are
+ * what the collapse exists to fold away (#6588).
+ */
+function isPersonChat(session: SessionRow): boolean {
+  return session.origin === "chat"
+    && session.hasLocalConversation === true
+    && session.generated !== true;
+}
+
+/**
+ * Drop the automated runs whose `project_root` is a familiar-workspace root.
+ * Sessions with no/rootless project (the "(no project)" bucket) are kept, as
+ * are all sessions whose root is not inside the familiar-workspaces tree —
+ * which in normal configurations means every real registered-project session,
+ * since project roots live outside that tree — and a person's own chats in a
+ * familiar workspace. Pure — safe to call on the response path.
  */
 export function collapseFamiliarWorkspaceSessions(
   sessions: SessionRow[],
@@ -86,8 +100,10 @@ export function collapseFamiliarWorkspaceSessions(
   const prefixes = normalizeFamiliarWorkspacePrefixes(familiarWorkspacesRoot, declaredWorkspaceRoots);
   return sessions.filter(
     (session) =>
-      session.familiarWorkspace !== true &&
-      !matchesFamiliarWorkspacePrefix(session.project_root, prefixes),
+      session.noProject === true || isPersonChat(session) || (
+        session.familiarWorkspace !== true &&
+        !matchesFamiliarWorkspacePrefix(session.project_root, prefixes)
+      ),
   );
 }
 

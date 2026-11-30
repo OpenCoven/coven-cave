@@ -1,5 +1,7 @@
 "use client";
 
+import { NO_PROJECT_ID } from "@/lib/chat-projects";
+
 import "@/styles/cave-composer.css";
 import { ModelInventoryFeedback } from "@/components/model-inventory-feedback";
 import "@/styles/home-composer.css";
@@ -7,12 +9,12 @@ import "@/styles/home-composer.css";
 /**
  * HomeComposer — universal intent surface; the Cave's cold-start view.
  *
- * Home can start chat directly, so it includes an agent selector next to the
- * destination controls instead of requiring a detour through the sidebar.
+ * The shell supplies the acting familiar for Chat and Task.
  */
 
 import {
   type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -48,16 +50,18 @@ import { HOME_DRAFT_KEY, readComposerDraft, useDraftPersistence } from "@/lib/us
 import { useComposerHistory } from "@/lib/use-composer-history";
 import { useDictation } from "@/lib/voice/use-dictation";
 import { useAttachmentStaging } from "@/lib/use-attachment-staging";
+import { useHomeAttachmentDraft } from "@/components/home/home-attachment-draft";
 import { ComposerAttachmentFeedback } from "@/components/composer-attachment-feedback";
 import { useInlineSlashMenus } from "@/lib/use-inline-slash-menus";
 import { canonicalize, inlineSlashCommandPrompt, splitSlashCommandPrompt } from "@/lib/slash-commands";
 import { ComposerOptionsMenu, type ComposerOptionSection } from "@/components/composer-options-menu";
+import { StandardSelect } from "@/components/ui/select";
+import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import { ComposerPlusMenu } from "@/components/composer-plus-menu";
 import { Button } from "@/components/ui/button";
 import { requestSummonFamiliar } from "@/lib/summon-events";
 import type { CaveProject } from "@/lib/cave-projects-types";
-import { ComposerContextChips } from "@/components/composer-context-pill";
-import { FamiliarQuickSwitch } from "@/components/familiar-quick-switch";
+import { ComposerContextChips, type ComposerContextProps } from "@/components/composer-context-pill";
 import { LOCAL_HOST_ID } from "@/lib/chat-hosts";
 import { useKeySymbols } from "@/lib/platform-keys";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
@@ -90,26 +94,30 @@ import {
 export type { Destination } from "@/components/home/home-destinations";
 
 type Props = {
+  /** D0 oversight consumes the shell's existing observations; no extra read. */
+  overview?: ReactNode;
   familiars: ResolvedFamiliar[];
   /** True once the shell's roster fetch has settled successfully, so an
    *  empty `familiars` means "none exist" rather than "still loading". */
   rosterReady?: boolean;
   project: CaveProject | null;
+  projects: CaveProject[];
+  projectValue: string | null;
+  onProjectChange: (id: string | null) => void;
+  projectOpenRequest?: number;
+  createProjectOrThrow?: ComposerContextProps["createProjectOrThrow"];
   /** The shell's answer to "Choose a project…" (#5982): opens the project
    *  picker, or the first-project gate when the familiar has none. */
   onRequestProject?: () => void;
   taskOrigin?: HomeTaskOrigin | null;
   actingFamiliarId: string | null;
-  /** The shell's active familiar — drives the shared selector row's highlight.
-   *  Distinct from `actingFamiliarId`, which is the resolved aggregate actor. */
-  activeFamiliarId: string | null;
-  /** Writes the shell's active familiar (single-select) from the selector row. */
-  onSetActiveFamiliar: (id: string | null) => void;
+  /** Resolve an actor before opening an aggregate draft’s project picker. */
+  onRequestProjectActor: () => void;
   onRequestActingFamiliar: (
     actionLabel: string,
     authorityId: string,
     requiresProjectAccess: boolean,
-  ) => Promise<string | null>;
+  ) => Promise<{ familiarId: string; project: CaveProject | null } | null>;
   onValidateActingFamiliar: (
     familiarId: string,
     authorityId: string,
@@ -153,14 +161,14 @@ const HOME_COMPOSER_MAX_HEIGHT = 332;
 // ─── HomeComposer ─────────────────────────────────────────────────────────────
 
 export function HomeComposer({
+  overview,
   familiars,
   rosterReady = false,
-  project,
+  project, projects, projectValue, onProjectChange, projectOpenRequest, createProjectOrThrow,
   onRequestProject,
   taskOrigin = null,
   actingFamiliarId,
-  activeFamiliarId,
-  onSetActiveFamiliar,
+  onRequestProjectActor,
   onRequestActingFamiliar,
   onValidateActingFamiliar,
   sessions,
@@ -231,12 +239,16 @@ export function HomeComposer({
       textarea.setSelectionRange(nextCaret, nextCaret);
     });
   }, []);
-  // Attachments staged in the composer (50 total, at most 10 non-images);
-  // handed to the opened chat on submit. Shared hook — home adds the limit
-  // toast + SR announce and defers refocus a tick.
+  // The document owns the Home draft through client navigation. A standalone
+  // composer falls back to the same staging hook with its original local life.
+  const sharedAttachments = useHomeAttachmentDraft();
+  const localAttachments = useAttachmentStaging({
+    onLimit: () => onToast(`Attachment limit reached (${MAX_CHAT_ATTACHMENTS} total, ${MAX_CHAT_NON_IMAGE_ATTACHMENTS} other files).`),
+    onAdded: (count) => announce(`Attached ${count} file${count === 1 ? "" : "s"}`, "polite"),
+  });
   const {
     attachments,
-    addFiles,
+    addFiles: stageFiles,
     removeAttachment,
     clearAttachments,
     handlePaste,
@@ -245,11 +257,19 @@ export function HomeComposer({
     notice: attachmentNotice,
     dismissNotice: dismissAttachmentNotice,
     isReading: attachmentsReading,
-  } = useAttachmentStaging({
-    onLimit: () => onToast(`Attachment limit reached (${MAX_CHAT_ATTACHMENTS} total, ${MAX_CHAT_NON_IMAGE_ATTACHMENTS} other files).`),
-    onAdded: (count) => announce(`Attached ${count} file${count === 1 ? "" : "s"}`, "polite"),
-    focus: () => setTimeout(() => textareaRef.current?.focus(), 0),
-  });
+    resetDropTarget,
+  } = sharedAttachments ?? localAttachments;
+  useEffect(() => () => resetDropTarget(), [resetDropTarget]);
+  const addFiles = useCallback(async (files: FileList | File[] | null) => {
+    const textarea = textareaRef.current;
+    const focused = document.activeElement;
+    await stageFiles(files);
+    // A completed read must not move focus from evidence or Settings opened
+    // while it was pending, even if Home has since mounted a new textarea.
+    if (textarea?.isConnected && (document.activeElement === focused || document.activeElement === document.body)) {
+      textarea.focus({ preventScroll: true });
+    }
+  }, [stageFiles]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const selectedFamiliar = useMemo(
     () => familiars.find((familiar) => familiar.id === actingFamiliarId) ?? null,
@@ -273,12 +293,12 @@ export function HomeComposer({
     requiresProjectAccess = true,
   ) => {
     const authorityId = `home-${++actionAuthoritySequenceRef.current}`;
-    const familiarId = await onRequestActingFamiliar(
+    const context = await onRequestActingFamiliar(
       actionLabel,
       authorityId,
       requiresProjectAccess,
     );
-    return familiarId ? { familiarId, authorityId } : null;
+    return context ? { ...context, authorityId } : null;
   }, [onRequestActingFamiliar]);
   const {
     modelState,
@@ -410,7 +430,7 @@ export function HomeComposer({
     completeCommand,
     handleKeyDown: handleMenuKey,
   } = useInlineSlashMenus({
-    text,
+    text: destination === "plan" ? "" : text,
     setText,
     caret: composerCaret,
     onCompleteText: completeComposerText,
@@ -579,32 +599,6 @@ export function HomeComposer({
     setTimeout(() => textareaRef.current?.focus(), 0);
   }, [promptEnhance.reset]);
 
-  // Destination pills behave as a single-select radiogroup: arrow/Home/End
-  // move the selection and the roving focus, matching the ARIA radio pattern.
-  const destGroupRef = useRef<HTMLDivElement>(null);
-  const handleDestKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLDivElement>) => {
-      const nav = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
-      if (!nav.includes(e.key)) return;
-      e.preventDefault();
-      const last = DESTINATIONS.length - 1;
-      const cur = DESTINATIONS.findIndex((d) => d.id === destination);
-      let next = cur < 0 ? 0 : cur;
-      if (e.key === "ArrowRight" || e.key === "ArrowDown") next = cur >= last ? 0 : cur + 1;
-      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = cur <= 0 ? last : cur - 1;
-      else if (e.key === "Home") next = 0;
-      else if (e.key === "End") next = last;
-      const target = DESTINATIONS[next];
-      if (!target) return;
-      setDestination(target.id);
-      destGroupRef.current
-        ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-        [next]?.focus();
-    },
-    [destination],
-  );
-
-
   const handleSubmit = useCallback(async (promptOverride?: string) => {
     const prompt = (promptOverride ?? text).trim();
     // Allow an attachments-only send (chat can carry files with no text); every
@@ -613,7 +607,7 @@ export function HomeComposer({
 
     // Slash commands bypass the destination model entirely — same contract
     // as the chat composer's slash dispatch.
-    if (prompt.startsWith("/")) {
+    if (destination !== "plan" && prompt.startsWith("/")) {
       const { token: rawCmd, args } = splitSlashCommandPrompt(prompt);
       const command = canonicalize(rawCmd) ?? rawCmd;
       if (command === "/model") {
@@ -686,11 +680,6 @@ export function HomeComposer({
       }
       if (command === "/new") {
         if (!requireFamiliar()) return;
-        if (!project) {
-          onToast("Choose a project before starting a chat.");
-          onRequestProject?.();
-          return;
-        }
         const actionFamiliar = await resolveActionFamiliar("Start new chat");
         if (!actionFamiliar) return;
         const { familiarId: actionFamiliarId, authorityId } = actionFamiliar;
@@ -699,7 +688,7 @@ export function HomeComposer({
         setText("");
         clearDraft();
         clearAttachments();
-        onStartChat("", actionFamiliarId, project?.root ?? null, {
+        onStartChat("", actionFamiliarId, actionFamiliar.project?.root ?? null, {
           initialControls: initialChatControls,
         });
         return;
@@ -738,22 +727,17 @@ export function HomeComposer({
       onToast("Add a task title.");
       return;
     }
+    if (destination === "plan" && runtimeHost && isOmnigentHostOptionId(runtimeHost)) {
+      onToast("Choose a local or SSH host to start a read-only planning chat.");
+      return;
+    }
     const actionLabel = homeSubmitLabel(destination, runtimeHost, prompt);
     const isOmnigentRun = actionLabel === "Start Omnigent run";
     if (!requireFamiliar()) return;
-    if (!isOmnigentRun && !project) {
-      onToast(
-        destination === "board"
-          ? "Choose a project before creating a task."
-          : "Choose a project before starting a chat.",
-      );
-      onRequestProject?.();
-      return;
-    }
     const actionFamiliar = await resolveActionFamiliar(actionLabel, !isOmnigentRun);
     if (!actionFamiliar) return;
     const { familiarId: actionFamiliarId, authorityId } = actionFamiliar;
-    if (destination === "chat" && !isOmnigentRun && !(await waitForRuntimeWrite())) {
+    if (destination !== "board" && !isOmnigentRun && !(await waitForRuntimeWrite())) {
       onToast("Runtime selection could not be saved; chat was not started.");
       return;
     }
@@ -794,6 +778,7 @@ export function HomeComposer({
 
     try {
       switch (destination) {
+        case "plan":
         case "chat": {
           if (!(await onValidateActingFamiliar(actionFamiliarId, authorityId))) break;
           pushHistory(prompt);
@@ -813,8 +798,12 @@ export function HomeComposer({
           clearDraft();
           clearAttachments();
           promptEnhance.reset();
-          onStartChat(prompt, actionFamiliarId, project?.root ?? null, {
-            initialControls: initialChatControls,
+          const planning = destination === "plan";
+          const request = planning
+            ? ["Draft a step-by-step plan for the request below. Identify any open questions and how to verify the result. Stop after presenting the plan.", prompt].filter(Boolean).join("\n\n")
+            : prompt;
+          onStartChat(request, actionFamiliarId, actionFamiliar.project?.root ?? null, {
+            initialControls: planning ? { ...initialChatControls, permissionMode: "read" } : initialChatControls,
             initialAttachments: outgoing,
           });
           break;
@@ -830,8 +819,8 @@ export function HomeComposer({
               title: prompt,
               // Attribute the card to the shell-authorized acting familiar.
               familiarId: actionFamiliarId,
-              cwd: project?.root ?? null,
-              projectId: project?.id ?? null,
+              projectId: actionFamiliar.project?.id ?? null,
+              familiarWorkspace: !actionFamiliar.project,
               // Files staged on the composer ride onto the task card. The route
               // stores them lean (metadata + text; image data URLs stripped).
               attachments: attachments.length ? attachments : undefined,
@@ -917,8 +906,7 @@ export function HomeComposer({
   );
 
   return (
-    <div className="home-composer-root">
-
+    <div className="home-composer-root" data-overview={overview ? true : undefined}>
       {/* The hearth card (chat revamp 1a): one centered panel holding the
           greeting, the composer, and the resume/work/snippet sections. */}
       <div className="home-hearth-card">
@@ -926,18 +914,20 @@ export function HomeComposer({
       {/* Headline — presence kicker over the display face, then a one-line
           live-context subtitle (familiar · role · model). */}
       <div className="home-composer-hero">
-        <p className={`home-composer-eyebrow${greeting ? " is-ready" : ""}`}>
+        {!overview ? <p className={`home-composer-eyebrow${greeting ? " is-ready" : ""}`}>
           <span className="home-composer-eyebrow-dot" aria-hidden />
           {greeting ?? "\u00A0"}
-        </p>
-        <h1 className="home-composer-headline">What are we casting today?</h1>
+        </p> : null}
+        {overview ? <h2 className="home-composer-headline">Start a conversation</h2> : <h1 className="home-composer-headline">What are we casting today?</h1>}
         {contextLine ? <p className="home-composer-sub">{contextLine}</p> : null}
         <p className="home-composer-guidance" id={guidanceId}>
           {noFamiliars
             ? "No familiars yet. Summon one to start a chat."
             : destination === "board"
               ? "Describe a task to add to Tasks. Your familiar can pick it up there."
-              : "Choose a familiar and describe what you want to work on."}
+              : destination === "plan"
+                ? "Your familiar will draft a plan in a read-only chat."
+                : "Describe what you want to work on."}
         </p>
         {noFamiliars ? (
           <div className="home-composer-summon">
@@ -956,26 +946,6 @@ export function HomeComposer({
       {/* Composer card — wrapped so the slash menu can render above the
           card without being clipped by the card's `overflow: hidden`. */}
       <div className="home-composer-card-wrap">
-
-        {/* Shared familiar selector (cave-3pnnq): a compact context
-            row directly above the reference composer — and therefore above the
-            Chat/Task destination tabs inside it. The visible label keeps the
-            compact control legible without turning it back into a full-width
-            toolbar. singleRequired keeps Home a one-familiar launch surface;
-            the sidebar switcher is unchanged. */}
-        <div className="home-composer-familiar-context">
-          <span className="home-composer-familiar-label">Familiar</span>
-          <FamiliarQuickSwitch
-            familiars={familiars}
-            activeFamiliarId={activeFamiliarId}
-            sessions={sessions}
-            onSelectFamiliar={(id) => {
-              if (id) onSetActiveFamiliar(id);
-            }}
-            labeled
-            singleRequired
-          />
-        </div>
 
         {/* Slash suggestion popover — anchored above the card so it doesn't
             push the rest of the layout when it opens. */}
@@ -1055,12 +1025,14 @@ export function HomeComposer({
           />
         ) : null}
 
-        {/* Composer card — reference layout: the input leads; the mode pills,
-            attach, model chip, and mic all live INSIDE the card's control row,
-            with a darker attached footer band beneath for context pickers. */}
+        {/* Composer actions sit below the input, with context pickers in the footer. */}
         <div
           className={`home-composer-card cave-composer-panel${dropActive ? " is-drop-active" : ""}`}
           {...dropHandlers}
+          onDrop={(event) => {
+            dropHandlers.onDrop(event);
+            if (event.defaultPrevented) textareaRef.current?.focus({ preventScroll: true });
+          }}
         >
           {dropActive ? (
             <div className="hc-drop-overlay" aria-hidden="true">
@@ -1146,7 +1118,7 @@ export function HomeComposer({
           onPaste={handlePaste}
           onKeyDown={handleKeyDown}
           disabled={sending}
-          aria-label={destination === "board" ? "Task description" : "Chat message"}
+          aria-label={destination === "board" ? "Task description" : destination === "plan" ? "Plan request" : "Chat message"}
           aria-describedby={guidanceId}
           aria-autocomplete="list"
           aria-haspopup="listbox"
@@ -1263,29 +1235,20 @@ export function HomeComposer({
                   selectedFamiliar ? () => setOptionsOpen(true) : undefined
                 }
               />
-              <div
-                className="hc-dest-pills hc-dest-pills--inline"
-                role="radiogroup"
-                aria-label="Send to"
-                ref={destGroupRef}
-                onKeyDown={handleDestKeyDown}
-              >
-                {DESTINATIONS.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    className={`hc-dest-pill focus-ring${destination === d.id ? " active" : ""}`}
-                    role="radio"
-                    aria-checked={destination === d.id}
-                    tabIndex={destination === d.id ? 0 : -1}
-                    onClick={() => setDestination(d.id)}
-                    disabled={sending}
-                  >
-                    <Icon name={d.icon} width={14} aria-hidden />
-                    <span className="hc-dest-label">{d.label}</span>
-                  </button>
-                ))}
-              </div>
+              <StandardSelect<Destination>
+                label="Composer mode"
+                value={destination}
+                options={DESTINATIONS}
+                onChange={setDestination}
+                disabled={sending}
+                className="hc-mode-picker"
+                popoverClassName="hc-mode-menu"
+                renderValue={option => option && <>
+                  {option.icon && <Icon name={option.icon} width={14} aria-hidden />}
+                  <span>{option.label}</span>
+                </>}
+              />
+
             </div>
             <div className="cave-composer-submit-row">
               {/* Circular 32px send (chat revamp 1d): accent outline at rest,
@@ -1295,7 +1258,7 @@ export function HomeComposer({
                 onClick={() => void handleSubmit()}
                 disabled={
                   (!text.trim() && attachments.length === 0) ||
-                  attachmentsReading || sending
+                  !rosterReady || attachmentsReading || sending
                 }
                 data-typing={text.trim() ? "true" : undefined}
                 className="cave-composer-send focus-ring transition-colors"
@@ -1362,10 +1325,13 @@ export function HomeComposer({
         <div className="cave-composer-footer-band home-composer-toolbar">
           <div className="home-composer-toolbar__left">
             <ComposerContextChips
-              projects={project ? [project] : []}
-              projectValue={project?.id ?? null}
-              onProjectChange={() => undefined}
-              showProject={false}
+              projects={projects}
+              projectValue={projectValue ?? NO_PROJECT_ID}
+              allowNoProject
+              projectOpenRequest={projectOpenRequest}
+              onRequestProjectActor={!sending && rosterReady && !selectedFamiliar && !noFamiliars ? onRequestProjectActor : undefined}
+              createProjectOrThrow={createProjectOrThrow}
+              onProjectChange={onProjectChange}
               familiarId={selectedFamiliarId || null}
               runtime={selectedRuntime}
               executionRuntime={runtimeHost && runtimeHost !== LOCAL_HOST_ID
@@ -1393,6 +1359,8 @@ export function HomeComposer({
       {taskOrigin ? (
         <HomeFromTaskRow origin={taskOrigin} onPickSuggestion={insertPrompt} />
       ) : null}
+
+      {overview}
 
       {/* "Continue where you left off" (reference parity 2026-07-22): up to
           three recent resumable sessions as horizontal cards. Only on a blank

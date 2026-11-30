@@ -22,8 +22,8 @@ assert.match(
 );
 assert.match(
   chatView,
-  /const projectSelection = resolveChatProjectSelection\(\{\s*draftId: projectIdDraft,\s*hasSession: Boolean\(session\),\s*sessionProjectRoot: session\?\.project_root,\s*fallbackProjectRoot: projectRoot,\s*taskProjectId: linkedContext\?\.task\?\.projectId,\s*taskCwd: linkedContext\?\.task\?\.cwd,\s*recentProjectRoot,\s*defaultProjectId: savedDefaults\.projectId,\s*projects,\s*\}\);[\s\S]*const resolvedProjectId = projectSelection\.projectId;[\s\S]*const selectedProject = projectSelection\.project;/,
-  "ChatView resolves the selected project through resolveChatProjectSelection, feeding the linked task's project and the most recent chat's project (sessions in unregistered cwds are No project — behaviorally pinned in chat-projects.test.ts)",
+  /const projectSelection = resolveChatProjectSelection\(\{\s*draftId: projectIdDraft,\s*hasSession: Boolean\(sessionId\),\s*sessionProjectRoot: session\?\.project_root,\s*fallbackProjectRoot: projectRoot,\s*taskProjectId: linkedContext\?\.task\?\.projectId,\s*taskCwd: linkedContext\?\.task\?\.cwd,\s*defaultProjectId: initialControls\?\.noProject \? null : defaultId,\s*projects,\s*\}\);[\s\S]*const resolvedProjectId = projectSelection\.projectId;[\s\S]*const selectedProject = projectSelection\.project;/,
+  "ChatView resolves the selected project through resolveChatProjectSelection, feeding the linked task's project and the familiar’s saved default (sessions in unregistered cwds are No project — behaviorally pinned in chat-projects.test.ts)",
 );
 // A brand-new chat keeps a NULL draft so the default (opener root → linked
 // task → most recent chat's project → first project) resolves LIVE — sessions
@@ -49,7 +49,7 @@ assert.doesNotMatch(
 );
 assert.match(
   chatView,
-  /const activeProjectRoot =\s*projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root \?\?\s*session\?\.project_root \?\?\s*projectRoot \?\?\s*""/,
+  /const activeProjectRoot = explicitNoProject \? "" : projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root \?\?\s*session\?\.project_root \?\?\s*projectRoot \?\?\s*""/,
   "ChatView keeps an authorized worktree runtime root ahead of its registered parent root",
 );
 assert.match(
@@ -74,7 +74,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /sessionId && !offlineReadOnly && \(\s*<SessionOverflowMenu[\s\S]*projectId=\{projectIdDraft\}[\s\S]*onProjectChange=\{setProjectIdDraft\}/,
+  /sessionId && !offlineReadOnly && \(\s*<SessionOverflowMenu[\s\S]*projectId=\{resolvedProjectId\}[\s\S]*onProjectChange=\{setProjectIdDraft\}/,
   "The writable active-chat project selector shares the same draft used by send",
 );
 // The empty state (the familiar's starting page) lives in chat-empty-state.tsx
@@ -208,7 +208,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /firstProject\?\.id, linkedContext\?\.task\?\.projectId, linkedContext\?\.task\?\.cwd\]/,
+  /projects, linkedContext\?\.task\?\.projectId, linkedContext\?\.task\?\.cwd\]/,
   "The draft-init effect re-seeds when the linked task arrives (it loads async with the conversation)",
 );
 

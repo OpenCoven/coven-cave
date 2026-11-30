@@ -574,20 +574,66 @@ echo "==> assembling traced sidecar runtime → $DEST"
 node "$ROOT/scripts/sidecar-runtime-closure.mjs" \
   "$ROOT" "$STANDALONE" "$PNPM_STAGE/node_modules" "$DEST"
 
+if [ "$BUILD_PLATFORM" = "darwin" ]; then
+  CONFIRMATION_HELPER="$ROOT/native/confirm-project-folder"
+  if [ ! -x "$CONFIRMATION_HELPER" ]; then
+    echo "ERROR: the macOS folder-confirmation helper was not built" >&2
+    exit 1
+  fi
+  mkdir -p "$DEST/native"
+  cp "$CONFIRMATION_HELPER" "$DEST/native/confirm-project-folder"
+  chmod 755 "$DEST/native/confirm-project-folder"
+fi
+
 echo "==> pruning sidecar runtime for the release target"
 prune_foreign_native_packages "$DEST/node_modules"
 fix_node_pty_spawn_helpers "$DEST/node_modules"
 
 prune_sidecar_nonruntime_files "$DEST"
+
+# Turbopack chunks import sharp by a generated name. Forward each identical
+# staged copy to the canonical package, keeping its ESM and CJS entry points.
+for alias in "$DEST"/.next/node_modules/sharp-*; do
+  [ -d "$alias" ] || continue
+  if diff -qr "$DEST/node_modules/sharp" "$alias" >/dev/null; then
+    rm -rf "$alias"
+    mkdir "$alias"
+    printf '%s\n' '{"exports":{"import":"./index.mjs","require":"./index.cjs"}}' > "$alias/package.json"
+    printf '%s\n' 'export { default } from "sharp";' 'export * from "sharp";' > "$alias/index.mjs"
+    printf '%s\n' 'module.exports = require("sharp");' > "$alias/index.cjs"
+  fi
+done
+
 node "$ROOT/scripts/sidecar-runtime-closure.mjs" --verify "$DEST"
 
 # Sanity check
-for must in node_modules/@next/env node_modules/@swc/helpers/_; do
+for must in node_modules/@next/env node_modules/@swc/helpers/package.json; do
   if [ ! -e "$DEST/$must" ]; then
     echo "==> ! bundle still missing $must — sidecar will not boot" >&2
     exit 1
   fi
 done
+
+# Next's compiled output requires these helper subpaths. The closure drops the
+# package's `_/` resolver shims (#6403), so prove that Node resolves them
+# through the package's exports map from Next's own location, the way the
+# packaged server does, in both module flavours.
+if ! (cd "$DEST" && node -e '
+  const { createRequire } = require("node:module");
+  const fromNext = createRequire(require.resolve("next/package.json"));
+  const helpers = ["_interop_require_default", "_interop_require_wildcard"];
+  for (const name of helpers) {
+    const helper = fromNext(`@swc/helpers/_/${name}`);
+    if (typeof (helper._ ?? helper.default ?? helper) !== "function") throw new Error(`${name} did not load`);
+  }
+  Promise.all(helpers.map((name) => import(`@swc/helpers/_/${name}`))).catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+') >&2 2>&1; then
+  echo "==> ! @swc/helpers subpaths do not resolve from the sidecar bundle — Next will not boot" >&2
+  exit 1
+fi
 
 # Sharp must actually load from the bundle, or familiar raster avatars 404 in
 # the packaged app (#2010). The prune keeps only the build-host-arch native

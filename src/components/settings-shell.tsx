@@ -22,8 +22,9 @@ import { SearchInput } from "@/components/ui/search-input";
 import { prefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/lib/use-viewport";
-import { useIsTauriDesktop } from "@/lib/tauri-platform";
+import { isMacDesktopShell, useIsTauriDesktop } from "@/lib/tauri-platform";
 import { useCelebrationsEnabled, writeCelebrationsEnabled } from "@/lib/celebrations-pref";
+import { quickChatShortcutLabel, setQuickChatShortcutEnabled, useQuickChatShortcutEnabled } from "@/lib/quick-chat-shortcut-pref";
 import { STOP_PHRASE_MAX_LENGTH, appendStopPhrase, parseStopPhrases, removeStopPhraseAt, useStopPhrase, writeStopPhrase } from "@/lib/stop-phrase";
 import { SECTIONS, SETTINGS_INDEX, settingsSectionLabel, type Section, type SettingsIndexEntry } from "./settings-sections";
 import { getBackupPassphraseGuidance } from "@/lib/backup-passphrase-strength";
@@ -137,6 +138,10 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
     selectSection(id);
     setPickerView(false);
   }
+  useEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [section]);
+
   function backToPicker() {
     setPickerView(true);
     if (!embedded && typeof window !== "undefined") {
@@ -201,11 +206,17 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
         return;
       }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const focused = target?.closest<HTMLButtonElement>("button[data-settings-section]");
+        if (!focused) return;
         e.preventDefault();
-        const idx = SECTIONS.findIndex((s) => s.id === section);
+        const idx = SECTIONS.findIndex((s) => s.id === focused.dataset.settingsSection);
         const delta = e.key === "ArrowDown" ? 1 : -1;
         const next = (idx + delta + SECTIONS.length) % SECTIONS.length;
-        openSection(SECTIONS[next].id);
+        const nextId = SECTIONS[next].id;
+        focused.closest("nav")?.querySelector<HTMLButtonElement>(
+          `button[data-settings-section="${nextId}"]`,
+        )?.focus();
+        if (!isMobile) openSection(nextId);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -248,7 +259,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
         {showPicker ? null : (
           <div className="min-w-0">
             <span className="surface-compact-title block truncate">
-              {isMobile && !pickerView ? (activeSection?.label ?? "CovenCave control room") : "CovenCave control room"}
+              {activeSection?.label ?? "Settings"}
             </span>
           </div>
         )}
@@ -260,6 +271,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
             view (iOS-Settings drill-down). Once a section is picked the
             picker hides and the content fills the screen. */}
         <nav
+          aria-label="Settings sections"
           hidden={isMobile && !showPicker}
           className="settings-shell__sidebar shrink-0 py-3 md:w-[200px] md:border-r md:border-[var(--border-hairline)]"
           // minHeight 0 lets the full-screen picker shrink below its rows and
@@ -295,7 +307,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
                     className="focus-ring flex w-full flex-col items-start rounded-[var(--radius-control)] px-2.5 py-[5px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-raised)]"
                   >
                     <span className="text-[length:var(--text-sm)] font-medium">{e.group ?? settingsSectionLabel(e.section)}</span>
-                    <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">{settingsSectionLabel(e.section)}</span>
+                    {e.group && <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">{settingsSectionLabel(e.section)}</span>}
                   </button>
                 </div>
               ))}
@@ -305,6 +317,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
+                data-settings-section={s.id}
                 type="button"
                 onClick={() => openSection(s.id)}
                 aria-current={section === s.id && !showPicker ? "page" : undefined}
@@ -336,6 +349,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
         {/* Content */}
         <main
           ref={contentRef}
+          aria-label={activeSection?.label ?? "Settings"}
           hidden={showPicker}
           className="settings-shell__content min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8 [padding-bottom:calc(1.5rem_+_var(--sai-bottom))]!"
         >
@@ -356,9 +370,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
           {section === "about"    && <AboutSection />}
         </main>
       </div>
-      <footer className="shrink-0 border-t border-[var(--border-hairline)] px-4 py-1.5 text-center text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-        {isMobile ? (pickerView ? "Tap a section to open" : "Back returns to Settings") : "Esc back · ↑↓ navigate sections"}
-      </footer>
+
     </div>
   );
 }
@@ -380,6 +392,7 @@ function GeneralSection() {
       </SettingsGroup>
       <SettingsGroup label="Chat" variant="ruled" panel={false}>
         <StopPhraseField />
+        <QuickChatShortcutToggle />
       </SettingsGroup>
       <SettingsGroup label="Progression" variant="ruled" panel={false}>
         <div className="settings-progression-card">
@@ -450,6 +463,60 @@ function CelebrationsToggle() {
       >
         <span className="settings-switch__knob" aria-hidden />
       </button>
+    </SettingsRow>
+  );
+}
+
+// The opt-in Quick Chat global shortcut (#5980). Desktop only, and off by
+// default: while it is on, the key stops reaching every other app. The shell
+// registers it first; only what it actually did is saved, so a key another
+// app already holds never shows as on.
+function QuickChatShortcutToggle() {
+  const desktop = useIsTauriDesktop();
+  const enabled = useQuickChatShortcutEnabled();
+  const { announce } = useAnnouncer();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  if (!desktop) return null;
+  const key = quickChatShortcutLabel(isMacDesktopShell());
+
+  const toggle = async () => {
+    const next = !enabled;
+    setPending(true);
+    setError("");
+    try {
+      const registered = await setQuickChatShortcutEnabled(next);
+      announce(registered ? `${key} now opens Quick Chat.` : "Quick Chat shortcut is off.");
+      void showSettingsSavedAfterPreferencesFlush();
+    } catch {
+      const message = next
+        ? `Couldn't turn on ${key}. Another app may already use it.`
+        : `Couldn't turn off ${key}.`;
+      setError(message);
+      announce(message, "assertive");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <SettingsRow
+      label="Quick Chat shortcut"
+      description={`${key} opens Quick Chat from any app. While it's on, other apps can't use ${key}.`}
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-checked={enabled}
+        aria-label="Quick Chat shortcut"
+        aria-busy={pending || undefined}
+        disabled={pending}
+        onClick={() => void toggle()}
+        className={`settings-switch focus-ring${enabled ? " is-on" : ""}`}
+      >
+        <span className="settings-switch__knob" aria-hidden />
+      </button>
+      {error ? <p role="alert" className="settings-workspace-error">{error}</p> : null}
     </SettingsRow>
   );
 }
@@ -1001,7 +1068,8 @@ function WorkspacePathField() {
     setFieldError("");
     try {
       const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("shell_open_path", { path });
+      // Reveal, not open: a bundle-shaped path is selected, never launched (#6502).
+      await invoke("shell_reveal_path", { path });
       announce("Workspace folder opened.");
     } catch {
       setFieldError("Couldn't open the workspace folder.");

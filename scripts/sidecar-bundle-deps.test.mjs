@@ -179,13 +179,16 @@ assert.ok(
   "the declared sidecar file-count budget must be a positive integer",
 );
 const sidecarMeasurement = declaredSidecarBudget.measurement;
+const previousMeasurement = declaredSidecarBudget.previousMeasurement;
 const measuredPlatforms = ["windows", "ubuntu", "macos"];
-assert.equal(sidecarMeasurement.on, "2026-10-25", "the release-candidate budget review date must not drift");
+assert.equal(previousMeasurement.on, "2026-10-25", "the release-candidate budget review date must not drift");
 assert.equal(
-  sidecarMeasurement.reference,
+  previousMeasurement.reference,
   "v0.5.15-rc.1 / GitHub Actions run 40147550311",
   "the release-candidate budget must retain its governing evidence reference",
 );
+assert.equal(sidecarMeasurement.commit, "85679229ec45c0799f975f9e892831d00fe3d69e", "pin the measured post-deduplication commit");
+assert.equal(sidecarMeasurement.reference, "https://github.com/OpenCoven/coven-cave/actions/runs/46414502591", "retain the three-platform measurement receipt");
 const governingMeasurement = Math.max(
   ...measuredPlatforms.map((platform) => sidecarMeasurement[platform]),
 );
@@ -205,31 +208,31 @@ assert.equal(
   "the release budget must preserve the established 150-file headroom",
 );
 assert.ok(
-  sidecarMeasurement.featureDelta
-    && Number.isSafeInteger(sidecarMeasurement.featureDelta.fileCount)
-    && sidecarMeasurement.featureDelta.fileCount > 0,
+  previousMeasurement.featureDelta
+    && Number.isSafeInteger(previousMeasurement.featureDelta.fileCount)
+    && previousMeasurement.featureDelta.fileCount > 0,
   "budget metadata must declare the reviewed feature-only file delta",
 );
 assert.equal(
-  sidecarMeasurement.featureDelta.approximateDiskKiB,
+  previousMeasurement.featureDelta.approximateDiskKiB,
   868,
   "the reviewed approximate HPKE disk footprint must not drift",
 );
 assert.equal(
-  sidecarMeasurement.featureDelta.runtimeKind,
+  previousMeasurement.featureDelta.runtimeKind,
   "pure-js",
   "the reviewed HPKE closure must remain pure JavaScript",
 );
 assert.equal(
-  sidecarMeasurement.featureDelta.nativeOrPlatformSubtree,
+  previousMeasurement.featureDelta.nativeOrPlatformSubtree,
   false,
   "the reviewed HPKE closure must not include a native or platform subtree",
 );
 for (const platform of measuredPlatforms) {
   assert.equal(
-    sidecarMeasurement.featureDelta.measured[platform]
-      - sidecarMeasurement.featureDelta.baseline[platform],
-    sidecarMeasurement.featureDelta.fileCount,
+    previousMeasurement.featureDelta.measured[platform]
+      - previousMeasurement.featureDelta.baseline[platform],
+    previousMeasurement.featureDelta.fileCount,
     `${platform} must move by exactly the reviewed feature delta`,
   );
 }
@@ -238,7 +241,7 @@ assert.equal(
   true,
   "the governing Windows count must be identified as observed candidate evidence",
 );
-const releaseDelta = sidecarMeasurement.releaseDelta;
+const releaseDelta = previousMeasurement.releaseDelta;
 assert.equal(releaseDelta.nextTraceFileCount, 8, "the release delta must retain the measured Next trace growth");
 assert.equal(
   releaseDelta.bundledNodeModulesChanged,
@@ -257,7 +260,7 @@ assert.deepEqual(
 );
 for (const platform of measuredPlatforms) {
   assert.equal(
-    sidecarMeasurement[platform] - releaseDelta.baseline[platform],
+    previousMeasurement[platform] - releaseDelta.baseline[platform],
     releaseDelta.platformDeltas[platform],
     `${platform} must move by exactly its recorded v0.5.14 → v0.5.15 candidate delta`,
   );
@@ -301,6 +304,20 @@ assert.match(src, /prune_sidecar_nonruntime_files\(\)/, "sidecar must prune non-
 assert.match(src, /node_modules\/playwright-core/, "sidecar must remove Playwright test runtime from the packaged app");
 assert.match(src, /node_modules\/@types/, "sidecar must remove TypeScript declaration packages from the packaged app");
 assert.match(src, /-name '\*\.map'/, "sidecar must remove source maps from the packaged app");
+// The closure drops @swc/helpers' `_/` resolver shims (#6403), so the bundle
+// must prove the helper subpaths Next requires still resolve through the
+// package's exports map, instead of only checking that a directory exists.
+assert.doesNotMatch(src, /node_modules\/@swc\/helpers\/_;/, "the bundle must not require the pruned `_/` shim directory");
+assert.match(
+  src,
+  /createRequire\(require\.resolve\("next\/package\.json"\)\)/,
+  "the bundle must resolve @swc/helpers from Next's own location",
+);
+assert.match(
+  src,
+  /import\(`@swc\/helpers\/_\/\$\{name\}`\)/,
+  "the bundle must also prove the ESM helper subpaths resolve",
+);
 
 // Sharp is a RUNTIME dependency: the familiar avatar route transcodes seeded
 // raster avatars with it at request time (#2010). It must survive bundling, so

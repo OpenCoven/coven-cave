@@ -369,7 +369,10 @@ async function openControlledStream(page: Page, surface: "main" | "quick") {
   if (surface === "main") {
     await expect(main.locator('.cave-bubble-assistant[data-state="complete"]').last()).toBeVisible({ timeout: 30_000 });
   } else {
-    await expect(main.getByLabel("Project: Response project, Full access (locked for this chat)", { exact: true })).toBeVisible();
+    const picker = main.getByRole("button", { name: "Project", exact: true });
+    await picker.click();
+    await page.getByRole("menu", { name: "Project options" }).getByText("Response project · Full", { exact: true }).click();
+    await expect(picker).toContainText("Response project");
   }
   await main.getByRole(surface === "main" ? "textbox" : "combobox", { name: "Message", exact: true }).fill("Stream a selection fixture");
   await main.getByRole("button", { name: surface === "main" ? "Send message" : "Send", exact: true }).click();
