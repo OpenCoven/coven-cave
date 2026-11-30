@@ -10,6 +10,7 @@ export type ChatHistoryState = "idle" | "loading" | "loaded" | "missing" | "erro
 export type ChatHistorySources = {
   readMemory: (sessionId: string) => ConversationHistoryPayload | null;
   loadNetwork: (sessionId: string) => Promise<ConversationHistoryPayload | null>;
+  waitForSettlement: (sessionId: string, signal: AbortSignal) => Promise<void>;
   loadDurable: (sessionId: string) => Promise<ConversationHistoryPayload | null>;
   persist: (sessionId: string, payload: ConversationHistoryPayload) => void;
   loadFlowTranscript: (sessionId: string) => Promise<string | null>;
@@ -32,6 +33,8 @@ export type ChatHistoryView = {
   setContext: (context: Exclude<ConversationHistoryPayload["context"], undefined>) => void;
   setFallback: (transcript: string | null) => void;
   onPaint: () => void;
+  setFollowingRun: (run: NonNullable<ConversationHistoryPayload["running"]> | null) => void;
+  onFollowedReply: () => void;
 };
 
 /** Load one admitted session's saved history. Cleanup fences publication only;
@@ -67,6 +70,7 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
   if (cachedConversation) {
     view.setContext(cachedConversation.context ?? null);
     applyConversationPayload(cachedConversation);
+    if (cachedConversation.running) view.setState("revalidating");
     view.onPaint();
   } else if (isThreadSwitch) {
     // Thread switch: blank the PREVIOUS thread's transcript synchronously so
@@ -82,8 +86,11 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
     view.setActiveLeafId("");
   }
   let cancelled = false;
+  const watch = new AbortController();
   const unsubscribeAccess = sources.subscribeInvalidation(sessionId, (missing) => {
     cancelled = true;
+    watch.abort();
+    view.setFollowingRun(null);
     view.setFallback(null);
     view.setContext(null);
     const emptyTurns: Turn[] = [];
@@ -128,8 +135,37 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
       },
       onPendingDurable: paintDurable,
     });
+    let followed = false;
+    let followedLeaf: string | undefined;
     try {
-      const json = await historyLoad.network;
+      let json = await historyLoad.network;
+      while (json?.ok && json.conversation && json.running && !cancelled && !hasNewerGeneration()) {
+        if (!paintedConversation || !sameConversationRevision(json.conversation, paintedConversation.conversation)) {
+          view.setContext(json.context ?? null);
+          paintHistory(json);
+          paintedConversation = json;
+        }
+        if (!followed) followedLeaf = json.conversation.activeLeafId;
+        followed = true;
+        view.setState("loaded");
+        view.setFollowingRun(json.running);
+        try {
+          await sources.waitForSettlement(sessionId, watch.signal);
+        } catch (error) {
+          if (cancelled || hasNewerGeneration()) return;
+          if (sources.isAccessDeniedError(error) || sources.isMissingError(error)) throw error;
+          // Even if the notification connection failed, the reply may be on disk.
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+        if (cancelled || hasNewerGeneration()) return;
+        try {
+          json = await sources.loadNetwork(sessionId);
+        } catch (error) {
+          if (sources.isAccessDeniedError(error) || sources.isMissingError(error)) throw error;
+          if (cancelled || hasNewerGeneration()) return;
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+      }
       if (cancelled) return;
       if (hasNewerGeneration()) {
         view.setState("loaded");
@@ -162,6 +198,10 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
           return;
         }
         paintHistory(json);
+        if (followedLeaf && json.conversation.activeLeafId !== followedLeaf) {
+          const reply = view.readTurns().find(turn => turn.id === json.conversation?.activeLeafId);
+          if (reply?.role === "assistant" && !reply.error && reply.lifecycle !== "cancelled") view.onFollowedReply();
+        }
       } else if (json?.ok && json.context) {
         // Known affiliation (e.g. fresh task chat) — no transcript yet.
         if (view.keepLiveSession() || hasNewerGeneration()) {
@@ -251,10 +291,13 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
             : "error",
         );
       }
+    } finally {
+      if (followed && !cancelled) view.setFollowingRun(null);
     }
   })();
   return () => {
     unsubscribeAccess();
+    watch.abort();
     cancelled = true;
   };
 }

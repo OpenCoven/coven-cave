@@ -187,6 +187,18 @@ function isTimeoutOrAbort(error: unknown): boolean {
   return name === "TimeoutError" || name === "AbortError";
 }
 
+/** Wait for the current run on the same authorized path as history. The
+ * wakeup carries no transcript. Every consumer revalidates history afterwards. */
+export async function waitForConversationSettlement(sessionId: string, signal: AbortSignal): Promise<void> {
+  const res = await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}?watch=settlement`, {
+    cache: "no-store",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]),
+  });
+  if (res.status === 401 || res.status === 403) invalidateChatAccess({ sessionId, reason: "denied" });
+  if (res.status === 404 || res.status === 410) invalidateChatAccess({ sessionId, reason: "missing" });
+  if (!res.ok) throw new ConversationLoadError("Chat reattachment failed", res.status);
+}
+
 /** Fetches a conversation and shares an existing request for the same session. */
 export function loadConversation(
   sessionId: string,

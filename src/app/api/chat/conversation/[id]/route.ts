@@ -36,6 +36,9 @@ import {
   sanitizeClientTurns,
 } from "@/lib/server/conversation-write-guards";
 
+import { blockingChatRunId, hasActiveChatRun } from "@/lib/server/chat-stop-registry";
+import { waitForChatRunSettlement } from "@/lib/server/chat-stream-buffer";
+
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -526,7 +529,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // The web chat view opts into on-demand tool outputs (#5581): older, larger
   // outputs are omitted with their length and fetched from ./tool-output when
   // a card opens. Every other reader of this route keeps the full payload.
-  const recentToolOutputsOnly = new URL(req.url).searchParams.get("toolOutputs") === "recent";
+  const paramsForRead = new URL(req.url).searchParams;
+  const recentToolOutputsOnly = paramsForRead.get("toolOutputs") === "recent";
+  // Sample before reading the revision. If persistence races this read, the
+  // pending response still directs the client to revalidate after settlement.
+  const running = recentToolOutputsOnly && hasActiveChatRun(id)
+    ? { runId: blockingChatRunId(id) }
+    : undefined;
   const presentConversation = (conversation: ConversationFile): ConversationFile => {
     const projected = projectConversationDisplay(conversation);
     return recentToolOutputsOnly ? slimConversationToolOutputs(projected) : projected;
@@ -548,8 +557,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // bodiless 304 that never parses, clones or serializes the transcript.
   const revision = await conversationFileRevision(id);
   if (revision) {
+    if (paramsForRead.get("watch") === "settlement") {
+      if (hasActiveChatRun(id)) await waitForChatRunSettlement(blockingChatRunId(id) ?? id, req.signal);
+      // The caller fetches the transcript in a fresh, independently authorized request.
+      return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+    }
     const context = await linkedContextForSession(id);
-    let etag = conversationEtag(revision.digest, recentToolOutputsOnly, context);
+    let etag = conversationEtag(revision.digest, recentToolOutputsOnly, context, running);
     if (migratedResponseTags.has(etag) && ifNoneMatchIncludes(req.headers.get("if-none-match"), etag)) {
       return new NextResponse(null, { status: 304, headers: { ETag: etag, "Cache-Control": "no-store" } });
     }
@@ -564,7 +578,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       const migrated = await conversationFileRevision(id);
       const migratedConv = migrated ? await migrated.load() : null;
       if (migrated && migratedConv) {
-        etag = conversationEtag(migrated.digest, recentToolOutputsOnly, context);
+        etag = conversationEtag(migrated.digest, recentToolOutputsOnly, context, running);
         conv = migratedConv;
       }
     }
@@ -582,6 +596,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         {
           ok: true,
           conversation: presentConversation(sanitizeConversationMetadata(conv)),
+          ...(running ? { running } : {}),
           context,
         },
         { headers },

@@ -34,8 +34,9 @@ for (const status of [401, 403]) {
     f.cancel();
   });
 }
-function fixture({ memory = null, switched = true, flow = false }: {
+function fixture({ memory = null, switched = true, flow = false, waitForSettlement }: {
   memory?: ConversationHistoryPayload | null; switched?: boolean; flow?: boolean;
+  waitForSettlement?: ChatHistorySources["waitForSettlement"];
 } = {}) {
   const network = deferred<ConversationHistoryPayload | null>();
   const durable = deferred<ConversationHistoryPayload | null>();
@@ -53,6 +54,8 @@ function fixture({ memory = null, switched = true, flow = false }: {
   const events: string[] = [];
   const writes: ConversationHistoryPayload[] = [];
   const view: ChatHistoryView = {
+    setFollowingRun: (run) => { events.push(run ? "following" : "detached"); },
+    onFollowedReply: () => {},
     readTurns: () => currentTurns,
     syncTurns: (value) => { currentTurns = value; },
     readResetRevision: () => resetRevision,
@@ -66,6 +69,7 @@ function fixture({ memory = null, switched = true, flow = false }: {
     onPaint: () => { paints += 1; },
   };
   const sources: ChatHistorySources = {
+    waitForSettlement: waitForSettlement ?? (async () => { throw new Error("unexpected live run"); }),
     subscribeInvalidation: (sessionId, invalidate) => subscribeChatAccessInvalidation((change) => {
       if (invalidatesChatSession(change, sessionId)) invalidate(change.reason === "missing");
     }),
@@ -374,5 +378,30 @@ test("missing durable history clears the ownership ref as well as display state"
     await flush();
     assert.deepEqual(f.turns, []);
     assert.deepEqual(f.ownedTurns, []);
+  } finally { f.cancel(); }
+});
+
+test("revocation while reattached aborts the wait and prevents a late transcript repaint", async () => {
+  const { invalidateChatAccess } = await import("../chat-access-invalidation.ts");
+  const wake = deferred<void>();
+  let watchSignal: AbortSignal | undefined;
+  const f = fixture({ waitForSettlement: (_session, signal) => {
+    watchSignal = signal;
+    return wake.promise;
+  } });
+  try {
+    f.network.resolve({ ...payload("visible before revocation"), running: { runId: "active" } });
+    await flush();
+    assert.ok(watchSignal && !watchSignal.aborted);
+    assert.equal(f.turns[0]?.text, "visible before revocation");
+    invalidateChatAccess({ sessionId: "chat", reason: "denied" });
+    assert.ok(watchSignal.aborted);
+    wake.resolve();
+    await flush();
+    assert.deepEqual(f.turns, []);
+    assert.deepEqual(f.ownedTurns, []);
+    assert.equal(f.state, "error");
+    assert.equal(f.writes.length, 0);
+    assert.equal(f.events.filter(event => event === "network").length, 1);
   } finally { f.cancel(); }
 });
