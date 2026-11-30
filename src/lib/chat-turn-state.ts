@@ -122,6 +122,7 @@ export type ConversationHistoryTurn = {
 };
 
 export type ConversationHistoryPayload = {
+  running?: { runId: string | null };
   ok?: boolean;
   context?: ChatLinkedContext | null;
   conversation?: {

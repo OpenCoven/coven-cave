@@ -1763,6 +1763,7 @@ function UsagePlanChip({ usagePlan }: { usagePlan: ChatUsagePlanSnapshot | null 
 function MetaLine({
   session,
   hasResponse,
+  checkingHistory,
   linkedContext,
   busy,
   lifecycle,
@@ -1783,6 +1784,7 @@ function MetaLine({
 }: {
   session: SessionRow | null;
   hasResponse: boolean;
+  checkingHistory: boolean;
   linkedContext: ChatLinkedContext | null;
   busy: boolean;
   lifecycle: ChatTurnLifecycle | null;
@@ -1804,11 +1806,12 @@ function MetaLine({
   /** Supplemental activity shares the metadata row outside its live region. */
   children?: React.ReactNode;
 }) {
-  const state = metaLineState({ busy, lifecycle, error, daemonRunning });
+  const showRunning = busy || (checkingHistory && session?.status === "running");
+  const state = metaLineState({ busy: showRunning, lifecycle, error, daemonRunning });
   // The pill speaks the list's five-state vocabulary; `state` above stays the
   // four-way presentation key for provenance and recovery actions. Both read
   // the same lifecycle, and the pill is what the user is told.
-  const sessionState = chatSessionStateFromLifecycle({ lifecycle, busy, error, daemonRunning });
+  const sessionState = chatSessionStateFromLifecycle({ lifecycle, busy: showRunning, error, daemonRunning });
   // Session-settle flare (cave-q06w): the summoning bloom fires when a LONG
   // run settles — the case where the user context-switched away and the
   // completion is an event. Short replies are their own feedback, so a
@@ -1894,7 +1897,7 @@ function MetaLine({
           because it describes the wire and not the work — a connecting
           session is running, and "connecting" is not an outcome a run can
           finish in. A brand-new chat with nothing to report shows nothing. */}
-      {session || state !== "complete" ? (
+      {(session && !checkingHistory) || state !== "complete" ? (
         <SessionStatusPill
           className="shrink-0"
           status={sessionState.key}
@@ -2226,7 +2229,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [reflecting, setReflecting] = useState(false);
   const [reflectError, setReflectError] = useState<string | null>(null);
   const [threadSignalReport, setThreadSignalReport] = useState<ThreadSelfReport | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
+  const [observedRun, setObservedRun] = useState<{ sessionId: string; runId: string | null } | null>(null);
+  const followingRun = observedRun !== null && observedRun.sessionId === sessionId;
+  const busy = sending || followingRun;
   // "Open daily note" from the completed Reflect: pre-arm the Familiars
   // surface preferences (same registry the detail panel reads), then switch
   // modes — the roster mounts already on the familiar's Daily Notes tab.
@@ -4583,6 +4589,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setHistoryState("loaded");
       return;
     }
+    setObservedRun(null);
     const isThreadSwitch = currentSessionRef.current !== sessionId;
     currentSessionRef.current = sessionId;
     liveSessionIdRef.current = null;
@@ -4691,6 +4698,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         setTurns,
         setActiveLeafId,
         setState: setHistoryState,
+        setFollowingRun: (run) => setObservedRun(run ? { sessionId, runId: run.runId } : null),
+        onFollowedReply: drainNextQueuedMessage,
         setContext: setLinkedContext,
         setFallback: setFlowTranscriptFallback,
         onPaint: () => {
@@ -6326,7 +6335,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     );
 
   const cancelSend = () => {
-    const { runId, sessionId } = stopKeysRef.current;
+    const { runId, sessionId } = followingRun && !abortRef.current ? observedRun : stopKeysRef.current;
     if (runId || sessionId) {
       // Deliberate Stop is an explicit server call (kills the harness and
       // persists the honest cancelled record); the abort below only tears
@@ -8774,6 +8783,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             session={session ?? launchStubSession}
             hasResponse={Boolean(activePendingTurn || lastSettledAssistantTurn)}
             linkedContext={linkedContext}
+            checkingHistory={Boolean(sessionId && (historyState === "idle" || historyState === "loading" || historyState === "revalidating"))}
             busy={busy}
             lifecycle={activeLifecycle}
             pendingSince={activePendingTurn?.createdAt ?? null}
@@ -8964,6 +8974,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           aria-label="Conversation"
           aria-busy={busy || undefined}
         >
+          {followingRun && <p role="status">Waiting for the running response…</p>}
           {flowBackedSession ? (
             <div className="flex flex-wrap items-center gap-3 p-4 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
               <p>This is a read-only Flow execution, not a Chat conversation.</p>
