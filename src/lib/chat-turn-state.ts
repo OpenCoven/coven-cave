@@ -99,6 +99,7 @@ export type Turn = {
 
 export type ConversationHistoryTurn = {
   id: string;
+  attentionClearOperationId?: string;
   parentId?: string | null;
   role: string;
   text: string;

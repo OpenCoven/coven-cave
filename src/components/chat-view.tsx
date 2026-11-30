@@ -655,6 +655,8 @@ type ChatSendControls = {
  *  turn the familiar has already received. */
 type QueuedChatMessage = {
   id: string;
+  /** An observed run must settle successfully before this item can auto-send. */
+  observedRunId?: string | null;
   text: string;
   attachments: ChatAttachment[];
   mentionedFiles: string[];
@@ -2093,6 +2095,7 @@ function MobileChatActionStrip({
   autoSelected,
   autoRunning,
   busy,
+  canStop,
   canRetry,
   canAttach,
   hasSession,
@@ -2106,6 +2109,7 @@ function MobileChatActionStrip({
   autoSelected: boolean;
   autoRunning: boolean;
   busy: boolean;
+  canStop: boolean;
   canRetry: boolean;
   canAttach: boolean;
   hasSession: boolean;
@@ -2135,7 +2139,7 @@ function MobileChatActionStrip({
         <Icon name="ph:arrow-clockwise" width={13} aria-hidden />
         Retry
       </button>
-      <button type="button" onClick={onStop} disabled={!busy} className="cave-mobile-action-chip">
+      <button type="button" onClick={onStop} disabled={!canStop} className="cave-mobile-action-chip">
         <Icon name="ph:x-bold" width={13} aria-hidden />
         Stop
       </button>
@@ -2233,6 +2237,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [observedRun, setObservedRun] = useState<{ sessionId: string; runId: string | null } | null>(null);
   const followingRun = observedRun !== null && observedRun.sessionId === sessionId;
   const busy = sending || followingRun;
+  const canStop = followingRun ? Boolean(observedRun.runId) : sending;
   // "Open daily note" from the completed Reflect: pre-arm the Familiars
   // surface preferences (same registry the detail panel reads), then switch
   // modes — the roster mounts already on the familiar's Daily Notes tab.
@@ -3527,14 +3532,28 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   );
   const drainNextQueuedMessage = useCallback(() => {
     const [next, ...rest] = queuedMessagesRef.current;
-    if (!next) return;
+    if (!next || next.observedRunId !== undefined) return;
     queuedMessagesRef.current = rest;
     setQueuedMessages(rest);
     void sendQueuedMessageRef.current(next);
   }, []);
+  const releaseObservedQueue = useCallback((runId: string) => {
+    const queue = queuedMessagesRef.current;
+    if (!queue.some(message => message.observedRunId === runId)) return;
+    // Only this run's follow-ups join normal sequential delivery. Other
+    // observed items retain their fence, including unidentifiable legacy runs.
+    queuedMessagesRef.current = queue.map(message =>
+      message.observedRunId === runId ? { ...message, observedRunId: undefined } : message,
+    );
+    setQueuedMessages(queuedMessagesRef.current);
+    if (queue[0]?.observedRunId === runId) drainNextQueuedMessage();
+  }, [drainNextQueuedMessage]);
   const enqueueMessage = useCallback(
     (message: Omit<QueuedChatMessage, "id">) => {
-      const item: QueuedChatMessage = { id: crypto.randomUUID(), ...message };
+      const item: QueuedChatMessage = {
+        id: crypto.randomUUID(), ...message,
+        ...(followingRun ? { observedRunId: observedRun.runId } : {}),
+      };
       queuedMessagesRef.current = [...queuedMessagesRef.current, item];
       setQueuedMessages(queuedMessagesRef.current);
       announce(
@@ -3542,7 +3561,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         "polite",
       );
     },
-    [announce],
+    [announce, followingRun, observedRun],
   );
   const removeQueuedMessage = useCallback(
     (id: string) => {
@@ -4699,7 +4718,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         setActiveLeafId,
         setState: setHistoryState,
         setFollowingRun: (run) => setObservedRun(run ? { sessionId, runId: run.runId } : null),
-        onFollowedReply: drainNextQueuedMessage,
+        hasQueuedReplyForRun: (id) => queuedMessagesRef.current.some(message => message.observedRunId === id),
+        onFollowedReply: releaseObservedQueue,
         setContext: setLinkedContext,
         setFallback: setFlowTranscriptFallback,
         onPaint: () => {
@@ -6335,7 +6355,24 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     );
 
   const cancelSend = () => {
-    const { runId, sessionId } = followingRun && !abortRef.current ? observedRun : stopKeysRef.current;
+    if (followingRun) {
+      // A reloaded tab owns neither the session alias nor a local controller.
+      // A delayed click may only address the run shown when it was clicked.
+      if (!observedRun.runId) {
+        announce("Stop is unavailable for this turn.", "polite");
+        return;
+      }
+      void fetch("/api/chat/stop", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ runId: observedRun.runId }),
+      }).then(res => {
+        if (!res.ok) throw new Error();
+        announce("Stop requested.", "polite");
+      }).catch(() => announce("Stop could not be confirmed.", "assertive"));
+      return;
+    }
+    const { runId, sessionId } = stopKeysRef.current;
     if (runId || sessionId) {
       // Deliberate Stop is an explicit server call (kills the harness and
       // persists the honest cancelled record); the abort below only tears
@@ -8364,6 +8401,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               autoSelected={autoModeSelected}
               autoRunning={autoMissionActive}
               busy={busy}
+              canStop={canStop}
               canRetry={Boolean(lastFailedSend)}
               canAttach={attachments.length < MAX_CHAT_ATTACHMENTS}
               hasSession={Boolean(sessionId)}
@@ -8641,6 +8679,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                         variant="destructive"
                         className="cave-composer-stop"
                         onClick={cancelSend}
+                        disabled={!canStop}
                         title="Stop response (esc)"
                         aria-label="Cancel response"
                         aria-keyshortcuts="Escape"

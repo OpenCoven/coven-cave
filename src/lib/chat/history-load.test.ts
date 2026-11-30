@@ -34,9 +34,10 @@ for (const status of [401, 403]) {
     f.cancel();
   });
 }
-function fixture({ memory = null, switched = true, flow = false, waitForSettlement }: {
+function fixture({ memory = null, switched = true, flow = false, waitForSettlement, reload, queuedRunId }: {
   memory?: ConversationHistoryPayload | null; switched?: boolean; flow?: boolean;
   waitForSettlement?: ChatHistorySources["waitForSettlement"];
+  reload?: ChatHistorySources["loadNetwork"]; queuedRunId?: string;
 } = {}) {
   const network = deferred<ConversationHistoryPayload | null>();
   const durable = deferred<ConversationHistoryPayload | null>();
@@ -55,7 +56,8 @@ function fixture({ memory = null, switched = true, flow = false, waitForSettleme
   const writes: ConversationHistoryPayload[] = [];
   const view: ChatHistoryView = {
     setFollowingRun: (run) => { events.push(run ? "following" : "detached"); },
-    onFollowedReply: () => {},
+    hasQueuedReplyForRun: id => id === queuedRunId,
+    onFollowedReply: (id) => { events.push(`reply:${id}`); },
     readTurns: () => currentTurns,
     syncTurns: (value) => { currentTurns = value; },
     readResetRevision: () => resetRevision,
@@ -68,13 +70,19 @@ function fixture({ memory = null, switched = true, flow = false, waitForSettleme
     setFallback: (value) => { fallback = value; },
     onPaint: () => { paints += 1; },
   };
+  let firstRead = true;
   const sources: ChatHistorySources = {
     waitForSettlement: waitForSettlement ?? (async () => { throw new Error("unexpected live run"); }),
     subscribeInvalidation: (sessionId, invalidate) => subscribeChatAccessInvalidation((change) => {
       if (invalidatesChatSession(change, sessionId)) invalidate(change.reason === "missing");
     }),
     readMemory: () => memory,
-    loadNetwork: () => { events.push("network"); return network.promise; },
+    loadNetwork: (id) => {
+      events.push("network");
+      if (!firstRead && reload) return reload(id);
+      firstRead = false;
+      return network.promise;
+    },
     loadDurable: () => { events.push("durable"); return durable.promise; },
     persist: (_id, value) => { writes.push(value); },
     loadFlowTranscript: () => { events.push("flow"); return flowTranscript.promise; },
@@ -405,3 +413,66 @@ test("revocation while reattached aborts the wait and prevents a late transcript
     assert.equal(f.events.filter(event => event === "network").length, 1);
   } finally { f.cancel(); }
 });
+
+test("an active read clears stale board context without repainting identical turns", async () => {
+  const saved = payload("Unchanged");
+  const wait = deferred<void>();
+  const f = fixture({ memory: { ...saved, context: { task: null, tasks: [], github: [] } },
+    waitForSettlement: () => wait.promise });
+  try {
+    const painted = f.turns;
+    f.network.resolve({ ...saved, running: { runId: "A" }, context: null });
+    await flush();
+    assert.equal(f.context, null);
+    assert.equal(f.turns, painted);
+  } finally { f.cancel(); wait.resolve(); }
+});
+
+for (const scenario of ["early wake", "lost watch", "replacement observed", "replacement with own queue", "replacement already saved",
+  "unknown run", "cancelled", "failed"] as const) {
+  test(`reattachment queue ownership: ${scenario}`, async t => {
+    const original = scenario === "unknown run" ? null : "A";
+    const replacement = scenario.startsWith("replacement");
+    const active = (runId: string | null): ConversationHistoryPayload =>
+      ({ ...payload("Saved prompt"), running: { runId } });
+    const prompt = { id: "user", role: "user", text: "Prompt", attentionClearOperationId: replacement ? "B" : "A" };
+    const answer = { id: "reply", parentId: prompt.id, role: "assistant", text: "Reply",
+      cancelled: scenario === "cancelled", isError: scenario === "failed" };
+    const saved = { ok: true, conversation: { activeLeafId: answer.id, turns: [prompt, answer] } };
+    const reads = [saved] as ConversationHistoryPayload[];
+    if (scenario === "early wake") reads.unshift(active(original));
+    if (scenario === "replacement observed" || scenario === "replacement with own queue") reads.unshift(active("B"));
+    const f = fixture({
+      queuedRunId: scenario === "replacement with own queue" ? "B" : "A",
+      waitForSettlement: async () => { if (scenario === "lost watch") throw new Error("Disconnected"); },
+      reload: async () => { assert.ok(reads.length); return reads.shift()!; },
+    });
+    try {
+      if (scenario === "lost watch") t.mock.timers.enable({ apis: ["setTimeout"] });
+      f.network.resolve(active(original));
+      await flush();
+      if (scenario === "lost watch") { t.mock.timers.tick(1500); await flush(); }
+      assert.deepEqual(f.turns.map(turn => turn.id), ["user", "reply"]);
+      const natural = scenario === "early wake" || scenario === "lost watch";
+      const expected = natural ? ["reply:A"] : scenario === "replacement with own queue" ? ["reply:B"] : [];
+      assert.deepEqual(f.events.filter(event => event.startsWith("reply:")), expected);
+      assert.equal(f.writes.length, 1);
+    } finally { f.cancel(); }
+  });
+}
+
+for (const status of [401, 403]) {
+  test(`a ${status} settlement refusal removes observed and owned history`, async () => {
+    const f = fixture({ waitForSettlement: async () => { throw new ConversationLoadError("Refused", status); } });
+    try {
+      f.network.resolve({ ...payload("Cached"), running: { runId: "A" } });
+      await flush();
+      assert.deepEqual(f.turns, []);
+      assert.deepEqual(f.ownedTurns, []);
+      assert.equal(f.context, null);
+      assert.equal(f.state, "error");
+      assert.equal(f.writes.length, 0);
+      assert.deepEqual(f.events.filter(event => event.startsWith("reply:")), []);
+    } finally { f.cancel(); }
+  });
+}
