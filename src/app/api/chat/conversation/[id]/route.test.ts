@@ -1198,3 +1198,40 @@ test("history projection is idempotent and preserves ambiguity in the stored has
   original.turns[0].tools.push({ id: nativeId, name: "Read", status: "ok", output: "Safe output" });
   assert.equal(findDisplayToolOutput(original, tools[0].id).kind, "ambiguous", "different stored IDs cannot silently merge even with equal outputs");
 });
+
+test("resume metadata changes the web history ETag even with unchanged turns, and a stale watcher does not attach to the replacement", async () => {
+  const { registerChatRun, unregisterChatRun } = await import("@/lib/server/chat-stop-registry");
+  const { openRunBuffer } = await import("@/lib/server/chat-stream-buffer");
+  const id = "history-resume-replacement";
+  const url = "http://localhost/api/chat/conversation/" + id;
+  const history = (etag?: string) => GET(new Request(url + "?toolOutputs=recent", {
+    headers: etag ? { "if-none-match": etag } : undefined,
+  }), paramsFor(id));
+  writeConversation(id, [{ id: "prior", role: "assistant", text: "Prior turn", createdAt: "2026-06-01T00:00:00Z" }]);
+  const idle = await history();
+  const runId = "current-run";
+  const owner = registerChatRun([id, runId], () => {}, { runId });
+  let attachments = 0;
+  const buffer = openRunBuffer([id, runId], { attach: () => { attachments++; }, detach: () => {} }, owner);
+  try {
+    const active = await history(idle.headers.get("etag"));
+    assert.equal(active.status, 200);
+    assert.deepEqual((await active.json()).running, { runId });
+    const activeTag = active.headers.get("etag");
+    assert.notEqual(activeTag, idle.headers.get("etag"));
+    assert.equal((await history(activeTag)).status, 304);
+    const stale = await GET(new Request(url + "?watch=settlement", {
+      headers: { "x-cave-observed-run": "previous-run" }, signal: AbortSignal.timeout(1000),
+    }), paramsFor(id));
+    assert.equal(stale.status, 204);
+    assert.equal(await stale.text(), "");
+    assert.equal(attachments, 0);
+    unregisterChatRun(owner);
+    const settled = await history(activeTag);
+    assert.equal(settled.status, 200);
+    assert.equal((await settled.json()).running, undefined);
+  } finally {
+    buffer.finish();
+    unregisterChatRun(owner);
+  }
+});

@@ -385,7 +385,7 @@ test("revocation while reattached aborts the wait and prevents a late transcript
   const { invalidateChatAccess } = await import("../chat-access-invalidation.ts");
   const wake = deferred<void>();
   let watchSignal: AbortSignal | undefined;
-  const f = fixture({ waitForSettlement: (_session, signal) => {
+  const f = fixture({ waitForSettlement: (_session, _runId, signal) => {
     watchSignal = signal;
     return wake.promise;
   } });

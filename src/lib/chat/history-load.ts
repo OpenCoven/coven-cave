@@ -10,7 +10,7 @@ export type ChatHistoryState = "idle" | "loading" | "loaded" | "missing" | "erro
 export type ChatHistorySources = {
   readMemory: (sessionId: string) => ConversationHistoryPayload | null;
   loadNetwork: (sessionId: string) => Promise<ConversationHistoryPayload | null>;
-  waitForSettlement: (sessionId: string, signal: AbortSignal) => Promise<void>;
+  waitForSettlement: (sessionId: string, runId: string | null, signal: AbortSignal) => Promise<void>;
   loadDurable: (sessionId: string) => Promise<ConversationHistoryPayload | null>;
   persist: (sessionId: string, payload: ConversationHistoryPayload) => void;
   loadFlowTranscript: (sessionId: string) => Promise<string | null>;
@@ -150,7 +150,7 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
         view.setState("loaded");
         view.setFollowingRun(json.running);
         try {
-          await sources.waitForSettlement(sessionId, watch.signal);
+          await sources.waitForSettlement(sessionId, json.running.runId, watch.signal);
         } catch (error) {
           if (cancelled || hasNewerGeneration()) return;
           if (sources.isAccessDeniedError(error) || sources.isMissingError(error)) throw error;
