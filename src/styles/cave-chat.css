@@ -1,8 +1,0 @@
-/* Chat conversation stylesheet facade. Module order is the original cascade. */
-@import "./cave-chat/bubbles.css";
-@import "./cave-chat/activity.css";
-@import "./cave-chat/transcript.css";
-@import "./cave-chat/auxiliary-surfaces.css";
-@import "./cave-chat/start-from.css";
-@import "./cave-chat/session-chrome.css";
-@import "./cave-chat/run-rail.css";

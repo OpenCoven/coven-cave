@@ -1,5 +1,0 @@
-// Explicit Research host contract. Keep exports scoped; never export *.
-export type {
-  Familiar,
-  SessionRow,
-} from "@/lib/types";

@@ -1,7 +1,0 @@
-/* Board stylesheet facade. Imports retain the source order and selector cascade. */
-@import "./board/chrome-table.css";
-@import "./board/kanban-inspector.css";
-@import "./board/github-list.css";
-@import "./board/github-detail.css";
-@import "./board/mobile-card-stack.css";
-@import "./board/gantt-fallbacks.css";
