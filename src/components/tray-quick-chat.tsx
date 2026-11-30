@@ -366,21 +366,6 @@ function QuickChatTabPane({
     >
       {needsIntroduction || needsRepair ? <aside className="quick-chat-first-use" aria-label="Compact chat guidance"><p>{firstUse.error ?? (needsIntroduction ? "Complete the introduction in the main Cave window. This chat and draft stay here." : firstUse.payload?.resolution.kind === "repair" ? firstUse.payload.resolution.message : "Review the saved context.")}</p><Button size="xs" onClick={() => void reviewIntroduction()}>{needsIntroduction ? "Continue introduction in Cave" : "Review default context in Cave"}</Button><Button size="xs" variant="ghost" onClick={() => void firstUse.refresh()}>Check saved context again</Button></aside> : null}
       {!sessionId && firstUse.payload?.resolution.kind === "ready" && !projectLaunchReady && !needsIntroduction ? <Button size="xs" variant="ghost" onClick={applySavedDefaultContext}>Use saved default context</Button> : null}
-      <QuickChatControlsRow
-        loading={loading}
-        familiars={familiars}
-        selectedFamiliarId={selectedFamiliarId}
-        onPickFamiliar={pickFamiliar}
-        projects={projects}
-        projectsLoading={projectsLoading}
-        projectsError={projectsError}
-        selectedProjectRoot={selectedProjectRoot}
-        onPickProjectRoot={pickProjectRoot}
-        showFamiliarPicker={showAgentPicker && !pickerDismissed && messages.length === 0}
-        projectAttention={projectAttention}
-        projectHintId={quickChatSendHintId(inputId)}
-      />
-
       <QuickChatThread
         messages={messages}
         familiar={selectedFamiliar}
@@ -421,6 +406,21 @@ function QuickChatTabPane({
         onModelControlChange={setModelControl}
         leading={
           <div className="flex min-w-0 items-center gap-1.5">
+            <QuickChatControlsRow
+        loading={loading}
+        familiars={familiars}
+        selectedFamiliarId={selectedFamiliarId}
+        onPickFamiliar={pickFamiliar}
+        projects={projects}
+        projectsLoading={projectsLoading}
+        projectsError={projectsError}
+        projectLocked={Boolean(sessionId) || sending}
+        selectedProjectRoot={selectedProjectRoot}
+        onPickProjectRoot={pickProjectRoot}
+        showFamiliarPicker={showAgentPicker && !pickerDismissed && messages.length === 0}
+        projectAttention={projectAttention}
+        projectHintId={quickChatSendHintId(inputId)}
+      />
             <span className="quick-chat-meta-chip" aria-label={`Execution mode: ${permissionMode === "read" ? "Explore, read only" : "Build"}`}>{permissionMode === "read" ? "Explore" : "Build"}</span>
             {/* Only once there is a chat to open: before the first reply it
                 was a permanently disabled icon with nothing to explain it. */}

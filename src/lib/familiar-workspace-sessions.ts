@@ -100,7 +100,7 @@ export function collapseFamiliarWorkspaceSessions(
   const prefixes = normalizeFamiliarWorkspacePrefixes(familiarWorkspacesRoot, declaredWorkspaceRoots);
   return sessions.filter(
     (session) =>
-      isPersonChat(session) || (
+      session.noProject === true || isPersonChat(session) || (
         session.familiarWorkspace !== true &&
         !matchesFamiliarWorkspacePrefix(session.project_root, prefixes)
       ),

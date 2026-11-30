@@ -245,13 +245,13 @@ for (const destination of ["project", "session"] as const) {
   });
 }
 
-test("a saved default is restored into the shared Chat workspace selection", async ({ page }) => {
+test("the reviewed familiar is restored into the global Chat filter", async ({ page }) => {
   const state: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
   await fixture(page, state);
   await page.goto("/?mode=chat");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("cave:workspace:project-scope:v1"))).toBe(JSON.stringify(PROJECT.id));
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cave:workspace:familiar-filter:v1"))).toBe(JSON.stringify(["nova"]));
   const filter = await openChatFilter(page);
-  await expect(filter.controls.getByRole("button", { name: /^Switch project: Practice garden/ })).toBeVisible();
+  await expect(filter.controls.getByRole("button", { name: /^Switch project:/ })).toHaveCount(0);
   await expect(filter.controls.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
   await filter.close();
 });

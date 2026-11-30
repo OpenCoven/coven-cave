@@ -113,11 +113,11 @@ assert.doesNotMatch(
   "picker should use shared CSS/tokenized radii instead of hard-coded rounded classes",
 );
 
-// ── Home composer: the shell rail owns project selection ────────────────────
+// ── Home composer: the input owns project selection ────────────────────
 assert.match(
   homeComposer,
-  /<ComposerContextChips[\s\S]*?showProject=\{false\}/,
-  "Home suppresses its redundant project picker while retaining model context",
+  /<ComposerContextChips[\s\S]*?projectValue=\{projectValue \?\? NO_PROJECT_ID\}/,
+  "Home carries its draft project in the composer context controls",
 );
 assert.doesNotMatch(
   homeComposer,

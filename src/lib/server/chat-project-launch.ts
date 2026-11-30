@@ -176,6 +176,20 @@ export function chatProjectLaunchRefusalBody(error: ChatProjectLaunchError): {
   };
 }
 
+/** An untagged chat runs only in its actor's workspace. A project that
+ * overlaps that directory must go through the ordinary project grant checks. */
+export function assertUntaggedWorkspace(
+  workspace: string,
+  projects: readonly { root: string; rootRealpath?: string | null }[],
+): void {
+  const root = realpathNativeOrResolve(workspace);
+  if (root !== workspace || projects.some(project =>
+    [realpathNativeOrResolve(project.root), project.rootRealpath].some(folder =>
+      folder && (isInsideRoot(root, folder) || isInsideRoot(folder, root))))) {
+    throw new ChatProjectLaunchError("project_access_denied", 403, "The familiar workspace overlaps a registered project. Select the project to continue.");
+  }
+}
+
 export type ChatProjectLaunchDeps = {
   validateProjectRoot(
     root: string,

@@ -659,7 +659,7 @@ assert.equal(await deleteConversation("legacy-linear-conversation"), true);
   // fails: bump the version in cave-conversations.ts, then update both pins.
   assert.deepEqual(
     { version: SUMMARY_INDEX_VERSION, digest: summaryDerivationSourceDigest() },
-    { version: 2, digest: "829ef6ae3fc3e7753b91297acc680cfc6e8213166923dab05c8f0a9997438edc" },
+    { version: 3, digest: "32ef511d28ec2dc0d082faa52f14f3c8bde1aa5c69729ee1e37d2533fab27b70" },
     "summary derivation changed: bump SUMMARY_INDEX_VERSION and update this pin",
   );
   const { existsSync, readFileSync } = await import("node:fs");

@@ -323,10 +323,9 @@ export function ChatSurface({
   // latch survives until the ChatView mounts, so ordering is forgiving.
   const debugGroupSession = useCallback(
     (sessionId: string, familiarId: string) => {
-      onSetActiveFamiliar(familiarId);
       setScope("conversation");
       window.setTimeout(() => {
-        routerRef.current?.openSession(sessionId);
+        routerRef.current?.openSession(sessionId, undefined, undefined, familiarId);
         requestDebugOpen();
       }, 0);
     },
@@ -393,7 +392,6 @@ export function ChatSurface({
     const onOpenSession = (e: Event) => {
       const d = (e as CustomEvent<{ sessionId?: string; familiarId?: string | null }>).detail;
       if (!d?.sessionId) return;
-      if (d.familiarId) onSetActiveFamiliar(d.familiarId);
       setScope("conversation");
       window.setTimeout(() => routerRef.current?.openSession(d.sessionId!, undefined, undefined, d.familiarId ?? null), 0);
     };
@@ -457,7 +455,6 @@ export function ChatSurface({
     if (consumedPendingActionNonce.current === pendingChatAction.nonce) return;
     consumedPendingActionNonce.current = pendingChatAction.nonce;
     if (pendingChatAction.kind === "new") {
-      if (pendingChatAction.familiarId) onSetActiveFamiliar(pendingChatAction.familiarId);
       setScope("conversation");
       window.setTimeout(
         () => routerRef.current?.newChat(
@@ -475,7 +472,6 @@ export function ChatSurface({
       return;
     }
     if (pendingChatAction.kind === "open") {
-      if (pendingChatAction.familiarId) onSetActiveFamiliar(pendingChatAction.familiarId);
       setScope("conversation");
       const findQuery = pendingChatAction.findQuery;
       const autoVoice = pendingChatAction.autoVoice;

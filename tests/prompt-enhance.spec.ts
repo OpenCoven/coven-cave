@@ -97,6 +97,7 @@ function generationOriginOf(url: string): string {
 async function seed(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
+    localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId: "e2e-project" }));
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
@@ -117,7 +118,7 @@ async function openHome(page: Page) {
   const draft = page.getByRole("textbox", { name: "Chat message" });
   await expect(draft).toBeVisible({ timeout: 45_000 });
   // Start after the intended context is restored; changing it cancels Enhance.
-  await expect(page.getByRole("button", { name: "Switch project: E2E Project", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Project: E2E Project/ })).toBeVisible();
   return draft;
 }
 
