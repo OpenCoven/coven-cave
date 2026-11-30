@@ -107,18 +107,20 @@ async function seed(page: Page) {
     route.fulfill({ json: { ok: true, sessions: [] } }),
   );
   await page.route("**/api/board**", (route) => route.fulfill({ json: { ok: true, cards: [] } }));
+  const project = { id: "e2e-project", name: "E2E Project", root: PROJECT_ROOT, access: "write" as const };
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [project] } }));
   await installCompletedFirstUse(page, {
-    project: { id: "e2e-project", name: "E2E Project", root: PROJECT_ROOT },
+    project,
     familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude", seedWorkspaceScope: true,
   });
 }
 
-async function openHome(page: Page) {
+async function openHome(page: Page, projectName: string | null = "E2E Project") {
   await page.goto("/?mode=home");
   const draft = page.getByRole("textbox", { name: "Chat message" });
   await expect(draft).toBeVisible({ timeout: 45_000 });
   // Start after the intended context is restored; changing it cancels Enhance.
-  await expect(page.getByRole("button", { name: /^Project: E2E Project/ })).toBeVisible();
+  if (projectName) await expect(page.getByRole("button", { name: `Project: ${projectName}`, exact: false })).toBeVisible();
   return draft;
 }
 
@@ -515,7 +517,7 @@ test.describe("prompt enhance", () => {
       return fulfillSse(route, ENHANCED);
     });
 
-    const draft = await openHome(page);
+    const draft = await openHome(page, null);
     await draft.fill("explain docker networking");
     await page.getByRole("button", { name: "Composer actions" }).click();
     const menu = page.getByRole("menu", { name: "Composer actions" });

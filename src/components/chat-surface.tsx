@@ -329,7 +329,7 @@ export function ChatSurface({
         requestDebugOpen();
       }, 0);
     },
-    [onSetActiveFamiliar, routerRef],
+    [routerRef],
   );
   const railController = useWorkspaceRailController({
     // Measure the room left AFTER the resizable threads rail.
