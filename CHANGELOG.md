@@ -38,6 +38,12 @@ Confirm folder in place (#6563).
 - **"GitHub on" can use the desktop's `gh` login** (#6531). A familiar counts
   as connected to GitHub when `gh` is signed in on this computer. Cave only
   checks the login status. It never reads the token or passes it on.
+- **Update the Coven CLI from Settings** (#6599). Settings offers Update
+  Coven CLI when a newer version is published, and Check and update for a
+  current one. Cave installs the published version through its usual install
+  path and checks the new executable; a daemon you had stopped stays
+  stopped. If the install fails, you can copy the command and run it
+  yourself.
 - **Sign in when Codex is signed out** (#6548). Chat and Canvas offer a
   sign-in action, and device login lets you finish on this computer with your
   security key.
@@ -69,6 +75,9 @@ Confirm folder in place (#6563).
 - **A refreshed macOS title bar and icon rail** (#6507): a compact title band
   and a 48px monochrome navigation rail. Navigation and actions are
   unchanged.
+- **Settings is easier to move around** (#6599). The header names the
+  section you are in, a new section opens at the top, and the arrow keys move
+  between sections when the section list has focus.
 - **Update details in one place** (#6546, #6547). Settings no longer repeats
   update status across the overview, About and OpenCoven tools, and the
   desktop sidebar no longer shows a version label.
