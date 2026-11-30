@@ -147,6 +147,29 @@ test.describe("Task work handoff (#6562)", () => {
     expect(log.sendSessions).toEqual(["s-reserved"]);
   });
 
+  // The Board's cards can arrive before the first-use state. A link handled
+  // in that window read as an unfinished introduction, skipped the server and
+  // opened the task without its prompt.
+  test("a #work link waits for the first-use state before reopening a reserved task", async ({ page, baseURL }) => {
+    const log: Log = { starts: 0, sends: 0, sendSessions: [] };
+    const { projectId: _projectId, ...unscoped } = RESERVED;
+    await mockApp(page, log, baseURL, [], unscoped);
+    let journeyHeld = 0;
+    await page.route("**/api/onboarding/journey", async (route) => {
+      if (route.request().method() === "GET") {
+        journeyHeld += 1;
+        await new Promise((resolve) => setTimeout(resolve, 3_000));
+      }
+      await route.fallback();
+    });
+    await page.goto(`/?mode=board#work-${RESERVED.id}`);
+    await page.waitForSelector(".task-work-cockpit .cave-chat-linear", { timeout: 60_000 });
+    await expect.poll(() => log.sends, { timeout: 30_000 }).toBe(1);
+    expect(journeyHeld, "the first-use read was held back").toBeGreaterThan(0);
+    expect(log.starts, "the reopen asked the server").toBe(1);
+    expect(log.sendSessions).toEqual(["s-reserved"]);
+  });
+
   test("a reserved task with no project still opens when the server refuses the reopen", async ({ page, baseURL }) => {
     const log: Log = { starts: 0, sends: 0, sendSessions: [] };
     const { projectId: _projectId, ...unscoped } = RESERVED;
