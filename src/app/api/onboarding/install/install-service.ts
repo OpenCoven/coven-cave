@@ -234,9 +234,9 @@ function npmBesideDetectedCoven(detected: string): { npmPath: string; prefix: st
  */
 async function npmForDetectedCoven(detected: string): Promise<{ npmPath: string; prefix: string } | null> {
   // covenBin can return the real npm entry point instead of its global bin symlink.
-  const entrySuffix = path.join("lib", "node_modules", "@opencoven", "cli", "bin", "coven.js");
+  const entrySuffix = ["lib", "node_modules", "@opencoven", "cli", "bin", "coven.js"].join(path.sep);
   if (process.platform !== "win32" && detected.endsWith(path.sep + entrySuffix)) {
-    detected = path.join(detected.slice(0, -entrySuffix.length), "bin", "coven");
+    detected = path.join(/* turbopackIgnore: true */ detected.slice(0, -entrySuffix.length), "bin", "coven");
   }
   const adjacent = npmBesideDetectedCoven(detected);
   if (adjacent) return adjacent;
