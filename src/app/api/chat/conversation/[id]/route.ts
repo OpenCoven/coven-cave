@@ -558,7 +558,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const revision = await conversationFileRevision(id);
   if (revision) {
     if (paramsForRead.get("watch") === "settlement") {
-      if (hasActiveChatRun(id)) await waitForChatRunSettlement(blockingChatRunId(id) ?? id, req.signal);
+      const currentRunId = blockingChatRunId(id);
+      // Only attach to the run observed on this authorized conversation. If
+      // it settled or was replaced in transit, return to history immediately.
+      if (hasActiveChatRun(id) && req.headers.get("x-cave-observed-run") === currentRunId) {
+        await waitForChatRunSettlement(currentRunId ?? id, req.signal);
+      }
       // The caller fetches the transcript in a fresh, independently authorized request.
       return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
     }
