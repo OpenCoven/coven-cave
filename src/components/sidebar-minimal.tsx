@@ -43,8 +43,6 @@ import type { SessionRow } from "@/lib/types";
 import type { InboxItem } from "@/lib/cave-inbox";
 import type { InboxPrefs } from "@/lib/cave-inbox-prefs";
 import { type WorkspaceNavMode } from "@/lib/workspace-navigation";
-import type { CaveProject } from "@/lib/cave-projects-types";
-import type { CreateProjectOptions } from "@/lib/chat-add-project";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 export type SidebarRoleSurfaceRow = {
   /** Generic workspace mode string (`surface:<id>`) — the sidebar never
@@ -89,23 +87,6 @@ export type SidebarMinimalProps = {
   /** Live counts surfaced as small nav badges (omitted/0 -> no badge). */
   boardOpenCount?: number;
   scheduleNeedsCount?: number;
-  // ── Project / workspace context (Task 6) ──────────────────────────────────
-  projects: CaveProject[];
-  projectId: string | null;
-  project: CaveProject | null;
-  projectLoading: boolean;
-  projectError: string | null;
-  reloadProjects: () => void;
-  onProjectChange: (projectId: string | null) => void;
-  createProjectOrThrow?: (
-    name: string,
-    root: string,
-    options?: CreateProjectOptions,
-  ) => Promise<CaveProject>;
-  projectCrew: ResolvedFamiliar[];
-  projectCrewLoading: boolean;
-  projectCrewError: string | null;
-  reloadProjectCrew: () => void;
   contextNotice: string | null;
 };
 
@@ -275,18 +256,6 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
         // than disappearing with the component that happened to host it.
         newChatTitle={platformizeHint("New chat (⌘N)", keys)}
         newChatTrailing={<kbd className="rail-header__new-kbd">{platformizeHint("⌘N", keys)}</kbd>}
-        projects={props.projects}
-        projectId={props.projectId}
-        project={props.project}
-        projectLoading={props.projectLoading}
-        projectError={props.projectError}
-        reloadProjects={props.reloadProjects}
-        onProjectChange={props.onProjectChange}
-        createProjectOrThrow={props.createProjectOrThrow}
-        projectCrew={props.projectCrew}
-        projectCrewLoading={props.projectCrewLoading}
-        projectCrewError={props.projectCrewError}
-        reloadProjectCrew={props.reloadProjectCrew}
         contextNotice={props.contextNotice}
         // Mobile only. On desktop the project and familiar pickers live in the
         // title bar (WorkspaceContextSwitcher, #4967) — rendering them here too

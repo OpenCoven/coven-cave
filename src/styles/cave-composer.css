@@ -12,9 +12,9 @@
 
 .cave-composer-panel {
   overflow: visible;
-  /* Chat revamp 1d: quieter card — hairline border, 14px radius token. */
+  /* The footer follows the same panel corners across appearance settings. */
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-panel);
   background:
     linear-gradient(
       180deg,
@@ -283,7 +283,7 @@
   min-width: 0;
   padding: var(--space-1) var(--space-2);
   border-top: 1px solid var(--border-hairline);
-  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
   background: color-mix(in oklch, var(--bg-base) 62%, transparent);
 }
 
@@ -781,7 +781,7 @@
   gap: var(--space-2);
   overflow: hidden;
   border: 1px solid var(--border-hairline);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: color-mix(in oklch, var(--bg-panel) 95%, var(--bg-base));
   box-shadow: 0 18px 60px oklch(0 0 0 / 34%);
   opacity: 0;

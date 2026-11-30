@@ -20,7 +20,7 @@ assert.match(
 );
 assert.match(
   chat,
-  /const activeProjectRoot =\s*projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root/,
+  /const activeProjectRoot = explicitNoProject \? "" :\s*projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root/,
   "an authorized worktree should keep its runtime root while the parent project stays selected",
 );
 assert.match(
@@ -102,11 +102,7 @@ assert.match(
 assert.match(chat, /const projectRootForRequest = requestedProjectRoot;\s*sendGenerationRef\.current \+= 1;\s*setBusy\(true\);/, "every send bumps the generation");
 const resets = chat.match(/setProjectsFixNeeded\(false\);\s*setFolderConfirm\(null\);/g) ?? [];
 assert.ok(resets.length >= 2, "a new send and Dismiss should both clear the confirm target");
-assert.doesNotMatch(
-  chat,
-  /\ballowNoProject\b/,
-  "Chat project pickers should not offer a project-free launch",
-);
+assert.match(chat, /allowNoProject=\{!sessionId\}/, "only a new draft can clear its project");
 assert.doesNotMatch(
   sessionHeader,
   /\ballowNoProject\b/,
@@ -138,7 +134,7 @@ assert.doesNotMatch(
   /projectsLoading|projectsError|projectsLoadedSuccessfully|projectLaunchReady/,
   "Home should not recreate shell-owned project loading or eligibility state",
 );
-assert.doesNotMatch(home, /\ballowNoProject\b/, "Home should not offer No project for Chat launch");
+assert.match(home, /\ballowNoProject\b/, "Home can send an untagged draft");
 assert.doesNotMatch(
   home,
   /noProjectId:\s*NO_PROJECT_ID/,
@@ -146,7 +142,7 @@ assert.doesNotMatch(
 );
 assert.match(
   home,
-  /if \(!isOmnigentRun && !project\) \{[\s\S]{0,300}?return;\s*\}[\s\S]{0,300}?const actionFamiliar = await resolveActionFamiliar/,
+  /if \(destination === "board" && !project\) \{[\s\S]{0,300}?return;\s*\}[\s\S]{0,300}?const actionFamiliar = await resolveActionFamiliar/,
   "Home project-bound submits should fail before requesting an actor or clearing the draft",
 );
 assert.match(

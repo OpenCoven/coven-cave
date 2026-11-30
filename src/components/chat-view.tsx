@@ -131,12 +131,8 @@ import {
 import { CHAT_COMPOSER_PREFS_CHANGED_EVENT, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import { shouldShowDockedComposer } from "@/lib/chat-composer-visibility";
 import { isFlowSession, useFlowDiscussion } from "@/lib/flow-discussion";
-import {
-  newSessionDefaults,
-  newSessionDefaultsMatch,
-  readNewSessionDefaults,
-  writeNewSessionDefaults,
-} from "@/lib/chat-new-session-defaults";
+import { newSessionDefaultsMatch } from "@/lib/chat-new-session-defaults";
+import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
 import { CHAT_REPLY_COMPLETED_EVENT } from "@/lib/setup-events";
 import { stampFirstReplyOnce } from "@/lib/first-run-stamps";
 import { buildQuotedPrompt, buildReplySnippet, type ReplyTarget } from "@/lib/chat-reply";
@@ -340,7 +336,6 @@ import {
   NO_PROJECT_ID,
   chatProjectById,
   projectIdForRoot,
-  recentChatProjectRoot,
   resolveChatProjectSelection,
 } from "@/lib/chat-projects";
 import { addChatProject, projectNameForRoot } from "@/lib/chat-add-project";
@@ -2514,12 +2509,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [usagePlan, setUsagePlan] = useState<ChatUsagePlanSnapshot | null>(null);
   // "Save as default" (Chat.dc.html 2b): pins the current project so a
   // brand-new chat stops inferring it from the most recent chat. Project only —
-  // see chat-new-session-defaults for why model is deferred (cave-x0k78). Read once —
-  // the value only matters at session start, and re-reading would fight a
-  // picker the user is actively using.
-  const [savedDefaults, setSavedDefaults] = useState(() =>
-    typeof window === "undefined" ? newSessionDefaults() : readNewSessionDefaults(window.localStorage),
-  );
+  // An explicit draft choice takes precedence over this familiar’s saved default.
+  const { defaultId, setDefault } = useFamiliarProjectPreferences(familiar.id);
 
   const [thinkingEffort, setThinkingEffort] = useState<ComposerThinkingEffort>(() => readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).thinkingEffort);
   const [responseSpeed, setResponseSpeed] = useState<ComposerResponseSpeed>(() => readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).responseSpeed);
@@ -2570,33 +2561,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     () => scopedProjects.filter((project) => project.access !== undefined),
     [scopedProjects],
   );
-  const firstProject = projects[0] ?? null;
-  const recentProjectRoot = useMemo(
-    () => recentChatProjectRoot(sessions ?? [], projects),
-    [sessions, projects],
-  );
   const projectSelection = resolveChatProjectSelection({
     draftId: projectIdDraft,
-    hasSession: Boolean(session),
+    hasSession: Boolean(sessionId),
     sessionProjectRoot: session?.project_root,
     fallbackProjectRoot: projectRoot,
     taskProjectId: linkedContext?.task?.projectId,
     taskCwd: linkedContext?.task?.cwd,
-    recentProjectRoot,
-    defaultProjectId: savedDefaults.projectId,
+    defaultProjectId: initialControls?.noProject ? null : defaultId,
     projects,
   });
   const resolvedProjectId = projectSelection.projectId;
   const selectedProject = projectSelection.project;
   // Worktree roots remain distinct from their registered parent project.
-  const activeProjectRoot =
-    projectSelection.unregisteredRoot ??
-    selectedProject?.root ??
-    session?.project_root ??
-    projectRoot ??
-    "";
+  const awaitingSavedDefault = !sessionId && projectIdDraft === null && !initialControls?.noProject && defaultId &&
+    (!projectsLoadedSuccessfully || projectsLoading || projectsError);
+  const explicitNoProject = !awaitingSavedDefault && resolvedProjectId === NO_PROJECT_ID && !projectSelection.unregisteredRoot;
+  const activeProjectRoot = explicitNoProject ? "" : projectSelection.unregisteredRoot ?? selectedProject?.root ?? session?.project_root ?? projectRoot ?? "";
   const freezeComposeContext = useCallback(() => {
-    // Once submitted, late session recency must not move an inferred project.
+    // Keep the submitted context while the new session row is loading.
     // Do not pin a worktree's parent ID: that would replace its execution root.
     if (!sessionId && projectIdDraft === null && selectedProject && !projectSelection.unregisteredRoot) {
       setProjectIdDraft(selectedProject.id);
@@ -2805,12 +2788,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const currentNewSessionDefaults = {
     projectId: resolvedProjectId === NO_PROJECT_ID ? null : resolvedProjectId,
   };
-  const defaultsAlreadySaved = newSessionDefaultsMatch(savedDefaults, currentNewSessionDefaults);
+  const defaultsAlreadySaved = newSessionDefaultsMatch({ projectId: defaultId }, currentNewSessionDefaults);
   const saveNewSessionDefaults = useCallback(() => {
     const next = { projectId: resolvedProjectId === NO_PROJECT_ID ? null : resolvedProjectId };
-    writeNewSessionDefaults(typeof window === "undefined" ? null : window.localStorage, next);
-    setSavedDefaults(next);
-  }, [resolvedProjectId]);
+    setDefault(next.projectId);
+  }, [resolvedProjectId, setDefault]);
 
   // ── Code reading (cave-f6mu9) ─────────────────────────────────────────────
   // A code block in the transcript is a claim about a file; the inspector is
@@ -2847,12 +2829,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     [activeProjectRoot, familiar.display_name, session?.title],
   );
 
-  const projectLaunchReady =
+  const projectLaunchReady = explicitNoProject || (
     projectsLoadedSuccessfully &&
     !projectsLoading &&
     !projectsError &&
     selectedProject?.access !== undefined &&
-    Boolean(activeProjectRoot);
+    Boolean(activeProjectRoot));
   const projectLaunchMessage = projectsLoading
     ? "Checking project access…"
     : projectsError
@@ -5563,12 +5545,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       requestedProjectRoot === activeProjectRoot
         ? selectedProject
         : chatProjectById(projectIdForRoot(requestedProjectRoot, projects), projects);
-    const projectLaunchReadyForRequest =
+    const projectLaunchReadyForRequest = (explicitNoProject && !requestedProjectRoot) || (
       projectsLoadedSuccessfully &&
       !projectsLoading &&
       !projectsError &&
       requestProject?.access !== undefined &&
-      Boolean(requestedProjectRoot);
+      Boolean(requestedProjectRoot));
     if (!projectLaunchReadyForRequest) {
       setError(projectLaunchMessage);
       setProjectRootRequired(true);
@@ -5890,7 +5872,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           ...(origin ? { origin } : {}),
           sessionId: liveGeneration.sessionId,
           ...(startNewConversation ? { startNewConversation: true } : {}),
-          projectRoot: projectRootForRequest,
+          ...(explicitNoProject && !projectRootForRequest ? { noProject: true } : { projectRoot: projectRootForRequest }),
           modelControls: controlsOverride?.modelControls ?? modelControls,
           // Send the selected access level; the server refuses unsupported modes.
           permissionMode: controlsOverride?.permissionMode ?? permissionMode,
@@ -7590,15 +7572,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // rename or create), which would discard an in-session selection. (The header
   // delete confirm resets itself — HeaderDeleteButton is keyed on sessionId.)
   //
-  // Brand-new chats keep a NULL draft on purpose: the default project (opener
-  // root → linked task → most recent chat's project → first project) resolves
-  // LIVE in resolveChatProjectSelection until the user picks or starts a send, so
-  // the recency signal still applies when sessions land after boot (an eager
-  // first-project seed would freeze it out), and a background sessions
-  // refresh can never clobber an explicit pick. Only switching compose
-  // targets clears a prior pick — and only while sessionId is still null: a
-  // just-minted session whose row hasn't landed in the list yet must keep the
-  // pick its first send used.
+  // Resolve a new draft from its opener, task and familiar-specific default.
+  // Preserve an explicit choice while its first send is being promoted to a session.
   const draftViewKeyRef = useRef<string | null>(null);
   useEffect(() => {
     const viewKey = sessionId
@@ -7641,7 +7616,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       promptEnhance.reset();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, session?.project_root, projectRoot, firstProject?.id, linkedContext?.task?.projectId, linkedContext?.task?.cwd]);
+  }, [sessionId, session?.project_root, projectRoot, projects, linkedContext?.task?.projectId, linkedContext?.task?.cwd]);
 
   // Re-read the per-session dismiss flag whenever the active chat changes, so
   // dismissing one chat doesn't silently hide the nudge on a different chat.
@@ -7878,6 +7853,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const chatContextControls = (
     <ComposerContextChips
       projects={projects}
+      allowNoProject={!sessionId}
       projectValue={resolvedProjectId}
       onProjectChange={setProjectIdDraft}
       familiarId={familiar.id ?? null}
@@ -7932,6 +7908,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }}
       context={{
         projects,
+        allowNoProject: !sessionId,
         projectValue: resolvedProjectId,
         onProjectChange: setProjectIdDraft,
         familiarId: familiar.id ?? null,
@@ -8770,8 +8747,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             {sessionId && !offlineReadOnly && (
               <SessionOverflowMenu
                 key={sessionId}
+                familiarId={familiar.id}
                 projects={projects}
-                projectId={projectIdDraft}
+                projectId={resolvedProjectId}
                 onProjectChange={setProjectIdDraft}
                 onAddProject={overflowAddProject.beginAddProject}
                 sessionId={sessionId}

@@ -7,7 +7,7 @@
 // project is refused before any launch, while Explore there and Build on a
 // writable project still launch. Cave never adds a wider sandbox (#3297).
 import assert from "node:assert/strict";
-import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -91,4 +91,13 @@ assert.equal(launches.length, 2, build.body);
 assert.ok(!launches[1].argv.includes("--permission"), JSON.stringify(launches[1].argv));
 assert.ok(!launches[1].argv.some((arg) => /danger-full-access/.test(arg)), JSON.stringify(launches[1].argv));
 
+// An explicit untagged send uses the server-resolved actor workspace.
+const workspace = path.join(process.env.COVEN_HOME, "workspaces", "familiars", "sage");
+await mkdir(workspace, { recursive: true });
+const untagged = await send({ noProject: true, permissionMode: "read" });
+assert.equal(untagged.status, 200, untagged.body);
+assert.equal((await calls()).at(-1).cwd, await realpath(workspace));
+const conflicting = await send({ noProject: true, projectRoot: readRoot });
+assert.equal(conflicting.status, 400);
+assert.equal((await calls()).length, 3);
 console.log("route-read-project-admission.integration.test.ts: ok");

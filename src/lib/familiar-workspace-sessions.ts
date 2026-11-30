@@ -84,11 +84,14 @@ export function collapseFamiliarWorkspaceSessions(
 ): SessionRow[] {
   // Normalize the prefix list once, then test each row inline.
   const prefixes = normalizeFamiliarWorkspacePrefixes(familiarWorkspacesRoot, declaredWorkspaceRoots);
-  return sessions.filter(
-    (session) =>
-      session.familiarWorkspace !== true &&
-      !matchesFamiliarWorkspacePrefix(session.project_root, prefixes),
-  );
+  return sessions.filter((session) => {
+    // Older conversations record the familiar workspace as their runtime cwd.
+    // Keep their human chat history alongside explicitly untagged new chats.
+    const untaggedHumanChat = !session.project_root && session.hasLocalConversation &&
+      session.origin === "chat" && session.initiator?.kind === "human";
+    return session.noProject === true || untaggedHumanChat ||
+      (session.familiarWorkspace !== true && !matchesFamiliarWorkspacePrefix(session.project_root, prefixes));
+  });
 }
 
 /**

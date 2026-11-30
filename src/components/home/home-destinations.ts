@@ -1,15 +1,17 @@
 import type { IconName } from "@/lib/icon";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 
-export type Destination = "chat" | "board";
+export type Destination = "chat" | "board" | "plan";
 
-export const DESTINATIONS: { id: Destination; label: string; icon: IconName }[] = [
-  { id: "chat", label: "Chat", icon: "ph:chat-circle-dots" },
-  { id: "board", label: "Task", icon: "ph:kanban" },
+export const DESTINATIONS: { value: Destination; label: string; icon: IconName }[] = [
+  { value: "chat", label: "Chat", icon: "ph:chat-circle-dots" },
+  { value: "board", label: "Task", icon: "ph:kanban" },
+  { value: "plan", label: "Plan", icon: "ph:list-checks" },
 ];
 
 export function homeSubmitLabel(destination: Destination, runtimeHost: string | null, prompt: string) {
   if (destination === "board") return "Create task";
+  if (destination === "plan") return "Draft plan";
   if (runtimeHost && prompt.trim() && isOmnigentHostOptionId(runtimeHost)) return "Start Omnigent run";
   return "Send message";
 }
@@ -25,6 +27,7 @@ export function placeholderFor(
   destination: Destination,
   familiarName: string | null,
 ): string {
+  if (destination === "plan") return "What would you like to plan?";
   if (destination === "chat") {
     return familiarName?.trim() ? `Message ${familiarName.trim()}…` : "Describe the work…";
   }
