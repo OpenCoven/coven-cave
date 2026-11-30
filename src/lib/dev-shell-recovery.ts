@@ -30,6 +30,11 @@ const RECOVERABLE_PATTERNS = [
   /error loading dynamically imported module/i,
   /Importing a module script failed/i,
   /Failed to load (?:script|resource|chunk)/i,
+  // Turbopack: the browser still holds module ids from before the server
+  // rebuilt (a branch switch or pull under a running dev server added or moved
+  // a module), so a chunk names a module whose factory never arrived. Only a
+  // hard reload refetches a consistent module graph.
+  /module factory is not available/i,
 ];
 
 function messageOf(reason: unknown): string {
@@ -52,6 +57,25 @@ export function isRecoverableShellFailure(reason: unknown): boolean {
   const message = messageOf(reason);
   if (!message) return false;
   return RECOVERABLE_PATTERNS.some((pattern) => pattern.test(message));
+}
+
+/**
+ * Error boundaries catch render-time failures before they reach `window`, so
+ * the overlay's `error` listener never sees a stale module that broke a
+ * surface. Boundaries hand such failures over through this event instead.
+ */
+export const DEV_SHELL_FAILURE_EVENT = "coven-cave:dev-shell-failure";
+
+/**
+ * Called from an error boundary with the error it caught. Development only,
+ * and only for reload-curable failures; every other error stays with the
+ * boundary that caught it.
+ */
+export function reportDevShellFailure(reason: unknown): void {
+  if (process.env.NODE_ENV !== "development") return;
+  if (typeof window === "undefined") return;
+  if (!isRecoverableShellFailure(reason)) return;
+  window.dispatchEvent(new CustomEvent(DEV_SHELL_FAILURE_EVENT, { detail: reason }));
 }
 
 const PROBE_BACKOFF_MS = [500, 1000, 2000, 3000, 5000];

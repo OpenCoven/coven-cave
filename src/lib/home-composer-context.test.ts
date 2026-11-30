@@ -16,6 +16,7 @@ describe("Home submit action", () => {
     ["chat", null, "Hello", "Send message"],
     ["chat", "omnigent:fleet", "Hello", "Start Omnigent run"],
     ["chat", "omnigent:fleet", "  ", "Send message"],
+    ["plan", null, "Outline a change", "Draft plan"],
     ["board", null, "Task", "Create task"],
     ["board", "omnigent:fleet", "Task", "Create task"],
   ])("names %s / %s consistently with dispatch", (destination, host, prompt, label) => {

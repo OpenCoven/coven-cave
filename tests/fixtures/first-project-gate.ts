@@ -1,9 +1,6 @@
 import type { Page } from "@playwright/test";
 
-/** Seed a daemon-less Cave with one familiar (Cody) and no projects. With
- *  `activeFamiliar` (the default) Cody is the active familiar, which opens the
- *  first-project gate on Home and Chat by itself; without it the gate waits
- *  for an explicit request (#5982). */
+/** One familiar with no registered projects. */
 export async function seedFirstProjectGate(page: Page, options: { activeFamiliar?: boolean } = {}) {
   const activeFamiliar = options.activeFamiliar ?? true;
   await page.context().addCookies([
@@ -25,11 +22,13 @@ export async function seedFirstProjectGate(page: Page, options: { activeFamiliar
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
 }
 
-/** Boot Cave with one active familiar and no projects, which opens the
- *  first-project gate on Home and Chat. Daemon-less: routes are mocked. */
-export async function openFirstProjectGate(page: Page, path = "/?mode=chat") {
+/** Workspace chat is always available. An explicit project-bound command opens setup. */
+export async function openFirstProjectGate(page: Page) {
   await seedFirstProjectGate(page);
-  await page.goto(path);
+  await page.goto("/?mode=home");
+  const input = page.getByRole("textbox", { name: "Chat message" });
+  await input.fill("/review the current changes");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
   const gate = page.getByRole("dialog", { name: "Create your first project" });
   await gate.waitFor({ timeout: 60_000 });
   return gate;

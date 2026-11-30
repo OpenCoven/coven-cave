@@ -27,7 +27,10 @@ async function seed(page: Page, active = true) {
   await page.addInitScript((hasActive) => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("p1"));
-    if (hasActive) localStorage.setItem("cave:active-familiar", "nova");
+    if (hasActive) {
+      localStorage.setItem("cave:active-familiar", "nova");
+      localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId: "p1" }));
+    }
   }, active);
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT] } }));
@@ -57,15 +60,17 @@ test("Home names Chat and Task actions and preserves the draft across selection 
   await expect(message).toBeVisible();
   await message.fill("Keep this brief while I choose where it goes");
   await expect(home.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
-  await home.getByRole("radio", { name: "Task", exact: true }).click();
+  await home.getByRole("button", { name: "Composer mode" }).click();
+  await page.getByRole("menuitemradio", { name: "Task", exact: true }).click();
   await expect(home.getByRole("textbox", { name: "Task description" })).toHaveValue("Keep this brief while I choose where it goes");
   await expect(home.getByRole("button", { name: "Create task", exact: true })).toBeEnabled();
   await expect(home.locator(".home-composer-guidance")).toContainText("add to Tasks");
-  await home.getByRole("radio", { name: "Chat", exact: true }).click();
+  await home.getByRole("button", { name: "Composer mode" }).click();
+  await page.getByRole("menuitemradio", { name: "Chat", exact: true }).click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("cave:home-composer-draft:v1"))).toContain("Keep this brief");
   await page.reload();
   await expect(message).toHaveValue("Keep this brief while I choose where it goes");
-  await expect(message).toHaveAccessibleDescription("Choose a familiar and describe what you want to work on.");
+  await expect(message).toHaveAccessibleDescription("Describe what you want to work on.");
 });
 
 test("Home creates a task with the chosen familiar and project", async ({ page }) => {
@@ -80,11 +85,12 @@ test("Home creates a task with the chosen familiar and project", async ({ page }
   });
   await page.goto("/?mode=home");
   const home = page.locator(".home-composer-root");
-  await home.getByRole("radio", { name: "Task", exact: true }).click();
+  await home.getByRole("button", { name: "Composer mode" }).click();
+  await page.getByRole("menuitemradio", { name: "Task", exact: true }).click();
   await home.getByRole("textbox", { name: "Task description" }).fill("Refine the first message");
   await home.getByRole("button", { name: "Create task", exact: true }).click();
   await expect.poll(() => created).toMatchObject({
-    title: "Refine the first message", familiarId: "nova", projectId: "p1", cwd: PROJECT.root,
+    title: "Refine the first message", familiarId: "nova", projectId: "p1", familiarWorkspace: false,
   });
 });
 
@@ -103,6 +109,7 @@ test("Home sends its brief to the chosen familiar and project", async ({ page })
   });
   await page.goto("/?mode=home");
   const home = page.locator(".home-composer-root");
+  await expect(home.getByRole("button", { name: /^Project: Cave/ })).toBeVisible();
   await home.getByRole("textbox", { name: "Chat message" }).fill("Refine the first message");
   await home.getByRole("button", { name: "Send message", exact: true }).click();
   await expect.poll(() => sends.length).toBe(1);
@@ -127,9 +134,12 @@ test("new chat keeps the composer, project default and existing work reachable i
   expect(composerBox).not.toBeNull();
   expect(workBox).not.toBeNull();
   expect(workBox!.y).toBeGreaterThanOrEqual(composerBox!.y + composerBox!.height);
+  await dash.getByRole("button", { name: /^Project: Cave/ }).click();
+  await page.getByRole("menuitemradio", { name: "Familiar workspace", exact: true }).click();
   const defaults = dash.getByRole("button", { name: "Use project by default" });
   await defaults.scrollIntoViewIfNeeded();
   await expect(defaults).toBeInViewport();
+  await page.keyboard.press("Tab");
   await defaults.focus();
   await expect(defaults).toBeFocused();
   expect(await defaults.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");

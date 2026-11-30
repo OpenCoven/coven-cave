@@ -21,6 +21,7 @@ const ENABLED_MENU_ITEM_SELECTOR =
  *  small popover on the kebab. Item lists come from the pure
  *  chat-session-menu-model so the contents are testable without React. */
 export function SessionOverflowMenu({
+  familiarId,
   projects,
   projectId,
   onProjectChange,
@@ -39,6 +40,7 @@ export function SessionOverflowMenu({
   deleting = false,
   onDelete,
 }: {
+  familiarId: string;
   projects: CaveProject[];
   projectId: string | null;
   onProjectChange: (value: string) => void;
@@ -279,6 +281,7 @@ export function SessionOverflowMenu({
       </Popover>
       <ProjectPickerPopover
         open={projectPickerOpen}
+        preferenceFamiliarId={familiarId}
         onOpenChange={setProjectPickerOpen}
         anchorRef={triggerRef}
         projects={projects}

@@ -78,7 +78,7 @@ assert.match(
 );
 assert.match(
   workspace,
-  /projectName=\{mode === "chat" \? null : statusProject\?\.name \?\? selectedWorkspaceProject\?\.name \?\? null\}/,
+  /projectName=\{mode === "chat" \? null : statusProject\?\.name \?\? null\}/,
   "the status bar shows no project in Chat",
 );
 assert.match(

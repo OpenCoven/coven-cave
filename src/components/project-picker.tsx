@@ -9,6 +9,8 @@ import {
   PopoverLabel,
   PopoverSeparator,
 } from "@/components/ui/popover";
+import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
+import { useAnnouncer } from "@/components/ui/live-region";
 import { Button } from "@/components/ui/button";
 import { DirectoryPickerModal } from "@/components/directory-picker-modal";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
@@ -149,6 +151,7 @@ export function ProjectPickerPopover({
   allProjectsLabel,
   onSelectAllProjects,
   familiarLabel,
+  preferenceFamiliarId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -176,6 +179,7 @@ export function ProjectPickerPopover({
    *  familiar-scoped section between Recent and the A-Z list; omit it (or pass
    *  null in an All-familiars scope) and that section is not rendered. */
   familiarLabel?: string | null;
+  preferenceFamiliarId?: string | null;
 }) {
   const [query, setQuery] = useState("");
   const [showAllProjects, setShowAllProjects] = useState(false);
@@ -195,18 +199,23 @@ export function ProjectPickerPopover({
         project.name.toLowerCase().includes(q) || project.root.toLowerCase().includes(q),
     );
   }, [sortedProjects, query]);
-  const displayedProjects = useMemo(() => {
-    if (query.trim() || showAllProjects || visible.length <= PROJECT_PREVIEW_SIZE) {
-      return visible;
-    }
-    const preview = visible.slice(0, PROJECT_PREVIEW_SIZE);
-    if (selected && !preview.some((project) => project.id === selected.id)) {
-      return [...preview, selected];
-    }
-    return preview;
-  }, [query, selected, showAllProjects, visible]);
-  const hiddenProjectCount = visible.length - displayedProjects.length;
-
+  const { defaultId, setDefault, pinnedIds, togglePin } = useFamiliarProjectPreferences(preferenceFamiliarId);
+  const { announce } = useAnnouncer();
+  const pinned = useMemo(() => visible.filter(project => pinnedIds.includes(project.id)), [visible, pinnedIds]);
+  const unpinned = useMemo(() => visible.filter(project => !pinnedIds.includes(project.id)), [visible, pinnedIds]);
+  const effectiveDefault = projects.some(project => project.id === defaultId) ? defaultId : null;
+  function defaultButton(id: string | null, name: string) {
+    if (!preferenceFamiliarId) return null;
+    const active = effectiveDefault === id;
+    const label = active ? `${name} is the default project` : `Set ${name} as default project`;
+    return (
+      <Button variant="ghost" size="xs" aria-label={label} title={label} aria-pressed={active}
+        onClick={() => announce(setDefault(id) ? `Default project: ${name}` : "Could not save the default project.")}>
+        <Icon name={active ? "ph:check" : "ph:star"} aria-hidden />
+        {active ? "Default" : null}
+      </Button>
+    );
+  }
   // Sampled when the popover OPENS, not on every render: picking a project
   // must not reshuffle the section under the cursor mid-interaction, and a
   // clock tick should not either. Suppressed while filtering — a query is
@@ -214,13 +223,13 @@ export function ProjectPickerPopover({
   const recent = useMemo(() => {
     if (!open || query.trim()) return [];
     return rankProjectsByFrecency(
-      sortedProjects,
+      unpinned,
       loadFrecencyStore(),
       Date.now(),
       RECENT_SECTION_SIZE,
     ).recent;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `open` is the sampling edge.
-  }, [open, sortedProjects, query]);
+  }, [open, unpinned, query]);
 
   // The scoped familiar's own projects, between Recent and the A-Z list.
   // `access` is only populated on familiar-scoped reads (see CaveProject), so
@@ -237,9 +246,26 @@ export function ProjectPickerPopover({
   const familiarProjects = useMemo(() => {
     if (!open || query.trim() || !familiarLabel) return [];
     const recentIds = new Set(recent.map((entry) => entry.id));
-    return sortedProjects.filter((entry) => entry.access && !recentIds.has(entry.id));
+    return unpinned.filter((entry) => entry.access && !recentIds.has(entry.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `open` is the sampling edge.
-  }, [open, sortedProjects, query, familiarLabel, recent]);
+  }, [open, unpinned, query, familiarLabel, recent]);
+
+  const remaining = useMemo(() => {
+    if (!preferenceFamiliarId) return unpinned;
+    const grouped = new Set([...recent, ...familiarProjects].map(project => project.id));
+    return unpinned.filter(project => !grouped.has(project.id));
+  }, [preferenceFamiliarId, unpinned, recent, familiarProjects]);
+  const displayedProjects = useMemo(() => {
+    if (query.trim() || showAllProjects || remaining.length <= PROJECT_PREVIEW_SIZE) {
+      return remaining;
+    }
+    const preview = remaining.slice(0, PROJECT_PREVIEW_SIZE);
+    if (selected && remaining.includes(selected) && !preview.some((project) => project.id === selected.id)) {
+      return [...preview, selected];
+    }
+    return preview;
+  }, [query, selected, showAllProjects, remaining]);
+  const hiddenProjectCount = remaining.length - displayedProjects.length;
 
   const renderProjectRow = (entry: CaveProject, key: string) => (
     <div className="cave-project-picker__row" role="presentation" key={key}>
@@ -265,6 +291,21 @@ export function ProjectPickerPopover({
           <span className="cave-project-picker__option-root">{entry.root}</span>
         </span>
       </PopoverItem>
+      {defaultButton(entry.id, entry.name)}
+      {preferenceFamiliarId ? (
+        <Button size="xs" variant="ghost" aria-pressed={pinnedIds.includes(entry.id)}
+          aria-label={`${pinnedIds.includes(entry.id) ? "Unpin" : "Pin"} ${entry.name}`}
+          title={`${pinnedIds.includes(entry.id) ? "Unpin" : "Pin"} ${entry.name}`}
+          data-pin-project={entry.id}
+          onClick={event => {
+            const picker = event.currentTarget.closest(".cave-project-picker__popover");
+            if (pinnedIds.includes(entry.id) && visible.length > PROJECT_PREVIEW_SIZE) setShowAllProjects(true);
+            announce(togglePin(entry.id) ? `${entry.name} ${pinnedIds.includes(entry.id) ? "unpinned" : "pinned"}` : "Could not save pinned projects.");
+            requestAnimationFrame(() => picker?.querySelector<HTMLButtonElement>(`[data-pin-project="${CSS.escape(entry.id)}"]`)?.focus());
+          }}>
+          <Icon name={pinnedIds.includes(entry.id) ? "ph:push-pin-fill" : "ph:push-pin"} aria-hidden />
+        </Button>
+      ) : null}
     </div>
   );
 
@@ -298,7 +339,7 @@ export function ProjectPickerPopover({
       anchorRef={anchorRef}
       placement={placement}
       minWidth={260}
-      className="cave-project-picker__popover"
+      className={preferenceFamiliarId ? "cave-project-picker__popover cave-project-picker__popover--preferences" : "cave-project-picker__popover"}
       ariaLabel={ariaLabel}
     >
       <PopoverBody>
@@ -335,22 +376,32 @@ export function ProjectPickerPopover({
           </PopoverItem>
         ) : null}
         {allowNoProject ? (
-          <PopoverItem
-            icon="ph:folder"
-            checked={noProjectSelected}
-            active={noProjectSelected}
-            onSelect={() => {
-              onChange(NO_PROJECT_ID);
-              close();
-            }}
-          >
-            No project
-          </PopoverItem>
+          <div className="cave-project-picker__row">
+            <PopoverItem
+              icon="ph:folder"
+              checked={noProjectSelected}
+              active={noProjectSelected}
+              onSelect={() => {
+                onChange(NO_PROJECT_ID);
+                close();
+              }}
+            >
+              {preferenceFamiliarId ? "Familiar workspace" : "No project"}
+            </PopoverItem>
+            {defaultButton(null, "Familiar workspace")}
+          </div>
         ) : null}
         {/* cave-ow9f: a capped Recent section pins on top. The A-Z list below
             is unchanged and still holds every project — the section is
             additive, so a list you have learned the shape of never reorders
             under your cursor and never develops holes. */}
+        {pinned.length > 0 ? (
+          <>
+            <PopoverLabel>Pinned</PopoverLabel>
+            {pinned.map(entry => renderProjectRow(entry, entry.id))}
+            {displayedProjects.length > 0 && !recent.length && !familiarProjects.length ? <PopoverLabel>Projects</PopoverLabel> : null}
+          </>
+        ) : null}
         {recent.length > 0 ? (
           <>
             <PopoverLabel>Recent</PopoverLabel>
@@ -365,8 +416,8 @@ export function ProjectPickerPopover({
             <PopoverSeparator />
           </>
         ) : null}
-        {recent.length > 0 || familiarProjects.length > 0 ? (
-          <PopoverLabel>All projects</PopoverLabel>
+        {displayedProjects.length > 0 && (recent.length > 0 || familiarProjects.length > 0) ? (
+          <PopoverLabel>{preferenceFamiliarId ? "Other projects" : "All projects"}</PopoverLabel>
         ) : null}
         {displayedProjects.map((entry) => renderProjectRow(entry, entry.id))}
         {!query.trim() && (showAllProjects || hiddenProjectCount > 0) ? (

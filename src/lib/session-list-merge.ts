@@ -35,6 +35,8 @@ export type LocalConversationSummary = {
   updatedAt: string;
   initiator?: SessionInitiator;
   origin?: SessionOrigin;
+  /** The user chose to run this conversation in the familiar workspace. */
+  noProject?: true;
   /** Work-branch snapshot recorded from the chat's cwd at its last turn. */
   branch?: string;
   /** PR URL the chat reported in an assistant reply (transcript snapshot). */
@@ -157,6 +159,7 @@ function localConversationToSession(
     attentionAfterOperationId: attentionAfterOperationId(conv.attentionEvidence),
     ...attentionOperationLineageFields(conv.attentionEvidence),
     familiarId,
+    ...(conv.noProject ? { noProject: true as const } : {}),
     origin: flow ? "flow" : conv.origin ?? "chat",
     ...(flow ? { flow } : {}),
     hasLocalConversation: true,
@@ -370,6 +373,7 @@ export function mergeSessionRows({
       ...attentionOperationLineageFields(local?.attentionEvidence),
       // A Cave conversation records real provenance at send time; harness/
       // title inference is only the fallback for daemon-only sessions.
+      ...(local?.noProject ? { noProject: true as const } : {}),
       origin: flow ? "flow" : local?.origin ?? inferOrigin(session),
       ...(flow ? { flow } : {}),
       // Per-session branch snapshot (chat's own cwd at its last saved turn).

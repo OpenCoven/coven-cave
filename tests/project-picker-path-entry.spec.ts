@@ -37,6 +37,7 @@ test("the project folder picker accepts pasted paths and preserves invalid draft
           {
             id: "existing-project",
             name: "Existing project",
+            access: "write",
             root: "/workspace/existing-project",
             createdAt: "2026-01-01T00:00:00.000Z",
             updatedAt: "2026-01-01T00:00:00.000Z",
@@ -118,7 +119,7 @@ test("the project folder picker accepts pasted paths and preserves invalid draft
 
   await page.goto("/?mode=chat");
   await page
-    .getByRole("button", { name: "Project: Choose project — change project" })
+    .getByRole("button", { name: "Project: Familiar workspace — change project" })
     .click();
   await page.getByText("Add project…", { exact: true }).click();
 

@@ -738,7 +738,8 @@
 
   .settings-about-hero__actions {
     width: 100%;
-    margin-left: calc(var(--space-10) + var(--space-3));
+    flex-wrap: wrap;
+    margin-left: 0;
   }
 
   .settings-about-control-grid {
