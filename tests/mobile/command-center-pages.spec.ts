@@ -56,8 +56,8 @@ async function expectNoHorizontalOverflow(page: Page, label: string) {
 
 async function startScopedSession(page: Page) {
   const surface = page.locator(".chat-surface");
-  // The list can render before the saved project and familiar finish restoring.
-  await expect(surface.getByRole("button", { name: "Filter chats: Queue · Nova", exact: true })).toBeVisible();
+  // Wait for the saved familiar filter before opening a new session.
+  await expect(surface.getByRole("button", { name: "Filter chats: Nova", exact: true })).toBeVisible();
   await surface.getByRole("button", { name: "New session", exact: true }).click();
 }
 

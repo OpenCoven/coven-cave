@@ -214,8 +214,8 @@ assert.doesNotMatch(
 );
 assert.match(
   railHeaderSource,
-  /<SidebarScopeSelector/,
-  "the shared rail header owns the compact project/familiar scope selector",
+  /<WorkspaceContextSwitcher/,
+  "the shared rail header owns the compact familiar scope selector",
 );
 assert.match(
   source,

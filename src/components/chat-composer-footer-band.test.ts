@@ -136,13 +136,13 @@ assert.doesNotMatch(
 // ── Split chips (cave-g21f): project · worktree · branch · model as separate controls ──
 assert.match(
   source,
-  /<ComposerContextChips\s*\n\s*projects=\{projects\}\s*\n\s*projectValue=\{resolvedProjectId\}\s*\n\s*onProjectChange=\{setProjectIdDraft\}/,
+  /<ComposerContextChips\s*\n\s*projects=\{projects\}\s*allowNoProject=\{!sessionId\}\s*projectValue=\{resolvedProjectId\}\s*\n\s*onProjectChange=\{setProjectIdDraft\}/,
   "the chips show the resolved authorized project selection and write the draft",
 );
-assert.doesNotMatch(
+assert.match(
   source,
-  /<ComposerContextChips[\s\S]{0,260}\ballowNoProject\b/,
-  "the chat composer must not offer a project-free next turn",
+  /<ComposerContextChips[\s\S]{0,260}\ballowNoProject=\{!sessionId\}/,
+  "workspace selection is offered on a fresh draft",
 );
 assert.match(
   source,

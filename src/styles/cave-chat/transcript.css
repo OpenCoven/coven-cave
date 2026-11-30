@@ -1125,7 +1125,7 @@
 
   .cave-composer-popover {
     max-height: min(42dvh, 300px);
-    border-radius: 10px;
+    border-radius: var(--radius-card);
   }
 
   .cave-composer-popover > ul {

@@ -32,8 +32,9 @@ assert.doesNotMatch(
 // first and last heading only held while they were adjacent, so this asserts
 // the ORDER — which is the thing that matters — via the index of each label.
 for (const [earlier, later] of [
+  ["<PopoverLabel>Pinned</PopoverLabel>", "<PopoverLabel>Recent</PopoverLabel>"],
   ["<PopoverLabel>Recent</PopoverLabel>", "'s projects`}</PopoverLabel>"],
-  ["'s projects`}</PopoverLabel>", "<PopoverLabel>All projects</PopoverLabel>"],
+  ["'s projects`}</PopoverLabel>", 'preferenceFamiliarId ? "Other projects" : "All projects"'],
 ] as const) {
   const a = picker.indexOf(earlier);
   const b = picker.indexOf(later);
@@ -50,7 +51,7 @@ assert.match(
 );
 assert.match(
   picker,
-  /\}, \[open, sortedProjects, query\]\);/,
+  /\}, \[open, unpinned, query\]\);/,
   "the section is sampled on the open edge so it cannot reshuffle mid-interaction",
 );
 assert.match(picker, /recent\.length > 0 \? \(/, "an empty history renders no section at all");
@@ -87,8 +88,8 @@ assert.equal(
 );
 assert.equal(
   (picker.match(/renderProjectRow\(entry,/g) ?? []).length,
-  3,
-  "and every section calls it — Recent, the familiar's pinned projects, and All",
+  4,
+  "and every section calls it — Pinned, Recent, the familiar section, and All",
 );
 
 assert.match(
@@ -98,12 +99,12 @@ assert.match(
 );
 assert.match(
   picker,
-  /if \(query\.trim\(\) \|\| showAllProjects \|\| visible\.length <= PROJECT_PREVIEW_SIZE\) \{\s*return visible;/,
+  /if \(query\.trim\(\) \|\| showAllProjects \|\| remaining\.length <= PROJECT_PREVIEW_SIZE\) \{\s*return remaining;/,
   "filtering searches and renders the complete matching project set",
 );
 assert.match(
   picker,
-  /if \(selected && !preview\.some\(\(project\) => project\.id === selected\.id\)\) \{\s*return \[\.\.\.preview, selected\];/,
+  /if \(selected && remaining\.includes\(selected\) && !preview\.some\(\(project\) => project\.id === selected\.id\)\) \{\s*return \[\.\.\.preview, selected\];/,
   "the selected project remains visible even when it falls outside the preview",
 );
 assert.match(

@@ -345,8 +345,8 @@ console.log("chat-projects.test.ts: ok");
 
   assert.deepEqual(
     resolveChatProjectSelection({ ...base, hasSession: false, sessionProjectRoot: undefined }),
-    { projectId: null, project: roster[0] },
-    "a brand-new chat still defaults to the first project",
+    { projectId: NO_PROJECT_ID, project: null },
+    "a brand-new chat has no project",
   );
 
   assert.deepEqual(
@@ -485,8 +485,8 @@ console.log("chat-projects.test.ts: ok");
       sessionProjectRoot: undefined,
       recentProjectRoot: "/work/beta",
     }),
-    { projectId: "p2", project: roster[1] },
-    "a brand-new chat inherits the most recent chat's project",
+    { projectId: NO_PROJECT_ID, project: null },
+    "recent work never assigns the new draft a project",
   );
 
   assert.deepEqual(
@@ -532,8 +532,8 @@ console.log("chat-projects.test.ts: ok");
       sessionProjectRoot: undefined,
       recentProjectRoot: "/somewhere/unregistered",
     }),
-    { projectId: null, project: roster[0] },
-    "an unregistered recent root falls through to the first project",
+    { projectId: NO_PROJECT_ID, project: null },
+    "an unregistered recent root leaves the draft untagged",
   );
 
   assert.deepEqual(

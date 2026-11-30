@@ -21,7 +21,7 @@ function read(file: string) {
   const src = read("home-composer.tsx");
   assert.match(
     src,
-    /<textarea[\s\S]*?aria-label="[^"]+"/,
+    /<textarea[\s\S]*?aria-label=\{destination === "board" \? "Task description" : destination === "plan" \? "Plan request" : "Chat message"\}/,
     "home-composer textarea has aria-label",
   );
 }

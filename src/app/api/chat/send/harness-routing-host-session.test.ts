@@ -640,7 +640,7 @@ assert.match(
 // authorizeChatProjectLaunch skipped entirely.
 assert.match(
   chatRoute,
-  /const projectlessLaunch = projectlessGenerationLaunch\(\{[\s\S]*?origin: generationOrigin,[\s\S]*?resumeCwd,[\s\S]*?familiarWorkspace: resolvedFamiliarWorkspace,[\s\S]*?\}\)/,
+  /const projectlessLaunch = untaggedChat && resolvedFamiliarWorkspace[\s\S]*?: projectlessGenerationLaunch\(\{[\s\S]*?origin: generationOrigin,[\s\S]*?resumeCwd,[\s\S]*?familiarWorkspace: resolvedFamiliarWorkspace,[\s\S]*?\}\)/,
   "the projectless branch should delegate to the shared launch decision",
 );
 assert.doesNotMatch(

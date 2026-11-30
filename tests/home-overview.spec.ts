@@ -80,9 +80,9 @@ test("overview answers from canonical observations without inventing receipts an
   const { overview, errors } = await setup(page);
   await expect(page.getByRole("heading", { name: "Home", level: 1, exact: true })).toHaveCount(1);
   await expect(overview.getByRole("heading", { name: "Overview", level: 2, exact: true })).toBeVisible();
-  await expect(overview.getByRole("heading", { name: "Needs you · 1", level: 3, exact: true })).toBeVisible();
-  await expect(overview.getByRole("heading", { name: "Needs you · 1", exact: true })).toBeVisible();
-  await expect(overview.getByRole("heading", { name: "Needs you in other permitted projects · 1", exact: true })).toBeVisible();
+  await expect(overview.getByRole("heading", { name: "Needs you · 2", level: 3, exact: true })).toBeVisible();
+  await expect(overview.getByRole("heading", { name: "Needs you · 2", exact: true })).toBeVisible();
+  await expect(overview.getByRole("region", { name: "Needs you · 2" }).locator('[data-home-session="elsewhere"]')).toBeVisible();
   await expect(overview.locator('[data-home-session="unknown"]')).toContainText("State unavailable");
   await expect(overview.locator('[data-home-session="complete"]')).toContainText("Completed");
   await expect(overview).toContainText("A completed session is not proof of a committed effect");
@@ -182,7 +182,7 @@ test("same-name familiar switch hides old rows while the new scope is pending", 
   const continuation = page.getByRole("region", { name: "Continue where you left off", exact: true });
   await expect(continuation).toContainText("Review the bounded request");
   state.holdEcho = true;
-  await page.locator(".home-composer-familiar-context").getByRole("button", { name: /^Switch familiar/ }).click();
+  await page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch familiar/ }).click();
   await page.getByRole("option").filter({ hasText: "Correspondence" }).click();
   await expect(overview).toHaveAttribute("data-observation", "loading");
   await expect(overview.locator("[data-home-session]")).toHaveCount(0);
@@ -250,7 +250,7 @@ test("an unknown execution status does not hide a canonical pending decision", a
   const { overview, state, errors } = await setup(page);
   state.rows = state.rows.map((row) => row.id === "approval" ? { ...row, status: "future-status" } : row);
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
-  const attention = overview.getByRole("region", { name: "Needs you · 1", exact: true });
+  const attention = overview.getByRole("region", { name: "Needs you · 2", exact: true });
   await expect(attention.locator('[data-home-session="approval"]')).toContainText("Blocked · execution state unavailable");
   await expect(overview).not.toContainText("No reported decisions, blocks or failures");
   expect(errors).toEqual([]);

@@ -443,7 +443,8 @@ async function bootFixThread(page: Page, options: { selectedProjectId?: string |
       id: fixtureSessionId,
       title: "Fix thread",
       familiarId: sends[0].familiarId,
-      project_root: sends[0].projectRoot,
+      project_root: sends[0].projectRoot ?? "",
+      noProject: sends[0].noProject === true,
       updated_at: "2026-09-09T00:00:00.000Z",
     }] : [];
     return route.fulfill({ json: { ok: true, sessions: [...sessions, ...fixSessions] } });
@@ -548,7 +549,7 @@ test("fix-thread bridge retains the requested actor when main Chat belongs to an
   await expect.poll(() => fixture.sends.length).toBe(1);
   expect(fixture.sends[0]).toMatchObject({
     familiarId: "nova",
-    projectRoot: "/repo",
+    noProject: true,
     prompt: "Repair Nova's lookup without replacing Cody.",
   });
   const panel = page.locator(".right-chat").first();
@@ -556,7 +557,7 @@ test("fix-thread bridge retains the requested actor when main Chat belongs to an
   await expect(fixture.main.getByText("Main conversation stays here.", { exact: true })).toBeVisible();
   await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
   await expect(page).toHaveURL(/#chat-cody-new$/);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cave:workspace:familiar-scope-by-project:v1") ?? "{}")["fix-project"])).toEqual(["cody"]);
+  await expect(page.getByRole("button", { name: /Switch familiar.*Cody/ })).toBeVisible();
   expect(fixture.sends).toHaveLength(1);
 });
 

@@ -503,6 +503,11 @@ try {
     true,
     "a kept familiar-workspace chat still carries its trusted classification",
   );
+  assert.equal(
+    degradedCollapsedUnregistered.payload.sessions.find((row) => row.id === "familiar-unregistered-local")?.project_root,
+    "",
+    "the familiar workspace remains an execution directory without becoming a project tag",
+  );
 
   await reset();
   await writeFile(
