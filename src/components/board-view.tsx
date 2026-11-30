@@ -1062,10 +1062,13 @@ export function BoardView({
   // is what sends it once and dispatches the task (#6562). A parked prompt for
   // the card's current session opens directly; otherwise the normal start
   // runs, and the server hands the prompt back if it is still unsent.
+  // The link waits for the first-use state: a start before it loads reads as
+  // an unfinished introduction and falls back without asking the server.
   const openTaskWorkRef = useRef(openTaskWork);
   openTaskWorkRef.current = openTaskWork;
+  const firstUseLoaded = firstUse.loaded;
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !firstUseLoaded) return;
     const apply = () => {
       const id = taskWorkCardIdFromHash(window.location.hash);
       if (!id) return;
@@ -1098,7 +1101,7 @@ export function BoardView({
     apply();
     window.addEventListener("hashchange", apply);
     return () => window.removeEventListener("hashchange", apply);
-  }, [cards]);
+  }, [cards, firstUseLoaded]);
 
   // Recovery for a harness/runtime failure while starting a task chat: rebind
   // the card's familiar to the chosen adapter via /api/config, then re-run the
