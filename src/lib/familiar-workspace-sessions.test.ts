@@ -65,6 +65,11 @@ describe("isFamiliarWorkspaceRoot", () => {
 });
 
 describe("collapseFamiliarWorkspaceSessions", () => {
+  it("keeps explicitly untagged chats when collapsing familiar workspace activity", () => {
+    const chat = { ...row("untagged", ""), noProject: true as const, familiarWorkspace: true };
+    assert.deepEqual(collapseFamiliarWorkspaceSessions([chat], WS_ROOT), [chat]);
+  });
+
   it("drops familiar-workspace sessions but keeps project + rootless ones", () => {
     const sessions = [
       row("journal-nova", `${WS_ROOT}/nova`),
