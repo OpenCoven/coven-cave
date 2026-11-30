@@ -1,6 +1,7 @@
 import { normalizeReasoningBlocks } from "@/lib/chat-reasoning-blocks";
 import { normalizeToolActivity } from "@/lib/chat-activity";
 import { normalizeToolStatus } from "@/lib/chat-tool-state";
+import { setTimeout as delay } from "node:timers/promises";
 import { NextResponse } from "next/server";
 import { cleanModelId } from "@/lib/chat-model-state";
 import { isModelAllowedByRuntime } from "@/lib/runtime-models";
@@ -556,17 +557,27 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // response flavor and the linked context, so reopening an unchanged chat is a
   // bodiless 304 that never parses, clones or serializes the transcript.
   const revision = await conversationFileRevision(id);
-  if (revision) {
-    if (paramsForRead.get("watch") === "settlement") {
-      const currentRunId = blockingChatRunId(id);
-      // Only attach to the run observed on this authorized conversation. If
-      // it settled or was replaced in transit, return to history immediately.
-      if (hasActiveChatRun(id) && req.headers.get("x-cave-observed-run") === currentRunId) {
-        await waitForChatRunSettlement(currentRunId ?? id, req.signal);
+  if (paramsForRead.get("watch") === "settlement") {
+    const observed = req.headers.get("x-cave-observed-run");
+    if (revision && hasActiveChatRun(id)) {
+      const current = blockingChatRunId(id);
+      if (observed && observed === current) {
+        await waitForChatRunSettlement(observed, req.signal);
+      } else if (!observed && !current) {
+        // A stopping or legacy run has no stable Stop key. Poll without
+        // attaching to its reusable session alias or spinning on revalidation.
+        try {
+          await delay(750, undefined, { signal: req.signal });
+        } catch (error) {
+          if (!req.signal.aborted) throw error;
+        }
       }
-      // The caller fetches the transcript in a fresh, independently authorized request.
-      return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
     }
+    // Even a vanished revision only wakes the reader. Its next authorized
+    // history request resolves JSONL, board-only context, or absence.
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
+  if (revision) {
     const context = await linkedContextForSession(id);
     let etag = conversationEtag(revision.digest, recentToolOutputsOnly, context, running);
     if (migratedResponseTags.has(etag) && ifNoneMatchIncludes(req.headers.get("if-none-match"), etag)) {

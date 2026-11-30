@@ -34,7 +34,9 @@ export type ChatHistoryView = {
   setFallback: (transcript: string | null) => void;
   onPaint: () => void;
   setFollowingRun: (run: NonNullable<ConversationHistoryPayload["running"]> | null) => void;
-  onFollowedReply: () => void;
+  /** A replacement may release only work explicitly queued after it was displayed. */
+  hasQueuedReplyForRun?: (runId: string) => boolean;
+  onFollowedReply: (runId: string) => void;
 };
 
 /** Load one admitted session's saved history. Cleanup fences publication only;
@@ -136,16 +138,18 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
       onPendingDurable: paintDurable,
     });
     let followed = false;
-    let followedLeaf: string | undefined;
+    let firstRunId: string | null = null;
+    let lastRunId: string | null = null;
     try {
       let json = await historyLoad.network;
       while (json?.ok && json.conversation && json.running && !cancelled && !hasNewerGeneration()) {
+        view.setContext(json.context ?? null);
         if (!paintedConversation || !sameConversationRevision(json.conversation, paintedConversation.conversation)) {
-          view.setContext(json.context ?? null);
           paintHistory(json);
           paintedConversation = json;
         }
-        if (!followed) followedLeaf = json.conversation.activeLeafId;
+        if (!followed) firstRunId = json.running.runId;
+        lastRunId = json.running.runId;
         followed = true;
         view.setState("loaded");
         view.setFollowingRun(json.running);
@@ -195,12 +199,17 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
           )
         ) {
           view.setState("loaded");
-          return;
+        } else {
+          paintHistory(json);
         }
-        paintHistory(json);
-        if (followedLeaf && json.conversation.activeLeafId !== followedLeaf) {
-          const reply = view.readTurns().find(turn => turn.id === json.conversation?.activeLeafId);
-          if (reply?.role === "assistant" && !reply.error && reply.lifecycle !== "cancelled") view.onFollowedReply();
+        if (lastRunId && (lastRunId === firstRunId || view.hasQueuedReplyForRun?.(lastRunId))) {
+          const { turns, activeLeafId } = json.conversation;
+          const reply = turns?.find(turn => turn.id === activeLeafId);
+          if (reply?.role === "assistant" && !reply.isError && !reply.cancelled &&
+              turns?.some(turn => turn.id === reply.parentId && turn.role === "user" &&
+                turn.attentionClearOperationId === lastRunId)) {
+            view.onFollowedReply(lastRunId);
+          }
         }
       } else if (json?.ok && json.context) {
         // Known affiliation (e.g. fresh task chat) — no transcript yet.
