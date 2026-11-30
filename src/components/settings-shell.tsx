@@ -138,6 +138,10 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
     selectSection(id);
     setPickerView(false);
   }
+  useEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [section]);
+
   function backToPicker() {
     setPickerView(true);
     if (!embedded && typeof window !== "undefined") {
@@ -202,11 +206,17 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
         return;
       }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const focused = target?.closest<HTMLButtonElement>("button[data-settings-section]");
+        if (!focused) return;
         e.preventDefault();
-        const idx = SECTIONS.findIndex((s) => s.id === section);
+        const idx = SECTIONS.findIndex((s) => s.id === focused.dataset.settingsSection);
         const delta = e.key === "ArrowDown" ? 1 : -1;
         const next = (idx + delta + SECTIONS.length) % SECTIONS.length;
-        openSection(SECTIONS[next].id);
+        const nextId = SECTIONS[next].id;
+        focused.closest("nav")?.querySelector<HTMLButtonElement>(
+          `button[data-settings-section="${nextId}"]`,
+        )?.focus();
+        if (!isMobile) openSection(nextId);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -249,7 +259,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
         {showPicker ? null : (
           <div className="min-w-0">
             <span className="surface-compact-title block truncate">
-              {isMobile && !pickerView ? (activeSection?.label ?? "CovenCave control room") : "CovenCave control room"}
+              {activeSection?.label ?? "Settings"}
             </span>
           </div>
         )}
@@ -261,6 +271,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
             view (iOS-Settings drill-down). Once a section is picked the
             picker hides and the content fills the screen. */}
         <nav
+          aria-label="Settings sections"
           hidden={isMobile && !showPicker}
           className="settings-shell__sidebar shrink-0 py-3 md:w-[200px] md:border-r md:border-[var(--border-hairline)]"
           // minHeight 0 lets the full-screen picker shrink below its rows and
@@ -296,7 +307,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
                     className="focus-ring flex w-full flex-col items-start rounded-[var(--radius-control)] px-2.5 py-[5px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-raised)]"
                   >
                     <span className="text-[length:var(--text-sm)] font-medium">{e.group ?? settingsSectionLabel(e.section)}</span>
-                    <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">{settingsSectionLabel(e.section)}</span>
+                    {e.group && <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">{settingsSectionLabel(e.section)}</span>}
                   </button>
                 </div>
               ))}
@@ -306,6 +317,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
+                data-settings-section={s.id}
                 type="button"
                 onClick={() => openSection(s.id)}
                 aria-current={section === s.id && !showPicker ? "page" : undefined}
@@ -337,6 +349,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
         {/* Content */}
         <main
           ref={contentRef}
+          aria-label={activeSection?.label ?? "Settings"}
           hidden={showPicker}
           className="settings-shell__content min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8 [padding-bottom:calc(1.5rem_+_var(--sai-bottom))]!"
         >
@@ -357,9 +370,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
           {section === "about"    && <AboutSection />}
         </main>
       </div>
-      <footer className="shrink-0 border-t border-[var(--border-hairline)] px-4 py-1.5 text-center text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-        {isMobile ? (pickerView ? "Tap a section to open" : "Back returns to Settings") : "Esc back · ↑↓ navigate sections"}
-      </footer>
+
     </div>
   );
 }
