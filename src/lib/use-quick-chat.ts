@@ -718,6 +718,8 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     const actor = firstUse.payload?.state.defaults?.actingFamiliarId;
     if (!actor || !familiars.some(familiar => familiar.id === actor)) return;
     defaultHydratedRef.current = true;
+    hydratedDefaultsKeyRef.current = JSON.stringify(firstUse.payload?.state.defaults);
+    setDefaultDerived(true);
     selectedIdRef.current = actor;
     setSelectedFamiliarId(actor);
   }, [preferredFamiliarId, sessionId, firstUse.payload, familiars]);

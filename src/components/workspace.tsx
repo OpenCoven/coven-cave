@@ -605,6 +605,7 @@ export function Workspace() {
   const homeActionAuthorityRef = useRef<{
     authorityId: string;
     familiarId: string;
+    projectId: string | null;
     contextKey: string;
     accessGeneration: number;
   } | null>(null);
@@ -3170,6 +3171,7 @@ export function Workspace() {
     homeActionAuthorityRef.current = {
       authorityId,
       familiarId: result.familiarId,
+      projectId: project?.id ?? null,
       contextKey: authority.contextKey,
       accessGeneration,
     };
@@ -3193,8 +3195,20 @@ export function Workspace() {
     homeActionAuthorityRef.current = null;
     const current = actingFamiliarAuthorityRef.current;
     if (current.contextKey !== authority.contextKey || projectAccessGenerationRef.current.all !== authority.accessGeneration) return false;
+    const saved = firstUse.payload?.state.defaults;
+    if (saved && saved.projectId === authority.projectId && saved.familiarIds.length === scopeIds.size && saved.familiarIds.every(id => scopeIds.has(id))) {
+      const generation = homeActionRequestGenerationRef.current;
+      const latest = await firstUse.refresh();
+      if (!workspaceMountedRef.current || generation !== homeActionRequestGenerationRef.current ||
+        actingFamiliarAuthorityRef.current.contextKey !== current.contextKey || projectAccessGenerationRef.current.all !== authority.accessGeneration) return false;
+      if (!latest || latest.resolution.kind !== "ready" || JSON.stringify(latest.state.defaults) !== JSON.stringify(saved)) {
+        firstUse.openGuide();
+        announce(latest?.resolution.kind === "repair" ? latest.resolution.message : "Couldn't verify the saved default context. Your draft is kept.", "assertive");
+        return false;
+      }
+    }
     return true;
-  }, [firstUse]);
+  }, [announce, firstUse, scopeIds]);
 
   const startWorkspaceChat = useCallback((request: AgentsNewChatRequest = {}) => {
     shellRef.current?.dismissNavMobile();
