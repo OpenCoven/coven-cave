@@ -162,7 +162,9 @@ Confirm folder in place (#6563).
 - Each install builds native modules on its own machine instead of reusing a
   shared CI cache, and the Windows sidecar archive keeps every file its
   extractor checks (#6578).
-- The packaged runtime leaves out files Node never loads (#6575).
+- The packaged runtime leaves out files Node never loads (#6575), and a
+  generated duplicate of the image library becomes three forwarding files,
+  40 fewer on every platform (#6595).
 - iOS release builds use Xcode 27.1, with an older-SDK compile check (#6513).
   Native transport tests fail on a missed deadline (#6508), and the iOS
   performance capture records hitches per span (#6550).
@@ -172,7 +174,7 @@ Confirm folder in place (#6563).
 - Release acceptance records the v0.5.22 baseline and the local Chat journey
   (#6549, #6559). The read-only reflection replay is rebuilt (#6536).
 - Test and tooling fixes: #6309, #6520, #6522, #6532, #6551, #6553, #6558,
-  #6582, #6585. Documentation: #6566, #6569, #6570.
+  #6582, #6585. Documentation: #6566, #6569, #6570, #6593.
 
 
 ## [0.5.22] - 2026-11-13
