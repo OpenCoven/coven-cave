@@ -5,8 +5,8 @@ on:
 permissions:
   contents: read
 env:
-  MODE: baseline
-  SOURCE: ed85ad1faa8e03f22c990fc53137cf68336f6355
+  MODE: candidate
+  SOURCE: 11256234903fd1ed279a5a2fd560045a9d26e423
 jobs:
   package:
     runs-on: ${{ matrix.os }}
