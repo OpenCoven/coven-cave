@@ -106,7 +106,7 @@ test("workspace owns normalized split state and renders every registered request
   assert.match(src, /const \[splitTargets, setSplitTargets\] = useState<WorkspacePaneRequest\[\]>\(\[\]\)/);
   assert.match(src, /normalizeWorkspacePaneRequest\(nextPaneInstanceId\(\), m\)/);
   assert.match(src, /addSecondaryWorkspaceTile\(prev, target, workspacePaneRequestKey\)/);
-  assert.match(src, /function splitTargetRendersMode\(target: WorkspacePaneRequest, mode: WorkspaceMode\): boolean \{[\s\S]*target\.pageId === mode/);
+  assert.match(src, /content: renderPaneRequest\(request, \(\) => closeSplitTile\(workspacePaneRequestKey\(request\)\)\)/);
   assert.match(src, /const openSplitPage = useCallback/);
   assert.match(src, /if \(!request \|\| \(primary && workspacePaneRequestKey\(request\) === workspacePaneRequestKey\(primary\)\)\)/, "split drops reject unknown and exact duplicate pages");
   assert.match(src, /const renderSurface = \(\s*mode: CaveMode,/);

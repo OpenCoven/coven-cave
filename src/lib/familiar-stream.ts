@@ -26,6 +26,7 @@ export async function streamFamiliarText(opts: {
   attachments?: ChatAttachment[];
   sessionId?: string;
   projectRoot?: string;
+  noProject?: boolean;
   /** Per-send token so callers can stop this ephemeral run via /api/chat/stop. */
   runId?: string;
   reasoningEffort?: string;
@@ -88,7 +89,7 @@ export async function streamFamiliarText(opts: {
         prompt: opts.prompt,
         ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
         ...(opts.sessionId ? { sessionId: opts.sessionId } : {}),
-        ...(opts.projectRoot ? { projectRoot: opts.projectRoot } : {}),
+        ...(opts.projectRoot ? { projectRoot: opts.projectRoot } : opts.noProject ? { noProject: true } : {}),
         ...(opts.runId ? { runId: opts.runId } : {}),
         ...(opts.reasoningEffort ? { reasoningEffort: opts.reasoningEffort } : {}),
         ...(opts.responseSpeed ? { responseSpeed: opts.responseSpeed } : {}),

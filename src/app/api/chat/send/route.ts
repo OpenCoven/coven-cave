@@ -216,7 +216,9 @@ import {
   chatProjectLaunchRefusalBody,
   projectlessGenerationLaunch,
   projectRootPinIn,
+  assertUntaggedWorkspace,
 } from "@/lib/server/chat-project-launch";
+import { overlapsCavePrivateState } from "@/lib/cave-private-state";
 import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
 import { buildClaudeWriteScope, ClaudeAuthorityRootError, loadClaudeFamiliarMcpServers, prepareClaudeWriteScopeFile, countClaudeWriteDenials, claudeWriteScopeRefusal } from "@/lib/claude-write-scope";
@@ -479,6 +481,7 @@ type SendBody = {
    * a harness resume token. */
   startNewConversation?: boolean;
   projectRoot?: string;
+  noProject?: boolean;
   modelOverride?: string;
   modelOverrideScope?: "next-message" | "session" | "runtime-default";
   reasoningEffort?: string;
@@ -2668,16 +2671,24 @@ async function postAdmittedChat(
         resolvedCwd: resumeCwdResolved ?? resumeCwd,
       })
     : false;
-  const projectlessLaunch = projectlessGenerationLaunch({
-    origin: generationOrigin,
-    hasRequestedProjectRoot: Boolean(body.projectRoot),
-    sshRuntime: Boolean(sshRuntime),
-    sshHome: homedir(),
-    resumeCwd,
-    resumeCwdResolved,
-    familiarWorkspace: resolvedFamiliarWorkspace,
-    resumeCwdIsRegisteredProject,
-  });
+  const untaggedChat = body.noProject === true && surfaceOrigin === undefined;
+  if (untaggedChat && (body.projectRoot != null || sshRuntime || (taskCard?.cwd && taskCard.cwd !== resolvedFamiliarWorkspace) || taskCard?.projectId ||
+      !resolvedFamiliarWorkspace || resolvedFamiliarWorkspace === homedir() || overlapsCavePrivateState(resolvedFamiliarWorkspace) ||
+      (body.sessionId && (!existingConversation || resumeCwdResolved !== resolvedFamiliarWorkspace)))) {
+    return Response.json({ ok: false, code: "project_root_required", error: "Use the conversation’s original project or choose a local familiar workspace." }, { status: 400 });
+  }
+  const projectlessLaunch = untaggedChat && resolvedFamiliarWorkspace
+    ? { kind: "workspace" as const, root: resolvedFamiliarWorkspace }
+    : projectlessGenerationLaunch({
+        origin: generationOrigin,
+        hasRequestedProjectRoot: Boolean(body.projectRoot),
+        sshRuntime: Boolean(sshRuntime),
+        sshHome: homedir(),
+        resumeCwd,
+        resumeCwdResolved,
+        familiarWorkspace: resolvedFamiliarWorkspace,
+        resumeCwdIsRegisteredProject,
+      });
   // A Board task may be isolated in a worktree below its registered project.
   // The worktree itself is intentionally not a separate project record, so
   // its first native-chat turn must authorize against the card's server-owned
@@ -2696,6 +2707,7 @@ async function postAdmittedChat(
       );
     }
     if (projectlessLaunch.kind === "workspace") {
+      if (untaggedChat) assertUntaggedWorkspace(projectlessLaunch.root, projects);
       authorizedProjectRoot = projectlessLaunch.root;
     } else {
       const authorized = await authorizeChatProjectLaunch(
@@ -2765,6 +2777,10 @@ async function postAdmittedChat(
   }
   const assertProjectFoldersUnchanged = (currentProjects: Awaited<ReturnType<typeof loadProjects>>) => {
     if (sshRuntime) return;
+    if (untaggedChat) {
+      if (cwd !== authorizedProjectRoot) throw new ChatProjectLaunchError("project_root_moved", 409, "The familiar workspace moved. Retry this chat.");
+      assertUntaggedWorkspace(cwd, currentProjects);
+    }
     if (authorizedProjectId) {
       const primary = currentProjects.find((project) => project.id === authorizedProjectId);
       if (cwd !== authorizedProjectRoot) {
@@ -7060,6 +7076,7 @@ async function postAdmittedChat(
           };
           conv.model = responseMetadata.model;
           conv.runtime = responseMetadata.runtime;
+          if (untaggedChat) conv.noProject = true;
           finalizeRuntimeHandoff(conv, !result.is_error && !cancelledByUser, runtimeHandoff?.handoffEpoch ?? null);
           persistSendModelIntent(
             conv,

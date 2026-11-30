@@ -141,6 +141,8 @@ export type ConversationFile = {
   title?: string;
   /** Provenance — defaults to "chat". */
   origin?: SessionOrigin;
+  /** The user chose to run this conversation in the familiar workspace. */
+  noProject?: true;
   /**
    * Git branch of the conversation's cwd, snapshotted when a turn is saved
    * (last successful capture wins). This is the only per-session branch
@@ -205,6 +207,8 @@ export type ConversationSummary = {
   runtime?: string;
   title?: string;
   origin?: SessionOrigin;
+  /** The user chose to run this conversation in the familiar workspace. */
+  noProject?: true;
   branch?: string;
   prUrl?: string;
   flowOutcome?: ConversationFile["flowOutcome"];
@@ -308,7 +312,7 @@ export function clearConversationListMetadataCache(): void {
 // summaryDerivationSourceDigest() and fails until the version is bumped.
 
 const SUMMARY_INDEX_PATH = path.join(/* turbopackIgnore: true */ caveHome(), "conversation-summary-index.json");
-export const SUMMARY_INDEX_VERSION = 2;
+export const SUMMARY_INDEX_VERSION = 3;
 const SUMMARY_INDEX_WRITE_DELAY_MS = 2_000;
 
 let summaryIndexHydration: Promise<void> | null = null;
@@ -1295,6 +1299,7 @@ async function readConversationSummary(
         ...(conv.model !== undefined ? { model: conv.model } : {}),
         ...(conv.runtime !== undefined ? { runtime: conv.runtime } : {}),
         ...(conv.title !== undefined ? { title: conv.title } : {}),
+        ...(conv.noProject ? { noProject: true as const } : {}),
         ...(conv.origin !== undefined ? { origin: conv.origin } : {}),
         ...(conv.flowOutcome ? { flowOutcome: conv.flowOutcome } : {}),
         ...(conv.branch ? { branch: conv.branch } : {}),

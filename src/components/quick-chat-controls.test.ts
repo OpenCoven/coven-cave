@@ -238,19 +238,19 @@ assert.match(
 );
 assert.match(
   source,
-  /<QuickChatSelect[\s\S]*label="Project"[\s\S]*onChange=\{\(next\) => \{[\s\S]*onPickProjectRoot\(next\)/,
+  /<QuickChatSelect[\s\S]*label="Project"[\s\S]*onChange=\{\(next\) => \{[\s\S]*onPickProjectRoot\(next === "__none__" \? null : next\)/,
   "the shared controls row includes project selection for quick chat",
 );
 // Once a project is picked the thread is locked to it — the menu collapses
 // into a read-only badge that names the selection (dropdown only when unset).
 assert.match(
   source,
-  /selectedProject \? \(\s*<span[\s\S]*?aria-label=\{`Project: \$\{selectedProjectName\}, \$\{selectedProjectAccess\} access \(locked for this chat\)`\}[\s\S]*?\) : \(\s*<QuickChatSelect[\s\S]*?label="Project"/,
+  /projectLocked \? \(\s*<span[\s\S]*?aria-label=\{selectedProjectName \? `Project: \$\{selectedProjectName\}, \$\{selectedProjectAccess\} access \(locked for this chat\)`[\s\S]*?\}[\s\S]*?\) : \(\s*<QuickChatSelect[\s\S]*?label="Project"/,
   "a selected project renders as a locked read-only badge instead of the picker menu",
 );
 assert.match(
   source,
-  /title=\{selectedProject\.root\}/,
+  /title=\{selectedProject\?\.root\}/,
   "the locked project badge reveals the full root path on hover",
 );
 assert.match(
@@ -260,13 +260,13 @@ assert.match(
 );
 assert.match(
   source,
-  /projectsLoading && projects\.length === 0[\s\S]*label: "Loading projects…"/,
+  /projectsLoading \|\| projectsError[\s\S]*?"Loading projects…"/,
   "project select shows a loading placeholder while scoped projects are fetching",
 );
-assert.doesNotMatch(
+assert.match(
   source,
-  /label: "No project"/,
-  "quick chat must not offer a project-free launch",
+  /label: "Familiar workspace"/,
+  "quick chat offers a project-free launch",
 );
 assert.match(
   source,
@@ -560,12 +560,12 @@ assert.match(
   assert.ok(launchGateIndex < queueIndex, "an invalid quick-chat send is rejected before queue or draft mutation");
   assert.match(
     hook,
-    /target\.familiarId !== selectedFamiliarId && !activeSendRef\.current[\s\S]*setSelectedProjectRoot\(null\)[\s\S]*setDraft\(raw\)[\s\S]*Choose a project/,
+    /target\.familiarId !== selectedFamiliarId && !activeSendRef\.current[\s\S]*setSelectedProjectRoot\(undefined\)[\s\S]*setDraft\(raw\)[\s\S]*Review the project/,
     "an @mention familiar switch clears the old project and preserves the draft before any launch",
   );
   assert.match(
     hook,
-    /projectRoot: selectedProjectRoot \?\? undefined/,
+    /selectedProjectRoot \? \{ projectRoot: selectedProjectRoot \} : \{ noProject: true \}/,
     "quick chat forwards the selected project root to the chat bridge",
   );
   assert.match(
@@ -674,8 +674,8 @@ assert.match(
   );
   assert.match(
     source,
-    /\{ value: "__choose__", label: "Choose project…", disabled: true \},/,
-    "the disabled placeholder row in the menu stays iconless, so it never looks like a project",
+    /\{ value: "__none__", label: "Familiar workspace" \}/,
+    "the untagged choice has an explicit Familiar workspace label",
   );
   assert.match(
     primitives,

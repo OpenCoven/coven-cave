@@ -253,7 +253,7 @@ test.describe("chat threads rail", () => {
         // The title bar carries Chat's filter, as on every other page (#6478).
         // Its familiar matches the shared Nova selection (#6495).
         const titleBar = page.getByRole("group", { name: "Filter chats", exact: true });
-        await expect(titleBar.getByRole("button", { name: "Switch project: All projects", exact: true })).toBeVisible();
+        await expect(titleBar.getByRole("button", { name: /Switch project/ })).toHaveCount(0);
         await expect(titleBar.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
         await expect(visibleTrigger(page.locator("body")), `one familiar filter at ${viewport.width}px`).toHaveCount(1);
         await expect(page.getByRole("button", { name: /^Filter chats:/ })).toBeHidden();

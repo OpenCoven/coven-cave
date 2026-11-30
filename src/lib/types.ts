@@ -103,6 +103,8 @@ export type SessionRow = {
   attentionOperationLineage?: string[];
   familiarId?: string | null;
   origin?: SessionOrigin;
+  /** The user chose to run this conversation in the familiar workspace. */
+  noProject?: true;
   flow?: import("./flow-session.ts").FlowSessionReference;
   /** Cave has a saved local conversation transcript; preserves recoverable interrupted chats without surfacing daemon-only dead runs. */
   hasLocalConversation?: boolean;
