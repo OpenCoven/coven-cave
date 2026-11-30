@@ -86,7 +86,16 @@ test("a failed or running candidate stays at rc; a validated one moves to final"
   const failed = deriveStatus({ ...stamped, candidateRun: { status: "completed", conclusion: "failure" } });
   assert.equal(failed.phase, "rc");
   assert.match(failed.summary, /rc\.2/);
-  assert.equal(deriveStatus({ ...stamped, candidateRun: { status: "completed", conclusion: "success" } }).phase, "final");
+  const candidateCommit = "a".repeat(40);
+  const commit = "b".repeat(40);
+  const candidateRun = { status: "completed", conclusion: "success", commit: candidateCommit };
+  const facts = { ...stamped, commit, candidateCommit, candidateRun };
+  const final = deriveStatus(facts);
+  assert.equal(final.phase, "final");
+  assert.equal(final.commit, candidateCommit);
+  for (const unresolved of [null, "", commit]) {
+    assert.throws(() => deriveStatus({ ...facts, candidateCommit: unresolved }), /candidate commit/i);
+  }
 });
 
 test("a pushed final tag that is not published yet points at publish-check", () => {

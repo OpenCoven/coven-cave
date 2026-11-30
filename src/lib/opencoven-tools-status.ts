@@ -250,6 +250,25 @@ async function packageIdentityForExecutable(
   return null;
 }
 
+/** Locate the global npm launcher that owns this executable before updating its prefix. */
+export async function detectedCovenNpmLauncher(
+  detected: string,
+  platform: NodeJS.Platform = process.platform,
+): Promise<string | null> {
+  if (platform === "win32") {
+    return path.win32.isAbsolute(detected) && /\.(?:cmd|bat)$/i.test(detected) ? detected : null;
+  }
+  if (!path.isAbsolute(detected)) return null;
+  const executable = await resolvedExecutablePath(detected);
+  if (!executable) return null;
+  const identity = await packageIdentityForExecutable(executable, "coven");
+  const suffix = "/lib/node_modules/@opencoven/cli";
+  if (!identity?.binaryVerified || identity.name !== "@opencoven/cli" || !identity.path.endsWith(suffix)) return null;
+  const prefix = identity.path.slice(0, -suffix.length) || path.sep;
+  const launcher = join(/* turbopackIgnore: true */ prefix, "bin", "coven");
+  return await resolvedExecutablePath(launcher) === executable ? launcher : null;
+}
+
 export async function discoverOpenCovenTool(
   tool: OpenCovenToolSpec,
   options: { env?: NodeJS.ProcessEnv; timeoutMs?: number } = {},
