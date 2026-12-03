@@ -85,7 +85,7 @@ The Chats session filter and linked-task picker use the public SearchField. The 
 
 ## Radio choice inventory
 
-Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. The remaining 16 JSX radio declarations span eight files.
+Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. The Marketplace knowledge-pack installer also uses the shared radio control for its seed destination. The remaining 14 JSX radio declarations span seven files.
 
 | Sources under `src/components/` | Declarations | Behavior the migration must preserve |
 | --- | ---: | --- |
@@ -94,6 +94,7 @@ Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the
 | `automation-create-dialog.tsx`, `automations/revision-conflict-review.tsx`, `chat-approve-card.tsx` | 5 | Native form groups preserve per-question names, free-text alternatives, revision scope and explicit approval. |
 | `composer-options-menu.tsx` | 1 | Migrated. A stored model missing from discovery stays selected until the user chooses another option. Long identifiers wrap within the panel. |
 | `composer-host-chip.tsx` | 1 | Host rows include availability and independent removal actions. |
-| `first-use-guide.tsx`, `marketplace/knowledge-pack-seed-modal.tsx` | 3 | Choice cards retain their descriptions, target-specific actions and handoff to an unsent draft or seed review. |
+| `first-use-guide.tsx` | 1 | Choice cards retain their descriptions and handoff to an unsent draft. |
+| `marketplace/knowledge-pack-seed-modal.tsx` | 2 | Migrated. Vault and project destinations use shared radios, and the project subfolder uses the package Input. Optional bundled skills use the package Checkbox. Selections are locked during installation and after success, and can be revised before retrying a failed install. |
 | `familiar-summoning-circle.tsx` | 6 | Vessel, runtime, agent, profile and aura choices preserve selection, availability and focus recovery. |
 | `auto-mode-feedback-modal.tsx` | 1 | Migrated. The shared group starts unrated and supports keyboard selection. Each star has an accessible label. The dialog owns tag selection, note routing and the feedback request. |
