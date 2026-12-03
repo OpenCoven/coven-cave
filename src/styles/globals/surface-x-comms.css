@@ -146,6 +146,16 @@
   color: var(--text-secondary);
 }
 
+.x-comms-banner.workspace-notice-surface {
+  flex-wrap: wrap;
+  margin: var(--space-2) var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  font: var(--text-sm)/var(--leading-normal) var(--font-sans);
+}
+.x-comms-banner.workspace-notice-surface > .x-comms-banner-body { flex: 1 1 14rem; }
+
 .x-comms-banner-icon {
   display: inline-flex;
   flex: none;

@@ -151,7 +151,7 @@ function StageStrip({ snapshot }: { snapshot: StageSnapshot }) {
         );
         return (
           <span key={step.key} className="flex shrink-0 items-center gap-1">
-            {i > 0 ? <span aria-hidden className="mx-0.5 text-[var(--border-strong)]">→</span> : null}
+            {i > 0 ? <Icon name="ph:arrow-right" className="mx-0.5 text-[var(--border-strong)]" /> : null}
             {step.url ? (
               <a
                 className="focus-ring flex items-center gap-1 rounded px-0.5 transition-colors hover:text-[var(--text-primary)]"

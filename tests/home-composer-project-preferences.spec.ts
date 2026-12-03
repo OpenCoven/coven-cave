@@ -1,18 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { setup } from "./chat-context-fixture";
+import { installChatContext } from "./chat-context-fixture";
 
 test("changing modes preserves the draft and pinning a project leaves its familiar default independent", async ({ page }) => {
-  await setup(page);
+  await installChatContext(page);
   await page.addInitScript(() => localStorage.setItem("cave:workspace:familiar-filter:v1", '["cody"]'));
   await page.goto("/?mode=home");
-  const mode = page.getByRole("button", { name: "Composer mode" });
+  const mode = page.getByRole("tablist", { name: "Composer mode" });
   const chip = page.locator(".home-composer-card-wrap").getByRole("button", { name: /^Project:/ });
   const picker = page.getByRole("dialog", { name: "Choose project" });
-  await expect(mode).toHaveText(/Chat/);
+  await expect(mode.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
   await expect(chip).toContainText("Familiar workspace");
   await page.getByRole("textbox", { name: "Chat message" }).fill("Keep this draft");
-  await mode.click();
-  await page.getByRole("menuitemradio", { name: "Plan" }).click();
+  await mode.getByRole("tab", { name: "Plan" }).click();
   await expect(page.getByRole("textbox", { name: "Plan request" })).toHaveValue("Keep this draft");
   await chip.click();
   await picker.getByRole("button", { name: "Pin Context beta", exact: true }).click();

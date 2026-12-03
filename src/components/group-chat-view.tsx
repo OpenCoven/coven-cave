@@ -1956,7 +1956,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
                                   />
 
                                   {run.active && paused ? (
-                                    <div className="coven-run__banner" data-tone="warning" role="status">
+                                    <div className="coven-run__banner workspace-notice-surface" data-tone="warning" role="status">
                                       <Icon name="ph:pause-fill" width={12} height={12} aria-hidden />
                                       <span>
                                         Paused —{" "}
@@ -1976,7 +1976,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
                                   ) : null}
 
                                   {focusId ? (
-                                    <div className="coven-run__banner" data-tone="muted">
+                                    <div className="coven-run__banner workspace-notice-surface" data-tone="muted">
                                       <Icon name="ph:magnifying-glass" width={12} height={12} aria-hidden />
                                       <span>
                                         Focused on {byId.get(focusId)?.display_name ?? focusId} — other

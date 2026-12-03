@@ -28,6 +28,7 @@ import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { InitialCommandControls } from "@/lib/command-controls";
 import type { ModelControlFamily, ModelControlValues } from "@/lib/model-control-capabilities";
 import { Icon } from "@/lib/icon";
+import { Tabs } from "@/components/ui/tabs";
 import { isRuntimeDefaultModelArg, resolveModelArg } from "@/lib/slash-model";
 import {
   resolveSkillInvocation,
@@ -55,7 +56,6 @@ import { ComposerAttachmentFeedback } from "@/components/composer-attachment-fee
 import { useInlineSlashMenus } from "@/lib/use-inline-slash-menus";
 import { canonicalize, inlineSlashCommandPrompt, splitSlashCommandPrompt } from "@/lib/slash-commands";
 import { ComposerOptionsMenu, type ComposerOptionSection } from "@/components/composer-options-menu";
-import { StandardSelect } from "@/components/ui/select";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import { ComposerPlusMenu } from "@/components/composer-plus-menu";
 import { Button } from "@/components/ui/button";
@@ -180,6 +180,8 @@ export function HomeComposer({
   onStartVoiceCall,
 }: Props) {
   const guidanceId = useId();
+  const modeTabsId = useId();
+  const modePanelId = `${modeTabsId}-input`;
   // Hydrate from the same empty draft SSR emitted, then restore local storage
   // before paint so textarea and Send-button state update in one React commit.
   const [text, setText] = useState("");
@@ -556,17 +558,12 @@ export function HomeComposer({
     return m;
   }, [familiars]);
 
-  // Live-context subtitle under the heading: familiar · role only. The
-  // runtime/model already reads verbatim in the composer's context pill one
-  // line below — repeating it in the hero was chrome, not information.
-  const contextLine = useMemo(() => {
-    return [
-      selectedFamiliar?.display_name ?? null,
-      selectedFamiliar?.role?.trim() || null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  }, [selectedFamiliar]);
+  const recipient = selectedFamiliar?.display_name?.trim() || "a familiar";
+  const subtitle = noFamiliars ? "Summon a familiar to get started." : {
+    chat: selectedFamiliar ? `Ask ${recipient} a question or share an idea.` : "Ask a question or share an idea.",
+    board: `Assign a task to ${recipient}.`,
+    plan: `Draft a read-only plan with ${recipient}.`,
+  }[destination];
 
   // Auto-grow textarea — chat-composer sizing, shared hook (use-autogrow-textarea).
   useAutogrowTextarea(textareaRef, text, {
@@ -918,17 +915,8 @@ export function HomeComposer({
           <span className="home-composer-eyebrow-dot" aria-hidden />
           {greeting ?? "\u00A0"}
         </p> : null}
-        {overview ? <h2 className="home-composer-headline">Start a conversation</h2> : <h1 className="home-composer-headline">What are we casting today?</h1>}
-        {contextLine ? <p className="home-composer-sub">{contextLine}</p> : null}
-        <p className="home-composer-guidance" id={guidanceId}>
-          {noFamiliars
-            ? "No familiars yet. Summon one to start a chat."
-            : destination === "board"
-              ? "Describe a task to add to Tasks. Your familiar can pick it up there."
-              : destination === "plan"
-                ? "Your familiar will draft a plan in a read-only chat."
-                : "Describe what you want to work on."}
-        </p>
+        {overview ? <h2 className="home-composer-headline">{destination === "plan" ? "Draft a plan" : destination === "board" ? "Create a task" : "Start a conversation"}</h2> : <h1 className="home-composer-headline">What are we casting today?</h1>}
+        <p className="home-composer-guidance" id={guidanceId} title={subtitle}>{subtitle}</p>
         {noFamiliars ? (
           <div className="home-composer-summon">
             <Button
@@ -1100,7 +1088,7 @@ export function HomeComposer({
         )}
 
         {/* Textarea */}
-        <div className="cave-composer-input-wrap">
+        <div className="cave-composer-input-wrap" role="tabpanel" id={modePanelId} aria-labelledby={`${modeTabsId}-tab-${destination}`}>
         <textarea
           ref={textareaRef}
           className="hc-textarea cave-composer-input w-full resize-none bg-transparent px-4 pt-3 pb-2 leading-6 text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] md:text-sm"
@@ -1235,18 +1223,18 @@ export function HomeComposer({
                   selectedFamiliar ? () => setOptionsOpen(true) : undefined
                 }
               />
-              <StandardSelect<Destination>
-                label="Composer mode"
+              <Tabs
+                variant="segment"
+                size="sm"
+                className="hc-modes"
+                ariaLabel="Composer mode"
+                idPrefix={modeTabsId}
+                activateOnFocus
+                items={DESTINATIONS.map(({ value, label, icon }) => ({
+                  id: value, label, icon, disabled: sending, controlsId: modePanelId,
+                }))}
                 value={destination}
-                options={DESTINATIONS}
                 onChange={setDestination}
-                disabled={sending}
-                className="hc-mode-picker"
-                popoverClassName="hc-mode-menu"
-                renderValue={option => option && <>
-                  {option.icon && <Icon name={option.icon} width={14} aria-hidden />}
-                  <span>{option.label}</span>
-                </>}
               />
 
             </div>

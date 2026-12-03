@@ -448,7 +448,7 @@
 }
 
 .projects-access-bulk-btn:hover:not(:disabled) {
-  border-color: currentColor;
+  border-color: var(--border-strong);
 }
 
 .projects-access-bulk-btn:disabled {
@@ -1089,7 +1089,7 @@
 }
 
 .projects-access-pill:hover:not(:disabled) {
-  border-color: currentColor;
+  border-color: var(--border-strong);
 }
 
 .projects-access-pill:disabled {

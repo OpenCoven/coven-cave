@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/lib/icon";
 import { useState } from "react";
 import type { TranscriptCardData } from "./mockTranscript";
 import styles from "./styles.module.css";
@@ -22,7 +23,7 @@ export function TranscriptCard({ card }: Props) {
       <header className={styles.cardHeader}>
         <div className={styles.cardTitleRow}>
           <span className={styles.fileIcon} aria-hidden>
-            {isAggregate ? "⊞" : "▣"}
+            <Icon name={isAggregate ? "ph:files" : "ph:file"} />
           </span>
           <div>
             <div className={styles.cardTitle}>{title}</div>
@@ -34,8 +35,8 @@ export function TranscriptCard({ card }: Props) {
           </div>
         </div>
         <div className={styles.cardActions}>
-          <button type="button" className={styles.ghostButton}>Open in⌄</button>
-          <button type="button" className={styles.ghostButton}>Undo ↶</button>
+          <button type="button" className={styles.ghostButton}>Open in<Icon name="ph:caret-down" /></button>
+          <button type="button" className={styles.ghostButton}>Undo <Icon name="ph:arrow-u-up-left" /></button>
           <button type="button" className={styles.ghostButton}>Review</button>
         </div>
       </header>
@@ -51,7 +52,7 @@ export function TranscriptCard({ card }: Props) {
           ))}
           {!expanded && hiddenCount > 0 ? (
             <button type="button" className={styles.disclosureButton} onClick={() => setExpanded(true)}>
-              Show {hiddenCount} more files⌄
+              Show {hiddenCount} more files<Icon name="ph:caret-down" />
             </button>
           ) : null}
         </div>

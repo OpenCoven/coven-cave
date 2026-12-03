@@ -139,7 +139,7 @@
 }
 
 .home-composer-headline {
-  font-family: var(--font-eb-garamond, "EB Garamond", "Iowan Old Style", Georgia, "Times New Roman", serif);
+  font-family: var(--font-serif, "EB Garamond", "Iowan Old Style", Georgia, "Times New Roman", serif);
   font-weight: 500;
   font-size: var(--text-display);
   line-height: 1.12;
@@ -148,23 +148,14 @@
   margin: 0 0 var(--space-1);
 }
 
-/* Live-context subtitle: familiar · role · model. */
-.home-composer-sub {
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  margin: 0;
-  letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .home-composer-guidance {
-  margin: var(--space-2) 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--text-secondary);
   font-size: var(--text-base);
   line-height: var(--leading-relaxed);
-  text-wrap: pretty;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Zero-familiar hearth (#5982): the one primary action under the guidance.
@@ -197,9 +188,24 @@
   max-width: 100%;
 }
 
-/* File drag: tint border toward accent so the drop target reads before the overlay fades in. */
-.home-composer-card.is-drop-active {
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, var(--border-strong));
+.home-composer-card.cave-composer-panel,
+.home-composer-card.cave-composer-panel:focus-within {
+  border: 0;
+  box-shadow: none;
+}
+.home-composer-card .cave-composer-send {
+  border-radius: var(--radius-control);
+}
+.home-composer-card .cave-composer-send:enabled {
+  border-color: transparent;
+  background: var(--text-primary);
+  color: var(--bg-panel);
+}
+.home-composer-card .cave-composer-send:enabled:hover {
+  background: color-mix(in oklch, var(--text-primary) 84%, var(--bg-hover));
+}
+.home-composer-card .hc-textarea:focus-visible {
+  box-shadow: inset 2px 0 var(--ring-focus);
 }
 
 /* Drag-and-drop overlay — covers the card while a file drag hovers it. */
@@ -362,31 +368,64 @@
 }
 .hc-attachment-remove:hover { background: var(--bg-hover); color: var(--text-primary); }
 
-.hc-mode-picker {
-  gap: var(--space-2);
-  min-height: var(--space-8);
-  padding-inline: var(--space-3);
+/* A single recessed track keeps the mode switch distinct from the add action. */
+.hc-modes {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0;
+  padding: 2px;
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
+  border-radius: var(--radius-control);
+  background: var(--bg-sunken);
+}
+.hc-modes > :is([role="tab"], .hc-mode) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  gap: 0;
+  min-inline-size: var(--space-8);
+  min-height: var(--space-8);
+  padding: 0 var(--space-2);
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
   font-size: var(--text-sm);
-  font-weight: 500;
+  line-height: var(--leading-tight);
 }
+.hc-modes > :is([role="tab"], .hc-mode) svg { width: var(--icon-md); height: var(--icon-md); flex: none; }
+/* An open preview can retain radio segments while Fast Refresh replaces its CSS. */
+.hc-modes > .hc-mode > input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.hc-modes :is(.cv-tab-label, .hc-mode-label) { max-inline-size: 0; overflow: hidden; }
 
-.ui-popover.hc-mode-menu {
-  border-radius: var(--radius-card);
-}
-
-.hc-mode-picker:hover {
-  background: var(--bg-hover);
+.hc-modes > :is([aria-selected="true"], .hc-mode:has(:checked)) {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
   border-color: var(--border-strong);
 }
-
+.hc-modes > :is([aria-selected="true"], .hc-mode:has(:checked)) svg { color: var(--accent-presence); }
+.hc-modes > :is([aria-selected="true"], .hc-mode:has(:checked)) :is(.cv-tab-label, .hc-mode-label),
+.hc-modes > :is(:focus-visible, .hc-mode:has(:focus-visible)) :is(.cv-tab-label, .hc-mode-label) { max-inline-size: none; margin-inline-start: var(--space-1); }
+@media (hover: hover) {
+  .hc-modes > :is([role="tab"]:enabled, .hc-mode:has(:enabled)):hover { color: var(--text-primary); background: var(--bg-hover); }
+  .hc-modes > :is([role="tab"]:enabled, .hc-mode:has(:enabled)):hover :is(.cv-tab-label, .hc-mode-label) { max-inline-size: none; margin-inline-start: var(--space-1); }
+}
+.hc-modes > :is([role="tab"]:focus-visible, .hc-mode:has(:focus-visible)) { outline: var(--ring-width) solid var(--ring-focus); outline-offset: 0; }
+.hc-modes > :is([role="tab"]:disabled, .hc-mode:has(:disabled)) { opacity: var(--opacity-disabled); }
 @container (max-width: 620px) {
-  .hc-mode-picker {
-    min-height: var(--touch-target);
-  }
+  .hc-modes > :is([role="tab"], .hc-mode) { min-height: var(--touch-target); min-inline-size: var(--touch-target); }
+  .home-composer-card .cave-composer-control-row,
+  .home-composer-card .cave-composer-utility-row { gap: var(--space-1); }
+}
+@media (pointer: coarse) {
+  .hc-modes > :is([role="tab"], .hc-mode) { min-height: var(--touch-target); min-inline-size: var(--touch-target); }
+}
+@container (max-width: 22rem) {
+  .home-composer-card .cave-composer-control-row { flex-wrap: wrap; }
+  .home-composer-card .cave-composer-submit-row { margin-inline-start: auto; }
 }
 
 /* Spinner — shown inside the send button while a submit is in flight. */

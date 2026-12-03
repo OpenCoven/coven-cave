@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import ts from "typescript";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -124,6 +125,48 @@ assert.match(
   /reference\s+workspace, not an installable package, production application, or canonical\s+source for Cave components/,
   "README does not imply OpenCoven UI is an installable Cave dependency",
 );
+
+// Plain expandable sections use Disclosure. These identity, live-transcript,
+// and compact context controls own specialized native summary layouts.
+const nativeSummaryFiles = new Set([
+  "src/components/ui/disclosure.tsx",
+  "src/components/home/home-overview.tsx",
+  "src/components/chat-view.tsx",
+  "src/components/chat-reasoning-disclosure.tsx",
+  "src/components/response-run-details.tsx",
+  "src/components/streaming-turn-response.tsx",
+]);
+const componentRoot = new URL("src/", repoRoot);
+const disclosureParts = new Set(["DisclosureSection", "DisclosureStatusCards", "DisclosureFacts", "DisclosureList", "DisclosureNote", "DisclosureActions"]);
+for (const entry of readdirSync(componentRoot, { recursive: true })) {
+  if (!/\.[jt]sx$/.test(entry) || entry.includes(".test.")) continue;
+  const name = `src/${entry.split(path.sep).join("/")}`;
+  const source = readFileSync(new URL(name, repoRoot), "utf8");
+  if (!["src/lib/icon.tsx", "src/components/familiar-glyph.tsx"].includes(name)) {
+    assert.doesNotMatch(source, /from\s+["'](?:@iconify\/react|lucide-react|react-icons(?:\/[^"']+)?|@(?:heroicons|fortawesome|tabler|phosphor-icons)\/[^"']+|@radix-ui\/react-icons)["']/, `Use the offline Phosphor registry in ${name}`);
+  }
+  if (!nativeSummaryFiles.has(name)) assert.doesNotMatch(source, /<summary\b/, `Use Disclosure for inline summaries in ${name}`);
+  if (!/<Disclosure[\s>]/.test(source)) continue;
+  const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  function check(node) {
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === "Disclosure") {
+      for (const child of node.children) {
+        if (ts.isJsxText(child) && !child.getText(tree).trim()) continue;
+        const tag = ts.isJsxElement(child) ? child.openingElement.tagName : ts.isJsxSelfClosingElement(child) ? child.tagName : undefined;
+        assert.ok(tag && disclosureParts.has(tag.getText(tree)), `Compose disclosure contents with the shared card parts in ${name}`);
+      }
+      function checkControl(child) {
+        if (ts.isJsxOpeningElement(child) || ts.isJsxSelfClosingElement(child)) {
+          assert.ok(!["button", "dl", "ul"].includes(child.tagName.getText(tree)), `Use Button, DisclosureFacts or DisclosureList in ${name}`);
+        }
+        ts.forEachChild(child, checkControl);
+      }
+      ts.forEachChild(node, checkControl);
+    }
+    ts.forEachChild(node, check);
+  }
+  check(tree);
+}
 
 const allowedBeautifulUiPaths = [
   "src/components/ui/beautiful/",

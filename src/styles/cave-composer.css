@@ -48,6 +48,12 @@
   scrollbar-color: color-mix(in oklch, var(--accent-presence) 22%, transparent) transparent;
 }
 
+/* Reserve writing space through the first draft, including switches of Home mode. */
+.home-composer-card .hc-textarea,
+.cave-chat-linear[data-new-chat] .cave-composer-input {
+  min-height: clamp(calc(var(--touch-target) * 2), 14dvh, calc(var(--touch-target) * 3));
+}
+
 /* The textarea's 44px floor is exactly one line — 24px line-height plus its
    12/8 padding — and that padding is mirrored into the markdown decoration
    layer from computed style at runtime, so shaving it slides the decoration
@@ -156,7 +162,7 @@
 
 .cave-composer-tools-tab:disabled {
   cursor: default;
-  opacity: 0.4;
+  opacity: var(--opacity-disabled);
 }
 
 .cave-composer-context-meter {
@@ -1054,19 +1060,17 @@
   opacity: 0.4;
 }
 
-/* The composer's single resting utility button. 30px, control radius (8px),
-   6% text tint — highlights with an accent border + ~12% accent tint while
-   its popover is open. */
+/* Shared add-actions trigger on Home and in conversations. */
 .cave-composer-plus {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: var(--space-8);
+  height: var(--space-8);
   flex: 0 0 auto;
   border: 1px solid color-mix(in oklch, var(--foreground) 10%, transparent);
   border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--text-primary) 6%, transparent);
-  color: var(--text-primary);
+  background: color-mix(in oklch, var(--accent-presence) 8%, var(--bg-raised));
+  color: var(--accent-presence);
   cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--ease-standard),
@@ -1130,12 +1134,23 @@
 }
 
 /* "+" popover rows: icon · label · trailing shortcut hint. */
-.composer-plus__panel {
-  padding: var(--space-1);
+.ui-popover.composer-plus__panel,
+.ui-popover.composer-actions__panel,
+.ui-popover-submenu:has(.composer-plus__item) {
+  background: var(--bg-elevated);
+  border-radius: var(--radius-card);
+}
+.composer-plus__panel .ui-popover-body { padding: var(--space-2); max-height: min(32rem, 70dvh); overflow-y: auto; }
+.composer-plus__panel .ui-popover-label { font: 500 var(--text-xs) var(--font-sans); color: var(--text-secondary); text-transform: none; letter-spacing: normal; padding: var(--space-2) var(--space-2) var(--space-1); }
+.composer-plus__panel .ui-popover-item, .composer-actions__panel .ui-popover-item, .ui-popover-submenu:has(.composer-plus__item) .ui-popover-item { min-height: var(--space-8); border-radius: var(--radius-control); }
+.composer-plus__description { display: block; white-space: normal; font-size: var(--text-xs); color: var(--text-secondary); margin-top: var(--space-1); }
+.composer-plus__shortcut { padding-inline: var(--space-1); color: var(--text-secondary); background: var(--bg-base); border-radius: var(--radius-sm); font: var(--text-xs) var(--font-mono); }
+@media (pointer: coarse) {
+  .composer-plus__panel .ui-popover-item, .composer-actions__panel .ui-popover-item, .ui-popover-submenu:has(.composer-plus__item) .ui-popover-item { min-height: var(--touch-target); }
 }
 
 .composer-plus__item {
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .composer-plus__item-label {
@@ -1289,9 +1304,7 @@
   flex: 0 0 auto;
 }
 
-/* Circular 32px send: accent outline on transparent at rest; ~18% accent tint
-   once the draft is non-empty; the busy variant keeps cancel's red ✕ in the
-   same circle. */
+/* All submit states share the toolbar control shape. */
 .cave-composer-send {
   display: grid;
   place-items: center;
@@ -1299,7 +1312,7 @@
   height: 32px;
   flex: 0 0 auto;
   border: 1px solid var(--accent-presence);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--accent-presence);
   cursor: pointer;
@@ -1500,8 +1513,7 @@
 }
 
 @media (max-width: 767px) {
-  /* Grow the new controls to touch size (radius language stays — the plus
-     keeps its 8px corner, the send its circle). */
+  /* Grow the composer controls together for touch. */
   .cave-composer-footer-action,
   .cave-composer-plus,
   .cave-composer-send {
@@ -1573,3 +1585,5 @@
     gap: var(--space-2);
   }
 }
+
+.composer-plus__item:disabled:has(.composer-plus__description) { opacity: 1; color: var(--text-muted); }

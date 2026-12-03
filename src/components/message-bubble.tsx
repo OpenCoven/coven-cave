@@ -5,6 +5,7 @@
 // which must not pull the whole chat stylesheet (#3264). The bubble/turn
 // chrome (.cave-bubble-*) lives in cave-chat.css, imported by the chat
 // surfaces that render <MessageBubble> itself (chat-view, group-chat-view).
+import { staticPhosphorIcon } from "@/lib/static-phosphor-icon";
 import "@/styles/cave-md.css";
 import "@/styles/cave-feedback-reason.css";
 
@@ -270,7 +271,7 @@ function renderCodeBlockFrame({
   // line count hints at size while collapsed.
   const lineCount = lines[lines.length - 1] === "" ? lines.length - 1 : lines.length;
   const named = label ? ` ${escHtml(label)}` : "";
-  const collapseBtn = `<button type="button" class="cave-code-collapse-btn" aria-label="Collapse${named || " code"}" aria-expanded="true"><svg class="cave-code-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  const collapseBtn = `<button type="button" class="cave-code-collapse-btn" aria-label="Collapse${named || " code"}" aria-expanded="true"><span class="cave-code-chevron">${staticPhosphorIcon("caret-down", 10)}</span></button>`;
   const linesHtml = lineCount > 1 ? `<span class="cave-code-lines" aria-hidden="true">${lineCount} lines</span>` : "";
   // No data-code attribute (CHAT-D7-04): wireCopyButtons reads the code text
   // back out of the rendered DOM at click time instead of carrying a second
@@ -723,7 +724,7 @@ async function getMermaidPlugin(): Promise<PreviewPlugin | null> {
           config: {
             securityLevel: "strict", suppressErrorRendering: true,
             fontFamily:
-              'var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+              'var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
             themeVariables: {
               darkMode: true,
               background: panel,

@@ -14,16 +14,18 @@
  * window-level listeners on close.
  */
 
+import { staticPhosphorIcon } from "@/lib/static-phosphor-icon";
+
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 12;
 const ZOOM_STEP = 1.25; // per button click / keyboard +/-
 const WHEEL_SENSITIVITY = 0.0015;
 
-const EXPAND_ICON = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg>`;
-const PLUS_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>`;
-const MINUS_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg>`;
-const FIT_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>`;
-const CLOSE_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>`;
+const EXPAND_ICON = staticPhosphorIcon("arrows-out-simple", 12);
+const PLUS_ICON = staticPhosphorIcon("plus", 13);
+const MINUS_ICON = staticPhosphorIcon("minus", 13);
+const FIT_ICON = staticPhosphorIcon("frame-corners", 13);
+const CLOSE_ICON = staticPhosphorIcon("x", 13);
 
 type WiredEl = HTMLElement & { _mermaidWired?: boolean };
 

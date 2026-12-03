@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureList } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "@/lib/icon";
@@ -377,17 +378,14 @@ function DraftCraftDetail({
               <Icon name="ph:seal-check" width={13} aria-hidden /> Install plan resolves against the catalog.
             </span>
           ) : (
-            <details>
-              <summary>
-                {planState.diagnostics.length} local {planState.diagnostics.length === 1 ? "reference" : "references"} can&apos;t
-                verify until publication
-              </summary>
-              <ul>
+            <Disclosure summary={<>{planState.diagnostics.length} local {planState.diagnostics.length === 1 ? "reference" : "references"} can&apos;t
+                verify until publication</>}>
+              <DisclosureList>
                 {planState.diagnostics.map((diagnostic) => (
                   <li key={diagnostic}>{diagnostic}</li>
                 ))}
-              </ul>
-            </details>
+              </DisclosureList>
+            </Disclosure>
           )}
         </div>
 

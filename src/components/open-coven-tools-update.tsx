@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Button } from "@/components/ui/button";
@@ -713,12 +714,13 @@ export function OpenCovenToolsUpdate({
                 </p>
               ) : null}
               {!busy && !result?.ok && result?.tail ? (
-                <details>
-                  <summary>Installation details</summary>
-                  <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-xs)] leading-4 text-[var(--text-muted)]">
-                    {result.tail}
-                  </pre>
-                </details>
+                <Disclosure summary="Installation details">
+                  <DisclosureSection>
+                    <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-xs)] leading-4 text-[var(--text-muted)]">
+                      {result.tail}
+                    </pre>
+                  </DisclosureSection>
+                </Disclosure>
               ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-2">

@@ -315,7 +315,7 @@ assert.match(
 // and keeps the raw text behind a Details disclosure.
 assert.match(entries, /describeJournalGenerateError\(genError\.message, familiarName\(genError\.familiar\)\)/, "generate errors are humanized");
 assert.match(entries, /genError && genError\.key === selectedKey/, "a generate error only shows on the entry it was for");
-assert.match(entries, /className="journal-gen-error"[\s\S]*?<summary>Details<\/summary>[\s\S]*?\{genErrorCopy\.detail\}/, "the raw message sits behind Details");
+assert.match(entries, /className="journal-gen-error"[\s\S]*?<Disclosure[^>]*summary="Details"[\s\S]*?\{genErrorCopy\.detail\}/, "the raw message sits behind Details");
 assert.match(entries, /className="journal-gen-error"[\s\S]*?onClick=\{\(\) => \{ void generate\(\); \}\}[\s\S]*?Retry/, "the banner offers Retry");
 assert.match(css, /\.journal-gen-error \{[\s\S]*?var\(--color-danger\)/, "the banner uses the danger tint recipe");
 

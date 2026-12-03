@@ -77,7 +77,7 @@ assert.match(
 );
 assert.match(
   src,
-  /notification-bell__past-due-chip[\s\S]{0,700}Past due <span aria-hidden className="opacity-70">\{pastDueGroups\.length\}/,
+  /notification-bell__past-due-chip[\s\S]{0,700}Past due <span aria-hidden className="notification-bell__filter-count">\{pastDueGroups\.length\}/,
   "the Past due chip is visible with a live count",
 );
 assert.match(
@@ -92,7 +92,7 @@ assert.match(
 );
 assert.match(
   src,
-  /if \(kindFilter === "past-due" && pastDueGroups\.length === 0\) setKindFilter\("all"\)/,
+  /kindFilter === "past-due" \? pastDueGroups\.length > 0[^\n]+\n\s*if \(!available\) setKindFilter\("all"\)/,
   "clearing the last past-due item exits the filter instead of stranding an empty list",
 );
 assert.match(

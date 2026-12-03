@@ -214,7 +214,7 @@ assert.match(
 
 assert.match(
   globals,
-  /@media \(max-width: 767px\) \{[\s\S]*\.ui-search-input-field\s*\{[\s\S]*min-height:\s*var\(--touch-target\)/,
+  /@media \(max-width: 767px\)(?:, \(pointer: coarse\))? \{[\s\S]*\.ui-search-input-field\s*\{[\s\S]*min-height:\s*var\(--touch-target\)/,
   "Shared mobile search input fields should fill their touch-sized wrappers",
 );
 

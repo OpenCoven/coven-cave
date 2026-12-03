@@ -20,7 +20,7 @@ const INITIAL = [
   session("elsewhere", { title: "A request in another project", project_root: "/other", attention: { state: "awaiting-human", reason: "input", since: ISO } }),
 ];
 
-async function setup(page: Page, initialHttp = 200) {
+async function setup(page: Page, initialHttp = 200, inboxItems: object[] = []) {
   const state = { rows: INITIAL.map((row) => ({ ...row })), degraded: false, http: initialHttp, connection: "running", holdEcho: false, releaseEcho: () => {}, reads: 0, preferences: createDefaultPreferences(true) };
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -40,7 +40,7 @@ async function setup(page: Page, initialHttp = 200) {
     const url = new URL(route.request().url());
     const path = url.pathname;
     if (path === "/api/inbox/stream") {
-      await route.fulfill({ contentType: "text/event-stream", body: ": idle inbox fixture\n\n" });
+      await route.fulfill({ contentType: "text/event-stream", body: inboxItems.length ? `data: ${JSON.stringify({ type: "snapshot", items: inboxItems })}\n\n` : ": idle inbox fixture\n\n" });
       return;
     }
     const bootstrap = createOnboardingBootstrapState(true);
@@ -52,7 +52,7 @@ async function setup(page: Page, initialHttp = 200) {
     else if (path === "/api/projects") payload = { ok: true, projects: [PROJECT] };
     else if (path === "/api/queue/project") payload = { ok: true, projectId: PROJECT.id, project: PROJECT };
     else if (path === "/api/daemon/connection") payload = state.connection === "running" ? { ok: true, running: true, connected: true, target: { mode: "local" } } : { ok: false, running: false, target: { mode: "hub" }, availability: "unreachable" };
-    else if (path === "/api/inbox") payload = { ok: true, items: [] };
+    else if (path === "/api/inbox") payload = { ok: true, items: inboxItems };
     else if (path === "/api/board") payload = { ok: true, cards: [] };
     else if (path === "/api/memory") payload = { ok: true, entries: [] };
     else if (path === "/api/sessions/list") {
@@ -76,16 +76,20 @@ async function setup(page: Page, initialHttp = 200) {
   return { state, errors, overview };
 }
 
+async function openConnectionSettings(overview: import("@playwright/test").Locator) {
+  await overview.getByRole("button", { name: "Connection settings", exact: true }).click();
+}
+
 test("overview answers from canonical observations without inventing receipts and fits themes and widths", async ({ page }, info) => {
   const { overview, errors } = await setup(page);
   await expect(page.getByRole("heading", { name: "Home", level: 1, exact: true })).toHaveCount(1);
-  await expect(overview.getByRole("heading", { name: "Overview", level: 2, exact: true })).toBeVisible();
+  await expect(overview.getByRole("heading", { name: "Workspace activity", level: 2, exact: true })).toBeVisible();
   await expect(overview.getByRole("heading", { name: "Needs you · 2", level: 3, exact: true })).toBeVisible();
-  await expect(overview.getByRole("heading", { name: "Needs you · 2", exact: true })).toBeVisible();
+  await overview.getByRole("button", { name: "Needs you", exact: true }).click();
+  await expect(overview.getByRole("heading", { name: "Needs you · 2", exact: true })).toBeFocused();
   await expect(overview.getByRole("region", { name: "Needs you · 2" }).locator('[data-home-session="elsewhere"]')).toBeVisible();
   await expect(overview.locator('[data-home-session="unknown"]')).toContainText("State unavailable");
-  await expect(overview.locator('[data-home-session="complete"]')).toContainText("Completed");
-  await expect(overview).toContainText("A completed session is not proof of a committed effect");
+  await expect(overview.locator('[data-home-session="complete"]')).toHaveCount(0);
   await expect(overview.getByRole("button", { name: /Approve|Retry|Revoke/ })).toHaveCount(0);
   const references = overview.locator("li", { has: page.locator('[data-home-session="approval"]') }).locator("details");
   await references.locator("summary").press("Enter");
@@ -105,18 +109,8 @@ test("overview answers from canonical observations without inventing receipts an
       await expect.poll(() => page.locator(".shell-nav-panel").evaluateAll((nodes) => nodes.every((node) => getComputedStyle(node).display === "none" || node.getBoundingClientRect().right <= 1)), "the navigation panel has finished leaving the content viewport").toBe(true);
     }
     await page.locator(".home-composer-root").evaluate((node) => { node.scrollTop = 0; });
-    await expect(overview.getByRole("heading", { name: "Overview", exact: true })).toBeInViewport();
+    await expect(overview.getByRole("heading", { name: "Workspace activity", exact: true })).toBeInViewport();
     await page.screenshot({ path: info.outputPath(`overview-${width}-${theme}-${mode}.png`), animations: "disabled" });
-    await page.locator(".home-composer-root").evaluate((node) => {
-      const note = node.querySelector(".home-overview__note")!;
-      node.scrollTop += note.getBoundingClientRect().top - node.getBoundingClientRect().top - 20;
-    });
-    await expect.poll(() => overview.locator(".home-overview__note").first().evaluate((node) => {
-      const navigation = document.querySelector(".mobile-bottom-tabs");
-      const bottom = navigation && getComputedStyle(navigation).display !== "none" ? navigation.getBoundingClientRect().top : null;
-      return node.getBoundingClientRect().bottom <= (bottom && bottom > 0 ? bottom : window.innerHeight);
-    }), "the complete receipt limitation is readable above fixed navigation").toBe(true);
-    await page.screenshot({ path: info.outputPath(`outcomes-${width}-${theme}-${mode}.png`), animations: "disabled" });
     const composer = page.getByRole("textbox", { name: "Chat message", exact: true });
     await composer.scrollIntoViewIfNeeded();
     await page.getByRole("button", { name: "Send message", exact: true }).scrollIntoViewIfNeeded();
@@ -125,7 +119,7 @@ test("overview answers from canonical observations without inventing receipts an
   expect(errors).toEqual([]);
 });
 
-test("Home leads with the composer and keeps settled history behind disclosure", async ({ page }) => {
+test("Home leads with the composer and omits session history and activity details", async ({ page }) => {
   const { overview, errors } = await setup(page);
   const composer = page.getByRole("textbox", { name: "Chat message", exact: true });
   await expect(composer).toBeInViewport();
@@ -134,10 +128,150 @@ test("Home leads with the composer and keeps settled history behind disclosure",
   expect(composerBox!.y + composerBox!.height).toBeLessThan(overviewBox!.y);
   await expect(overview.locator('[data-home-session="unknown"]')).toBeVisible();
   await expect(overview.locator('[data-home-session="complete"]')).not.toBeVisible();
-  await overview.getByText("Settled session observations", { exact: true }).click();
-  await expect(overview.locator('[data-home-session="complete"]')).toBeVisible();
-  await expect(overview).toContainText("A completed session is not proof of a committed effect");
+  await expect(overview.getByText("Session history", { exact: true })).toHaveCount(0);
+  await expect(overview.getByText("Activity details", { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("dashboard counts follow scoped activity, age out older chats, and withhold stale totals", async ({ page }) => {
+  const { overview, state } = await setup(page);
+  const metrics = overview.locator('dl[aria-label="Session activity"]');
+  const counts = metrics.getByRole("definition");
+  await expect(counts.nth(0)).toContainText("At least 2");
+  const isoHoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  state.rows = [
+    session("decision", { updated_at: isoHoursAgo(2), attention: { state: "awaiting-human", reason: "approval", since: ISO } }),
+    session("queued", { status: "queued", updated_at: isoHoursAgo(25) }),
+    session("recent", { updated_at: isoHoursAgo(1) }),
+    session("other-familiar", { familiarId: "echo", updated_at: isoHoursAgo(1) }),
+    session("archived", { archived_at: isoHoursAgo(1), updated_at: isoHoursAgo(1) }),
+  ];
+  const refresh = overview.getByRole("button", { name: "Refresh observations" });
+  await refresh.click();
+  await expect(counts).toHaveText(["1", "1", "2"]);
+  state.rows = [session("missing-clock", { updated_at: "unreported" })];
+  await refresh.click();
+  await expect(counts.nth(2)).toContainText("Unknown");
+  state.degraded = true;
+  await refresh.click();
+  await expect(metrics).toHaveCount(0);
+  state.http = 503;
+  await refresh.click();
+  await expect(overview).toHaveAttribute("data-observation", "stale");
+  await expect(metrics).toHaveCount(0);
+});
+
+test("notifications keep the mission name readable and bulk actions apart", async ({ page }, info) => {
+  const now = new Date().toISOString();
+  const fired = { status: "fired", createdAt: now, updatedAt: now, firedAt: now, readAt: null, recurrence: { type: "none" }, source: "system" };
+  const mission = "Every familiar carries something forward";
+  await setup(page, 200, [
+    { ...fired, id: "mission", kind: "milestone", title: `Mission complete — ${mission}`, body: "The coven has continuity. +30 renown." },
+    { ...fired, id: "keeping", kind: "milestone", title: "Mission complete — First keeping", body: "The first memory is kept. +5 renown." },
+    { ...fired, id: "activity", kind: "agent", title: "Project review ready", body: "The review is ready to read." },
+  ]);
+  const card = page.locator(".home-composer-card:visible");
+  expect((await card.locator("textarea").boundingBox())!.height).toBeGreaterThanOrEqual(88);
+  const tools = card.getByRole("button", { name: "Composer actions" });
+  const radius = await tools.evaluate(el => getComputedStyle(el).borderRadius);
+  await expect(card.locator(".hc-modes")).toHaveCSS("border-radius", radius);
+  await expect(card.locator(".cave-composer-send")).toHaveCSS("border-radius", radius);
+  await card.screenshot({ path: info.outputPath("new-composer.png"), animations: "disabled" });
+  const bell = page.locator(".notification-bell__trigger:visible").first();
+  await bell.click();
+  const panel = page.getByRole("dialog", { name: "Notifications", exact: true });
+  const bg = await panel.evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(bg).not.toMatch(/transparent|rgba\(|\//);
+  const first = panel.getByRole("listitem").filter({ hasText: mission });
+  await expect(first.locator(".notification-row__title")).toHaveText(mission);
+  await expect(first.locator(".notification-row__meta")).toContainText("Mission complete");
+  await expect(panel.locator(".notification-bell__footer").getByRole("button", { name: "Clear all" })).toBeVisible();
+  await panel.getByRole("button", { name: "Milestones", exact: true }).click();
+  await expect(panel.getByText("Project review ready")).toHaveCount(0);
+  await panel.getByRole("button", { name: "All", exact: true }).click();
+  await expect(panel.getByText("Project review ready")).toBeVisible();
+  await panel.screenshot({ path: info.outputPath("notification-center.png"), animations: "disabled" });
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});
+
+test("Chat, Task, and Plan keep one subtitle row and a stationary borderless composer", async ({ page }) => {
+  await setup(page);
+  const home = page.locator(".home-composer-root:visible");
+  const card = home.locator(".home-composer-card");
+  const subtitle = home.locator(".home-composer-guidance");
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => document.fonts.ready);
+    const snapshots = [];
+    for (const [mode, heading, copy] of [
+      ["Chat", "Start a conversation", "Ask "],
+      ["Task", "Create a task", "Assign a task"],
+      ["Plan", "Draft a plan", "Draft a read-only plan"],
+    ]) {
+      await home.getByRole("tab", { name: mode, exact: true }).click();
+      await expect(home.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      await expect(subtitle).toBeVisible();
+      await expect(subtitle).toContainText(copy);
+      await expect(subtitle).toHaveCSS("white-space", "nowrap");
+      await expect(card).toHaveCSS("border-top-width", "0px");
+      await expect(card).toHaveCSS("box-shadow", "none");
+      snapshots.push(await home.evaluate(el => {
+        const box = el.querySelector(".home-composer-card")!.getBoundingClientRect();
+        const sub = el.querySelector(".home-composer-guidance")!.getBoundingClientRect();
+        return [box.top - el.getBoundingClientRect().top + el.scrollTop, box.height, sub.height];
+      }));
+    }
+    expect(snapshots[1]).toEqual(snapshots[0]);
+    expect(snapshots[2]).toEqual(snapshots[0]);
+  }
+});
+
+test("Home sections share their edges and carousel cards keep their width across pages", async ({ page }) => {
+  const { overview, state } = await setup(page);
+  const home = page.locator(".home-composer-root:visible");
+  const recent = home.getByRole("region", { name: "Continue where you left off" });
+  const cards = recent.locator(".home-continue__card");
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const edges = await home.evaluate(node => [
+      ".home-composer-card", ".home-overview__metrics", ".home-continue__cards",
+    ].map(selector => {
+      const { left, right } = node.querySelector(selector)!.getBoundingClientRect();
+      return { left, right };
+    }));
+    for (const edge of edges.slice(1)) {
+      expect(Math.abs(edge.left - edges[0].left)).toBeLessThan(1);
+      expect(Math.abs(edge.right - edges[0].right)).toBeLessThan(1);
+    }
+    expect(await home.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const first = await cards.first().boundingBox();
+  await recent.getByRole("button", { name: "More sessions" }).click();
+  await expect(cards).toHaveCount(2);
+  const last = await cards.first().boundingBox();
+  expect(last!.x).toBeCloseTo(first!.x);
+  expect(last!.width).toBeCloseTo(first!.width);
+  await recent.getByRole("button", { name: "Previous sessions" }).click();
+  const deck = recent.locator(".home-continue__cards");
+  const refresh = overview.getByRole("button", { name: "Refresh observations" });
+  state.rows = state.rows.slice(0, 1);
+  await refresh.click();
+  await expect(cards).toHaveCount(1);
+  expect((await cards.first().boundingBox())!.width).toBeCloseTo((await deck.boundingBox())!.width);
+  state.rows.push(session("second-recent"));
+  await refresh.click();
+  await expect(cards).toHaveCount(2);
+  const gap = await deck.evaluate(node => parseFloat(getComputedStyle(node).columnGap));
+  expect((await cards.first().boundingBox())!.width * 2 + gap).toBeCloseTo((await deck.boundingBox())!.width);
+  // Exercise the same dashboard in a narrow pane inside a wide desktop shell.
+  await home.evaluate(node => { node.style.width = "560px"; });
+  const [one, two] = await cards.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().x));
+  expect(one).toBeCloseTo(two);
+  const panel = await overview.boundingBox();
+  expect(panel!.width).toBeCloseTo((await home.locator(".home-composer-card").boundingBox())!.width);
 });
 
 test("failed and partial reads retain last-known rows and cannot declare an empty healthy view", async ({ page }) => {
@@ -147,13 +281,13 @@ test("failed and partial reads retain last-known rows and cannot declare an empt
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
   await expect(overview).toHaveAttribute("data-observation", "stale");
   await expect(overview.locator('[data-home-session="approval"]')).toBeVisible();
-  await expect(overview).toContainText("Connection status unavailable");
+  await expect(overview).toContainText("Refresh is delayed or failed");
   state.http = 200;
   state.degraded = true;
   state.rows = [];
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
   await expect(overview).toHaveAttribute("data-observation", "partial");
-  await expect(overview).not.toContainText("No reported decisions, blocks or failures");
+  await expect(overview).not.toContainText("No work needs your attention");
   await expect(overview.locator('[data-home-session="approval"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -165,9 +299,8 @@ test("updates preserve row focus and opening exact evidence preserves the Home d
   const work = overview.locator('[data-home-session="work"]');
   await work.focus();
   state.rows = state.rows.map((row) => row.id === "work" ? { ...row, status: "completed" } : row);
-  await expect(work).toContainText("Completed", { timeout: 20_000 });
-  await expect(work).toBeFocused();
-  await expect(work.locator("..")).not.toHaveAttribute("open", "");
+  await expect(work).toHaveCount(0, { timeout: 20_000 });
+  await expect(overview.getByRole("button", { name: "Conversations" })).toBeFocused();
   await overview.locator('[data-home-session="approval"]').click();
   await overview.locator("li", { has: page.locator('[data-home-session="approval"]') }).getByRole("button", { name: /^Open conversation:/ }).click();
   await expect(page).toHaveURL(/#chat-approval$/);
@@ -195,8 +328,7 @@ test("same-name familiar switch hides old rows while the new scope is pending", 
   }
   await expect(continuation).toContainText("Echo’s exact session");
   await expect(continuation).not.toContainText("Review the bounded request");
-  await overview.getByText("Settled session observations", { exact: true }).click();
-  await expect(overview.locator('[data-home-session="echo-session"]')).toBeVisible();
+  await expect(overview.locator('[data-home-session="echo-session"]')).toHaveCount(0);
   await expect(overview.locator('[data-home-session="approval"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -205,12 +337,12 @@ test("an unavailable first read is distinct from a successful empty scope", asyn
   const { overview, state, errors } = await setup(page, 503);
   await expect(overview.locator("[data-home-session]")).toHaveCount(0);
   await expect(overview).toContainText("Session list unavailable");
-  await expect(overview).not.toContainText("No reported decisions, blocks or failures");
+  await expect(overview).not.toContainText("No work needs your attention");
   state.http = 200;
   state.rows = [];
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
   await expect(overview).toHaveAttribute("data-observation", "current");
-  await expect(overview).toContainText("No reported decisions, blocks or failures in this scope");
+  await expect(overview).toContainText("No work needs your attention");
   await expect(page.getByRole("textbox", { name: "Chat message", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -220,12 +352,12 @@ test("missing project references in another familiar do not make this scope unce
   state.rows = [session("other-unbound", { familiarId: "echo", project_root: "" })];
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
   await expect(overview).toHaveAttribute("data-observation", "current");
-  await expect(overview).toContainText("No reported decisions, blocks or failures in this scope.");
+  await expect(overview).toContainText("No work needs your attention.");
   await expect(overview).not.toContainText("Some observations lack familiar or project references.");
   state.rows = [session("unknown-familiar", { familiarId: null, project_root: "" })];
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
   await expect(overview).toContainText("Some observations lack familiar or project references.");
-  await expect(overview).not.toContainText("No reported decisions, blocks or failures in this scope.");
+  await expect(overview).not.toContainText("No work needs your attention.");
   expect(errors).toEqual([]);
 });
 
@@ -252,21 +384,14 @@ test("an unknown execution status does not hide a canonical pending decision", a
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
   const attention = overview.getByRole("region", { name: "Needs you · 2", exact: true });
   await expect(attention.locator('[data-home-session="approval"]')).toContainText("Blocked · execution state unavailable");
-  await expect(overview).not.toContainText("No reported decisions, blocks or failures");
+  await expect(overview).not.toContainText("No work needs your attention");
   expect(errors).toEqual([]);
 });
 
-test("overview disclosures close the innermost detail first and honor the app clock preference", async ({ page }) => {
+test("active observations close the innermost disclosure first", async ({ page }) => {
   const { overview, state, errors } = await setup(page);
-  const context = overview.getByText("Context and observation limits", { exact: true });
-  await context.press("Enter");
-  await expect(context.locator("..")).toHaveAttribute("open", "");
-  await context.press("Escape");
-  await expect(context).toBeFocused();
-  await expect(context.locator("..")).not.toHaveAttribute("open", "");
-  state.rows.push(session("more-a"), session("more-b"), session("more-c"));
+  state.rows.push(...["more-a", "more-b", "more-c"].map(id => session(id, { status: "running" })));
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
-  await overview.getByText("Settled session observations", { exact: true }).click();
   const more = overview.locator(".home-overview__more");
   await more.locator(":scope > summary").press("Enter");
   const row = more.locator("[data-home-session]").first();
@@ -278,14 +403,6 @@ test("overview disclosures close the innermost detail first and honor the app cl
   await row.press("Escape");
   await expect(more).not.toHaveAttribute("open", "");
   await expect(more.locator(":scope > summary")).toBeFocused();
-  await expect(overview.locator(".home-overview__freshness time").first()).toContainText(/AM|PM/);
-  state.preferences.appearance.datetime.clock = "24h";
-  await page.evaluate(() => {
-    const channel = new BroadcastChannel("cave:app-preferences");
-    channel.postMessage("changed");
-    channel.close();
-  });
-  await expect(overview.locator(".home-overview__freshness time").first()).not.toContainText(/AM|PM/);
   expect(errors).toEqual([]);
 });
 
@@ -304,7 +421,7 @@ for (const denial of [401, 403]) {
     await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
     await expect(overview).toHaveAttribute("data-observation", "partial");
     await expect(overview.locator("[data-home-session]")).toHaveCount(0);
-    await expect(overview).not.toContainText("No reported decisions, blocks or failures");
+    await expect(overview).not.toContainText("No work needs your attention");
     expect(errors).toEqual([]);
   });
 }
@@ -378,8 +495,8 @@ test("overview keeps expanded exact-reference action focus when an observation c
   await row.press("Enter");
   const action = overview.getByRole("button", { name: "Open conversation: Compare the sources", exact: true });
   await action.focus();
-  state.rows = state.rows.map((item) => item.id === "work" ? { ...item, status: "completed" } : item);
-  await expect(row).toContainText("Completed", { timeout: 20_000 });
+  state.rows = state.rows.map((item) => item.id === "work" ? { ...item, status: "future-status" } : item);
+  await expect(row).toContainText("State unavailable", { timeout: 20_000 });
   await expect(action).toBeFocused();
   await expect(row.locator("..")).toHaveAttribute("open", "");
   await expect(row.locator("..")).toContainText("nova");
@@ -468,7 +585,7 @@ for (const destination of ["conversation", "Settings"] as const) for (const fini
       await overview.getByRole("button", { name: "Open conversation: Review the bounded request", exact: true }).click();
       await expect(page.getByText("Exact existing conversation.", { exact: true })).toBeVisible();
     } else {
-      await overview.getByRole("button", { name: "Connection settings", exact: true }).click();
+      await openConnectionSettings(overview);
       await expect(page).toHaveURL(/\/settings/);
       await expect(page.getByRole("link", { name: "Manage installed items", exact: true })).toBeAttached();
     }
@@ -483,7 +600,7 @@ for (const destination of ["conversation", "Settings"] as const) for (const fini
       await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /^Home/ }).click();
     }
     await expect(page.getByRole("textbox", { name: "Chat message", exact: true })).toHaveValue("Keep this pending draft");
-    const focusTarget = overview.getByRole("button", { name: "Connection settings", exact: true });
+    const focusTarget = overview.getByRole("button", { name: "Conversations" });
     if (finish === "after returning") {
       await expect(page.getByText("Reading attachments…", { exact: true })).toBeVisible();
       await focusTarget.focus();
@@ -504,14 +621,14 @@ test("overview Settings navigation retains the Home draft and staged file", asyn
   await draft.fill("Check the connection without losing this draft");
   await page.locator('.home-composer-root input[type="file"]').setInputFiles(file);
   await expect(page.locator(".hc-attachment-name")).toHaveText(file.name);
-  await overview.getByRole("button", { name: "Connection settings", exact: true }).click();
+  await openConnectionSettings(overview);
   await expect(page).toHaveURL(/\/settings/);
   await expect(page.getByRole("link", { name: "Manage installed items", exact: true })).toBeAttached();
   await page.goBack();
   await expect(page).not.toHaveURL(/\/settings/);
   await expect(draft).toHaveValue("Check the connection without losing this draft");
   await expect(page.locator(".hc-attachment-name")).toHaveText(file.name);
-  await overview.getByRole("button", { name: "Connection settings", exact: true }).click();
+  await openConnectionSettings(overview);
   await expect(page).toHaveURL(/\/settings/);
   await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /^Home/ }).click();
@@ -560,9 +677,29 @@ for (const movesSection of [false, true]) {
     // leaves no focused control; a later poll must respect that choice.
     await page.locator(".shell-top").click({ position: { x: 600, y: 1 } });
     await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
-    state.rows = state.rows.map(row => row.id === "work" ? { ...row, title: "An updated observation after leaving focus", ...(movesSection ? { status: "completed" } : {}) } : row);
+    state.rows = state.rows.map(row => row.id === "work" ? { ...row, title: "An updated observation after leaving focus", ...(movesSection ? { status: "future-status" } : {}) } : row);
     await expect(work).toContainText("An updated observation after leaving focus", { timeout: 20_000 });
     await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
     expect(errors).toEqual([]);
   });
 }
+
+test("the composer menu groups actions and returns keyboard focus through its flyout", async ({ page }, info) => {
+  await setup(page);
+  const plus = page.locator(".home-composer-card:visible").getByRole("button", { name: "Composer actions" });
+  await plus.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu", { name: "Composer actions" });
+  await expect(menu.getByRole("menuitem", { name: "Attach images, videos, or files" })).toBeFocused();
+  await expect(menu.getByText("Writing", { exact: true })).toBeVisible();
+  await expect(menu.locator("kbd").first()).toBeVisible();
+  const skills = menu.getByRole("menuitem", { name: "Skills", exact: true });
+  await skills.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(skills).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(skills).toBeFocused();
+  await menu.locator("..").screenshot({ path: info.outputPath("composer-menu.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(plus).toBeFocused();
+});

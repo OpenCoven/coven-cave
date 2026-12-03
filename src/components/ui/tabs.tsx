@@ -46,6 +46,8 @@ type TabsProps<T extends string> = {
   onChange: (id: T) => void;
   /** "horizontal" (underline, default) or "vertical" (left-border indicator). */
   orientation?: "horizontal" | "vertical";
+  /** Select immediately as keyboard focus moves between locally rendered panels. */
+  activateOnFocus?: boolean;
   /** Stretch tabs to fill the track (equal-width). Horizontal and segment. */
   fill?: boolean;
   /** aria-label for the tablist. */
@@ -71,6 +73,7 @@ export function Tabs<T extends string>({
   value,
   onChange,
   orientation = "horizontal",
+  activateOnFocus = false,
   fill = false,
   ariaLabel,
   className,
@@ -84,7 +87,7 @@ export function Tabs<T extends string>({
     containerRef: listRef,
     itemSelector: '[role="tab"]:not([aria-disabled="true"])',
     orientation,
-    loop: false,
+    loop: activateOnFocus,
   });
 
   useEffect(() => {
@@ -142,7 +145,8 @@ export function Tabs<T extends string>({
             aria-disabled={t.disabled ? true : undefined}
             disabled={t.disabled}
             title={t.title}
-            onClick={() => !t.disabled && onChange(t.id)}
+            onFocus={activateOnFocus && !isActive && !t.disabled ? () => onChange(t.id) : undefined}
+            onClick={() => !t.disabled && (!activateOnFocus || !isActive) && onChange(t.id)}
             className={className}
             style={
               isActive && t.accent

@@ -734,7 +734,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
       {/* Truthful-degradation banners. Text is static (only the tooltip carries
           the raw error) so role=alert doesn't re-announce every failing poll. */}
       {error ? (
-        <div className="fwq-banner fwq-banner--danger" role="alert" title={error}>
+        <div className="workspace-notice-surface fwq-banner fwq-banner--danger" role="alert" title={error}>
           <Icon name="ph:warning-circle" width={14} aria-hidden />
           <span className="fwq-banner-text">Couldn&apos;t refresh the queue — showing earlier data.</span>
           <Button variant="ghost" size="xs" leadingIcon="ph:arrow-clockwise" onClick={() => void load()}>
@@ -743,7 +743,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
         </div>
       ) : null}
       {issuesDegraded ? (
-        <div className="fwq-banner fwq-banner--warn" role="status">
+        <div className="workspace-notice-surface fwq-banner fwq-banner--warn" role="status">
           <Icon name="ph:plugs" width={14} aria-hidden />
           <span className="fwq-banner-text">
             GitHub issues unavailable — showing PRs only; ready issues and post-merge cleanup are hidden.
@@ -751,7 +751,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
         </div>
       ) : null}
       {prsDegraded ? (
-        <div className="fwq-banner fwq-banner--warn" role="status" title={prsDegraded}>
+        <div className="workspace-notice-surface fwq-banner fwq-banner--warn" role="status" title={prsDegraded}>
           <Icon name="ph:plugs" width={14} aria-hidden />
           <span className="fwq-banner-text">
             GitHub PR bridge unavailable — showing ready issues only; PR lanes are hidden.

@@ -13,7 +13,7 @@ import "@/styles/cave-composer.css";
 
 import { useRef, useState, type RefObject } from "react";
 import { Icon } from "@/lib/icon";
-import { Popover, PopoverBody } from "@/components/ui/popover";
+import { Popover, PopoverBody, usePopoverInitialFocus } from "@/components/ui/popover";
 import {
   ComposerAddMenu,
   type AddMenuLegacySection,
@@ -70,6 +70,7 @@ export function ComposerPlusMenu({
   const internalRef = useRef<HTMLButtonElement | null>(null);
   const anchorRef = triggerRef ?? internalRef;
 
+  usePopoverInitialFocus(open, ".composer-plus__panel");
   const close = () => setOpen(false);
 
   return (
@@ -82,17 +83,17 @@ export function ComposerPlusMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Composer actions"
-        title="Attach, projects, skills, and tuning"
+        title="Composer actions"
         onClick={() => setOpen((v) => !v)}
       >
-        <Icon name="ph:plus" width={15} aria-hidden />
+        <Icon name="ph:circles-three-plus" width={18} height={18} aria-hidden />
       </button>
       <Popover
         open={open}
         onOpenChange={setOpen}
         anchorRef={anchorRef}
         placement="top-start"
-        minWidth={236}
+        minWidth={260}
         ariaLabel="Composer actions"
         className="composer-plus__panel"
       >

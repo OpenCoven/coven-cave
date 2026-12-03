@@ -13,9 +13,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 import { SearchInput } from "@/components/ui/search-input";
 import { SurfaceToolbar } from "@/components/ui/surface-toolbar";
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
-import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { StandardSelect } from "@/components/ui/select";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -111,6 +112,7 @@ export function MarketplaceViewSurface({
   // Owned Marketplace inventory.
   const [plugins, setPlugins] = useState<MarketplacePlugin[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useSurfacePreference(surfacePreferenceSpecs.marketplace.category);
   const [kind, setKind] = useSurfacePreference(surfacePreferenceSpecs.marketplace.kind);
@@ -196,11 +198,11 @@ export function MarketplaceViewSurface({
           return pending ? { ...p, installed: pending.installed } : p;
         });
       });
-      setError(null);
+      setCatalogError(null);
     } catch (err) {
       if (ctl.signal.aborted) return;
       setPlugins([]);
-      setError(err instanceof Error ? err.message : "marketplace unavailable");
+      setCatalogError(err instanceof Error ? err.message : "marketplace unavailable");
     } finally {
       if (!ctl.signal.aborted) setLoaded(true);
     }
@@ -340,21 +342,20 @@ export function MarketplaceViewSurface({
         label: s.label,
         icon: s.icon,
         count:
-          s.id === "browse" && loaded && skillsLoaded ? visiblePlugins.length + skills.length
-          : s.id === "browse" && loaded ? visiblePlugins.length
-          : s.id === "crafts" && loaded ? visiblePlugins.filter((plugin) => plugin.kind === "craft").length
+          s.id === "browse" && loaded && skillsLoaded && !catalogError && !skillsError ? visiblePlugins.length + skills.length
+          : s.id === "crafts" && loaded && !catalogError ? visiblePlugins.filter((plugin) => plugin.kind === "craft").length
           : undefined,
         title: SECTION_HINT[s.id],
       })),
-    [loaded, visiblePlugins, skillsLoaded, skills.length],
+    [loaded, visiblePlugins, skillsLoaded, skills.length, catalogError, skillsError],
   );
 
   // Catalog categories are data-driven. Reset a retired category after the
   // owned inventory has established the current options.
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || catalogError) return;
     if (!categories.includes(category)) setCategory("All");
-  }, [loaded, categories, category, setCategory]);
+  }, [loaded, catalogError, categories, category, setCategory]);
 
   const showSkillType = kind === "all" || kind === "skill";
   const statusOkPlugin = useCallback(
@@ -602,9 +603,17 @@ export function MarketplaceViewSurface({
     }
   }, [announce, load, markBusy, plugins, setInstalled]);
 
-  const activeError =
-    section === "browse" ? error ?? skillsError
-    : null;
+  const activeError = section === "browse" ? error : null;
+  const loadingInventory = !loaded || !skillsLoaded;
+  const inventoryError = Boolean(catalogError || skillsError);
+  const inventoryComplete = !loadingInventory && !inventoryError;
+  const hasInventory = visiblePlugins.length + skills.length > 0;
+  const trustedConnectionRequired = [catalogError, skillsError].some(message => message && /forbidden peer|missing trusted local peer/i.test(message));
+  const retryInventory = () => {
+    if (catalogError) void load(true);
+    if (skillsError) void loadSkills(true);
+  };
+  const clearFilters = () => { setCategory("All"); setKind("all"); setStatus("all"); setQuery(""); };
 
   const scopeLabel = query.trim()
     ? "Search results"
@@ -673,7 +682,7 @@ export function MarketplaceViewSurface({
           className="flex min-h-0 flex-1"
         >
           {/* Yours rail — Type · Status · Categories. */}
-          <aside className="mk-rail hidden shrink-0 @min-[840px]/marketplace:block" aria-label="Filter your items">
+          {hasInventory && <aside className="mk-rail hidden shrink-0 @min-[840px]/marketplace:block" aria-label="Filter your items">
             <p className="mk-rail__label">Type</p>
             <nav className="mk-rail__group" aria-label="Filter by type">
               {TYPE_RAIL.map((t) => (
@@ -681,7 +690,7 @@ export function MarketplaceViewSurface({
                   key={t.id}
                   icon={t.icon}
                   label={t.label}
-                  count={loaded ? typeCount(t.id) : undefined}
+                  count={inventoryComplete ? typeCount(t.id) : undefined}
                   active={kind === t.id}
                   onClick={() => { setKind(t.id); setSelected(null); }}
                 />
@@ -694,12 +703,13 @@ export function MarketplaceViewSurface({
                   key={s.id}
                   icon={s.icon}
                   label={s.label}
-                  count={loaded ? statusCount(s.id) : undefined}
+                  count={inventoryComplete ? statusCount(s.id) : undefined}
                   active={status === s.id}
                   onClick={() => setStatus(s.id)}
                 />
               ))}
             </nav>
+            {categories.length > 1 && <>
             <p className="mk-rail__label">Categories</p>
             <nav className="mk-rail__group" aria-label="Filter by category">
               {categories.map((cat) => (
@@ -712,132 +722,142 @@ export function MarketplaceViewSurface({
                 />
               ))}
             </nav>
-          </aside>
+            </>}
+          </aside>}
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 @min-[560px]/marketplace:px-6">
-            {/* Type chips — the rail's stand-in in narrow panes/screens. */}
-            <div className="-mx-4 mb-4 flex gap-1 overflow-x-auto px-4 pb-1 @min-[840px]/marketplace:hidden">
-              {TYPE_RAIL.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setKind(t.id)}
-                  className={`focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[length:var(--text-sm)] transition-colors ${
-                    kind === t.id
-                      ? "bg-[var(--text-primary)] text-[var(--bg-base)]"
-                      : "text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  <Icon name={t.icon} width={14} aria-hidden />
-                  {t.label}
-                  <span className="text-[length:var(--text-xs)] tabular-nums opacity-70">{loaded ? typeCount(t.id) : ""}</span>
-                </button>
-              ))}
-            </div>
+          <div className="mk-inventory-scroll">
+            <div className="mk-inventory" data-sparse={!hasInventory || undefined}>
+              {/* Type chips — the rail's stand-in in narrow panes/screens. */}
+              {hasInventory && <div className="mk-mobile-filters @min-[840px]/marketplace:hidden">
+                {TYPE_RAIL.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-pressed={kind === t.id}
+                    onClick={() => setKind(t.id)}
+                    className={`focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[length:var(--text-sm)] transition-colors ${
+                      kind === t.id
+                        ? "bg-[var(--text-primary)] text-[var(--bg-base)]"
+                        : "text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Icon name={t.icon} width={14} aria-hidden />
+                    {t.label}
+                    <span className="text-[length:var(--text-xs)] tabular-nums opacity-70">{inventoryComplete ? typeCount(t.id) : ""}</span>
+                  </button>
+                ))}
+                <StandardSelect label="Install status" value={status} onChange={value => setStatus(value as MarketplaceStatusFilter)} options={STATUS_FILTERS.map(item => ({ value: item.id, label: item.label }))} />
+                {categories.length > 1 && <StandardSelect label="Category" value={category} onChange={selectCategory} options={categories.map(value => ({ value, label: value }))} />}
+              </div>}
 
-            {/* Yours toolbar — result context and card layout. */}
-            <div className="marketplace-browse-summary mb-4">
-              <p className="min-w-0 self-center truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                {!loaded ? (
-                  <Skeleton variant="text-sm" width={132} className="self-center" />
-                ) : (
-                  <>
-                    {scopeLabel ? (
-                      <span className="font-medium text-[var(--text-secondary)]">{scopeLabel} · </span>
-                    ) : null}
-                    {exploreCount} {exploreCount === 1 ? "listing" : "listings"}
-                    {kind !== "all" ? ` · ${TYPE_RAIL.find((t) => t.id === kind)?.label ?? ""}` : null}
-                  </>
-                )}
-              </p>
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                <div className="mk-viewtoggle" role="group" aria-label="Card layout">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("grid")}
-                    aria-pressed={viewMode === "grid"}
-                    title="Grid view"
-                    className={`focus-ring mk-viewtoggle__btn ${viewMode === "grid" ? "is-active" : ""}`}
-                  >
-                    <Icon name="ph:squares-four" width={15} aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("rows")}
-                    aria-pressed={viewMode === "rows"}
-                    title="List view"
-                    className={`focus-ring mk-viewtoggle__btn ${viewMode === "rows" ? "is-active" : ""}`}
-                  >
-                    <Icon name="ph:rows" width={15} aria-hidden />
-                  </button>
+              {/* Yours toolbar — result context and card layout. */}
+              <div className="marketplace-browse-summary mb-4">
+                <div className="mk-inventory__title">
+                  <h2>{scopeLabel || "Your collection"}</h2>
+                  {inventoryComplete && hasInventory && <p>{exploreCount} {exploreCount === 1 ? "item" : "items"}{kind !== "all" ? ` · ${TYPE_RAIL.find(t => t.id === kind)?.label ?? ""}` : ""}</p>}
+                </div>
+                <div className="mk-inventory__controls">
+                  {hasFilters && hasInventory && (exploreCount > 0 || inventoryError) && <Button size="xs" variant="ghost" onClick={clearFilters}>Clear filters</Button>}
+                  {exploreCount > 0 && <div className="mk-viewtoggle" role="group" aria-label="Card layout">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("grid")}
+                      aria-pressed={viewMode === "grid"}
+                      title="Grid view"
+                      className={`focus-ring mk-viewtoggle__btn ${viewMode === "grid" ? "is-active" : ""}`}
+                    >
+                      <Icon name="ph:squares-four" width={15} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("rows")}
+                      aria-pressed={viewMode === "rows"}
+                      title="List view"
+                      className={`focus-ring mk-viewtoggle__btn ${viewMode === "rows" ? "is-active" : ""}`}
+                    >
+                      <Icon name="ph:rows" width={15} aria-hidden />
+                    </button>
+                  </div>}
                 </div>
               </div>
-            </div>
 
-            {!loaded ? (
-              <SkeletonRows count={6} />
-            ) : exploreCount === 0 ? (
-              <EmptyState
-                icon={hasFilters ? "ph:magnifying-glass-bold" : "ph:squares-four"}
-                headline={hasFilters ? "No matches" : "Nothing in your Marketplace yet"}
-                subtitle={hasFilters
-                  ? "Nothing matches these filters. Try another type or clear your search."
-                  : "Installed tools and authored skills appear here. Build a skill to start your local collection."}
-                actions={hasFilters ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => { setCategory("All"); setKind("all"); setStatus("all"); setQuery(""); }}
-                  >
-                    Clear filters
-                  </Button>
-                ) : (
-                  <Button variant="primary" size="sm" leadingIcon="ph:hammer" onClick={() => selectSection("build")}>
-                    Build a skill
-                  </Button>
-                )}
-              />
-            ) : (
-              <div className="marketplace-category-stack">
-                {exploreGroups.map((group) => (
-                  <section
-                    key={group.key}
-                    className="marketplace-category-group"
-                    aria-labelledby={group.name ? `marketplace-explore-${group.key}` : undefined}
-                    aria-label={group.name ? undefined : "Listings"}
-                  >
-                    {group.name ? (
-                      <div className="marketplace-category-group__head">
-                        <div className="min-w-0">
-                          <h2 id={`marketplace-explore-${group.key}`}>{group.name}</h2>
-                          <p>{group.sub}</p>
+              {inventoryError && <section className="mk-recovery" aria-label="Collection availability">
+                <Icon name="ph:warning-circle" width={20} aria-hidden />
+                <div>
+                  <h3>{hasInventory ? "Some items are unavailable" : "Couldn’t load your collection"}</h3>
+                  <p>{trustedConnectionRequired ? "Open Cave using its trusted local or verified remote connection, then retry." : "Cave couldn’t retrieve every source. Retry to refresh the collection."}</p>
+                  <Disclosure summary="Connection details"><DisclosureSection>
+                    {catalogError && <p><strong>{skillsError === catalogError ? "Tools and skills" : "Tools and connectors"}</strong> · {catalogError}</p>}
+                    {skillsError && skillsError !== catalogError && <p><strong>Local skills</strong> · {skillsError}</p>}
+                  </DisclosureSection></Disclosure>
+                </div>
+                <Button size="sm" variant="secondary" disabled={loadingInventory} onClick={retryInventory}>Retry</Button>
+              </section>}
+              {loadingInventory && !hasInventory ? (
+                <div role="status" aria-label="Loading collection"><SkeletonRows count={3} /></div>
+              ) : exploreCount === 0 && !inventoryComplete ? null : exploreCount === 0 ? (
+                <EmptyState
+                  icon={hasFilters ? "ph:magnifying-glass-bold" : "ph:squares-four"}
+                  headline={hasFilters ? "No matching items" : "Build your first skill"}
+                  subtitle={hasFilters
+                    ? "Nothing matches these filters. Try another type or clear your search."
+                    : "Your installed tools and local skills appear here. Start with a skill you can use in Chat."}
+                  actions={hasFilters ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={clearFilters}
+                    >
+                      Clear filters
+                    </Button>
+                  ) : (
+                    <Button variant="primary" size="sm" leadingIcon="ph:hammer" onClick={() => selectSection("build")}>
+                      Build a skill
+                    </Button>
+                  )}
+                />
+              ) : (
+                <div className="marketplace-category-stack">
+                  {exploreGroups.map((group) => (
+                    <section
+                      key={group.key}
+                      className="marketplace-category-group"
+                      aria-labelledby={group.name ? `marketplace-explore-${group.key}` : undefined}
+                      aria-label={group.name ? undefined : "Listings"}
+                    >
+                      {group.name ? (
+                        <div className="marketplace-category-group__head">
+                          <div className="min-w-0">
+                            <h2 id={`marketplace-explore-${group.key}`}>{group.name}</h2>
+                            <p>{group.sub}</p>
+                          </div>
                         </div>
+                      ) : null}
+                      <div className={`marketplace-category-grid ${viewMode === "rows" ? "marketplace-category-grid--rows" : ""}`}>
+                        {group.plugins.map((plugin) => (
+                          <MarketplaceCard
+                            key={plugin.id}
+                            plugin={plugin}
+                            busy={busyIds.has(plugin.id)}
+                            onOpen={selectEntry}
+                            onAdd={add}
+                            onRemove={remove}
+                            onConfigure={setConfiguringId}
+                          />
+                        ))}
+                        {group.skills.map((skill) => (
+                          <SkillExploreCard
+                            key={`skill:${skill.local?.path ?? skill.path ?? skill.slug ?? skill.id}:${skill.id}`}
+                            skill={skill}
+                            onOpen={setExploreSkill}
+                          />
+                        ))}
                       </div>
-                    ) : null}
-                    <div className={`marketplace-category-grid ${viewMode === "rows" ? "marketplace-category-grid--rows" : ""}`}>
-                      {group.plugins.map((plugin) => (
-                        <MarketplaceCard
-                          key={plugin.id}
-                          plugin={plugin}
-                          busy={busyIds.has(plugin.id)}
-                          onOpen={selectEntry}
-                          onAdd={add}
-                          onRemove={remove}
-                          onConfigure={setConfiguringId}
-                        />
-                      ))}
-                      {group.skills.map((skill) => (
-                        <SkillExploreCard
-                          key={`skill:${skill.local?.path ?? skill.path ?? skill.slug ?? skill.id}:${skill.id}`}
-                          skill={skill}
-                          onOpen={setExploreSkill}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            )}
+                    </section>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -896,7 +916,7 @@ export function MarketplaceViewSurface({
           </div>
 
           {craftWatch && !creatingCraft ? (
-            <div role="status" className="craft-arrival-banner">
+            <div role="status" className="craft-arrival-banner workspace-notice-surface">
               <Icon
                 name="ph:circle-notch-bold"
                 width={14}
@@ -906,16 +926,16 @@ export function MarketplaceViewSurface({
               <span>
                 A familiar is drafting a Craft from your description — it opens here when it lands.
               </span>
-              <button
-                type="button"
-                className="focus-ring craft-arrival-banner__stop"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   clearCraftArrivalWatch();
                   setCraftWatch(null);
                 }}
               >
                 Stop waiting
-              </button>
+              </Button>
             </div>
           ) : null}
 

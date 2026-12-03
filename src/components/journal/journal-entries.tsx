@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -650,10 +651,11 @@ export function JournalEntries({
             subtitle={
               <>
                 <span className="journal-gen-error__hint">{genErrorCopy.hint}</span>
-                <details className="journal-details">
-                  <summary>Details</summary>
-                  <code>{genErrorCopy.detail}</code>
-                </details>
+                <Disclosure className="journal-details" summary="Details">
+                  <DisclosureSection>
+                    <code>{genErrorCopy.detail}</code>
+                  </DisclosureSection>
+                </Disclosure>
               </>
             }
             actions={

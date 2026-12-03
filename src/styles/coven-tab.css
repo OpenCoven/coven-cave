@@ -886,15 +886,12 @@ textarea.coven-tab__field-input {
   gap: var(--space-2);
   flex-wrap: wrap;
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border-hairline);
+  margin: var(--space-2) var(--space-3) 0;
   font-size: var(--text-sm);
   color: var(--text-secondary);
 }
 
-.coven-run__banner[data-tone="warning"] {
-  background: color-mix(in oklch, var(--color-warning) 6%, transparent);
-  color: var(--color-warning-soft);
-}
+.coven-run__banner[data-tone="warning"] > svg { color: var(--color-warning); }
 
 .coven-run__banner-action {
   margin-inline-start: auto;

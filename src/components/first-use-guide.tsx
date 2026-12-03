@@ -1,7 +1,10 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { OverflowMenu } from "@/components/ui/overflow-menu";
+import { PopoverItem } from "@/components/ui/popover";
 import { Modal } from "@/components/ui/modal";
 import { StandardSelect } from "@/components/ui/select";
 import { DirectoryPickerModal } from "@/components/directory-picker-modal";
@@ -26,8 +29,18 @@ type AccessChoice = "read" | "full";
 export function FirstUseNudge() {
   const firstUse = useFirstUse();
   const repair = firstUse.payload?.resolution.kind === "repair" ? firstUse.payload.resolution.message : null;
-  if (firstUse.suppressed || (firstUse.conversationUsed && firstUse.payload?.state.step === "complete" && !repair && !firstUse.error)) return null;
-  return <aside className="first-use-nudge" aria-label="Getting started"><span>{firstUse.error ?? (!firstUse.loaded ? "Loading setup…" : firstUse.payload?.state.step !== "complete" ? "Choose an assistant, project and access. Your progress is kept." : repair ?? "Your workspace is ready.")}</span><Button variant="ghost" size="xs" disabled={!firstUse.loaded} onClick={firstUse.openGuide}>{repair && firstUse.payload?.state.step === "complete" ? "Review default context" : "Continue setup"}</Button></aside>;
+  const complete = firstUse.payload?.state.step === "complete";
+  if (firstUse.suppressed || (!firstUse.loaded && !firstUse.error) || (firstUse.conversationUsed && complete && !repair && !firstUse.error)) return null;
+  const message = firstUse.error ?? (complete ? repair ?? "Your workspace is ready." : "Choose an assistant, project and access. Your progress is kept.");
+  return (
+    <aside className="first-use-nudge workspace-notice-surface" aria-label="Getting started">
+      <Icon name={firstUse.error || repair ? "ph:warning" : "ph:sparkle"} width={16} aria-hidden />
+      <span>{message}</span>
+      <Button variant="ghost" size="sm" disabled={!firstUse.loaded} onClick={firstUse.openGuide}>
+        {repair && complete ? "Review default context" : "Continue setup"}
+      </Button>
+    </aside>
+  );
 }
 
 export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, onUseDefaults, onStartChat, onFamiliarsChange }: {
@@ -86,7 +99,7 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, canShow, payload]);
   useEffect(() => {
-    if (!open || !canShow) return;
+    if (!open || !canShow || view !== "project") return;
     let cancelled = false;
     setPermissions(null);
     void fetch("/api/project-grants", { cache: "no-store", signal: AbortSignal.timeout(10_000) }).then(async (response) => {
@@ -95,9 +108,9 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
       if (!cancelled) setPermissions({ grants: data.grants ?? [], accessGroups: data.accessGroups ?? [], supremeFamiliarId: data.supremeFamiliarId ?? null });
     }).catch((cause) => { if (!cancelled) setError(cause instanceof Error ? cause.message : "Couldn't load access."); });
     return () => { cancelled = true; };
-  }, [open, canShow, epoch]);
+  }, [open, canShow, view, epoch]);
   useEffect(() => {
-    if (!open || !canShow || !actorId || !projectId) { setRuntime(null); return; }
+    if (!open || !canShow || view !== "project" || !actorId || !projectId) { setRuntime(null); return; }
     let cancelled = false;
     setRuntime(null);
     void fetch(`/api/onboarding/journey?runtimeFamiliarId=${encodeURIComponent(actorId)}&projectId=${encodeURIComponent(projectId)}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) }).then(async (response) => {
@@ -106,7 +119,7 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
       if (!cancelled) setRuntime({ key: selectionKey, ready: data.runtime?.familiarId === actorId && data.runtime?.state === "ready" });
     }).catch((cause) => { if (!cancelled) { setRuntime({ key: selectionKey, ready: false }); setError(cause instanceof Error ? cause.message : "Couldn't check the runtime."); } });
     return () => { cancelled = true; };
-  }, [open, canShow, actorId, projectId, selectionKey, epoch]);
+  }, [open, canShow, view, actorId, projectId, selectionKey, epoch]);
 
   function selectActor(id: string) { setActorId(id); setScope((ids) => payload?.state.defaults ? [...new Set([...ids, id])] : [id]); setAccessChoice(null); setError(null); }
   async function reloadFamiliars() {
@@ -187,24 +200,63 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn't open Chat. Your draft is kept."); }
     finally { operation.current = false; setWorking(false); }
   }
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const previousView = useRef(view);
+  useEffect(() => {
+    if (open && canShow && view !== previousView.current) {
+      headingRef.current?.focus({ preventScroll: true });
+      headingRef.current?.closest(".first-use-scroll")?.scrollTo({ top: 0 });
+    }
+    previousView.current = view;
+  }, [open, canShow, view]);
   const step = view === "assistant" ? 1 : view === "project" ? 2 : 3;
   const starterProject = projects.projects.find((entry) => entry.root === payload?.starterRoot);
   const grantNeeded = effective && (!effective.level || (accessChoice === "full" && effective.level !== "write"));
   const accessLabel = accessChoice === "full" ? "Full" : "Read";
+  const message = error || firstUse.error;
+  const timedOut = Boolean(message && /timed?\s*out|timeout/i.test(message));
+  const actorName = known.find((entry) => entry.id === payload?.state.defaults?.actingFamiliarId)?.display_name ?? payload?.state.defaults?.actingFamiliarId;
+  const stepLabels = ["Connect an assistant", "Choose a project", "Start a conversation"];
   return <Modal open={open && canShow} onClose={firstUse.closeGuide} cycleTabFocus wide ariaLabel="Get started with Cave" dismissOnBackdrop={!disabled} dismissOnEscape={!disabled}>
     <div className="first-use-guide">
-      <header className="first-use-header"><strong><Icon name="ph:compass" aria-hidden />Cave</strong><Button variant="ghost" size="xs" onClick={firstUse.suppressGuide} disabled={disabled}>Don’t show again</Button><Button variant="ghost" size="xs" onClick={firstUse.closeGuide} disabled={disabled}>Close</Button></header>
-      <ol className="first-use-progress" aria-label="Setup progress">{["Connect an assistant", "Choose a project", "Start a conversation"].map((label, index) => <li key={label} aria-current={step === index + 1 ? "step" : undefined}><span>{step > index + 1 ? <Icon name="ph:check" aria-hidden /> : `0${index + 1}`}</span>{label}</li>)}</ol>
-      {(error || firstUse.error) ? <div role="alert" className="first-use-error"><p>{error ?? firstUse.error}</p><Button variant="ghost" size="xs" onClick={() => { setError(null); setEpoch((value) => value + 1); void refresh(); }}>Retry</Button></div> : null}
+      <header className="first-use-header">
+        <strong><Icon name="ph:compass" width={20} aria-hidden />Workspace setup</strong>
+        <div className="first-use-header-actions">
+          <OverflowMenu ariaLabel="Setup options" disabled={disabled}>
+            <PopoverItem onSelect={firstUse.suppressGuide}>Don’t show again</PopoverItem>
+          </OverflowMenu>
+          <Button variant="ghost" size="sm" aria-label="Close" title="Close setup" disabled={disabled} onClick={firstUse.closeGuide}><Icon name="ph:x" width={16} aria-hidden /></Button>
+        </div>
+      </header>
+      <div className="first-use-scroll">
+      <ol className="first-use-progress" aria-label="Setup progress">
+        {stepLabels.map((label, index) => (
+          <li key={label} data-complete={step > index + 1} aria-current={step === index + 1 ? "step" : undefined}>
+            <span className="first-use-progress-mark" aria-hidden>{step > index + 1 ? <Icon name="ph:check" width={12} /> : index + 1}</span>
+            <span className="sr-only">{step > index + 1 ? "Completed: " : ""}{label}</span>
+            <span aria-hidden>{["Assistant", "Project", "Conversation"][index]}</span>
+          </li>
+        ))}
+      </ol>
+      {message && (
+        <div role="alert" className="first-use-error first-use-error--retry">
+          <Icon name="ph:warning-circle" width={18} aria-hidden />
+          <div><p>{timedOut ? "Cave took too long to respond." : message}</p>
+            {timedOut && <Disclosure className="first-use-diagnostic" summary="Details"><DisclosureSection><code>{message}</code></DisclosureSection></Disclosure>}
+          </div>
+          <Button variant="secondary" size="sm" disabled={disabled} onClick={() => { setError(null); setEpoch((value) => value + 1); void refresh(); }}>Retry</Button>
+        </div>
+      )}
       {!payload ? !firstUse.error && !error ? <p role="status">Restoring setup…</p> : null : <>
         {stale ? <div role="alert" className="first-use-error"><p>Setup changed in another window. Reload the saved choices before continuing.</p><Button onClick={() => { seed(); setEpoch((value) => value + 1); announce("Loaded saved setup. Review your choices."); }}>Reload saved context</Button></div> : null}
         {payload.resolution.kind === "repair" && payload.resolution.reason !== "missing" ? <p role="alert" className="first-use-error">{payload.resolution.message}</p> : null}
-        <div className={`first-use-stage${view === "chat" ? " first-use-stage--chat" : ""}`}>
+        <div className="first-use-stage" data-step={view}>
           <div className="first-use-form">
-            <p className="first-use-eyebrow">0{step} / {view === "assistant" ? "Your assistant" : view === "project" ? "Your project" : "Your first conversation"}</p>
-            <h1>{view === "assistant" ? <>Bring your assistant.<br />Find your flow.</> : view === "project" ? <>A place to start.<br />A little room to play.</> : <>A good place for<br />your next idea.</>}</h1>
-            <p className="first-use-lede">{view === "assistant" ? "A familiar is your assistant in Cave. Connect one you already use, and make it yours." : view === "project" ? "Bring a folder, or create a starter. Review what your familiar can access before you begin." : "Ask a question, find your bearings, or move something forward."}</p>
-            {view === "assistant" ? <><FirstUseAssistantPicker familiars={known} selectedId={actorId} busy={disabled || stale} onSelect={(id) => { selectActor(id); void chooseAssistant(id); }} onCreated={(created) => { setRoster((entries) => [...entries.filter((entry) => entry.id !== created.id), created]); selectActor(created.id); onFamiliarsChange?.(); announce(`${created.display_name} created. Choose a project next.`); }} onRefresh={reloadFamiliars} onAdvanced={() => { firstUse.closeGuide(); onManageFamiliars(); }} /><div className="first-use-actions"><Button variant="primary" disabled={disabled || !actor || stale} onClick={() => void chooseAssistant()}>Choose a project<Icon name="ph:arrow-right" aria-hidden /></Button><p className="first-use-fine">Sign in if your runtime requests it on first use. No model is called during setup.</p></div></> : null}
+            <div className="first-use-intro">
+              <h1 ref={headingRef} tabIndex={-1}>{view === "assistant" ? "Choose your familiar" : view === "project" ? "Set up your workspace" : "Your first message"}</h1>
+              <p className="first-use-lede">{view === "assistant" ? "Select the assistant you want to work with, or connect a new one." : view === "project" ? "Choose a folder and decide what your familiar can do there." : "Choose a prompt or write your own."}</p>
+            </div>
+            {view === "assistant" ? <><FirstUseAssistantPicker familiars={known} selectedId={actorId} busy={disabled || stale} onSelect={(id) => { selectActor(id); void chooseAssistant(id); }} onCreated={(created) => { setRoster((entries) => [...entries.filter((entry) => entry.id !== created.id), created]); selectActor(created.id); onFamiliarsChange?.(); announce(`${created.display_name} created. Choose a project next.`); }} onRefresh={reloadFamiliars} onAdvanced={() => { firstUse.closeGuide(); onManageFamiliars(); }} /></> : null}
             {view === "project" ? <>
               <div className="first-use-project-options"><Button variant="secondary" onClick={() => { if (starterProject) { setProjectId(starterProject.id); setAccessChoice(null); setError(null); } else { void createStarter(); } }} disabled={disabled || projects.loading || Boolean(projects.error) || Boolean(starterProject && projectId === starterProject.id)}><Icon name="ph:sparkle" aria-hidden />{starterProject ? projectId === starterProject.id ? "Starter selected" : "Use starter project" : "Create a starter"}</Button><Button variant="secondary" onClick={() => setPickerOpen(true)} disabled={disabled}><Icon name="ph:folder" aria-hidden />Bring a project</Button></div>
               <label className="first-use-field" htmlFor="first-use-project">Project</label><StandardSelect id="first-use-project" label="Project" className="first-use-select" value={projectId} placeholder="Choose a project…" onChange={(id) => { setProjectId(id); setAccessChoice(null); setError(null); }} disabled={disabled || projects.loading} options={[
@@ -214,24 +266,71 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
               {!actor ? <p role="alert">The saved familiar is unavailable. Choose another assistant.</p> : project ? <fieldset className="first-use-access"><legend>How can {actor.display_name} work here?</legend><div>{([{ value: "read", label: "Read", description: "Explore files. Suggest next steps." }, { value: "full", label: "Full", description: "Read, create, edit, and delete files." }] as const).map((choice) => <label key={choice.value} className={`first-use-access-card${accessChoice === choice.value ? " is-selected" : ""}`}><input type="radio" name="setup-access" value={choice.value} checked={accessChoice === choice.value} disabled={disabled || !project || !effective} onChange={() => setAccessChoice(choice.value)} /><span><strong>{choice.label}</strong><small>{choice.description}</small></span></label>)}</div></fieldset> : null}
               {project && actor ? <p className="first-use-fine">{effective ? `Existing project grant: ${effective.level === "write" ? "Full" : effective.level === "read" ? "Read" : "None"}${effective.groups.length ? ` through ${effective.groups.map((entry) => entry.groupName).join(", ")}` : ""}. ` : "Loading project access… "}{accessChoice === "read" ? "New chats use Read only; existing grants remain visible and unchanged." : accessChoice === "full" ? "Full permits file changes in this folder, subject to runtime and approval controls." : "Choosing a project grants no access."}</p> : null}
               {actor && project && runtime?.key === selectionKey && !runtime.ready ? <p role="alert">This assistant’s runtime is unavailable. <Button variant="ghost" onClick={() => requestOpenSetup()}>Open setup</Button></p> : null}
-              <details className="first-use-disclosure"><summary>Access stays in your hands</summary><p>Only {project?.name ?? "the selected project"}, until you revoke it in Projects. Your runtime’s approval and network controls still apply.</p></details>
-              <details className="first-use-disclosure"><summary>Familiar scope and defaults</summary><p>Saved scope is retained. Choose which familiars belong to this default; existing chats keep their own context.</p>{[...new Set([...scope, ...known.map((entry) => entry.id)])].map((id) => <label key={id} className="first-use-scope"><input type="checkbox" checked={scope.includes(id)} disabled={disabled || id === actorId} onChange={(event) => setScope((ids) => event.target.checked ? [...ids, id] : ids.filter((entry) => entry !== id))} />{known.find((entry) => entry.id === id)?.display_name ?? `Unavailable familiar ${id}`}{scope.includes(id) && !accessFor(id)?.level && id !== actorId ? " · review project access in Projects" : ""}</label>)}</details>
-              <div className="first-use-actions"><Button variant="primary" disabled={disabled || stale || !project || !actor || !accessChoice || !effective || !scopeReady || !ready} onClick={() => void saveProject()}>{grantNeeded ? `Allow ${accessLabel} and continue` : `Continue with ${accessLabel}`}<Icon name="ph:arrow-right" aria-hidden /></Button><div className="first-use-secondary-actions"><Button variant="ghost" size="xs" onClick={() => { setView("assistant"); setAccessChoice(null); }} disabled={disabled}>Back to assistants</Button><span className="first-use-fine">{actor && project && runtime?.key !== selectionKey ? "Checking runtime…" : "Your choice saves when you continue."}</span></div></div>
+              <Disclosure className="first-use-disclosure" summary="Access stays in your hands">
+                <DisclosureSection>
+                  <p>Only {project?.name ?? "the selected project"}, until you revoke it in Projects. Your runtime’s approval and network controls still apply.</p>
+                </DisclosureSection>
+              </Disclosure>
+              <Disclosure className="first-use-disclosure" summary="Familiar scope and defaults">
+                <DisclosureSection>
+                  <p>Saved scope is retained. Choose which familiars belong to this default; existing chats keep their own context.</p>{[...new Set([...scope, ...known.map((entry) => entry.id)])].map((id) => <label key={id} className="first-use-scope"><input type="checkbox" checked={scope.includes(id)} disabled={disabled || id === actorId} onChange={(event) => setScope((ids) => event.target.checked ? [...ids, id] : ids.filter((entry) => entry !== id))} />{known.find((entry) => entry.id === id)?.display_name ?? `Unavailable familiar ${id}`}{scope.includes(id) && !accessFor(id)?.level && id !== actorId ? " · review project access in Projects" : ""}</label>)}
+                </DisclosureSection>
+              </Disclosure>
+
             </> : null}
             {view === "chat" ? <>
-              <div className="first-use-context-summary"><Icon name="ph:folder" aria-hidden /><strong>{project?.name ?? payload.project?.name ?? "Saved project"}</strong><span>{known.find((entry) => entry.id === payload.state.defaults?.actingFamiliarId)?.display_name ?? payload.state.defaults?.actingFamiliarId} · {payload.state.permissionMode === "full" ? "Full access" : "Read only"}</span><Button variant="ghost" size="xs" onClick={() => { setView("project"); setAccessChoice(null); }}>Change</Button></div>
-              <div className="first-use-starters">{FIRST_USE_STARTERS.map((starter) => <button className="first-use-starter focus-ring" type="button" key={starter.title} aria-pressed={draft === starter.prompt} onClick={() => setDraft(starter.prompt)}><Icon name={starter.icon} aria-hidden /><strong>{starter.title}</strong><span>{starter.description}</span><Icon name="ph:arrow-right" aria-hidden /></button>)}</div>
-              <label className="first-use-field" htmlFor="first-use-draft">Your first request<textarea id="first-use-draft" className="ui-textarea" value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} /></label>
-              <div className="first-use-actions"><Button variant="primary" onClick={openChat} disabled={disabled || stale || payload.resolution.kind !== "ready" || !draft.trim()}>Open in Chat<Icon name="ph:arrow-right" aria-hidden /></Button><p className="first-use-fine">Your request opens as an editable draft. Send when you’re ready; follow the activity and use Stop whenever needed.</p></div>
+              <div className="first-use-context-summary">
+                <dl>
+                  <div><dt>Project</dt><dd>{project?.name ?? payload.project?.name ?? "Saved project"}</dd></div>
+                  <div><dt>Familiar</dt><dd>{actorName}</dd></div>
+                  <div><dt>Access</dt><dd>{payload.state.permissionMode === "full" ? "Full access" : "Read only"}</dd></div>
+                </dl>
+                <Button variant="ghost" size="sm" title="Change project, familiar, or access" disabled={disabled} onClick={() => { setView("project"); setAccessChoice(null); }}>Edit context</Button>
+              </div>
+              <div className="first-use-starters" role="group" aria-label="Suggested requests">
+                {FIRST_USE_STARTERS.map((starter) => (
+                  <button className="first-use-starter focus-ring" type="button" key={starter.title} disabled={disabled} aria-pressed={draft === starter.prompt} onClick={() => setDraft(starter.prompt)}>
+                    <Icon name={starter.icon} width={18} aria-hidden />
+                    <strong>{starter.title}</strong>
+                    {draft === starter.prompt && <Icon className="first-use-starter-check" name="ph:check" width={14} aria-hidden />}
+                  </button>
+                ))}
+              </div>
+              <label className="first-use-field first-use-draft" htmlFor="first-use-draft">Message draft
+                <textarea id="first-use-draft" className="ui-textarea" value={draft} disabled={disabled} onChange={(event) => setDraft(event.target.value)} rows={3} aria-describedby="first-use-launch-note" />
+              </label>
             </> : null}
           </div>
-          {view !== "chat" ? <aside className="first-use-preview" aria-label={view === "assistant" ? "Meet your familiar" : "Project preview"}>
-            <div className="first-use-preview-heading"><span className="first-use-eyebrow">{view === "assistant" ? "A little spark. A useful collaborator." : "Your workspace, taking shape"}</span><span className="first-use-presence">{actor?.display_name ?? "Your familiar"}</span></div>
-            {view === "assistant" ? <><div className="first-use-scene" aria-hidden><span><Icon name="ph:folder" />Your project</span><div><Icon name="ph:sparkle" /></div><span><Icon name="ph:check" />Your next step</span></div><h2>Big idea? Small question?<br />Start anywhere.</h2><p>Explore a project, plan a change, or make something new. Review access, follow the work, and check the result.</p></> : <>{project ? <FirstUseProjectPreview key={project.id} name={project.name} root={project.root} /> : <div className="first-use-project-preview"><Icon name="ph:folder-open" aria-hidden /><h2>Choose your starting point</h2><p>Bring a project you already have, or create a dedicated local starter folder.</p><p className="first-use-fine">The starter folder is created at {payload.starterRoot ?? "your configured workspace’s cave-starter folder"}.</p></div>}<div className="first-use-preview-note"><Icon name="ph:seal-check" aria-hidden /><p>{accessChoice === "full" ? `Review Full access for ${actor?.display_name ?? "your familiar"} to this folder before continuing.` : accessChoice === "read" ? "Read mode lets you explore and get suggestions without file modifications." : "You choose how your familiar can work in this folder."}</p></div></>}
+          {view === "project" ? <aside className="first-use-preview" aria-label="Project preview">
+            {project ? <FirstUseProjectPreview key={project.id} name={project.name} root={project.root} /> : <div className="first-use-project-preview"><Icon name="ph:folder-open" aria-hidden /><h2>Choose your starting point</h2><p>Bring a project you already have, or create a dedicated local starter folder.</p><p className="first-use-fine">The starter folder is created at {payload.starterRoot ?? "your configured workspace’s cave-starter folder"}.</p></div>}<div className="first-use-preview-note"><Icon name="ph:seal-check" aria-hidden /><p>{accessChoice === "full" ? `Review Full access for ${actor?.display_name ?? "your familiar"} to this folder before continuing.` : accessChoice === "read" ? "Read mode lets you explore and get suggestions without file modifications." : "You choose how your familiar can work in this folder."}</p></div>
           </aside> : null}
         </div>
-        <details className="first-use-method"><summary>Working with familiars</summary><p>Start with an outcome you can check. Review access and any real approval request before work begins. Follow progress and tool activity; Stop halts further work but does not undo changes already made. Inspect the result and its checks before accepting it. A familiar saying “done” is not evidence.</p></details>
+        <Disclosure className="first-use-method" summary="Working with familiars">
+          <DisclosureSection>
+            <ul className="first-use-help">
+              <li><strong>Before sending</strong><span>Describe the result you want and review the project access.</span></li>
+              <li><strong>While it runs</strong><span>Review approval requests. Stop ends further work and keeps changes already made.</span></li>
+              <li><strong>When it finishes</strong><span>Check the result before accepting it.</span></li>
+            </ul>
+          </DisclosureSection>
+        </Disclosure>
       </>}
+      </div>
+      {payload && <footer className="first-use-footer">
+        {view === "assistant" ? <>
+          <span className="first-use-fine">Setup uses your installed runtime.</span>
+          <Button variant="primary" disabled={disabled || !actor || stale} onClick={() => void chooseAssistant()}>Choose a project<Icon name="ph:arrow-right" width={16} aria-hidden /></Button>
+        </> : view === "project" ? <>
+          <Button variant="ghost" size="sm" onClick={() => { setView("assistant"); setAccessChoice(null); }} disabled={disabled}>Back to assistants</Button>
+          <div className="first-use-next">
+            {actor && project && runtime?.key !== selectionKey && <span role="status">Checking runtime…</span>}
+            <Button variant="primary" disabled={disabled || stale || !project || !actor || !accessChoice || !effective || !scopeReady || !ready} onClick={() => void saveProject()}>{grantNeeded ? `Allow ${accessLabel} and continue` : `Continue with ${accessLabel}`}<Icon name="ph:arrow-right" width={16} aria-hidden /></Button>
+          </div>
+        </> : <>
+          <p className="first-use-fine" id="first-use-launch-note">You can edit this in Chat before sending.</p>
+          <Button variant="primary" onClick={openChat} loading={working} disabled={disabled || stale || payload.resolution.kind !== "ready" || !draft.trim()} trailingIcon={working ? undefined : "ph:arrow-right"}>{working ? "Opening draft…" : "Open in Chat"}</Button>
+        </>}
+      </footer>}
     </div>
     {pickerOpen ? <DirectoryPickerModal open onClose={() => setPickerOpen(false)} onSelect={(root) => { setWorking(true); setError(null); void addFolder(root, root.replace(/[/\\]+$/, "").split(/[/\\]/).pop() || "Project").catch((cause) => setError(cause instanceof Error ? cause.message : "Couldn't register the folder.")).finally(() => setWorking(false)); }} /> : null}
   </Modal>;

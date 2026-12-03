@@ -15,7 +15,8 @@ const familiarProjectsSource = readFileSync(new URL("./familiar-studio-projects-
 const projectSetupSource = readFileSync(new URL("./project-setup-modal.tsx", import.meta.url), "utf8");
 
 assert.match(gateSource, /<Modal/, "actor selection is a focus-trapped modal");
-assert.match(gateSource, /breadcrumb=\{\[actionLabel, "Choose familiar"\]\}/);
+assert.match(gateSource, /ariaLabel=\{TITLE\} ariaDescribedBy=\{contextId\}/);
+assert.match(gateSource, /id=\{contextId\}[^>]*>\{actionLabel\}/);
 assert.match(gateSource, /eligibleFamiliars\.map/, "only verified project crew is listed");
 assert.match(gateSource, /onChoose\(familiar\.id\)/, "selection returns an explicit actor");
 assert.match(gateSource, /No familiars have access to this project/);

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { THEME_META } from "@/lib/theme-palettes";
 import { fontFamilyStyle, fontVariables } from "./fonts";
 import "./globals.css";
+import { DocumentBootScripts } from "@/components/document-boot-scripts";
 import { SidecarAuthBridge } from "@/components/security/sidecar-auth-bridge";
 import { SidecarAuthMonitor } from "@/components/security/sidecar-auth-monitor";
 import { ScreenMagnificationController } from "@/components/screen-magnification-controller";
@@ -57,8 +59,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: THEME_META.coven.bgDark },
+    { media: "(prefers-color-scheme: light)", color: THEME_META.coven.bgLight },
   ],
 };
 
@@ -86,12 +88,14 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <ThemeScript preferences={preferences} authoritative={false} />
+        <DocumentBootScripts>
+          <ThemeScript preferences={preferences} authoritative={false} />
+          <DevCacheResetScript />
+          <SidecarAuthBridge />
+        </DocumentBootScripts>
       </head>
       <body className="h-full flex flex-col">
-        <DevCacheResetScript />
         <DevShellRecovery />
-        <SidecarAuthBridge />
         <ShellBannersProvider>
           <DaemonReleaseAlignmentTrigger />
           <LiveRegionProvider>

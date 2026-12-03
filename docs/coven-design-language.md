@@ -21,20 +21,13 @@ letting it drift.**
 
 ## 1. Brand foundations
 
-- **Dark-first, graphite-inked, lavender-accented.** The default theme
-  ("Coven", palette v1.3) is a dark UI on charcoal-graphite surfaces — oklch
-  hue **291** with chroma pared back to a whisper — so the app *"reads as
-  ink-and-graphite, not a tinted gray"* (the token contract's own words,
-  `src/styles/globals/foundations.css`), with the violet reserved for the
-  brand accent. Light mode is a complete, AA-retuned override
-  (`[data-mode="light"]`), not an afterthought — every one of the 12 theme
-  palettes ships both modes.
+- **Coven uses neutral surfaces and lavender accents.** The default background follows the Coven presentation on ui.opencoven.ai in both modes. All shared components consume the surface and type roles below. Light mode has its own contrast adjustments and every one of the 12 theme palettes ships both modes.
 - **One palette, two vocabularies.** Tokens exist under shadcn-style names
   (`--background`, `--card`, `--muted`) *and* semantic aliases (`--bg-base`,
   `--bg-raised`, `--border-hairline`, `--text-*`). They resolve to the same
   colors (`src/styles/globals/foundations.css`). New CSS should prefer the
   semantic aliases.
-- **All color is oklch**, and tints are derived, never hand-picked:
+- **State tints derive from semantic colors** using oklch mixing:
   `color-mix(in oklch, <token> N%, transparent)` (see §3).
 - **The accent is presence first, call-to-action sparingly.**
   `--accent-presence` (`#9386d0` dark / `#6859ac` light — "OpenCoven
@@ -54,34 +47,43 @@ letting it drift.**
 
 ### OpenCoven UI reference boundary
 
-[`OpenCoven/ui`](https://github.com/OpenCoven/ui#what-this-repository-is) is a
-self-contained, dependency-free component library and specimen lab used to
-explore agent-surface direction before it enters a production application. It
-is explicitly **not** a packaged npm library, production app, or canonical
-source for Coven Cave components. Cave's production authority remains this
-document plus `src/components/ui/` and
-`src/styles/globals/primitives.css`; reference ideas enter Cave only by being
-re-expressed through those contracts.
+The [OpenCoven UI Coven presentation](https://github.com/OpenCoven/ui/blob/main/apps/specimens/src/coven-theme.css) supplies the default neutral surfaces, ink, lavender accent, reading face, editorial face, and monospace face. Normal `pnpm dev` startup refreshes the bundled values and uses the last copy offline. Run `pnpm theme:sync` to refresh them explicitly or `pnpm theme:sync --check` to detect drift. Release builds use the reviewed, checked-in values. Appearance choices continue to override the defaults. Cave's production authority remains this document plus `src/components/ui/` and `src/styles/globals/primitives.css` for interactive components and accessibility behavior.
 
 | Decision | Boundary |
 |---|---|
 | **Adopt** | Semantic patterns that clarify the agent surface: composer control grammar; editorial message hierarchy; provenance-first context; direct-verb actions with visible consequences; run-rail/backstage hierarchy; responsive layout, visible focus, keyboard access, and reduced-motion behavior. |
 | **Adapt** | Rebuild an adopted pattern with Cave's existing `ui-*` primitives, Phosphor icon registry, interface-copy contract, and semantic tokens. Preserve the shipped 12-theme × 2-mode model (`data-theme` × `data-mode`), current behavior, and accessibility before changing presentation. |
-| **Reject** | Upstream raw colors, its `data-accent` / `data-density` theme model as a Cave replacement, direct HTML or package dependency, fixture copy, a parallel primitive system, or `bui-*` vocabulary on product surfaces. The Beautiful UI adapter remains confined to `src/components/ui/beautiful/`, `src/styles/beautiful-ui.css`, and its explicit `/aesthetic/beautiful` gallery. |
+| **Reject** | Raw color literals in component styles, the upstream `data-accent` / `data-density` theme model as a Cave replacement, direct HTML or package dependency, fixture copy, a parallel primitive system, or `bui-*` vocabulary on product surfaces. The Beautiful UI adapter remains confined to `src/components/ui/beautiful/`, `src/styles/beautiful-ui.css`, and its explicit `/aesthetic/beautiful` gallery. |
 
 This is convergence, not vendoring: OpenCoven UI supplies inspectable evidence
 and prompts; Cave owns production implementation and decides what ships.
+
+### Inline disclosure inventory
+
+Use `Disclosure` for a button-shaped summary that reveals content in place. Pass a concise label and, when the caller has one, a meaningful status or count in `preview`. The native summary exposes its open state and supports Enter and Space. Escape closes the innermost open disclosure and returns focus. The expanded panel uses the same radius, surface, spacing, and focus tokens across appearances.
+
+Compose each disclosure body from shared parts. Use `DisclosureStatusCards` for current state and timestamps, `DisclosureFacts` for labelled values, `DisclosureList` for rows, and `DisclosureSection` for narrative, forms, or technical output. Use `DisclosureNote` for interpretation and `DisclosureActions` for footer buttons. Inline form actions use Cave’s `Button` variants. The UI consistency check enforces these boundaries in production JSX. Status cards stack on narrow containers and long values wrap inside the card.
+
+| Category | Surfaces |
+| --- | --- |
+| Activity and history | Home activity details, settled sessions, additional observations, device access history, flow execution history, and session trace payloads |
+| Setup and recovery | First-use guidance, familiar creation, setup diagnostics, installation output, shell alerts, phone pairing, and release notes |
+| Work and decisions | Board proposals and verification, task creation options, recommendation checks, composer rationale, revision conflicts, and marketplace diagnostics |
+| Content and configuration | Journal automation and entry errors, familiar note backfill, familiar capabilities, vault storage options, chat document metadata, and filesystem tool parameters |
+| Parent-controlled sections | The dashboard heatmap and familiar roster, and the Gantt unscheduled tray use `DisclosureButton` to keep existing state and adjacent controls. |
+
+Specialized Home observation rows and chat transcript, progress, and tool rows keep their own summary layouts for identity, live status, and lazy loading. The compact chat context trigger opens an action panel. Selection menus use the existing menu, listbox, or select primitives.
 
 ## 2. Token contract (summary — authority is `src/styles/globals/foundations.css` + `/aesthetic`)
 
 ### Surfaces (dark defaults)
 | Token | Value | Use |
 |---|---|---|
-| `--bg-panel` | `oklch(0.205 0.004 291)` | deepest: shell / sidebar floor |
-| `--bg-base` | `oklch(0.225 0.004 291)` | page background |
-| `--bg-raised` | `oklch(0.245 0.005 291)` | cards, panels |
-| `--bg-elevated` | `oklch(0.275 0.006 291)` | popovers, dropdowns |
-| `--bg-hover` | `oklch(0.305 0.007 291)` | hover state |
+| `--bg-panel` | `#191919` | shell and sidebar floor |
+| `--bg-base` | `#121212` | page background |
+| `--bg-raised` | `#191919` | cards, panels |
+| `--bg-elevated` | `#212121` | popovers, dropdowns |
+| `--bg-hover` | `#2c2c2c` | hover state |
 | `--bg-subtle` | 72% raised-surface mix | inline fills: chips, keycaps, recent-search pills |
 | `--bg-sunken` | 88% base-toward-black mix | recessed wells: sticky strips, modal inputs |
 | `--code-surface` | `oklch(0.12 0.012 280 / 92%)` | fixed "ink" for code |
@@ -90,7 +92,7 @@ Elevation is expressed by **stepping lightness up the same hue**, not by
 shadows alone. A popover is lighter than a card is lighter than the page.
 
 ### Text
-`--text-primary` (near-white) › `--text-secondary` (`oklch(0.66 0.010 291)`)
+`--text-primary` (near-white) › `--text-secondary` (`oklch(0.66 0.01 291)`)
 › `--text-muted` (72% foreground mix dark / 76% light). Three tiers; don't
 invent a fourth.
 
@@ -232,11 +234,13 @@ Errors are gentle and specific, never blaming, and offer retry.
 Phosphor via a **two-bundle system** (`scripts/generate-icon-subset.mjs`,
 wired into `prebuild`):
 1. **Chrome bundle** — exactly the `ICON_NAMES` whitelist in
-   `src/lib/icon.tsx` (~300 icons). Names are `ph:`-prefixed
+   `src/lib/icon.tsx` (~350 icons). Names are `ph:`-prefixed
    (`<Icon name="ph:plus-bold" />`), and `IconName` is a union type, so an
    unlisted name is a compile error.
 2. **Glyph catalog** — the familiar-glyph picker set, one variant per base
    name, preferring `-fill`.
+
+Desktop and web interface icons use the local Phosphor registry. React components use the shared Icon component. Controls embedded in rendered Markdown and diagrams use the same subset through staticPhosphorIcon. CSS disclosure masks are generated from the same source. Brand artwork, charts, and diagrams retain their own vector geometry.
 
 Weight conventions: `-bold` for chrome actions (`ph:plus-bold`, `ph:x-bold`,
 `ph:magnifying-glass-bold`, `ph:gear-six-bold`), `-fill` for status/presence

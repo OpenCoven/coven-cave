@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/settings-phone.css";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -399,48 +400,46 @@ function DesktopReachabilityCard() {
             </div>
             {renderSwitch("preventSleep", "Stay awake while paired")}
           </div>
-          <details className="settings-phone-details">
-            <summary className="focus-ring">
-              Availability options
-              <Icon name="ph:caret-down" width={12} aria-hidden />
-            </summary>
-            <div className="settings-phone-details__body">
-              <div className="settings-phone-option-row">
-                <div>
-                  <strong>Only keep awake on power</strong>
-                  <span>Recommended. Battery use follows normal sleep settings.</span>
+          <Disclosure className="settings-phone-details" summary="Availability options">
+            <DisclosureSection>
+              <div className="settings-phone-details__body">
+                <div className="settings-phone-option-row">
+                  <div>
+                    <strong>Only keep awake on power</strong>
+                    <span>Recommended. Battery use follows normal sleep settings.</span>
+                  </div>
+                  {renderSwitch(
+                    "preventSleepOnAcOnly",
+                    "Only keep awake on power",
+                    !status.config.preventSleep,
+                  )}
                 </div>
-                {renderSwitch(
-                  "preventSleepOnAcOnly",
-                  "Only keep awake on power",
-                  !status.config.preventSleep,
-                )}
-              </div>
-              <div className="settings-phone-option-row">
-                <div>
-                  <strong>Background availability</strong>
-                  <span>
-                    {status.backgroundAvailabilitySupported === false
-                      ? "Packaged macOS builds can keep the server available after the window closes."
-                      : "A macOS LaunchAgent keeps the Cave server available after this window closes."}
-                  </span>
+                <div className="settings-phone-option-row">
+                  <div>
+                    <strong>Background availability</strong>
+                    <span>
+                      {status.backgroundAvailabilitySupported === false
+                        ? "Packaged macOS builds can keep the server available after the window closes."
+                        : "A macOS LaunchAgent keeps the Cave server available after this window closes."}
+                    </span>
+                  </div>
+                  {renderSwitch(
+                    "daemonMode",
+                    "Background availability",
+                    status.backgroundAvailabilitySupported === false,
+                  )}
                 </div>
-                {renderSwitch(
-                  "daemonMode",
-                  "Background availability",
-                  status.backgroundAvailabilitySupported === false,
-                )}
-              </div>
-              <p className="settings-phone-reachability__caveat">
-                Tailscale can’t wake a sleeping Mac. Keep it awake or use an always-on hub when the phone must stay connected.
-              </p>
-              {status.config.daemonMode && status.launchAgentInstalled ? (
-                <p className="settings-phone-reachability__active" role="status">
-                  Background availability is installed and takes over when this window closes.
+                <p className="settings-phone-reachability__caveat">
+                  Tailscale can’t wake a sleeping Mac. Keep it awake or use an always-on hub when the phone must stay connected.
                 </p>
-              ) : null}
-            </div>
-          </details>
+                {status.config.daemonMode && status.launchAgentInstalled ? (
+                  <p className="settings-phone-reachability__active" role="status">
+                    Background availability is installed and takes over when this window closes.
+                  </p>
+                ) : null}
+              </div>
+            </DisclosureSection>
+          </Disclosure>
           {error ? (
             <p role="alert" className="settings-phone-inline-error">
               {error}
@@ -1236,58 +1235,52 @@ export function PhoneSection({ onUseAsHub }: { onUseAsHub: (url: string) => void
                 </div>
               ) : null}
 
-              <details className="settings-phone-details settings-phone-manual">
-                <summary className="focus-ring">
-                  Manual setup
-                  <span>
-                    {handoff?.nativeHost
-                      ? "if the camera won’t cooperate"
-                      : "available after the route starts"}
-                  </span>
-                  <Icon name="ph:caret-down" width={12} aria-hidden />
-                </summary>
-                <div className="settings-phone-details__body">
-                  {handoff?.nativeHost ? (
-                    <div className="settings-phone-manual__address">
-                      <span>Desktop address</span>
-                      <code>{handoff.nativeHost}</code>
+              <Disclosure className="settings-phone-details settings-phone-manual" summary="Manual setup" preview={handoff?.nativeHost ? "if the camera won’t cooperate" : "available after the route starts"}>
+                <DisclosureSection>
+                  <div className="settings-phone-details__body">
+                    {handoff?.nativeHost ? (
+                      <div className="settings-phone-manual__address">
+                        <span>Desktop address</span>
+                        <code>{handoff.nativeHost}</code>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          leadingIcon={copied === "host" ? "ph:check" : "ph:copy"}
+                          onClick={() => copy("host", handoff.nativeHost ?? "")}
+                        >
+                          {copied === "host" ? "Copied" : "Copy"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="settings-phone-details__empty">
+                        Turn on mobile mode and wait for the tailnet route.
+                      </p>
+                    )}
+                    <p>
+                      Sign your iPhone and this computer into the same Tailscale network, then enter the desktop address on the app’s connect screen.
+                    </p>
+                    {handoff?.nativeHost ? (
                       <Button
                         size="xs"
-                        variant="ghost"
-                        leadingIcon={copied === "host" ? "ph:check" : "ph:copy"}
-                        onClick={() => copy("host", handoff.nativeHost ?? "")}
+                        variant="secondary"
+                        leadingIcon="ph:desktop"
+                        onClick={() =>
+                          onUseAsHub(suggestedHubEndpoint(handoff.nativeHost ?? ""))
+                        }
                       >
-                        {copied === "host" ? "Copied" : "Copy"}
+                        Use this device as hub
                       </Button>
-                    </div>
-                  ) : (
-                    <p className="settings-phone-details__empty">
-                      Turn on mobile mode and wait for the tailnet route.
-                    </p>
-                  )}
-                  <p>
-                    Sign your iPhone and this computer into the same Tailscale network, then enter the desktop address on the app’s connect screen.
-                  </p>
-                  {handoff?.nativeHost ? (
-                    <Button
-                      size="xs"
-                      variant="secondary"
-                      leadingIcon="ph:desktop"
-                      onClick={() =>
-                        onUseAsHub(suggestedHubEndpoint(handoff.nativeHost ?? ""))
-                      }
-                    >
-                      Use this device as hub
-                    </Button>
-                  ) : null}
-                </div>
-              </details>
+                    ) : null}
+                  </div>
+                </DisclosureSection>
+              </Disclosure>
 
               {error ? (
-                <details className="settings-phone-technical">
-                  <summary className="focus-ring">Technical details</summary>
-                  <code>{error}</code>
-                </details>
+                <Disclosure className="settings-phone-technical" summary="Technical details">
+                  <DisclosureSection>
+                    <code>{error}</code>
+                  </DisclosureSection>
+                </Disclosure>
               ) : null}
             </div>
           </div>

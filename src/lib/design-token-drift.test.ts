@@ -274,6 +274,11 @@ BASELINES.inlineTsxStyles = 287;
 // Measured 284 on this branch at origin/main cb1598389.
 BASELINES.inlineTsxStyles = 284;
 
+// Measured with the shared disclosure and Home/Chats presentation (#6604).
+BASELINES.offScaleFontSizePx = 120;
+BASELINES.offScaleSpacingPx = 1349;
+BASELINES.inlineTsxStyles = 282;
+
 // ── unit sanity for the codemod transform ───────────────────────────────────
 
 {

@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { copyText } from "@/lib/clipboard";
@@ -2051,14 +2052,13 @@ function StepCovenCli({
       {nodeHint ? (
         <NodeSetupNotice hint={nodeHint} nodeSetup={platformCopy.nodeSetup} />
       ) : null}
-      <details>
-        <summary className="cursor-pointer text-[length:var(--text-sm)] text-[var(--text-secondary)]">
-          Still not found after installing?
-        </summary>
-        <div className="mt-2">
-          <InstructionList title="" items={platformCopy.cliInstall} />
-        </div>
-      </details>
+      <Disclosure summary="Still not found after installing?">
+        <DisclosureSection>
+          <div className="mt-2">
+            <InstructionList title="" items={platformCopy.cliInstall} />
+          </div>
+        </DisclosureSection>
+      </Disclosure>
     </div>
   );
 }
@@ -2285,14 +2285,13 @@ function StepRuntimes({
                     <HermesSetupNext onCopy={onCopy} />
                   ) : null}
                   {result && !result.ok && job?.status === "done" && job.tail ? (
-                    <details>
-                      <summary className="cursor-pointer text-[length:var(--text-xs)] text-[var(--text-muted)]">
-                        Show full output
-                      </summary>
-                      <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-xs)] leading-4 text-[var(--text-muted)]">
-                        {job.tail}
-                      </pre>
-                    </details>
+                    <Disclosure summary="Show full output">
+                      <DisclosureSection>
+                        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-xs)] leading-4 text-[var(--text-muted)]">
+                          {job.tail}
+                        </pre>
+                      </DisclosureSection>
+                    </Disclosure>
                   ) : null}
                 </div>
               ) : null}

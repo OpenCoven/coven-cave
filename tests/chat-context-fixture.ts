@@ -39,7 +39,7 @@ const sessions = [
   attention: { state: "none", since: null, reason: null },
 }));
 
-export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?: Promise<void>, pendingHistory?: Promise<void>) {
+export async function installChatContext(page: Page, betaFamiliar = "cody", pendingSessions?: Promise<void>, pendingHistory?: Promise<void>) {
   const conversationRequests: string[] = [];
   // Next dev uses its HMR socket for hydration debug data. Block only app sockets.
   await page.context().routeWebSocket((url) => url.pathname !== "/_next/hmr", (socket) => socket.close());
@@ -108,6 +108,11 @@ export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?:
   await page.context().addCookies([
     { name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" },
   ]);
+  return conversationRequests;
+}
+
+export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?: Promise<void>, pendingHistory?: Promise<void>) {
+  const conversationRequests = await installChatContext(page, betaFamiliar, pendingSessions, pendingHistory);
   await page.goto("/?mode=chat");
   // The side panel is a separate conversation surface. Open the main Chat
   // destination after hydration, as the Chat/Code workflow fixture does.

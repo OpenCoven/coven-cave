@@ -142,3 +142,37 @@ test("marketplace cards and details show brand marks with resilient monograms", 
     ),
   ).toBeVisible();
 });
+
+test("unavailable inventory recovers each source and preserves partial results", async ({ page }, info) => {
+  const diagnostic = "forbidden peer: missing trusted local peer or verified remote ingress";
+  let toolsAvailable = false, skillsAvailable = false, toolReads = 0;
+  await page.addInitScript(() => { localStorage.setItem("cave:onboarding:dismissed", "1"); localStorage.setItem("cave:first-use:suppressed", "1"); });
+  await page.route("**/api/marketplace", route => {
+    toolReads++;
+    return route.fulfill(toolsAvailable ? { json: { ok: true, plugins: [plugin("local-mcp", "Local connector")] } } : { status: 403, json: { ok: false, error: diagnostic } });
+  });
+  await page.route("**/api/skills/directory**", route => route.fulfill(skillsAvailable ? { json: { ok: true, entries: [] } } : { status: 403, json: { ok: false, error: diagnostic } }));
+  await page.goto("/?mode=marketplace");
+  const panel = page.getByRole("tabpanel", { name: /Yours/ });
+  const recovery = panel.getByRole("region", { name: "Collection availability" });
+  await expect(recovery.getByRole("heading", { name: "Couldn’t load your collection" })).toBeVisible();
+  await expect(panel.getByRole("group", { name: "Card layout" })).toHaveCount(0);
+  await expect(panel.getByText("Build your first skill")).toHaveCount(0);
+  await recovery.locator("summary").click();
+  await expect(recovery.getByText(diagnostic, { exact: false }).first()).toBeVisible();
+  await recovery.locator("summary").click();
+  await panel.screenshot({ path: info.outputPath("marketplace-recovery.png"), animations: "disabled" });
+  toolsAvailable = true;
+  await recovery.getByRole("button", { name: "Retry" }).click();
+  await expect(recovery.getByText("Some items are unavailable")).toBeVisible();
+  await expect(panel.getByRole("button", { name: /Local connector/ }).first()).toBeVisible();
+  const reads = toolReads;
+  skillsAvailable = true;
+  await recovery.getByRole("button", { name: "Retry" }).click();
+  await expect(recovery).toHaveCount(0);
+  expect(toolReads).toBe(reads);
+  await expect(panel.getByText("1 item", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "List view" }).click();
+  await panel.screenshot({ path: info.outputPath("marketplace-collection.png"), animations: "disabled" });
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});

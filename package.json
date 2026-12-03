@@ -15,6 +15,8 @@
     "url": "https://github.com/OpenCoven/coven-cave.git"
   },
   "scripts": {
+    "theme:sync": "node scripts/sync-coven-ui.mjs",
+    "predev": "node scripts/sync-coven-ui.mjs --offline-ok",
     "dev": "node --experimental-strip-types server.ts",
     "dev:app": "bash scripts/dev-app.sh",
     "release:preview": "node scripts/stamp-release.mjs --dry-run",
@@ -189,6 +191,7 @@
     "eslint": "10.8.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "highlight.js": "11.11.1",
+    "postcss": "8.5.33",
     "react-test-renderer": "19.2.8",
     "simple-icons": "16.28.0",
     "tailwindcss": "4.3.3",

@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Familiar, SessionRow } from "@/lib/types";
 import { useProjects } from "@/lib/use-projects";
@@ -326,63 +327,61 @@ export function NewCardModal({
       {/* Optional metadata lives behind a disclosure so the default modal
           stays a short title/notes/pickers form. Open it when a caller
           prefilled links or labels so they aren't hidden. */}
-      <details className="mb-4" open={Boolean(defaultLinks?.length || defaultLabels?.length)}>
-        <summary className="focus-ring mb-2 cursor-pointer select-none text-[length:var(--text-2xs)] uppercase tracking-widest text-muted-foreground hover:text-foreground">
-          More options
-        </summary>
+      <Disclosure className="mb-4" open={Boolean(defaultLinks?.length || defaultLabels?.length)} summary="More options">
+        <DisclosureSection>
+          <Field label="Session (optional)">
+            <Select
+              value={sessionId ?? ""}
+              onChange={(v) => setSessionId(v || null)}
+              options={[
+                { value: "", label: "No linked session" },
+                ...eligibleSessions.slice(0, 30).map((s) => ({
+                  value: s.id,
+                  label: `${s.title || "(untitled)"} · ${s.harness}`,
+                })),
+              ]}
+            />
+          </Field>
 
-        <Field label="Session (optional)">
-          <Select
-            value={sessionId ?? ""}
-            onChange={(v) => setSessionId(v || null)}
-            options={[
-              { value: "", label: "No linked session" },
-              ...eligibleSessions.slice(0, 30).map((s) => ({
-                value: s.id,
-                label: `${s.title || "(untitled)"} · ${s.harness}`,
-              })),
-            ]}
-          />
-        </Field>
+          <div className="mb-4 grid grid-cols-2 gap-4">
+            <Field label="Start date">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
+              />
+            </Field>
+            <Field label="End date">
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
+              />
+            </Field>
+          </div>
 
-        <div className="mb-4 grid grid-cols-2 gap-4">
-          <Field label="Start date">
+          <Field label="Links">
+            <textarea
+              value={links}
+              onChange={(e) => setLinks(e.target.value)}
+              placeholder="One link per line, e.g. https://github.com/owner/repo/pull/123"
+              rows={3}
+              className="w-full resize-y rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
+            />
+          </Field>
+
+          <Field label="Labels">
             <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              value={labels}
+              onChange={(e) => setLabels(e.target.value)}
+              placeholder="ui, docs"
               className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
             />
           </Field>
-          <Field label="End date">
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
-            />
-          </Field>
-        </div>
-
-        <Field label="Links">
-          <textarea
-            value={links}
-            onChange={(e) => setLinks(e.target.value)}
-            placeholder="One link per line, e.g. https://github.com/owner/repo/pull/123"
-            rows={3}
-            className="w-full resize-y rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
-          />
-        </Field>
-
-        <Field label="Labels">
-          <input
-            value={labels}
-            onChange={(e) => setLabels(e.target.value)}
-            placeholder="ui, docs"
-            className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
-          />
-        </Field>
-      </details>
+        </DisclosureSection>
+      </Disclosure>
 
       {error ? (
         <div className="mb-3 rounded-[var(--radius-control)] border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
