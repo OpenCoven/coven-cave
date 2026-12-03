@@ -17,7 +17,7 @@ Six adjacent fields also use Input for the Canvas inspector, commit message and 
 | [arcade-panel.tsx](../../src/components/arcade-panel.tsx) · 58, 72 | Button | Preserve the game restart action separately from closing its overlay. |
 | [automations/familiar-carousel.tsx](../../src/components/automations/familiar-carousel.tsx) · 138, 162 | Card action | Keep the all-familiars option and the individual familiar selection distinct. |
 | [automations/ritual-overview.tsx](../../src/components/automations/ritual-overview.tsx) · 110, 153, 180 | Row action | Keep opening an inbox item, expanding a group and resolving a familiar separate. |
-| [board-card-stack.tsx](../../src/components/board-card-stack.tsx) · 281, 294 | IconButton | Keep jumping to a linked conversation separate from starting new work. |
+| [board-card-stack.tsx](../../src/components/board-card-stack.tsx) · 281, 294 | Button with visible label and icon | Keep jumping to a linked conversation separate from starting new work. |
 | [board-inspector.tsx](../../src/components/board-inspector.tsx) · 353, 626 | Button | Keep app-browser and Asana destinations distinct, with truncation inside the attachment row. |
 | [board-inspector.tsx](../../src/components/board-inspector.tsx) · 2260, 2271 | Button | Retain local and fleet dispatch permissions. |
 | [board-kanban.tsx](../../src/components/board-kanban.tsx) · 527, 535 | IconButton | Scroll the originating board lane and retain boundary disabled states. |
@@ -28,7 +28,7 @@ Six adjacent fields also use Input for the Canvas inspector, commit message and 
 | [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 599, 612, 621, 640, 715, 844, 921 | Button | Keep sign-in, generation retries and save actions tied to the active canvas operation. |
 | [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 695, 745 | Button | Apply only the selected suggestion to the current draft. |
 | [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 816, 875 | Button | Switch between code and description without discarding the canvas draft. |
-| [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1217, 1227 | IconButton | Keep attachment selection separate from opening a design inspector. |
+| [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1217, 1227 | Button with visible label and icon | Keep attachment selection separate from opening a design inspector. |
 | [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1291, 1355 | Button | Preserve the saving and generating states for sketch and comment actions. |
 | [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1368, 1429 | Input (adopted) | Preserve canvas comment and improvement drafts and Enter submission. |
 | [chat-artifact-viewer.tsx](../../src/components/chat-artifact-viewer.tsx) · 737, 750, 915 | IconButton | Retain clipboard feedback, external browser and refine dismissal. |
@@ -47,7 +47,7 @@ Six adjacent fields also use Input for the Canvas inspector, commit message and 
 | [code-review-rail.tsx](../../src/components/code-review-rail.tsx) · 296, 313 | IconButton | Preserve rail width and visibility commands. |
 | [code-session-picker.tsx](../../src/components/code-session-picker.tsx) · 328, 342 | Button | Preserve the search query for a new session and the all-groups reset. |
 | [code-work-scheduler.tsx](../../src/components/code-work-scheduler.tsx) · 573, 663, 678 | Button | Retain issue-specific navigation targets in each scheduler view. |
-| [code-workbench.tsx](../../src/components/code-workbench.tsx) · 847, 859 | IconButton | Keep workspace inspection separate from the keyboard-shortcut dialog. |
+| [code-workbench.tsx](../../src/components/code-workbench.tsx) · 847, 859 | Button with visible label and icon | Keep workspace inspection separate from the keyboard-shortcut dialog. |
 | [command-palette.tsx](../../src/components/command-palette.tsx) · 1150, 1166 | IconButton | Remove the named scope or filter and keep the palette open. |
 | [composer-context-pill.tsx](../../src/components/composer-context-pill.tsx) · 357, 442, 461 | Button | Keep project, worktree and branch pickers anchored to their opener. |
 | [coven-roster-popover.tsx](../../src/components/coven-roster-popover.tsx) · 67, 76 | IconButton | Move the correct familiar and retain disabled reorder boundaries. |
@@ -61,7 +61,7 @@ Six adjacent fields also use Input for the Canvas inspector, commit message and 
 | [detail-split-host.tsx](../../src/components/detail-split-host.tsx) · 357, 411 | IconButton | Close the intended split tile and keep its accessible name. |
 | [document-reader-markdown.tsx](../../src/components/document-reader-markdown.tsx) · 166, 174 | IconButton | Keep copy feedback separate from the code wrapping toggle. |
 | [document-reader.tsx](../../src/components/document-reader.tsx) · 605, 615 | IconButton | Keep reader size bounds and spoken current size. |
-| [familiar-analytics-content.tsx](../../src/components/familiar-analytics-content.tsx) · 718, 731 | IconButton | Page the current familiar’s sessions and retain disabled boundaries. |
+| [familiar-analytics-content.tsx](../../src/components/familiar-analytics-content.tsx) · 718, 731 | Button with visible label and icon | Page the current familiar’s sessions and retain disabled boundaries. |
 | [familiar-studio-brain-tab.tsx](../../src/components/familiar-studio-brain-tab.tsx) · 943, 995, 1019, 1043, 1227, 1337, 1447 | Input (adopted) | Preserve provider drafts, datalist suggestions and blur or Enter commits. |
 | [familiar-summoning-circle.tsx](../../src/components/familiar-summoning-circle.tsx) · 568, 1731 | IconButton | Close the summoning or enhancement layer and restore focus to its trigger. |
 | [familiar-switcher.tsx](../../src/components/familiar-switcher.tsx) · 388, 395 | Button | Keep familiar management and reorder mode distinct in the switcher. |
@@ -88,7 +88,7 @@ Six adjacent fields also use Input for the Canvas inspector, commit message and 
 | [journal/journal-entries.tsx](../../src/components/journal/journal-entries.tsx) · 694, 704, 740, 752 | IconButton | Keep previous and next journal entries separate from edit and cancel. |
 | [marketplace/marketplace-detail.tsx](../../src/components/marketplace/marketplace-detail.tsx) · 351, 528 | IconButton | Restore focus to the product that opened either Marketplace detail view. |
 | [md-editor/md-editor.tsx](../../src/components/md-editor/md-editor.tsx) · 383, 397 | Button | Keep toolbar metadata and cancellation actions tied to the local draft. |
-| [message-bubble.tsx](../../src/components/message-bubble.tsx) · 1497, 1509 | IconButton | Keep retry availability and expandable response state independent. |
+| [message-bubble.tsx](../../src/components/message-bubble.tsx) · 1497, 1509 | Button with visible label and icon | Keep retry availability and expandable response state independent. |
 | [message-bubble.tsx](../../src/components/message-bubble.tsx) · 1526, 1538 | IconButton | Move between response branches without changing the underlying conversation. |
 | [message-reader.tsx](../../src/components/message-reader.tsx) · 452, 492 | IconButton | Keep export separate from copy feedback inside the reader. |
 | [message-reader.tsx](../../src/components/message-reader.tsx) · 465, 475 | Menu action | Keep the export menu’s item roles, keyboard handling and Markdown or PDF format. |
