@@ -632,42 +632,6 @@
   }
 }
 
-.cave-chat-linear .cave-composer-send {
-  width: var(--space-8);
-  height: var(--space-8);
-  border-color: transparent;
-  border-radius: var(--radius-control);
-  background: var(--text-primary);
-  color: var(--bg-panel);
-}
-
-.cave-chat-linear .cave-composer-send:hover:not(:disabled):not(.cave-composer-send--busy) {
-  background: color-mix(in oklch, var(--text-primary) 84%, var(--bg-hover));
-}
-
-.cave-chat-linear .cave-composer-send[data-typing="true"],
-.cave-chat-linear .cave-composer-send--queue {
-  background: var(--text-primary);
-}
-
-/* The glyph rides ON the danger fill, so it needs the on-danger foreground —
-   --danger-text is `var(--color-danger)` (red type for neutral surfaces) and
-   painted the cancel ✕ the same color as the button, leaving a blank square. */
-.cave-chat-linear .cave-composer-send--busy,
-.cave-chat-linear .cave-composer-send--busy:hover {
-  background: var(--color-danger);
-  color: var(--color-danger-foreground);
-}
-
-.cave-chat-linear .cave-composer-send--busy {
-  width: auto;
-  padding-inline: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 650;
-  white-space: nowrap;
-}
-
 .cave-new-response-content {
   position: sticky;
   bottom: var(--space-4);
@@ -747,18 +711,13 @@
    the keyboard rather than getting pinned under it. */
 @media (max-width: 767px) {
   .cave-chat-linear .cave-composer-footer-action,
-  .cave-chat-linear .cave-composer-plus,
-  .cave-chat-linear .cave-composer-send {
+  .cave-chat-linear .cave-composer-plus {
     width: var(--touch-target);
     height: var(--touch-target);
   }
 
   .cave-chat-linear .cave-composer-control-row {
     min-height: var(--touch-target);
-  }
-
-  .cave-chat-linear .cave-composer-send--busy {
-    width: auto;
   }
 
   .cave-chat-linear-header {
