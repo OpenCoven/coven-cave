@@ -581,7 +581,24 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - name: Install dependencies with bounded retry
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "::group::pnpm install attempt $attempt of 3"
+            if pnpm install --frozen-lockfile; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::pnpm install failed after 3 attempts"
+              exit 1
+            fi
+            delay=$((attempt * 15))
+            echo "::warning::pnpm install attempt $attempt failed; retrying in ${delay}s"
+            sleep "$delay"
+          done
 
       # The tests run inside the official Playwright image for the installed
       # version, which carries the browsers and their system packages, so the
