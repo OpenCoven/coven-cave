@@ -45,6 +45,16 @@ try {
     } else {
       execFileSync("pnpm", ["install", "--lockfile-only", "--ignore-scripts"], { stdio: "inherit" });
     }
+    // pnpm can drop an existing HTTPS tarball digest when resolving an unrelated pin.
+    // Restore only an identical URL whose new resolution omitted the digest entirely.
+    const resolved = await readFile("pnpm-lock.yaml", "utf8");
+    const retained = new Map();
+    for (const match of originalLockfile.toString().matchAll(/^    resolution: \{integrity: (sha512-[A-Za-z0-9+/=]+), tarball: (https:\/\/[^\s,}]+)\}$/gm)) {
+      retained.set(match[2], match[0]);
+    }
+    const verified = resolved.replace(/^    resolution: \{tarball: (https:\/\/[^\s,}]+)\}$/gm,
+      (line, url) => retained.get(url) ?? line);
+    if (verified !== resolved) await writeFile("pnpm-lock.yaml", verified);
     // Older pins remain retrievable from their consumer revision and upstream release.
     if (oldPin !== pkg.dependencies["@opencoven/ui"] && /^file:vendor\/opencoven-ui\/opencoven-ui-[\w.-]+\.tgz$/.test(oldPin)) {
       await rm(oldPin.slice(5), { force: true });

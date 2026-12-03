@@ -21,7 +21,11 @@ test("release retries preserve a pin and failed updates restore the consumer fil
   const version = path.basename(archive).slice("opencoven-ui-".length, -4);
   const original = JSON.stringify({ dependencies: {} }, null, 2) + "\n";
   await writeFile(path.join(root, "package.json"), original);
-  await writeFile(path.join(root, "pnpm-lock.yaml"), "original\n");
+  const url = "https://example.invalid/verified-release.tgz";
+  const pinnedResolution = `    resolution: {integrity: sha512-dGVzdA==, tarball: ${url}}`;
+  const priorLock = `packages:\n  verified:\n${pinnedResolution}\n`;
+  await writeFile(path.join(root, "pnpm-lock.yaml"), priorLock);
+  await writeFile(path.join(root, "resolved.yaml"), `packages:\n  verified:\n    resolution: {tarball: ${url}}\n  next: {}\n`);
 
   // Fault injection is local to this script test. Production consumers separately
   // run a real frozen install, build, and browser verification.
@@ -29,7 +33,7 @@ test("release retries preserve a pin and failed updates restore the consumer fil
   await mkdir(bin);
   const mock = path.join(bin, process.platform === "win32" ? "pnpm.cmd" : "pnpm");
   const windows = process.platform === "win32";
-  await writeFile(mock, windows ? '@echo off\necho changed>pnpm-lock.yaml\nexit /b %PNPM_TEST_STATUS%\n' : '#!/bin/sh\necho changed > pnpm-lock.yaml\nexit "$PNPM_TEST_STATUS"\n');
+  await writeFile(mock, windows ? '@echo off\ncopy /Y resolved.yaml pnpm-lock.yaml >NUL\nexit /b %PNPM_TEST_STATUS%\n' : '#!/bin/sh\ncp resolved.yaml pnpm-lock.yaml\nexit "$PNPM_TEST_STATUS"\n');
   await chmod(mock, 0o755);
   const call = (expected, digest = sha, status = 0) => spawnSync(process.execPath, [update, archive, digest, expected], {
     cwd: root, encoding: "utf8", env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, PNPM_TEST_STATUS: String(status) },
@@ -39,11 +43,12 @@ test("release retries preserve a pin and failed updates restore the consumer fil
   assert.notEqual(call("0.0.0").status, 0);
   assert.notEqual(call(version, sha, 1).status, 0);
   assert.equal(await readFile(path.join(root, "package.json"), "utf8"), original);
-  assert.equal(await readFile(path.join(root, "pnpm-lock.yaml"), "utf8"), "original\n");
+  assert.equal(await readFile(path.join(root, "pnpm-lock.yaml"), "utf8"), priorLock);
   assert.deepEqual(await readdir(output), []);
   for (let retry = 0; retry < 2; retry++) {
     const result = call(version);
     assert.equal(result.status, 0, result.stderr);
+    assert.equal(await readFile(path.join(root, "pnpm-lock.yaml"), "utf8"), priorLock + "  next: {}\n");
   }
   const target = path.join(output, path.basename(archive));
   assert.deepEqual(await readFile(target), bytes);

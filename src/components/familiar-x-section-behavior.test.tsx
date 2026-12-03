@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { createElement } from "react";
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import {
   act,
   create,
@@ -87,6 +88,12 @@ function button(renderer: ReactTestRenderer, label: string): ReactTestInstance {
   return renderer.root.find(
     (node) => node.type === "button" && node.props["aria-label"] === label,
   );
+}
+
+// This renderer has no native inputs. Exercise the same public change event the browser emits.
+function changeGrant(renderer: ReactTestRenderer, label: string) {
+  const control = renderer.root.find(node => node.type === Switch && node.props["aria-label"] === label);
+  control.props.onCheckedChange(!control.props.checked);
 }
 
 async function renderWithConnection(familiar: typeof familiarA, connected: boolean) {
@@ -762,7 +769,7 @@ describe("FamiliarXSection async ownership", () => {
     expect(reconnect.props.disabled).toBe(false);
 
     await act(async () => {
-      button(renderer, "Allow X publishing for A").props.onClick();
+      changeGrant(renderer, "Allow X publishing for A");
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -824,8 +831,8 @@ describe("FamiliarXSection async ownership", () => {
 
     await act(async () => {
       reconnect.props.onClick();
-      research.props.onClick();
-      publishing.props.onClick();
+      changeGrant(renderer, "Allow X research for A");
+      changeGrant(renderer, "Allow X publishing for A");
       await Promise.resolve();
     });
 
@@ -1367,7 +1374,7 @@ describe("FamiliarXSection async ownership", () => {
     });
 
     await act(async () => {
-      button(renderer, "Allow X research for A").props.onClick();
+      changeGrant(renderer, "Allow X research for A");
       await Promise.resolve();
     });
     expect(button(renderer, "Allow X research for A").props["aria-checked"]).toBe(true);

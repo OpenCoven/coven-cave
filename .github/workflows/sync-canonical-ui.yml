@@ -42,7 +42,7 @@ jobs:
         if: steps.release.outputs.version != ''
         run: |
           pnpm install --frozen-lockfile
-          node --test scripts/update-canonical-ui.test.mjs
+          node --test scripts/update-canonical-ui.test.mjs scripts/dependency-policy.test.mjs
           pnpm check:tokens:defined
           pnpm check:ui-consistency
           pnpm exec playwright install --with-deps chromium webkit
