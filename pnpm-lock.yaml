@@ -1276,7 +1276,7 @@ packages:
     engines: {node: '>=24.18.0 <25'}
 
   '@opencoven/ui@file:vendor/opencoven-ui/opencoven-ui-0.1.1-cave.16.tgz':
-    resolution: {integrity: sha512-MjNHBwijec9UICwF9LKAJIicfAkeORVV49kVe4jwaMYt6lBq9xLtiY6gnhSfc+xZoxtUZhpDeUuOcSlqmQc68Q==, tarball: file:vendor/opencoven-ui/opencoven-ui-0.1.1-cave.16.tgz}
+    resolution: {integrity: sha512-6WMM8Z3GWWh2JG7qFvO2UNskPdjlBnutai52ehFRzsCrUerxy5Ns+aBf7Y3ZRNaRJODXwWu0cllgo9HP9FXwhA==, tarball: file:vendor/opencoven-ui/opencoven-ui-0.1.1-cave.16.tgz}
     version: 0.1.1-cave.16
     peerDependencies:
       react: ^19.2.0
