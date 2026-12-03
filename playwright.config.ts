@@ -248,6 +248,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
+      name: "canonical-terminal-iphone",
+      dependencies: ["preferences-iphone-13"],
+      testMatch: /code-desk\.spec\.ts/,
+      grep: /terminal toolbar preserves touch targets/,
+      use: { ...devices["iPhone 13"] },
+    },
+    {
       name: "canonical-checkbox-iphone",
       dependencies: ["preferences-iphone-13"],
       testMatch: /(?:canonical-checkbox|device-access|projects-access|first-use-journey|signal-sweep-recovery|familiar-studio-destinations|marketplace-crafts)\.spec\.ts/,

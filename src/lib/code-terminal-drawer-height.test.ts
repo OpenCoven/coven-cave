@@ -39,6 +39,8 @@ test("the toggle moves between presets and respects the room ceiling", () => {
   assert.equal(toggleCodeTerminalHeight(300, 500), 350, "tall is capped at 70% of a short room");
   assert.equal(isCodeTerminalTall(350, 500), true, "reaching the capped tall height counts as tall");
   assert.equal(isCodeTerminalTall(300, 1000), false);
+  assert.equal(toggleCodeTerminalHeight(210, 300), 160, "a short room still has a shorter preset");
+  assert.equal(toggleCodeTerminalHeight(160, 300), 210, "the other press restores its capped height");
   assert.equal(toggleCodeTerminalHeight(70, 100), 70, "both presets respect a tiny room's ceiling");
 });
 

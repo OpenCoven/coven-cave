@@ -242,12 +242,19 @@ function scanTsxSource(sourcePath, source) {
       const isXRadio = path === "src/components/role-surfaces/x-comms/segmented.tsx" && tag === "button";
       const isFeedbackControl = path === "src/components/auto-mode-feedback-modal.tsx" && (tag === "button" || tag === "textarea");
       const isHostField = path === "src/components/composer-host-chip.tsx" && isNativeTextField(node, sourceFile, textInputTypes);
+      // The pane carousel owns listbox option focus. The drawer header controls its mounted shell.
+      const isTerminalAction = tag === "button" && (
+        (path === "src/components/code-terminal-workspace.tsx" && !tsxStringValues(role?.initializer).includes("option")) ||
+        (path === "src/components/code-terminal-drawer.tsx" && !node.attributes.properties.some(
+          item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === "aria-controls",
+        ))
+      );
       const isSetupControl = path === "src/components/first-use-guide.tsx" &&
         (tag === "button" || isNativeTextField(node, sourceFile, setupInputTypes));
       const isSeedField = path === "src/components/marketplace/knowledge-pack-seed-modal.tsx" &&
         (isNativeTextField(node, sourceFile, seedInputTypes) || (tag === "button" && tsxStringValues(role?.initializer).includes("radio")));
       const isSubscriptionField = path === "src/components/github-subscriptions-modal.tsx" && isNativeTextField(node, sourceFile, subscriptionInputTypes);
-      if (isSetupControl || isSeedField || isSubscriptionField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
+      if (isTerminalAction || isSetupControl || isSeedField || isSubscriptionField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
         addFinding("components/no-native-migrated-control", node);
       }
       if (/^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("switch")) {
