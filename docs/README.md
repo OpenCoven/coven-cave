@@ -132,6 +132,7 @@ transport reuses the existing authenticated cache and revision/write guards.
 
 Active initiatives. Parts have shipped; parts have not. Each states which.
 
+- [Smaller Cave MVP roadmap](https://github.com/OpenCoven/coven-cave/issues/6396) — delivery evidence for five completed outcomes and the owners, decisions, and acceptance criteria for the four remaining outcomes.
 - [`core-contract-and-room-boundaries.md`](core-contract-and-room-boundaries.md) — the minimal product contract and source inventory for #6119: all workspace modes, role rooms, auxiliary subsystems and startup workers, with current boundaries separated from unverified extraction and recovery acceptance
 - [`desktop-onboarding.md`](desktop-onboarding.md) — the evidence baseline and product contract for download → first successful familiar response, separating confirmed behavior from proposals still needing usability and packaged-app testing
 - [`chat-native-ui-tier.md`](chat-native-ui-tier.md) — `coven:ui` blocks: the component catalog, expression whitelist, and streaming and failure contracts; the parser and renderer merged in #6073 and are wired into Main Chat, every other surface shows readable text (#6060), and no familiar prompt teaches the syntax until the rollout decision (#6063)
