@@ -1,5 +1,7 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { IconButton } from "@/components/ui/icon-button";
 import { Button as CaveAction } from "@/components/ui/button";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { replaceHistoryUrl } from "@/lib/history-url";
@@ -494,7 +496,7 @@ export function CommandPalette({
     onClose();
   };
 
-  useFocusTrap(open, dialogRef, { onEscape: closeWithState });
+  useFocusTrap(open, dialogRef, { onEscape: closeWithState, cycleTabFocus: true });
 
   // Fetch the searchable corpora once on first open. Cheap calls; refreshed
   // every time the palette opens so the index doesn't go stale.
@@ -1069,7 +1071,7 @@ export function CommandPalette({
             className="command-palette__search-icon"
             aria-hidden
           />
-          <input
+          <Input
             ref={inputRef}
             value={query}
             onChange={(e) => {
@@ -1086,12 +1088,12 @@ export function CommandPalette({
             aria-activedescendant={
               displayRows.length > 0 ? `command-palette-option-${activeIdx}` : undefined
             }
-            className="command-palette__input"
+            className="command-palette__input h-auto border-0 shadow-none focus-visible:ring-0"
           />
           {query ? (
-            <button
+            <IconButton
               type="button"
-              className="command-palette__clear focus-ring"
+              icon="ph:x-circle-fill"
               aria-label="Clear search query"
               onClick={() => {
                 updateQuery("");
@@ -1099,9 +1101,7 @@ export function CommandPalette({
                 setActiveIdx(0);
                 inputRef.current?.focus();
               }}
-            >
-              <Icon name="ph:x-circle-fill" width="1rem" height="1rem" aria-hidden />
-            </button>
+            />
           ) : null}
         </div>
         {browsing && recentSearches.length > 0 ? (

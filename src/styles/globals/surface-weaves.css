@@ -261,29 +261,6 @@
   justify-content: space-between;
   padding: var(--space-2) var(--space-3);
 }
-.wv-search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 28px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-sunken);
-  color: var(--text-muted);
-}
-/* No font-size here: the global `input, textarea, select { font-size:
-   max(16px, 1em) }` in foundations.css exists to stop iOS Safari focus-zoom,
-   and a compact override would outrank it. The interface scale is restored
-   under `@media (pointer: fine)` at the end of this sheet. */
-.wv-search input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: none;
-  color: var(--text-primary);
-}
 .wv-filters { display: flex; align-items: center; gap: var(--space-2); }
 .wv-select-label {
   display: flex;
@@ -1427,16 +1404,6 @@
    fine-pointer devices only. Touch keeps the protective size. Same treatment
    the board inspector's fields use. */
 @media (pointer: fine) {
-  .wv-search input { font-size: var(--text-sm); }
   .wv-select { font-size: var(--text-xs); }
   .wv-note { font-size: var(--text-sm); }
-}
-
-/* Search stays readable and keyboard-visible in narrow panes and on touch. */
-.wv-search { min-width:0; max-width:100%; min-height:var(--space-8); border-color:var(--border-strong); }
-.wv-search:focus-within { outline:var(--ring-width) solid var(--ring-focus); outline-offset:var(--ring-offset); }
-.wv-search input { min-width:0; width:100%; }
-@media (max-width:767px), (pointer:coarse) {
-  .wv-search { height:auto; min-height:var(--touch-target); }
-  .wv-search input { min-height:var(--touch-target); font-size:var(--text-lg); }
 }

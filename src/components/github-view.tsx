@@ -4,6 +4,7 @@
 // here so the surface is styled even when it loads before the Board surface —
 // both views are code-split, and board.css was previously only pulled in by
 // board-view, so opening GitHub first left this surface unstyled.
+import { SearchInput } from "@/components/ui/search-input";
 import "@/styles/board.css";
 import {
   createContext,
@@ -3387,29 +3388,15 @@ export function GitHubView({
         )}
 
         <div className="gh-compact-filters">
-          <div className="gh-search">
-            <Icon name="ph:magnifying-glass" width={12} className="gh-search-icon" aria-hidden />
-            <input
-              type="search"
-              className="gh-search-input"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); setQuery(""); } }}
-              placeholder="Search…"
-              aria-label="Search GitHub items by title, repo, or number"
-              spellCheck={false}
-            />
-            {query && (
-              <button
-                type="button"
-                className="gh-search-clear"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-              >
-                <Icon name="ph:x" width={10} />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            value={query}
+            onValueChange={setQuery}
+            clearable
+            containerClassName="gh-search"
+            placeholder="Search…"
+            aria-label="Search GitHub items by title, repo, or number"
+            spellCheck={false}
+          />
           <StandardSelect
             label="Filter by organization"
             className="gh-select"

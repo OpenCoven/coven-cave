@@ -441,6 +441,7 @@ assert.deepEqual(
     "components/no-native-room-text-field",
     "components/no-native-board-field",
     "components/no-native-migrated-control",
+    "components/no-native-search",
     "components/no-native-switch",
     "copy/no-ascii-ellipsis",
     "copy/no-generic-submit",
@@ -457,8 +458,14 @@ assert.deepEqual(
   ["components/no-native-switch"],
 );
 assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Setting = () => <Switch checked={true} />' }), []);
+for (const type of ['"search"', '{"search"}']) {
+  assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: `const Field = () => <input type=${type} />` }).map(item => item.rule), ["components/no-native-search"]);
+}
+assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Field = () => <Input type="search" />' }), []);
 for (const [path, native, shared] of [
   ["src/components/composer-host-chip.tsx", '<input type="text" />', "<Input />"],
+  ["src/components/github-subscriptions-modal.tsx", '<input type="checkbox" />', "<Switch />"],
+  ["src/components/github-subscriptions-modal.tsx", "<input />", "<Input />"],
   ["src/components/auto-mode-feedback-modal.tsx", "<textarea />", "<Textarea />"],
   ["src/components/auto-mode-feedback-modal.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
   ["src/components/auto-mode-feedback-modal.tsx", "<button aria-pressed={on} />", "<Button aria-pressed={on} />"],
@@ -479,7 +486,7 @@ for (const control of ['<input type="file" hidden />', '<CovenInput type="date" 
   assert.deepEqual(scanSource({ path: boardPath, source: "const Field = () => " + control }), []);
 }
 const roomPath = "src/components/role-surfaces/example.tsx";
-for (const control of ["<input />", '<input type={"search"} />', "<textarea />"]) {
+for (const control of ["<input />", '<input type={"email"} />', "<textarea />"]) {
   assert.deepEqual(scanSource({ path: roomPath, source: "export const Field = () => " + control }).map(item => item.rule), ["components/no-native-room-text-field"]);
 }
 assert.deepEqual(scanSource({ path: roomPath, source: 'const Picker = () => <input type="file" />' }), []);

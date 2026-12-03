@@ -855,7 +855,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-full min-w-0">
+    <div className="chat-list-layout flex h-full min-w-0">
       <section className="chat-list-surface flex h-full min-w-0 flex-1 flex-col bg-[var(--bg-base)] text-[var(--text-primary)]">
 
       <header className="familiar-panel-dossier chat-list-dossier border-b border-[var(--border-hairline)] bg-[var(--bg-base)]">

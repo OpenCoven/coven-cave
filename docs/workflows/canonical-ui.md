@@ -12,7 +12,7 @@ From the UI workspace run `pnpm build`, `pnpm package:check` and `pnpm --filter 
 
 ## Releases
 
-The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync resolves the latest stable release and verifies the asset digest reported by GitHub. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
+The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync selects a stable release from the current or a newer version series. It requires GitHub’s immutable-release flag, verifies the downloaded archive against the signed release attestation, and checks its SHA-256 digest before installing it. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
 
 To roll back, restore the previously reviewed dependency, lockfile and tarball from the earlier consumer revision, install with a frozen lockfile, and rebuild. A version change cannot alter an already-built desktop installation.
 
@@ -54,7 +54,7 @@ The Board tests open a task from the keyboard, edit and clear a date, toggle dia
 | --- | --- | --- |
 | Buttons and icon buttons | Button and buttonVariants | Keyboard shortcuts, loading indicators, navigation targets and accessible action names |
 | Binary preferences and grants | Switch | Controlled values, read-only and busy states, persistence, descriptions and review-grid focus |
-| Text inputs and search | Input and Textarea | Field descriptions, validation associations, clear actions and draft persistence |
+| Text inputs and search | Input, Textarea and SearchField | Field descriptions, validation associations, clear actions and draft persistence |
 | Menus and disclosures | MenuSurface, Disclosure and Card | Positioned submenus, pointer intent, Escape ordering and focus return |
 | Exclusive choices | SegmentedControl | Chart lens, filter, chain view and Settings values retain manual keyboard activation |
 | Tabs and composer modes | Tabs, TabsList and TabsTrigger | Selected destination, external panel IDs, project context and read-only Plan requests |
@@ -71,9 +71,15 @@ The inventory distinguishes direct public imports, verified adapter imports, fea
 
 The upstream specimen library exposes the shared button at `/#button` and the interactive switch at `/#switch`. The switch uses a native button with Base UI semantics, reports its checked value while rendering on the server, and enables user changes once hydrated. Cave owns each preference or permission mutation. The UI consistency check reports a new hand-built element with the switch role.
 
+The GitHub subscription preferences in the Rituals inbox and the Settings fleet control apply changes immediately with the shared Switch. The GitHub repository field uses the package Input. The fleet’s “Expose Omnigent hosts in composer” checkbox stages a choice until Save. The release browser suite exercises a failed subscription write and retry, dependent event preferences, and the distinction between immediate and staged fleet changes.
+
 The Chart Room and Settings use the shared segmented control for mutually exclusive choices. Arrow keys move focus and Enter or Space selects a value. Decisions can be open with every chart lens unpressed. All six X communications groups use the upstream SegmentedRadioGroup. The radio group selects immediately on arrow movement and supports Home and End. On narrow panes, the Work queue control reveals the same queue used on desktop and returns focus after a draft is selected. Quick Chat uses the content-sized package textarea. Server-rendered controlled drafts become editable after hydration. Uncontrolled native forms remain editable during startup. The delayed-script Quick Chat test exercises that boundary and stages a file after the first edit.
 
 To verify a cold start, run the Home and Quick Chat cases in `tests/chat-entry-ux.spec.ts`. They hold client scripts while the server-rendered page is visible, then exercise the first available edit or attachment action. The Settings case in `tests/canonical-ui-consumer.spec.ts` delays the preference read until the corner control is on screen and checks both the selected option and its computed radius after the response arrives. The release sync includes this test, the shared switch, Chart Room and the Board inspector on desktop Chromium and iPhone WebKit.
+
+## Search fields
+
+Use the public `SearchField` for filters with a magnifier or shortcut hint. Projects, Weaves, the shipped-work report, Journal, the event inspector and the Memories graph use it. Keep each screen’s query, filter and shortcut handlers in Cave. The two command-palette launchers use the public `Input` inside their existing search forms so clicking or submitting opens the palette and restoring focus keeps it closed. GitHub activity and Memories Recall use Cave’s `SearchInput` adapter for the clear button and Escape handling. The palette also uses the public input for its combobox and the shared icon button to clear it. The desktop and web UI consistency check flags new raw search fields. Run `pnpm exec playwright test --grep @canonical-search --project=desktop --project=canonical-search-iphone` to verify filtering, shortcut focus, clear actions, and palette recovery and tab order on package updates.
 
 ## Radio choice inventory
 

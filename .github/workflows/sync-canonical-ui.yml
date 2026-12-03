@@ -27,13 +27,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api --paginate repos/OpenCoven/ui/releases | jq -s 'add | map(select(.draft == false and .prerelease == false and (.tag_name | test("^ui-v[0-9]+\\.[0-9]+\\.[0-9]+$")))) | sort_by(.tag_name | ltrimstr("ui-v") | split(".") | map(tonumber)) | last' > "$RUNNER_TEMP/release.json"
+          gh api --paginate --slurp repos/OpenCoven/ui/releases > "$RUNNER_TEMP/ui-release-pages.json"
+          node scripts/select-canonical-ui-release.mjs "$RUNNER_TEMP/ui-release-pages.json" > "$RUNNER_TEMP/release.json"
           tag=$(jq -r '.tag_name // empty' "$RUNNER_TEMP/release.json")
           [[ -n "$tag" ]] || exit 0
+          jq -e '.immutable == true' "$RUNNER_TEMP/release.json" > /dev/null || {
+            echo "::error::OpenCoven/ui release $tag must be immutable before Cave can consume it"
+            exit 1
+          }
           version=${tag#ui-v}
           asset="opencoven-ui-$version.tgz"
           digest=$(jq -er --arg name "$asset" '.assets[] | select(.name == $name) | .digest | select(startswith("sha256:")) | ltrimstr("sha256:")' "$RUNNER_TEMP/release.json")
           gh release download "$tag" --repo OpenCoven/ui --pattern "$asset" --dir "$RUNNER_TEMP"
+          gh release verify-asset "$tag" "$RUNNER_TEMP/$asset" --repo OpenCoven/ui
           node scripts/update-canonical-ui.mjs "$RUNNER_TEMP/$asset" "$digest" "$version"
           if [[ -n "$(git status --porcelain -- vendor/opencoven-ui package.json pnpm-lock.yaml)" ]]; then
             echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -46,7 +52,8 @@ jobs:
           pnpm check:tokens:defined
           pnpm check:ui-consistency
           pnpm exec playwright install --with-deps chromium webkit
-          CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts tests/x-publish-recovery.spec.ts --project=desktop --project=iphone-13
+          CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/home-continue-carousel.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts tests/x-publish-recovery.spec.ts --project=desktop --project=iphone-13
+          CI=1 pnpm exec playwright test --grep @canonical-search --project=desktop --project=canonical-search-iphone
           CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback|@composer-submit' --project=desktop --project=composer-options-iphone
       - name: Propose one checked update per release
         if: steps.release.outputs.version != ''
