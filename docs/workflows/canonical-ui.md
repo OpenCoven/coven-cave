@@ -12,7 +12,7 @@ From the UI workspace run `pnpm build`, `pnpm package:check` and `pnpm --filter 
 
 ## Releases
 
-The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync resolves the latest stable release and verifies the asset digest reported by GitHub. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
+The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync selects a stable release from the current or a newer version series. It requires GitHub’s immutable-release flag, verifies the downloaded archive against the signed release attestation, and checks its SHA-256 digest before installing it. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
 
 To roll back, restore the previously reviewed dependency, lockfile and tarball from the earlier consumer revision, install with a frozen lockfile, and rebuild. A version change cannot alter an already-built desktop installation.
 
