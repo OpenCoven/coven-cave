@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { selectCanonicalUiRelease } from "./select-canonical-ui-release.mjs";
+
+const update = fileURLToPath(new URL("./update-canonical-ui.mjs", import.meta.url));
+const checksum = bytes => createHash("sha256").update(bytes).digest("hex");
+
+test("release retries preserve a pin and failed updates restore the consumer files", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cave-ui-update-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const repository = path.dirname(path.dirname(update));
+  const manifest = JSON.parse(await readFile(path.join(repository, "package.json"), "utf8"));
+  const archive = path.join(repository, manifest.dependencies["@opencoven/ui"].slice(5));
+  const bytes = await readFile(archive);
+  const sha = checksum(bytes);
+  const version = path.basename(archive).slice("opencoven-ui-".length, -4);
+  const original = JSON.stringify({ dependencies: {} }, null, 2) + "\n";
+  await writeFile(path.join(root, "package.json"), original);
+  const url = "https://example.invalid/verified-release.tgz";
+  const pinnedResolution = `    resolution: {integrity: sha512-dGVzdA==, tarball: ${url}}`;
+  const priorLock = `packages:\n  verified:\n${pinnedResolution}\n`;
+  await writeFile(path.join(root, "pnpm-lock.yaml"), priorLock);
+  await writeFile(path.join(root, "resolved.yaml"), `packages:\n  verified:\n    resolution: {tarball: ${url}}\n  next: {}\n`);
+
+  // Fault injection is local to this script test. Production consumers separately
+  // run a real frozen install, build, and browser verification.
+  const bin = path.join(root, "bin");
+  await mkdir(bin);
+  const mock = path.join(bin, process.platform === "win32" ? "pnpm.cmd" : "pnpm");
+  const windows = process.platform === "win32";
+  await writeFile(mock, windows ? '@echo off\ncopy /Y resolved.yaml pnpm-lock.yaml >NUL\nexit /b %PNPM_TEST_STATUS%\n' : '#!/bin/sh\ncp resolved.yaml pnpm-lock.yaml\nexit "$PNPM_TEST_STATUS"\n');
+  await chmod(mock, 0o755);
+  const call = (expected, digest = sha, status = 0) => spawnSync(process.execPath, [update, archive, digest, expected], {
+    cwd: root, encoding: "utf8", env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, PNPM_TEST_STATUS: String(status) },
+  });
+  const output = path.join(root, "vendor/opencoven-ui");
+  assert.notEqual(call(version, "0".repeat(64)).status, 0);
+  assert.notEqual(call("0.0.0").status, 0);
+  assert.notEqual(call(version, sha, 1).status, 0);
+  assert.equal(await readFile(path.join(root, "package.json"), "utf8"), original);
+  assert.equal(await readFile(path.join(root, "pnpm-lock.yaml"), "utf8"), priorLock);
+  assert.deepEqual(await readdir(output), []);
+  for (let retry = 0; retry < 2; retry++) {
+    const result = call(version);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(await readFile(path.join(root, "pnpm-lock.yaml"), "utf8"), priorLock + "  next: {}\n");
+  }
+  const target = path.join(output, path.basename(archive));
+  assert.deepEqual(await readFile(target), bytes);
+  await writeFile(target, "conflicting immutable version");
+  assert.notEqual(call(version).status, 0);
+  assert.equal(await readFile(target, "utf8"), "conflicting immutable version");
+});
+
+test("the checked release proposal recovers after a push and deduplicates retries", { skip: process.platform === "win32" }, async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cave-ui-proposal-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const origin = path.join(root, "remote.git");
+  const job = path.join(root, "job");
+  const bin = path.join(root, "bin");
+  await mkdir(bin);
+  const git = (cwd, ...args) => {
+    const result = spawnSync("git", args, { cwd, env: environment, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  const environment = {
+    ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: "1",
+    PATH: bin + path.delimiter + process.env.PATH, RUNNER_TEMP: root, VERSION: "1.0.0",
+    GITHUB_REPOSITORY: "fixture/cave", GITHUB_REPOSITORY_OWNER: "fixture", GH_TOKEN: "fixture",
+  };
+  git(root, "init", "--bare", "--initial-branch=main", origin);
+  git(root, "init", "--initial-branch=main", job);
+  await writeFile(path.join(job, "package.json"), "{}\n");
+  await writeFile(path.join(job, "pnpm-lock.yaml"), "old\n");
+  git(job, "add", ".");
+  git(job, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "Initial pin");
+  git(job, "remote", "add", "origin", origin);
+  git(job, "push", "origin", "main");
+
+  // Git operates against a real local bare remote. Only the PR service is simulated.
+  const gh = path.join(bin, "gh");
+  await writeFile(gh, `#!/bin/sh
+set -eu
+case "$1 $2" in
+  "auth setup-git") exit 0 ;;
+  "api -X")
+    case "$3" in
+      GET) if test -f "$RUNNER_TEMP/proposed"; then echo 1; else echo 0; fi ;;
+      POST) test "$FAIL_PROPOSAL" = 0 || exit 1; echo proposed >> "$RUNNER_TEMP/proposed" ;;
+      *) exit 2 ;;
+    esac ;;
+  *) exit 2 ;;
+esac
+`);
+  await chmod(gh, 0o755);
+  const script = fileURLToPath(new URL("./propose-canonical-ui-update.sh", import.meta.url));
+  const propose = failure => spawnSync("bash", [script], {
+    cwd: job, encoding: "utf8", env: { ...environment, FAIL_PROPOSAL: failure ? "1" : "0" },
+  });
+  const prepare = async (lock = "new\n") => {
+    git(job, "switch", "main");
+    await mkdir(path.join(job, "vendor/opencoven-ui"), { recursive: true });
+    await writeFile(path.join(job, "vendor/opencoven-ui/ui.tgz"), Buffer.from([0, 128, 255]));
+    await writeFile(path.join(job, "package.json"), '{"version":"1.0.0"}\n');
+    await writeFile(path.join(job, "pnpm-lock.yaml"), lock);
+  };
+
+  await prepare();
+  assert.notEqual(propose(true).status, 0);
+  const ref = "refs/heads/bot/canonical-ui-1.0.0";
+  const pushed = git(root, "--git-dir", origin, "rev-parse", ref);
+  await prepare("new \n");
+  assert.notEqual(propose(false).status, 0, "a whitespace-only difference must refuse the orphan branch");
+  await prepare();
+  for (let retry = 0; retry < 2; retry++) {
+    const result = propose(false);
+    assert.equal(result.status, 0, result.stderr);
+  }
+  assert.equal(await readFile(path.join(root, "proposed"), "utf8"), "proposed\n");
+  assert.equal(git(root, "--git-dir", origin, "rev-parse", ref), pushed);
+});
+
+test("stable release selection handles pagination, promotion and newer Cave candidates", () => {
+  const release = tag => ({ tag_name: "ui-v" + tag, draft: false, prerelease: false });
+  const pin = version => "file:vendor/opencoven-ui/opencoven-ui-" + version + ".tgz";
+  const stable = release("0.1.10");
+  const pages = [[release("0.1.9"), { ...release("0.1.12"), draft: true }], [
+    { ...release("0.1.11"), prerelease: true }, release("0.2.0-preview.1"), stable,
+  ]];
+  assert.deepEqual(selectCanonicalUiRelease(pages, pin("0.1.9")), stable);
+  assert.deepEqual(selectCanonicalUiRelease(pages, pin("0.1.10-cave.1")), stable);
+  assert.deepEqual(selectCanonicalUiRelease(pages, pin("0.1.10")), stable);
+  assert.equal(selectCanonicalUiRelease(pages, pin("0.1.11-cave.1")), null);
+  assert.equal(selectCanonicalUiRelease([], pin("0.1.9")), null);
+  assert.throws(() => selectCanonicalUiRelease(pages, "latest"), /package pin/);
+});

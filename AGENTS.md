@@ -93,9 +93,9 @@ existing token set, not a reason to copy hex values.
 
 | Contract | Canonical source |
 | --- | --- |
-| Surfaces, spacing, type, radii, motion, and focus | `src/styles/globals/foundations.css` |
+| Shared surfaces, spacing, type, radii, motion and focus | Public `@opencoven/ui/coven.css` and Cave role mappings in `src/styles/globals/foundations.css` |
 | Theme/mode values and palette roster | `src/styles/globals/themes.css`, `src/lib/theme-palettes.ts` |
-| Shared CSS and React primitives | `src/styles/globals/primitives.css`, `src/components/ui/` |
+| Shared React primitives | Public `@opencoven/ui/components/*` exports, with Cave adapters in `src/components/ui/` |
 | Phosphor icon names and generated subset | `src/lib/icon.tsx`, `scripts/generate-icon-subset.mjs` |
 
 `src/app/globals.css` is an import facade. New gated-surface CSS belongs in a

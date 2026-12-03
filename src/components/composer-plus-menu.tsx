@@ -12,8 +12,9 @@ import "@/styles/cave-composer.css";
 // trigger via `triggerRef`.
 
 import { useRef, useState, type RefObject } from "react";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon } from "@/lib/icon";
-import { Popover, PopoverBody } from "@/components/ui/popover";
+import { Popover, PopoverBody, usePopoverInitialFocus } from "@/components/ui/popover";
 import {
   ComposerAddMenu,
   type AddMenuLegacySection,
@@ -70,11 +71,15 @@ export function ComposerPlusMenu({
   const internalRef = useRef<HTMLButtonElement | null>(null);
   const anchorRef = triggerRef ?? internalRef;
 
+  usePopoverInitialFocus(open, ".composer-plus__panel");
   const close = () => setOpen(false);
 
   return (
     <>
-      <button
+      <CovenButton
+        variant="ghost"
+        size="icon"
+        density="compact"
         ref={anchorRef}
         type="button"
         className="cave-composer-plus focus-ring"
@@ -82,17 +87,17 @@ export function ComposerPlusMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Composer actions"
-        title="Attach, projects, skills, and tuning"
+        title="Composer actions"
         onClick={() => setOpen((v) => !v)}
       >
-        <Icon name="ph:plus" width={15} aria-hidden />
-      </button>
+        <Icon name="ph:circles-three-plus" width={18} height={18} aria-hidden />
+      </CovenButton>
       <Popover
         open={open}
         onOpenChange={setOpen}
         anchorRef={anchorRef}
         placement="top-start"
-        minWidth={236}
+        minWidth={260}
         ariaLabel="Composer actions"
         className="composer-plus__panel"
       >

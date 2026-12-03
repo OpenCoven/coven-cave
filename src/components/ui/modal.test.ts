@@ -39,7 +39,7 @@ assert.match(src, /dismissOnEscape = true/, "dismissOnEscape defaults to true");
 assert.match(src, /cycleTabFocus = false/, "existing Modal callers retain the ordinary native focus behavior unless explicitly opted in");
 assert.match(
   src,
-  /useFocusTrap\(open, dialogRef, \{\s*onEscape: dismissOnEscape \? onClose : undefined,\s*portalLayers,\s*portalRootId: portalLayerRootId,\s*cycleTabFocus,\s*\}\)/,
+  /useFocusTrap\(open, dialogRef, \{\s*onEscape: dismissOnEscape \? onClose : undefined,\s*returnFocusTo,\s*portalLayers,\s*portalRootId: portalLayerRootId,\s*cycleTabFocus,\s*\}\)/,
   "the trap stays active while busy; only the Esc dismissal callback is gated",
 );
 assert.match(

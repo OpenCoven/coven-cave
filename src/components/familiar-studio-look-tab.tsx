@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
@@ -388,23 +389,16 @@ function FamiliarBackdropSection({ familiarId }: { familiarId: string }) {
     <div className="flex flex-col gap-2">
       <label className="flex items-center justify-between gap-3 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
         <span>Show backdrop while this familiar is active</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
+        <Switch
+          checked={enabled}
           aria-label="Show backdrop while this familiar is active"
-          onClick={() => {
+          onCheckedChange={() => {
             setFamiliarBackdropEnabled(familiarId, !enabled);
             void showSettingsSavedAfterPreferencesFlush();
           }}
-          className={`focus-ring rounded-[var(--radius-control)] border px-3 py-1 text-[length:var(--text-sm)] transition-colors ${
-            enabled
-              ? "border-[var(--accent-presence)] bg-[var(--accent-presence)]/15 text-[var(--text-primary)]"
-              : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-          }`}
         >
           {enabled ? "On" : "Off"}
-        </button>
+        </Switch>
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <label className="familiar-studio-look__upload">

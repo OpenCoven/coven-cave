@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ mic: vi.fn(), connect: vi.fn(), announce: vi.fn() }));
 vi.mock("react-dom", () => ({ createPortal: (node) => node }));
-vi.mock("@iconify/react", () => ({ Icon: () => null }));
+vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/lib/use-focus-trap", () => ({ useFocusTrap: () => {} }));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce: mocks.announce }) }));
 vi.mock("./arcade-panel", () => ({ ArcadePanel: () => null }));

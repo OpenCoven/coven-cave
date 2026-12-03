@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/lib/icon";
+
 import { useState } from "react";
 
 /* ─────────────────────────────────────────────────────────
@@ -29,10 +31,7 @@ export function SearchList() {
       <div className="w-full self-start overflow-hidden rounded-bui-card bg-bui-surface shadow-bui-raised">
         {/* input row */}
         <div className="flex h-10 items-center gap-2 border-b border-bui-line px-3 transition-colors duration-100 hover:bg-bui-hover">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--bui-ink-3)" strokeWidth="2" strokeLinecap="round" className="shrink-0">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M21 21l-4.3-4.3" />
-          </svg>
+          <Icon name="ph:magnifying-glass" width={14} height={14} className="shrink-0" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -48,9 +47,7 @@ export function SearchList() {
               className="flex size-5.5 items-center justify-center rounded-full text-bui-ink-3
                 transition-colors duration-100 hover:bg-bui-line/70 hover:text-bui-ink [animation:bui-fade-in_150ms_ease-out_both]!"
             >
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
+              <Icon name="ph:x" width={11} height={11} />
             </button>
           )}
         </div>
@@ -59,10 +56,7 @@ export function SearchList() {
         {empty ? (
           <div className="flex flex-col items-center justify-center gap-1 px-4 py-8 [animation:bui-fade-in_250ms_ease-out_both]!">
             <span className="mb-1.5 flex size-8 items-center justify-center rounded-bui-control bg-bui-inset text-bui-ink-3 shadow-bui-hairline">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                <circle cx="11" cy="11" r="7" />
-                <path d="M21 21l-4.3-4.3" />
-              </svg>
+              <Icon name="ph:magnifying-glass" width={15} height={15} />
             </span>
             <span className="text-[length:var(--text-base)] font-medium text-bui-ink">No results found</span>
             <span className="text-[length:var(--text-sm)] text-bui-ink-3">Adjust your search to try again</span>

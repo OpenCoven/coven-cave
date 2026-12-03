@@ -265,8 +265,14 @@ assert.match(
 );
 assert.match(
   addMenuShared,
-  /\{enhanceUnavailable \? <MenuNote>\{enhanceUnavailable\}<\/MenuNote> : null\}/,
+  /description=\{enhanceUnavailable\}/,
   "the menu shows why Enhance is unavailable instead of hiding it",
+);
+
+assert.match(
+  addMenuShared,
+  /\{description && <small className="composer-plus__description">\{description\}<\/small>\}/,
+  "the unavailable reason appears alongside the Enhance action label",
 );
 
 // Surface-specific mode + context wiring.

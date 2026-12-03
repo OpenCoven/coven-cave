@@ -63,7 +63,7 @@ export type ClientAccessAction = {
 
 // Operational state of the client v1 surface itself (cave-6rwq0), as answered
 // by GET /api/client/v1/admin/status. The two degraded states — the discovery
-// record not published (the CLIENT V1 DISABLED boot banner) and the
+// record not published (the CLIENT V1 DISCOVERY UNAVAILABLE boot banner) and the
 // unverified-ownership waiver in force (the SECURITY WAIVER line) — previously
 // existed only on stderr; this is the same state, read from the admin surface
 // this Settings screen already uses for pairing and credentials.
@@ -605,13 +605,11 @@ function ClientV1StatusSection({ status }: { status: ClientV1Status }) {
         <div
           className="settings-client-access__alert"
           role="alert"
-          aria-label="Client v1 is disabled"
+          aria-label="Client v1 discovery unavailable"
         >
-          <h3>Client v1 is disabled</h3>
+          <h3>Client v1 discovery unavailable</h3>
           <p>
-            This server has no published client v1 discovery record, so paired
-            clients cannot find this server and every client v1 request stays
-            refused. Everything else on this server is running normally.
+            Paired clients cannot find this server through discovery. The web UI remains available.
           </p>
           {status.discovery.reason ? (
             <p className="settings-client-access__alert-detail">

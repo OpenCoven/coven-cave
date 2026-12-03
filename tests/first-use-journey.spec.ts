@@ -89,7 +89,7 @@ test("short onboarding resumes and opens an editable real-chat draft without aut
   await page.screenshot({ animations: "disabled", path: testInfo.outputPath("project-desktop.png") });
   await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
   await guide.getByRole("button", { name: "Continue with Read", exact: true }).click();
-  await expect(guide).toContainText("Your first request");
+  await expect(guide).toContainText("Message draft");
   expect(f.getState().practice.verified).toBe(false);
   expect(f.getState().step).toBe("complete");
   await page.screenshot({ animations: "disabled", path: testInfo.outputPath("first-request-desktop.png") });
@@ -107,6 +107,57 @@ test("short onboarding resumes and opens an editable real-chat draft without aut
   await chat.getByRole("button", { name: "Send message", exact: true }).click();
   await expect.poll(() => f.sends.length).toBe(1);
   expect(f.sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECT.root, permissionMode: "read" });
+});
+
+test("conversation setup keeps the draft and footer available during timeout recovery", async ({ page }, info) => {
+  const selected = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
+  const state = advanceFirstUse(selected, { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" });
+  const f = await fixture(page, state);
+  await page.goto("/?mode=home");
+  await page.getByRole("button", { name: "Continue setup", exact: true }).click();
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  const heading = guide.getByRole("heading", { name: "Your first message" });
+  await expect(heading).toBeVisible();
+  const help = guide.locator("summary").filter({ hasText: "Working with familiars" });
+  await help.click();
+  await expect(guide.getByText("Before sending", { exact: true })).toBeVisible();
+  await expect(guide.getByText("While it runs", { exact: true })).toBeVisible();
+  await expect(guide.getByText("When it finishes", { exact: true })).toBeVisible();
+  await guide.screenshot({ path: info.outputPath("setup-guidance.png"), animations: "disabled" });
+  await help.click();
+  const improve = guide.getByRole("button", { name: "Find an improvement" });
+  await improve.click();
+  await expect(improve).toHaveAttribute("aria-pressed", "true");
+  await guide.screenshot({ path: info.outputPath("setup-conversation.png"), animations: "disabled" });
+  const draft = guide.getByRole("textbox", { name: "Message draft" });
+  const brief = "Help me understand the garden project.";
+  await draft.fill(brief);
+  await expect(improve).toHaveAttribute("aria-pressed", "false");
+  await page.setViewportSize({ width: 320, height: 568 });
+  const launch = guide.getByRole("button", { name: "Open in Chat" });
+  await expect(launch).toBeInViewport({ ratio: 1 });
+  await page.route("**/api/onboarding/journey", async (route) => {
+    await route.fulfill({ status: 503, json: { ok: false, error: "signal timed out" } });
+  }, { times: 1 });
+  await page.evaluate(() => window.dispatchEvent(new Event("cave:project-access-changed")));
+  const notice = guide.getByRole("alert").filter({ hasText: "Cave took too long to respond." });
+  await expect(notice).toBeVisible();
+  await expect(notice.getByText("signal timed out")).toBeHidden();
+  await notice.getByText("Details", { exact: true }).click();
+  await expect(notice.getByText("signal timed out")).toBeVisible();
+  await expect(launch).toBeInViewport({ ratio: 1 });
+  await notice.getByRole("button", { name: "Retry" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(draft).toHaveValue(brief);
+  await heading.scrollIntoViewIfNeeded();
+  await guide.screenshot({ path: info.outputPath("setup-small-screen.png"), animations: "disabled" });
+  await launch.click();
+  const chat = page.getByTestId("chat-main");
+  const message = chat.getByRole("textbox", { name: "Message", exact: true });
+  await expect(message).toHaveValue(brief);
+  expect((await message.boundingBox())!.height).toBeGreaterThanOrEqual(88);
+  await expect(chat.locator(".cave-composer-send")).toHaveCSS("border-radius", await chat.evaluate(el => getComputedStyle(el).getPropertyValue("--radius-control").trim()));
+  expect(f.sends).toEqual([]);
 });
 
 test("a missing runtime installs in the assistant chooser only after explicit action", async ({ page }) => {
@@ -393,13 +444,13 @@ test("a stale context form offers an explicit reload before it can save the curr
   await page.goto("/?mode=home");
   await page.getByRole("button", { name: "Continue setup", exact: true }).click();
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
-  await guide.getByRole("button", { name: "Change", exact: true }).click();
+  await guide.getByRole("button", { name: "Edit context", exact: true }).click();
   await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
   f.changeInOtherWindow();
   await guide.getByRole("button", { name: "Continue with Read", exact: true }).click();
   await expect(guide).toContainText("changed in another window");
   await guide.getByRole("button", { name: "Reload saved context", exact: true }).click();
-  await guide.getByRole("button", { name: "Change", exact: true }).click();
+  await guide.getByRole("button", { name: "Edit context", exact: true }).click();
   await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
   await guide.getByRole("button", { name: "Continue with Read", exact: true }).click();
   await expect.poll(() => f.getState().revision).toBe(11);
@@ -671,7 +722,7 @@ test("Home retains its draft and files when a non-acting default-scope member lo
   await expect(home).toContainText("scope-evidence.txt");
   f.revokeMember("sage"); // Registry/roster remain cached; Nova retains Read access.
   await home.getByRole("button", { name: "Send message", exact: true }).click();
-  await page.getByRole("dialog", { name: /Choose familiar/ }).getByRole("button", { name: "Nova", exact: true }).click();
+  await page.getByRole("dialog", { name: "Choose a familiar", exact: true }).getByRole("button", { name: "Nova", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Get started with Cave" })).toBeVisible();
   await page.getByRole("dialog", { name: "Get started with Cave" }).getByRole("button", { name: "Close", exact: true }).click();
   await expect(input).toHaveValue("Keep the entire saved scope before starting");

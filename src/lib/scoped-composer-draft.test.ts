@@ -87,6 +87,12 @@ test("reused composer restores only its own draft, flushes rapid switches and ig
     await act(async () => { current.setValue((value) => value + " updated"); });
     await act(async () => { renderer.unmount(); });
     assert.equal(storage.get("new-session"), "Only B updated");
+    await act(async () => { renderer = create(render("refused")); });
+    await act(async () => {
+      current.setValue("Refused first message");
+      renderer.unmount();
+    });
+    assert.equal(storage.get("refused"), "Refused first message", "returning to Projects in the same event preserves the restored draft");
   } finally {
     await act(async () => { renderer?.unmount(); });
     globalThis.window = originalWindow;

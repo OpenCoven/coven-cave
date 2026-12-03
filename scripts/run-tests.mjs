@@ -406,6 +406,10 @@ export const SUITES = {
     "src/lib/reader-provenance.test.ts",
     "src/lib/chat-queue-followups.test.ts",
     "src/lib/chat-review-requests.test.ts",
+    "src/lib/own-pr-review.test.ts",
+    "src/lib/own-pr-auto-review.test.ts",
+    "src/components/own-pr-review-wiring.test.ts",
+    "src/components/settings-reviews.test.ts",
     "src/lib/chat-starter-suggestions.test.ts",
     "src/lib/chat-session-prefs.test.ts",
     "src/lib/reasoning-visibility.test.ts",
@@ -1280,6 +1284,7 @@ export const SUITES = {
     "src/components/voice-provider-settings.integration.test.tsx",
     "src/components/use-openai-voice-preview.test.tsx",
     "src/components/theme-script.test.ts",
+    "src/components/document-boot-scripts.test.tsx",
     "src/components/ui/error-state.test.ts",
     "src/components/ui/avatar-lightbox.behavior.test.tsx",
     "src/components/ui/avatar-lightbox.test.ts",
@@ -1463,6 +1468,7 @@ export const SUITES = {
     "src/components/minimalism-invariants.test.ts",
     "src/components/dead-ui-removal.test.ts",
     "scripts/ui-consistency.test.mjs",
+    "scripts/update-canonical-ui.test.mjs",
     "scripts/docs-index.test.mjs",
     "scripts/docs-check.test.mjs",
     "scripts/readme-screenshots.test.mjs",
@@ -2074,6 +2080,9 @@ export const SUITES = {
     "src/app/api/connectors/route.test.ts",
     "src/app/api/github/assigned/route.test.ts",
     "src/app/api/github/assigned/route-cache.test.ts",
+    "src/app/api/github/assigned/route-authored.test.ts",
+    "src/app/api/github/item/route-viewer.test.ts",
+    "src/lib/server/github-viewer.test.ts",
     "src/lib/github-assigned-meta.test.ts",
     "src/app/api/github/commit/route.test.ts",
     "src/app/api/github/diff/route.test.ts",
@@ -2430,6 +2439,10 @@ const ALIAS_LOADER = new Set([
   "src/app/api/familiars/[id]/avatar/route-thumbnail-cache.test.ts",
   // imports the route (@/ aliases) with a stubbed GitHub fetch (#5641)
   "src/app/api/github/assigned/route-cache.test.ts",
+  // imports the route (@/ aliases) with a stubbed GitHub fetch (#5930)
+  "src/app/api/github/assigned/route-authored.test.ts",
+  // imports the item and checks routes (@/ aliases) with a stubbed fetch (#5930)
+  "src/app/api/github/item/route-viewer.test.ts",
   "src/app/api/wikis/route.test.ts",
   // x-comms-model.ts imports "@/lib/x-publish-composer" as a runtime value —
   // deliberately, so the two X rooms share one definition of the 280 limit.
@@ -2883,6 +2896,8 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/components/ui/surface-toolbar.test.ts",
+  "src/components/document-boot-scripts.test.tsx",
   "src/lib/signal-sweep-launch.test.ts",
   "src/components/thread-signal-card.behavior.test.tsx",
   "src/components/notification-bell.behavior.test.tsx",

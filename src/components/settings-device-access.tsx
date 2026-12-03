@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessCode,
@@ -17,7 +18,6 @@ import { ErrorState } from "@/components/ui/error-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { Icon } from "@/lib/icon";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 import type { DeviceAccessSnapshot } from "@/lib/server/device-access/contract";
 import "@/styles/device-access.css";
@@ -322,21 +322,18 @@ export function SettingsDeviceAccess({ onPolicyChange }: { onPolicyChange?: () =
               </AccessLedger>
             )}
           </div>
-          <details className="access-history">
-            <summary className="focus-ring access-history__summary">
-              <Icon name="ph:caret-down" width={12} height={12} className="access-history__caret" aria-hidden />
-              Access history
-              <span className="device-access__count">{data.events.length}</span>
-            </summary>
-            <p className="device-access__hint">Recent events are shown below. Credentials are never included. Request IDs connect admission and completion records.</p>
-            {data.events.length === 0 ? (
-              <p className="device-access__empty">No events recorded yet.</p>
-            ) : (
-              <ol className="access-history__list">
-                {data.events.map((event) => <HistoryEvent key={event.id} event={event} />)}
-              </ol>
-            )}
-          </details>
+          <Disclosure className="access-history" summary="Access history" preview={data.events.length}>
+            <DisclosureSection>
+              <p className="device-access__hint">Recent events are shown below. Credentials are never included. Request IDs connect admission and completion records.</p>
+              {data.events.length === 0 ? (
+                <p className="device-access__empty">No events recorded yet.</p>
+              ) : (
+                <ol className="access-history__list">
+                  {data.events.map((event) => <HistoryEvent key={event.id} event={event} />)}
+                </ol>
+              )}
+            </DisclosureSection>
+          </Disclosure>
         </>
       ) : !error ? (
         <div className="device-access__loading" role="status" aria-busy="true">

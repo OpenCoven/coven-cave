@@ -250,7 +250,7 @@ assert.match(
 );
 assert.match(
   source,
-  /No familiars yet\. Summon one to start a chat\./,
+  /Summon a familiar to get started\./,
   "the guidance line explains the empty roster",
 );
 assert.match(

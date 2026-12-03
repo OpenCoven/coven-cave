@@ -250,6 +250,7 @@ function useToastHeaderClearance(stackRef: RefObject<HTMLDivElement | null>, act
       if (all.length !== observed.length || all.some((header, index) => header !== observed[index])) {
         headerObserver?.disconnect();
         headerAttributes.disconnect();
+        headerObserver?.observe(stack);
         for (const header of all) {
           headerObserver?.observe(header);
           headerAttributes.observe(header, {
@@ -269,6 +270,7 @@ function useToastHeaderClearance(stackRef: RefObject<HTMLDivElement | null>, act
           };
         }),
         window.innerHeight,
+        stack.firstElementChild instanceof HTMLElement ? stack.firstElementChild.offsetHeight : 0,
       );
       if (clearance === null) stack.style.removeProperty("--inbox-toast-clearance");
       else stack.style.setProperty("--inbox-toast-clearance", `${clearance}px`);

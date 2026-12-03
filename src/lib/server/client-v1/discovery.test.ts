@@ -746,7 +746,7 @@ test("a client-v1 discovery failure degrades that surface instead of killing the
   );
   assert.match(
     reporter![0],
-    /CLIENT V1 DISABLED/,
+    /CLIENT V1 DISCOVERY UNAVAILABLE/,
     "the banner must name what is off, not merely that something failed",
   );
   assert.match(
@@ -790,6 +790,7 @@ async function standalonePublisher(overrides: Record<string, unknown> = {}) {
       warn: (...args: unknown[]) => messages.push(args.join(" ")),
     },
     clientV1DiscoveryFile: () => target,
+    standaloneCaveHome: () => root,
     mkdirSync: () => {},
     lstatSync: metadata,
     realpathSync: () => root,
@@ -923,8 +924,35 @@ test("standalone publication reports fixed refusal categories without raw cause 
       `[cave] client-v1 discovery publication refused: ${category}`,
     );
     assert.doesNotMatch(runtime.messages.join("\n"), /private/i);
-    assert.match(runtime.messages.join("\n"), /CLIENT V1 DISABLED/);
-    assert.match(runtime.messages.join("\n"), /Everything else on this server is running normally/);
+    assert.match(runtime.messages.join("\n"), /CLIENT V1 DISCOVERY UNAVAILABLE/);
+    assert.match(runtime.messages.join("\n"), /web UI remains available/);
+    assert.doesNotMatch(runtime.messages.join("\n"), /DACL/);
+  }
+});
+
+test("a live owner keeps its record and only a validated destination reaches the banner", async () => {
+  for (const [endpoint, expected] of [
+    ["http://[::1]:3020", "Paired clients find http://[::1]:3020"],
+    ["http://localhost:3020/", "Paired clients find http://localhost:3020"],
+    ["http://private@127.0.0.1:3020", "no valid loopback endpoint"],
+    ["http://private.example:3020", "no valid loopback endpoint"],
+    ["http://127.0.0.1:3020/?private=value", "no valid loopback endpoint"],
+  ] as const) {
+    const runtime = await standalonePublisher({
+      process: { pid: 4310, platform: "darwin", getuid: () => 1001, kill: () => true, env: {} },
+      readFileSync: () => JSON.stringify(record({ pid: 3020, endpoint })),
+    });
+    assert.throws(() => runtime.publish("http://127.0.0.1:4310"), (error) => {
+      runtime.report(error);
+      return true;
+    });
+    const banner = runtime.messages.join("\n");
+    assert.ok(banner.includes(expected), banner);
+    assert.match(banner, /pid 3020/);
+    assert.match(banner, /COVEN_CAVE_HOME=.*cave-4310.* COVEN_CAVE_PORT=4310 node --experimental-strip-types server.ts/);
+    assert.doesNotMatch(banner, /DACL|waiver|private|Repair the path/);
+    assert.equal(runtime.published(), false);
+    assert.deepEqual(runtime.writes, []);
   }
 });
 
@@ -957,6 +985,7 @@ test("standalone Windows owner observations distinguish unreadable and shared wi
       assert.ok(runtime.messages.includes(
         `[cave] client-v1 discovery publication refused: ${label}-owner-${verdict}`,
       ));
+      assert.equal(runtime.messages.join("\n").includes("test-waiver-token"), verdict === "unverified");
       assert.doesNotMatch(runtime.messages.join("\n"), /private|foreign/);
     }
   }

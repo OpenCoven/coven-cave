@@ -42,7 +42,10 @@ function removeListener(store, type, listener, options) {
   );
 }
 
+class MockHTMLElement {}
+
 function installDom() {
+  vi.stubGlobal("HTMLElement", MockHTMLElement);
   windowListeners = new Map();
   documentListeners = new Map();
   nodesByClass = new Map();
@@ -76,6 +79,7 @@ function installDom() {
     },
   });
   vi.stubGlobal("window", {
+    HTMLElement: MockHTMLElement,
     innerWidth: 1280,
     innerHeight: 800,
     visualViewport: undefined,
@@ -124,7 +128,13 @@ function makeNode(props) {
 }
 
 function createNodeMock(element) {
-  return makeNode(element.props ?? {});
+  const node = makeNode(element.props ?? {});
+  node.tagName = element.type.toUpperCase();
+  return Object.setPrototypeOf(node, MockHTMLElement.prototype);
+}
+
+function renderedDialogs() {
+  return renderer.root.findAll((node) => typeof node.type === "string" && node.props.role === "dialog");
 }
 
 function hostButton(label) {
@@ -275,16 +285,16 @@ describe("AvatarLightbox nested in Popover", () => {
     });
     act(() => hostButton("Enlarge Wren avatar").props.onClick());
     act(() => hostButton("Open independent modal").props.onClick());
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(3);
+    expect(renderedDialogs()).toHaveLength(3);
 
     act(() => dispatchEscape());
     expect(independentClose).toHaveBeenCalledOnce();
     expect(ownerClose).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(2);
+    expect(renderedDialogs()).toHaveLength(2);
 
     act(() => dispatchEscape());
     expect(ownerClose).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(1);
+    expect(renderedDialogs()).toHaveLength(1);
   });
 
   test("sibling Popovers inside one Modal do not share an Escape handler", () => {
@@ -409,7 +419,7 @@ describe("AvatarLightbox nested in Popover", () => {
     expect(popoverClose).not.toHaveBeenCalled();
     act(() => firstBackdrop.props.onClick());
     expect(popoverClose).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(1);
+    expect(renderedDialogs()).toHaveLength(1);
     expect(
       renderer.root.find(
         (node) =>
@@ -425,7 +435,7 @@ describe("AvatarLightbox nested in Popover", () => {
     act(() => reopenedTrigger.props.onClick());
     act(() => dispatchEscape());
     expect(popoverClose).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(1);
+    expect(renderedDialogs()).toHaveLength(1);
     expect(activeElement).toBe(triggerNode);
   });
 
@@ -475,24 +485,24 @@ describe("AvatarLightbox nested in Popover", () => {
     });
     act(() => hostButton("Enlarge Wren avatar").props.onClick());
     act(() => hostButton("Open nested actions").props.onClick());
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(3);
+    expect(renderedDialogs()).toHaveLength(3);
 
     const nestedPanelNode = nodesByClass.get("ui-popover");
     activeElement = nestedPanelNode;
     act(() => dispatchDocument("mousedown", nestedPanelNode));
     expect(ownerClose).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(3);
+    expect(renderedDialogs()).toHaveLength(3);
 
     act(() => dispatchTab());
     expect(activeElement).toBe(nestedPanelNode);
 
     act(() => dispatchEscape());
     expect(ownerClose).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(2);
+    expect(renderedDialogs()).toHaveLength(2);
 
     act(() => dispatchEscape());
     expect(ownerClose).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(1);
+    expect(renderedDialogs()).toHaveLength(1);
   });
 
   test("an initially-open Popover still owns Escape ahead of the Modal", () => {
@@ -538,11 +548,11 @@ describe("AvatarLightbox nested in Popover", () => {
       renderer = create(<Scene />, { createNodeMock });
     });
     act(() => hostButton("Enlarge Wren avatar").props.onClick());
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(3);
+    expect(renderedDialogs()).toHaveLength(3);
 
     act(() => dispatchEscape());
     expect(ownerClose).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(2);
+    expect(renderedDialogs()).toHaveLength(2);
   });
 
   test("deep portal ownership propagates through a nested Popover", () => {
@@ -603,7 +613,7 @@ describe("AvatarLightbox nested in Popover", () => {
     );
     expect(popovers).toHaveLength(2);
     expect(popovers.every((node) => node.props["data-covered"] === true)).toBe(true);
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(4);
+    expect(renderedDialogs()).toHaveLength(4);
 
     const deepestBackdropNode = nodesByClass.get("ui-modal-backdrop");
     act(() => dispatchDocument("mousedown", deepestBackdropNode));
@@ -611,7 +621,7 @@ describe("AvatarLightbox nested in Popover", () => {
 
     act(() => dispatchEscape());
     expect(ownerClose).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(3);
+    expect(renderedDialogs()).toHaveLength(3);
     const remainingPopovers = renderer.root.findAll(
       (node) =>
         node.type === "div" &&
@@ -678,7 +688,7 @@ describe("AvatarLightbox nested in Popover", () => {
 
     act(() => dispatchEscape());
     expect(ownerClose).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(2);
+    expect(renderedDialogs()).toHaveLength(2);
     const visibleSubmenu = renderer.root.find(
       (node) =>
         node.type === "div" &&

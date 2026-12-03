@@ -1,10 +1,10 @@
 "use client";
 
+import { Disclosure, DisclosureList } from "@/components/ui/disclosure";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Icon } from "@/lib/icon";
-import { formatTimestamp, useDateTimePrefs } from "@/lib/datetime-format";
 import { useMinuteTick } from "@/lib/use-minute-tick";
 import { homeOverviewFreshness, homeOverviewRows, homeOverviewSessionState, HOME_OVERVIEW_STALE_MS, type HomeOverviewObservation, type HomeConnectionObservation } from "@/lib/home-overview";
 import type { CaveProject } from "@/lib/cave-projects-types";
@@ -45,16 +45,13 @@ function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
 
 export function HomeOverview(props: Props) {
   const id = useId();
-  const dateTimePrefs = useDateTimePrefs();
   const tick = useMinuteTick();
   const now = useMemo(() => Date.now(), [tick, props.observation.checkedAt, props.connection?.checkedAt]);
   const freshness = homeOverviewFreshness(props.observation, props.scopeFamiliarId, now);
   const rows = homeOverviewRows({ ...props, projectRoot: props.project?.root ?? null });
   const unknownRows = rows.outcomes.filter((row) => homeOverviewSessionState(row).key === "unknown");
-  const settledRows = rows.outcomes.filter((row) => homeOverviewSessionState(row).key !== "unknown");
   const scopeMatches = props.observation.scopeFamiliarId === props.scopeFamiliarId;
   const names = new Map(props.familiars.map((familiar) => [familiar.id, familiar.display_name]));
-  const context = props.familiarIds.length ? props.familiarIds.map((key) => names.get(key) ?? key).join(", ") : "All familiars in this session list";
   const connection = props.connection;
   const connectionAge = connection ? now - Date.parse(connection.checkedAt) : NaN;
   const connectionOld = connection && (connectionAge >= HOME_OVERVIEW_STALE_MS || connectionAge < -HOME_OVERVIEW_STALE_MS);
@@ -68,15 +65,19 @@ export function HomeOverview(props: Props) {
   // A status change may move a row between sections. Restore its focused
   // trigger only if React removed that exact node; never steal another focus.
   const focused = useRef<{ key: string; node: HTMLElement } | null>(null);
+  const conversationsButton = useRef<HTMLButtonElement>(null);
   const buttons = useRef(new Map<string, HTMLElement>());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   useLayoutEffect(() => {
     const previous = focused.current;
     if (previous && !previous.node.isConnected && document.activeElement === document.body) {
       const button = buttons.current.get(previous.key);
-      if (!button) { focused.current = null; return; }
-      // A settled row can move into history, including a nested overflow
-      // disclosure. Open every ancestor so the restored control is usable.
+      if (!button) {
+        focused.current = null;
+        conversationsButton.current?.focus({ preventScroll: true });
+        return;
+      }
+      // The row may have moved into an overflow disclosure.
       for (let parent = button.parentElement; parent; parent = parent.parentElement) {
         if (parent instanceof HTMLDetailsElement && parent.querySelector(":scope > summary") !== button) parent.open = true;
       }
@@ -123,37 +124,56 @@ export function HomeOverview(props: Props) {
     </li>;
   }
 
-  function group(key: string, title: string, items: readonly SessionRow[], empty: string) {
+  function group(key: string, title: string, items: readonly SessionRow[]) {
     return <section className="home-overview__group" aria-labelledby={`${id}-${key}`}>
-      <h3 id={`${id}-${key}`}>{title}{items.length ? <span> · {items.length}</span> : null}</h3>
-      {items.length ? <><ul>{items.slice(0, 3).map(renderRow)}</ul>{items.length > 3 ? <details className="home-overview__more" onKeyDown={closeOnEscape}><summary className="focus-ring">{items.length - 3} more observations</summary><ul>{items.slice(3).map(renderRow)}</ul></details> : null}</>
-        : <p className="home-overview__empty">{empty}</p>}
+      <h3 tabIndex={-1} id={`${id}-${key}`}>{title}<span> · {items.length}</span></h3>
+      <ul>{items.slice(0, 3).map(renderRow)}</ul>{items.length > 3 ? <Disclosure className="home-overview__more" summary={`${items.length - 3} more observations`}><DisclosureList>{items.slice(3).map(renderRow)}</DisclosureList></Disclosure> : null}
     </section>;
   }
 
-  const canConfirmEmpty = freshness === "current" && rows.unbound === 0 && ![...rows.attention, ...rows.running, ...rows.outcomes, ...rows.elsewhere].some((row) => homeOverviewSessionState(row).key === "unknown");
+  const observed = [...rows.attention, ...rows.elsewhere, ...rows.running, ...rows.outcomes];
+  const currentScope = freshness === "current" && props.dataScopeFamiliarId === props.scopeFamiliarId;
+  const canConfirmEmpty = currentScope && rows.unbound === 0 && !observed.some(row => homeOverviewSessionState(row).key === "unknown");
+  const updated = observed.map(row => Date.parse(row.updated_at ?? ""));
+  const inLastDay = updated.filter(time => time <= now && time > now - 24 * 60 * 60 * 1000).length;
+  const metrics = [
+    { target: rows.attention.length ? "attention" : "elsewhere", label: "Needs you", count: rows.attention.length + rows.elsewhere.length, complete: canConfirmEmpty },
+    { target: "running", label: "In progress", count: rows.running.length, complete: canConfirmEmpty },
+    { target: null, label: "Updated in 24h", count: inLastDay, complete: rows.unbound === 0 && updated.every(time => Number.isFinite(time) && time <= now) },
+  ];
+  const needsStatus = freshness !== "current" || !connection || connectionOld || connection.result.kind !== "running";
   return <section className="home-overview" aria-labelledby={`${id}-title`} data-observation={freshness}>
-    <header className="home-overview__header"><div><h2 id={`${id}-title`}>Overview</h2><p>{context} · {props.project?.name ?? "All projects in this session list"}</p></div>
-      <Button variant="ghost" onClick={props.onOpenSessions}>Conversations</Button>
+    <header className="home-overview__header">
+      <h2 id={`${id}-title`} className="home-section-heading">Workspace activity</h2>
+      <div className="home-overview__actions">
+        <Button variant="ghost" size="sm" ref={conversationsButton} aria-label="Conversations" title="Conversations" onClick={props.onOpenSessions}>
+          <Icon className="home-overview__conversations-icon" name="ph:chat-circle-dots-bold" width={16} height={16} />
+          <span className="home-overview__conversations-label">Conversations</span>
+        </Button>
+        <Button variant="ghost" size="sm" aria-label="Connection settings" title="Connection settings" onClick={props.onOpenSettings}><Icon name="ph:gear-six" width={15} aria-hidden /></Button>
+        <Button variant="ghost" size="sm" aria-label="Refresh observations" title="Refresh observations" onClick={props.onRefresh}><Icon name="ph:arrow-clockwise" width={15} aria-hidden /></Button>
+      </div>
     </header>
-    <div className="home-overview__freshness">
-      <p>{scopeMatches && props.observation.accessDenied ? "Session access must be checked. Previous observations are hidden." : OBSERVATION_COPY[freshness]}{scopeMatches && props.observation.checkedAt ? <> · <time dateTime={props.observation.checkedAt}>{formatTimestamp(props.observation.checkedAt, dateTimePrefs)}</time></> : null}</p>
-      <p>{connectionLabel}{connection ? <> · checked <time dateTime={connection.checkedAt}>{formatTimestamp(connection.checkedAt, dateTimePrefs)}</time></> : null}</p>
-      <div><Button variant="ghost" onClick={props.onRefresh}>Refresh observations</Button><Button variant="ghost" onClick={props.onOpenSettings}>Connection settings</Button></div>
-    </div>
-    <details className="home-overview__references" onKeyDown={closeOnEscape}><summary className="focus-ring">Context and observation limits</summary>
-      <dl><dt>Familiar references</dt><dd><code>{props.familiarIds.length ? props.familiarIds.join(", ") : "All references in the authorized session list"}</code></dd><dt>Project root</dt><dd><code>{props.project?.root ?? "All projects in this session list"}</code></dd><dt>Instance binding</dt><dd>Not supplied by this connection status view</dd></dl>
-    </details>
+    {needsStatus ? <p className="home-overview__note">{scopeMatches && props.observation.accessDenied ? "Session access must be checked. Previous observations are hidden." : freshness !== "current" ? OBSERVATION_COPY[freshness] : connectionLabel}</p> : null}
     {rows.unbound ? <p className="home-overview__note">Some observations lack familiar or project references. This view cannot confirm complete identity or attention coverage.</p> : null}
-    {group("attention", "Needs you", rows.attention, canConfirmEmpty ? "No reported decisions, blocks or failures in this scope." : "Attention cannot be confirmed from the available observations.")}
-    {rows.elsewhere.length ? group("elsewhere", "Needs you in other permitted projects", rows.elsewhere, "") : null}
-    {group("running", "Reported work", rows.running, canConfirmEmpty ? "No running sessions reported in this scope." : "Current work cannot be confirmed from this view.")}
-    {unknownRows.length ? group("unknown", "Execution state unavailable", unknownRows, "") : null}
-    <details className="home-overview__history" onKeyDown={closeOnEscape}>
-      <summary className="focus-ring">Settled session observations</summary>
-      {group("outcomes", "Recent observations", settledRows, canConfirmEmpty ? "No settled session observations in this scope. Start a conversation above." : "Outcomes cannot be confirmed from the available observations.")}
-    </details>
-    <p className="home-overview__note"><strong>Committed effects:</strong> Protected commit receipts are not supplied by this session list. A completed session is not proof of a committed effect. Open a conversation to inspect inline Activity and Run Details.</p>
-    <p className="home-overview__note">Times describe when Cave received these observations, not when an effect committed. Session observations do not grant permission to act.</p>
+    {currentScope && (
+      <dl className="home-overview__metrics" aria-label="Session activity">
+        {metrics.map(({ label, count, complete, target }) => (
+          <div key={label} data-active={count > 0}>
+            <dt>{target && count > 0 ? (
+              <button type="button" className="home-overview__jump focus-ring" onClick={() => document.getElementById(`${id}-${target}`)?.focus()}>
+                {label}<Icon name="ph:arrow-down" width={12} aria-hidden />
+              </button>
+            ) : label}</dt>
+            <dd>{complete ? count : count > 0 ? <><span className="sr-only">At least </span>{count}<span aria-hidden>+</span></> : <><span aria-hidden>—</span><span className="sr-only">Unknown</span></>}</dd>
+          </div>
+        ))}
+      </dl>
+    )}
+    {rows.attention.length > 0 && group("attention", "Needs you", rows.attention)}
+    {rows.elsewhere.length ? group("elsewhere", "Needs you in other permitted projects", rows.elsewhere) : null}
+    {rows.running.length > 0 && group("running", "Reported work", rows.running)}
+    {unknownRows.length ? group("unknown", "Execution state unavailable", unknownRows) : null}
+    {canConfirmEmpty && !rows.attention.length && !rows.running.length && !rows.elsewhere.length ? <p className="sr-only">No work needs your attention.</p> : null}
   </section>;
 }

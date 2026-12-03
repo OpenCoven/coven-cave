@@ -206,11 +206,13 @@ function BoardCardStackRow({
           content — title/notes/footer — and real, focusable action buttons as
           descendants, mirroring the accessible KanbanCard idiom. */}
       <div
+        data-card-id={card.id}
         className="board-card-stack__row-main"
         role="button"
         tabIndex={0}
         onClick={onSelect}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(); }
         }}
       >

@@ -1,5 +1,6 @@
 "use client";
 
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { useEffect, useState } from "react";
 
 import { Icon } from "@/lib/icon";
@@ -312,7 +313,7 @@ export function ProjectSettingsModal({
           <div className="mb-1.5 text-[length:var(--text-2xs)] uppercase tracking-widest text-muted-foreground">
             Name
           </div>
-          <input
+          <CovenInput
             value={nameDraft}
             onChange={(e) => {
               setNameDraft(e.target.value);
@@ -326,7 +327,6 @@ export function ProjectSettingsModal({
             }}
             placeholder="Project name"
             aria-label="Project name"
-            className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
           />
         </label>
       ) : null}
@@ -335,7 +335,7 @@ export function ProjectSettingsModal({
         <div className="mb-1.5 text-[length:var(--text-2xs)] uppercase tracking-widest text-muted-foreground">
           GitHub repository
         </div>
-        <input
+        <CovenInput
           value={repoDraft}
           onChange={(e) => {
             setRepoDraft(e.target.value);
@@ -352,7 +352,6 @@ export function ProjectSettingsModal({
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
-          className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
         />
       </label>
       <p className="mt-1.5 text-xs text-muted-foreground">

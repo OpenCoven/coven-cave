@@ -9,7 +9,8 @@ import "@/styles/cave-composer.css";
 // current value and receives picks. Selection semantics stay the parent's
 // concern (per-session, fail-closed server-side resolution — see #2337).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Input } from "@opencoven/ui/components/ui/input";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -30,7 +31,11 @@ export function hostStatusKind(option: ChatHostOption): "online" | "offline" | "
 
 /** Register a new SSH host for chat execution: probe (BatchMode, key auth)
  *  then persist to config.remoteHosts via POST /api/hosts. */
-export function ConnectHostDialog({ onClose, onConnected }: { onClose: () => void; onConnected: (host: string) => void }) {
+export function ConnectHostDialog({ onClose, onConnected, returnFocusTo }: {
+  onClose: () => void;
+  onConnected: (host: string) => void;
+  returnFocusTo: RefObject<HTMLElement | null>;
+}) {
   const [host, setHost] = useState("");
   const [cwd, setCwd] = useState("");
   const [pending, setPending] = useState(false);
@@ -53,6 +58,8 @@ export function ConnectHostDialog({ onClose, onConnected }: { onClose: () => voi
       }
       onConnected(host.trim());
       onClose();
+    } catch {
+      setError("Cave couldn’t reach the host registry. Try again.");
     } finally {
       setPending(false);
     }
@@ -62,6 +69,7 @@ export function ConnectHostDialog({ onClose, onConnected }: { onClose: () => voi
     <Modal
       open
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
       breadcrumb={["Chat", "Connect a new host"]}
       dismissOnBackdrop={!pending}
       dismissOnEscape={!pending}
@@ -84,26 +92,26 @@ export function ConnectHostDialog({ onClose, onConnected }: { onClose: () => voi
         </p>
         <label className="cave-connect-host__field">
           <span>Host</span>
-          <input
+          <Input
             type="text"
             value={host}
             autoFocus
             placeholder="vm-1 or user@server.tailnet"
             onChange={(event) => setHost(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void submit();
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) void submit();
             }}
           />
         </label>
         <label className="cave-connect-host__field">
           <span>Remote directory (optional)</span>
-          <input
+          <Input
             type="text"
             value={cwd}
             placeholder="~"
             onChange={(event) => setCwd(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void submit();
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) void submit();
             }}
           />
         </label>
@@ -354,6 +362,7 @@ export function ComposerHostChip({
       </Popover>
       {connectOpen && (
         <ConnectHostDialog
+          returnFocusTo={anchorRef}
           onClose={() => setConnectOpen(false)}
           onConnected={(host) => {
             onPick(host);

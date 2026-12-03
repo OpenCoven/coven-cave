@@ -533,3 +533,24 @@ test("daily notes generate and backfill only missing active days", async ({ page
   await expect(generate).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("daily-notes-light-tide.png") });
 });
+
+test("the new chat rail selects recipients without exposing thread mutations", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  const rail = page.locator(".workspace-sidebar:visible").first();
+  const expand = page.getByRole("button", { name: "Expand chat list", exact: true });
+  if (await expand.isVisible()) await expand.click();
+  await rail.getByRole("button", { name: "Select", exact: true }).click();
+  const row = rail.getByRole("checkbox").first();
+  await row.click();
+  await expect(row).toBeChecked();
+  await expect(rail.getByRole("button", { name: /^Delete thread/ })).toHaveCount(0);
+  await expect(rail.getByRole("button", { name: "Broadcast" })).toBeEnabled();
+  await page.screenshot({ path: info.outputPath("chat-selection.png"), animations: "disabled" });
+  await row.press("Escape");
+  await expect(rail.getByRole("button", { name: "Select", exact: true })).toBeFocused();
+  await page.keyboard.press("Alt+2");
+  const dashboard = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
+  await expect(dashboard.getByRole("heading", { name: "Chat with Cody" })).toBeVisible();
+  await dashboard.screenshot({ path: info.outputPath("chat-launcher.png"), animations: "disabled" });
+});

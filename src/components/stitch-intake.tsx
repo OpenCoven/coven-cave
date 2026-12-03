@@ -16,6 +16,8 @@
  */
 
 import { useEffect, useState } from "react";
+import "@/styles/stitch-intake.css";
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Icon, type IconName } from "@/lib/icon";
@@ -311,246 +313,255 @@ export function StitchIntake({
 
   const pins = thread?.pins ?? [];
   const busy = pinning || sewing !== null;
+  const sourceValue = kind === "chat" ? sessionId : kind === "paste" ? paste.trim() : ref.trim();
+  const canPin = Boolean(sourceValue) && (kind !== "github" || sourceValue !== GITHUB_SOURCE_PREFIX);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-4" data-testid="stitch-intake">
-      <div>
-        <h2 className="text-[length:var(--text-base)] font-medium text-[var(--text-primary)]">New stitch</h2>
-        <p className="mt-0.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
-          Pin sources onto a thread, then sew them into one durable entry.
-        </p>
-      </div>
+    <div className="stitch-intake" data-testid="stitch-intake">
+      <div className="stitch-intake__page">
+        <header className="stitch-intake__header">
+          <h2>New stitch</h2>
+          <p>Pin your sources, then turn them into one memory entry.</p>
+        </header>
+        <section className="stitch-intake__section" aria-label="Stitch details">
+          <label className="block">
+            <span className="mb-1 block text-[length:var(--text-xs)] text-[var(--text-secondary)]">Working title</span>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="What should this stitch capture?"
+              className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          </label>
 
-      <label className="block">
-        <span className="mb-1 block text-[length:var(--text-xs)] text-[var(--text-secondary)]">Working title / intent</span>
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="What should this stitch capture?"
-          className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-        />
-      </label>
+          <Disclosure summary="Format and collection" preview={[stitchPatternById(patternId)?.name, collections.find(item => item.id === collection)?.name].filter(Boolean).join(" · ") || "Optional"}>
+              <DisclosureSection>
+              <div role="group" aria-label="Stitch pattern" className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 text-[length:var(--text-xs)] text-[var(--text-secondary)]">Shape</span>
+                {STITCH_PATTERNS.map((p) => (
+                  <Button variant="ghost" size="sm"
+                    key={p.id}
+                    type="button"
+                    aria-pressed={patternId === p.id}
+                    title={p.description}
+                    onClick={() => setPatternId((prev) => (prev === p.id ? null : p.id))}
+                    className={`focus-ring inline-flex h-[var(--space-6)] items-center rounded-md border px-2 text-[length:var(--text-xs)] transition-colors ${
+                      patternId === p.id
+                        ? "border-[var(--accent-presence)]/40 bg-[var(--accent-presence)]/12 text-[var(--text-primary)]"
+                        : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {p.name}
+                  </Button>
+                ))}
+              </div>
 
-      <div role="group" aria-label="Stitch pattern" className="flex flex-wrap items-center gap-1">
-        <span className="mr-1 text-[length:var(--text-xs)] text-[var(--text-secondary)]">Shape</span>
-        {STITCH_PATTERNS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            aria-pressed={patternId === p.id}
-            title={p.description}
-            onClick={() => setPatternId((prev) => (prev === p.id ? null : p.id))}
-            className={`focus-ring inline-flex h-[var(--space-6)] items-center rounded-md border px-2 text-[length:var(--text-xs)] transition-colors ${
-              patternId === p.id
-                ? "border-[var(--accent-presence)]/40 bg-[var(--accent-presence)]/12 text-[var(--text-primary)]"
-                : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            {p.name}
-          </button>
-        ))}
-      </div>
+              {collections.length > 0 ? (
+                <label className="block">
+                  <span className="mb-1 block text-[length:var(--text-xs)] text-[var(--text-secondary)]">Sew into</span>
+                  <select
+                    value={collection}
+                    onChange={(e) => setCollection(e.target.value)}
+                    aria-label="Destination collection"
+                    className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)]"
+                  >
+                    <option value="">Vault root</option>
+                    {collections.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
 
-      {collections.length > 0 ? (
-        <label className="block">
-          <span className="mb-1 block text-[length:var(--text-xs)] text-[var(--text-secondary)]">Sew into</span>
-          <select
-            value={collection}
-            onChange={(e) => setCollection(e.target.value)}
-            aria-label="Destination collection"
-            className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)]"
-          >
-            <option value="">Vault root</option>
-            {collections.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-
-      <div role="group" aria-label="Pin source" className="flex flex-wrap gap-1">
-        {PIN_KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={kind === k}
-            onClick={() => {
-              setKind(k);
-              setRef(defaultRefForKind(k));
-              setError(null);
-            }}
-            className={`focus-ring inline-flex h-[26px] items-center gap-1 rounded-md border px-2 text-[length:var(--text-xs)] transition-colors ${
-              kind === k
-                ? "border-[var(--accent-presence)]/40 bg-[var(--accent-presence)]/12 text-[var(--text-primary)]"
-                : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            <Icon name={KIND_ICON[k]} width={11} aria-hidden />
-            {pinKindLabel(k)}
-          </button>
-        ))}
-      </div>
-
-      {kind === "paste" ? (
-        <textarea
-          value={paste}
-          onChange={(e) => setPaste(e.target.value)}
-          rows={5}
-          placeholder="Paste the text to pin…"
-          aria-label="Text to pin"
-          className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-        />
-      ) : kind === "chat" ? (
-        sessionsError ? (
-          // A failed load is not "no chats" (cave-exbq) — say so and retry.
-          <div className="flex items-center gap-2 text-[length:var(--text-sm)] text-[var(--color-warning)]">
-            <span>Couldn&apos;t load your chats.</span>
-            <button
-              type="button"
-              onClick={() => {
-                setSessionsError(false);
-                setSessionsRetryNonce((n) => n + 1);
-              }}
-              className="focus-ring rounded-md border border-[var(--border-hairline)] px-2 py-0.5 text-[length:var(--text-xs)] text-[var(--text-primary)]"
-            >
-              Retry
-            </button>
-          </div>
-        ) : (
-          <select
-            value={sessionId}
-            onChange={(e) => setSessionId(e.target.value)}
-            aria-label="Chat session to pin"
-            className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)]"
-          >
-            <option value="">
-              {sessions === null
-                ? "Loading sessions…"
-                : sessions.length === 0
-                  ? "No chats yet — start one first"
-                  : "Pick a chat session…"}
-            </option>
-            {(sessions ?? []).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-              </option>
-            ))}
-          </select>
-        )
-      ) : (
-        <input
-          type="text"
-          value={ref}
-          onChange={(e) => setRef(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !busy) void addPin();
-          }}
-          placeholder={KIND_PLACEHOLDER[kind]}
-          aria-label={`${pinKindLabel(kind)} source`}
-          className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-        />
-      )}
-
-      <div>
-        <Button variant="secondary" size="sm" leadingIcon="ph:push-pin" loading={pinning} onClick={() => void addPin()}>
-          Add pin
-        </Button>
-      </div>
-
-      <div aria-live="off">
-        <h3 className="mb-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)]">
-          Thread — {pins.length} {pins.length === 1 ? "pin" : "pins"}
-        </h3>
-        {pins.length === 0 ? (
-          <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">No pins yet. A stitch needs at least one.</p>
-        ) : (
-          <ul className="flex flex-col gap-1.5">
-            {pins.map((pin) => (
-              <li
-                key={pin.id}
-                className="flex items-start gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-2 py-1.5"
+              </DisclosureSection>
+          </Disclosure>
+        </section>
+        <section className="stitch-intake__source" aria-label="Source capture">
+          <h3>Add a source</h3>
+          <div role="group" aria-label="Pin source" className="flex flex-wrap gap-1">
+            {PIN_KINDS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={kind === k}
+                onClick={() => {
+                  setKind(k);
+                  setRef(defaultRefForKind(k));
+                  setError(null);
+                }}
+                className={`focus-ring inline-flex h-[26px] items-center gap-1 rounded-md border px-2 text-[length:var(--text-xs)] transition-colors ${
+                  kind === k
+                    ? "border-[var(--accent-presence)]/40 bg-[var(--accent-presence)]/12 text-[var(--text-primary)]"
+                    : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                }`}
               >
-                <Icon name={KIND_ICON[pin.kind]} width={12} aria-hidden className="mt-0.5 shrink-0 text-[var(--text-muted)]" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[length:var(--text-sm)] text-[var(--text-primary)]" title={pin.title}>
-                    {pin.title}
-                  </span>
-                  {pin.excerpt ? (
-                    <span className="block truncate text-[length:var(--text-xs)] text-[var(--text-muted)]">{pin.excerpt}</span>
-                  ) : null}
-                </span>
+                <Icon name={KIND_ICON[k]} width={11} aria-hidden />
+                {pinKindLabel(k)}
+              </button>
+            ))}
+          </div>
+
+          {kind === "paste" ? (
+            <textarea
+              value={paste}
+              onChange={(e) => setPaste(e.target.value)}
+              rows={5}
+              placeholder="Paste the text to pin…"
+              aria-label="Text to pin"
+              className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          ) : kind === "chat" ? (
+            sessionsError ? (
+              // A failed load is not "no chats" (cave-exbq) — say so and retry.
+              <div className="flex items-center gap-2 text-[length:var(--text-sm)] text-[var(--color-warning)]">
+                <span>Couldn&apos;t load your chats.</span>
                 <button
                   type="button"
-                  aria-label={
-                    armedPinId === pin.id
-                      ? `Really remove pin ${pin.title}? Click again to confirm`
-                      : `Remove pin ${pin.title}`
-                  }
                   onClick={() => {
-                    // A gathered source has no undo — two-step (cave-exbq).
-                    if (armedPinId === pin.id) {
-                      setArmedPinId(null);
-                      void removePin(pin.id, pin.title);
-                    } else {
-                      setArmedPinId(pin.id);
-                    }
+                    setSessionsError(false);
+                    setSessionsRetryNonce((n) => n + 1);
                   }}
-                  className={`focus-ring shrink-0 rounded p-1 ${
-                    armedPinId === pin.id
-                      ? "px-1.5 text-[length:var(--text-2xs)] font-semibold text-[var(--color-danger)]"
-                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  }`}
+                  className="focus-ring rounded-md border border-[var(--border-hairline)] px-2 py-0.5 text-[length:var(--text-xs)] text-[var(--text-primary)]"
                 >
-                  {armedPinId === pin.id ? "Remove?" : <Icon name="ph:x" width={10} aria-hidden />}
+                  Retry
                 </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+              </div>
+            ) : (
+              <select
+                value={sessionId}
+                onChange={(e) => setSessionId(e.target.value)}
+                aria-label="Chat session to pin"
+                className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)]"
+              >
+                <option value="">
+                  {sessions === null
+                    ? "Loading sessions…"
+                    : sessions.length === 0
+                      ? "No chats yet — start one first"
+                      : "Pick a chat session…"}
+                </option>
+                {(sessions ?? []).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            )
+          ) : (
+            <input
+              type="text"
+              value={ref}
+              onChange={(e) => setRef(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !busy) void addPin();
+              }}
+              placeholder={KIND_PLACEHOLDER[kind]}
+              aria-label={`${pinKindLabel(kind)} source`}
+              className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          )}
 
-      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
-        <Button
-          variant="primary"
-          size="sm"
-          leadingIcon="ph:sparkle"
-          loading={sewing === "agentic"}
-          disabled={pins.length === 0 || busy}
-          onClick={() => void sew("agentic")}
-          title="Distill the pins into one entry with an agent"
-        >
-          Sew stitch
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          leadingIcon="ph:chat-circle-dots"
-          disabled={pins.length === 0 || busy}
-          onClick={sewInChat}
-          title="Open a chat primed with the pins to draft the entry together"
-        >
-          Sew in chat
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          leadingIcon="ph:pencil-simple"
-          loading={sewing === "manual"}
-          disabled={pins.length === 0 || busy}
-          onClick={() => void sew("manual")}
-          title="Create the entry from the raw pins and edit it yourself"
-        >
-          Sew manually
-        </Button>
+          <div>
+            <Button variant="secondary" size="sm" leadingIcon="ph:push-pin" disabled={busy || !canPin} loading={pinning} onClick={() => void addPin()}>
+              Add pin
+            </Button>
+          </div>
+
+        </section>
+        <section className="stitch-intake__thread" aria-label="Pinned sources">
+            <h3 className="mb-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)]">
+              Pinned sources <span className="stitch-intake__count">{pins.length}</span>
+            </h3>
+            {pins.length === 0 ? (
+              <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Add your first source above to enable sewing.</p>
+            ) : (
+              <ul className="flex flex-col gap-1.5">
+                {pins.map((pin) => (
+                  <li
+                    key={pin.id}
+                    className="flex items-start gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-2 py-1.5"
+                  >
+                    <Icon name={KIND_ICON[pin.kind]} width={12} aria-hidden className="mt-0.5 shrink-0 text-[var(--text-muted)]" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[length:var(--text-sm)] text-[var(--text-primary)]" title={pin.title}>
+                        {pin.title}
+                      </span>
+                      {pin.excerpt ? (
+                        <span className="block truncate text-[length:var(--text-xs)] text-[var(--text-muted)]">{pin.excerpt}</span>
+                      ) : null}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={
+                        armedPinId === pin.id
+                          ? `Really remove pin ${pin.title}? Click again to confirm`
+                          : `Remove pin ${pin.title}`
+                      }
+                      onClick={() => {
+                        // A gathered source has no undo — two-step (cave-exbq).
+                        if (armedPinId === pin.id) {
+                          setArmedPinId(null);
+                          void removePin(pin.id, pin.title);
+                        } else {
+                          setArmedPinId(pin.id);
+                        }
+                      }}
+                      className={`focus-ring shrink-0 rounded p-1 ${
+                        armedPinId === pin.id
+                          ? "px-1.5 text-[length:var(--text-2xs)] font-semibold text-[var(--color-danger)]"
+                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {armedPinId === pin.id ? "Remove?" : <Icon name="ph:x" width={10} aria-hidden />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </section>
+        <footer className="stitch-intake__footer">
+            <Button
+              variant="primary"
+              size="sm"
+              leadingIcon="ph:sparkle"
+              loading={sewing === "agentic"}
+              disabled={pins.length === 0 || busy}
+              onClick={() => void sew("agentic")}
+              title="Distill the pins into one entry with an agent"
+            >
+              Sew stitch
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              leadingIcon="ph:chat-circle-dots"
+              disabled={pins.length === 0 || busy}
+              onClick={sewInChat}
+              title="Open a chat primed with the pins to draft the entry together"
+            >
+              Sew in chat
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              leadingIcon="ph:pencil-simple"
+              loading={sewing === "manual"}
+              disabled={pins.length === 0 || busy}
+              onClick={() => void sew("manual")}
+              title="Create the entry from the raw pins and edit it yourself"
+            >
+              Sew manually
+            </Button>
+        </footer>
+        {error ? (
+          <p role="alert" className="text-[length:var(--text-xs)] text-[var(--color-danger)]">
+            {error}
+          </p>
+        ) : null}
       </div>
-      {error ? (
-        <p role="alert" className="text-[length:var(--text-xs)] text-[var(--color-danger)]">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }

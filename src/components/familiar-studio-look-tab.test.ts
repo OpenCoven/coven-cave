@@ -69,12 +69,12 @@ assert.match(
 );
 assert.match(
   source,
-  /role="switch"[\s\S]{0,120}aria-checked=\{enabled\}/,
+  /<Switch\b[\s\S]{0,120}checked=\{enabled\}/,
   "the backdrop switch is an accessible switch control",
 );
 assert.match(
   source,
-  /aria-checked=\{enabled\}\s*aria-label="Show backdrop while this familiar is active"/,
+  /checked=\{enabled\}\s*aria-label="Show backdrop while this familiar is active"/,
   "the switch carries its own accessible name — a label element doesn't name a button",
 );
 assert.match(

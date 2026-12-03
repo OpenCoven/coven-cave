@@ -29,7 +29,7 @@ assert.equal(
 );
 assert.match(
   source,
-  /targetName === "coven-cli"[\s\S]*covenBin\(\)[\s\S]*npmForDetectedCoven\(detected\)/,
+  /targetName === "coven-cli"[\s\S]*covenBin\(\)[\s\S]*detectedCovenNpmLauncher\(detected\)[\s\S]*npmForDetectedCoven\(launcher\)/,
   "the Coven CLI update resolves host npm for the detected CLI instead of requiring Cave-managed Node",
 );
 assert.match(
@@ -40,12 +40,7 @@ assert.match(
 assert.match(source, /targetName === "coven-cli"[\s\S]*npmLaunchCommandForPath/);
 assert.match(
   source,
-  /canRepairDetectedCovenWithHostNpm[\s\S]*platform !== "win32" \|\| \/\\\.\(\?:cmd\|bat\)\$\/i[\s\S]*detected && path\.isAbsolute\(detected\) && canRepairDetectedCovenWithHostNpm\(detected\)/,
-  "Windows native coven.exe launchers fall back to Cave's managed npm lane instead of being mistaken for npm shims",
-);
-assert.match(
-  source,
-  /verificationPath: detected[\s\S]*verifyOpenCovenToolInstall\(targetName, \{[\s\S]*binaryPath: plan\.verificationPath,\s*\}/,
+  /verificationPath: launcher[\s\S]*verifyOpenCovenToolInstall\(targetName, \{[\s\S]*binaryPath: plan\.verificationPath,\s*\}/,
   "post-install verification checks the exact CLI launcher that npm targeted",
 );
 assert.match(

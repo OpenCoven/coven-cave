@@ -1030,10 +1030,7 @@
 
 /* ── Chat Settings tab (chat surface → Settings scope) ───────────────────────
    Settings.dc.html redesign: page column, kicker + hint over one bordered
-   translucent card, child rows dimming as a block under the master switch.
-   The switch is a scoped restyle — the shared .settings-switch (dashboard.css)
-   is pinned by other surfaces' tests and uses a solid accent fill, while this
-   one follows the tint recipe (accent 15% fill / 38% border, solid knob). */
+   translucent card, child rows dimming as a block under the master switch. */
 .chat-settings {
   display: flex;
   flex-direction: column;
@@ -1104,51 +1101,6 @@
 .chat-settings__children.is-disabled {
   opacity: 0.45;
   pointer-events: none;
-}
-.chat-settings__switch {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: flex-start;
-  width: 36px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--bg-base);
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-/* Inset negative hit-area keeps the small control comfortably tappable. */
-.chat-settings__switch::after {
-  content: "";
-  position: absolute;
-  inset: -12px;
-}
-.chat-settings__switch:disabled {
-  cursor: default;
-}
-.chat-settings__knob {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-pill);
-  background: var(--text-muted);
-  /* 2px track inset without off-scale padding: nudge the knob off the edge. */
-  transform: translateX(2px);
-  transition: background var(--duration-fast) var(--ease-standard);
-}
-.chat-settings__switch.is-on {
-  justify-content: flex-end;
-  border-color: color-mix(in oklch, var(--accent-presence) 38%, var(--border-hairline));
-  background: color-mix(in oklch, var(--accent-presence) 15%, transparent);
-}
-.chat-settings__switch.is-on .chat-settings__knob {
-  transform: translateX(-2px);
-  background: var(--accent-presence);
 }
 .chat-settings__days {
   display: flex;

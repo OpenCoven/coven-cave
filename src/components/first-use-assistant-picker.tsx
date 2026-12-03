@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
@@ -74,9 +75,12 @@ export function FirstUseAssistantPicker({ familiars, selectedId, busy, onSelect,
     </button>
     <div id="first-use-assistant-deck" hidden={!others}>
       {familiars.length ? <div className="first-use-assistant-deck" aria-label="Your familiars">{familiars.map((entry) => <button type="button" key={entry.id} className="first-use-assistant-card focus-ring" aria-pressed={entry.id === selectedId} onClick={() => onSelect(entry.id)} disabled={disabled}><Icon name="ph:sparkle" aria-hidden /><strong>{entry.display_name}</strong><small>{entry.harness ?? "Configured runtime"}</small><span>Choose and continue<Icon name="ph:arrow-right" aria-hidden /></span></button>)}</div> : null}
-      <details open={familiars.length === 0} className="first-use-disclosure"><summary>Create a familiar</summary><div className="first-use-runtime-choices" aria-label="Assistant runtime">{STARTERS.map((entry) => <button type="button" className="focus-ring" key={entry.id} aria-pressed={entry.id === runtimeId} disabled={disabled} onClick={() => { setRuntimeId(entry.id); setError(null); }}><Icon name={entry.id === "codex" ? "ph:code" : entry.id === "claude" ? "ph:sparkle" : "ph:compass"} aria-hidden />{entry.label}</button>)}</div>
-        {installed ? <><label className="first-use-field" htmlFor="first-use-name">Familiar name<input id="first-use-name" className="ui-input" value={name} disabled={disabled || Boolean(uncertainId)} onChange={(event) => setName(event.target.value)} /></label><Button variant="secondary" onClick={() => void createAssistant()} disabled={disabled || !name.trim() || Boolean(uncertainId)} loading={creating}>Create with {label}</Button><p className="first-use-fine">Uses your installed runtime. Sign in if requested when you first send a message.</p></> : <OnboardingRuntimeStep key={runtimeId} open target={runtimeId as "codex" | "claude" | "copilot"} onReadyChange={installedRuntime} />}
-      </details>
+      <Disclosure open={familiars.length === 0} className="first-use-disclosure" summary="Create a familiar">
+        <DisclosureSection>
+          <div className="first-use-runtime-choices" aria-label="Assistant runtime">{STARTERS.map((entry) => <Button size="sm" variant="secondary" type="button" className="focus-ring" key={entry.id} aria-pressed={entry.id === runtimeId} disabled={disabled} onClick={() => { setRuntimeId(entry.id); setError(null); }}><Icon name={entry.id === "codex" ? "ph:code" : entry.id === "claude" ? "ph:sparkle" : "ph:compass"} aria-hidden />{entry.label}</Button>)}</div>
+          {installed ? <><label className="first-use-field" htmlFor="first-use-name">Familiar name<input id="first-use-name" className="ui-input" value={name} disabled={disabled || Boolean(uncertainId)} onChange={(event) => setName(event.target.value)} /></label><Button variant="secondary" onClick={() => void createAssistant()} disabled={disabled || !name.trim() || Boolean(uncertainId)} loading={creating}>Create with {label}</Button><p className="first-use-fine">Uses your installed runtime. Sign in if requested when you first send a message.</p></> : <OnboardingRuntimeStep key={runtimeId} open target={runtimeId as "codex" | "claude" | "copilot"} onReadyChange={installedRuntime} />}
+        </DisclosureSection>
+      </Disclosure>
     </div>
     {error ? <p role="alert" className="first-use-error">{error}{uncertainId ? ` Check whether “${uncertainId}” was created before trying again.` : ""}</p> : null}
     <div className="first-use-secondary-actions"><Button variant="ghost" size="xs" disabled={disabled} onClick={() => { setError(null); setEpoch((value) => value + 1); void Promise.resolve(onRefresh()).then((current) => { if (Array.isArray(current) && uncertainId && !current.some((entry) => entry.id === uncertainId)) { setUncertainId(null); setError("The familiar was not created. You can retry or choose another name."); } }); }}>Refresh familiars</Button><Button variant="ghost" size="xs" onClick={onAdvanced} disabled={disabled}>More ways to connect</Button></div>

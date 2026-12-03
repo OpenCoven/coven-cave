@@ -424,38 +424,6 @@
   color: var(--text-secondary);
 }
 
-.settings-phone-details > summary {
-  display: flex;
-  min-height: var(--space-8);
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) 0 0;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  list-style: none;
-}
-
-.settings-phone-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.settings-phone-details > summary > span {
-  overflow: hidden;
-  margin-left: auto;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.settings-phone-details[open] > summary > svg {
-  transform: rotate(180deg);
-}
-
 .settings-phone-details__body {
   display: flex;
   flex-direction: column;
@@ -769,11 +737,6 @@
 
 .settings-phone-permissions__error {
   margin-top: var(--space-2);
-}
-
-.settings-phone .settings-switch:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
 }
 
 @container settings-phone (max-width: 56rem) {

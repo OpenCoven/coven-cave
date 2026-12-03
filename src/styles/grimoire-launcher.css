@@ -5,7 +5,7 @@
 
 .grimoire-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
 }
 
@@ -130,10 +130,8 @@
    * set --accent to a surface tone, which made those disappear. */
   --document-reader-accent: var(--accent-presence);
   --document-reader-accent-soft: color-mix(in oklch, var(--accent-presence) 12%, transparent);
-  /* Full width by default, capped at max-w-screen-2xl (96rem) so lines stay
-   * bounded on very wide windows. Aa → Width → Medium/Narrow and the column's
-   * drag handle narrow it (#5769). */
-  --document-reader-prose-measure: var(--cave-reading-width, 96rem);
+  /* Use the shared reading measure until a preference or manual resize overrides it. */
+  --document-reader-prose-measure: var(--cave-reading-width, 66ch);
   /* Tables and code break out to at least the shared wide track, never
    * render narrower than the prose around them, and never wider than the
    * scrolling pane (see the pane container below). */
@@ -387,7 +385,9 @@
 }
 
 .grimoire-header .surface-compact-actions {
-  justify-self: end;
+  justify-self: stretch;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .grimoire-tabs {
@@ -759,7 +759,6 @@
   font-weight: 600;
 }
 
-.gl-search,
 .gl-capture {
   display: flex;
   min-width: 0;
@@ -771,17 +770,10 @@
   background: var(--bg-base);
 }
 
-.gl-search:focus-within,
 .gl-capture:focus-within {
   border-color: var(--ring-focus);
 }
 
-.gl-search:focus-within {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: var(--ring-offset);
-}
-
-.gl-search input,
 .gl-capture input {
   min-width: 0;
   min-height: var(--space-9);
@@ -793,39 +785,8 @@
   font-size: var(--text-base);
 }
 
-.gl-search input::placeholder,
 .gl-capture input::placeholder {
   color: var(--text-muted);
-}
-
-.gl-search__clear {
-  display: inline-grid;
-  width: var(--space-6);
-  height: var(--space-6);
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.gl-search input::-webkit-search-cancel-button,
-.gl-search input::-webkit-search-decoration {
-  appearance: none;
-  -webkit-appearance: none;
-}
-
-@media (max-width: 767px), (pointer: coarse) {
-  .gl-search input {
-    min-height: var(--touch-target);
-    font-size: var(--text-lg);
-  }
-  .gl-search__clear {
-    flex-shrink: 0;
-    width: var(--touch-target);
-    height: var(--touch-target);
-  }
 }
 
 .gl-results {

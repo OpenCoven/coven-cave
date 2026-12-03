@@ -56,8 +56,8 @@ assert.doesNotMatch(
 );
 assert.match(
   marketplace,
-  /\{!loaded \? \([\s\S]{0,300}?<Skeleton variant="text-sm"/,
-  "The browse result-count line shimmers while the catalog loads",
+  /loadingInventory && !hasInventory \? \(\s*<div role="status" aria-label="Loading collection"><SkeletonRows count=\{3\}/,
+  "The empty collection shows labelled skeleton rows while inventory loads",
 );
 
 // ── Roster memory snapshot: shimmer, not dead text ──────────────────────────

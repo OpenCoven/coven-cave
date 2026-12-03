@@ -33,7 +33,7 @@
   padding: clamp(12px, 3vw, 40px);
   background: var(--pfc-bg);
   color: var(--pfc-text);
-  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--text-base);
 }
 

@@ -222,8 +222,8 @@ assert.doesNotMatch(
 );
 assert.match(
   source,
-  /<div className="cave-composer-submit-row">[\s\S]*aria-label="Send message"/,
-  "the circular Send owns the submit row (enhance moved into Chat options)",
+  /<div className="cave-composer-submit-row">[\s\S]*aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
+  "the mode-aware Send owns the submit row (enhance moved into Chat options)",
 );
 assert.match(
   composerActionsMenuBlock,
@@ -243,7 +243,7 @@ assert.match(
 // The extracted response section renders each control inline (no nested
 // popover) and keeps the connect-host dialog available to the grouped surface.
 const optionsMenu = readFileSync(new URL("./composer-options-menu.tsx", import.meta.url), "utf8");
-assert.match(optionsMenu, /role="radiogroup"/, "each control is an inline radiogroup");
+assert.match(optionsMenu, /<SegmentedRadioGroup\s+aria-label=\{label\}\s+value=\{value\}\s+options=\{visibleOptions\}\s+onValueChange=\{onChange\}/, "each control is an inline radiogroup");
 assert.match(optionsMenu, /ComposerHostChoices/, "host renders inline via the shared choices (no nested popover)");
 assert.match(optionsMenu, /ConnectHostDialog/, "connect-host dialog is rendered as a popover sibling");
 // The chip internals moved to the shared module — pin them there.

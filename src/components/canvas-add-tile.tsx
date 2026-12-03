@@ -888,9 +888,9 @@ export function CanvasAddTile({
               <div className="chat-canvas-add__provenance" aria-label="Connected sketch source">
                 <Icon name="ph:github-logo" width={13} aria-hidden />
                 <span>{pendingSource.repoUrl.replace("https://github.com/", "")}</span>
-                <span aria-hidden>→</span>
+                <Icon name="ph:arrow-right" />
                 <span>{pendingSource.filePath}</span>
-                <span aria-hidden>→</span>
+                <Icon name="ph:arrow-right" />
                 <span>Cave project</span>
               </div>
             ) : null}

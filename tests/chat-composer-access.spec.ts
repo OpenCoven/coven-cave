@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
+
+// These fixtures intercept writes and assert the requests that reach the page router.
+test.use({ serviceWorkers: "block" });
 
 const ISO = "2026-08-25T02:00:00.000Z";
 const SESSION_ID = "composer-access";
@@ -75,17 +79,28 @@ async function setup(page: Page, sends: Array<Record<string, unknown>>) {
       body: 'data: {"type":"done"}\n\n',
     });
   });
+  await installCompletedFirstUse(page, {
+    familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude", seedWorkspaceScope: true,
+    project: { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave" },
+  });
   await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("chat-main").locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
 }
 
-async function chooseAccess(page: Page, label: "Explore · read only" | "Build · full access") {
+async function chooseAccess(page: Page, label: "Explore · read only" | "Build · full access", touch: boolean) {
   await page.getByTestId("chat-main").getByRole("button", { name: "Tools" }).click();
   const responseTrigger = page.getByRole("menuitem", { name: /Response options/ });
-  await responseTrigger.hover();
+  if (touch) await responseTrigger.tap();
+  else await responseTrigger.hover();
   const dialog = page.getByRole("dialog", { name: "Response options" });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("radio", { name: label }).click();
+  const group = dialog.getByRole("radiogroup", { name: "Access" });
+  const current = group.getByRole("radio", { checked: true });
+  await current.press("End");
+  if (label.startsWith("Explore")) await group.getByRole("radio", { checked: true }).press("ArrowLeft");
+  const selected = group.getByRole("radio", { name: label, exact: true });
+  await expect(selected).toBeChecked();
+  await expect(selected).toBeFocused();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 }
@@ -96,19 +111,95 @@ async function send(page: Page, prompt: string) {
   await main.getByRole("button", { name: "Send message" }).click();
 }
 
-test("Response options preserves Explore and Build permission payloads", async ({ page }) => {
+test("Response options preserves Explore and Build permission payloads", { tag: "@composer-options" }, async ({ page, isMobile }) => {
   const sends: Array<Record<string, unknown>> = [];
   await setup(page, sends);
 
-  await chooseAccess(page, "Explore · read only");
+  await chooseAccess(page, "Explore · read only", isMobile);
   await send(page, "Inspect the repository.");
   await expect.poll(() => sends.find((entry) => entry.prompt === "Inspect the repository.")?.permissionMode)
     .toBe("read");
 
-  await chooseAccess(page, "Build · full access");
+  await chooseAccess(page, "Build · full access", isMobile);
   await send(page, "Apply the focused patch.");
   await expect.poll(() => sends.find((entry) => entry.prompt === "Apply the focused patch.")?.permissionMode)
     .toBe("full");
+});
+
+test("connection fields retain the draft after a registry failure and retry once", { tag: "@composer-options" }, async ({ page, isMobile }) => {
+  const registrations: unknown[] = [];
+  await page.route("**/api/hosts*", async (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fulfill({ json: { ok: true, hosts: [{ id: "local", kind: "local", label: "This machine" }] } });
+    }
+    registrations.push(route.request().postDataJSON());
+    if (registrations.length === 1) return route.abort();
+    return route.fulfill({ json: { ok: true } });
+  });
+  await setup(page, []);
+  await page.getByTestId("chat-main").getByRole("button", { name: "Tools" }).click();
+  const trigger = page.getByRole("menuitem", { name: /Response options/ });
+  if (isMobile) await trigger.tap();
+  else await trigger.hover();
+  const options = page.getByRole("dialog", { name: "Response options" });
+  await options.getByRole("button", { name: "Connect new host" }).click();
+  const dialog = page.getByRole("dialog", { name: /Connect a new host/ });
+  const host = dialog.getByRole("textbox", { name: "Host", exact: true });
+  const directory = dialog.getByRole("textbox", { name: "Remote directory (optional)" });
+  await expect(dialog.getByRole("button", { name: "Connect", exact: true })).toBeDisabled();
+  await host.fill("staging");
+  await directory.fill("/srv/work");
+  await directory.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("Try again");
+  await expect(host).toHaveAttribute("data-slot", "input");
+  await expect(host).toHaveValue("staging");
+  await expect(directory).toHaveValue("/srv/work");
+  await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(registrations).toEqual(Array(2).fill({ host: "staging", cwd: "/srv/work" }));
+  await expect(page.getByTestId("chat-main").getByRole("button", { name: "Tools" })).toBeFocused();
+});
+
+test("mission feedback preserves keyboard ratings, multiple tags and correction notes", { tag: "@chat-feedback" }, async ({ page }) => {
+  let saved: unknown;
+  await page.route("**/api/auto-mode/feedback", (route) => {
+    saved = route.request().postDataJSON();
+    return route.fulfill({ json: { ok: true } });
+  });
+  await setup(page, []);
+  await page.evaluate((sessionId) => {
+    localStorage.setItem(`cave:auto-mission:${sessionId}`, JSON.stringify({
+      mission: "Review the draft", familiarId: "nova", completedAt: new Date().toISOString(),
+      outcome: "done", feedbackPending: true,
+    }));
+    window.dispatchEvent(new CustomEvent("cave:auto-mission-changed", { detail: { sessionId } }));
+  }, SESSION_ID);
+  const dialog = page.getByRole("dialog", { name: /Auto mission/ });
+  const rating = dialog.getByRole("radiogroup", { name: "Rating, 1 to 5 stars" });
+  await expect(rating.getByRole("radio", { checked: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Save feedback" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Pick a rating");
+  await rating.getByRole("radio", { name: "1 star", exact: true }).press("Home");
+  await rating.getByRole("radio", { name: "1 star", exact: true }).press("ArrowRight");
+  await expect(rating.getByRole("radio", { name: "2 stars" })).toBeChecked();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  const surfaceAlpha = await dialog.evaluate((element) => {
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.fillStyle = getComputedStyle(element).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    return context.getImageData(0, 0, 1, 1).data[3];
+  });
+  expect(surfaceAlpha).toBe(255);
+  for (const name of ["Clear summary", "Left it unfinished"]) {
+    const tag = dialog.getByRole("button", { name });
+    await tag.click();
+    await expect(tag).toHaveAttribute("aria-pressed", "true");
+  }
+  await dialog.getByRole("textbox", { name: "What should it do differently?" }).fill("Check the citations.");
+  await dialog.getByRole("button", { name: "Save feedback" }).click();
+  await expect(dialog).toBeHidden();
+  expect(saved).toEqual({ familiarId: "nova", mission: "Review the draft", rating: 2,
+    liked: "Clear summary", disliked: "Left it unfinished — Check the citations.", freeform: "" });
 });
 
 test("attachments remain removable after picker, drop and paste, without consuming the draft", async ({ page }, testInfo) => {
@@ -204,7 +295,7 @@ for (const width of [1280, 390]) {
   });
 }
 
-test("oversized attachments are explained and pending reads block send until capture finishes", async ({ page }) => {
+test("oversized attachments are explained and pending reads block send until capture finishes", { tag: "@composer-submit" }, async ({ page }) => {
   const sends: Array<Record<string, unknown>> = [];
   await setup(page, sends);
   const chat = page.getByTestId("chat-main");
@@ -238,7 +329,7 @@ test("oversized attachments are explained and pending reads block send until cap
   await expect(chat.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
 });
 
-test("a stop phrase cancels a streaming response while an attachment is still reading", async ({ page }) => {
+test("a stop phrase cancels a streaming response while an attachment is still reading", { tag: "@composer-submit" }, async ({ page }) => {
   await setup(page, []);
   const stops: unknown[] = [];
   await page.route("**/api/chat/stop", route => {
@@ -282,7 +373,7 @@ test("a stop phrase cancels a streaming response while an attachment is still re
   await expect(chat.getByRole("button", { name: "Remove slow.txt", exact: true })).toBeVisible();
 });
 
-test("queued follow-ups can be removed and reordered before automatic delivery", async ({ page }) => {
+test("queued follow-ups can be removed and reordered before automatic delivery", { tag: "@composer-submit" }, async ({ page }) => {
   await setup(page, []);
   const sends: Array<Record<string, unknown>> = [];
   let releaseFirst!: () => void;
@@ -301,9 +392,16 @@ test("queued follow-ups can be removed and reordered before automatic delivery",
   });
   const chat = page.getByTestId("chat-main");
   const draft = chat.locator(".cave-composer-input");
+  const send = chat.getByRole("button", { name: "Send message", exact: true });
+  await draft.focus();
+  await expect(send).toBeDisabled();
+  await expect(send).toHaveAttribute("data-variant", "primary");
   await draft.fill("Start the first response.");
-  await chat.getByRole("button", { name: "Send message", exact: true }).click();
+  await send.click();
   await expect.poll(() => sends.length).toBe(1);
+  const stop = chat.getByRole("button", { name: "Cancel response", exact: true });
+  await expect(stop).toHaveAttribute("data-variant", "destructive");
+  await expect(stop).toHaveAttribute("aria-keyshortcuts", "Escape");
   for (const prompt of ["Follow-up A", "Follow-up B", "Discard this follow-up"]) {
     await draft.fill(prompt);
     await chat.getByRole("button", { name: "Queue message", exact: true }).click();

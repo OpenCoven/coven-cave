@@ -98,7 +98,7 @@ export function SurfaceBanners({ banners }: { banners: SurfaceBanner[] }) {
   return (
     <>
       {banners.map((banner) => (
-        <p key={banner.kind} role="status" className="wv-banner">
+        <p key={banner.kind} role="status" className="wv-banner workspace-notice-surface">
           <Icon name={banner.kind === "stale" ? "ph:clock-countdown" : "ph:flask"} aria-hidden />
           <span>{banner.message}</span>
         </p>

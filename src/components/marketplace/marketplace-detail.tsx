@@ -1,5 +1,8 @@
 "use client";
 
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { DrawerLayer } from "@/components/ui/drawer-layer";
+import { Disclosure, DisclosureList } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "@/lib/icon";
@@ -321,8 +324,8 @@ function DraftCraftDetail({
   }, [announce, onClose, onDeleted, plugin.displayName, plugin.draftId, plugin.id]);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -377,17 +380,14 @@ function DraftCraftDetail({
               <Icon name="ph:seal-check" width={13} aria-hidden /> Install plan resolves against the catalog.
             </span>
           ) : (
-            <details>
-              <summary>
-                {planState.diagnostics.length} local {planState.diagnostics.length === 1 ? "reference" : "references"} can&apos;t
-                verify until publication
-              </summary>
-              <ul>
+            <Disclosure summary={<>{planState.diagnostics.length} local {planState.diagnostics.length === 1 ? "reference" : "references"} can&apos;t
+                verify until publication</>}>
+              <DisclosureList>
                 {planState.diagnostics.map((diagnostic) => (
                   <li key={diagnostic}>{diagnostic}</li>
                 ))}
-              </ul>
-            </details>
+              </DisclosureList>
+            </Disclosure>
           )}
         </div>
 
@@ -455,8 +455,8 @@ function DraftCraftDetail({
             {armedDelete ? "Really delete?" : "Delete draft"}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }
 
@@ -501,8 +501,8 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
   const state = plugin.unlisted ? "added" : pluginBadgeState(plugin);
   const decisionItems = detailDecisionItems(plugin);
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -673,8 +673,8 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
             <Button variant="primary" fullWidth leadingIcon="ph:plus" loading={busy} onClick={onAdd}>Add to Cave</Button>
           )}
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }
 

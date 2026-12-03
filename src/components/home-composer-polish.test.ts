@@ -50,6 +50,7 @@ const css = (
   await Promise.all(
     [
       "../styles/home-composer/landing-composer.css",
+      "../styles/composer-mode-tabs.css",
       "../styles/home-composer/feed-menus.css",
       "../styles/home-composer/hearth-continuations.css",
     ].map((sheet) => readFile(new URL(sheet, import.meta.url), "utf8")),
@@ -68,8 +69,8 @@ assert.doesNotMatch(css, /\.hc-send-label\s*\{/, "old .hc-send-label rule remove
 assert.doesNotMatch(css, /\.hc-send-btn\s*\{/, "bespoke .hc-send-btn CSS removed (chat composer button styles apply)");
 assert.match(
   source,
-  /cave-composer-send[\s\S]{0,400}?aria-label=\{submitLabel\}/,
-  "send button uses the chat composer's circular accent-outline send chrome",
+  /<ComposerSubmitButton[\s\S]{0,400}?aria-label=\{submitLabel\}/,
+  "Home uses the shared composer submit button with the current action label",
 );
 
 // ───────── Command-bar hierarchy ─────────
@@ -77,7 +78,7 @@ assert.match(
 // dictation · call · enhance · Model & tuning) leads the utility row, then the
 // Chat/Task pills; the circular send hugs the right. The model context anchors
 // the footer band beneath; project context is owned by the shell rail.
-assert.match(source, /cave-composer-utility-row[\s\S]*?<ComposerPlusMenu[\s\S]*?<StandardSelect<Destination>[\s\S]*?label="Composer mode"/, "one mode picker lives inside the input beside the attachment menu");
+assert.match(source, /cave-composer-utility-row[\s\S]*?<ComposerPlusMenu[\s\S]*?<ComposerModeTabs/, "one mode picker lives inside the input beside the attachment menu");
 assert.match(
   source,
   /className="cave-composer-footer-band[^"]*"[^>]*>[\s\S]*?<ComposerContextChips/,
@@ -160,7 +161,7 @@ assert.match(
 );
 assert.match(
   css,
-  /@container \(max-width: 620px\)\s*\{[\s\S]*?\.hc-mode-picker\s*\{[\s\S]*?min-height:\s*var\(--touch-target\);/,
+  /@container \(max-width: 620px\)\s*\{[\s\S]*?\.hc-modes > :is\(\[role="tab"\], \.hc-mode\)\s*\{[\s\S]*?min-height:\s*var\(--touch-target\);/,
   "phone composer keeps thumb-sized home-only mode picker",
 );
 

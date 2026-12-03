@@ -12,7 +12,7 @@ assert.match(
 );
 assert.match(
   src,
-  /export function useDraftPersistence\(\s*key: string,\s*value: string,\s*delayMs = 250,\s*\{ enabled = true \}: \{ enabled\?: boolean \} = \{\},\s*\): \{ clearNow: \(\) => void \}/,
+  /export function useDraftPersistence\(\s*key: string,\s*value: string,\s*delayMs = 250,\s*\{ enabled = true \}: \{ enabled\?: boolean \} = \{\},\s*\): \{ clearNow: \(\) => void; trackEdit: \(text: string\) => void \}/,
   "draft persistence defaults to enabled and exposes a hydration gate",
 );
 

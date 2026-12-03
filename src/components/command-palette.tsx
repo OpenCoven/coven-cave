@@ -1,5 +1,8 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { IconButton } from "@/components/ui/icon-button";
+import { Button as CaveAction } from "@/components/ui/button";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { replaceHistoryUrl } from "@/lib/history-url";
 import type { Familiar, SessionRow } from "@/lib/types";
@@ -493,7 +496,7 @@ export function CommandPalette({
     onClose();
   };
 
-  useFocusTrap(open, dialogRef, { onEscape: closeWithState });
+  useFocusTrap(open, dialogRef, { onEscape: closeWithState, cycleTabFocus: true });
 
   // Fetch the searchable corpora once on first open. Cheap calls; refreshed
   // every time the palette opens so the index doesn't go stale.
@@ -1068,7 +1071,7 @@ export function CommandPalette({
             className="command-palette__search-icon"
             aria-hidden
           />
-          <input
+          <Input
             ref={inputRef}
             value={query}
             onChange={(e) => {
@@ -1085,12 +1088,12 @@ export function CommandPalette({
             aria-activedescendant={
               displayRows.length > 0 ? `command-palette-option-${activeIdx}` : undefined
             }
-            className="command-palette__input"
+            className="command-palette__input h-auto border-0 shadow-none focus-visible:ring-0"
           />
           {query ? (
-            <button
+            <IconButton
               type="button"
-              className="command-palette__clear focus-ring"
+              icon="ph:x-circle-fill"
               aria-label="Clear search query"
               onClick={() => {
                 updateQuery("");
@@ -1098,9 +1101,7 @@ export function CommandPalette({
                 setActiveIdx(0);
                 inputRef.current?.focus();
               }}
-            >
-              <Icon name="ph:x-circle-fill" width="1rem" height="1rem" aria-hidden />
-            </button>
+            />
           ) : null}
         </div>
         {browsing && recentSearches.length > 0 ? (
@@ -1257,7 +1258,7 @@ export function CommandPalette({
         {globalModeActive && globalError ? (
           <div role="alert" className="border-b border-[var(--color-danger)]/30 bg-[var(--color-danger)]/10 px-4 py-2 text-[length:var(--text-xs)] text-[var(--color-danger)]">
             {globalError}
-            <button type="button" className="ui-btn ui-btn--sm ml-2" aria-label="Retry global search" onClick={retrySearch}>Retry</button>
+            <CaveAction type="button" variant="ghost" size="sm" className="ml-2" aria-label="Retry global search" onClick={retrySearch}>Retry</CaveAction>
           </div>
         ) : null}
         {!globalModeActive && contentLoading ? (
@@ -1268,7 +1269,7 @@ export function CommandPalette({
         {!globalModeActive && contentError ? (
           <div role="alert" className="border-b border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2 text-[length:var(--text-xs)] text-[var(--danger-text)]">
             {contentError}
-            <button type="button" className="ui-btn ui-btn--sm ml-2" aria-label="Retry chat search" onClick={retrySearch}>Retry</button>
+            <CaveAction type="button" variant="ghost" size="sm" className="ml-2" aria-label="Retry chat search" onClick={retrySearch}>Retry</CaveAction>
           </div>
         ) : null}
         {globalModeActive && globalPartial && !globalError ? (

@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/lib/icon";
+
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /* ─────────────────────────────────────────────────────────
@@ -80,10 +82,7 @@ const VARIANTS: Record<
 function Dot({ tone }: { tone: string }) {
   return (
     <span className={`flex size-3.5 shrink-0 items-center justify-center rounded-full ${tone}`}>
-      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M3.5 12h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-      </svg>
+      <Icon name="ph:globe" width={9} height={9} />
     </span>
   );
 }
@@ -119,9 +118,7 @@ export function ThinkingState({ variant = "Steps" }: { variant?: string }) {
         className="-mx-1.5 flex w-fit items-center gap-2 rounded-bui-control px-1.5 py-1
           transition-colors duration-100 hover:bg-bui-hover-2"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill={working ? "var(--bui-ink-2)" : "var(--bui-ink-3)"}>
-          <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />
-        </svg>
+        <Icon name="ph:sparkle-fill" width={16} height={16} />
         {working ? (
           <span
             className="bg-clip-text text-[length:var(--text-base)] font-medium whitespace-nowrap text-transparent [background-image:linear-gradient(90deg,_var(--bui-ink-3)_35%,_var(--bui-ink)_50%,_var(--bui-ink-3)_65%)]! [background-size:200%_100%]! [animation:bui-shimmer-text_1.4s_linear_infinite]!"
@@ -135,13 +132,7 @@ export function ThinkingState({ variant = "Steps" }: { variant?: string }) {
             {v.done}
           </span>
         )}
-        <svg
-          width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--bui-ink-3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
-          className="transition-transform duration-300"
-          style={{ transform: expanded ? "rotate(180deg)" : "rotate(0)" }}
-        >
-          <path d="M6 9l6 6 6-6" />
-        </svg>
+        <Icon name="ph:caret-down" width={14} height={14} className="transition-transform duration-300" style={{ transform: expanded ? "rotate(180deg)" : "rotate(0)" }} />
       </button>
 
       {/* expandable trace */}
@@ -163,10 +154,7 @@ export function ThinkingState({ variant = "Steps" }: { variant?: string }) {
             <div ref={traceRef} className="flex flex-col gap-1 py-1">
             {v.query && (
               <div className="flex h-6 items-center gap-2 px-1.5" style={{ animation: expanded ? "bui-fade-up 300ms cubic-bezier(0.23,1,0.32,1) both" : undefined }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--bui-ink-3)" strokeWidth="2" strokeLinecap="round" className="shrink-0">
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="M21 21l-4.3-4.3" />
-                </svg>
+                <Icon name="ph:magnifying-glass" width={14} height={14} className="shrink-0" />
                 <span className="text-[length:var(--text-base)] text-bui-ink-2">{v.query}</span>
               </div>
             )}
@@ -176,9 +164,7 @@ export function ThinkingState({ variant = "Steps" }: { variant?: string }) {
                 {variant === "Search" && <Dot tone={TONES[i % 3]} />}
                 {variant === "Steps" && (
                   i < visible - 1 || !working ? (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--bui-ink-3)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-                      <path d="M20 6L9 17l-5-5" />
-                    </svg>
+                    <Icon name="ph:check" width={14} height={14} className="shrink-0" />
                   ) : (
                     <span className="size-3 shrink-0 rounded-full border-[1.5px] border-bui-line-strong border-t-bui-ink-2 [animation:spin_700ms_linear_infinite]!" />
                   )

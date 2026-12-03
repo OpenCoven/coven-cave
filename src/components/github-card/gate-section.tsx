@@ -10,6 +10,7 @@
  * `/api/github/resolve-thread` stay in `github-card-composer.tsx`.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon } from "@/lib/icon";
 
 export type GateSectionProps = {
@@ -85,9 +86,9 @@ export function GateSection({
             <span className="ghc-gate-row__tail">
               <span className="ghc-gate-row__note">{checksLabel}</span>
               {canRerunChecks ? (
-                <button type="button" className="ghc-mini focus-ring" onClick={onRerunFailedChecks} disabled={checksBusy}>
+                <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onRerunFailedChecks} disabled={checksBusy}>
                   {checksBusy ? "…" : "Re-run"}
-                </button>
+                </CovenButton>
               ) : null}
             </span>
           </div>
@@ -110,9 +111,9 @@ export function GateSection({
             <span className="ghc-gate-row__tail">
               <span className="ghc-gate-row__note">{threadNote}</span>
               {unresolvedCount ? (
-                <button type="button" className="ghc-mini focus-ring" onClick={onResolveFirstThread} disabled={threadBusy}>
+                <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onResolveFirstThread} disabled={threadBusy}>
                   {threadBusy ? "…" : "Resolve"}
-                </button>
+                </CovenButton>
               ) : null}
             </span>
           </div>

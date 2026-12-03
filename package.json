@@ -1,6 +1,6 @@
 {
   "name": "coven-cave",
-  "version": "0.5.23",
+  "version": "0.5.24",
   "private": true,
   "type": "module",
   "description": "Desktop control room for OpenCoven familiars, workflows, memory, and local agent sessions.",
@@ -114,7 +114,9 @@
     "start": "node server.mjs",
     "build:server": "node scripts/build-server.mjs",
     "postinstall": "node scripts/fix-node-pty-spawn-helper.mjs && node scripts/copy-pdf-worker.mjs",
-    "test:supply-chain": "node scripts/dependency-policy.test.mjs"
+    "test:supply-chain": "node scripts/dependency-policy.test.mjs",
+    "dev:ui": "node scripts/dev-canonical-ui.mjs",
+    "ui:inventory": "node scripts/inventory-canonical-ui.mjs"
   },
   "dependencies": {
     "@codemirror/language": "6.12.4",
@@ -135,6 +137,7 @@
     "@openclaw/gateway-protocol": "2026.7.2-beta.5",
     "@opencoven/coven-client": "file:vendor/opencoven-sdk/opencoven-coven-client-0.0.1.tgz",
     "@opencoven/sdk-core": "file:vendor/opencoven-sdk/opencoven-sdk-core-0.0.1.tgz",
+    "@opencoven/ui": "file:vendor/opencoven-ui/opencoven-ui-0.1.1-cave.16.tgz",
     "@tailwindcss/browser": "4.3.3",
     "@tauri-apps/api": "2.12.4",
     "@tauri-apps/plugin-notification": "2.3.3",
@@ -189,6 +192,7 @@
     "eslint": "10.8.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "highlight.js": "11.11.1",
+    "postcss": "8.5.33",
     "react-test-renderer": "19.2.8",
     "simple-icons": "16.28.0",
     "tailwindcss": "4.3.3",

@@ -13,6 +13,7 @@
 // would misreport the day. The report hands off to GitHub for PR detail rather
 // than restating it.
 
+import { SearchField } from "@opencoven/ui/components/search-field";
 import { useMemo, useState, type JSX } from "react";
 
 import type { DayModel, ShippedRow } from "@/lib/daily-report-day";
@@ -167,19 +168,13 @@ export function ShippedPanel({
                 </button>
               ))}
             </div>
-            <label className="drd-ship-search">
-              <span className="drd-ship-sr">Filter shipped work</span>
-              <span className="drd-ship-search-glyph">
-                <Icon name="ph:magnifying-glass" aria-hidden />
-              </span>
-              <input
-                type="search"
-                className="ui-search-field drd-ship-search-input"
-                value={query}
-                placeholder="Filter shipped work…"
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
+            <SearchField
+              className="drd-ship-search"
+              value={query}
+              placeholder="Filter shipped work…"
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label="Filter shipped work"
+            />
           </div>
 
           <p className="drd-ship-live" role="status" aria-live="polite">

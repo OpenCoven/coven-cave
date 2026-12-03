@@ -1,0 +1,71 @@
+name: Sync OpenCoven UI release
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: sync-canonical-ui
+  cancel-in-progress: false
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Resolve the latest published stable UI release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp repos/OpenCoven/ui/releases > "$RUNNER_TEMP/ui-release-pages.json"
+          node scripts/select-canonical-ui-release.mjs "$RUNNER_TEMP/ui-release-pages.json" > "$RUNNER_TEMP/release.json"
+          tag=$(jq -r '.tag_name // empty' "$RUNNER_TEMP/release.json")
+          [[ -n "$tag" ]] || exit 0
+          jq -e '.immutable == true' "$RUNNER_TEMP/release.json" > /dev/null || {
+            echo "::error::OpenCoven/ui release $tag must be immutable before Cave can consume it"
+            exit 1
+          }
+          version=${tag#ui-v}
+          asset="opencoven-ui-$version.tgz"
+          digest=$(jq -er --arg name "$asset" '.assets[] | select(.name == $name) | .digest | select(startswith("sha256:")) | ltrimstr("sha256:")' "$RUNNER_TEMP/release.json")
+          gh release download "$tag" --repo OpenCoven/ui --pattern "$asset" --dir "$RUNNER_TEMP"
+          gh release verify-asset "$tag" "$RUNNER_TEMP/$asset" --repo OpenCoven/ui
+          node scripts/update-canonical-ui.mjs "$RUNNER_TEMP/$asset" "$digest" "$version"
+          if [[ -n "$(git status --porcelain -- vendor/opencoven-ui package.json pnpm-lock.yaml)" ]]; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify the pinned consumer
+        if: steps.release.outputs.version != ''
+        run: |
+          pnpm install --frozen-lockfile
+          node --test scripts/update-canonical-ui.test.mjs scripts/dependency-policy.test.mjs
+          pnpm check:tokens:defined
+          pnpm check:ui-consistency
+          pnpm exec playwright install --with-deps chromium webkit
+          CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/home-continue-carousel.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts tests/x-publish-recovery.spec.ts --project=desktop --project=iphone-13
+          CI=1 pnpm exec playwright test --grep @canonical-search --project=desktop --project=canonical-search-iphone
+          CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback|@composer-submit' --project=desktop --project=composer-options-iphone
+      - name: Propose one checked update per release
+        if: steps.release.outputs.version != ''
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          GH_TOKEN: ${{ secrets.CANONICAL_UI_SYNC_TOKEN }}
+        run: bash scripts/propose-canonical-ui-update.sh
+      - name: Preserve consumer browser failures
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: canonical-ui-consumer-browser-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

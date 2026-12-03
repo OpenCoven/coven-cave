@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useState } from "react";
 import type { Card } from "@/lib/cave-board-types";
 import { Icon } from "@/lib/icon";
@@ -24,14 +25,15 @@ function DebugKVRow({ k, v }: { k: string; v: string }) {
 function CopyJsonButton({ getText }: { getText: () => string }) {
   const { copied, copy } = useCopy();
   return (
-    <button
+    <CovenButton
+      variant="outline"
+      density="compact"
       type="button"
-      className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_var(--space-2)]!"
       onClick={() => copy(getText())}
     >
       <Icon name={copied ? "ph:check-bold" : "ph:copy"} width={10} />
       {copied ? "Copied" : "Copy JSON"}
-    </button>
+    </CovenButton>
   );
 }
 
@@ -61,16 +63,17 @@ export function BoardInspectorDebug({ card }: { card: Card }) {
           <Icon name="ph:bug-bold" width={11} />
           Debug
         </span>
-        <button
+        <CovenButton
+          variant="outline"
+          density="compact"
           type="button"
-          className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_var(--space-2)]!"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           title={open ? "Hide debug details" : "Show debug details"}
         >
           <Icon name={open ? "ph:caret-up" : "ph:caret-down"} width={11} />
           {open ? "Hide" : "Show"}
-        </button>
+        </CovenButton>
       </div>
       {open ? (
         <div className="[display:flex]! [flex-direction:column]! [gap:var(--space-2)]!">

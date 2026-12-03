@@ -10,8 +10,8 @@
 .first-chat-starter > svg:last-child { grid-column: 2; grid-row: 1; }
 .first-chat-starter span { font-size: var(--text-sm); line-height: var(--leading-relaxed); color: var(--text-muted); }
 .cave-chat-linear[data-first-use=true] .cave-composer { border-color: var(--border-strong); border-radius: var(--radius-card); }
-.cave-chat-linear[data-first-use=true] .cave-composer-input { font-size: var(--text-md); min-height: calc(var(--touch-target) * 2); }
-.cave-chat-linear[data-first-use=true] .cave-composer-send { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: var(--touch-target); min-height: var(--touch-target); padding-inline: var(--space-4); gap: var(--space-3); border-radius: var(--radius-control); }
+.cave-chat-linear[data-first-use=true] .cave-composer-input { font-size: var(--text-md); }
+.cave-chat-linear[data-first-use=true] .cave-composer-send:has(.first-chat-send-label) { width: auto; min-height: var(--touch-target); }
 .first-chat-send-label { font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
 @media (max-width: 850px) {
   .first-chat-starters { grid-template-columns: 1fr; }

@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
 // Real reader components and styles, with synthetic content and no local data.
 let reader: string;
 const styles = [
+  createRequire(import.meta.url).resolve("@opencoven/ui/coven.css"),
   "src/styles/globals/foundations.css",
   "src/styles/globals/themes.css",
   "src/styles/globals/primitives.css",
@@ -107,6 +109,8 @@ test("dense tables remain keyboard scrollable and code retains its wrap control"
   await page.setViewportSize({ width: 390, height: 900 });
   const table = page.getByRole("region", { name: "Scrollable table" }).last();
   await table.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
   await expect(table).toBeFocused();
   expect(await table.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
   await table.press("ArrowRight");

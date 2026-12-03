@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.use({ contextOptions: { reducedMotion: "reduce", serviceWorkers: "block" } });
 
 const entries = [
   { fullPath: "/fixture/nova/decisions.md", relPath: "decisions.md", familiarId: "nova", rootLabel: "Coven memory", sourceKindLabel: "Coven native memory", modified: "2026-10-20T15:36:18.614Z" },
@@ -11,10 +11,11 @@ const nodes = [
   { id: "knowledge:guide", kind: "knowledge", title: "Deployment guide", ref: { kind: "knowledge", id: "guide" }, degree: 2, scanned: true },
   { id: `memory:${entries[1].fullPath}`, kind: "memory", title: "Sage notes", ref: { kind: "memory", path: entries[1].fullPath }, degree: 1, scanned: true },
 ];
-async function setup(page: Page, failMemory = false, hash = "") {
+async function setup(page: Page, failMemory = false, hash = "", body = "Use the verified release checklist.") {
   let failure = failMemory;
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
     // Traversal starts across familiars, then the page filter narrows to Sage.
     localStorage.setItem("cave:workspace:project-scope:v1", "null");
     localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": [] }));
@@ -24,7 +25,7 @@ async function setup(page: Page, failMemory = false, hash = "") {
   } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/knowledge", (route) => route.fulfill({ json: { ok: true, entries: [
-    { id: "guide", title: "Deployment guide", body: "Use the verified release checklist.", tags: [], scope: "global", enabled: true },
+    { id: "guide", title: "Deployment guide", body, tags: [], scope: "global", enabled: true },
   ] } }));
   await page.route("**/api/knowledge/collections", (route) => route.fulfill({ json: { ok: true, collections: [] } }));
   await page.route("**/api/memory", (route) => route.fulfill(failure
@@ -43,7 +44,8 @@ async function setup(page: Page, failMemory = false, hash = "") {
     meta: { knowledge: { scanned: 1 }, memory: { scanned: 2, total: 2, scoped: false }, journal: { scanned: 0, total: 0 } },
   } }));
   await page.goto(`/?mode=grimoire${hash}`, { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".grimoire-view")).toBeVisible();
+  // The route heading paints before the lazy Memories view on a cold build.
+  await expect(page.locator(".grimoire-view")).toBeVisible({ timeout: 20_000 });
   return () => { failure = false; };
 }
 
@@ -107,4 +109,64 @@ test("a restored stitch tab can recover from an inventory failure", async ({ pag
   recover();
   await reader.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(reader).toContainText("Use the verified release checklist.");
+});
+
+test("Memories keeps long outlines on demand and renders formatted table cells", async ({ page }, info) => {
+  const body = [
+    "# Deployment guide", "## Decision", "A short introduction.",
+    "| Item | Example |\n| --- | --- |\n| **Preference** | `default` |",
+    ...Array.from({ length: 24 }, (_, i) => `## Section ${i + 1}\nReading notes for this section.`),
+  ].join("\n\n");
+  await setup(page, false, "#grimoire:knowledge:guide", body);
+  const reader = page.getByRole("region", { name: "Document reader" });
+  await expect(reader.locator("td strong")).toHaveText("Preference");
+  await expect(reader.locator("td code")).toHaveText("default");
+  await expect(page.getByRole("navigation", { name: "Contents" })).toHaveCount(0);
+  const contents = reader.getByRole("button", { name: "Contents", exact: true });
+  await contents.click();
+  await page.getByRole("dialog", { name: "Document contents" }).getByRole("button", { name: "Section 21", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Document contents" })).toHaveCount(0);
+  await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await reader.evaluate(el => el.scrollTo({ top: 0, behavior: "instant" }));
+  const header = page.locator(".grimoire-header");
+  await page.screenshot({ path: info.outputPath("memory-reader.png"), animations: "disabled" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const scope = await header.getByRole("button", { name: "Filter memories by familiar" }).boundingBox();
+  const field = await header.getByLabel("Search grimoire documents").boundingBox();
+  expect(scope!.x + scope!.width).toBeLessThanOrEqual(field!.x);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(header.getByLabel("Search grimoire documents")).toBeHidden();
+  await page.getByRole("button", { name: "Back to document list" }).click();
+  await expect(header.getByLabel("Search grimoire documents")).toBeVisible();
+});
+
+test("a stitch keeps its format, captures a source and opens the manually sewn entry", async ({ page }, info) => {
+  const pin = { id: "pin-one", kind: "paste", ref: "paste", title: "Decision notes", excerpt: "Keep the source." };
+  const thread = { id: "test-thread", title: "Release decision", pins: [pin] };
+  await page.route("**/api/stitches", route => route.fulfill({ json: { ok: true, threads: [], thread: { ...thread, pins: [] } } }));
+  await page.route("**/api/stitches/pins", route => route.fulfill({ json: { ok: true, thread } }));
+  await page.route("**/api/stitches/sew", route => route.fulfill({ json: { ok: true, entry: { id: "guide" } } }));
+  await setup(page);
+  await page.getByRole("button", { name: "More Memories actions" }).click();
+  await page.getByRole("menuitem", { name: "New stitch", exact: true }).click();
+  const intake = page.getByTestId("stitch-intake");
+  await expect(intake.getByRole("button", { name: "Add pin" })).toBeDisabled();
+  const format = intake.locator("summary").filter({ hasText: "Format and collection" });
+  await format.click();
+  await intake.getByRole("button", { name: "Decision record" }).click();
+  await format.click();
+  await expect(format).toContainText("Decision record");
+  await intake.getByRole("textbox", { name: "Working title" }).fill(thread.title);
+  await intake.getByRole("button", { name: "Pasted text" }).click();
+  await intake.getByRole("textbox", { name: "Text to pin" }).fill(pin.excerpt);
+  const request = page.waitForRequest(req => req.url().endsWith("/api/stitches/pins") && req.method() === "POST");
+  await intake.getByRole("button", { name: "Add pin" }).click();
+  expect((await request).postDataJSON()).toMatchObject({ threadId: thread.id, content: pin.excerpt });
+  await expect(intake.getByRole("region", { name: "Pinned sources" })).toContainText(pin.title);
+  expect(await intake.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await intake.screenshot({ path: info.outputPath("stitch-workspace.png"), animations: "disabled" });
+  const sew = page.waitForRequest(req => req.url().endsWith("/api/stitches/sew") && req.method() === "POST");
+  await intake.getByRole("button", { name: "Sew manually" }).click();
+  expect((await sew).postDataJSON()).toMatchObject({ mode: "manual", title: thread.title, patternId: "decision-record" });
+  await expect(page.locator(".grimoire-reader")).toContainText("Use the verified release checklist.");
 });

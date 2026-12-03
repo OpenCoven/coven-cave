@@ -50,23 +50,31 @@
 
 .home-continue {
   margin-top: var(--space-6);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border-hairline);
+  container: recent-chats / inline-size;
 }
-/* Centered under the centered composer — the cards are the only thing left
- * below it, so the section reads as one symmetric column. The strip carries
- * no visible heading (the section's aria-label names it for screen readers). */
+.home-continue__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.home-section-heading {
+  margin: 0;
+  color: var(--text-primary);
+  font: 500 var(--text-xl)/var(--leading-tight) var(--font-serif);
+}
 .home-continue__cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  justify-content: center;
 }
-/* A lone card stays content-width and centered instead of stretching. */
-.home-continue__cards[data-count="1"] { grid-template-columns: minmax(0, 30rem); }
-.home-continue__cards[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 720px) {
-  .home-continue__cards,
-  .home-continue__cards[data-count="2"],
-  .home-continue__cards[data-count="3"] { grid-template-columns: 1fr; }
+@container recent-chats (width > 40rem) {
+  .home-continue__cards[data-columns="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-continue__cards[data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .home-continue__card {
   display: grid;
@@ -76,14 +84,14 @@
     "glyph foot go";
   align-items: center;
   column-gap: var(--space-3);
-  row-gap: 2px;
+  row-gap: var(--space-1);
   min-width: 0;
   padding: var(--space-3);
   border: 1px solid var(--border-hairline);
   /* --radius-card so the cards follow the Appearance → Corner radius setting
    * (sharp 4px / default 12px / round 16px) like every other card surface. */
   border-radius: var(--radius-card);
-  background: color-mix(in oklch, var(--bg-raised) 55%, transparent);
+  background: var(--bg-raised);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
@@ -97,8 +105,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: var(--space-8);
+  height: var(--space-8);
   border-radius: var(--radius-control);
   background: color-mix(in oklch, var(--foreground) 7%, transparent);
   color: var(--text-secondary);
@@ -114,9 +122,12 @@
   font-size: var(--text-base);
   font-weight: 550;
   color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: var(--leading-normal);
 }
 .home-continue__sub {
   font-size: var(--text-xs);
@@ -134,17 +145,7 @@
   color: var(--text-muted);
   min-width: 0;
 }
-.home-continue__dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in oklch, var(--accent-presence) 70%, var(--text-muted));
-}
-.home-continue__dot.is-running {
-  background: var(--accent-presence);
-  box-shadow: 0 0 6px color-mix(in oklch, var(--accent-presence) 70%, transparent);
-}
+.home-continue__running { color: var(--accent-presence); }
 .home-continue__age {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -168,52 +169,18 @@
   outline-offset: var(--ring-offset);
 }
 
-/* ── Continue carousel pager (cave-9oi1s) ───────────────────────────────────
- * The strip pages through every resumable session three at a time instead of
- * truncating at three. The controls sit under the deck, centered on the same
- * axis as the cards, and wrap rather than push the hearth card wider — a
- * 320px viewport is the tightest case and the row must never create window
- * scroll there. */
 .home-continue__pager {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: var(--space-2);
-  max-width: 100%;
-  margin-top: var(--space-3);
+  font-variant-numeric: tabular-nums;
 }
 .home-continue__pager-count {
   font-size: var(--text-xs);
   color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
 }
-.home-continue__page {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
-}
-.home-continue__page:hover:not(:disabled) {
-  border-color: color-mix(in oklch, var(--accent-presence) 45%, var(--border-hairline));
-  color: var(--text-primary);
-}
-.home-continue__page:disabled {
-  opacity: var(--opacity-disabled);
-  cursor: default;
-}
-/* Where the cards stack to one column the pager is a thumb target, so both
- * buttons take the full touch box. */
-@media (max-width: 720px) {
-  .home-continue__page {
+@media (max-width: 40rem), (pointer: coarse) {
+  .home-continue__pager .home-continue__page {
     width: var(--touch-target);
     height: var(--touch-target);
   }

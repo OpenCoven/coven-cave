@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/lib/icon";
 import { SettingsGroup } from "@/components/ui/settings-group";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { rgbaBytesToHex } from "@/lib/theme-token-hex";
 import { FontSettings } from "./settings-fonts";
 import { SettingsTabbed } from "./settings-section-tabs";
 import type { TabItem } from "@/components/ui/tabs";
-import { CORNER_RADIUS_OPTIONS, CORNER_RADIUS_LABELS, applyCornerRadius, readCornerRadius, type CornerRadius } from "@/lib/appearance-corner-radius";
+import { CORNER_RADIUS_OPTIONS, CORNER_RADIUS_LABELS, DEFAULT_CORNER_RADIUS, applyCornerRadius, readCornerRadius, type CornerRadius } from "@/lib/appearance-corner-radius";
 import { readableTextColor } from "@/lib/readable-text-color";
 import { openExternalUrl } from "@/lib/open-external";
 import { BackdropSettings } from "@/components/backdrop-settings";
@@ -717,14 +717,13 @@ export function AppearanceSection({ scrollTarget, searchJump }: { scrollTarget?:
     setActiveTheme("custom");
     setCustomData(readAppPreferences().appearance.theme.custom);
   };
-  const [cornerRadius, setCornerRadius] = useState<CornerRadius>("default");
+  const cornerRadius = useSyncExternalStore(subscribeAppPreferences, readCornerRadius, () => DEFAULT_CORNER_RADIUS);
 
   // Read persisted theme + mode on mount
   useEffect(() => {
     const preferences = readAppPreferences();
     setActiveTheme(readPersistedTheme());
     setMode(readPersistedMode());
-    setCornerRadius(readCornerRadius());
     const saved = preferences.appearance.theme.id;
     if (saved === "custom") {
       const raw = preferences.appearance.theme.custom;
@@ -769,7 +768,6 @@ export function AppearanceSection({ scrollTarget, searchJump }: { scrollTarget?:
   };
 
   const handleSetCornerRadius = (next: CornerRadius) => {
-    setCornerRadius(next);
     applyCornerRadius(next);
     void showSettingsSavedAfterPreferencesFlush();
   };

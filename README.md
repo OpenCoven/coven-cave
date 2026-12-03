@@ -198,15 +198,7 @@ to describe current behavior. For deeper design context, start with
 [`docs/coven-design-language.md`](docs/coven-design-language.md), and
 [`docs/multi-session-coordination.md`](docs/multi-session-coordination.md).
 
-For interface direction explored outside this repository,
-[**OpenCoven UI**](https://ui.opencoven.ai) is a self-contained,
-dependency-free component library and specimen lab for exploring agent-surface
-direction — composer, messages, context, actions, and run rails. Its
-[`OpenCoven/ui`](https://github.com/OpenCoven/ui) repository is a reference
-workspace, not an installable package, production application, or canonical
-source for Cave components; shipped code in `src/components/ui/`,
-`src/styles/globals/primitives.css`, and `docs/coven-design-language.md` remains
-authoritative.
+Cave desktop and web consume the versioned `@opencoven/ui` package for shared controls and the Coven presentation. Product adapters own routing, permissions, data and Phosphor icons. The specimen site shows shared components in context. [OpenCoven UI](https://ui.opencoven.ai) · [Local development and release updates](docs/workflows/canonical-ui.md)
 
 ### Local client access
 

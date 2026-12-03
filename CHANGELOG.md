@@ -7,6 +7,15 @@ breaking config changes; patch releases stay additive.
 
 ## [Unreleased]
 
+## [0.5.24] - 2026-12-03
+
+> Cave now tells you how to recover when a mobile gateway blocks setup or two servers share a discovery record.
+
+### Fixed
+
+- **First-run setup** identifies a mobile gateway startup failure in the dialog and copied diagnostics. If the gateway uses Tailscale, reconnect Tailscale on this computer and click **Retry setup**. If it still fails, check the configured gateway address, port availability, and file permissions. (#6619)
+- **Running two Cave servers** now shows which live server paired clients will find. The second server's web UI remains available. To give both servers independent discovery on macOS, stop the second server and run the command printed in its terminal from its Cave checkout. The command sets a separate `COVEN_CAVE_HOME` and keeps the same port. Settings → Client access also identifies the discovery owner. (#6625)
+
 ## [0.5.23] - 2026-11-30
 
 > Home leads with the composer, Chat pops out into its own window, and Board tasks start and settle on their own.
@@ -49,6 +58,9 @@ Confirm folder in place (#6563).
   security key.
 
 ### Changed
+- Home and Chat browse by familiar. Each composer can choose a project or use that familiar’s workspace, and keeps its draft while you browse (#6603).
+- Reviews includes your own open pull requests by default. Settings lets you exclude them. Reviews of your own pull requests use comments (#5932).
+- The packaged sidecar now has an 8,946-file ceiling on all platforms (#6600). Release promotion checks that the final tag points to the validated candidate (#6607).
 - **Home puts the composer first** (#6438). Below it, Home shows what needs
   your attention, running work, runs whose outcome isn't known yet and how
   recent that view is. Settled history opens on demand, and Continue is still
@@ -97,6 +109,7 @@ Confirm folder in place (#6563).
   The tray's Quick Chat window is unchanged.
 
 ### Fixed
+- On macOS and Linux, Cave setup preserves the standalone Coven CLI installed by Chat and installs its own copy in the Cave toolchain (#6514).
 - **Board tasks start, retry and settle** (#6565, #6571, #6572, #6573).
   - Retrying a failed or cancelled task unblocks it. Before, Dispatch stayed
     refused.

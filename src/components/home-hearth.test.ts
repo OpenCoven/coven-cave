@@ -63,22 +63,12 @@ assert.doesNotMatch(composer, /<HomeDigestCarousel/, "the digest carousel no lon
 // ── (2) Cards-only home: pills removed; Continue cards centered ─────────────
 assert.doesNotMatch(composer, /HomeSuggestionPills|useBoardCards\(\)/, "the cold-start pills (and their board snapshot) are gone from home");
 assert.doesNotMatch(css, /home-suggest-pill/, "the pill CSS is removed with the component");
-// Label strip (2026-07-22): the visible "Continue where you left off" heading
-// is retired — the cards read as resumable sessions on their own (title,
-// "Edited N ago", resume arrow); the section keeps its aria-label.
 const continueTsx = await readFile(new URL("./home/home-continue.tsx", import.meta.url), "utf8");
-assert.doesNotMatch(continueTsx, /home-continue__label/, "no visible Continue heading renders");
-assert.match(continueTsx, /aria-label="Continue where you left off"/, "the section keeps its screen-reader label");
-assert.doesNotMatch(css, /home-continue__label/, "the label CSS is removed with the heading");
+assert.match(continueTsx, /aria-label="Continue where you left off"/, "the carousel keeps its accessible name");
 assert.match(
   css,
-  /\.home-continue__cards \{[\s\S]{0,300}?justify-content: center/,
-  "the card grid centers its tracks",
-);
-assert.match(
-  css,
-  /\.home-continue__cards\[data-count="1"\] \{ grid-template-columns: minmax\(0, 30rem\); \}/,
-  "a lone card stays content-width and centered instead of stretching",
+  /\.home-continue__cards \{[^}]+grid-template-columns: minmax\(0, 1fr\)/,
+  "recent chats stack when the available pane narrows",
 );
 assert.match(
   css,
