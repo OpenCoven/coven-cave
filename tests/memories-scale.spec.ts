@@ -130,6 +130,32 @@ test("large Memories corpus remains searchable and traversable without query res
       await testInfo.attach("memories-initial-graph-cpu-profile", { contentType: "application/json", body: Buffer.from(JSON.stringify(profile)) });
       await profiler.detach();
     }
+    const filterTrigger = page.getByRole("button", { name: "Expand graph filters" });
+    await filterTrigger.click();
+    const settings = page.getByRole("dialog", { name: "Graph settings" });
+    const memory = settings.getByRole("group", { name: "Groups" }).getByRole("checkbox", { name: /Memory/ });
+    const links = settings.getByRole("group", { name: "Connections" }).getByRole("checkbox", { name: "Links", exact: true });
+    await expect(memory).toHaveAttribute("data-slot", "checkbox");
+    await expect(memory).toBeChecked();
+    await expect(links).toBeChecked();
+    const beforeFilters = { ...requests };
+    await memory.focus();
+    await memory.press("Space");
+    await expect(memory).not.toBeChecked();
+    await expect(links).toBeChecked();
+    await expect(explorer.locator(".grimoire-graph-node")).toHaveCount(0);
+    if (isMobile) expect(await memory.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    await memory.press("Escape");
+    await expect(settings).toBeHidden();
+    await expect(filterTrigger).toBeFocused();
+    await filterTrigger.click();
+    await expect(memory).not.toBeChecked();
+    await memory.click();
+    await expect(memory).toBeChecked();
+    await memory.press("Escape");
+    await expect(explorer.locator(".grimoire-graph-node")).toHaveCount(40);
+    expect(requests).toEqual(beforeFilters);
+
     domRows.push({ scope: "all.initial", rows: await explorer.locator(".grimoire-graph-node").count() });
     await explorer.getByRole("button", { name: "Show more documents", exact: true }).click();
     await expect(explorer.locator(".grimoire-graph-node")).toHaveCount(80);

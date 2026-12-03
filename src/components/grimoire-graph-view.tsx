@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import { Button as CaveAction } from "@/components/ui/button";
 // The Grimoire graph: a force-directed constellation over every doc the Cave
@@ -1454,20 +1455,16 @@ export function GrimoireGraphView({
     count?: number,
     help?: string,
   ) => (
-    <label
+    <Checkbox
       title={help}
-      className="grimoire-graph-check flex cursor-pointer items-center gap-1.5 py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]"
+      checked={checked}
+      onCheckedChange={onChange}
+      className="w-full justify-start"
     >
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="focus-ring h-3 w-3 accent-[var(--accent-presence)]"
-      />
       {dotClass ? <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} /> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined ? <span className="shrink-0 text-[length:var(--text-2xs)] text-[var(--text-muted)]">{count}</span> : null}
-    </label>
+    </Checkbox>
   );
 
   const nodeButton = (node: DocGraphNode, onClick: () => void, extra?: string) => (
@@ -1564,10 +1561,10 @@ export function GrimoireGraphView({
                 options={[{ value: "3", label: "3D constellation" }, { value: "2", label: "2D map" }]} />
             </div>
             {three && !reducedMotion ? checkboxRow("Slow rotation", prefs.drift, (drift) => setPrefs((p) => ({ ...p, drift }))) : null}
-            <div>
-              <p className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            <fieldset className="min-w-0">
+              <legend className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                 Groups
-              </p>
+              </legend>
               {checkboxRow(
                 "Knowledge",
                 prefs.groups.knowledge,
@@ -1600,11 +1597,11 @@ export function GrimoireGraphView({
                 counts.tag,
                 "Each tag is its own node, connected to the docs that carry it",
               )}
-            </div>
-            <div>
-              <p className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            </fieldset>
+            <fieldset className="min-w-0">
+              <legend className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                 Connections
-              </p>
+              </legend>
               {checkboxRow(
                 "Links",
                 prefs.edgeTypes.link,
@@ -1637,11 +1634,11 @@ export function GrimoireGraphView({
                 undefined,
                 "Docs with no connections at all — hide them to see only the web",
               )}
-            </div>
-            <div>
-              <p className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            </fieldset>
+            <fieldset className="min-w-0">
+              <legend className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                 Forces
-              </p>
+              </legend>
               <label className="block py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
                 Repel
                 <input
@@ -1668,7 +1665,7 @@ export function GrimoireGraphView({
                   className="focus-ring mt-0.5 w-full accent-[var(--accent-presence)]"
                 />
               </label>
-            </div>
+            </fieldset>
             {scopeLabel ? (
               <p className="text-[length:var(--text-sm)] leading-snug text-[var(--text-muted)]">
                 Memory and journal days are scoped to {scopeLabel}. Stitches stay coven-wide.
