@@ -187,9 +187,7 @@
       "button  border border-[var(--border-hairline)] focus-ring gap-1 h-7 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] inline-flex items-center px-2 rounded-md text-[length:var(--text-xs)] text-[var(--text-secondary)]": 1,
       "button  border border-[var(--border-hairline)] focus-ring hover:border-[color-mix(in_oklch,var(--accent-presence)_50%,var(--border-hairline))] hover:text-[var(--text-primary)] px-2 py-0.5 rounded-full text-[length:var(--text-xs)] text-[var(--text-secondary)] transition-colors": 2,
       "button  flex focus-ring-inset font-medium gap-1.5 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] items-center px-2 py-1 rounded-md text-[length:var(--text-xs)] text-[var(--text-secondary)] w-full": 2,
-      "button  focus-ring grimoire-tab": 3,
-      "button  focus-ring h-7 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] inline-flex items-center justify-center rounded-md text-[var(--text-muted)] w-7": 2,
-      "button  focus-ring-inset h-7 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] inline-flex items-center justify-center rounded-md text-[var(--text-secondary)] w-7": 2
+      "button  focus-ring h-7 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] inline-flex items-center justify-center rounded-md text-[var(--text-muted)] w-7": 2
     },
     "src/components/group-chat-view.tsx": {
       "button  coven-run__banner-action focus-ring": 2

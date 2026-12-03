@@ -42,6 +42,8 @@ import "@/styles/memory-exploration.css";
 import { GrimoireLauncher } from "@/components/grimoire-launcher";
 import type { GraphNavigation } from "@/components/grimoire-graph-view";
 import { GrimoireDocReader, JournalDocReader, MemoryDocReader } from "@/components/grimoire-doc-reader";
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
+import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { StandardSelect } from "@/components/ui/select";
 import {
@@ -2115,32 +2117,19 @@ export function GrimoireView({
       ) : (
         <header className="surface-compact-header grimoire-header">
           <h1 className="surface-compact-title">Memories</h1>
-          <div role="group" aria-label="Memories view" className="grimoire-tabs">
-            <button
-              type="button"
-              aria-pressed={view === "docs"}
-              onClick={() => setView("docs")}
-              className="focus-ring grimoire-tab"
-            >
-              Library
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === "journal"}
-              onClick={() => setView("journal")}
-              className="focus-ring grimoire-tab"
-            >
-              Journal
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === "graph"}
-              onClick={() => setView("graph")}
-              className="focus-ring grimoire-tab"
-            >
-              Relations
-            </button>
-          </div>
+          <SegmentedControl<GrimoireViewKind>
+            aria-label="Memories view"
+            className="grimoire-tabs"
+            density="compact"
+            equalWidth
+            value={view}
+            onValueChange={setView}
+            options={[
+              { value: "docs", label: "Library" },
+              { value: "journal", label: "Journal" },
+              { value: "graph", label: "Relations" },
+            ]}
+          />
           <div className="surface-compact-actions">
             <div className="memories-familiar-filter">
               <span>Familiar</span>
@@ -2173,30 +2162,25 @@ export function GrimoireView({
             {readerEligible && selectedKey ? (
               // Reading is the default; this one stable control toggles the
               // open document between reading and editing (E / Esc).
-              <button
+              <Button
                 ref={docModeTriggerRef}
-                type="button"
+                size="sm"
+                leadingIcon={selectedEditing ? "ph:check" : "ph:pencil-simple"}
                 onClick={() => (selectedEditing ? stopEditing(selectedKey) : startEditing(selectedKey))}
                 title={selectedEditing ? "Done editing — back to reading (Esc)" : "Edit this document (E)"}
-                className={`focus-ring inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[length:var(--text-xs)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] ${
-                  selectedEditing
-                    ? "border-[color-mix(in_oklch,var(--accent-presence)_45%,var(--border-hairline))] bg-[color-mix(in_oklch,var(--accent-presence)_14%,transparent)] text-[var(--text-primary)]"
-                    : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                }`}
               >
-                <Icon name={selectedEditing ? "ph:check" : "ph:pencil-simple"} width={11} aria-hidden />
                 {selectedEditing ? "Done" : "Edit"}
-              </button>
+              </Button>
             ) : null}
             {view === "docs" && !readerEligible ? (
-              <button
-                type="button"
+              <Button
+                size="sm"
+                leadingIcon="ph:push-pin"
                 onClick={() => openStitchNew()}
-                className="focus-ring grimoire-newstitch"
+                className="grimoire-newstitch"
               >
-                <Icon name="ph:push-pin" width={11} aria-hidden />
                 New stitch
-              </button>
+              </Button>
             ) : null}
             <OverflowMenu ariaLabel="More Memories actions">
               <Link
@@ -2279,37 +2263,29 @@ export function GrimoireView({
                 Navigator
               </h2>
             )}
-            <button
-              type="button"
+            <IconButton
+              icon="ph:sidebar-simple"
               onClick={toggleNavigator}
+              aria-expanded={!navigatorCollapsed}
               aria-label={navigatorCollapsed ? "Expand Memories sidebar" : "Collapse Memories sidebar"}
               title={navigatorCollapsed ? "Expand Memories sidebar" : "Collapse Memories sidebar"}
-              className="focus-ring-inset inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            >
-              <Icon name="ph:sidebar-simple" width={14} aria-hidden />
-            </button>
+            />
           </div>
         ) : null}
         {navigatorCollapsedForDisplay ? (
           <nav aria-label="Collapsed Memories navigator" className="flex min-h-0 flex-1 flex-col items-center gap-1 px-1 pb-2">
-            <button
-              type="button"
+            <IconButton
+              icon="ph:book-open"
               onClick={() => revealNavigatorSection("knowledge")}
               aria-label="Open Stitches navigator"
               title="Open Stitches navigator"
-              className="focus-ring-inset inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            >
-              <Icon name="ph:book-open" width={14} aria-hidden />
-            </button>
-            <button
-              type="button"
+            />
+            <IconButton
+              icon="ph:brain"
               onClick={() => revealNavigatorSection("memory")}
               aria-label="Open Memory files navigator"
               title="Open Memory files navigator"
-              className="focus-ring-inset inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            >
-              <Icon name="ph:brain" width={14} aria-hidden />
-            </button>
+            />
           </nav>
         ) : (
         <div ref={railListRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2">

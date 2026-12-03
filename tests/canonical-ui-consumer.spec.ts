@@ -389,3 +389,39 @@ test("Backdrop saves slider edits and profile axes wait for Save changes", async
   await expect.poll(() => profileWrites).toBe(1);
   expect(profile.personality.axes.ei).toBe(before - 1);
 });
+
+test("Memories views share keyboard selection and fit the header @canonical-memories-navigation", async ({ page, isMobile }, info) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
+  });
+  await page.goto("/?mode=grimoire&demo=1");
+  const views = page.getByRole("group", { name: "Memories view" });
+  await expect(views).toHaveAttribute("data-slot", "segmented-control");
+  const library = views.getByRole("button", { name: "Library", exact: true });
+  const journal = views.getByRole("button", { name: "Journal", exact: true });
+  const relations = views.getByRole("button", { name: "Relations", exact: true });
+  await library.click();
+  await library.press("ArrowRight");
+  await expect(journal).toBeFocused();
+  await expect(library).toHaveAttribute("aria-pressed", "true");
+  await journal.press("Space");
+  await expect(journal).toHaveAttribute("aria-pressed", "true");
+  await journal.press("ArrowRight");
+  await relations.press("Enter");
+  await expect(relations).toHaveAttribute("aria-pressed", "true");
+  await library.click();
+  await expect(views.getByRole("button", { pressed: true })).toHaveText("Library");
+  await expect(page.getByRole("button", { name: "More Memories actions" })).toBeVisible();
+
+  const box = await views.boundingBox();
+  expect(box).not.toBeNull();
+  for (const button of [library, journal, relations]) {
+    const item = await button.boundingBox();
+    expect(item).not.toBeNull();
+    expect(item!.x).toBeGreaterThanOrEqual(box!.x);
+    expect(item!.x + item!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+    if (isMobile) expect(item!.height).toBeGreaterThanOrEqual(44);
+  }
+  await views.screenshot({ path: info.outputPath("memories-views.png") });
+});

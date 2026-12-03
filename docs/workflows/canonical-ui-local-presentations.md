@@ -87,8 +87,8 @@ After removing repetitions, run `node scripts/ui-consistency.mjs --ratchet-prese
 | [grimoire-launcher.tsx](../../src/components/grimoire-launcher.tsx) · 198, 262 | Button | Open the same new-stitch flow from both launcher layouts. |
 | [grimoire-launcher.tsx](../../src/components/grimoire-launcher.tsx) · 300, 310 | Card action | Preserve template selection and the blank-entry alternative. |
 | [grimoire-view.tsx](../../src/components/grimoire-view.tsx) · 674, 709 | Button | Keep collection selection separate from creating a document. |
-| [grimoire-view.tsx](../../src/components/grimoire-view.tsx) · 2117, 2125, 2133 | SegmentedControl | Keep Library, Journal and Relations selection, browser history and graph return. |
-| [grimoire-view.tsx](../../src/components/grimoire-view.tsx) · 2293, 2302 | Button | Open the correct Memories navigator and restore its previous selection. |
+| [grimoire-view.tsx](../../src/components/grimoire-view.tsx) · 2117, 2125, 2133 | SegmentedControl (adopted) | Keep Library, Journal and Relations selection, browser history and graph return. |
+| [grimoire-view.tsx](../../src/components/grimoire-view.tsx) · 2293, 2302 | IconButton (adopted) | Open the correct Memories navigator and restore its previous selection. |
 | [grimoire-view.tsx](../../src/components/grimoire-view.tsx) · 2346, 2405 | Disclosure | Keep each memory group’s expanded state and nesting in the Library. |
 | [group-chat-view.tsx](../../src/components/group-chat-view.tsx) · 1793, 1805 | Input (adopted) | Commit the conversation topic and goal independently on blur. |
 | [group-chat-view.tsx](../../src/components/group-chat-view.tsx) · 1968, 1985 | Button | Retain the pending group run when resuming or revealing other runs. |
