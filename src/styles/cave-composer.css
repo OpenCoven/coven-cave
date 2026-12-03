@@ -101,6 +101,10 @@
   min-height: calc(var(--space-8) - var(--space-1));
   padding: 0 var(--space-3);
   transform: translateY(-50%);
+  pointer-events: none;
+}
+.cave-composer-edge-actions > * {
+  pointer-events: auto;
 }
 
 /* Desktop has nothing floating on the edge unless a task is linked (#5954). */

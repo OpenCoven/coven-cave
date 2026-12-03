@@ -16,6 +16,7 @@ import {
   type GroupImperativeHandle,
   type PanelImperativeHandle,
 } from "react-resizable-panels";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
 import { useShellBanners, type ShellBanner } from "@/lib/shell-banners";
 import { SidecarRecoveryTrigger } from "@/components/sidecar-recovery";
@@ -1508,8 +1509,12 @@ function ShellInner({
     else panel.collapse();
   };
   const navToggle = (
-    <button
+    <CovenButton
       type="button"
+      variant="ghost"
+      size="icon"
+      density="compact"
+      disabled={!mounted}
       className={`shell-top-toggle shell-top-toggle--nav focus-ring${navOpen ? " shell-top-toggle--active" : ""}`}
       aria-label={chatContextual
         ? navOpen
@@ -1529,13 +1534,17 @@ function ShellInner({
       onClick={toggleNavPanel}
     >
       <Icon name={navOpen ? "ph:sidebar-simple-fill" : "ph:sidebar-simple"} width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
-    </button>
+    </CovenButton>
   );
   const rightChatToggle = (
     hasRightChat ? (
-      <button
+      <CovenButton
         ref={rightChatToggleRef}
         type="button"
+        variant="ghost"
+        size="icon"
+        density="compact"
+        disabled={!mounted}
         className={`shell-top-toggle shell-top-toggle--right focus-ring${rightChatOpen ? " shell-top-toggle--active" : ""}`}
         aria-label={rightChatOpen ? "Close Chat panel" : "Open Chat panel"}
         aria-expanded={rightChatOpen}
@@ -1553,7 +1562,7 @@ function ShellInner({
           width={CAVE_ICON_SIZE.shellToggle}
           height={CAVE_ICON_SIZE.shellToggle}
         />
-      </button>
+      </CovenButton>
     ) : null
   );
   // Workspace owns its destination stack, while the other shell surfaces use

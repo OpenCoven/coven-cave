@@ -442,8 +442,19 @@ test("Open projects works from the Chat panel beside Home", async ({ page }) => 
   await page.route("**/api/chat/conversation/side-created**", (route) => route.fulfill({ json: { ok: true, conversation: {
     activeLeafId: "retry-done", turns: [{ id: "retry-done", role: "assistant", parentId: null, text: "Retry finished.", createdAt: ISO }],
   } } }));
-  await page.goto("/?mode=home", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Open Chat panel" }).click();
+  const scripts = Promise.withResolvers<void>();
+  await page.route(url => url.pathname.startsWith("/_next/static/chunks/") && url.pathname.endsWith(".js"), async route => {
+    await scripts.promise;
+    await route.continue();
+  });
+  const openPanel = page.getByRole("button", { name: "Open Chat panel" });
+  try {
+    await page.goto("/?mode=home", { waitUntil: "commit" });
+    await expect(openPanel).toBeDisabled();
+  } finally {
+    scripts.resolve();
+  }
+  await openPanel.click();
   const panel = page.getByRole("complementary", { name: "Chat panel" });
   await expect(panel.getByRole("textbox", { name: "Message" })).toBeVisible({ timeout: 45_000 });
   await panel.getByRole("textbox", { name: "Message" }).fill("resume the restyle");
