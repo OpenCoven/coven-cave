@@ -420,6 +420,7 @@ a:hover .animated-underline:after {
   display: inline-flex;
 }
 .records-shell {
+  container-type: inline-size;
   border: 1px solid var(--bui-line);
   background: var(--bui-surface);
   border-radius: var(--bui-radius-card);
@@ -584,6 +585,12 @@ a:hover .animated-underline:after {
   left: 0;
   box-shadow: 5px 0 8px -10px
     color-mix(in oklch, var(--shadow-color) 40%, transparent);
+}
+@container (max-width: 32rem) {
+  .records-sticky-cell {
+    left: auto;
+    box-shadow: none;
+  }
 }
 .records-company-cell {
   align-items: center;

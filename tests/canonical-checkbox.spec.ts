@@ -13,6 +13,14 @@ test("the records table announces a partial selection and supports selecting all
   if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
     expect(await first.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   }
+  expect(await table.evaluate(el => el.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+  const scroller = table.getByLabel("Companies table.", { exact: false });
+  if (await scroller.evaluate(el => el.clientWidth <= 512)) {
+    await scroller.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+    await expect(table.getByRole("columnheader", { name: "Links" })).toBeInViewport();
+    await expect(all).not.toBeInViewport();
+    await scroller.evaluate(el => { el.scrollLeft = 0; });
+  }
   await all.focus();
   await table.screenshot({ path: info.outputPath("records-mixed.png"), animations: "disabled" });
   await all.press("Space");
