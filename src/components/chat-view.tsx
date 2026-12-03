@@ -696,6 +696,7 @@ const COMPOSER_HISTORY_KEY = "cave:chat-composer-history:v1";
 // well under perception threshold (~2-3 frames). Non-chunk events and stream
 // end flush immediately, so ordering and final text are exact.
 const CHUNK_FLUSH_MS = 40;
+const CHAT_BRIDGE_WAIT_NOTICE_MS = 15_000;
 const CHAT_ATTACHMENT_ACCEPT = [
   "image/*",
   "video/*",
@@ -5857,6 +5858,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         clearWatermark: now,
       });
     }
+    const bridgeWaitNotice = setTimeout(() => {
+      if (abortRef.current !== controller || controller.signal.aborted || accessGuard.revoked()) return;
+      upsertTurnProgress(assistantId, {
+        id: "connect",
+        label: "Still waiting for the chat bridge",
+        status: "running",
+      }, liveGeneration.sessionId, liveStreamMetadata(liveGeneration));
+    }, CHAT_BRIDGE_WAIT_NOTICE_MS);
     try {
       setAssistantLifecycle(
         assistantId,
@@ -5927,6 +5936,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }),
         signal: controller.signal,
       });
+      clearTimeout(bridgeWaitNotice);
       if (res.status === 401 || res.status === 403) {
         invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
         // Keep the existing project repair action, without retaining the
@@ -6221,6 +6231,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         });
       }
     } finally {
+      clearTimeout(bridgeWaitNotice);
       accessGuard.dispose();
       attentionSettlement.reconcileIfNeeded();
       // All terminal exits — HTTP rejection, missing body, exhausted recovery,
