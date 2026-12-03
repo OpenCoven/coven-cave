@@ -117,6 +117,7 @@ export const ACTIVE_RULES = Object.freeze([
   { id: "components/no-native-board-field", matches: jsxOnly },
   { id: "components/no-native-migrated-control", matches: jsxOnly },
   { id: "components/no-native-file-picker", matches: jsxOnly },
+  { id: "components/no-native-search", matches: jsxOnly },
   { id: "components/no-native-switch", matches: jsxOnly },
   {
     id: "copy/no-ascii-ellipsis",

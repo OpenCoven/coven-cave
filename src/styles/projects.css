@@ -94,42 +94,9 @@
 }
 
 .projects-access-search {
-  flex: 1 1 220px;
-  min-width: 160px;
-  max-width: 340px;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
-  height: 30px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: var(--bg-raised);
-  color: var(--text-muted);
-  transition: border-color 120ms ease;
-}
-
-.projects-access-search:focus-within {
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, var(--border-hairline));
-}
-
-.projects-access-search input {
-  flex: 1;
+  flex: 1 1 14rem;
   min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font: inherit;
-  font-size: var(--text-base);
-  color: var(--text-primary);
-}
-
-.projects-access-search input::placeholder {
-  color: var(--text-muted);
-}
-
-.projects-access-search input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
+  max-width: 100%;
 }
 
 /* Shared status dot — tinted by the enclosing .is-* state class. */
@@ -1117,13 +1084,4 @@
   .projects-access-card:hover {
     transform: none;
   }
-}
-
-/* Search stays readable and keyboard-visible in narrow panes and on touch. */
-.projects-access-search { min-width:0; max-width:100%; min-height:var(--space-8); border-color:var(--border-strong); }
-.projects-access-search:focus-within { outline:var(--ring-width) solid var(--ring-focus); outline-offset:var(--ring-offset); }
-.projects-access-search input { min-width:0; width:100%; }
-@media (max-width:767px), (pointer:coarse) {
-  .projects-access-search { height:auto; min-height:var(--touch-target); }
-  .projects-access-search input { min-height:var(--touch-target); font-size:var(--text-lg); }
 }

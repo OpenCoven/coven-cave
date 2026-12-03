@@ -67,7 +67,6 @@
   .grimoire-view .grimoire-tab,
   .grimoire-view .journal-day,
   .grimoire-view .journal-list__rail-toggle { min-height: var(--touch-target); }
-  .grimoire-view .journal-list__filter { font-size: var(--text-lg); }
 }
 
 @container grimoire (max-width: 760px) {

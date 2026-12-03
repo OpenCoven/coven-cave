@@ -1298,15 +1298,13 @@ function OmnigentSettingsGroup() {
         label="Enable fleet"
         hint="Master switch (off by default). Off keeps every Omnigent surface hidden — fleet host options, Fleet buttons, per-familiar fleet defaults — and Cave contacts no Omnigent server. Available because OMNIGENT_SERVER_URL is in your Cave Vault."
       >
-        <label className="flex items-center gap-2 text-[length:var(--text-sm)]">
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={toggling}
-            onChange={(e) => void setFleetEnabled(e.target.checked)}
-          />
-          Omnigent fleet {enabled ? "on" : "off"}
-        </label>
+        <Switch
+          aria-label="Enable Omnigent fleet"
+          checked={enabled}
+          aria-busy={toggling}
+          readOnly={toggling}
+          onCheckedChange={(next) => void setFleetEnabled(next)}
+        />
       </SettingControlRow>
       {!enabled && error && (
         <div className="px-4 pb-2.5">

@@ -10,7 +10,9 @@ export type SearchInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type
   onValueChange: (next: string) => void;
   /** Leading icon. Defaults to ph:magnifying-glass. */
   leadingIcon?: IconName;
-  /** When set and value is non-empty, shows a clear (X) button. */
+  /** Show a clear action and let Escape clear the query. */
+  clearable?: boolean;
+  /** Optional clear side effect. Also enables the clear action. */
   onClear?: () => void;
   /** Optional below-input hint row (e.g. example tokens). */
   hint?: ReactNode;
@@ -22,6 +24,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
     value,
     onValueChange,
     leadingIcon = "ph:magnifying-glass",
+    clearable,
     onClear,
     hint,
     placeholder = "Search…",
@@ -32,7 +35,11 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
   },
   ref,
 ) {
-  const showClear = value.length > 0 && onClear;
+  const showClear = value.length > 0 && (clearable || onClear);
+  function clearQuery() {
+    onClear?.();
+    onValueChange("");
+  }
   return (
     <div className={["ui-search-control", containerClassName ?? ""].filter(Boolean).join(" ")}>
       <div className="ui-search-input">
@@ -48,13 +55,10 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
           onChange={(e) => onValueChange(e.target.value)}
           onKeyDown={(e) => {
             onKeyDown?.(e);
-            // Escape clears a non-empty query (consumers opt in via onClear),
-            // matching the app's other search fields. Defers to a consumer
-            // handler that already consumed the event.
-            if (!e.defaultPrevented && e.key === "Escape" && value && onClear) {
+            // Let callers handle shortcuts before applying the shared clear action.
+            if (!e.defaultPrevented && e.key === "Escape" && showClear) {
               e.preventDefault();
-              onClear();
-              onValueChange("");
+              clearQuery();
             }
           }}
           {...rest}
@@ -63,9 +67,9 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
           <CovenButton variant="ghost" size="icon" density="compact"
             type="button"
             className="ui-search-input-clear"
-            onClick={() => {
-              onClear?.();
-              onValueChange("");
+            onClick={(event) => {
+              event.currentTarget.parentElement?.querySelector("input")?.focus();
+              clearQuery();
             }}
             aria-label="Clear search"
           >

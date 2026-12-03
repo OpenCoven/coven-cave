@@ -5,6 +5,7 @@
 // reachable straight from the Chat → Projects tab, before any other surface
 // has ever mounted.
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+import { SearchField } from "@opencoven/ui/components/search-field";
 import "@/styles/projects.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1246,18 +1247,15 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
               className="projects-access-familiar"
             />
           ) : null}
-          <label className="projects-access-search">
-            <Icon name="ph:magnifying-glass" width={14} aria-hidden />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Find a project…"
-              aria-label="Find a project"
-            />
-            <kbd aria-hidden>/</kbd>
-          </label>
+          <SearchField
+            className="projects-access-search"
+            shortcut="/"
+            ref={searchRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find a project…"
+            aria-label="Find a project"
+          />
           <div className="projects-access-views" role="group" aria-label="View mode">
             {(
               [

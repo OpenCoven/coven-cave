@@ -376,3 +376,20 @@
   border-color: var(--accent-presence);
   background: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-raised));
 }
+
+@media (max-width: 767px) {
+  .chat-list-layout { container: phone-chat-list / size; }
+
+  /* When banners or a short window leave little room for rows, let the
+     controls scroll with the list so every conversation stays reachable. */
+  @container phone-chat-list (max-height: 24rem) {
+    .chat-list-layout > .chat-list-surface {
+      display: block;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .chat-list-surface > .chat-list-dossier { position: static; }
+    .chat-list-surface > .chat-list-scroll { overflow: visible; padding-bottom: var(--space-4); }
+  }
+}

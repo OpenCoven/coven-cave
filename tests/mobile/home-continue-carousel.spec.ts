@@ -45,6 +45,7 @@ const PHONE_WIDTHS = [320, 375, 390, 393];
 async function openHome(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
     window.localStorage.setItem("cave:active-familiar", "nova");
   });
   await page.route("**/api/familiars**", (route) =>
@@ -56,6 +57,7 @@ async function openHome(page: Page) {
   await page.route("**/api/board**", (route) => route.fulfill({ json: { ok: true, cards: [] } }));
   await page.goto("/?mode=home");
   await expect(page.locator(".home-continue")).toBeVisible({ timeout: 45_000 });
+  await expect(cards(page)).toHaveCount(3);
 }
 
 const cards = (page: Page) => page.locator(".home-continue__card");

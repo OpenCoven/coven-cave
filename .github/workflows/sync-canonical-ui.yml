@@ -39,6 +39,7 @@ jobs:
           asset="opencoven-ui-$version.tgz"
           digest=$(jq -er --arg name "$asset" '.assets[] | select(.name == $name) | .digest | select(startswith("sha256:")) | ltrimstr("sha256:")' "$RUNNER_TEMP/release.json")
           gh release download "$tag" --repo OpenCoven/ui --pattern "$asset" --dir "$RUNNER_TEMP"
+          gh release verify-asset "$tag" "$RUNNER_TEMP/$asset" --repo OpenCoven/ui
           node scripts/update-canonical-ui.mjs "$RUNNER_TEMP/$asset" "$digest" "$version"
           if [[ -n "$(git status --porcelain -- vendor/opencoven-ui package.json pnpm-lock.yaml)" ]]; then
             echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -51,7 +52,8 @@ jobs:
           pnpm check:tokens:defined
           pnpm check:ui-consistency
           pnpm exec playwright install --with-deps chromium webkit
-          CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/canonical-file-picker.spec.ts tests/board-github-identity.spec.ts tests/x-publish-recovery.spec.ts tests/first-use-journey.spec.ts --project=desktop --project=iphone-13
+          CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/home-continue-carousel.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/canonical-file-picker.spec.ts tests/board-github-identity.spec.ts tests/x-publish-recovery.spec.ts tests/first-use-journey.spec.ts --project=desktop --project=iphone-13
+          CI=1 pnpm exec playwright test --grep @canonical-search --project=desktop --project=canonical-search-iphone
           CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback' --project=desktop --project=composer-options-iphone
           CI=1 pnpm exec playwright test tests/familiar-studio-destinations.spec.ts --grep @canonical-file-picker --project=desktop --project=canonical-files-iphone
           CI=1 pnpm exec playwright test --grep @canonical-checkbox --project=desktop --project=canonical-checkbox-iphone

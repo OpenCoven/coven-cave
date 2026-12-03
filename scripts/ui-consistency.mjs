@@ -141,6 +141,7 @@ const chartChoiceSurfaces = new Set([
   "src/components/role-surfaces/navigator-surface.tsx",
 ]);
 const setupInputTypes = new Set([...textInputTypes, "radio"]);
+const subscriptionInputTypes = new Set([...textInputTypes, "checkbox"]);
 const boardInputTypes = new Set([...textInputTypes, "date"]);
 
 function isNativeTextField(node, sourceFile, types) {
@@ -210,6 +211,7 @@ function scanTsxSource(sourcePath, source) {
       if (tag === "input") {
         const attribute = name => node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === name);
         const types = tsxStringValues(attribute("type")?.initializer).map(value => value.toLowerCase());
+        if (types.includes("search")) addFinding("components/no-native-search", node);
         if (checkboxSurfaces.has(path) && types.includes("checkbox")) {
           addFinding("components/no-native-migrated-control", node);
         }
@@ -231,7 +233,8 @@ function scanTsxSource(sourcePath, source) {
       const isHostField = path === "src/components/composer-host-chip.tsx" && isNativeTextField(node, sourceFile, textInputTypes);
       const isSetupControl = path === "src/components/first-use-guide.tsx" &&
         (tag === "button" || isNativeTextField(node, sourceFile, setupInputTypes));
-      if (isSetupControl || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
+      const isSubscriptionField = path === "src/components/github-subscriptions-modal.tsx" && isNativeTextField(node, sourceFile, subscriptionInputTypes);
+      if (isSetupControl || isSubscriptionField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
         addFinding("components/no-native-migrated-control", node);
       }
       if (/^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("switch")) {
