@@ -484,11 +484,27 @@ test("response table and diagram actions follow shared sizing and restore focus"
   await expect(expandTable).toBeFocused();
 
   const expandDiagram = reply.getByRole("button", { name: "Expand diagram" });
+  // Reproduce the padded viewBox observed in a live iPhone WebKit transcript.
+  // Swap the rendered block the same way a completed Markdown render does.
+  await expandDiagram.evaluate(button => {
+    const previous = button.closest(".cm-mermaid-diagram")!;
+    const rendered = previous.cloneNode(true) as HTMLElement;
+    rendered.querySelector(".cm-mermaid-expand")!.remove();
+    rendered.querySelector("svg")!.setAttribute("viewBox", "-8 -8 2211 2039");
+    previous.replaceWith(rendered);
+  });
   await expandDiagram.click();
   const viewer = page.getByRole("dialog", { name: "Diagram viewer" });
   const close = viewer.getByRole("button", { name: "Close diagram viewer" });
   await expect(close).toBeFocused();
   expect(await viewer.evaluate(el => el.matches(":modal") && el.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 3)))).toBe(true);
+  const drawing = viewer.locator(".cm-mermaid-viewer__canvas svg > g").first();
+  const bounds = await drawing.boundingBox();
+  expect(bounds?.width).toBeGreaterThan(200);
+  expect(bounds?.height).toBeGreaterThan(40);
+  const stage = await viewer.locator(".cm-mermaid-viewer__stage").boundingBox();
+  if (!bounds || !stage) throw new Error("Expected a visible diagram and stage");
+  expect(Math.abs((bounds.x + bounds.width / 2) - (stage.x + stage.width / 2))).toBeLessThan(10);
   for (const mode of ["light", "dark"]) {
     const paint = await viewer.evaluate((el, mode) => {
       document.documentElement.dataset.mode = mode;

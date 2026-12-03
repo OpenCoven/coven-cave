@@ -33,6 +33,34 @@ type WiredEl = HTMLElement & { _mermaidWired?: boolean };
 
 let activeViewer: { close: () => void } | null = null;
 
+// WebKit can give a Mermaid flowchart a multi-thousand-unit viewBox even
+// when the drawing is only a few hundred units wide. Measure the live group
+// only when it accounts for all visible artwork in the SVG.
+function fitFlowchartViewBox(svg: SVGSVGElement): void {
+  if (!svg.querySelector(".flowchart-link")) return;
+  const graphics = Array.from(svg.children).filter(child =>
+    !child.matches("defs, style, title, desc, metadata, linearGradient, radialGradient"),
+  );
+  const group = graphics[0];
+  if (graphics.length !== 1 || !(group instanceof SVGGElement) || group.hasAttribute("transform")) return;
+
+  let drawing: DOMRect;
+  try {
+    drawing = group.getBBox();
+  } catch {
+    // Some browsers cannot measure an SVG in a hidden transcript.
+    return;
+  }
+  if (drawing.width <= 0 || drawing.height <= 0) return;
+  const padding = 8; // Mermaid's default flowchart diagramPadding, in SVG units.
+  const width = drawing.width + padding * 2;
+  const height = drawing.height + padding * 2;
+  const view = svg.viewBox.baseVal;
+  if (view.width <= width * 2 && view.height <= height * 2) return;
+  svg.setAttribute("viewBox", `${drawing.x - padding} ${drawing.y - padding} ${width} ${height}`);
+  svg.style.maxWidth = `min(100%, ${width}px)`;
+}
+
 /**
  * Wire every (rendered) mermaid diagram inside `container` with an Expand
  * button + click-to-open. Idempotent per DOM element via a `_mermaidWired`
@@ -47,6 +75,7 @@ export function wireMermaidDiagrams(container: HTMLElement): void {
     // Pre-render placeholder / render failure leaves no <svg> — skip; the next
     // settled render will replace this element and we'll wire that one.
     if (!svg) continue;
+    fitFlowchartViewBox(svg);
     (diagram as WiredEl)._mermaidWired = true;
     diagram.classList.add("cm-mermaid-diagram--interactive");
 
