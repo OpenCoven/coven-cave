@@ -5680,8 +5680,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ...(controlsOverride?.runtimeHost ?? runtimeHost ? { runtimeHost: (controlsOverride?.runtimeHost ?? runtimeHost) ?? undefined } : {}),
       },
     };
+    const projectlessSend = explicitNoProject && !requestedProjectRoot;
     const projectRootForRequest = requestedProjectRoot;
-    const projectlessSend = explicitNoProject && !projectRootForRequest;
     sendGenerationRef.current += 1;
     setBusy(true);
     setError(null);
