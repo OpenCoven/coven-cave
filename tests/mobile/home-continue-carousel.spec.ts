@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
  * Home's Continue carousel on phone widths (cave-9oi1s).
@@ -61,6 +61,13 @@ async function openHome(page: Page) {
 const cards = (page: Page) => page.locator(".home-continue__card");
 const next = (page: Page) => page.getByRole("button", { name: "More sessions" });
 
+function measureBounds(element: Locator) {
+  return element.evaluate(node => {
+    const { x, width, height } = node.getBoundingClientRect();
+    return { x, width, height };
+  });
+}
+
 /** Playwright rounds fractional layout to whole CSS pixels, so one pixel of
  *  slack is measurement noise rather than overflow. */
 function horizontalOverflow(page: Page) {
@@ -80,13 +87,15 @@ test.describe("Home Continue carousel on phone widths", () => {
       // The deck and the pager are the two new boxes; neither may reach past
       // the viewport even though the strip is centered inside the hearth card.
       for (const selector of [".home-continue__cards", ".home-continue__pager"]) {
-        const box = await page.locator(selector).boundingBox();
-        expect(box, `${selector} must be laid out at ${width}px`).not.toBeNull();
-        expect(box!.x, `${selector} starts left of the viewport at ${width}px`).toBeGreaterThanOrEqual(-1);
-        expect(
-          box!.x + box!.width,
-          `${selector} runs past the viewport at ${width}px`,
-        ).toBeLessThanOrEqual(width + 1);
+        await expect(async () => {
+          const box = await measureBounds(page.locator(selector));
+          expect(box.width, `${selector} must be laid out at ${width}px`).toBeGreaterThan(0);
+          expect(box.x, `${selector} starts left of the viewport at ${width}px`).toBeGreaterThanOrEqual(-1);
+          expect(
+            box.x + box.width,
+            `${selector} runs past the viewport at ${width}px`,
+          ).toBeLessThanOrEqual(width + 1);
+        }).toPass();
       }
 
       // Turning the page must not introduce overflow either — the last page is
@@ -113,10 +122,11 @@ test.describe("Home Continue carousel on phone widths", () => {
     expect(boxes.length).toBe(3);
     expect(new Set(boxes).size, "stacked cards share one column").toBe(1);
 
-    const button = await next(page).boundingBox();
-    expect(button).not.toBeNull();
-    expect(button!.width, "the pager button is a full touch target").toBeGreaterThanOrEqual(44);
-    expect(button!.height, "the pager button is a full touch target").toBeGreaterThanOrEqual(44);
+    await expect(async () => {
+      const button = await measureBounds(next(page));
+      expect(button.width, "the pager button is a full touch target").toBeGreaterThanOrEqual(44);
+      expect(button.height, "the pager button is a full touch target").toBeGreaterThanOrEqual(44);
+    }).toPass();
   });
 
   test("tapping through the pages works at phone width", async ({ page }) => {

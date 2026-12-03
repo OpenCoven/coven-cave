@@ -482,7 +482,7 @@
   --oc-on-action: var(--primary-foreground);
   --oc-presence: var(--accent-presence);
   --oc-focus: var(--ring-focus);
-  --oc-action-hover: var(--accent-presence-hover);
+  --oc-action-hover: color-mix(in oklch, var(--primary) 97%, var(--primary-foreground));
   --presence: var(--accent-presence);
   --oc-shadow-1: 0 0 transparent;
   --oc-shadow-2: var(--shadow-popover);

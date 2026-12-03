@@ -253,7 +253,7 @@ async function checkBoardFilterClearance(page: Page, testInfo: TestInfo) {
   const filter = actions.getByRole("button", { name: "Filter", exact: true });
   await filter.click();
   await expect(filter).toHaveAttribute("aria-expanded", "true");
-  const option = actions.getByRole("menuitemcheckbox").first();
+  const option = page.getByRole("menu", { name: "Filter sections" }).getByRole("menuitemcheckbox").first();
   await expect(option).toBeChecked();
   await option.click();
   await expect(option).not.toBeChecked();
