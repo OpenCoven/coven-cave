@@ -243,14 +243,15 @@ test("Appearance opens the portrait and backdrop choosers from the keyboard", { 
   await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("region", { name: "Settings for Nova" });
-  await settings.getByRole("button", { name: "Appearance", exact: true }).click();
+  const appearance = settings.getByRole("button", { name: "Appearance", exact: true });
+  await appearance.click();
   const avatar = settings.getByLabel("Choose file", { exact: true });
   const backdrop = settings.getByLabel("Choose image", { exact: true });
-  for (const picker of [avatar, backdrop]) {
+  const backdropSwitch = settings.getByRole("switch", { name: "Show backdrop while this familiar is active" });
+  for (const [previous, picker] of [[appearance, avatar], [backdropSwitch, backdrop]]) {
     await expect(picker).toBeEnabled();
-    await picker.focus();
+    await previous.focus();
     await page.keyboard.press("Tab");
-    await page.keyboard.press("Shift+Tab");
     await expect(picker).toBeFocused();
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), picker.press("Space")]);
     expect(await chooser.element().getAttribute("accept")).toContain("image/png");
