@@ -700,51 +700,55 @@ export function NotificationBell({
             className="notification-row__sheet"
             onKeyDown={closeOnEscape(() => closeActions(row.id))}
           >
-            <button
-              type="button"
-              className="notification-bell__action notification-row__choice focus-ring"
+            <Button
+              variant="secondary"
+              size="xs"
+              className="notification-row__choice"
               data-actions-first=""
               onClick={() => {
-                setActionsRowId(null);
+                closeActions(row.id);
                 toggleRead();
               }}
             >
               {unread ? (count > 1 ? `Mark all ${count} read` : "Mark read") : "Mark unread"}
-            </button>
+            </Button>
             {canSnooze ? (
-              <button
-                type="button"
-                className="notification-bell__action notification-row__choice focus-ring"
+              <Button
+                variant="secondary"
+                size="xs"
+                className="notification-row__choice"
                 onClick={() => {
                   setActionsRowId(null);
                   setSnoozingRowId(row.id);
                 }}
               >
                 Snooze…
-              </button>
+              </Button>
             ) : null}
-            <button
-              type="button"
-              className="notification-bell__action notification-row__choice focus-ring"
+            <Button
+              variant="danger-ghost"
+              size="xs"
+              className="notification-row__choice"
               onClick={() => {
-                setActionsRowId(null);
+                closeActions(row.id);
                 dismissRow();
               }}
             >
               {count > 1 ? `Dismiss all ${count}` : "Dismiss"}
-            </button>
+            </Button>
             {latest.familiarId && fname ? (
-              <button
-                type="button"
-                className="notification-bell__action notification-row__choice focus-ring"
+              <Button
+                variant="secondary"
+                size="xs"
+                className="notification-row__choice"
                 aria-pressed={muted}
                 onClick={() => {
-                  setActionsRowId(null);
+                  closeActions(row.id);
                   toggleRowMute();
                 }}
               >
                 {muted ? `Unmute ${fname}` : `Mute ${fname}`}
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -760,10 +764,11 @@ export function NotificationBell({
               Snooze for
             </span>
             {DEFAULT_SNOOZE_OPTIONS.map((option, index) => (
-              <button
+              <Button
                 key={option.label}
-                type="button"
-                className="notification-bell__action notification-row__choice focus-ring"
+                variant="secondary"
+                size="xs"
+                className="notification-row__choice"
                 data-snooze-first={index === 0 ? "" : undefined}
                 onClick={() => {
                   setSnoozingRowId(null);
@@ -771,15 +776,16 @@ export function NotificationBell({
                 }}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
-            <button
-              type="button"
-              className="notification-bell__action notification-row__choice notification-row__choice--quiet focus-ring"
+            <Button
+              variant="ghost"
+              size="xs"
+              className="notification-row__choice"
               onClick={() => closeSnooze(row.id)}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         ) : null}
       </ListRow>
