@@ -767,7 +767,7 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
     setConfirm(null);
   };
 
-  const anyOverlay = quotaOpen || revisionsOpen || slotPickerOpen || railOpen;
+  const popupOpen = quotaOpen || revisionsOpen || slotPickerOpen;
 
   if (livePublishing) {
     return (
@@ -1468,10 +1468,11 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
         </>
       </SurfaceRoom>
 
-      {anyOverlay && (
+      {(popupOpen || (railCollapsed && railOpen)) && (
         <button
           type="button"
           className="x-comms-scrim"
+          data-dispatch-only={!popupOpen || undefined}
           data-dim={slotPickerOpen ? "true" : undefined}
           aria-label="Close"
           onClick={closeOverlays}

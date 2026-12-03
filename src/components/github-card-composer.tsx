@@ -1081,9 +1081,7 @@ export function GitHubCardComposer({
                 ) : (
                   <div className="ghc-pal__crumb">
                     <span className="ghc-pal__crumb-cmd">{slash.crumb}</span>
-                    <span aria-hidden className="ghc-sec__caret">
-                      <Icon name="ph:caret-right" width={9} />
-                    </span>
+                    <Icon aria-hidden name="ph:caret-right" width={9} />
                     <span className="ghc-pal__label">SUBCOMMAND</span>
                   </div>
                 )}
