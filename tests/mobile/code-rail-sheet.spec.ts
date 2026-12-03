@@ -12,6 +12,9 @@ import { expect, test, type Page } from "@playwright/test";
 // matches this path — self-skips (the desktop third-column path is covered in
 // tests/code-rail.spec.ts). Daemon-less: onboarding dismissed, APIs mocked.
 
+// This journey supplies its own repository and change list through page routes.
+test.use({ serviceWorkers: "block" });
+
 const ISO = "2026-06-12T10:00:00.000Z";
 
 const REPO_SESSION = {
@@ -64,7 +67,7 @@ async function base(page: Page) {
   );
   // /api/changes returns two modified files so the rail is available (repo-linked)
   // and the change-count badge shows.
-  await page.route("**/api/changes**", (route) =>
+  await page.route(url => url.pathname === "/api/changes", (route) =>
     route.fulfill({
       json: {
         ok: true,
@@ -119,6 +122,14 @@ test.describe("mobile code-rail slide-over sheet", () => {
     await expect(page.locator(".workspace-rail")).toHaveCount(0);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
+    await expect(toggle).toHaveAttribute("data-slot", "button");
+    await expect(toggle).toHaveAccessibleDescription("2 changed files");
+    const count = toggle.locator('[data-slot="badge"]');
+    await expect(count).toHaveText("2");
+    const triggerBox = await toggle.boundingBox();
+    const badgeBox = await count.boundingBox();
+    expect(Math.abs(badgeBox!.x + badgeBox!.width - (triggerBox!.x + triggerBox!.width))).toBeLessThanOrEqual(6);
+
     // Opening: the toggle reveals the slide-over sheet (role=dialog) hosting the
     // WorkspaceRail, and aria-expanded flips true.
     await toggle.click();
@@ -130,6 +141,22 @@ test.describe("mobile code-rail slide-over sheet", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     // The pin control is meaningless in a transient sheet → hidden.
     await expect(sheet.getByRole("button", { name: /Pin code rail/ })).toHaveCount(0);
+
+    const files = sheet.getByRole("button", { name: "Files", exact: true });
+    await expect(files).toHaveAttribute("data-slot", "button");
+    await files.click();
+    await expect(files).toHaveAttribute("aria-pressed", "true");
+    expect(await files.evaluate(button => getComputedStyle(button, "::before").content)).toBe('""');
+    const changes = sheet.getByRole("button", { name: "Changes", exact: true });
+    await expect(changes).toHaveAttribute("aria-pressed", "false");
+    await changes.click();
+    await expect(changes).toHaveAttribute("aria-pressed", "true");
+    await expect(changes).toHaveAccessibleDescription("2 changed files");
+    const expand = sheet.getByRole("button", { name: "Expand code rail fullscreen" });
+    await expand.click();
+    await sheet.getByRole("button", { name: "Exit code rail fullscreen" }).click();
+
+    await sheet.screenshot({ path: testInfo.outputPath("open-code-rail.png"), animations: "disabled" });
 
     // Dismiss: tapping the backdrop closes the sheet and restores aria-expanded.
     // The backdrop button spans the full viewport but the sheet panel overlays

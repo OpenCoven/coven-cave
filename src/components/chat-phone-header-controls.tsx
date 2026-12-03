@@ -1,5 +1,7 @@
 "use client";
 
+import { CodeRailToggle } from "@/components/code-rail-toggle";
+
 import { createContext, useContext } from "react";
 import { Icon } from "@/lib/icon";
 
@@ -42,18 +44,6 @@ export function ChatPhoneCodeRailToggle() {
   const codeRail = useContext(ChatPhoneHeaderControlsContext)?.codeRail;
   if (!codeRail) return null;
   return (
-    <button
-      type="button"
-      className="cave-mobile-header-code-rail mobile-code-rail-toggle focus-ring"
-      aria-label={codeRail.open ? "Hide code rail" : "Show code rail"}
-      aria-haspopup="dialog"
-      aria-expanded={codeRail.open}
-      onClick={codeRail.onToggle}
-    >
-      <Icon name="ph:code" width={16} aria-hidden />
-      {codeRail.changeCount > 0 ? (
-        <span className="mobile-code-rail-toggle__badge">{codeRail.changeCount}</span>
-      ) : null}
-    </button>
+    <CodeRailToggle {...codeRail} className="cave-mobile-header-code-rail" />
   );
 }

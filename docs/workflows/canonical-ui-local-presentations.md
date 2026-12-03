@@ -10,6 +10,8 @@ The nine Input groups below now use the public component at all 23 reviewed loca
 
 Six adjacent fields also use Input for the Canvas inspector, commit message and pull request title, group rename, and two workspace paths. Cave’s consistency check covers all nine screens. Settings retains the inline stop-phrase entry beside its removable chips so the entire editor has one focus surface. Issue #6613 owns that exception.
 
+The Chat header, compact workspace and Task work view share the code rail toggle, including its expanded state and changed-file count. The rail uses the package Button and Badge and Cave’s IconButton adapter. Composer environment icons use the secondary text color. The selected rail tab pairs the theme accent with a visible edge marker.
+
 ## Checking changes
 
 Run `pnpm check:ui-consistency` when changing desktop or web controls. It checks repeated static styling on native buttons, inputs, selects, textareas and disclosure summaries throughout `src`. A signature combines the native element, its static role and its sorted CSS classes. The check recognizes JSX string attributes and string literals in JSX expressions. It ignores controls with only focus or screen-reader utilities. Dynamic class expressions and controls constructed through factories still need the inventory review.

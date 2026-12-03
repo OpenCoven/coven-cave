@@ -443,7 +443,6 @@ export const BANKED_UNDEFINED_WITH_FALLBACK = new Map([
   // that carried a fallback, and its `var(--bg-surface, var(--background))` is
   // what told us the token's intended value.
   ["--citation-card-w", 2],
-  ["--composer-pill-gold", 11],
   ["--gh-diff-gutter", 2],
   ["--shadow-panel", 1],
 ]);
