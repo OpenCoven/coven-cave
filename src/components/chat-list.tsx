@@ -16,6 +16,7 @@ import { sessionPrStatus } from "@/lib/session-pr-status";
 import { requestDebugOpen } from "@/lib/chat-debug-store";
 import { UndoToast } from "@/components/ui/undo-toast";
 import { Button } from "@/components/ui/button";
+import { SearchField } from "@opencoven/ui/components/search-field";
 import { IconButton } from "@/components/ui/icon-button";
 import { requestGlobalSearch } from "@/lib/global-search-request";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -915,50 +916,40 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
             stay on one line. Work-kind and view controls live in the overflow
             menu so adding a filter cannot wrap the primary reading path. */}
         <div className="chat-sessions-toolbar mt-3 flex flex-wrap items-center gap-2 px-4 pb-3">
-          <label
+          <div
             role="search"
-            className={[
-              "chat-list-search-control flex h-8 min-w-0 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-raised)]/60 px-2.5 transition-colors focus-within:border-[var(--accent-presence)]/50 focus-within:bg-[var(--bg-raised)]",
-              compact
-                ? "max-w-[520px] flex-1"
-                : "min-w-[160px] max-w-[250px] flex-1",
-            ].join(" ")}
+            aria-label="Sessions"
+            className={`chat-list-search-control relative min-w-0 flex-1 ${compact ? "max-w-[520px]" : "min-w-[160px] max-w-[250px]"}`}
           >
-            <Icon name="ph:magnifying-glass" width={13} className="shrink-0 text-[var(--text-muted)]" />
-            <input
+            <SearchField
               ref={searchRef}
-              type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Escape") return;
-                if (search) {
-                  e.preventDefault();
+              shortcut={search ? undefined : "/"}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && search) {
+                  event.preventDefault();
                   setSearch("");
                 }
               }}
               placeholder="Filter sessions…"
               aria-label="Filter sessions"
-              className="min-w-0 flex-1 bg-transparent text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
             />
-            {!search && (
-              <kbd
-                aria-hidden
-                className="pointer-events-none shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-1 font-mono text-[length:var(--text-2xs)] leading-tight text-[var(--text-muted)]"
-              >
-                /
-              </kbd>
-            )}
             {search && (
-              <IconButton
-                icon="ph:x"
-                size="xs"
-                onClick={() => setSearch("")}
-                aria-label="Clear chat search"
-                className="shrink-0"
-              />
+              <div className="absolute inset-y-0 end-0 flex items-center">
+                <IconButton
+                  icon="ph:x"
+                  size="xs"
+                  onClick={() => {
+                    setSearch("");
+                    searchRef.current?.focus();
+                  }}
+                  aria-label="Clear chat search"
+                  className="ui-search-action"
+                />
+              </div>
             )}
-          </label>
+          </div>
           <IconButton
             icon="ph:globe"
             size="sm"

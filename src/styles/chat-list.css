@@ -393,3 +393,8 @@
     .chat-list-surface > .chat-list-scroll { overflow: visible; padding-bottom: var(--space-4); }
   }
 }
+
+/* The named clear action also returns keyboard focus to the filter. */
+.chat-list-search-control input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
