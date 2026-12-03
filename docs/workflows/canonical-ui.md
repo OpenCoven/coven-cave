@@ -102,7 +102,7 @@ The Chats session filter and linked-task picker use the public SearchField. The 
 
 ## Radio choice inventory
 
-Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. Workspace setup uses an initially unanswered radio group for project access. Changing the familiar or project clears the answer. The remaining 15 JSX radio declarations span seven files.
+Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. Workspace setup uses an initially unanswered radio group for project access. Changing the familiar or project clears the answer. Marketplace uses the shared control for the seed destination. The remaining 13 JSX radio declarations span six files.
 
 | Sources under `src/components/` | Declarations | Behavior the migration must preserve |
 | --- | ---: | --- |
@@ -112,7 +112,7 @@ Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the
 | `composer-options-menu.tsx` | 1 | Migrated. A stored model missing from discovery stays selected until the user chooses another option. Long identifiers wrap within the panel. |
 | `composer-host-chip.tsx` | 1 | Host rows include availability and independent removal actions. |
 | `first-use-guide.tsx` | 1 | Migrated. The named radio group preserves explicit access confirmation and both descriptions. The shared Button and Textarea prepare an unsent draft. |
-| `marketplace/knowledge-pack-seed-modal.tsx` | 2 | Destination options preserve their descriptions, project-specific subfolder and seed review. |
+| `marketplace/knowledge-pack-seed-modal.tsx` | 2 | Migrated. Vault and project destinations use shared radios, and the project subfolder uses the package Input. Optional bundled skills use the package Checkbox. Selections are locked during installation and after success, and can be revised before retrying a failed install. |
 | `familiar-summoning-circle.tsx` | 6 | Vessel, runtime, agent, profile and aura choices preserve selection, availability and focus recovery. |
 | `auto-mode-feedback-modal.tsx` | 1 | Migrated. The shared group starts unrated and supports keyboard selection. Each star has an accessible label. The dialog owns tag selection, note routing and the feedback request. |
 
