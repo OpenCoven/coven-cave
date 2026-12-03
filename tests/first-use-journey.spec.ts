@@ -415,7 +415,7 @@ for (const entry of ["live", "persisted-panel", "persisted-missing-project"] as 
   });
 }
 
-test("a removed familiar stays visible for explicit scope repair before choosing a replacement", async ({ page }) => {
+test("a removed familiar stays visible for explicit scope repair before choosing a replacement", { tag: "@canonical-checkbox" }, async ({ page }) => {
   const state: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
   const f = await fixture(page, state); f.revoke();
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [{ id: "sage", display_name: "Sage", role: "Planner", harness: "codex", projectAccess: "read" }] } }));
@@ -425,6 +425,7 @@ test("a removed familiar stays visible for explicit scope repair before choosing
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await guide.getByText("Familiar scope and defaults", { exact: true }).click();
   const removed = guide.getByRole("checkbox", { name: /Unavailable familiar nova/ });
+  await expect(removed).toHaveAttribute("data-slot", "checkbox");
   await expect(removed).toBeChecked(); expect(f.getState().defaults?.familiarIds).toEqual(["nova"]);
   await guide.getByRole("button", { name: "Back to assistants", exact: true }).click();
   await guide.getByRole("button", { name: /Choose or create a familiar/ }).click();
@@ -469,8 +470,13 @@ test("changing from a Write actor to a Read actor requires a new access choice",
   await guide.getByRole("button", { name: /^Sage/ }).click();
   await expect(guide.locator('li[aria-current="step"]')).toContainText("Choose a project");
   await expect(guide.getByRole("radio", { name: /^Full Read, create/ })).not.toBeChecked();
-  await expect(guide.getByRole("button", { name: "Continue with Read", exact: true })).toBeDisabled();
-  await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
+  await expect(guide.getByRole("button", { name: "Choose access to continue", exact: true })).toBeDisabled();
+  const access = guide.getByRole("radiogroup", { name: "Project access for Sage" });
+  const read = access.getByRole("radio", { name: /^Read Explore files/ });
+  await read.focus();
+  await expect(access.getByRole("radio", { checked: true })).toHaveCount(0);
+  await read.press("Space");
+  await expect(read).toBeChecked();
   await guide.getByRole("button", { name: "Continue with Read", exact: true }).click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cave:chat-composer-controls:v1") ?? "{}").permissionMode)).toBe("read");
 });

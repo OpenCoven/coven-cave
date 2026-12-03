@@ -1468,6 +1468,7 @@ export const SUITES = {
     "src/components/minimalism-invariants.test.ts",
     "src/components/dead-ui-removal.test.ts",
     "scripts/ui-consistency.test.mjs",
+    "scripts/inventory-canonical-ui.test.mjs",
     "scripts/update-canonical-ui.test.mjs",
     "scripts/docs-index.test.mjs",
     "scripts/docs-check.test.mjs",

@@ -50,7 +50,7 @@ test("the Code popover reads and writes the org scope preference", () => {
 
 test("the Code popover reads memberships from the activity API and stays accessible", () => {
   assert.match(section, /\/api\/github\/activity/);
-  assert.match(section, /type="checkbox"/);
+  assert.match(section, /<Checkbox\s+checked=\{checked\}/);
   assert.match(section, /role="alert"/);
   assert.match(section, /usePopoverInitialFocus\(open, GITHUB_ORG_POPOVER_SELECTOR\)/);
   assert.match(section, /focusScopeControl/);
@@ -62,7 +62,6 @@ test("the Code popover preserves compact pointer rhythm and coarse-pointer targe
   for (const className of [
     "github-org-settings__trigger",
     "github-org-settings__segments",
-    "github-org-settings__row",
     "github-org-settings__action",
   ]) {
     assert.match(section, new RegExp(className));
@@ -73,7 +72,7 @@ test("the Code popover preserves compact pointer rhythm and coarse-pointer targe
   );
   assert.match(
     primitives,
-    /\.github-org-settings__segments button,[\s\S]*?\.github-org-settings__row,[\s\S]*?\.github-org-settings__action/,
+    /\.github-org-settings__segments button,[\s\S]*?\.github-org-settings__action/,
   );
 });
 

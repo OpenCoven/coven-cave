@@ -506,15 +506,6 @@ ol.chat-ui-list { list-style-type: decimal; }
   font-variant-numeric: tabular-nums;
 }
 
-.chat-ui-range {
-  width: 100%;
-  min-height: var(--space-6);
-  margin: 0;
-  border-radius: var(--radius-control);
-  accent-color: var(--accent-presence);
-  cursor: pointer;
-}
-
 /* ── states ─────────────────────────────────────────────────────────────── */
 
 .chat-ui-pending {
