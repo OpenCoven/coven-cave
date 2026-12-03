@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
+// These fixtures intercept writes and assert the requests that reach the page router.
+test.use({ serviceWorkers: "block" });
+
 const ISO = "2026-08-25T02:00:00.000Z";
 const SESSION_ID = "composer-access";
 
