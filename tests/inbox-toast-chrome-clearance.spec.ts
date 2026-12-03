@@ -270,8 +270,13 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
   ]);
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
     localStorage.setItem("cave:shell:right-chat-open", "0");
   });
+  // The offline banner wraps above Relations on short phone viewports.
+  await page.route("**/api/daemon/connection**", (route) => route.fulfill({
+    json: { availability: "offline", running: false, target: { mode: "local" } },
+  }));
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/knowledge", (route) => route.fulfill({ json: { ok: true, entries: [] } }));
@@ -295,6 +300,7 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
     });
   });
   await page.goto("/?mode=grimoire");
+  await expect(page.getByText("Daemon offline — open setup to get connected.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Relations", exact: true }).click();
   const explore = page.getByRole("button", { name: "Explore", exact: true });
   await expect(explore).toBeVisible();

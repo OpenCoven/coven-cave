@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchField } from "@opencoven/ui/components/search-field";
 import { Button as CaveAction } from "@/components/ui/button";
 // The Grimoire graph: a force-directed constellation over every doc the Cave
 // keeps (cave-hand). Nodes are docs (and tags), sized by connection count;
@@ -1507,10 +1508,8 @@ export function GrimoireGraphView({
         className="grimoire-graph-toolbar"
       >
         <div className="grimoire-graph-search">
-          <Icon name="ph:magnifying-glass" width={12} aria-hidden className="shrink-0 text-[var(--text-muted)]" />
-          <input
+          <SearchField
             ref={searchRef}
-            type="search"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setResultLimit(40); setStickyId(null); setExplorerOpen(true); }}
             onKeyDown={(e) => {
@@ -1527,7 +1526,7 @@ export function GrimoireGraphView({
             }}
             placeholder="Search documents…"
             aria-label="Highlight graph nodes"
-            className="ui-search-field focus-ring min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="min-w-0 flex-1"
           />
           <button
             type="button"

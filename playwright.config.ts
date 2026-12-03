@@ -260,6 +260,13 @@ export default defineConfig({
       use: { ...devices["Desktop Safari"] },
     },
     {
+      name: "canonical-search-iphone",
+      dependencies: ["preferences-iphone-13"],
+      testMatch: /(?:projects-access|command-palette-reliability|memories-scale|search-field-layout)\.spec\.ts/,
+      grep: /@canonical-search/,
+      use: { ...devices["iPhone 13"] },
+    },
+    {
       name: "composer-options-iphone",
       dependencies: ["preferences-iphone-13"],
       testMatch: /(?:chat-composer-access|composer-runtime-chip)\.spec\.ts/,

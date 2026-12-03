@@ -275,8 +275,8 @@ BASELINES.inlineTsxStyles = 287;
 BASELINES.inlineTsxStyles = 284;
 
 // Measured after the Home/Chats redesign and shared UI migration (#6604, #6613).
-BASELINES.offScaleFontSizePx = 119;
-BASELINES.offScaleSpacingPx = 1323;
+BASELINES.offScaleFontSizePx = 118;
+BASELINES.offScaleSpacingPx = 1320;
 BASELINES.offScaleRadiusPx = 184;
 BASELINES.inlineTsxStyles = 278;
 

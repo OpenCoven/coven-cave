@@ -21,6 +21,7 @@
 // The pager buttons disable at the ends, so the one that disables under the
 // pointer hands focus to its sibling rather than losing it.
 
+import { IconButton } from "@/components/ui/icon-button";
 import {
   useCallback,
   useEffect,
@@ -168,29 +169,27 @@ export function HomeContinue({ sessions, familiarNameById, onOpenSession }: Prop
         <h2 className="home-section-heading">Recent chats</h2>
         {page.count > 1 ? (
           <div className="home-continue__pager" ref={pagerRef}>
-            <button
-              type="button"
-              className="home-continue__page home-continue__page--previous focus-ring"
+            <IconButton
+              icon="ph:caret-left"
+              variant="ghost"
+              className="home-continue__page home-continue__page--previous"
               aria-label="Previous sessions"
               disabled={page.index === 0}
               onClick={() => step(-1)}
-            >
-              <Icon name="ph:caret-left" width={12} aria-hidden />
-            </button>
+            />
             {/* The live region below carries this for screen readers, so the
                 visible counter is decorative and must not be read twice. */}
             <span className="home-continue__pager-count" aria-hidden>
               {page.index + 1} / {page.count}
             </span>
-            <button
-              type="button"
-              className="home-continue__page home-continue__page--next focus-ring"
+            <IconButton
+              icon="ph:caret-right"
+              variant="ghost"
+              className="home-continue__page home-continue__page--next"
               aria-label="More sessions"
               disabled={page.index === page.count - 1}
               onClick={() => step(1)}
-            >
-              <Icon name="ph:caret-right" width={12} aria-hidden />
-            </button>
+            />
           </div>
         ) : null}
       </header>
