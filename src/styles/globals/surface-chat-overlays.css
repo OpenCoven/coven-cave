@@ -272,27 +272,6 @@
   font-size: 11.5px;
   color: var(--color-danger);
 }
-.quick-chat-overlay__input {
-  width: 100%;
-  min-height: 40px;
-  max-height: 128px;
-  resize: none;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-base);
-  padding: var(--space-2) 10px;
-  font-size: var(--text-base);
-  line-height: 1.45;
-  outline: none;
-  field-sizing: content;
-  transition:
-    border-color var(--duration-fast, 120ms) var(--ease-standard, ease),
-    box-shadow var(--duration-fast, 120ms) var(--ease-standard, ease);
-}
-.quick-chat-overlay__input:focus {
-  border-color: var(--accent-presence);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent-presence) 18%, transparent);
-}
 .quick-chat-overlay__actions {
   display: flex;
   align-items: center;

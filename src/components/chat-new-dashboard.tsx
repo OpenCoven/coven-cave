@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import "@/styles/cave-chat.css";
 import "@/styles/home-dashboard.css";
 import "@/styles/first-use-chat.css";
@@ -345,7 +346,7 @@ export function ChatNewDashboard({
           {/* Chat.dc.html 2b: the brief sits directly under the hero, above
               the launcher — you state the work first, and the bands below are
               the shortcut for when it already exists somewhere. */}
-          {firstUse && onPrompt ? <section className="first-chat-starters" aria-label="Choose a starting point">{FIRST_USE_STARTERS.map((starter) => <button type="button" className="first-chat-starter focus-ring" key={starter.title} onClick={() => onPrompt(starter.prompt)}><Icon name={starter.icon} aria-hidden /><strong>{starter.title}</strong><span>{starter.description}</span><Icon name="ph:arrow-right" aria-hidden /></button>)}</section> : null}
+          {firstUse && onPrompt ? <section className="first-chat-starters" aria-label="Choose a starting point">{FIRST_USE_STARTERS.map((starter) => <CovenButton variant="ghost" type="button" className="first-chat-starter focus-ring" key={starter.title} onClick={() => onPrompt(starter.prompt)}><Icon name={starter.icon} aria-hidden /><strong>{starter.title}</strong><span>{starter.description}</span><Icon name="ph:arrow-right" aria-hidden /></CovenButton>)}</section> : null}
           {composer ? (
             <div className="home-dash__composer">
               {composer}
@@ -355,7 +356,7 @@ export function ChatNewDashboard({
                   would teach a modifier nobody needs. */}
               <div className="home-dash__composer-trail">
                 {onSaveDefaults && !defaultsSaved ? (
-                  <button
+                  <CovenButton variant="ghost"
                     type="button"
                     className="home-dash__save-default focus-ring"
                     onClick={onSaveDefaults}
@@ -363,7 +364,7 @@ export function ChatNewDashboard({
                   >
                     <Icon name="ph:sliders-horizontal" width={12} height={12} aria-hidden />
                     Use project by default
-                  </button>
+                  </CovenButton>
                 ) : null}
                 <span className="home-dash__start-hint">
                   <kbd>{keys.enter}</kbd> send

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CaveAction } from "@/components/ui/button";
 import "@/styles/code-reading.css";
 
 /**
@@ -497,24 +498,24 @@ export function CodeReadingInspector({
           ) : null}
           <span className="cri-spacer" />
           {onReference ? (
-            <button type="button" className="ui-btn ui-btn--ghost ui-btn--xs focus-ring" onClick={doReference}>
+            <CaveAction type="button" variant="ghost" size="xs" className="focus-ring" onClick={doReference}>
               Reference in reply
-            </button>
+            </CaveAction>
           ) : null}
           {onQuote ? (
-            <button type="button" className="ui-btn ui-btn--ghost ui-btn--xs focus-ring" onClick={doQuote}>
+            <CaveAction type="button" variant="ghost" size="xs" className="focus-ring" onClick={doQuote}>
               Quote
-            </button>
+            </CaveAction>
           ) : null}
-          <button type="button" className="ui-btn ui-btn--ghost ui-btn--xs focus-ring" onClick={doCopy}>
+          <CaveAction type="button" variant="ghost" size="xs" className="focus-ring" onClick={doCopy}>
             <Icon name="ph:copy" width={11} />
             Copy
-          </button>
+          </CaveAction>
           {canOpen ? (
-            <button type="button" className="ui-btn ui-btn--primary ui-btn--xs focus-ring" onClick={doOpen}>
+            <CaveAction type="button" variant="primary" size="xs" className="focus-ring" onClick={doOpen}>
               Open in workshop
               <Icon name="ph:arrow-square-out" width={11} />
-            </button>
+            </CaveAction>
           ) : null}
         </footer>
       </div>

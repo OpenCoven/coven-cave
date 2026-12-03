@@ -34,3 +34,8 @@ export function placeholderFor(
   const who = familiarName?.trim() || "a familiar";
   return `Describe what you want ${who} to complete…`;
 }
+
+
+export function planningPrompt(prompt: string) {
+  return ["Draft a step-by-step plan for the request below. Identify any open questions and how to verify the result. Stop after presenting the plan.", prompt].filter(Boolean).join("\n\n");
+}

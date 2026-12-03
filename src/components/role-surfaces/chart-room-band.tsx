@@ -14,6 +14,7 @@
  * offers it on request has not.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import type { CSSProperties, ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 import { relativeTime } from "@/lib/relative-time";
@@ -170,15 +171,17 @@ export function ChartRoomBand({
             <Icon name="ph:warning-diamond" width={10} height={10} aria-hidden /> {overdueCount} overdue
           </span>
           {owed ? (
-            <button
+            <CovenButton
+              variant="primary"
+              density="compact"
               type="button"
-              className="cr-btn cr-btn--primary focus-ring"
+              className="cr-btn--primary focus-ring"
               disabled={answering}
               title={`Mark "${owed.question}" answered`}
               onClick={() => onAnswer(owed.stepId)}
             >
               <Icon name="ph:check" width={11} height={11} aria-hidden /> Answered
-            </button>
+            </CovenButton>
           ) : null}
         </span>
       </div>
@@ -225,26 +228,30 @@ export function ChartRoomBand({
               footer={
                 owed ? (
                   <>
-                    <button
+                    <CovenButton
+                      variant="primary"
+                      density="compact"
                       type="button"
-                      className="cr-btn cr-btn--primary focus-ring"
+                      className="cr-btn--primary focus-ring"
                       disabled={answering}
                       onClick={() => onAnswer(owed.stepId)}
                     >
                       <Icon name="ph:check" width={11} height={11} aria-hidden />
                       {answering ? "Answering…" : "Mark answered"}
-                    </button>
-                    <button type="button" className="cr-btn focus-ring" onClick={onCompare}>
+                    </CovenButton>
+                    <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onCompare}>
                       Open the ledger
-                    </button>
+                    </CovenButton>
                     <span className="cr-lens__spacer" />
-                    <button
+                    <CovenButton
+                      variant="ghost"
+                      density="compact"
                       type="button"
-                      className="cr-btn cr-btn--quiet focus-ring"
+                      className="focus-ring"
                       onClick={() => onReveal(owed.stepId)}
                     >
                       Show it in the flow <Icon name="ph:arrow-up-right" width={9} height={9} aria-hidden />
-                    </button>
+                    </CovenButton>
                   </>
                 ) : null
               }
@@ -294,15 +301,18 @@ export function ChartRoomBand({
               onFlip={() => onFlip(flipped === "stats" ? null : "stats")}
               head={
                 openPanel === "stats" ? (
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
+                    size="icon"
                     type="button"
-                    className="cr-icon-btn focus-ring"
+                    className="focus-ring"
                     aria-label="Show all project stats"
                     title="Show every project at full size"
                     onClick={onOpenStats}
                   >
                     <Icon name="ph:arrows-out-simple" width={11} height={11} aria-hidden />
-                  </button>
+                  </CovenButton>
                 ) : null
               }
             >
@@ -403,28 +413,34 @@ export function ChartRoomBand({
                       <span className="cr-proposal__main">
                         <span className="cr-proposal__text">{proposal.text}</span>
                         <span className="cr-proposal__actions">
-                          <button
+                          <CovenButton
+                            variant="primary"
+                            density="compact"
                             type="button"
-                            className="cr-btn cr-btn--primary focus-ring"
+                            className="cr-btn--primary focus-ring"
                             onClick={() => onApplyProposal(proposal)}
                           >
                             <Icon name="ph:check" width={10} height={10} aria-hidden /> {proposal.actionLabel}
-                          </button>
-                          <button
+                          </CovenButton>
+                          <CovenButton
+                            variant="ghost"
+                            density="compact"
                             type="button"
-                            className="cr-btn cr-btn--quiet focus-ring"
+                            className="focus-ring"
                             onClick={() => onShowProposal(proposal)}
                           >
                             <Icon name="ph:crosshair-simple" width={10} height={10} aria-hidden /> Show me
-                          </button>
+                          </CovenButton>
                           <span className="cr-lens__spacer" />
-                          <button
+                          <CovenButton
+                            variant="ghost"
+                            density="compact"
                             type="button"
-                            className="cr-btn cr-btn--quiet focus-ring"
+                            className="focus-ring"
                             onClick={() => onDismissProposal(proposal)}
                           >
                             Dismiss
-                          </button>
+                          </CovenButton>
                         </span>
                       </span>
                     </li>
@@ -505,9 +521,9 @@ function Panel({
           <header className="cr-panel__head">
             <Icon name={explainer.icon} width={12} height={12} aria-hidden />
             <span className="cr-eyebrow cr-eyebrow--accent">{explainer.title}</span>
-            <button type="button" className="cr-btn cr-btn--quiet focus-ring" onClick={onFlip}>
+            <CovenButton variant="ghost" density="compact" type="button" className="focus-ring" onClick={onFlip}>
               ← Back
-            </button>
+            </CovenButton>
           </header>
           <ul className="cr-panel__body">
             {explainer.lines.map((line) => (

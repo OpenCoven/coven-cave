@@ -45,18 +45,13 @@ letting it drift.**
   `src/styles/globals/foundations.css`). Density is a feature; illegibility
   is a bug.
 
-### OpenCoven UI reference boundary
+### OpenCoven UI component ownership
 
-The [OpenCoven UI Coven presentation](https://github.com/OpenCoven/ui/blob/main/apps/specimens/src/coven-theme.css) supplies the default neutral surfaces, ink, lavender accent, reading face, editorial face, and monospace face. Normal `pnpm dev` startup refreshes the bundled values and uses the last copy offline. Run `pnpm theme:sync` to refresh them explicitly or `pnpm theme:sync --check` to detect drift. Release builds use the reviewed, checked-in values. Appearance choices continue to override the defaults. Cave's production authority remains this document plus `src/components/ui/` and `src/styles/globals/primitives.css` for interactive components and accessibility behavior.
+The version of `@opencoven/ui` pinned in Cave’s manifest and lockfile supplies shared component implementations and the public Coven presentation. The specimen and Cave import the same `@opencoven/ui/coven.css` stylesheet. Cave maps the public roles to its existing surface tokens and owns the alternate palettes, user appearance preferences and locally bundled font files.
 
-| Decision | Boundary |
-|---|---|
-| **Adopt** | Semantic patterns that clarify the agent surface: composer control grammar; editorial message hierarchy; provenance-first context; direct-verb actions with visible consequences; run-rail/backstage hierarchy; responsive layout, visible focus, keyboard access, and reduced-motion behavior. |
-| **Adapt** | Rebuild an adopted pattern with Cave's existing `ui-*` primitives, Phosphor icon registry, interface-copy contract, and semantic tokens. Preserve the shipped 12-theme × 2-mode model (`data-theme` × `data-mode`), current behavior, and accessibility before changing presentation. |
-| **Reject** | Raw color literals in component styles, the upstream `data-accent` / `data-density` theme model as a Cave replacement, direct HTML or package dependency, fixture copy, a parallel primitive system, or `bui-*` vocabulary on product surfaces. The Beautiful UI adapter remains confined to `src/components/ui/beautiful/`, `src/styles/beautiful-ui.css`, and its explicit `/aesthetic/beautiful` gallery. |
+Use the package’s public component subpaths for shared rendering. Keep an adapter in `src/components/ui` when callers depend on Cave field descriptions, focus restoration, keyboard shortcuts, announcement policy or the native shell. Product state, workspace access and network requests belong in Cave. An upstream package release is the unit of production updates.
 
-This is convergence, not vendoring: OpenCoven UI supplies inspectable evidence
-and prompts; Cave owns production implementation and decides what ships.
+Run `pnpm dev:ui /path/to/OpenCoven/ui` from the consumer worktree to watch upstream edits locally. Normal builds use the pinned artifact in `vendor/opencoven-ui`. See [the component update workflow](workflows/canonical-ui.md).
 
 ### Inline disclosure inventory
 
@@ -104,7 +99,7 @@ color.
 
 ### Structure
 - Borders: `--border-hairline` (12% foreground mix) for nearly everything;
-  `--border-strong` (48% dark / 60% light) for inputs and interactive
+  `--border-strong` (76% dark / 60% light) for inputs and interactive
   boundaries — it must hold ≥3:1 against the base surface (WCAG 1.4.11).
   Because they derive from `--foreground`, they invert automatically in light
   mode.
@@ -472,6 +467,4 @@ decisions; `docs/specs/` holds the frozen predecessors) ·
 `src/styles/globals/foundations.css` (the annotated token contract) ·
 `src/styles/globals/themes.css` (per-theme palettes) ·
 `src/styles/globals/primitives.css` (shared `.ui-*` classes) ·
-[ui.opencoven.ai](https://ui.opencoven.ai) (self-contained component library
-and specimen lab — reference direction only, never authoritative over shipped
-code).*
+[ui.opencoven.ai](https://ui.opencoven.ai) (upstream component library and specimen).*

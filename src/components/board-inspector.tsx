@@ -1,5 +1,8 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Textarea as CovenTextarea } from "@opencoven/ui/components/ui/textarea";
 import { Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import { SearchInput } from "@/components/ui/search-input";
 
@@ -178,29 +181,24 @@ function InlinePATSetup({ onSaved }: { onSaved: () => void }) {
       </div>
       <div className="[display:flex]! [flex-direction:column]! [gap:var(--space-1)]!">
         <label className="[font-size:var(--text-2xs)]! [color:var(--text-muted)]! [font-weight:500]!">GitHub username</label>
-        <input type="text" value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="your-username"
-          className="[background:var(--bg-base)]! [border:1px_solid_var(--border-hairline)]! [border-radius:6px]! [padding:5px_var(--space-2)]! [font-size:var(--text-xs)]! [color:var(--text-primary)]! [outline:none]! [width:100%]! [box-sizing:border-box]!" />
+        <CovenInput density="compact" aria-label="GitHub username" type="text" value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="your-username" />
       </div>
       <div className="[display:flex]! [flex-direction:column]! [gap:var(--space-1)]!">
         <label className="[font-size:var(--text-2xs)]! [color:var(--text-muted)]! [font-weight:500]!">
           Personal Access Token <span className="[font-weight:400]!">(optional)</span>
         </label>
-        <input type="password" value={pat} onChange={(e) => setPat(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="ghp_…"
-          className="[background:var(--bg-base)]! [border:1px_solid_var(--border-hairline)]! [border-radius:6px]! [padding:5px_var(--space-2)]! [font-size:var(--text-xs)]! [color:var(--text-primary)]! [outline:none]! [width:100%]! [box-sizing:border-box]!" />
+        <CovenInput density="compact" aria-label="Personal access token" type="password" value={pat} onChange={(e) => setPat(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="ghp_…" />
       </div>
       {error && <p className="[font-size:var(--text-2xs)]! [color:var(--color-danger)]! [margin:0]!">{error}</p>}
       <div className="[display:flex]! [align-items:center]! [justify-content:space-between]! [margin-top:2px]!">
-        <button type="button" onClick={() => void openExternalUrl(GITHUB_PAT_URL)}
-          className="[background:transparent]! [border:0]! [padding:0]! [font-size:var(--text-2xs)]! [color:var(--accent-presence)]! [text-decoration:none]! [cursor:pointer]!">
+        <CovenButton variant="link" density="compact" type="button" onClick={() => void openExternalUrl(GITHUB_PAT_URL)}>
           Generate PAT →
-        </button>
-        <button type="button" disabled={(!pat.trim() && !usernameInput.trim()) || saving} onClick={() => void save()}
-          style={{ background: "var(--accent-presence)", color: "var(--text-primary)", border: "none", borderRadius: 6,
-            padding: "4px 12px", fontSize: 11, fontWeight: 500, cursor: "pointer", opacity: saving ? 0.6 : 1 }}>
+        </CovenButton>
+        <CovenButton variant="presence" density="compact" type="button" disabled={(!pat.trim() && !usernameInput.trim()) || saving} onClick={() => void save()}>
           {saving ? "Verifying…" : "Save"}
-        </button>
+        </CovenButton>
       </div>
     </div>
   );
@@ -336,14 +334,16 @@ function GitHubAttachSection({
           GitHub
           {attachedItems.length > 0 && <span className="board-drawer-count-pill">{attachedItems.length}</span>}
         </span>
-        <button
+        <CovenButton
+          variant="outline"
+          density="compact"
+          aria-expanded={open}
           type="button"
-          className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_var(--space-2)]!"
           onClick={() => setOpen((v) => !v)}
         >
           <Icon name={open ? "ph:caret-up" : "ph:github-logo"} width={11} />
           {open ? "Hide" : "Attach"}
-        </button>
+        </CovenButton>
       </div>
 
       {attachedItems.length > 0 && (
@@ -361,14 +361,17 @@ function GitHubAttachSection({
                   {item.repo}{item.number != null ? " #" + item.number : ""} — {item.title}
                 </span>
               </button>
-              <button
+              <CovenButton
+                variant="ghost"
+                density="compact"
+                size="icon"
+                aria-label="Detach"
                 type="button"
-                className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:1px_6px]!"
                 onClick={() => detach(item.url)}
                 title="Detach"
               >
                 <Icon name="ph:x-bold" width={9} />
-              </button>
+              </CovenButton>
             </div>
           ))}
         </div>
@@ -412,13 +415,14 @@ function GitHubAttachSection({
                   ? "Couldn’t load all GitHub sources — there may be work this list can’t see."
                   : "No open issues, PRs, or review requests assigned to you."}
                 {partial && (
-                  <button
-                    type="button"
-                    className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_var(--space-2)]! [margin-left:6px]!"
+                  <CovenButton
+                    variant="outline"
+                    density="compact"
+                    type="button" className="ml-1.5"
                     onClick={() => setFetchKey((k) => k + 1)}
                   >
                     Retry
-                  </button>
+                  </CovenButton>
                 )}
               </div>
             )}
@@ -453,28 +457,27 @@ function GitHubAttachSection({
                   </div>
                   <div className="[display:flex]! [gap:var(--space-1)]! [flex-shrink:0]!">
                     {fam && (
-                      <button
+                      <CovenButton
+                        variant="outline"
+                        density="compact"
                         type="button"
-                        className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_7px]!"
                         title={"Assign to " + fam.display_name}
                         onClick={() => assignAgent(item)}
                       >
                         <Icon name="ph:user-bold" width={10} />
                         {fam.display_name}
-                      </button>
+                      </CovenButton>
                     )}
-                    <button
+                    <CovenButton
+                      variant={attached ? "secondary" : "outline"}
+                      density="compact"
+                      aria-pressed={attached}
                       type="button"
-                      className="board-toolbar-btn"
-                      style={{
-                        fontSize: 10, padding: "2px 7px",
-                        ...(attached ? { color: "var(--accent-presence)", borderColor: "var(--accent-presence)" } : {}),
-                      }}
                       onClick={() => attached ? detach(item.url) : attach(item)}
                     >
                       <Icon name={attached ? "ph:check-bold" : "ph:paperclip-bold"} width={10} />
                       {attached ? "Attached" : "Attach"}
-                    </button>
+                    </CovenButton>
                   </div>
                 </div>
               );
@@ -490,13 +493,14 @@ function GitHubAttachSection({
                 <Icon name={partial ? "ph:warning-circle" : "ph:info"} width={11} className="shrink-0" />
                 <span className="[flex:1]! [min-width:0]!">{disclosure}</span>
                 {partial && (
-                  <button
+                  <CovenButton
+                    variant="outline"
+                    density="compact"
                     type="button"
-                    className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:1px_6px]!"
                     onClick={() => setFetchKey((k) => k + 1)}
                   >
                     Retry
-                  </button>
+                  </CovenButton>
                 )}
               </div>
             )}
@@ -603,14 +607,16 @@ function AsanaAttachSection({
           Asana
           {attachedItems.length > 0 && <span className="board-drawer-count-pill">{attachedItems.length}</span>}
         </span>
-        <button
+        <CovenButton
+          variant="outline"
+          density="compact"
+          aria-expanded={open}
           type="button"
-          className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_var(--space-2)]!"
           onClick={() => setOpen((v) => !v)}
         >
           <Icon name={open ? "ph:caret-up" : "ph:check-circle"} width={11} />
           {open ? "Hide" : "Attach"}
-        </button>
+        </CovenButton>
       </div>
 
       {attachedItems.length > 0 && (
@@ -628,14 +634,17 @@ function AsanaAttachSection({
                   {item.title}{subtitle(item) ? ` — ${subtitle(item)}` : ""}
                 </span>
               </button>
-              <button
+              <CovenButton
+                variant="ghost"
+                density="compact"
+                size="icon"
+                aria-label="Detach"
                 type="button"
-                className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:1px_6px]!"
                 onClick={() => detach(item.url)}
                 title="Detach"
               >
                 <Icon name="ph:x-bold" width={9} />
-              </button>
+              </CovenButton>
             </div>
           ))}
         </div>
@@ -697,18 +706,16 @@ function AsanaAttachSection({
                     </div>
                   </div>
                   <div className="[display:flex]! [gap:var(--space-1)]! [flex-shrink:0]!">
-                    <button
+                    <CovenButton
+                      variant={attached ? "secondary" : "outline"}
+                      density="compact"
+                      aria-pressed={attached}
                       type="button"
-                      className="board-toolbar-btn"
-                      style={{
-                        fontSize: 10, padding: "2px 7px",
-                        ...(attached ? { color: "var(--accent-presence)", borderColor: "var(--accent-presence)" } : {}),
-                      }}
                       onClick={() => attached ? detach(item.url) : attach(item)}
                     >
                       <Icon name={attached ? "ph:check-bold" : "ph:paperclip-bold"} width={10} />
                       {attached ? "Attached" : "Attach"}
-                    </button>
+                    </CovenButton>
                   </div>
                 </div>
               );
@@ -791,14 +798,17 @@ function LinksSection({
                   </span>
                 )}
                 <span className="step-actions [display:flex]! [align-items:center]! [gap:2px]!">
-                  <button
+                  <CovenButton
+                    variant="destructive-ghost"
+                    density="compact"
+                    size="icon"
+                    aria-label="Remove link"
                     type="button"
-                    className="board-toolbar-btn [padding:1px_var(--space-1)]! [color:var(--color-danger)]!"
                     onClick={() => deleteLink(link)}
                     title="Remove link"
                   >
                     <Icon name="ph:x-bold" width={9} />
-                  </button>
+                  </CovenButton>
                 </span>
               </li>
             );
@@ -808,23 +818,25 @@ function LinksSection({
 
       {/* Add link input */}
       <div className="[display:flex]! [gap:6px]! [align-items:center]!">
-        <input
+        <CovenInput
+          density="compact"
+          aria-label="Link URL"
           ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addLink(); } }}
-          placeholder="Paste a URL…"
-          className="[flex:1]! [background:var(--bg-elevated)]! [border:1px_solid_var(--border-hairline)]! [border-radius:6px]! [padding:5px_9px]! [font-size:var(--text-sm)]! [color:var(--text-primary)]! [outline:none]!"
+          placeholder="Paste a URL…" className="flex-1"
         />
-        <button
+        <CovenButton
+          variant="outline"
+          density="compact"
           type="button"
-          className="board-toolbar-btn [padding:var(--space-1)_10px]! [font-size:var(--text-xs)]!"
           onClick={addLink}
           disabled={!draft.trim() || !isValidUrl(draft.trim())}
         >
           <Icon name="ph:plus-bold" width={11} />
           Add
-        </button>
+        </CovenButton>
       </div>
 
       {/* CSS for hover reveal on link actions */}
@@ -937,15 +949,17 @@ function AttachmentsSection({
               <span className="[font-size:var(--text-2xs)]! [color:var(--text-muted)]! [flex-shrink:0]!">
                 {formatAttachmentSize(att.size)}
               </span>
-              <button
+              <CovenButton
+                variant="destructive-ghost"
+                density="compact"
+                size="icon"
                 type="button"
-                className="board-toolbar-btn [padding:1px_var(--space-1)]! [color:var(--color-danger)]! [flex-shrink:0]!"
                 onClick={() => removeAt(i)}
                 title={`Remove ${att.name}`}
                 aria-label={`Remove ${att.name}`}
               >
                 <Icon name="ph:x-bold" width={9} />
-              </button>
+              </CovenButton>
             </li>
           ))}
         </ul>
@@ -957,16 +971,17 @@ function AttachmentsSection({
         hidden
         onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }}
       />
-      <button
+      <CovenButton
+        variant="outline"
+        density="compact"
         type="button"
-        className="board-toolbar-btn [padding:var(--space-1)_10px]! [font-size:var(--text-xs)]!"
         onClick={() => fileInputRef.current?.click()}
         disabled={busy || atCap}
         title={atCap ? `Attachment limit reached (${MAX_CARD_ATTACHMENTS})` : "Attach files to this task — or drop them onto this section"}
       >
         <Icon name="ph:paperclip" width={11} />
         {busy ? "Adding…" : atCap ? "Limit reached" : dropActive ? "Drop files to attach" : "Add files"}
-      </button>
+      </CovenButton>
     </div>
   );
 }
@@ -1107,39 +1122,39 @@ function StepsSection({
               {/* Actions */}
               <span className="step-actions [display:flex]! [gap:2px]! [flex-shrink:0]!">
                 {i > 0 && (
-                  <button type="button" className="board-toolbar-btn [padding:1px_var(--space-1)]!"
+                  <CovenButton variant="ghost" density="compact" size="icon" aria-label="Move up" type="button"
                     onClick={() => reorderStep(step.id, -1)} title="Move up">
                     <Icon name="ph:arrow-up-bold" width={9} />
-                  </button>
+                  </CovenButton>
                 )}
                 {i < steps.length - 1 && (
-                  <button type="button" className="board-toolbar-btn [padding:1px_var(--space-1)]!"
+                  <CovenButton variant="ghost" density="compact" size="icon" aria-label="Move down" type="button"
                     onClick={() => reorderStep(step.id, 1)} title="Move down">
                     <Icon name="ph:arrow-down-bold" width={9} />
-                  </button>
+                  </CovenButton>
                 )}
-                <button type="button" className="board-toolbar-btn [padding:1px_var(--space-1)]! [color:var(--color-danger)]!"
+                <CovenButton variant="destructive-ghost" density="compact" size="icon" aria-label="Delete step" type="button"
                   onClick={() => deleteStep(step.id)} title="Delete step">
                   <Icon name="ph:x-bold" width={9} />
-                </button>
+                </CovenButton>
               </span>
 
               {/* Step schedule — places this step on the Gantt under "group by Task". */}
               <div className="[display:flex]! [flex-basis:100%]! [gap:6px]! [align-items:center]! [padding-left:23px]!">
-                <input
+                <CovenInput
+                  density="compact"
                   type="date"
                   aria-label={`Start date for step: ${step.text}`}
                   value={step.startDate ?? ""}
-                  onChange={(e) => setStepDate(step.id, "startDate", e.target.value)}
-                  className="[font-size:var(--text-xs)]! [padding:1px_var(--space-1)]! [border-radius:4px]! [border:1px_solid_var(--border-hairline)]! [background:var(--bg-base)]! [color:var(--text-secondary)]!"
+                  onChange={(e) => setStepDate(step.id, "startDate", e.target.value)} className="w-auto"
                 />
                 <Icon name="ph:arrow-right" className="[font-size:var(--text-xs)]! [color:var(--text-muted)]!" />
-                <input
+                <CovenInput
+                  density="compact"
                   type="date"
                   aria-label={`End date for step: ${step.text}`}
                   value={step.endDate ?? ""}
-                  onChange={(e) => setStepDate(step.id, "endDate", e.target.value)}
-                  className="[font-size:var(--text-xs)]! [padding:1px_var(--space-1)]! [border-radius:4px]! [border:1px_solid_var(--border-hairline)]! [background:var(--bg-base)]! [color:var(--text-secondary)]!"
+                  onChange={(e) => setStepDate(step.id, "endDate", e.target.value)} className="w-auto"
                 />
               </div>
             </li>
@@ -1149,23 +1164,25 @@ function StepsSection({
 
       {/* Add step input */}
       <div className="[display:flex]! [gap:6px]! [align-items:center]!">
-        <input
+        <CovenInput
+          density="compact"
+          aria-label="Add a step"
           ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addStep(); } }}
-          placeholder="Add a step…"
-          className="[flex:1]! [background:var(--bg-elevated)]! [border:1px_solid_var(--border-hairline)]! [border-radius:6px]! [padding:5px_9px]! [font-size:var(--text-sm)]! [color:var(--text-primary)]! [outline:none]!"
+          placeholder="Add a step…" className="flex-1"
         />
-        <button
+        <CovenButton
+          variant="outline"
+          density="compact"
           type="button"
-          className="board-toolbar-btn [padding:var(--space-1)_10px]! [font-size:var(--text-xs)]!"
           onClick={addStep}
           disabled={!draft.trim()}
         >
           <Icon name="ph:plus-bold" width={11} />
           Add
-        </button>
+        </CovenButton>
       </div>
 
       {/* CSS for hover reveal on step actions */}
@@ -1938,8 +1955,8 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
       <div className="board-drawer-backdrop" onClick={close} />
       <div ref={dialogRef} className={`board-drawer${closing ? " board-drawer--closing" : ""}`} role="dialog" aria-modal aria-label="Card inspector" tabIndex={-1}>
         <div className="board-drawer-header">
-          <input
-            className="board-drawer-title-input"
+          <CovenInput
+            density="compact" className="board-drawer-title-input"
             defaultValue={card.title}
             aria-label="Card title"
             spellCheck={false}
@@ -1952,9 +1969,9 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
               else e.target.value = card.title;
             }}
           />
-          <button type="button" className="board-drawer-close" onClick={close} aria-label="Close">
+          <CovenButton variant="ghost" density="compact" size="icon" type="button" className="board-drawer-close" onClick={close} aria-label="Close">
             <Icon name="ph:x-bold" width={12} />
-          </button>
+          </CovenButton>
         </div>
 
         <div className="board-drawer-body">
@@ -2108,7 +2125,9 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
                   <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
                 </div>
               ) : allowCustomModel ? (
-                <input
+                <CovenInput
+                  density="compact"
+                  aria-label="Custom model"
                   className="board-drawer-field-input"
                   value={customModelDraft}
                   onChange={(event) => setCustomModelDraft(event.target.value)}
@@ -2137,7 +2156,9 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
             <div className="board-drawer-grid-2">
               <div className="board-drawer-field">
                 <div className="board-drawer-field-label">Start date</div>
-                <input
+                <CovenInput
+                  density="compact"
+                  aria-label="Start date"
                   className="board-drawer-field-input"
                   type="date"
                   value={card.startDate ?? ""}
@@ -2146,7 +2167,9 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
               </div>
               <div className="board-drawer-field">
                 <div className="board-drawer-field-label">End date</div>
-                <input
+                <CovenInput
+                  density="compact"
+                  aria-label="End date"
                   className="board-drawer-field-input"
                   type="date"
                   value={card.endDate ?? ""}
@@ -2299,7 +2322,9 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
 
           <div className="board-drawer-field">
             <div className="board-drawer-field-label"><Icon name="ph:note-bold" width={11} /> Notes</div>
-            <textarea
+            <CovenTextarea
+              density="compact"
+              aria-label="Notes"
               className="board-drawer-field-textarea"
               defaultValue={card.notes}
               placeholder="Context, decisions, things to remember…"
@@ -2327,12 +2352,12 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
               </div>
             )}
             <div className="[display:flex]! [gap:6px]!">
-              <input className="board-drawer-field-input [flex:1]!" placeholder="Add label…"
+              <CovenInput density="compact" aria-label="Add label" className="board-drawer-field-input flex-1" placeholder="Add label…"
                 value={newLabel} onChange={(e) => setNewLabel(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLabel(); } }} />
-              <button type="button" className="board-toolbar-btn" onClick={addLabel} disabled={!newLabel.trim()}>
+              <CovenButton variant="outline" density="compact" type="button" onClick={addLabel} disabled={!newLabel.trim()}>
                 <Icon name="ph:plus-bold" width={11} /> Add
-              </button>
+              </CovenButton>
             </div>
           </div>
 
@@ -2341,16 +2366,17 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
               <span className="[display:inline-flex]! [align-items:center]! [gap:5px]!">
                 Lifecycle
               </span>
-              <button
+              <CovenButton
+                variant="outline"
+                density="compact"
                 type="button"
-                className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_var(--space-2)]!"
                 onClick={() => setLifecycleOpen((v) => !v)}
                 aria-expanded={lifecycleOpen}
                 title={lifecycleOpen ? "Hide lifecycle details" : "Show lifecycle details"}
               >
                 <Icon name={lifecycleOpen ? "ph:caret-up" : "ph:caret-down"} width={11} />
                 {lifecycleOpen ? "Hide" : "Show"}
-              </button>
+              </CovenButton>
             </div>
             {lifecycleOpen && (
               <>
@@ -2415,18 +2441,18 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
           {deleteConfirm ? (
             <div className="board-drawer-confirm">
               <span className="board-drawer-confirm-text">Delete this card?</span>
-              <button type="button" className="board-toolbar-btn" onClick={() => setDeleteConfirm(false)}>Cancel</button>
-              <button type="button" className="board-drawer-delete-btn board-drawer-delete-btn--solid"
+              <CovenButton variant="outline" density="compact" type="button" onClick={() => setDeleteConfirm(false)}>Cancel</CovenButton>
+              <CovenButton variant="destructive" density="compact" type="button"
                 onClick={async () => { await onDelete(card.id); close(); }}>
                 <Icon name="ph:trash" width={11} /> Delete
-              </button>
+              </CovenButton>
             </div>
           ) : (
-            <button type="button" className="board-drawer-delete-btn" onClick={() => setDeleteConfirm(true)}>
+            <CovenButton variant="destructive-ghost" density="compact" type="button" onClick={() => setDeleteConfirm(true)}>
               <Icon name="ph:trash" width={11} /> Delete
-            </button>
+            </CovenButton>
           )}
-          <button type="button" className="board-toolbar-btn" onClick={close}>Close</button>
+          <CovenButton variant="outline" density="compact" type="button" onClick={close}>Close</CovenButton>
         </div>
       </div>
     </>,

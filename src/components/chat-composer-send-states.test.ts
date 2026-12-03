@@ -34,12 +34,12 @@ const submitRow = submitRowMatch[0];
 // to ready via data-typing="true" once the draft (or an attachment) exists.
 assert.match(
   submitRow,
-  /className="cave-composer-send focus-ring transition-colors"[\s\S]*?aria-label="Send message"/,
+  /className="cave-composer-send focus-ring transition-colors"[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "the resting send control keeps the plain cave-composer-send class",
 );
 assert.match(
   submitRow,
-  /data-typing=\{input\.trim\(\) \? "true" : undefined\}[\s\S]*?className="cave-composer-send focus-ring transition-colors"[\s\S]*?aria-label="Send message"/,
+  /data-typing=\{input\.trim\(\) \? "true" : undefined\}[\s\S]*?className="cave-composer-send focus-ring transition-colors"[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "the ready state is signalled by data-typing=true on the plain send control",
 );
 assert.match(

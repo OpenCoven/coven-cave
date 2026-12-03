@@ -108,6 +108,48 @@ function tsxStringValues(initializer) {
   return [];
 }
 
+const migratedAdapters = new Set([
+  "button", "icon-button", "tabs", "disclosure", "popover", "text-input", "text-area",
+  "search-input", "error-state", "empty-state", "modal", "undo-toast", "settings-save-toast",
+  "select", "property-pill", "settings-controls", "drawer-layer", "lifecycle-badge", "session-status-pill",
+].map(name => `src/components/ui/${name}.tsx`));
+const nativeControls = new Set(["button", "input", "textarea", "select", "details", "summary"]);
+
+const textInputTypes = new Set(["text", "search", "email", "url", "password", "tel"]);
+
+const boardFieldSurfaces = new Set([
+  "board-inspector", "board-inspector-debug", "board-view", "board-gantt",
+  "new-card-modal", "project-settings-modal", "asana-connect-inline",
+].map(name => `src/components/${name}.tsx`));
+const chartChoiceSurfaces = new Set([
+  "src/components/role-surfaces/chart-room-chain.tsx",
+  "src/components/role-surfaces/navigator-surface.tsx",
+]);
+const boardInputTypes = new Set([...textInputTypes, "date"]);
+
+function isNativeTextField(node, sourceFile, types) {
+  const tag = node.tagName.getText(sourceFile);
+  if (tag === "textarea") return true;
+  if (tag !== "input") return false;
+  const type = node.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "type");
+  return !type || tsxStringValues(type.initializer).some(value => types.has(value.toLowerCase()));
+}
+
+// Resolve against the reviewed package pin. Its exports map owns the public
+// module names, including any new families introduced in future releases.
+const packageImports = new Map();
+function isMissingUiExport(specifier) {
+  if (specifier !== "@opencoven/ui" && !specifier.startsWith("@opencoven/ui/")) return false;
+  if (!packageImports.has(specifier)) {
+    try {
+      packageImports.set(specifier, !statSync(fileURLToPath(import.meta.resolve(specifier))).isFile());
+    } catch {
+      packageImports.set(specifier, true);
+    }
+  }
+  return packageImports.get(specifier);
+}
+
 function scanTsxSource(sourcePath, source) {
   const sourceFile = ts.createSourceFile(
     sourcePath,
@@ -136,6 +178,39 @@ function scanTsxSource(sourcePath, source) {
   };
 
   const visit = (node) => {
+    const specifier = ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
+      ? node.moduleSpecifier
+      : ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === "require"))
+        ? node.arguments[0]
+        : undefined;
+    if (specifier && ts.isStringLiteralLike(specifier) && isMissingUiExport(specifier.text)) {
+      addFinding("components/no-private-ui-import", specifier);
+    }
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const path = toPosix(sourcePath);
+      const tag = node.tagName.getText(sourceFile);
+      const isChartChoice = chartChoiceSurfaces.has(path) && tag === "button" &&
+        node.attributes.properties.some(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "aria-pressed");
+      const role = node.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "role");
+      const isComposerRadio = path === "src/components/composer-options-menu.tsx" && /^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("radio");
+      const isXRadio = path === "src/components/role-surfaces/x-comms/segmented.tsx" && tag === "button";
+      if (isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
+        addFinding("components/no-native-migrated-control", node);
+      }
+      if (/^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("switch")) {
+        addFinding("components/no-native-switch", node);
+      }
+      if (path.startsWith("src/components/role-surfaces/") && isNativeTextField(node, sourceFile, textInputTypes)) {
+        addFinding("components/no-native-room-text-field", node);
+      }
+      if (boardFieldSurfaces.has(path) && isNativeTextField(node, sourceFile, boardInputTypes)) {
+        addFinding("components/no-native-board-field", node);
+      }
+    }
+    if (migratedAdapters.has(toPosix(sourcePath)) && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && nativeControls.has(node.tagName.getText(sourceFile))) {
+      addFinding("components/no-native-adapter-control", node.tagName);
+    }
     if (
       (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
       jsxTagNameText(node.tagName, sourceFile) === "select"

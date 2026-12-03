@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   normalizeChatAutoArchivePolicy,
@@ -60,17 +61,12 @@ function PolicySwitch({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
+    <Switch
+      checked={checked}
       aria-label={label}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`chat-settings__switch focus-ring${checked ? " is-on" : ""}`}
-    >
-      <span className="chat-settings__knob" aria-hidden />
-    </button>
+      onCheckedChange={onChange}
+    />
   );
 }
 

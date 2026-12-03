@@ -18,7 +18,7 @@ assert.match(source, /Rank #\{recommendation\.ordinal\}/, "shows the recommendat
 assert.match(source, /inferredGoal/, "shows the inferred goal");
 assert.match(source, /Why this recommendation/, "keeps rationale behind a clear disclosure");
 assert.match(source, /<Disclosure/, "uses native, keyboard-accessible disclosure");
-assert.match(readFileSync(new URL("./ui/disclosure.tsx", import.meta.url), "utf8"), /<summary className="ui-disclosure__trigger focus-ring"/, "gives the disclosure a visible keyboard focus ring");
+assert.match(readFileSync(new URL("./ui/disclosure.tsx", import.meta.url), "utf8"), /summaryClassName="ui-disclosure__trigger focus-ring"/, "gives the disclosure a visible keyboard focus ring");
 assert.match(source, /evidenceRefs\.map/, "renders all evidence references");
 assert.match(source, /PropertyPill/, "reuses PropertyPill for interactive evidence");
 assert.match(source, /Evidence:/, "gives each evidence chip an accessible name");

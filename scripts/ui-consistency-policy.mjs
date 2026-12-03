@@ -101,15 +101,22 @@ function isGenericSubmit({ extension, line }) {
   return false;
 }
 
-function isNativeSelect({ extension, line }) {
+// JSX rules run in the TypeScript visitor. They have no line-based match.
+function jsxOnly() {
   return false;
 }
 
 export const ACTIVE_RULES = Object.freeze([
   {
     id: "components/no-native-select",
-    matches: isNativeSelect,
+    matches: jsxOnly,
   },
+  { id: "components/no-private-ui-import", matches: jsxOnly },
+  { id: "components/no-native-adapter-control", matches: jsxOnly },
+  { id: "components/no-native-room-text-field", matches: jsxOnly },
+  { id: "components/no-native-board-field", matches: jsxOnly },
+  { id: "components/no-native-migrated-control", matches: jsxOnly },
+  { id: "components/no-native-switch", matches: jsxOnly },
   {
     id: "copy/no-ascii-ellipsis",
     matches: hasAsciiEllipsis,

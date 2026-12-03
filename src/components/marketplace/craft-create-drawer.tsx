@@ -1,5 +1,7 @@
 "use client";
 
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
@@ -384,8 +386,8 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
   if (!open) return null;
 
   return (
-    <div className="craft-create-drawer__backdrop" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -645,7 +647,7 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
             </Button>
           )}
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }

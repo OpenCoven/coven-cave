@@ -65,6 +65,7 @@ const bands = (page: Page) => page.locator(".chat-activity-header__label");
 async function openSessionsList(page: Page, seededSessions = sessions) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
     window.localStorage.setItem("cave:active-familiar", "nova");
     // This list fixture explicitly browses all projects using the shared scope.
     window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
@@ -72,16 +73,8 @@ async function openSessionsList(page: Page, seededSessions = sessions) {
   });
   await page.route("**/api/familiars**", (r) => r.fulfill({ json: { ok: true, familiars: [FAMILIAR] } }));
   await page.route("**/api/sessions/list**", (r) => r.fulfill({ json: { ok: true, sessions: seededSessions } }));
-  await page.goto("/");
-  await page.waitForSelector(".shell-frame", { timeout: 30_000 });
-  await page.waitForFunction(
-    () => {
-      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
-      return document.querySelector(".chat-surface") !== null;
-    },
-    undefined,
-    { timeout: 30_000 },
-  );
+  await page.goto("/?mode=chat");
+  await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
   // The surface lands on the new-chat launcher with Chats already selected,
   // so clicking that tab fires no onChange. Bounce off Projects to make the
   // router hand back the list.

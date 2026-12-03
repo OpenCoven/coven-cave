@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CaveAction } from "@/components/ui/button";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { replaceHistoryUrl } from "@/lib/history-url";
 import type { Familiar, SessionRow } from "@/lib/types";
@@ -1257,7 +1258,7 @@ export function CommandPalette({
         {globalModeActive && globalError ? (
           <div role="alert" className="border-b border-[var(--color-danger)]/30 bg-[var(--color-danger)]/10 px-4 py-2 text-[length:var(--text-xs)] text-[var(--color-danger)]">
             {globalError}
-            <button type="button" className="ui-btn ui-btn--sm ml-2" aria-label="Retry global search" onClick={retrySearch}>Retry</button>
+            <CaveAction type="button" variant="ghost" size="sm" className="ml-2" aria-label="Retry global search" onClick={retrySearch}>Retry</CaveAction>
           </div>
         ) : null}
         {!globalModeActive && contentLoading ? (
@@ -1268,7 +1269,7 @@ export function CommandPalette({
         {!globalModeActive && contentError ? (
           <div role="alert" className="border-b border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2 text-[length:var(--text-xs)] text-[var(--danger-text)]">
             {contentError}
-            <button type="button" className="ui-btn ui-btn--sm ml-2" aria-label="Retry chat search" onClick={retrySearch}>Retry</button>
+            <CaveAction type="button" variant="ghost" size="sm" className="ml-2" aria-label="Retry chat search" onClick={retrySearch}>Retry</CaveAction>
           </div>
         ) : null}
         {globalModeActive && globalPartial && !globalError ? (

@@ -15,6 +15,7 @@ async function setup(page: Page, failMemory = false, hash = "", body = "Use the 
   let failure = failMemory;
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
     // Traversal starts across familiars, then the page filter narrows to Sage.
     localStorage.setItem("cave:workspace:project-scope:v1", "null");
     localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": [] }));
@@ -43,7 +44,8 @@ async function setup(page: Page, failMemory = false, hash = "", body = "Use the 
     meta: { knowledge: { scanned: 1 }, memory: { scanned: 2, total: 2, scoped: false }, journal: { scanned: 0, total: 0 } },
   } }));
   await page.goto(`/?mode=grimoire${hash}`, { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".grimoire-view")).toBeVisible();
+  // The route heading paints before the lazy Memories view on a cold build.
+  await expect(page.locator(".grimoire-view")).toBeVisible({ timeout: 20_000 });
   return () => { failure = false; };
 }
 

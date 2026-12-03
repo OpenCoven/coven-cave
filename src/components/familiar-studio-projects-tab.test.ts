@@ -76,7 +76,7 @@ assert.match(
   /\{ targetFamiliarId: familiar\.id, projectId \}/,
   "revoking sends only the selected familiar + project (human-confirmed)",
 );
-assert.match(tab, /role="switch"/, "each project row is a switch");
+assert.match(tab, /<Switch\b/, "each project row is a switch");
 // Read/write levels + access groups render on every project row.
 assert.match(tab, /<Segmented\b/, "granted rows expose a read/write level control via the shared Segmented primitive");
 assert.match(

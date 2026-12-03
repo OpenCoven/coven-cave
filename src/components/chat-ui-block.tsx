@@ -17,6 +17,7 @@
  *   UiBlockHostContext. Nothing here sends a message, fetches, or links.
  */
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import "@/styles/chat-ui-block.css";
 
 import {
@@ -644,18 +645,12 @@ function UiComponentView({ node, ctx }: { node: UiComponentNode; ctx: RenderCont
       const bind = String(props.bind);
       const on = ctx.values[bind] === true;
       return (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          className="chat-ui-toggle focus-ring"
-          onClick={() => ctx.setValue(bind, !on)}
+        <Switch
+          checked={on}
+          onCheckedChange={(next) => ctx.setValue(bind, next)}
         >
-          <span className="chat-ui-toggle__track" data-on={on ? "true" : "false"} aria-hidden>
-            <span className="chat-ui-toggle__knob" />
-          </span>
-          <span className="chat-ui-toggle__label">{text(props.label)}</span>
-        </button>
+          {text(props.label)}
+        </Switch>
       );
     }
     case "Button": {

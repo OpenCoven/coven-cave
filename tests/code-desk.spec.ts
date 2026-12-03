@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // The Coding Desk overhaul (#5705): six directions over the per-session
 // workbench under Code → Review.
@@ -78,12 +79,12 @@ async function base(
   worktree: ChangesFixture = { current: CHANGED_FILES },
 ) {
   const sends: Sent[] = [];
+  const project = { id: "alpha", name: "Alpha", root: WORK_ROOT };
+  await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude" });
+  await page.route("**/api/projects", route => route.fulfill({ json: { ok: true, projects: [project] } }));
   await page.addInitScript(() => {
-    // This Coding Desk fixture intentionally spans projects for its selected Nova actor.
-    localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": ["nova"] }));
-    window.localStorage.setItem("cave:active-familiar", "nova");
-    window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["nova"]));
+    localStorage.setItem("cave:workspace:familiar-filter:v1", JSON.stringify(["nova"]));
+    localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
@@ -1039,7 +1040,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const SELECTORS = [
       ".code-tabs__close",
       '[data-testid="code-review-rail"] .code-rail__action',
-      ".session-changes__viewed",
+      '[data-slot="switch"][data-grid-col="1"]',
       '.code-room__viewer .workspace-rail__preview-action',
       ".code-rail__next",
       ".code-tree__filter",

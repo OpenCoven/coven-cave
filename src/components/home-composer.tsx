@@ -28,7 +28,7 @@ import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { InitialCommandControls } from "@/lib/command-controls";
 import type { ModelControlFamily, ModelControlValues } from "@/lib/model-control-capabilities";
 import { Icon } from "@/lib/icon";
-import { Tabs } from "@/components/ui/tabs";
+import { ComposerModeTabs } from "@/components/composer-mode-tabs";
 import { isRuntimeDefaultModelArg, resolveModelArg } from "@/lib/slash-model";
 import {
   resolveSkillInvocation,
@@ -81,7 +81,7 @@ import {
 import { usePromptEnhance } from "@/lib/use-prompt-enhance";
 import { EnhanceStrip } from "@/components/composer-enhance";
 import { greetingForHour } from "@/lib/home-greeting";
-import { DESTINATIONS, homeSubmitLabel, placeholderFor, type Destination } from "@/components/home/home-destinations";
+import { planningPrompt, homeSubmitLabel, placeholderFor, type Destination } from "@/components/home/home-destinations";
 import { publishBoardChanged } from "@/lib/board-cache-events";
 import {
   cancelSystemBrowserUrlWindow,
@@ -797,7 +797,7 @@ export function HomeComposer({
           promptEnhance.reset();
           const planning = destination === "plan";
           const request = planning
-            ? ["Draft a step-by-step plan for the request below. Identify any open questions and how to verify the result. Stop after presenting the plan.", prompt].filter(Boolean).join("\n\n")
+            ? planningPrompt(prompt)
             : prompt;
           onStartChat(request, actionFamiliarId, actionFamiliar.project?.root ?? null, {
             initialControls: planning ? { ...initialChatControls, permissionMode: "read" } : initialChatControls,
@@ -1223,19 +1223,7 @@ export function HomeComposer({
                   selectedFamiliar ? () => setOptionsOpen(true) : undefined
                 }
               />
-              <Tabs
-                variant="segment"
-                size="sm"
-                className="hc-modes"
-                ariaLabel="Composer mode"
-                idPrefix={modeTabsId}
-                activateOnFocus
-                items={DESTINATIONS.map(({ value, label, icon }) => ({
-                  id: value, label, icon, disabled: sending, controlsId: modePanelId,
-                }))}
-                value={destination}
-                onChange={setDestination}
-              />
+              <ComposerModeTabs value={destination} onChange={setDestination} idPrefix={modeTabsId} panelId={modePanelId} disabled={sending} />
 
             </div>
             <div className="cave-composer-submit-row">

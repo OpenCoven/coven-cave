@@ -76,7 +76,7 @@ for (const field of [
 }
 assert.match(
   settingsView,
-  /role="switch"[\s\S]*?aria-checked=\{checked\}/,
+  /<Switch\b[\s\S]*?checked=\{checked\}/,
   "policy toggles are accessible switches, matching the settings shell idiom",
 );
 assert.match(

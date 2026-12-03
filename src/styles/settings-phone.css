@@ -739,11 +739,6 @@
   margin-top: var(--space-2);
 }
 
-.settings-phone .settings-switch:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 @container settings-phone (max-width: 56rem) {
   .settings-phone-hero {
     align-items: flex-start;

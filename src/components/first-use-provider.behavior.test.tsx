@@ -2,6 +2,7 @@ import { createElement } from "react";
 // @ts-expect-error -- This repository uses react-test-renderer without its declarations.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
+import { SETUP_BACKGROUNDED_EVENT } from "@/lib/setup-events";
 import { createQuickStartState } from "@/lib/first-use";
 import { LiveRegionProvider } from "./ui/live-region";
 import { FirstUseProvider, useFirstUse, type FirstUsePayload } from "./first-use-provider";
@@ -85,4 +86,24 @@ test("suppressing setup persists across visits and leaves execution gated", asyn
   await act(async () => { expect(context.ensureIntroduction()).toBe(false); });
   expect(context.payload?.state.step).toBe(createQuickStartState().step);
   expect(methods.every(method => method === "GET")).toBe(true);
+});
+
+test("backgrounding setup keeps a late introduction response from covering Retry", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  let finishRead!: (response: Response) => void;
+  const read = new Promise<Response>(resolve => { finishRead = resolve; });
+  vi.stubGlobal("fetch", vi.fn().mockReturnValueOnce(read).mockImplementation(() =>
+    Promise.resolve(Response.json({ ok: true, ...payload(0), state: createQuickStartState() }))));
+  await act(async () => {
+    renderer = create(createElement(LiveRegionProvider, null, createElement(FirstUseProvider, null, createElement(Probe))));
+  });
+  await act(async () => {
+    window.dispatchEvent(new Event(SETUP_BACKGROUNDED_EVENT));
+    finishRead(Response.json({ ok: true, ...payload(0), state: createQuickStartState() }));
+  });
+  expect(context.loaded).toBe(true);
+  expect(context.open).toBe(false);
+  expect(context.suppressed).toBe(false);
+  await act(async () => context.openGuide());
+  expect(context.open).toBe(true);
 });

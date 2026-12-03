@@ -1,5 +1,7 @@
 "use client";
 
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { Disclosure, DisclosureList } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { ReactNode } from "react";
@@ -322,8 +324,8 @@ function DraftCraftDetail({
   }, [announce, onClose, onDeleted, plugin.displayName, plugin.draftId, plugin.id]);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -453,8 +455,8 @@ function DraftCraftDetail({
             {armedDelete ? "Really delete?" : "Delete draft"}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }
 
@@ -499,8 +501,8 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
   const state = plugin.unlisted ? "added" : pluginBadgeState(plugin);
   const decisionItems = detailDecisionItems(plugin);
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -671,8 +673,8 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
             <Button variant="primary" fullWidth leadingIcon="ph:plus" loading={busy} onClick={onAdd}>Add to Cave</Button>
           )}
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }
 

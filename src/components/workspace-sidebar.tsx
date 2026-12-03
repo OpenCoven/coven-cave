@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CaveAction } from "@/components/ui/button";
 import "@/styles/workspace-sidebar.css";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -977,9 +978,9 @@ export function SidebarChatsSection({
               <div className="cnav__empty" role="alert">
                 <p>Couldn&apos;t load chats. They&apos;re safe, and Cave retries automatically.</p>
                 {onSessionsChanged ? (
-                  <button type="button" className="ui-btn ui-btn--sm mt-2" aria-label="Retry loading chats" onClick={() => onSessionsChanged()}>
+                  <CaveAction type="button" variant="ghost" size="sm" className="mt-2" aria-label="Retry loading chats" onClick={() => onSessionsChanged()}>
                     Retry
-                  </button>
+                  </CaveAction>
                 ) : null}
               </div>
               ) : (

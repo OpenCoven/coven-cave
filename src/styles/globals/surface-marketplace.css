@@ -517,14 +517,6 @@
 .craft-dossier__footer > div { display: flex; min-width: 160px; flex: 1; flex-direction: column; }
 .craft-dossier__footer strong { color: var(--text-primary); font-size: 11px; }
 .craft-dossier__footer span { color: var(--text-muted); font-size: 9.5px; }
-.craft-create-drawer__backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  justify-content: flex-end;
-  background: var(--backdrop-scrim);
-}
 .craft-create-drawer {
   display: flex;
   width: min(520px, 100vw);

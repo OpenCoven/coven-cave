@@ -1,5 +1,9 @@
 "use client";
 
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { Input } from "@opencoven/ui/components/ui/input";
+import { Textarea } from "@opencoven/ui/components/ui/textarea";
+import { Notice } from "@opencoven/ui/components/ui/notice";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
@@ -1054,7 +1058,7 @@ export function OnboardingOverlay({
   const hasFamiliars = status?.steps.familiars.ok === true;
 
   return (
-    <div
+    <DialogSurface
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
@@ -1451,7 +1455,7 @@ export function OnboardingOverlay({
                               </div>
                               <label className="grid gap-1 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
                                 Server hub URL
-                                <input
+                                <Input
                                   value={onboardingHubUrl}
                                   onChange={(event) => setOnboardingHubUrl(event.target.value)}
                                   placeholder="http://server.tailnet:8787"
@@ -1461,7 +1465,7 @@ export function OnboardingOverlay({
                               </label>
                               <label className="mt-2 grid gap-1 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
                                 Executor addresses
-                                <textarea
+                                <Textarea
                                   value={onboardingExecutorText}
                                   onChange={(event) => setOnboardingExecutorText(event.target.value)}
                                   placeholder={"executor-1.tailnet:8787\nexecutor-2.tailnet:8787"}
@@ -1573,7 +1577,7 @@ export function OnboardingOverlay({
           )}
         </footer>
       </div>
-    </div>
+    </DialogSurface>
   );
 }
 
@@ -2101,7 +2105,7 @@ function StepRuntimes({
         </p>
       ) : null}
       {harnessesStuck ? (
-        <div
+        <Notice
           role="alert"
           className="flex items-start justify-between gap-3 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_40%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_10%,transparent)] px-3 py-2.5 text-[length:var(--text-sm)] text-[var(--color-warning)]"
         >
@@ -2116,7 +2120,7 @@ function StepRuntimes({
           >
             Retry
           </button>
-        </div>
+        </Notice>
       ) : null}
       <div className="flex items-start justify-between gap-3">
         <p className="text-[length:var(--text-sm)] leading-5 text-[var(--text-secondary)]">

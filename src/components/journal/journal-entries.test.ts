@@ -333,7 +333,7 @@ assert.match(auto, /fetch\(`\/api\/journal\/automation\?familiar=\$\{encodeURICo
 assert.match(auto, /body: JSON\.stringify\(\{ familiar: familiarId, enabled, hour: nextHour, runtime: nextRuntime, familiarName,\s*mutation: \{ adoptionKey:/, "the retained save includes familiar, toggle, hour, harness and mutation identity");
 assert.match(auto, /method: "PUT",[\s\S]*?body: pending\.body,/, "toggle, hour and harness PUT the retained serialized command");
 assert.match(auto, /JSON\.stringify\(\{ familiar: familiarId, action: "run" \}\)/, "Run now posts the run action");
-assert.match(auto, /role="switch"\s*\n\s*aria-checked=\{enabled\}/, "the toggle is an accessible switch");
+assert.match(auto, /<Switch\b\s*\n\s*checked=\{enabled\}/, "the toggle is an accessible switch");
 // The native scheduler runs on the hour (no BYMINUTE), so the picker is an
 // hour select, not a minute-level time input that would be refused.
 assert.match(auto, /<StandardSelect\s*\n\s*id="journal-auto-time"/, "an hour picker sets the reflection time");
@@ -354,7 +354,6 @@ assert.match(auto, /Last run: <span data-run-status=\{wroteNothing \? "empty" : 
 assert.match(auto, /const wroteNothing = lastRun\?\.status === "succeeded" && lastRunEntry !== null && !lastRunEntry\.written;/, "a succeeded run that wrote nothing is called out");
 assert.match(auto, /<StandardSelect\s*\n\s*id="journal-auto-runtime"/, "the harness the reflection runs on is choosable");
 assert.match(auto, /announce\(/, "automation mutations are announced");
-assert.match(css, /\.journal-auto__switch \{/, "the switch is styled in the surface stylesheet");
-assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\n\s*\.journal-auto__switch,/, "the switch respects reduced motion");
+assert.match(auto, /import \{ Switch \} from "@opencoven\/ui\/components\/ui\/switch"/, "the public switch owns the track and reduced-motion behavior");
 
 console.log("journal-entries.test.ts: ok");

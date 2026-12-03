@@ -109,7 +109,7 @@
 }
 
 /* Desktop's Tools sits in the action cluster, not floating on the edge. */
-.cave-composer-control-row > .cave-composer-tools-tab {
+.cave-composer-utility-row > .cave-composer-tools-tab {
   justify-self: start;
   box-shadow: none;
 }
@@ -458,33 +458,6 @@
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--text-muted);
-}
-
-.composer-options__choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.composer-options__choice {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: var(--space-1) 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-hairline);
-  background: color-mix(in oklch, var(--bg-surface) 50%, transparent);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
-}
-
-.composer-options__choice:hover {
-  background: var(--bg-raised);
-  color: var(--text-primary);
 }
 
 .cave-composer-input::-webkit-scrollbar { width: 4px; }
@@ -1004,16 +977,6 @@
   }
 }
 
-/* Second-pass move from cave-chat.css (#3264). */
-
-
-.composer-options__choice.is-selected {
-  border-color: color-mix(in oklch, var(--accent-presence) 40%, transparent);
-  background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
 /* Composer dictation (voice new-chat): live-partial caption + pulsing mic. */
 .hc-dictation-caption {
   padding: 0 var(--space-4) var(--space-2);
@@ -1133,11 +1096,13 @@
   padding-left: var(--space-2);
 }
 
-/* "+" popover rows: icon · label · trailing shortcut hint. */
+/* Keep composer choices readable over the draft and the workspace behind it. */
+.ui-popover.composer-options__panel,
 .ui-popover.composer-plus__panel,
 .ui-popover.composer-actions__panel,
-.ui-popover-submenu:has(.composer-plus__item) {
-  background: var(--bg-elevated);
+.ui-popover-submenu:has(.composer-plus__item, .composer-options__section) {
+  background: var(--popover);
+  backdrop-filter: none;
   border-radius: var(--radius-card);
 }
 .composer-plus__panel .ui-popover-body { padding: var(--space-2); max-height: min(32rem, 70dvh); overflow-y: auto; }
@@ -1581,9 +1546,6 @@
     max-height: min(13rem, 30vh);
   }
 
-  .composer-actions__response .composer-options__choices {
-    gap: var(--space-2);
-  }
 }
 
 .composer-plus__item:disabled:has(.composer-plus__description) { opacity: 1; color: var(--text-muted); }

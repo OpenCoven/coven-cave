@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CaveAction } from "@/components/ui/button";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/chat-spec-card.css";
 
@@ -219,22 +220,22 @@ export function ChatMarkdownReader({
           {headerActions}
           {markdown ? (
             <>
-              <button
+              <CaveAction
                 type="button"
-                className="ui-btn ui-btn--ghost ui-btn--sm focus-ring"
+                variant="ghost" size="sm" className="focus-ring"
                 onClick={() => void copy()}
               >
                 <Icon name="ph:copy" width={14} aria-hidden />
                 Copy
-              </button>
-              <button
+              </CaveAction>
+              <CaveAction
                 type="button"
-                className="ui-btn ui-btn--ghost ui-btn--sm focus-ring"
+                variant="ghost" size="sm" className="focus-ring"
                 onClick={download}
               >
                 <Icon name="ph:download-simple" width={14} aria-hidden />
                 Markdown
-              </button>
+              </CaveAction>
             </>
           ) : null}
           <button

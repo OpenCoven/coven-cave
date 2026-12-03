@@ -23,6 +23,7 @@
  * the textarea for the user to edit, and only their own submit writes.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readGitHubWriteAnswer, isUncertainGitHubWrite } from "@/lib/github-write-answer";
 import { Icon, type IconName } from "@/lib/icon";
@@ -874,9 +875,11 @@ export function GitHubCardComposer({
             {failure.uncertain ? " This may have gone through. Refresh to check before sending again." : null}
           </span>
           {failure.uncertain ? (
-            <button
+            <CovenButton
+              variant="outline"
+              density="compact"
               type="button"
-              className="ghc-mini focus-ring"
+              className="focus-ring"
               onClick={() => {
                 setFailure(null);
                 setPhase("open");
@@ -884,15 +887,17 @@ export function GitHubCardComposer({
               }}
             >
               Refresh to check
-            </button>
+            </CovenButton>
           ) : mode !== "comment" ? (
-            <button type="button" className="ghc-mini focus-ring" onClick={() => void send(true)}>
+            <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={() => void send(true)}>
               Send as comment instead
-            </button>
+            </CovenButton>
           ) : null}
-          <button
+          <CovenButton
+            variant="outline"
+            density="compact"
             type="button"
-            className="ghc-mini focus-ring"
+            className="focus-ring"
             onClick={() => {
               setFailure(null);
               setPhase("open");
@@ -900,7 +905,7 @@ export function GitHubCardComposer({
             }}
           >
             Back to draft
-          </button>
+          </CovenButton>
         </div>
       </div>
     );
@@ -930,9 +935,11 @@ export function GitHubCardComposer({
             </div>
           </div>
           {merged.sha ? (
-            <button
+            <CovenButton
+              variant="outline"
+              density="compact"
               type="button"
-              className="ghc-mini focus-ring"
+              className="focus-ring"
               onClick={() => {
                 void copyText(merged.sha ?? "").then((ok) =>
                   announce(ok ? "Commit sha copied." : "Could not copy the commit sha."),
@@ -941,7 +948,7 @@ export function GitHubCardComposer({
             >
               <Icon name="ph:copy" width={11} aria-hidden />
               Copy sha
-            </button>
+            </CovenButton>
           ) : null}
         </div>
       </div>

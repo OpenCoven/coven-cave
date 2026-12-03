@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 import { Popover, PopoverBody, PopoverItem, usePopoverInitialFocus } from "@/components/ui/popover";
@@ -104,7 +105,8 @@ export function StandardSelect<T extends string>({
 
   return (
     <>
-      <button
+      <CovenButton
+        variant="ghost"
         id={id}
         type="button"
         ref={triggerRef}
@@ -148,7 +150,7 @@ export function StandardSelect<T extends string>({
             aria-hidden
           />
         ) : null}
-      </button>
+      </CovenButton>
 
       <Popover
         open={open}

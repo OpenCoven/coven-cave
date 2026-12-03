@@ -1,5 +1,7 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+
 import {
   createContext,
   useCallback,
@@ -13,6 +15,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { MenuSurface } from "@opencoven/ui/components/ui/dropdown-menu";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "@/lib/icon";
 import {
@@ -455,7 +458,7 @@ export function Popover({
 
   return createPortal(
     <div className="ui-popover-portal">
-      <div
+      <MenuSurface
         ref={popoverRef}
         className={["ui-popover", className ?? ""].filter(Boolean).join(" ")}
         style={style}
@@ -490,7 +493,7 @@ export function Popover({
             </PortalLayerRootContext.Provider>
           </PopoverEscapeTreeContext.Provider>
         </PopoverLayersContext.Provider>
-      </div>
+      </MenuSurface>
     </div>,
     document.body,
   );
@@ -584,7 +587,7 @@ export function PopoverItem({
   const selectable = checked !== undefined;
   const selectableRole = checkedRole === "checkbox" ? "menuitemcheckbox" : "menuitemradio";
   return (
-    <button
+    <CovenButton variant="ghost"
       type="button"
       className={classes}
       onClick={onSelect}
@@ -600,7 +603,7 @@ export function PopoverItem({
       {selectable && checked ? (
         <Icon name="ph:check" width={12} aria-hidden className="ml-auto" />
       ) : null}
-    </button>
+    </CovenButton>
   );
 }
 
@@ -768,7 +771,7 @@ export function PopoverSubmenu({
 
   return (
     <>
-      <button
+      <CovenButton variant="ghost"
         ref={rowRef}
         type="button"
         className={["ui-popover-item ui-popover-subtrigger", className ?? ""].filter(Boolean).join(" ")}
@@ -815,11 +818,11 @@ export function PopoverSubmenu({
           </span>
         ) : null}
         <Icon name="ph:caret-right" width={11} aria-hidden className="ui-popover-subtrigger__caret" />
-      </button>
+      </CovenButton>
       {open && typeof document !== "undefined"
         ? createPortal(
             <div className="ui-popover-portal">
-              <div
+              <MenuSurface
                 ref={panelRef}
                 className="ui-popover ui-popover-submenu"
                 style={covered ? { ...style, visibility: "hidden" } : style}
@@ -854,7 +857,7 @@ export function PopoverSubmenu({
                     </PortalLayerDepthContext.Provider>
                   </div>
                 </PopoverLayersContext.Provider>
-              </div>
+              </MenuSurface>
             </div>,
             document.body,
           )

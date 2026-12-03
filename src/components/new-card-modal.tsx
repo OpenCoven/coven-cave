@@ -1,5 +1,7 @@
 "use client";
 
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Textarea as CovenTextarea } from "@opencoven/ui/components/ui/textarea";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Familiar, SessionRow } from "@/lib/types";
@@ -74,7 +76,7 @@ export function NewCardModal({
   const [endDate, setEndDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const wasOpenRef = useRef(open);
+  const wasOpenRef = useRef(false);
   const opening = open && !wasOpenRef.current;
   const coarse = useIsCoarsePointer();
 
@@ -97,10 +99,8 @@ export function NewCardModal({
   // defaults before the browser can paint that stale familiar's projects.
   useLayoutEffect(() => {
     wasOpenRef.current = open;
-  }, [open]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
+    // Defaults can refresh with the roster while the operator is typing.
+    if (!opening) return;
     setTitle(defaultTitle ?? "");
     setNotes(defaultNotes ?? "");
     setStatus(defaultStatus);
@@ -113,7 +113,7 @@ export function NewCardModal({
     setStartDate("");
     setEndDate("");
     setError(null);
-  }, [open, defaultStatus, defaultFamiliarId, defaultTitle, defaultLinks, defaultNotes, defaultLabels]);
+  }, [open, opening, defaultStatus, defaultFamiliarId, defaultTitle, defaultLinks, defaultNotes, defaultLabels]);
 
   useEffect(() => {
     if (!projectId || !familiarId || !eligibleFamiliarsLoaded) return;
@@ -261,22 +261,20 @@ export function NewCardModal({
       }
     >
       <Field label="Title">
-        <input
+        <CovenInput
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Task title"
           autoFocus={!coarse}
-          className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
         />
       </Field>
 
       <Field label="Notes">
-        <textarea
+        <CovenTextarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Notes, acceptance criteria, links"
           rows={6}
-          className="w-full resize-y rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
         />
       </Field>
 
@@ -345,39 +343,35 @@ export function NewCardModal({
 
           <div className="mb-4 grid grid-cols-2 gap-4">
             <Field label="Start date">
-              <input
+              <CovenInput
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
               />
             </Field>
             <Field label="End date">
-              <input
+              <CovenInput
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
               />
             </Field>
           </div>
 
           <Field label="Links">
-            <textarea
+            <CovenTextarea
               value={links}
               onChange={(e) => setLinks(e.target.value)}
               placeholder="One link per line, e.g. https://github.com/owner/repo/pull/123"
               rows={3}
-              className="w-full resize-y rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
             />
           </Field>
 
           <Field label="Labels">
-            <input
+            <CovenInput
               value={labels}
               onChange={(e) => setLabels(e.target.value)}
               placeholder="ui, docs"
-              className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
             />
           </Field>
         </DisclosureSection>

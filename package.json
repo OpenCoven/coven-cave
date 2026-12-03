@@ -15,8 +15,6 @@
     "url": "https://github.com/OpenCoven/coven-cave.git"
   },
   "scripts": {
-    "theme:sync": "node scripts/sync-coven-ui.mjs",
-    "predev": "node scripts/sync-coven-ui.mjs --offline-ok",
     "dev": "node --experimental-strip-types server.ts",
     "dev:app": "bash scripts/dev-app.sh",
     "release:preview": "node scripts/stamp-release.mjs --dry-run",
@@ -116,7 +114,9 @@
     "start": "node server.mjs",
     "build:server": "node scripts/build-server.mjs",
     "postinstall": "node scripts/fix-node-pty-spawn-helper.mjs && node scripts/copy-pdf-worker.mjs",
-    "test:supply-chain": "node scripts/dependency-policy.test.mjs"
+    "test:supply-chain": "node scripts/dependency-policy.test.mjs",
+    "dev:ui": "node scripts/dev-canonical-ui.mjs",
+    "ui:inventory": "node scripts/inventory-canonical-ui.mjs"
   },
   "dependencies": {
     "@codemirror/language": "6.12.4",
@@ -137,6 +137,7 @@
     "@openclaw/gateway-protocol": "2026.7.2-beta.5",
     "@opencoven/coven-client": "file:vendor/opencoven-sdk/opencoven-coven-client-0.0.1.tgz",
     "@opencoven/sdk-core": "file:vendor/opencoven-sdk/opencoven-sdk-core-0.0.1.tgz",
+    "@opencoven/ui": "file:vendor/opencoven-ui/opencoven-ui-0.1.1-cave.16.tgz",
     "@tailwindcss/browser": "4.3.3",
     "@tauri-apps/api": "2.12.4",
     "@tauri-apps/plugin-notification": "2.3.3",

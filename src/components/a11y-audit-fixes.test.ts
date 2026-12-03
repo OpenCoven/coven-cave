@@ -114,7 +114,7 @@ test("backdrop matchAccent switch carries its own accessible name (cave-rc09)", 
   const src = await read("./backdrop-settings.tsx");
   assert.match(
     src,
-    /role="switch"\s*aria-checked=\{prefs\.matchAccent\}\s*aria-label="Match accent to the image"/,
+    /<Switch\b\s*checked=\{prefs\.matchAccent\}\s*aria-label="Match accent to the image"/,
     "the matchAccent switch must carry an explicit aria-label",
   );
 });

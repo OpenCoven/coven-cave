@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRow } from "@opencoven/ui/components/ui/list-row";
 import "@/styles/notification-bell.css";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { InboxDailyReportRow } from "@/components/automations/inbox-daily-report-row";
@@ -561,7 +562,7 @@ export function NotificationBell({
     };
 
     return (
-      <li
+      <ListRow
         key={row.id}
         className={`notification-row reveal-scope${unread ? " notification-row--unread" : ""}${isReports ? " notification-row--reports" : ""}`}
         data-kind={latest.kind}
@@ -781,7 +782,7 @@ export function NotificationBell({
             </button>
           </div>
         ) : null}
-      </li>
+      </ListRow>
     );
   };
 

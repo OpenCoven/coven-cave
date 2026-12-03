@@ -19,8 +19,8 @@ test("General renders the Reviews group", () => {
 
 test("the include switch reads and writes github.reviewOwnPrs", () => {
   assert.match(reviews, /label="Include my pull requests in Reviews"/);
-  assert.match(reviews, /role="switch"/);
-  assert.match(reviews, /aria-checked=\{github\.reviewOwnPrs\}/);
+  assert.match(reviews, /<Switch\b/);
+  assert.match(reviews, /checked=\{github\.reviewOwnPrs\}/);
   assert.match(reviews, /updateAppPreferences\(\{ github: \{ reviewOwnPrs: !github\.reviewOwnPrs \} \}\)/);
   assert.match(reviews, /announce\(/, "the change is announced");
   assert.match(reviews, /showSettingsSavedAfterPreferencesFlush\(\)/, "the save is confirmed like every other switch");

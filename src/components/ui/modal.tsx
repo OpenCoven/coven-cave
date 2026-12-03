@@ -1,6 +1,9 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+
 import { useCallback, useContext, useId, useMemo, useRef, type ReactNode } from "react";
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
 import { createPortal } from "react-dom";
 import { Icon } from "@/lib/icon";
 import {
@@ -107,7 +110,7 @@ export function Modal({
       onClick={dismissOnBackdrop ? onClose : undefined}
       role="presentation"
     >
-      <div
+      <DialogSurface
         ref={dialogRef}
         className={`ui-modal${wide ? " ui-modal--wide" : ""}`}
         onClick={(e) => e.stopPropagation()}
@@ -139,14 +142,14 @@ export function Modal({
                       </span>
                     ))}
                   </div>
-                  <button
+                  <CovenButton variant="ghost"
                     type="button"
                     className="ui-modal-close focus-ring"
                     onClick={onClose}
                     aria-label="Close"
                   >
                     <Icon name="ph:x" width={14} />
-                  </button>
+                  </CovenButton>
                 </header>
               ) : null}
 
@@ -161,7 +164,7 @@ export function Modal({
             </PortalLayerDepthContext.Provider>
           </PortalLayerRootContext.Provider>
         </FocusTrapPortalLayersContext.Provider>
-      </div>
+      </DialogSurface>
     </div>,
     document.body,
   );

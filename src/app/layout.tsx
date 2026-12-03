@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { THEME_META } from "@/lib/theme-palettes";
 import { fontFamilyStyle, fontVariables } from "./fonts";
-import "./globals.css";
+import "@/app/globals.css";
+import "@opencoven/ui/coven.css";
 import { DocumentBootScripts } from "@/components/document-boot-scripts";
 import { SidecarAuthBridge } from "@/components/security/sidecar-auth-bridge";
 import { SidecarAuthMonitor } from "@/components/security/sidecar-auth-monitor";
@@ -17,6 +18,7 @@ import { CornerRadiusController } from "@/components/corner-radius-controller";
 import { RemoteThemeController } from "@/components/remote-theme-controller";
 import { TauriTitlebarMarker } from "@/components/tauri-titlebar-marker";
 import { TauriWindowsTheme } from "@/components/tauri-windows-theme";
+import { CaveIcons } from "@/components/ui/coven-icons";
 import { ThemeScript } from "@/components/theme-script";
 import { ShellBannersProvider } from "@/lib/shell-banners";
 import { LiveRegionProvider } from "@/components/ui/live-region";
@@ -96,6 +98,7 @@ export default function RootLayout({
       </head>
       <body className="h-full flex flex-col">
         <DevShellRecovery />
+        <CaveIcons>
         <ShellBannersProvider>
           <DaemonReleaseAlignmentTrigger />
           <LiveRegionProvider>
@@ -123,6 +126,7 @@ export default function RootLayout({
             </ConfirmProvider>
           </LiveRegionProvider>
         </ShellBannersProvider>
+        </CaveIcons>
       </body>
     </html>
   );

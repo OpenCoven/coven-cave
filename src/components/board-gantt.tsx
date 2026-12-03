@@ -1,5 +1,6 @@
 "use client";
 
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DisclosureButton, DisclosureList } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -521,9 +522,9 @@ export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelec
                   <span className="[display:inline-flex]! [align-items:center]! [gap:6px]! [flex-wrap:wrap]!">
                     <Button variant="ghost" size="sm" type="button" className="cg-preset-btn" disabled={todayMs === null} onClick={() => schedulePreset(c.id, 0)} title="Schedule Mon–Sun this week">This week</Button>
                     <Button variant="ghost" size="sm" type="button" className="cg-preset-btn" disabled={todayMs === null} onClick={() => schedulePreset(c.id, 1)} title="Schedule Mon–Sun next week">Next week</Button>
-                    <input type="date" aria-label={`Start date for ${c.title}`} value={c.startDate ?? ""} onChange={(e) => onPatch(c.id, { startDate: e.target.value || null })} className="[font-size:var(--text-xs)]! [padding:1px_var(--space-1)]! [border-radius:4px]! [border:1px_solid_var(--border-hairline)]! [background:var(--bg-base)]! [color:var(--text-secondary)]!" />
+                    <CovenInput density="compact" type="date" aria-label={`Start date for ${c.title}`} value={c.startDate ?? ""} onChange={(e) => onPatch(c.id, { startDate: e.target.value || null })} className="w-auto" />
                     <Icon name="ph:arrow-right" className="[color:var(--text-muted)]!" />
-                    <input type="date" aria-label={`End date for ${c.title}`} value={c.endDate ?? ""} onChange={(e) => onPatch(c.id, { endDate: e.target.value || null })} className="[font-size:var(--text-xs)]! [padding:1px_var(--space-1)]! [border-radius:4px]! [border:1px_solid_var(--border-hairline)]! [background:var(--bg-base)]! [color:var(--text-secondary)]!" />
+                    <CovenInput density="compact" type="date" aria-label={`End date for ${c.title}`} value={c.endDate ?? ""} onChange={(e) => onPatch(c.id, { endDate: e.target.value || null })} className="w-auto" />
                   </span>
                 ) : null}
               </li>

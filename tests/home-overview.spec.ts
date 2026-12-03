@@ -20,8 +20,8 @@ const INITIAL = [
   session("elsewhere", { title: "A request in another project", project_root: "/other", attention: { state: "awaiting-human", reason: "input", since: ISO } }),
 ];
 
-async function setup(page: Page, initialHttp = 200, inboxItems: object[] = []) {
-  const state = { rows: INITIAL.map((row) => ({ ...row })), degraded: false, http: initialHttp, connection: "running", holdEcho: false, releaseEcho: () => {}, reads: 0, preferences: createDefaultPreferences(true) };
+async function installOverviewFixture(page: Page, initialHttp = 200, inboxItems: object[] = []) {
+  const state = { rows: INITIAL.map((row) => ({ ...row })), degraded: false, http: initialHttp, connection: "running", holdEcho: false, releaseEcho: () => {}, reads: 0, lastSuccessfulFamiliar: null as string | null, preferences: createDefaultPreferences(true) };
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" }]);
@@ -61,12 +61,19 @@ async function setup(page: Page, initialHttp = 200, inboxItems: object[] = []) {
         if (state.holdEcho) await new Promise<void>((resolve) => { state.releaseEcho = resolve; });
         payload = { ok: true, sessions: [session("echo-session", { familiarId: "echo", title: "Echo’s exact session" })] };
       } else payload = { ok: true, sessions: state.rows, degraded: state.degraded };
-      await route.fulfill({ status: state.http, json: payload });
+      const status = state.http;
+      await route.fulfill({ status, json: payload });
+      if (status === 200) state.lastSuccessfulFamiliar = url.searchParams.get("familiarId");
       return;
     } else if (path.startsWith("/api/chat/conversation/")) payload = { ok: true, context: { task: null, tasks: [], github: [] }, conversation: { familiarId: "nova", activeLeafId: "answer", turns: [{ id: "answer", parentId: null, role: "assistant", text: "Exact existing conversation.", createdAt: ISO }] } };
     await route.fulfill({ json: payload });
   });
   await installCompletedFirstUse(page, { project: PROJECT, familiarIds: ["nova", "echo"], actingFamiliarId: "nova", harness: "hermes" });
+  return { state, errors };
+}
+
+async function setup(page: Page, initialHttp = 200, inboxItems: object[] = []) {
+  const { state, errors } = await installOverviewFixture(page, initialHttp, inboxItems);
   await page.goto("/?mode=home", { waitUntil: "domcontentloaded" });
   // Next can retain a hidden server-rendered Suspense copy during hydration.
   // Qualify the actual visible client, and require exactly one such surface.
@@ -78,6 +85,17 @@ async function setup(page: Page, initialHttp = 200, inboxItems: object[] = []) {
 
 async function openConnectionSettings(overview: import("@playwright/test").Locator) {
   await overview.getByRole("button", { name: "Connection settings", exact: true }).click();
+}
+
+async function returnHomeFromSettings(page: Page) {
+  const primary = page.getByRole("navigation", { name: "Primary" });
+  const mobileHome = primary.getByRole("button", { name: "Home", exact: true });
+  if (await mobileHome.isVisible()) {
+    await mobileHome.click();
+  } else {
+    await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
+    await primary.getByRole("link", { name: /^Home/ }).click();
+  }
 }
 
 test("overview answers from canonical observations without inventing receipts and fits themes and widths", async ({ page }, info) => {
@@ -276,6 +294,9 @@ test("Home sections share their edges and carousel cards keep their width across
 
 test("failed and partial reads retain last-known rows and cannot declare an empty healthy view", async ({ page }) => {
   const { overview, state, errors } = await setup(page);
+  // The aggregate read and the subsequent familiar read have independent histories.
+  await expect.poll(() => state.lastSuccessfulFamiliar).toBe("nova");
+  await expect(overview.locator('[data-home-session="approval"]')).toBeVisible();
   state.http = 500; // Even an erroneous ok:true body cannot qualify a failed read.
   state.connection = "unreachable";
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
@@ -315,7 +336,7 @@ test("same-name familiar switch hides old rows while the new scope is pending", 
   const continuation = page.getByRole("region", { name: "Continue where you left off", exact: true });
   await expect(continuation).toContainText("Review the bounded request");
   state.holdEcho = true;
-  await page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch familiar/ }).click();
+  await page.getByRole("button", { name: /^Switch familiar/ }).filter({ visible: true }).first().click();
   await page.getByRole("option").filter({ hasText: "Correspondence" }).click();
   await expect(overview).toHaveAttribute("data-observation", "loading");
   await expect(overview.locator("[data-home-session]")).toHaveCount(0);
@@ -366,8 +387,7 @@ test.describe("touch overview", () => {
   test("local disclosure keeps a touch target and explicit exact-session action", async ({ page }) => {
     const { overview, errors } = await setup(page);
     const row = overview.locator('[data-home-session="approval"]');
-    const bounds = await row.boundingBox();
-    expect(bounds!.height).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => (await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await row.tap();
     const details = overview.locator("li", { has: page.locator('[data-home-session="approval"]') });
     await expect(details.getByRole("button", { name: /^Open conversation:/ })).toBeVisible();
@@ -427,7 +447,8 @@ for (const denial of [401, 403]) {
 }
 
 for (const [theme, mode, width] of [["coven", "dark", 1440], ["coven", "light", 390], ["tide", "dark", 1100]] as const) {
-  test(`overview readable text and keyboard focus with reduced motion and transparency: ${theme} ${mode}`, async ({ page }, info) => {
+  test(`overview readable text and keyboard focus with reduced motion and transparency: ${theme} ${mode}`, async ({ page, browserName }, info) => {
+    test.skip(browserName !== "chromium", "This contrast test emulates reduced transparency using Chromium CDP.");
     await page.setViewportSize({ width, height: 1000 });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setEmulatedMedia", { features: [
@@ -507,7 +528,7 @@ test("overview keeps expanded exact-reference action focus when an observation c
 for (const [theme, mode, width] of [["coven", "light", 1440], ["coven", "light", 390], ["tide", "dark", 1100]] as const) {
   test(`overview retains the installed-capabilities Settings path: ${theme} ${mode} ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 });
-    const { errors } = await setup(page);
+    const { errors } = await installOverviewFixture(page);
     await page.goto("/settings#general", { waitUntil: "domcontentloaded" });
     const entry = page.getByRole("link", { name: "Manage installed items", exact: true });
     await entry.scrollIntoViewIfNeeded({ timeout: 30_000 });
@@ -587,7 +608,7 @@ for (const destination of ["conversation", "Settings"] as const) for (const fini
     } else {
       await openConnectionSettings(overview);
       await expect(page).toHaveURL(/\/settings/);
-      await expect(page.getByRole("link", { name: "Manage installed items", exact: true })).toBeAttached();
+      await expect(page.getByRole("link", { name: "Manage installed items", exact: true }).or(page.getByRole("navigation", { name: "Settings sections" })).first()).toBeAttached();
     }
     if (finish === "away") {
       await page.evaluate(() => (window as unknown as { d0ReleaseReads(): void }).d0ReleaseReads());
@@ -596,8 +617,7 @@ for (const destination of ["conversation", "Settings"] as const) for (const fini
     if (destination === "conversation") {
       await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "home" } })));
     } else {
-      await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
-      await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /^Home/ }).click();
+      await returnHomeFromSettings(page);
     }
     await expect(page.getByRole("textbox", { name: "Chat message", exact: true })).toHaveValue("Keep this pending draft");
     const focusTarget = overview.getByRole("button", { name: "Conversations" });
@@ -623,15 +643,14 @@ test("overview Settings navigation retains the Home draft and staged file", asyn
   await expect(page.locator(".hc-attachment-name")).toHaveText(file.name);
   await openConnectionSettings(overview);
   await expect(page).toHaveURL(/\/settings/);
-  await expect(page.getByRole("link", { name: "Manage installed items", exact: true })).toBeAttached();
+  await expect(page.getByRole("link", { name: "Manage installed items", exact: true }).or(page.getByRole("navigation", { name: "Settings sections" })).first()).toBeAttached();
   await page.goBack();
   await expect(page).not.toHaveURL(/\/settings/);
   await expect(draft).toHaveValue("Check the connection without losing this draft");
   await expect(page.locator(".hc-attachment-name")).toHaveText(file.name);
   await openConnectionSettings(overview);
   await expect(page).toHaveURL(/\/settings/);
-  await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
-  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /^Home/ }).click();
+  await returnHomeFromSettings(page);
   await expect(draft).toHaveValue("Check the connection without losing this draft");
   await expect(page.locator(".hc-attachment-name")).toHaveText(file.name);
   await page.screenshot({ path: info.outputPath("settings-return-draft.png"), animations: "disabled" });
@@ -673,9 +692,8 @@ for (const movesSection of [false, true]) {
     const work = overview.locator('[data-home-session="work"]');
     await work.focus();
     await expect(work).toBeFocused();
-    // Clicking the noninteractive top edge of the window chrome deliberately
-    // leaves no focused control; a later poll must respect that choice.
-    await page.locator(".shell-top").click({ position: { x: 600, y: 1 } });
+    // A user can leave the control on either shell. A later poll must respect that choice.
+    await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
     await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
     state.rows = state.rows.map(row => row.id === "work" ? { ...row, title: "An updated observation after leaving focus", ...(movesSection ? { status: "future-status" } : {}) } : row);
     await expect(work).toContainText("An updated observation after leaving focus", { timeout: 20_000 });

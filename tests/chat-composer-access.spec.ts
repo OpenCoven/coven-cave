@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 const ISO = "2026-08-25T02:00:00.000Z";
 const SESSION_ID = "composer-access";
@@ -75,17 +76,28 @@ async function setup(page: Page, sends: Array<Record<string, unknown>>) {
       body: 'data: {"type":"done"}\n\n',
     });
   });
+  await installCompletedFirstUse(page, {
+    familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude", seedWorkspaceScope: true,
+    project: { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave" },
+  });
   await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("chat-main").locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
 }
 
-async function chooseAccess(page: Page, label: "Explore · read only" | "Build · full access") {
+async function chooseAccess(page: Page, label: "Explore · read only" | "Build · full access", touch: boolean) {
   await page.getByTestId("chat-main").getByRole("button", { name: "Tools" }).click();
   const responseTrigger = page.getByRole("menuitem", { name: /Response options/ });
-  await responseTrigger.hover();
+  if (touch) await responseTrigger.tap();
+  else await responseTrigger.hover();
   const dialog = page.getByRole("dialog", { name: "Response options" });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("radio", { name: label }).click();
+  const group = dialog.getByRole("radiogroup", { name: "Access" });
+  const current = group.getByRole("radio", { checked: true });
+  await current.press("End");
+  if (label.startsWith("Explore")) await group.getByRole("radio", { checked: true }).press("ArrowLeft");
+  const selected = group.getByRole("radio", { name: label, exact: true });
+  await expect(selected).toBeChecked();
+  await expect(selected).toBeFocused();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 }
@@ -96,16 +108,16 @@ async function send(page: Page, prompt: string) {
   await main.getByRole("button", { name: "Send message" }).click();
 }
 
-test("Response options preserves Explore and Build permission payloads", async ({ page }) => {
+test("Response options preserves Explore and Build permission payloads", { tag: "@composer-options" }, async ({ page, isMobile }) => {
   const sends: Array<Record<string, unknown>> = [];
   await setup(page, sends);
 
-  await chooseAccess(page, "Explore · read only");
+  await chooseAccess(page, "Explore · read only", isMobile);
   await send(page, "Inspect the repository.");
   await expect.poll(() => sends.find((entry) => entry.prompt === "Inspect the repository.")?.permissionMode)
     .toBe("read");
 
-  await chooseAccess(page, "Build · full access");
+  await chooseAccess(page, "Build · full access", isMobile);
   await send(page, "Apply the focused patch.");
   await expect.poll(() => sends.find((entry) => entry.prompt === "Apply the focused patch.")?.permissionMode)
     .toBe("full");

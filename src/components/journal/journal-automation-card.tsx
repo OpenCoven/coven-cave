@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { pendingIntentMap } from "@/lib/automations/pending-intent-store";
 
@@ -412,17 +413,12 @@ export function JournalAutomationCard({
       ) : (
         <>
           <div className="journal-auto__row">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={enabled}
+            <Switch
+              checked={enabled}
               aria-label={`Daily reflection for ${familiarName}`}
-              className={`journal-auto__switch focus-ring${enabled ? " is-on" : ""}`}
               disabled={busy !== null}
-              onClick={() => { void save(!enabled, saveHour, saveRuntime, "toggle"); }}
-            >
-              <span className="journal-auto__knob" aria-hidden />
-            </button>
+              onCheckedChange={() => { void save(!enabled, saveHour, saveRuntime, "toggle"); }}
+            />
             <span className="journal-auto__label" id="journal-auto-time-label">
               Reflect every day at
             </span>

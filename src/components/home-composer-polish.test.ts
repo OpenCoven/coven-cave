@@ -50,6 +50,7 @@ const css = (
   await Promise.all(
     [
       "../styles/home-composer/landing-composer.css",
+      "../styles/composer-mode-tabs.css",
       "../styles/home-composer/feed-menus.css",
       "../styles/home-composer/hearth-continuations.css",
     ].map((sheet) => readFile(new URL(sheet, import.meta.url), "utf8")),
@@ -77,7 +78,7 @@ assert.match(
 // dictation · call · enhance · Model & tuning) leads the utility row, then the
 // Chat/Task pills; the circular send hugs the right. The model context anchors
 // the footer band beneath; project context is owned by the shell rail.
-assert.match(source, /cave-composer-utility-row[\s\S]*?<ComposerPlusMenu[\s\S]*?<Tabs[\s\S]*?variant="segment"[\s\S]*?ariaLabel="Composer mode"/, "one mode picker lives inside the input beside the attachment menu");
+assert.match(source, /cave-composer-utility-row[\s\S]*?<ComposerPlusMenu[\s\S]*?<ComposerModeTabs/, "one mode picker lives inside the input beside the attachment menu");
 assert.match(
   source,
   /className="cave-composer-footer-band[^"]*"[^>]*>[\s\S]*?<ComposerContextChips/,

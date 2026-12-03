@@ -14,7 +14,9 @@
  * responsive behaviour rather than a second implementation.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import dynamic from "next/dynamic";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -154,6 +156,14 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
   const [collapsedGroups, setCollapsedGroups] = useState<Partial<Record<XGroupLabel, boolean>>>({});
   const [closedCards, setClosedCards] = useState<Partial<Record<DispatchTab, boolean>>>({});
   const [dispatchTab, setDispatchTab] = useState<DispatchTab>("approval");
+  const queueId = useId();
+  const queueToggle = useRef<HTMLButtonElement>(null);
+  const [compactQueueOpen, setCompactQueueOpen] = useState(false);
+  function closeCompactQueue() {
+    if (!compactQueueOpen) return;
+    setCompactQueueOpen(false);
+    if (queueToggle.current?.getClientRects().length) queueToggle.current.focus();
+  }
   const [railOpen, setRailOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
   // Collapsed by default: expanded it duplicated counts the queue already shows.
@@ -765,14 +775,16 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
         accentHue={38}
         header={
           <div className="x-comms-banner">
-            <button
+            <CovenButton
+              variant="outline"
+              density="compact"
               ref={viewSwitchRef}
               type="button"
-              className="role-surface-chip focus-ring"
+              className="focus-ring"
               onClick={() => setLivePublishing(false)}
             >
               Back to demo planning
-            </button>
+            </CovenButton>
           </div>
         }
       >
@@ -791,6 +803,7 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
     <div
       className="x-comms"
       data-density={density}
+      data-queue-open={compactQueueOpen}
       data-rail={railCollapsed ? "collapsed" : "expanded"}
       // The queue is drag-resizable, so its width is the one layout value that
       // cannot live in the sheet. Everything else is on the scale.
@@ -809,14 +822,16 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
               </span>
               <strong>Demo room.</strong>
               <span className="x-comms-banner-body">{X_DEMO_NOTICE}</span>
-              <button
+              <CovenButton
+                variant="outline"
+                density="compact"
                 type="button"
-                className="role-surface-chip focus-ring"
+                className="focus-ring"
                 ref={viewSwitchRef}
                 onClick={() => setLivePublishing(true)}
               >
                 Live publishing
-              </button>
+              </CovenButton>
               {SHOW_ACCOUNT_STATE_SWITCH ? (
                 <span className="x-comms-banner-tail">
                   <span>account state</span>
@@ -1087,7 +1102,20 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
         {/* Direct children of the room's own column grid — the sheet only
             re-proportions it, it does not re-implement it. */}
         <>
+          <CovenButton
+            className="x-comms-queue-toggle"
+            variant="ghost"
+            type="button"
+            ref={queueToggle}
+            aria-controls={queueId}
+            aria-expanded={compactQueueOpen}
+            onClick={() => setCompactQueueOpen(open => !open)}
+          >
+            <Icon name="ph:list-bullets" aria-hidden /> Work queue
+            <Icon name={compactQueueOpen ? "ph:caret-up" : "ph:caret-down"} aria-hidden />
+          </CovenButton>
           <QueueRail
+            id={queueId}
             drafts={drafts}
             selectedId={selectedId}
             collapsedGroups={collapsedGroups}
@@ -1110,14 +1138,15 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
               setCollapsedGroups((current) => ({ ...current, [label]: !current[label] }))
             }
             onSelect={(id) => {
+              closeCompactQueue();
               setSelectedId(id);
               setRevisionsOpen(false);
               setRailOpen(false);
             }}
             onApprove={approve}
             onDecline={decline}
-            onNewPost={() => newDraft("post")}
-            onNewArticle={() => newDraft("article")}
+            onNewPost={() => { closeCompactQueue(); newDraft("post"); }}
+            onNewArticle={() => { closeCompactQueue(); newDraft("article"); }}
             onResizeStart={startResize}
             onResizeKey={resizeByKey}
             now={now}
@@ -1129,7 +1158,7 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
                 <div className="x-comms-doc-head">
                   <span className="x-comms-doc-name">
                     {renaming ? (
-                      <input
+                      <CovenInput
                         ref={renameRef}
                         className="x-comms-rename"
                         value={renameValue}
@@ -1206,9 +1235,11 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
                                 {index === 0 ? (
                                   <span className="x-comms-revision-when">current</span>
                                 ) : revision.posts && selected.kind === "post" ? (
-                                  <button
+                                  <CovenButton
+                                    variant="ghost"
+                                    density="compact"
                                     type="button"
-                                    className="x-comms-micro focus-ring"
+                                    className="focus-ring"
                                     onClick={() => {
                                       commit(`restored · ${revision.note}`);
                                       patchSelected({
@@ -1226,7 +1257,7 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
                                     }}
                                   >
                                     restore
-                                  </button>
+                                  </CovenButton>
                                 ) : (
                                   <span className="x-comms-revision-when">—</span>
                                 )}

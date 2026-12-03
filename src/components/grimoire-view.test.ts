@@ -172,7 +172,7 @@ assert.match(
 assert.match(view, /memory=\{scopedMemory\}/, "the launcher's Recall rows use the same scoped list as the rail");
 assert.match(
   view,
-  /No memory for \$\{memoryScopeLabel\} yet/,
+  /No memory files for \$\{memoryScopeLabel\}\./,
   "a scoped-but-empty Memory section says which familiars it is narrowed to",
 );
 assert.match(

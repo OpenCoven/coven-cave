@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState as CovenState } from "@opencoven/ui/components/empty-state";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 
@@ -28,15 +29,11 @@ export function EmptyState({
     .filter(Boolean)
     .join(" ");
   return (
-    <div className={classes} role={live ? "status" : undefined}>
-      {icon ? (
-        <div className="ui-empty-state-icon" aria-hidden>
-          <Icon name={icon} width={20} />
-        </div>
-      ) : null}
-      <div className="ui-empty-state-headline">{headline}</div>
-      {subtitle ? <div className="ui-empty-state-subtitle">{subtitle}</div> : null}
-      {actions ? <div className="ui-empty-state-actions">{actions}</div> : null}
-    </div>
+    <CovenState className={classes} role={live ? "status" : undefined}
+      icon={icon ? <div className="ui-empty-state-icon" aria-hidden><Icon name={icon} width={20} /></div> : null}
+      title={<div className="ui-empty-state-headline">{headline}</div>}
+      description={subtitle ? <div className="ui-empty-state-subtitle">{subtitle}</div> : undefined}
+      action={actions ? <div className="ui-empty-state-actions">{actions}</div> : undefined}
+    />
   );
 }

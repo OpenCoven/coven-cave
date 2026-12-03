@@ -1,5 +1,7 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 
@@ -37,7 +39,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
         <span className="ui-search-input-leading" aria-hidden>
           <Icon name={leadingIcon} width={13} />
         </span>
-        <input
+        <Input
           ref={ref}
           type="search"
           className={["ui-search-input-field", className ?? ""].filter(Boolean).join(" ")}
@@ -58,7 +60,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
           {...rest}
         />
         {showClear ? (
-          <button
+          <CovenButton variant="ghost" size="icon" density="compact"
             type="button"
             className="ui-search-input-clear"
             onClick={() => {
@@ -68,7 +70,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
             aria-label="Clear search"
           >
             <Icon name="ph:x" width={11} aria-hidden />
-          </button>
+          </CovenButton>
         ) : null}
       </div>
       {hint ? <div className="ui-search-input-hint">{hint}</div> : null}

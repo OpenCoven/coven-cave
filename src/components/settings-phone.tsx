@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/settings-phone.css";
 
@@ -157,17 +158,12 @@ function SettingsSwitch({
   onChange: () => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
+    <Switch
+      checked={checked}
       aria-label={label}
       disabled={disabled}
-      onClick={onChange}
-      className={`settings-switch focus-ring${checked ? " is-on" : ""}`}
-    >
-      <span className="settings-switch__knob" aria-hidden />
-    </button>
+      onCheckedChange={onChange}
+    />
   );
 }
 

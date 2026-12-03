@@ -144,9 +144,9 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
   /* Issue #14 named aliases */
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --radius-panel: 16px;
+  --radius-control: var(--radius-2);
+  --radius-card: var(--radius-3);
+  --radius-panel: var(--radius-4);
   /* Signature pill (composer icon buttons + chips). Scales with the corner
      radius appearance setting: `sharp` overrides it to a squared value. */
   --radius-pill: 999px;
@@ -158,15 +158,15 @@
   --glow-numeral: 0 0 12px color-mix(in srgb, currentColor 38%, transparent);
 
   /* ---- Spacing ---- */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
+  --space-1: var(--oc-space-1);
+  --space-2: var(--oc-space-2);
+  --space-3: var(--oc-space-3);
+  --space-4: var(--oc-space-4);
   --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
+  --space-6: var(--oc-space-6);
+  --space-8: var(--oc-space-8);
   --space-10: 40px;
-  --space-12: 48px;
+  --space-12: var(--oc-space-12);
 
   /* ---- Shell pane widths ----
      Mirrors of the nav/list Panel px props in components/shell.tsx (the
@@ -192,9 +192,9 @@
      Standard durations and easings. Components should consume these
      rather than hardcoding ms values. Honored by the
      prefers-reduced-motion override below. */
-  --duration-fast: 120ms;
-  --duration-base: 180ms;
-  --duration-slow: 260ms;
+  --duration-fast: var(--motion-fast);
+  --duration-base: var(--motion-standard);
+  --duration-slow: var(--motion-slow);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
   --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
@@ -466,15 +466,53 @@
   }
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
-  --color-accent-presence: var(--accent-presence);
+/* Present each named Cave palette through the public component roles. The
+   Coven presentation supplies its own values on the more specific root. */
+:root {
+  --oc-font-reading: var(--font-inter);
+  --oc-font-mono: var(--font-jetbrains-mono);
+  --font-editorial: var(--font-eb-garamond);
+  --oc-bg: var(--background);
+  --oc-text: var(--foreground);
+  --oc-text-muted: var(--muted-foreground);
+  --oc-surface-1: var(--card);
+  --oc-surface-2: var(--secondary);
+  --oc-surface-3: var(--bg-hover);
+  --oc-action: var(--primary);
+  --oc-on-action: var(--primary-foreground);
+  --oc-presence: var(--accent-presence);
+  --oc-focus: var(--ring-focus);
+  --oc-action-hover: var(--accent-presence-hover);
+  --presence: var(--accent-presence);
+  --oc-shadow-1: 0 0 transparent;
+  --oc-shadow-2: var(--shadow-popover);
+  --elevation-1: var(--oc-shadow-1);
+  --elevation-2: var(--shadow-popover);
+}
+/* The public presentation stylesheet is scoped to Coven. Other named themes keep their palette. */
+:root[data-theme="coven"] {
+  --elevation-1: var(--oc-shadow-1);
+  --elevation-2: var(--oc-shadow-2);
+  --font-sans: var(--oc-font-reading);
+  --font-mono: var(--oc-font-mono);
+  --font-serif: var(--font-editorial);
+  --background: var(--oc-bg);
+  --foreground: var(--oc-text);
+  --card: var(--oc-surface-1);
+  --secondary: var(--oc-surface-2);
+  --muted: var(--oc-surface-2);
+  --primary: var(--oc-action);
+  --primary-foreground: var(--oc-on-action);
+  --card-foreground: var(--oc-text);
+  --popover-foreground: var(--oc-text);
+  --ring-focus: var(--oc-focus);
+  --bg-panel: var(--oc-surface-1);
+  --bg-elevated: var(--oc-surface-2);
+  --bg-hover: var(--oc-surface-3);
+  --accent-presence: var(--oc-presence);
+  --muted-foreground: var(--oc-text-muted);
+}
+@theme {
   /* Coven canonical type system (DESIGN.md §4):
      --font-serif: EB Garamond   — display / hero / identity moments
      --font-sans:  Inter          — everything you read (body, chat, UI, prose)
@@ -483,6 +521,32 @@
   --font-serif: var(--font-eb-garamond);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-jetbrains-mono);
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-card-foreground: var(--card-foreground);
+  --color-presence: var(--accent-presence);
+  --color-presence-foreground: var(--accent-presence-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-input: var(--border-strong);
+  --color-ring: var(--accent-presence);
+  --color-destructive: var(--danger-text);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent-presence: var(--accent-presence);
+
 }
 
 html,

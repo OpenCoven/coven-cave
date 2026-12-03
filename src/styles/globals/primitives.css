@@ -512,29 +512,13 @@
 
 /* ---- Button ------------------------------------------------- */
 .ui-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: var(--space-2);
-  height: 32px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-control);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-primary);
+  height: var(--space-8);
   font-family: inherit;
   font-size: var(--text-sm);
-  font-weight: 500;
   line-height: 1;
   cursor: pointer;
-  white-space: nowrap;
-  user-select: none;
   -webkit-app-region: no-drag;
-  outline: none;
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
 }
 .ui-btn:focus-visible {
   outline: var(--ring-width) solid var(--ring-focus);
@@ -550,34 +534,6 @@
 .ui-btn--sm { height: 26px; padding: 0 10px; font-size: var(--text-xs); }
 .ui-btn--lg { height: 38px; padding: 0 var(--space-4); font-size: var(--text-md); }
 .ui-btn--full { width: 100%; }
-
-.ui-btn--primary {
-  background: var(--accent-presence);
-  border-color: var(--accent-presence);
-  /* Paired on-accent foreground, not --text-primary: monochrome palettes
-     (codex, slate) resolve both to the same tone, vanishing the label. */
-  color: var(--accent-presence-foreground);
-}
-.ui-btn--primary:hover {
-  background: var(--accent-presence-hover);
-  border-color: var(--accent-presence-hover);
-}
-.ui-btn--secondary {
-  background: var(--bg-raised);
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-.ui-btn--secondary:hover {
-  background: var(--bg-elevated);
-}
-.ui-btn--ghost {
-  background: transparent;
-  color: var(--text-secondary);
-}
-.ui-btn--ghost:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 
 /* Settings segmented options (Text size, Reading text, Date & time rows).
    Same cascade problem + cure as .mode-toggle__option below: these render
@@ -610,23 +566,6 @@
 .mode-toggle__option[aria-pressed="true"]:hover {
   background: color-mix(in oklch, var(--accent-presence) 24%, var(--bg-raised)) !important;
 }
-.ui-btn--danger {
-  background: var(--color-danger);
-  border-color: var(--color-danger);
-  color: var(--text-primary);
-}
-.ui-btn--danger:hover {
-  background: color-mix(in oklch, var(--color-danger) 86%, white 14%);
-}
-.ui-btn--danger-ghost {
-  background: transparent;
-  color: var(--color-danger-soft);
-}
-.ui-btn--danger-ghost:hover {
-  background: color-mix(in oklch, var(--color-danger) 14%, transparent);
-  color: var(--color-danger);
-}
-
 .ui-btn-spinner {
   display: none;
   width: 12px;
@@ -1342,15 +1281,20 @@
 }
 
 /* ---- Popover ------------------------------------------------ */
+/* The package popup sits inside a positioned portal child. Apply the layer
+   to that child so the whole menu paints above shell navigation. */
+[data-base-ui-portal] > :has(> [data-slot="dropdown-menu-content"]),
 .ui-popover-portal {
-  position: fixed;
-  inset: 0;
   /* Popovers are the topmost transient layer: they must paint above every
      dialog/drawer they can be opened from — including the board task drawer
      (.board-drawer, z 300/301) — or the drawer's backdrop swallows the click
      and closes the drawer instead. Kept below drag ghosts (1000) and
      tooltips (9000). */
   z-index: 400;
+}
+.ui-popover-portal {
+  position: fixed;
+  inset: 0;
   pointer-events: none;
 }
 .ui-popover {
@@ -1883,3 +1827,9 @@ button.ui-disclosure__trigger {
 }
 .workspace-notice-surface > svg { flex: none; }
 .workspace-notice-surface > :is(div, span, p) { min-inline-size: 0; overflow-wrap: anywhere; }
+
+.ui-modal-backdrop.ui-drawer-layer {
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 0;
+}

@@ -86,20 +86,10 @@ assert.match(
 );
 assert.match(
   designLanguage,
-  exactHeadingPattern("### OpenCoven UI reference boundary"),
-  "design language defines the cross-repository reference boundary",
+  exactHeadingPattern("### OpenCoven UI component ownership"),
+  "design language names the shared component owner",
 );
-for (const decision of ["**Adopt**", "**Adapt**", "**Reject**"]) {
-  assert.ok(
-    designLanguage.includes(`| ${decision} |`),
-    `OpenCoven UI boundary records the ${decision.slice(2, -2).toLowerCase()} decision`,
-  );
-}
-assert.match(
-  designLanguage,
-  /Cave's production authority remains this\s+document plus `src\/components\/ui\/` and\s+`src\/styles\/globals\/primitives\.css`/,
-  "Cave code and design language remain production authority",
-);
+assert.ok(designLanguage.includes("@opencoven/ui") && designLanguage.includes("pnpm dev:ui"), "design language identifies the public contract and linked development path");
 
 // ── fact pins: the design doc must match the shipped code ──────────────────
 // docs/coven-design-language.md quotes token values, palette counts, and file
@@ -115,16 +105,8 @@ const foundations = readFileSync(
 );
 const agentsNotes = readFileSync(new URL("AGENTS.md", repoRoot), "utf8");
 
-assert.match(
-  caveReadme,
-  /self-contained,\s+dependency-free component library and specimen lab/,
-  "README describes OpenCoven UI's current role",
-);
-assert.match(
-  caveReadme,
-  /reference\s+workspace, not an installable package, production application, or canonical\s+source for Cave components/,
-  "README does not imply OpenCoven UI is an installable Cave dependency",
-);
+assert.match(caveReadme, /versioned `@opencoven\/ui` package/, "README identifies the production dependency");
+assert.match(caveReadme, /docs\/workflows\/canonical-ui\.md/, "README links the reproducible update workflow");
 
 // Plain expandable sections use Disclosure. These identity, live-transcript,
 // and compact context controls own specialized native summary layouts.
@@ -454,12 +436,60 @@ assert.deepEqual(
   ACTIVE_RULES.map((rule) => rule.id),
   [
     "components/no-native-select",
+    "components/no-private-ui-import",
+    "components/no-native-adapter-control",
+    "components/no-native-room-text-field",
+    "components/no-native-board-field",
+    "components/no-native-migrated-control",
+    "components/no-native-switch",
     "copy/no-ascii-ellipsis",
     "copy/no-generic-submit",
   ],
-  "Phase 0 activates the approved rules in deterministic order",
+  "Active rules have a deterministic order",
 );
 
+assert.deepEqual(
+  scanSource({ path: "src/components/ui/button.tsx", source: 'import Button from "@opencoven/ui/dist/button"; export const Duplicate = () => <button />' }).map(item => item.rule),
+  ["components/no-native-adapter-control", "components/no-private-ui-import"],
+);
+assert.deepEqual(
+  scanSource({ path: "src/components/example.tsx", source: 'const Setting = () => <button role={"switch"} aria-checked={false} />' }).map(item => item.rule),
+  ["components/no-native-switch"],
+);
+assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Setting = () => <Switch checked={true} />' }), []);
+for (const [path, native, shared] of [
+  ["src/components/composer-options-menu.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
+  ["src/components/role-surfaces/x-comms/segmented.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
+  ["src/components/quick-chat-controls.tsx", "<textarea />", "<Textarea />"],
+  ["src/components/role-surfaces/chart-room-chain.tsx", "<button aria-pressed={selected} />", "<SegmentedControl />"],
+  ["src/components/role-surfaces/navigator-surface.tsx", "<button aria-pressed={active} />", "<CovenButton aria-pressed={active} />"],
+]) {
+  assert.deepEqual(scanSource({ path, source: "const Control = () => " + native }).map(item => item.rule), ["components/no-native-migrated-control"]);
+  assert.deepEqual(scanSource({ path, source: "const Control = () => " + shared }), []);
+}
+const boardPath = "src/components/board-inspector.tsx";
+for (const control of ["<textarea />", '<input type="date" />', "<input />"]) {
+  assert.deepEqual(scanSource({ path: boardPath, source: "const Field = () => " + control }).map(item => item.rule), ["components/no-native-board-field"]);
+}
+for (const control of ['<input type="file" hidden />', '<CovenInput type="date" />']) {
+  assert.deepEqual(scanSource({ path: boardPath, source: "const Field = () => " + control }), []);
+}
+const roomPath = "src/components/role-surfaces/example.tsx";
+for (const control of ["<input />", '<input type={"search"} />', "<textarea />"]) {
+  assert.deepEqual(scanSource({ path: roomPath, source: "export const Field = () => " + control }).map(item => item.rule), ["components/no-native-room-text-field"]);
+}
+assert.deepEqual(scanSource({ path: roomPath, source: 'const Picker = () => <input type="file" />' }), []);
+for (const source of [
+  'export { X } from "@opencoven/ui/internal";',
+  'const missing = import("@opencoven/ui/components/ui/missing-component");',
+  'const privateModule = require("@opencoven/ui/src/index");',
+]) {
+  assert.deepEqual(scanSource({ path: "src/components/example.tsx", source }).map(item => item.rule), ["components/no-private-ui-import"]);
+}
+assert.deepEqual(scanSource({
+  path: "src/components/example.tsx",
+  source: 'import { Button } from "@opencoven/ui/components/ui/button";',
+}), []);
 const finding = {
   rule: "copy/no-ascii-ellipsis",
   path: "src/components/example.tsx",

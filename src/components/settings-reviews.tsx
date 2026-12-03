@@ -9,6 +9,7 @@
  * marked ready" joins this group once its watcher can ship (#5930 part 2).
  */
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useId } from "react";
 import { SettingsGroup } from "@/components/ui/settings-group";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -29,13 +30,11 @@ export function ReviewsSettingsGroup() {
           description="Your open pull requests appear in the new-session Reviews group, marked as yours."
           descriptionId={includeDescriptionId}
         >
-          <button
-            type="button"
-            role="switch"
-            aria-checked={github.reviewOwnPrs}
+          <Switch
+            checked={github.reviewOwnPrs}
             aria-label="Include my pull requests in Reviews"
             aria-describedby={includeDescriptionId}
-            onClick={() => {
+            onCheckedChange={() => {
               updateAppPreferences({ github: { reviewOwnPrs: !github.reviewOwnPrs } });
               announce(
                 github.reviewOwnPrs
@@ -45,10 +44,7 @@ export function ReviewsSettingsGroup() {
               );
               void showSettingsSavedAfterPreferencesFlush();
             }}
-            className={`settings-switch focus-ring${github.reviewOwnPrs ? " is-on" : ""}`}
-          >
-            <span className="settings-switch__knob" aria-hidden />
-          </button>
+          />
         </SettingsRow>
       </div>
     </SettingsGroup>

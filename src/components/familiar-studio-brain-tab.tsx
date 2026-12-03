@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
@@ -1521,22 +1522,17 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
             <div className="familiar-studio-brain__row">
               <span className="familiar-studio-brain__label">Auto self-report</span>
               <div className="familiar-studio-brain__control">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={draftAutoSelfReport}
+                <Switch
+                  checked={draftAutoSelfReport}
                   aria-label="Auto self-report"
-                  onClick={() => {
+                  onCheckedChange={() => {
                     const next = !draftAutoSelfReport;
                     setDraftAutoSelfReport(next);
                     // `null` deletes the key from cave-config (the resolved
                     // default is false), keeping the file free of no-op entries.
                     void save({ autoSelfReport: next ? true : null });
                   }}
-                  className={`settings-switch focus-ring${draftAutoSelfReport ? " is-on" : ""}`}
-                >
-                  <span className="settings-switch__knob" aria-hidden />
-                </button>
+                />
               </div>
             </div>
             <p className="familiar-studio-brain__hint">

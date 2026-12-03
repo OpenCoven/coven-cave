@@ -12,6 +12,7 @@ import "@/styles/cave-composer.css";
 // trigger via `triggerRef`.
 
 import { useRef, useState, type RefObject } from "react";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon } from "@/lib/icon";
 import { Popover, PopoverBody, usePopoverInitialFocus } from "@/components/ui/popover";
 import {
@@ -75,7 +76,10 @@ export function ComposerPlusMenu({
 
   return (
     <>
-      <button
+      <CovenButton
+        variant="ghost"
+        size="icon"
+        density="compact"
         ref={anchorRef}
         type="button"
         className="cave-composer-plus focus-ring"
@@ -87,7 +91,7 @@ export function ComposerPlusMenu({
         onClick={() => setOpen((v) => !v)}
       >
         <Icon name="ph:circles-three-plus" width={18} height={18} aria-hidden />
-      </button>
+      </CovenButton>
       <Popover
         open={open}
         onOpenChange={setOpen}

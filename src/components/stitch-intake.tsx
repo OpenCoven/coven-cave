@@ -340,7 +340,7 @@ export function StitchIntake({
               <div role="group" aria-label="Stitch pattern" className="flex flex-wrap items-center gap-1">
                 <span className="mr-1 text-[length:var(--text-xs)] text-[var(--text-secondary)]">Shape</span>
                 {STITCH_PATTERNS.map((p) => (
-                  <button
+                  <Button variant="ghost" size="sm"
                     key={p.id}
                     type="button"
                     aria-pressed={patternId === p.id}
@@ -353,7 +353,7 @@ export function StitchIntake({
                     }`}
                   >
                     {p.name}
-                  </button>
+                  </Button>
                 ))}
               </div>
 

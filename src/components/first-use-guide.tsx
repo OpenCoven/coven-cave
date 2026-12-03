@@ -1,6 +1,6 @@
 "use client";
 
-import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
@@ -307,11 +307,11 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
         </div>
         <Disclosure className="first-use-method" summary="Working with familiars">
           <DisclosureSection>
-            <ul className="first-use-help">
+            <DisclosureList className="first-use-help">
               <li><strong>Before sending</strong><span>Describe the result you want and review the project access.</span></li>
               <li><strong>While it runs</strong><span>Review approval requests. Stop ends further work and keeps changes already made.</span></li>
               <li><strong>When it finishes</strong><span>Check the result before accepting it.</span></li>
-            </ul>
+            </DisclosureList>
           </DisclosureSection>
         </Disclosure>
       </>}

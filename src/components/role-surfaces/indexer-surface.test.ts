@@ -50,7 +50,7 @@ test("archive filtering uses the shared clearable search field", () => {
   );
   assert.doesNotMatch(
     surface,
-    /<input[\s\S]*?placeholder="Filter memories…"/,
+    /<CovenInput[\s\S]*?placeholder="Filter memories…"/,
     "the memory filter must not regress to a raw input",
   );
 });

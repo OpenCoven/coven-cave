@@ -1,5 +1,8 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { Card } from "@opencoven/ui/components/ui/card";
+import { Disclosure as CovenDisclosure } from "@opencoven/ui/components/ui/disclosure";
 import { useId, type ComponentPropsWithRef, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Icon, type IconName } from "@/lib/icon";
@@ -23,27 +26,22 @@ function DisclosureCaption({ summary, preview }: Pick<Props, "summary" | "previe
 /** For expandable sections whose parent owns the open state and adjacent controls. */
 export function DisclosureButton({ expanded, children, preview, className = "", ...props }: ComponentPropsWithRef<"button"> & { expanded: boolean; preview?: ReactNode }) {
   return (
-    <button {...props} type="button" className={`ui-disclosure__trigger focus-ring ${className}`} aria-expanded={expanded}>
+    <CovenButton variant="ghost" {...props} type="button" className={`ui-disclosure__trigger focus-ring ${className}`} aria-expanded={expanded}>
       <DisclosureCaption summary={children} preview={preview} />
-    </button>
+    </CovenButton>
   );
 }
 
 export function Disclosure({ summary, preview, children, className = "", onKeyDown, ...props }: Props) {
   return (
-    <details {...props} className={`ui-disclosure ${className}`} onKeyDown={(event) => {
-      onKeyDown?.(event);
-      if (event.defaultPrevented || event.key !== "Escape" || !event.currentTarget.open) return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.currentTarget.open = false;
-      event.currentTarget.querySelector<HTMLElement>(":scope > summary")?.focus();
-    }}>
-      <summary className="ui-disclosure__trigger focus-ring">
-        <DisclosureCaption summary={summary} preview={preview} />
-      </summary>
-      <div className="ui-disclosure__body">{children}</div>
-    </details>
+    <CovenDisclosure {...props} onKeyDown={onKeyDown}
+      className={`ui-disclosure ${className}`}
+      summaryClassName="ui-disclosure__trigger focus-ring"
+      bodyClassName="ui-disclosure__body"
+      summary={<DisclosureCaption summary={summary} preview={preview} />}
+    >
+      {children}
+    </CovenDisclosure>
   );
 }
 
@@ -51,10 +49,10 @@ export function Disclosure({ summary, preview, children, className = "", onKeyDo
 /** A single card containing prose, form fields, or a domain-specific view. */
 export function DisclosureSection({ title, id, children }: { title?: string; id?: string; children: ReactNode }) {
   return (
-    <div id={id} className="ui-disclosure__section">
+    <Card id={id} className="ui-disclosure__section">
       {title && <p className="ui-disclosure__section-title">{title}</p>}
       {children}
-    </div>
+    </Card>
   );
 }
 
@@ -67,7 +65,7 @@ type DisclosureFact = { label: string; value: ReactNode; icon?: IconName; detail
 export function DisclosureFacts({ title, rows, footnote }: { title: string; rows: readonly DisclosureFact[]; footnote?: Omit<DisclosureFact, "detail"> }) {
   const titleId = useId();
   return (
-    <div className="ui-disclosure__section ui-disclosure__fact-card">
+    <Card className="ui-disclosure__section ui-disclosure__fact-card">
       <p id={titleId} className="ui-disclosure__fact-title">{title}</p>
       <dl aria-labelledby={titleId} className="ui-disclosure__facts">
         {rows.map(({ label, value, icon, detail }) => (
@@ -83,7 +81,7 @@ export function DisclosureFacts({ title, rows, footnote }: { title: string; rows
           </div>
         )}
       </dl>
-    </div>
+    </Card>
   );
 }
 

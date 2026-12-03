@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FamiliarAnalyticsModel } from "@/components/familiar-analytics-data";
 import type {
@@ -1080,14 +1081,16 @@ function RuntimeAttempts({
                 </small>
               </span>
               {sessionId ? (
-                <button
+                <CovenButton
+                  variant="primary"
+                  density="compact"
                   type="button"
                   className="fa-primary-btn focus-ring"
                   onClick={() => onTrace({ id: sessionId, title: `${attempt.executionKind} execution` })}
                 >
                   Open trace
                   <Icon name="ph:arrow-up-right" width={11} aria-hidden />
-                </button>
+                </CovenButton>
               ) : null}
             </li>
           );
@@ -1201,10 +1204,10 @@ function StageOverlay({
     <div ref={ref} className="fa-overlay" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
       <div className="fa-overlay__head">
         {head}
-        <button type="button" className="fa-ghost-btn focus-ring" onClick={onClose}>
+        <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onClose}>
           <Icon name="ph:x" width={12} aria-hidden />
           Close · Esc
-        </button>
+        </CovenButton>
       </div>
       <div className="fa-overlay__body">{children}</div>
     </div>
@@ -1790,10 +1793,10 @@ function ContractPanel({
             />
           )}
           {!report.pass ? (
-            <button type="button" className="fa-primary-btn fa-primary-btn--lg focus-ring" onClick={onReview}>
+            <CovenButton variant="primary" density="default" type="button" className="fa-primary-btn fa-primary-btn--lg focus-ring" onClick={onReview}>
               <Icon name="ph:sparkle-bold" width={13} aria-hidden />
               Review and resolve
-            </button>
+            </CovenButton>
           ) : null}
         </div>
       </div>
@@ -2328,7 +2331,9 @@ export function FamiliarAnalyticsContent({
                       : "no reports"
                   }
                 >
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
                     type="button"
                     className="fa-ghost-btn focus-ring"
                     onClick={() => setConfidenceFlipped(true)}
@@ -2336,7 +2341,7 @@ export function FamiliarAnalyticsContent({
                   >
                     Ledger
                     <Icon name="ph:table" width={11} aria-hidden />
-                  </button>
+                  </CovenButton>
                 </PanelHead>
                 <div className="fa-panel__body">
                   <ThreadAnalysisBody
@@ -2356,7 +2361,9 @@ export function FamiliarAnalyticsContent({
                   title="All thread reports"
                   count={`${windowReports.length} · ${windowTitle.toLowerCase()}`}
                 >
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
                     type="button"
                     className="fa-ghost-btn focus-ring"
                     onClick={() => setConfidenceFlipped(false)}
@@ -2364,7 +2371,7 @@ export function FamiliarAnalyticsContent({
                   >
                     <Icon name="ph:arrow-u-up-left" width={11} aria-hidden />
                     Summary
-                  </button>
+                  </CovenButton>
                 </PanelHead>
                 <div className="fa-panel__body">
                   <ReportLedger reports={windowReports} />
@@ -2383,7 +2390,9 @@ export function FamiliarAnalyticsContent({
                   title="Recent sessions"
                   count={`${windowSessions.length} in window`}
                 >
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
                     type="button"
                     className="fa-ghost-btn focus-ring"
                     onClick={() => setSessionsFlipped(true)}
@@ -2391,7 +2400,7 @@ export function FamiliarAnalyticsContent({
                   >
                     Log
                     <Icon name="ph:table" width={11} aria-hidden />
-                  </button>
+                  </CovenButton>
                 </PanelHead>
                 <div className="fa-panel__body">
                   <RecentSessionsBody
@@ -2410,7 +2419,9 @@ export function FamiliarAnalyticsContent({
                   title="Session log"
                   count={`${windowSessions.length} · ${windowTitle.toLowerCase()}`}
                 >
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
                     type="button"
                     className="fa-ghost-btn focus-ring"
                     onClick={() => setSessionsFlipped(false)}
@@ -2418,7 +2429,7 @@ export function FamiliarAnalyticsContent({
                   >
                     <Icon name="ph:arrow-u-up-left" width={11} aria-hidden />
                     Recent
-                  </button>
+                  </CovenButton>
                 </PanelHead>
                 <div className="fa-panel__body">
                   <SessionLog sessions={windowSessions} onTrace={setTraceTarget} />
@@ -2436,19 +2447,22 @@ export function FamiliarAnalyticsContent({
               <span>{errors.join(" · ")} — everything else is from the last good read.</span>
             </span>
             {onRefresh ? (
-              <button type="button" className="fa-ghost-btn focus-ring" onClick={onRefresh} disabled={refreshing}>
+              <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onRefresh} disabled={refreshing}>
                 <Icon name="ph:arrows-clockwise-bold" width={12} aria-hidden />
                 Retry
-              </button>
+              </CovenButton>
             ) : null}
-            <button
+            <CovenButton
+              variant="ghost"
+              density="compact"
+              size="icon"
               type="button"
-              className="fa-icon-btn fa-icon-btn--xs focus-ring"
+              className="fa-icon-btn focus-ring"
               aria-label="Dismiss"
               onClick={() => setErrorDismissed(true)}
             >
               <Icon name="ph:x" width={12} aria-hidden />
-            </button>
+            </CovenButton>
           </div>
         ) : null}
 
@@ -2512,18 +2526,21 @@ export function FamiliarAnalyticsContent({
                 {reviewQueue.length} queued · {windowReports.length} report
                 {windowReports.length === 1 ? "" : "s"}
               </span>
-              <button type="button" className="fa-primary-btn focus-ring" onClick={() => openOverlay("signals")}>
+              <CovenButton variant="primary" density="compact" type="button" className="fa-primary-btn focus-ring" onClick={() => openOverlay("signals")}>
                 Open full view
                 <Icon name="ph:arrow-up-right" width={11} aria-hidden />
-              </button>
-              <button
+              </CovenButton>
+              <CovenButton
+                variant="ghost"
+                density="compact"
+                size="icon"
                 type="button"
-                className="fa-icon-btn fa-icon-btn--xs focus-ring"
+                className="fa-icon-btn focus-ring"
                 aria-label="Collapse summary"
                 onClick={() => setDeepDive(null)}
               >
                 <Icon name="ph:caret-down" width={12} aria-hidden />
-              </button>
+              </CovenButton>
             </div>
             {threadSignalsAggregate ? (
               <div className="fa-foot-panel__stats">
@@ -2562,18 +2579,21 @@ export function FamiliarAnalyticsContent({
               <span className="fa-band-hint">
                 measured execution metadata with explicit coverage
               </span>
-              <button type="button" className="fa-primary-btn focus-ring" onClick={() => openOverlay("model")}>
+              <CovenButton variant="primary" density="compact" type="button" className="fa-primary-btn focus-ring" onClick={() => openOverlay("model")}>
                 Open full view
                 <Icon name="ph:arrow-up-right" width={11} aria-hidden />
-              </button>
-              <button
+              </CovenButton>
+              <CovenButton
+                variant="ghost"
+                density="compact"
+                size="icon"
                 type="button"
-                className="fa-icon-btn fa-icon-btn--xs focus-ring"
+                className="fa-icon-btn focus-ring"
                 aria-label="Collapse summary"
                 onClick={() => setDeepDive(null)}
               >
                 <Icon name="ph:caret-down" width={12} aria-hidden />
-              </button>
+              </CovenButton>
             </div>
             <RuntimePerformanceSection
               analytics={model.executionAnalytics}

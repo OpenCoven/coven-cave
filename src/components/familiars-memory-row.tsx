@@ -1,4 +1,6 @@
 "use client";
+import { ListRow } from "@opencoven/ui/components/ui/list-row";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon } from "@/lib/icon";
 import type { FileMemoryRow } from "@/lib/memory-rows";
 import { formatBytes } from "@/components/familiars-memory-utils";
@@ -29,14 +31,14 @@ export function MemoryRowItem({
 }: MemoryRowItemProps) {
   const size = formatBytes(row.size);
   return (
-    <li
+    <ListRow selected={selected}
       className={`fm-memory-row group/row relative flex min-w-0 items-stretch gap-1 transition-colors ${
         selected
           ? "is-selected"
           : ""
       }`}
     >
-      <button
+      <CovenButton variant="ghost"
         type="button"
         onClick={onSelect}
         aria-current={selected ? "true" : undefined}
@@ -70,9 +72,9 @@ export function MemoryRowItem({
             ) : null}
           </span>
         </span>
-      </button>
+      </CovenButton>
       <div className="fm-memory-row__actions touch-always-visible flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">
-        <button
+        <CovenButton variant="ghost"
           type="button"
           onClick={onExpand}
           aria-label={`Expand ${row.title} to reader view`}
@@ -80,18 +82,18 @@ export function MemoryRowItem({
           className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
         >
           <Icon name="ph:arrows-out-simple" width={12} aria-hidden />
-        </button>
+        </CovenButton>
         {row.kind === "file" && onDelete && row.protection !== "structural" ? (
-          <button
+          <CovenButton variant="ghost"
             type="button"
             onClick={onDelete}
             aria-label={`Delete ${row.title}`}
             className="memory-card-delete focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] text-[var(--text-muted)] hover:text-[var(--color-warning)]"
           >
             <Icon name="ph:trash" width={12} aria-hidden />
-          </button>
+          </CovenButton>
         ) : null}
       </div>
-    </li>
+    </ListRow>
   );
 }

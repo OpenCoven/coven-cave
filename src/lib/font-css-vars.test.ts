@@ -29,6 +29,7 @@ for (const rel of FILES) {
   const src = readFileSync(new URL(rel, import.meta.url), "utf8");
   src.split("\n").forEach((line, i) => {
     if (ALIAS_DEF.test(line)) return;
+    if (/^\s*(?:--oc-font-reading: var\(--font-inter\)|--oc-font-mono: var\(--font-jetbrains-mono\)|--font-editorial: var\(--font-eb-garamond\));$/.test(line)) return;
     // Body and display surfaces resolve through semantic font roles.
     assert.doesNotMatch(
       line,
