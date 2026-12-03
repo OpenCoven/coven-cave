@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 
 // Renderer acceptance with deterministic API payloads. These measurements do
 // not measure filesystem scans, daemon throughput, or native macOS behavior.
-test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.use({ serviceWorkers: "block", contextOptions: { reducedMotion: "reduce" } });
 
 const DOCUMENT_COUNT = 1500;
 const entries = Array.from({ length: DOCUMENT_COUNT }, (_, index) => {
