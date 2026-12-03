@@ -33,13 +33,15 @@ async function openSeedDialog(page: Page) {
 test("seed destination keeps project validation and failed skill installs recoverable", async ({ page }, info) => {
   const seeds: unknown[] = [];
   let installs = 0;
+  const skillAttempt = Promise.withResolvers<void>();
   await page.route("**/api/marketplace/install", route => route.fulfill({ json: { ok: true } }));
   await page.route("**/api/knowledge/packs/seed", route => {
     seeds.push(route.request().postDataJSON());
     return route.fulfill({ json: { ok: true, target: "project", created: ["lore"], skipped: [] } });
   });
-  await page.route("**/api/skills/packages/install", route => {
+  await page.route("**/api/skills/packages/install", async route => {
     installs += 1;
+    await skillAttempt.promise;
     return route.fulfill({ status: 503, json: { ok: false, error: "Skill store is offline" } });
   });
 
@@ -65,12 +67,25 @@ test("seed destination keeps project validation and failed skill installs recove
   await expect(folder).toHaveValue("fiction/lore");
   await seed.screenshot({ path: info.outputPath("seed-project.png") });
 
+  const skill = seed.getByRole("checkbox", { name: /Install the worldbuilding skill/ });
+  await expect(skill).toHaveAttribute("data-slot", "checkbox");
+  await expect(skill).toBeChecked();
   await seed.getByRole("button", { name: "Install & seed", exact: true }).click();
+  try {
+    await expect.poll(() => installs).toBe(1);
+    await expect(skill).toBeDisabled();
+  } finally {
+    skillAttempt.resolve();
+  }
   await expect(seed.getByRole("alert")).toContainText("Skill store is offline");
   await expect(seed.getByRole("button", { name: "Done" })).toHaveCount(0);
-  await seed.getByRole("checkbox", { name: /Install the worldbuilding skill/ }).uncheck();
+  await expect(skill).toBeEnabled();
+  await skill.focus();
+  await skill.press("Space");
+  await expect(skill).not.toBeChecked();
   await seed.getByRole("button", { name: "Seed again", exact: true }).click();
   await expect(seed.getByText("1 created, 0 skipped")).toBeVisible();
+  await expect(skill).toBeDisabled();
   await seed.getByRole("button", { name: "Done" }).click();
   await expect(seed).toHaveCount(0);
   await expect(details.getByRole("button", { name: "Seed again…" })).toBeFocused();

@@ -91,6 +91,6 @@ Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the
 | `composer-options-menu.tsx` | 1 | Migrated. A stored model missing from discovery stays selected until the user chooses another option. Long identifiers wrap within the panel. |
 | `composer-host-chip.tsx` | 1 | Host rows include availability and independent removal actions. |
 | `first-use-guide.tsx` | 1 | Choice cards retain their descriptions and handoff to an unsent draft. |
-| `marketplace/knowledge-pack-seed-modal.tsx` | 2 | Migrated. Vault and project destinations use shared radios, and the project subfolder uses the package Input. Optional bundled skills use native checkboxes for independent selection. |
+| `marketplace/knowledge-pack-seed-modal.tsx` | 2 | Migrated. Vault and project destinations use shared radios, and the project subfolder uses the package Input. Optional bundled skills use the package Checkbox. Selections are locked during installation and after success, and can be revised before retrying a failed install. |
 | `familiar-summoning-circle.tsx` | 6 | Vessel, runtime, agent, profile and aura choices preserve selection, availability and focus recovery. |
 | `auto-mode-feedback-modal.tsx` | 1 | Migrated. The shared group starts unrated and supports keyboard selection. Each star has an accessible label. The dialog owns tag selection, note routing and the feedback request. |

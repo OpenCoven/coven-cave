@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Input } from "@opencoven/ui/components/ui/input";
 import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
@@ -235,10 +236,15 @@ export function KnowledgePackSeedModal({ open, manifest, alreadyInstalled, onClo
             <h3 className="text-[length:var(--text-sm)] font-semibold text-[var(--text-primary)]">Bundled skills</h3>
             <div className="flex flex-col gap-2">
               {manifest.skills.map((skillId) => (
-                <label key={skillId} className="inline-flex items-start gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-2 text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                  <input className="focus-ring mt-0.5 accent-primary" type="checkbox" disabled={busy || Boolean(seedResult)} checked={selectedSkills.has(skillId)} onChange={(event) => toggleSkill(skillId, event.target.checked)} />
-                  <span><span className="font-medium text-[var(--text-primary)]">Install the {skillId} skill</span> for local agents.</span>
-                </label>
+                <Checkbox
+                  key={skillId}
+                  className="w-full justify-start px-2"
+                  disabled={busy || Boolean(seedResult)}
+                  checked={selectedSkills.has(skillId)}
+                  onCheckedChange={(checked) => toggleSkill(skillId, checked)}
+                >
+                  <span>Install the {skillId} skill for local agents.</span>
+                </Checkbox>
               ))}
             </div>
           </section>

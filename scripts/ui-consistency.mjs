@@ -125,7 +125,7 @@ const chartChoiceSurfaces = new Set([
   "src/components/role-surfaces/chart-room-chain.tsx",
   "src/components/role-surfaces/navigator-surface.tsx",
 ]);
-const seedInputTypes = new Set([...textInputTypes, "radio"]);
+const seedInputTypes = new Set([...textInputTypes, "radio", "checkbox"]);
 const subscriptionInputTypes = new Set([...textInputTypes, "checkbox"]);
 const boardInputTypes = new Set([...textInputTypes, "date"]);
 
