@@ -220,23 +220,7 @@
   color: var(--text-muted);
 }
 
-.coven-tab__brief-input {
-  width: 100%;
-  min-height: 32px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-raised) 70%, transparent);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--text-base);
-  outline: none;
-  box-sizing: border-box;
-}
 
-.coven-tab__brief-input::placeholder {
-  color: var(--text-muted);
-}
 
 /* ── Details strip ───────────────────────────────────────────────────────── */
 

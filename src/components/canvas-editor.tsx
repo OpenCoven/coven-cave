@@ -8,6 +8,7 @@
 // familiar generation path as the inline artifact viewer and persists accepted
 // revisions to /api/canvas.
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import "@/styles/canvas-editor.css";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -1365,8 +1366,8 @@ export function CanvasEditor(props: {
                   </button>
                 ) : null}
                 <div className="canvas-editor__pin-row">
-                  <input
-                    className="canvas-editor__input focus-ring"
+                  <Input
+                    className="flex-1"
                     value={commentDraft}
                     placeholder={selection ? `Comment on ${selection.label || selection.selector}…` : "Select a component first…"}
                     aria-label="Comment text"
@@ -1426,8 +1427,8 @@ export function CanvasEditor(props: {
               </span>
             ) : null}
             <div className="canvas-editor__chat-row">
-              <input
-                className="canvas-editor__input focus-ring"
+              <Input
+                className="flex-1"
                 value={chatDraft}
                 placeholder="Ask for design improvements…"
                 aria-label="Ask for design improvements"

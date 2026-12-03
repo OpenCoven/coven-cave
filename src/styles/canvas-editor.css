@@ -810,24 +810,6 @@
   padding: var(--space-2) var(--space-3);
   flex: none;
 }
-.canvas-editor__input {
-  flex: 1;
-  min-width: 0;
-  min-height: 34px;
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--text-primary);
-  background: var(--bg-base);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  padding: 0 var(--space-3);
-}
-.canvas-editor__input::placeholder {
-  color: var(--text-muted);
-}
-.canvas-editor__pin-row .canvas-editor__input {
-  min-height: 32px;
-}
 .canvas-editor__send {
   display: inline-flex;
   align-items: center;

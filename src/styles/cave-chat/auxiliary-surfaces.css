@@ -1110,17 +1110,6 @@
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
-.chat-settings__days-input {
-  width: 64px;
-  min-height: 32px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--bg-base);
-  font-size: var(--text-base);
-  text-align: center;
-  color: var(--text-primary);
-}
 .chat-settings__save {
   margin-top: var(--space-2);
   font-size: var(--text-sm);

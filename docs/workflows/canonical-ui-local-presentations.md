@@ -6,6 +6,8 @@ From a Cave checkout, run `pnpm ui:inventory /tmp/cave-ui-inventory.json`. Read 
 
 Buttons, inputs, segmented controls, disclosures and cards refer to the public OpenCoven/ui components or Cave’s existing upstream-backed adapters. IconButton uses Cave’s Phosphor icon contract. Row and card actions retain their button or link semantics inside their host. Treat a menu item and its owning menu as one migration so keyboard navigation and focus return work together. The gallery, listbox and native select entries record deliberate exceptions and their reasons.
 
+The nine Input groups below now use the public component at all 23 reviewed locations. The same change covers two adjacent backup settings fields for destination and snapshot retention. The Settings browser tests cover password masking, enabling Restore, preserving an unsaved draft and committing edits with Enter or Tab.
+
 ## Adoption review
 
 | Source and lines | Decision | Behavior |
@@ -26,7 +28,7 @@ Buttons, inputs, segmented controls, disclosures and cards refer to the public O
 | [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 816, 875 | Button | Switch between code and description without discarding the canvas draft. |
 | [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1217, 1227 | IconButton | Keep attachment selection separate from opening a design inspector. |
 | [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1291, 1355 | Button | Preserve the saving and generating states for sketch and comment actions. |
-| [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1368, 1429 | Input | Preserve canvas comment and improvement drafts and Enter submission. |
+| [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1368, 1429 | Input (adopted) | Preserve canvas comment and improvement drafts and Enter submission. |
 | [chat-artifact-viewer.tsx](../../src/components/chat-artifact-viewer.tsx) · 737, 750, 915 | IconButton | Retain clipboard feedback, external browser and refine dismissal. |
 | [chat-artifact-viewer.tsx](../../src/components/chat-artifact-viewer.tsx) · 758, 884, 978 | Button | Preserve copy, generation cancellation and the saving state. |
 | [chat-canvas-view.tsx](../../src/components/chat-canvas-view.tsx) · 410, 420 | IconButton | Keep live-preview interaction and fullscreen expansion independently selectable. |
@@ -35,7 +37,7 @@ Buttons, inputs, segmented controls, disclosures and cards refer to the public O
 | [chat-find-band.tsx](../../src/components/chat-find-band.tsx) · 179, 189, 199 | IconButton | Previous and next match and close must preserve find navigation. |
 | [chat-find-band.tsx](../../src/components/chat-find-band.tsx) · 306, 312 | Button | Preserve the labels and keyboard actions for find options. |
 | [chat-router.tsx](../../src/components/chat-router.tsx) · 769, 804 | Button | Keep chat routing retries and the setup recovery destination. |
-| [chat-settings-view.tsx](../../src/components/chat-settings-view.tsx) · 95, 139 | Input | Retain numeric bounds, Enter-to-blur and preference commit behavior. |
+| [chat-settings-view.tsx](../../src/components/chat-settings-view.tsx) · 95, 139 | Input (adopted) | Retain numeric bounds, Enter-to-blur and preference commit behavior. |
 | [chat-start-from-bands.tsx](../../src/components/chat-start-from-bands.tsx) · 203, 212 | IconButton | Keep carousel boundaries and the selected start page. |
 | [chat-view.tsx](../../src/components/chat-view.tsx) · 2132, 2136, 2140, 2144 | Button | Keep retry, stop, summarize and attachment availability tied to the active turn. |
 | [chat-view.tsx](../../src/components/chat-view.tsx) · 11051, 11056, 11064 | Button | Retain pending undo and the confirmation needed to revert a file. |
@@ -58,7 +60,7 @@ Buttons, inputs, segmented controls, disclosures and cards refer to the public O
 | [document-reader-markdown.tsx](../../src/components/document-reader-markdown.tsx) · 166, 174 | IconButton | Keep copy feedback separate from the code wrapping toggle. |
 | [document-reader.tsx](../../src/components/document-reader.tsx) · 605, 615 | IconButton | Keep reader size bounds and spoken current size. |
 | [familiar-analytics-content.tsx](../../src/components/familiar-analytics-content.tsx) · 718, 731 | IconButton | Page the current familiar’s sessions and retain disabled boundaries. |
-| [familiar-studio-brain-tab.tsx](../../src/components/familiar-studio-brain-tab.tsx) · 943, 995, 1019, 1043, 1227, 1337, 1447 | Input | Preserve provider drafts, datalist suggestions and blur or Enter commits. |
+| [familiar-studio-brain-tab.tsx](../../src/components/familiar-studio-brain-tab.tsx) · 943, 995, 1019, 1043, 1227, 1337, 1447 | Input (adopted) | Preserve provider drafts, datalist suggestions and blur or Enter commits. |
 | [familiar-summoning-circle.tsx](../../src/components/familiar-summoning-circle.tsx) · 568, 1731 | IconButton | Close the summoning or enhancement layer and restore focus to its trigger. |
 | [familiar-switcher.tsx](../../src/components/familiar-switcher.tsx) · 388, 395 | Button | Keep familiar management and reorder mode distinct in the switcher. |
 | [familiar-tab-analytics.tsx](../../src/components/familiar-tab-analytics.tsx) · 275, 370 | Button | Retry only the analytics request that failed. |
@@ -66,7 +68,7 @@ Buttons, inputs, segmented controls, disclosures and cards refer to the public O
 | [familiar-work-queue-sections.tsx](../../src/components/familiar-work-queue-sections.tsx) · 678, 684, 687, 690 | Button | Keep selection and editor focus when inserting code, quotes, lists and links. |
 | [github-card/meta-section.tsx](../../src/components/github-card/meta-section.tsx) · 78, 130 | IconButton | Remove only the named assignee or label. |
 | [github-pr-reader.tsx](../../src/components/github-pr-reader.tsx) · 269, 396 | Button | Open the current pull request on GitHub from either reader location. |
-| [github-view.tsx](../../src/components/github-view.tsx) · 243, 260 | Input | Preserve username autocomplete and password masking in the GitHub connection form. |
+| [github-view.tsx](../../src/components/github-view.tsx) · 243, 260 | Input (adopted) | Preserve username autocomplete and password masking in the GitHub connection form. |
 | [github-view.tsx](../../src/components/github-view.tsx) · 496, 686 | Menu action | Preserve familiar selection and the separate safe-merge confirmation. |
 | [github-view.tsx](../../src/components/github-view.tsx) · 1042, 1053 | Button | Keep profile links mapped to their external destinations. |
 | [github-view.tsx](../../src/components/github-view.tsx) · 1827, 1849 | Button | Open the check run or commit status linked to the selected result. |
@@ -76,7 +78,7 @@ Buttons, inputs, segmented controls, disclosures and cards refer to the public O
 | [grimoire-view.tsx](../../src/components/grimoire-view.tsx) · 2117, 2125, 2133 | SegmentedControl | Keep Library, Journal and Relations selection, browser history and graph return. |
 | [grimoire-view.tsx](../../src/components/grimoire-view.tsx) · 2293, 2302 | Button | Open the correct Memories navigator and restore its previous selection. |
 | [grimoire-view.tsx](../../src/components/grimoire-view.tsx) · 2346, 2405 | Disclosure | Keep each memory group’s expanded state and nesting in the Library. |
-| [group-chat-view.tsx](../../src/components/group-chat-view.tsx) · 1793, 1805 | Input | Commit the conversation topic and goal independently on blur. |
+| [group-chat-view.tsx](../../src/components/group-chat-view.tsx) · 1793, 1805 | Input (adopted) | Commit the conversation topic and goal independently on blur. |
 | [group-chat-view.tsx](../../src/components/group-chat-view.tsx) · 1968, 1985 | Button | Retain the pending group run when resuming or revealing other runs. |
 | [home/home-feed.tsx](../../src/components/home/home-feed.tsx) · 193, 244 | Row action | Keep the repository and task destinations of Home feed rows distinct. |
 | [inspector-pane.tsx](../../src/components/inspector-pane.tsx) · 138, 210 | Button | Return to the preceding inspector level in each detail view. |
@@ -109,16 +111,16 @@ Buttons, inputs, segmented controls, disclosures and cards refer to the public O
 | [role-surfaces/x-comms/composer.tsx](../../src/components/role-surfaces/x-comms/composer.tsx) · 198, 271 | Button | Keep the thread-post and tone menus scoped to the active X draft. |
 | [role-surfaces/x-comms/queue-rail.tsx](../../src/components/role-surfaces/x-comms/queue-rail.tsx) · 203, 218 | Button | Keep the blocker detail destination separate from declining to draft. |
 | [session-changes-rows.tsx](../../src/components/session-changes-rows.tsx) · 239, 330 | Button | Cancel the current change review without mutating the underlying files. |
-| [settings-shell.tsx](../../src/components/settings-shell.tsx) · 711, 919 | Input | Preserve password masking and separate backup and sync submissions. |
-| [stitch-intake.tsx](../../src/components/stitch-intake.tsx) · 329, 454 | Input | Keep stitch title and reference drafts separately controlled. |
+| [settings-shell.tsx](../../src/components/settings-shell.tsx) · 711, 919 | Input (adopted) | Preserve password masking and separate backup and sync submissions. |
+| [stitch-intake.tsx](../../src/components/stitch-intake.tsx) · 329, 454 | Input (adopted) | Keep stitch title and reference drafts separately controlled. |
 | [top-bar.tsx](../../src/components/top-bar.tsx) · 127, 140 | IconButton | Preserve navigation and chat list drawers and their expanded states. |
-| [vault-panel.tsx](../../src/components/vault-panel.tsx) · 231, 340 | Input | Keep variable name validation separate from the optional description. |
+| [vault-panel.tsx](../../src/components/vault-panel.tsx) · 231, 340 | Input (adopted) | Keep variable name validation separate from the optional description. |
 | [vault-panel.tsx](../../src/components/vault-panel.tsx) · 273, 282 | Button | Preserve secret visibility and the user-initiated clipboard operation. |
 | [vault-panel.tsx](../../src/components/vault-panel.tsx) · 355, 498, 608 | Button | Keep cancel, refresh and reference review separate from secret value edits. |
 | [vault-panel.tsx](../../src/components/vault-panel.tsx) · 617, 629, 645 | Button | Copy a reference, edit metadata and request grant changes without exposing values. |
 | [voice-call-overlay.tsx](../../src/components/voice-call-overlay.tsx) · 443, 449, 655, 673 | Button | Keep call controls independently toggleable and preserve their accessible names. |
 | [voice-call-overlay.tsx](../../src/components/voice-call-overlay.tsx) · 510, 558, 588, 601 | Button | Retain retry destinations and the saving state during voice recovery. |
-| [voice-provider-settings.tsx](../../src/components/voice-provider-settings.tsx) · 141, 310 | Input | Preserve provider field Enter behavior and secret input handling. |
+| [voice-provider-settings.tsx](../../src/components/voice-provider-settings.tsx) · 141, 310 | Input (adopted) | Preserve provider field Enter behavior and secret input handling. |
 | [workspace-sidebar.tsx](../../src/components/workspace-sidebar.tsx) · 826, 835 | IconButton | The shared class only prevents shrinkage. Preserve the independent error dismissal and spoken label. |
 | [workspace-sidebar.tsx](../../src/components/workspace-sidebar.tsx) · 964, 1038, 1100 | Button | Expand each sidebar bucket independently and retain its remaining count. |
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/vault-panel.css";
@@ -228,9 +229,8 @@ function AddMappingForm({
       <div className="vault-add-row">
         <label className="vault-add-label">
           Variable name
-          <input
+          <Input
             name="environmentVariable"
-            className="vault-add-input focus-ring"
             value={key}
             onChange={(e) => setKey(normalizeVaultKey(e.target.value))}
             placeholder={isBatch ? "Detected from paste" : "MY_API_KEY"}
@@ -337,8 +337,7 @@ function AddMappingForm({
           ) : null}
           <label className="vault-add-label">
             Description (optional)
-            <input
-              className="vault-add-input focus-ring"
+            <Input
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
               placeholder="What this secret is for"
