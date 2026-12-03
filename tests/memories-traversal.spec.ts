@@ -170,3 +170,20 @@ test("a stitch keeps its format, captures a source and opens the manually sewn e
   expect((await sew).postDataJSON()).toMatchObject({ mode: "manual", title: thread.title, patternId: "decision-record" });
   await expect(page.locator(".grimoire-reader")).toContainText("Use the verified release checklist.");
 });
+
+test("opening a collapsed Memories section moves keyboard focus to its heading", async ({ page }) => {
+  await setup(page);
+  for (const section of ["Stitches", "Memory files"]) {
+    const collapse = page.getByRole("button", { name: "Collapse Memories sidebar" });
+    await collapse.click();
+    const shortcut = page.getByRole("button", { name: `Open ${section} navigator` });
+    await shortcut.focus();
+    await shortcut.press("Enter");
+    const heading = page.getByRole("region", { name: section, exact: true }).getByRole("heading").first().getByRole("button");
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(heading).toBeFocused();
+    await heading.press("ArrowDown");
+    const sectionRows = page.getByRole("region", { name: section, exact: true }).locator("[data-rail-item]");
+    await expect(sectionRows.nth(1)).toBeFocused();
+  }
+});

@@ -499,6 +499,7 @@ function readNavigatorCollapsed(): boolean {
 /** One navigator source group: a collapsible header (kind icon + count) over
  *  its rows. An active search overrides collapse — matches must be reachable. */
 function RailSection({
+  sectionId,
   ariaLabel,
   icon,
   label,
@@ -508,6 +509,7 @@ function RailSection({
   onToggle,
   children,
 }: {
+  sectionId: RailSectionId;
   ariaLabel: string;
   icon: IconName;
   label: string;
@@ -525,6 +527,7 @@ function RailSection({
         <button
           type="button"
           data-rail-item
+          data-rail-section={sectionId}
           aria-expanded={!collapsed}
           title={description}
           onClick={onToggle}
@@ -842,8 +845,11 @@ export function GrimoireView({
     () => setNavigatorCollapsedPreference(!navigatorCollapsed),
     [navigatorCollapsed, setNavigatorCollapsedPreference],
   );
+  const pendingRailFocus = useRef<RailSectionId | null>(null);
+  const railToggleRef = useRef<HTMLButtonElement>(null);
   const revealNavigatorSection = useCallback(
     (id: RailSectionId) => {
+      pendingRailFocus.current = id;
       setNavigatorCollapsedPreference(false);
       setCollapsedSections((prev) => {
         if (!prev[id]) return prev;
@@ -1551,11 +1557,27 @@ export function GrimoireView({
   // group toggles, and document rows — one tab stop), so reaching Journal
   // never means tabbing through hundreds of memory rows.
   const railListRef = useRef<HTMLDivElement | null>(null);
-  useRovingTabIndex({
+  const { setActiveIndex: setRailTabStop } = useRovingTabIndex({
     containerRef: railListRef,
     itemSelector: "[data-rail-item]",
     orientation: "vertical",
+    itemsVersion: navigatorCollapsedForDisplay || loading,
   });
+  useEffect(() => {
+    const section = pendingRailFocus.current;
+    if (navigatorCollapsedForDisplay || !section) return;
+    pendingRailFocus.current = null;
+    const items = Array.from(railListRef.current?.querySelectorAll<HTMLButtonElement>("[data-rail-item]") ?? [])
+      .filter(item => !item.disabled && item.offsetParent !== null);
+    const index = items.findIndex(item => item.dataset.railSection === section);
+    if (index >= 0) {
+      setRailTabStop(index);
+      items[index].focus();
+    } else {
+      railToggleRef.current?.focus();
+    }
+  }, [navigatorCollapsedForDisplay, setRailTabStop]);
+
 
   // Index of every loaded doc, used to resolve a doc's outgoing [[wiki-links]].
   const docIndex = useMemo<WikiDocIndex>(
@@ -2264,6 +2286,7 @@ export function GrimoireView({
               </h2>
             )}
             <IconButton
+              ref={railToggleRef}
               icon="ph:sidebar-simple"
               onClick={toggleNavigator}
               aria-expanded={!navigatorCollapsed}
@@ -2287,9 +2310,9 @@ export function GrimoireView({
               title="Open Memory files navigator"
             />
           </nav>
-        ) : (
-        <div ref={railListRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2">
-          {loadError ? (
+        ) : null}
+        <div ref={railListRef} hidden={navigatorCollapsedForDisplay} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2">
+          {navigatorCollapsedForDisplay ? null : loadError ? (
             <ErrorState compact headline="Couldn't load documents" subtitle={loadError} live={false} actions={<Button size="sm" onClick={() => void load(true)}>Retry</Button>} />
           ) : loading ? (
             <div className="space-y-2 p-2" aria-label="Loading documents" aria-busy="true">
@@ -2302,6 +2325,7 @@ export function GrimoireView({
               {/* An active search auto-expands every section — matches must be
                   reachable regardless of collapse state. */}
               <RailSection
+                sectionId="knowledge"
                 ariaLabel="Stitches"
                 icon="ph:book-open"
                 label="Stitches"
@@ -2346,6 +2370,7 @@ export function GrimoireView({
                 )}
               </RailSection>
               <RailSection
+                sectionId="memory"
                 ariaLabel="Memory files"
                 icon="ph:brain"
                 label="Memory"
@@ -2434,7 +2459,6 @@ export function GrimoireView({
             </>
           )}
         </div>
-        )}
       </aside>
       <main
         className={`grimoire-document-pane h-full min-h-0 min-w-0 flex-1 border border-[var(--border-hairline)] bg-[var(--bg-raised)]/30 ${
