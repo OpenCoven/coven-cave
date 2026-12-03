@@ -1146,7 +1146,7 @@ export function HomeComposer({
             ref={fileInputRef}
             type="file"
             multiple
-            className="hc-file-input"
+            hidden
             onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }}
             tabIndex={-1}
             aria-hidden

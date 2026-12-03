@@ -115,6 +115,15 @@ const migratedAdapters = new Set([
 ].map(name => `src/components/ui/${name}.tsx`));
 const nativeControls = new Set(["button", "input", "textarea", "select", "details", "summary"]);
 
+// These host-owned actions also receive dropped files or open the chooser from
+// a portaled menu. Their single hidden backing input is outside the tab order.
+const nativeFileTriggers = new Map([
+  ["src/components/home-composer.tsx", "fileInputRef"],
+  ["src/components/chat-view.tsx", "fileInputRef"],
+  ["src/components/board-inspector.tsx", "fileInputRef"],
+  ["src/components/familiar-studio-inline.tsx", "inputRef"],
+]);
+
 const textInputTypes = new Set(["text", "search", "email", "url", "password", "tel"]);
 
 const boardFieldSurfaces = new Set([
@@ -169,6 +178,7 @@ function scanTsxSource(sourcePath, source) {
       ),
     });
   };
+  let fileTriggerUsed = false;
   const inspectCopy = (values, node) => {
     if (values.some((value) => value.includes("..."))) {
       addFinding("copy/no-ascii-ellipsis", node);
@@ -191,6 +201,17 @@ function scanTsxSource(sourcePath, source) {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const path = toPosix(sourcePath);
       const tag = node.tagName.getText(sourceFile);
+      if (tag === "input") {
+        const attribute = name => node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === name);
+        if (tsxStringValues(attribute("type")?.initializer).some(value => value.toLowerCase() === "file")) {
+          const ref = attribute("ref")?.initializer;
+          const hidden = attribute("hidden");
+          const backingInput = !fileTriggerUsed && hidden && !hidden.initializer && ref && ts.isJsxExpression(ref) &&
+            ref.expression && ts.isIdentifier(ref.expression) && nativeFileTriggers.get(path) === ref.expression.text;
+          if (backingInput) fileTriggerUsed = true;
+          else addFinding("components/no-native-file-picker", node);
+        }
+      }
       const isChartChoice = chartChoiceSurfaces.has(path) && tag === "button" &&
         node.attributes.properties.some(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "aria-pressed");
       const role = node.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "role");

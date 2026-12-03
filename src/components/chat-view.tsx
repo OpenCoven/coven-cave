@@ -8502,7 +8502,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   type="file"
                   accept={CHAT_ATTACHMENT_ACCEPT}
                   multiple
-                  className="hidden"
+                  hidden
                   onChange={(e) => {
                     // Snapshot the files and clear the input synchronously so picking the
                     // SAME file again still fires onChange (e.g. re-attach after the CSV

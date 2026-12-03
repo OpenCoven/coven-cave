@@ -441,6 +441,7 @@ assert.deepEqual(
     "components/no-native-room-text-field",
     "components/no-native-board-field",
     "components/no-native-migrated-control",
+    "components/no-native-file-picker",
     "components/no-native-switch",
     "copy/no-ascii-ellipsis",
     "copy/no-generic-submit",
@@ -478,14 +479,21 @@ const boardPath = "src/components/board-inspector.tsx";
 for (const control of ["<textarea />", '<input type="date" />', "<input />"]) {
   assert.deepEqual(scanSource({ path: boardPath, source: "const Field = () => " + control }).map(item => item.rule), ["components/no-native-board-field"]);
 }
-for (const control of ['<input type="file" hidden />', '<CovenInput type="date" />']) {
+for (const control of ['<input ref={fileInputRef} type="file" hidden />', '<CovenInput type="date" />']) {
   assert.deepEqual(scanSource({ path: boardPath, source: "const Field = () => " + control }), []);
 }
+const backingFileInput = '<input ref={fileInputRef} type="file" hidden />';
+const fileFindings = (path, source) => scanSource({path, source: "const Picker = () => <>" + source + "</>"}).map(entry => entry.rule);
+assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput), []);
+assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput.repeat(2)), ["components/no-native-file-picker"]);
+assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput.replace(" hidden", "")), ["components/no-native-file-picker"]);
+assert.deepEqual(fileFindings("src/components/example.tsx", backingFileInput), ["components/no-native-file-picker"]);
+
 const roomPath = "src/components/role-surfaces/example.tsx";
 for (const control of ["<input />", '<input type={"search"} />', "<textarea />"]) {
   assert.deepEqual(scanSource({ path: roomPath, source: "export const Field = () => " + control }).map(item => item.rule), ["components/no-native-room-text-field"]);
 }
-assert.deepEqual(scanSource({ path: roomPath, source: 'const Picker = () => <input type="file" />' }), []);
+assert.deepEqual(scanSource({ path: roomPath, source: 'const Picker = () => <input type="file" />' }).map(finding => finding.rule), ["components/no-native-file-picker"]);
 for (const source of [
   'export { X } from "@opencoven/ui/internal";',
   'const missing = import("@opencoven/ui/components/ui/missing-component");',

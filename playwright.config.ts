@@ -85,7 +85,7 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // project-folder-confirm joins too (#6560): Chat's Confirm folder action must
 // stay reachable in the wrapped error strip at phone width.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|first-use-journey|private-state-access|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|canonical-role-controls|canonical-switch|board-github-identity|x-publish-recovery)\.spec\.ts/;
+  /(?:mobile\/.*|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|first-use-journey|private-state-access|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|canonical-role-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 
@@ -246,6 +246,13 @@ export default defineConfig({
       testIgnore: /[\\/]tests[\\/]mobile[\\/]/,
       grepInvert: PERSISTED_SCREEN_SCALE_TEST,
       use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "canonical-files-iphone",
+      dependencies: ["preferences-iphone-13"],
+      use: { ...devices["iPhone 13"] },
+      testMatch: /familiar-studio-destinations\.spec\.ts/,
+      grep: /@canonical-file-picker/,
     },
     {
       name: "automations-webkit",

@@ -864,7 +864,6 @@
 .familiar-studio-look__hint { font-size: 12px; color: var(--text-muted); }
 .familiar-studio-look__avatar-zoom { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: zoom-in; border-radius: var(--radius-control); line-height: 0; transition: transform 0.12s ease; }
 .familiar-studio-look__avatar-zoom:hover { transform: scale(1.04); }
-.familiar-studio-look__upload { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-primary); cursor: pointer; }
 .familiar-studio-look__toast { font-size: 11px; color: var(--color-warning); margin: 0; }
 
 .familiar-studio-brain { min-width: 0; }
@@ -1029,7 +1028,6 @@
 .familiar-studio-look__swatch:focus-visible,
 .familiar-studio-look__custom:focus-visible,
 .familiar-studio-look__avatar-zoom:focus-visible,
-.familiar-studio-look__upload:focus-visible,
 .familiar-studio-brain__capabilities-summary:focus-visible {
   outline: var(--ring-width) solid var(--ring-focus);
   outline-offset: 1px;

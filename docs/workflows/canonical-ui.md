@@ -38,8 +38,9 @@ node --test scripts/update-canonical-ui.test.mjs
 pnpm check:ui-consistency
 pnpm check:tokens:defined
 pnpm exec playwright install chromium webkit
-CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts --project=desktop --project=iphone-13
+CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/canonical-file-picker.spec.ts tests/board-github-identity.spec.ts --project=desktop --project=iphone-13
 CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback' --project=desktop --project=composer-options-iphone
+CI=1 pnpm exec playwright test tests/familiar-studio-destinations.spec.ts --grep @canonical-file-picker --project=desktop --project=canonical-files-iphone
 ```
 
 To compare two package revisions, save the first reviewed tarball outside the consumer checkout. Pack the upstream candidate under a new version, pin it with its SHA-256 digest, and repeat the frozen install, build and browser checks. Run the updater again with the archived first package and its original digest to verify rollback. The updater restores the prior manifest and lockfile if resolution fails.
@@ -90,3 +91,14 @@ Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the
 | `auto-mode-feedback-modal.tsx` | 1 | Migrated. The shared group starts unrated and supports keyboard selection. Each star has an accessible label. The dialog owns tag selection, note routing and the feedback request. |
 
 The release watcher compares the stable release with the version in the local package pin. It accepts a stable promotion of the same prerelease series and skips a stable release from an older series. The manual update command still accepts an explicit rollback.
+
+## File selection
+
+Use the public `FilePickerButton` for a labeled file chooser. The input owns native keyboard activation, file filters and multiple selection. Cave owns validation, preview, saving and restore. Run `tests/canonical-file-picker.spec.ts` on desktop and phone to check visible focus, the native dialog, touch sizing and selection before committing a change.
+
+| Surface owner | Hidden native input | Reason |
+| --- | --- | --- |
+| Home composer | `src/components/home-composer.tsx` | The portaled attachment menu and shortcut invoke the same file chooser. |
+| Chat composer | `src/components/chat-view.tsx` | The attachment action takes files from the menu and dispatches them into the current draft. |
+| Tasks | `src/components/board-inspector.tsx` | The shared attachment button and drag target use the same batch handler and attachment limit. |
+| Familiar Studio | `src/components/familiar-studio-inline.tsx` | The portrait itself is a keyboard-operable replace button and image drop target. |

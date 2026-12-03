@@ -1,5 +1,7 @@
 "use client";
 
+import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
+
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 
@@ -737,15 +739,13 @@ function BackupSettingsGroup() {
             >
               {busy === "export" ? "Exporting…" : "Export backup"}
             </Button>
-            <label className="settings-backup-file focus-ring">
+            <FilePickerButton
+              density="compact"
+              accept=".ccbackup,application/octet-stream"
+              onChange={(event) => setRestoreFile(event.target.files?.[0] ?? null)}
+            >
               Choose backup
-              <input
-                type="file"
-                accept=".ccbackup,application/octet-stream"
-                className="sr-only"
-                onChange={(event) => setRestoreFile(event.target.files?.[0] ?? null)}
-              />
-            </label>
+            </FilePickerButton>
             <Button
               variant="ghost"
               size="sm"

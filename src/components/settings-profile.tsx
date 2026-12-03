@@ -1,5 +1,7 @@
 "use client";
 
+import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
+
 import Link from "next/link";
 import {
   useEffect,
@@ -266,7 +268,6 @@ export function ProfileSection() {
   const baseId = useId();
   const hydratedRef = useRef(false);
   const nextLinkIdRef = useRef(1);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const nameEditRef = useRef<HTMLInputElement>(null);
   const percentEditRef = useRef<HTMLInputElement>(null);
   const saveCommandRef = useRef<() => void>(() => {});
@@ -854,15 +855,18 @@ export function ProfileSection() {
                 )}
               </div>
               <div className="settings-profile__portrait-actions reveal-on-hover">
-                <Button
+                <FilePickerButton
                   variant="secondary"
-                  size="sm"
-                  leadingIcon="ph:camera"
+                  density="compact"
+                  id={`${baseId}-avatar`}
+                  aria-label="Upload portrait"
+                  accept={PROFILE_IMAGE_ACCEPT}
                   disabled={disabled || preparingAvatar || saving}
-                  onClick={() => fileInputRef.current?.click()}
+                  onChange={onAvatarFile}
                 >
+                  <Icon name="ph:camera" />
                   {preparingAvatar ? "Preparing…" : "Upload"}
-                </Button>
+                </FilePickerButton>
                 {pendingAvatar.kind === "remove" ? (
                   <Button
                     variant="ghost"
@@ -883,16 +887,6 @@ export function ProfileSection() {
                   </Button>
                 ) : null}
               </div>
-              <label className="sr-only" htmlFor={`${baseId}-avatar`}>Upload portrait</label>
-              <input
-                ref={fileInputRef}
-                id={`${baseId}-avatar`}
-                type="file"
-                accept={PROFILE_IMAGE_ACCEPT}
-                disabled={disabled || preparingAvatar || saving}
-                onChange={onAvatarFile}
-                className="sr-only"
-              />
             </div>
 
             <div className="settings-profile__identity-fields">
@@ -973,7 +967,7 @@ export function ProfileSection() {
                 ) : null}
               </div>
               <p className="settings-profile__hint">
-                PNG, JPEG, or WebP — hover the portrait to upload or remove.
+                Choose a PNG, JPEG, or WebP. Save changes to apply your portrait.
               </p>
               {legacySvgAvatar ? (
                 <p className="settings-profile__hint">

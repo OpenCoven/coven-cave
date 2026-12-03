@@ -236,3 +236,25 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await expect(identityTab).toBeFocused();
   await expect(familiarTabs.getByRole("tab", { name: "Settings", exact: true })).toHaveAttribute("aria-selected", "true");
 });
+
+test("Appearance opens the portrait and backdrop choosers from the keyboard", { tag: "@canonical-file-picker" }, async ({ page }) => {
+  await installFixtures(page);
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("region", { name: "Settings for Nova" });
+  await settings.getByRole("button", { name: "Appearance", exact: true }).click();
+  const avatar = settings.getByLabel("Choose file", { exact: true });
+  const backdrop = settings.getByLabel("Choose image", { exact: true });
+  for (const picker of [avatar, backdrop]) {
+    await expect(picker).toBeEnabled();
+    await picker.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(picker).toBeFocused();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), picker.press("Space")]);
+    expect(await chooser.element().getAttribute("accept")).toContain("image/png");
+    await chooser.setFiles([]);
+    await expect(picker).toHaveValue("");
+  }
+});
