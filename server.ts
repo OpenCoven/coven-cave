@@ -838,6 +838,34 @@ function assertStandaloneDiscoveryTarget(path: string, windowsAclProbeDeadline?:
   }
 }
 
+function standaloneDiscoveryOrigin(endpoint: unknown): string | null {
+  if (typeof endpoint !== "string") return null;
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return null;
+  }
+  const loopback = url.hostname === "127.0.0.1"
+    || url.hostname === "localhost"
+    || url.hostname === "[::1]";
+  if (
+    url.protocol !== "http:"
+    || !loopback
+    || !url.port
+    || Number(url.port) === 0
+    || url.username
+    || url.password
+    || url.pathname !== "/"
+    || url.search
+    || url.hash
+    || /%(?:2f|5c)/i.test(endpoint)
+  ) {
+    return null;
+  }
+  return url.origin;
+}
+
 function publishStandaloneClientV1DiscoveryRecord(endpoint: string): void {
   clientV1DiscoveryEndpoint = endpoint;
   const windowsAclProbeDeadline = performance.now() + WINDOWS_ACL_PUBLICATION_BUDGET_MS;
@@ -860,29 +888,7 @@ function publishStandaloneClientV1DiscoveryRecord(endpoint: string): void {
   }
   chmodSync(root, 0o700);
 
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch (cause) {
-    throw discoveryPublicationFailure(
-      "endpoint-invalid",
-      new Error("Client v1 discovery endpoint must be a path-free loopback HTTP URL.", { cause }),
-    );
-  }
-  const loopback = url.hostname === "127.0.0.1"
-    || url.hostname === "localhost"
-    || url.hostname === "[::1]";
-  if (
-    url.protocol !== "http:"
-    || !loopback
-    || !url.port
-    || url.username
-    || url.password
-    || url.pathname !== "/"
-    || url.search
-    || url.hash
-    || /%(?:2f|5c)/i.test(endpoint)
-  ) {
+  if (!standaloneDiscoveryOrigin(endpoint)) {
     throw discoveryPublicationFailure(
       "endpoint-invalid",
       new Error("Client v1 discovery endpoint must be a path-free loopback HTTP URL."),
@@ -903,10 +909,10 @@ function publishStandaloneClientV1DiscoveryRecord(endpoint: string): void {
     throw discoveryPublicationFailure(
       "target-owned-by-live-instance",
       new Error(
-        `Another Cave process (pid ${occupant.pid}) already owns ${path} and`
-        + ` points paired clients at ${occupant.endpoint}; this server (${endpoint})`
-        + " will not replace a live instance's record. Stop that instance and"
-        + " restart this one, or give each instance its own COVEN_CAVE_HOME.",
+        `Another Cave process (pid ${occupant.pid}) owns discovery for this Cave home. `
+        + (occupant.endpoint
+          ? `Paired clients find ${occupant.endpoint}.`
+          : "Its record contains no valid loopback endpoint."),
       ),
     );
   }
@@ -1009,7 +1015,7 @@ function processIsLive(pid: number): boolean {
  */
 function readLiveForeignDiscoveryOccupant(
   path: string,
-): { pid: number; endpoint: string } | null {
+): { pid: number; endpoint: string | null } | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
@@ -1025,10 +1031,7 @@ function readLiveForeignDiscoveryOccupant(
   if (nonce === CLIENT_V1_DISCOVERY_NONCE) return null;
   if (typeof pid !== "number" || !Number.isSafeInteger(pid) || pid <= 0) return null;
   if (pid === process.pid || !processIsLive(pid)) return null;
-  return {
-    pid,
-    endpoint: typeof endpoint === "string" ? endpoint : "an unknown endpoint",
-  };
+  return { pid, endpoint: standaloneDiscoveryOrigin(endpoint) };
 }
 
 /**
@@ -2569,10 +2572,9 @@ server.headersTimeout = 80_000;
  *
  * Withholding the record is the correct fail-closed response and it costs
  * exactly one surface: the discovery file is what a paired client reads to
- * find this server, and the request-side guard refuses every client v1 call on
- * such a host anyway. Nothing else here — the terminal, chat, the board — has
+ * find this server. Nothing else here — the terminal, chat, the board — has
  * anything to do with client v1 or with that path. So the degraded state is
- * "client v1 off, everything else up", and the crash is replaced by a banner
+ * "discovery unavailable, web UI up", and the crash is replaced by a banner
  * loud enough to be the thing that gets noticed. `clientV1DiscoveryPublished`
  * stays false, so shutdown will not try to unlink a record this process does
  * not own.
@@ -2583,7 +2585,7 @@ function reportClientV1DiscoveryUnavailable(error: unknown): void {
   const category = typeof error === "object" && error !== null
     ? standaloneDiscoveryPublicationFailures.get(error) ?? "disabled-other"
     : "disabled-other";
-  console.error("[cave] ─────────────── CLIENT V1 DISABLED ───────────────");
+  console.error("[cave] ─────────────── CLIENT V1 DISCOVERY UNAVAILABLE ───────────────");
   console.error(`[cave] client-v1 discovery publication refused: ${category}`);
   const timeoutStage = typeof error === "object" && error !== null
     ? standaloneDiscoveryAclProbeTimeoutStages.get(error)
@@ -2591,17 +2593,30 @@ function reportClientV1DiscoveryUnavailable(error: unknown): void {
   if (timeoutStage) {
     console.error(`[cave] Windows ACL probe timed out at stage: ${timeoutStage}`);
   }
-  console.error(
-    "[cave] The client v1 discovery record was NOT published, so paired clients"
-    + " cannot find this server and every client v1 request stays refused."
-    + " Everything else on this server is running normally.",
-  );
-  console.error(
-    `[cave] Repair the path and restart. If — and only if — this host cannot`
-    + ` read a DACL at all, ${UNVERIFIED_OWNERSHIP_ENV}=${UNVERIFIED_OWNERSHIP_TOKEN}`
-    + ` with ${UNVERIFIED_OWNERSHIP_REASON_ENV} set admits an unreadable one; it`
-    + ` never admits a DACL that was read and found shared.`,
-  );
+  console.error("[cave] This server is unavailable through client v1 discovery. Its web UI remains available.");
+  if (category === "target-owned-by-live-instance") {
+    // Only this internally tagged error carries the bounded pid and validated origin.
+    console.error(`[cave] ${describePublicationError(error)}`);
+    if (process.platform === "win32") {
+      console.error("[cave] Give this server a separate COVEN_CAVE_HOME and restart it.");
+    } else {
+      const port = new URL(clientV1DiscoveryEndpoint).port;
+      const home = standaloneCaveHome().toLowerCase().endsWith(`/cave-${port}`)
+        ? `cave-${port}-dev`
+        : `cave-${port}`;
+      console.error("[cave] To run both, stop this server and run this command from its Cave checkout:");
+      console.error(`COVEN_CAVE_HOME="\${COVEN_HOME:-$HOME/.coven}/${home}" COVEN_CAVE_PORT=${port} node --experimental-strip-types server.ts`);
+    }
+  } else if (process.platform === "win32"
+    && (category === "root-owner-unverified" || category === "target-owner-unverified")) {
+    console.error(
+      `[cave] Repair the path and restart. If this host cannot read a DACL at all, `
+      + `${UNVERIFIED_OWNERSHIP_ENV}=${UNVERIFIED_OWNERSHIP_TOKEN} with ${UNVERIFIED_OWNERSHIP_REASON_ENV} set `
+      + "admits an unreadable one. A shared DACL still requires repair.",
+    );
+  } else {
+    console.error("[cave] Check Settings → Client access for the refusal detail before restarting.");
+  }
   console.error("[cave] ────────────────────────────────────────────────────");
 }
 
