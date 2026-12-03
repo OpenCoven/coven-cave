@@ -31,6 +31,10 @@ jobs:
           node scripts/select-canonical-ui-release.mjs "$RUNNER_TEMP/ui-release-pages.json" > "$RUNNER_TEMP/release.json"
           tag=$(jq -r '.tag_name // empty' "$RUNNER_TEMP/release.json")
           [[ -n "$tag" ]] || exit 0
+          jq -e '.immutable == true' "$RUNNER_TEMP/release.json" > /dev/null || {
+            echo "::error::OpenCoven/ui release $tag must be immutable before Cave can consume it"
+            exit 1
+          }
           version=${tag#ui-v}
           asset="opencoven-ui-$version.tgz"
           digest=$(jq -er --arg name "$asset" '.assets[] | select(.name == $name) | .digest | select(startswith("sha256:")) | ltrimstr("sha256:")' "$RUNNER_TEMP/release.json")

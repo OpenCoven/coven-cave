@@ -28,6 +28,8 @@ Start the specimen and linked Cave preview in two terminals using the commands a
 node scripts/verify-linked-ui.mjs "$UI_WORKTREE" "$SPECIMEN_ORIGIN" "$CAVE_ORIGIN" "$EVIDENCE_DIR"
 ```
 
+The release watcher requires GitHub’s immutable-release flag before proposing a stable update. It verifies the tarball digest and commits those exact bytes and the lockfile into Cave. The release flag is visible on the OpenCoven/ui release page and in the releases API.
+
 ## Checking a packed consumer
 
 Install the reviewed pin in a clean source checkout with a populated pnpm store. Keep the linked preview in its own checkout. The production build and the browser test use the installed tarball. To exercise the opt-in Crafts workflow, set `NEXT_PUBLIC_CAVE_CRAFTS=1` for the build. Run the repository’s Playwright fixtures for product actions. The canonical consumer test covers a portaled menu, focus return, bundled fonts, both color modes and the full named palette roster.
