@@ -122,7 +122,9 @@ const boardFieldSurfaces = new Set([
   "board-inspector", "board-inspector-debug", "board-view", "board-gantt",
   "new-card-modal", "project-settings-modal", "asana-connect-inline",
 ].map(name => `src/components/${name}.tsx`));
-const chartChoiceSurfaces = new Set([
+const segmentedChoiceSurfaces = new Set([
+  "src/components/weave-map.tsx",
+  "src/components/weave-rail.tsx",
   "src/components/role-surfaces/chart-room-chain.tsx",
   "src/components/role-surfaces/navigator-surface.tsx",
 ]);
@@ -192,7 +194,7 @@ function scanTsxSource(sourcePath, source) {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const path = toPosix(sourcePath);
       const tag = node.tagName.getText(sourceFile);
-      const isChartChoice = chartChoiceSurfaces.has(path) && tag === "button" &&
+      const isSegmentedChoice = segmentedChoiceSurfaces.has(path) && tag === "button" &&
         node.attributes.properties.some(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "aria-pressed");
       const role = node.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "role");
       const isComposerRadio = path === "src/components/composer-options-menu.tsx" && /^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("radio");
@@ -200,7 +202,7 @@ function scanTsxSource(sourcePath, source) {
       const isFeedbackControl = path === "src/components/auto-mode-feedback-modal.tsx" && (tag === "button" || tag === "textarea");
       const isHostField = path === "src/components/composer-host-chip.tsx" && isNativeTextField(node, sourceFile, textInputTypes);
       const isSubscriptionField = path === "src/components/github-subscriptions-modal.tsx" && isNativeTextField(node, sourceFile, subscriptionInputTypes);
-      if (isSubscriptionField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
+      if (isSubscriptionField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isSegmentedChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
         addFinding("components/no-native-migrated-control", node);
       }
       if (tag === "input") {

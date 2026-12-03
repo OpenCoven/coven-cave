@@ -52,6 +52,7 @@ jobs:
           pnpm check:tokens:defined
           pnpm check:ui-consistency
           pnpm exec playwright install --with-deps chromium webkit
+          CI=1 pnpm exec playwright test tests/weaves-controls.spec.ts --project=desktop --project=iphone-13
           CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/home-continue-carousel.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts tests/x-publish-recovery.spec.ts --project=desktop --project=iphone-13
           CI=1 pnpm exec playwright test --grep @canonical-search --project=desktop --project=canonical-search-iphone
           CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback|@composer-submit' --project=desktop --project=composer-options-iphone

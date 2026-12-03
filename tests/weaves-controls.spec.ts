@@ -1,0 +1,116 @@
+import { expect, test, type Page } from "@playwright/test";
+import { makeThreadsMeta, okEnvelope, type WeaveSummary } from "../src/lib/threads-read";
+
+test.use({ serviceWorkers: "block" });
+
+const sage: WeaveSummary = {
+  id: "w-sage", familiarId: "Sage", coherence: "coherent", tensionRollup: { state: "holds" },
+  threadCount: 1, degradedSurfaces: [], weaveHash: "270b636d",
+};
+const nova: WeaveSummary = {
+  ...sage, id: "w-nova", familiarId: "Nova", coherence: "degraded", degradedSurfaces: ["MEMORY.md"],
+};
+
+function observed<T>(data: T) {
+  return okEnvelope(data, makeThreadsMeta({ adapter: "fixtures", sourceCursor: "weaves-test", verified: true }));
+}
+
+async function mockWeaves(page: Page) {
+  await page.route("**/api/threads/*/audit", route => route.fulfill({ json: observed([]) }));
+  await page.route("**/api/proposals", route => route.fulfill({ json: observed([]) }));
+  await page.route("**/api/weaves", route => route.fulfill({ json: observed([sage, nova]) }));
+  await page.route("**/api/weaves/*", route => {
+    const summary = route.request().url().endsWith(sage.id) ? sage : nova;
+    const thread = {
+      id: "memory-binding", weaveId: summary.id, surface: "MEMORY.md", writer: summary.familiarId,
+      tension: summary.tensionRollup, holdsUnder: [], requiredStrands: {}, strandCount: 1, createdAt: null,
+    };
+    return route.fulfill({ json: observed({ ...summary, threads: [thread], patternDescriptor: null, covenRef: null }) });
+  });
+}
+
+test("weave filters retain familiar scope and the detail view preserves presentation", async ({ page, isMobile }) => {
+  await mockWeaves(page);
+  await page.goto("/weaves");
+  const rail = page.getByRole("region", { name: "Weaves", exact: true });
+  const statuses = rail.getByRole("group", { name: "Filter by status" });
+  await expect(statuses.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  const familiar = rail.getByRole("button", { name: "Filter by familiar" });
+  await familiar.press("Enter");
+  await page.getByRole("menuitemradio", { name: "Sage", exact: true }).click();
+  await expect(familiar).toBeFocused();
+  await statuses.getByRole("button", { name: "Attention" }).click();
+  await expect(rail.getByText("No weaves match this scope")).toBeVisible();
+  await rail.getByRole("button", { name: "Clear filters" }).click();
+  await expect(familiar).toHaveText(/All familiars/);
+  await expect(statuses.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  const row = rail.getByRole("button", { name: /Sage/ });
+  await row.press("Enter");
+  const detail = page.getByRole("region", { name: "Weave detail" });
+  const modes = detail.getByRole("group", { name: "Map presentation" });
+  await expect(detail.getByRole("img", { name: /^Weave map:/ })).toBeVisible();
+  await modes.getByRole("button", { name: "List" }).press("Space");
+  await expect(modes.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+  await expect(detail.getByRole("img", { name: /^Weave map:/ })).toHaveCount(0);
+  const traceAction = detail.getByRole("button", { name: "Trace to source" });
+  await traceAction.press("Enter");
+  const trace = detail.getByRole("complementary", { name: "Trace to source" });
+  await expect(trace.getByText(/weaves-test/)).toBeVisible();
+  const closeTrace = trace.getByRole("button", { name: "Close trace" });
+  await expect(closeTrace).toBeFocused();
+  await closeTrace.press("Enter");
+  await expect(traceAction).toBeFocused();
+  await expect(trace).toHaveCount(0);
+  await expect(modes.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+  const back = detail.getByRole("button", { name: "Back to weaves" });
+  if (isMobile) await back.click();
+  else await expect(back).toBeHidden();
+  await expect(row).toHaveAttribute("aria-current", "true");
+  await expect(row.locator("..")).toHaveAttribute("data-selected", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+});
+
+test("an unavailable weave read exposes a retry that restores the verified list", async ({ page }) => {
+  await mockWeaves(page);
+  await page.route("**/api/weaves", route => route.fulfill({ status: 503, json: {
+    blocked: true, why: "daemon-unreachable", data: null, meta: observed([]).meta,
+  } }), { times: 1 });
+  await page.goto("/weaves");
+  await expect(page.getByRole("link", { name: "Open daemon settings" })).toHaveAttribute("href", "/settings?tab=daemon");
+  await page.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+  await expect(page.getByRole("region", { name: "Weaves", exact: true }).getByRole("button", { name: /Nova/ })).toBeVisible();
+});
+
+test("proposal selection preserves the staged file and keeps corrupt entries read-only", async ({ page, isMobile }) => {
+  const files = ["first.json", "second.json"].map(file => ({ file, parse: "corrupt", payload: null }));
+  await page.route("**/api/proposals?view=outcomes", route => route.fulfill({ json: observed([]) }));
+  await page.route("**/api/proposals", route => route.fulfill({ json: observed(files) }));
+  await page.goto("/proposals");
+  const queue = page.getByRole("region", { name: "Proposal queue" });
+  const second = queue.getByRole("button", { name: /second\.json/ });
+  await second.press("Enter");
+  const detail = page.getByRole("region", { name: "Proposal decision" });
+  await expect(detail.getByRole("heading", { name: /Corrupt staged file/ })).toBeVisible();
+  await expect(detail.getByText("second.json", { exact: true })).toBeVisible();
+  await expect(detail.getByRole("button", { name: /^Approve/ })).toHaveCount(0);
+  const back = detail.getByRole("button", { name: "Back to queue" });
+  if (isMobile) await back.click();
+  else await expect(back).toBeHidden();
+  await expect(second).toHaveAttribute("aria-current", "true");
+  await expect(second.locator("..")).toHaveAttribute("data-selected", "true");
+});
+
+test("an unreadable familiar exposes its own source trace when there are no selectable weaves", async ({ page }) => {
+  await mockWeaves(page);
+  const degraded = { kind: "degraded-familiar", familiarId: "Sage", reason: "ward-unreadable", error: "Unreadable ward" };
+  await page.route("**/api/weaves", route => route.fulfill({ json: observed([degraded]) }));
+  await page.goto("/weaves");
+  const opener = page.getByRole("button", { name: "Trace Sage ward unreadable to source" });
+  await opener.press("Enter");
+  const trace = page.getByRole("complementary", { name: "Trace to source" });
+  await expect(trace.getByText("error: Unreadable ward")).toBeVisible();
+  const close = trace.getByRole("button", { name: "Close trace" });
+  await close.press("Enter");
+  await expect(trace).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});

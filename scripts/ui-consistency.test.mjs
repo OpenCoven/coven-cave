@@ -472,6 +472,8 @@ for (const [path, native, shared] of [
   ["src/components/composer-options-menu.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
   ["src/components/role-surfaces/x-comms/segmented.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
   ["src/components/quick-chat-controls.tsx", "<textarea />", "<Textarea />"],
+  ["src/components/weave-map.tsx", "<button aria-pressed={active} />", "<SegmentedControl />"],
+  ["src/components/weave-rail.tsx", "<button aria-pressed={active} />", "<SegmentedControl />"],
   ["src/components/role-surfaces/chart-room-chain.tsx", "<button aria-pressed={selected} />", "<SegmentedControl />"],
   ["src/components/role-surfaces/navigator-surface.tsx", "<button aria-pressed={active} />", "<CovenButton aria-pressed={active} />"],
 ]) {

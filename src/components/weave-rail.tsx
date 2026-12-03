@@ -6,6 +6,14 @@
 // The rail is the list half of the list+detail pair. It scopes by search,
 // familiar, and operator status ("does this ask something of me?"), and it
 // orders worst-first so the default selection is the weave in most trouble.
+import { useState } from "react";
+import { TraceDrawer } from "@/components/threads-chrome";
+import { IconButton } from "@/components/ui/icon-button";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { ListRow } from "@opencoven/ui/components/ui/list-row";
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
+import { StandardSelect } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import { Icon } from "@/lib/icon";
 import {
@@ -13,6 +21,7 @@ import {
   pillForCoherence,
   shortHash,
   sortWeavesWorstFirst,
+  traceForDegradedFamiliar,
   weaveStatus,
   type PillTone,
   type TensionPill,
@@ -38,11 +47,11 @@ const DEGRADED_FAMILIAR_PILL: TensionPill = {
   icon: "ph:shield-slash",
 };
 
-const STATUS_FILTERS: { key: string; value: WeaveStatus | null; label: string }[] = [
-  { key: "all", value: null, label: "All" },
-  { key: "attention", value: "attention", label: "Attention" },
-  { key: "blocked", value: "blocked", label: "Blocked" },
-];
+const STATUS_FILTERS = [
+  { value: "all", label: "All" },
+  { value: "attention", label: "Attention" },
+  { value: "blocked", label: "Blocked" },
+] as const;
 
 export function StatusPill({
   pill,
@@ -64,15 +73,12 @@ export function StatusPill({
         {pill.label}
       </span>
       {onTrace ? (
-        <button
-          type="button"
+        <IconButton
+          icon="ph:path" size="md"
           onClick={onTrace}
           aria-label={traceLabel ?? `Trace ${pill.label} to source`}
           title="Trace to source"
-          className="wv-trace-btn focus-ring"
-        >
-          <Icon name="ph:path" aria-hidden />
-        </button>
+        />
       ) : null}
     </>
   );
@@ -88,7 +94,6 @@ export function WeaveRail({
   selectedWeaveId,
   meta,
   onSelect,
-  onTraceDegraded,
 }: {
   weaves: WeaveSummary[];
   degraded: DegradedFamiliarView[];
@@ -100,8 +105,8 @@ export function WeaveRail({
   selectedWeaveId: string | null;
   meta: ThreadsMeta;
   onSelect: (id: string) => void;
-  onTraceDegraded: (degraded: DegradedFamiliarView) => void;
 }) {
+  const [tracedWard, setTracedWard] = useState<DegradedFamiliarView | null>(null);
   const visible = sortWeavesWorstFirst(weaves).filter((weave) => matchesScope(weave, scope));
   const visibleDegraded = degraded.filter((entry) => matchesScope(entry, scope));
   const scoped = scope.query.trim().length > 0 || scope.familiar !== null || scope.status !== null;
@@ -118,37 +123,23 @@ export function WeaveRail({
           aria-label="Search weaves"
         />
         <div className="wv-filters">
-          <label className="wv-select-label">
-            Familiar
-            <select
-              className="wv-select focus-ring"
-              value={scope.familiar ?? ""}
-              onChange={(e) =>
-                onScope({ ...scope, familiar: e.target.value === "" ? null : e.target.value })
-              }
-            >
-              <option value="">all</option>
-              {familiars.map((familiar) => (
-                <option key={familiar} value={familiar}>
-                  {familiar}
-                </option>
-              ))}
-            </select>
-          </label>
+          <StandardSelect
+            label="Filter by familiar"
+            value={scope.familiar ?? ""}
+            onChange={(familiar) => onScope({ ...scope, familiar: familiar || null })}
+            options={[
+              { value: "", label: "All familiars" },
+              ...familiars.map((id) => ({ value: id, label: id })),
+            ]}
+          />
           {showStatusFilter ? (
-            <div className="wv-seg" role="group" aria-label="Filter by status">
-              {STATUS_FILTERS.map((filter) => (
-                <button
-                  key={filter.key}
-                  type="button"
-                  className="wv-seg__btn focus-ring-inset"
-                  aria-pressed={scope.status === filter.value}
-                  onClick={() => onScope({ ...scope, status: filter.value })}
-                >
-                  {filter.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl<WeaveStatus | "all">
+              aria-label="Filter by status"
+              density="compact"
+              value={scope.status ?? "all"}
+              options={STATUS_FILTERS}
+              onValueChange={(status) => onScope({ ...scope, status: status === "all" ? null : status })}
+            />
           ) : null}
         </div>
       </div>
@@ -165,13 +156,9 @@ export function WeaveRail({
                 : "No weaves under this filter — verified empty, not blocked. A familiar's enforced pattern of threads appears here once it is woven."}
             </p>
             {scoped ? (
-              <button
-                type="button"
-                className="wv-ghost wv-ghost--sm focus-ring"
-                onClick={() => onScope({ query: "", familiar: null, status: null })}
-              >
+              <Button variant="ghost" size="sm" onClick={() => onScope({ query: "", familiar: null, status: null })}>
                 Clear filters
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : (
@@ -179,12 +166,13 @@ export function WeaveRail({
             {visible.map((weave) => {
               const selected = weave.id === selectedWeaveId;
               return (
-                <li
+                <ListRow
                   key={weave.id}
-                  className={`wv-row wv-reveal-scope${selected ? " wv-row--sel" : ""}`}
+                  selected={selected}
+                  className="wv-row wv-reveal-scope"
                 >
-                  <button
-                    type="button"
+                  <CovenButton
+                    variant="ghost"
                     className="wv-row__btn focus-ring-inset"
                     aria-current={selected ? "true" : undefined}
                     onClick={() => onSelect(weave.id)}
@@ -211,8 +199,8 @@ export function WeaveRail({
                         <span>read-only until repair: {weave.degradedSurfaces.join(", ")}</span>
                       </span>
                     ) : null}
-                  </button>
-                </li>
+                  </CovenButton>
+                </ListRow>
               );
             })}
             {/* R12: a familiar whose ward config is unreadable gets a row of its
@@ -225,7 +213,7 @@ export function WeaveRail({
                     <span className="wv-row__name">{entry.familiarId}</span>
                     <StatusPill
                       pill={DEGRADED_FAMILIAR_PILL}
-                      onTrace={() => onTraceDegraded(entry)}
+                      onTrace={() => setTracedWard(entry)}
                       traceLabel={`Trace ${entry.familiarId} ward unreadable to source`}
                     />
                   </span>
@@ -240,6 +228,9 @@ export function WeaveRail({
                     </span>
                   </span>
                 </div>
+                {tracedWard === entry ? (
+                  <TraceDrawer trace={traceForDegradedFamiliar(entry, meta)} onClose={() => setTracedWard(null)} />
+                ) : null}
               </li>
             ))}
           </ul>
