@@ -115,7 +115,7 @@ assert.match(navigation, /\{ id: "chat", label: "Chat"/, "canonical navigation r
 assert.match(navigation, /\{ id: "board", label: "Tasks"/, "canonical navigation registry includes Tasks");
 
 // ── Desktop and mobile chrome come from the shared Shell implementation ──────
-assert.match(workspaceShell, /<DesktopHistoryNav \/>/, "the canonical Shell owns browser history controls");
+assert.match(workspaceShell, /<DesktopHistoryNav navigation=\{historyNavigation\} \/>/, "the canonical Shell owns browser history controls");
 assert.match(workspaceShell, /className="shell-detail-panel"/, "the canonical Shell owns the inset detail frame");
 assert.match(workspaceShell, /<MobileDrawer/, "the canonical Shell owns responsive sidebar drawers");
 assert.match(shell, /shellRef\.current\?\.toggleNav\(\)/, "the destination mobile bar toggles the canonical nav drawer");
