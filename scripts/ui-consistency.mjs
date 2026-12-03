@@ -114,6 +114,9 @@ const migratedAdapters = new Set([
   "select", "property-pill", "settings-controls", "drawer-layer", "lifecycle-badge", "session-status-pill",
 ].map(name => `src/components/ui/${name}.tsx`));
 migratedAdapters.add("src/components/composer-submit-button.tsx");
+for (const name of ["marketplace-card", "skill-explore-card", "marketplace-entry-button"]) {
+  migratedAdapters.add(`src/components/marketplace/${name}.tsx`);
+}
 const nativeControls = new Set(["button", "input", "textarea", "select", "details", "summary"]);
 
 // These host-owned actions also receive dropped files or open the chooser from

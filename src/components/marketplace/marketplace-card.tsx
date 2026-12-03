@@ -5,7 +5,7 @@ import { memo } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { pluginBadgeState, type MarketplacePlugin } from "@/lib/marketplace-catalog";
-import { MarketplaceLogo } from "@/components/marketplace/marketplace-logo";
+import { MarketplaceEntryButton } from "@/components/marketplace/marketplace-entry-button";
 
 const TRUST_LABEL: Record<string, string> = {
   "official-remote": "Official",
@@ -110,25 +110,13 @@ export const MarketplaceCard = memo(function MarketplaceCard({
   return (
     <Card className="marketplace-card flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => onOpen(plugin.id)}
-          className="focus-ring flex min-w-0 items-center gap-3 rounded-md text-left"
-        >
-          <MarketplaceLogo
-            id={plugin.id}
-            displayName={plugin.displayName}
-            logo={plugin.logo}
-          />
-          <span className="min-w-0">
-            <span className="block truncate text-[length:var(--text-md)] font-semibold text-[var(--text-primary)]">
-              {plugin.displayName}
-            </span>
-            <span className="block truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-              {plugin.unlisted ? "Installed item" : kindLabel(plugin.kind)} · {plugin.author}
-            </span>
-          </span>
-        </button>
+        <MarketplaceEntryButton
+          id={plugin.id}
+          name={plugin.displayName}
+          description={`${plugin.unlisted ? "Installed item" : kindLabel(plugin.kind)} · ${plugin.author}`}
+          logo={plugin.logo}
+          onOpen={() => onOpen(plugin.id)}
+        />
         {plugin.kind === "craft" && plugin.draft ? (
           <Button
             variant="secondary"
@@ -218,13 +206,9 @@ export const MarketplaceCard = memo(function MarketplaceCard({
           {plugin.unlisted ? "Local record" : TRUST_LABEL[plugin.trust] ?? plugin.trust}
         </span>
         {plugin.requiresSetup && plugin.configured ? (
-          <button
-            type="button"
-            onClick={() => onConfigure(plugin.id)}
-            className="focus-ring hover:text-[var(--text-primary)]"
-          >
-            <Icon name="ph:check-circle" width={11} aria-hidden /> Configured
-          </button>
+          <Button variant="ghost" size="xs" leadingIcon="ph:check-circle" onClick={() => onConfigure(plugin.id)}>
+            Configured
+          </Button>
         ) : null}
         {state === "needs-setup" ? (
           <span className="text-[var(--text-primary)]">
