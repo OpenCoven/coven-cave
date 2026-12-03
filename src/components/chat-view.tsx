@@ -696,6 +696,7 @@ const COMPOSER_HISTORY_KEY = "cave:chat-composer-history:v1";
 // well under perception threshold (~2-3 frames). Non-chunk events and stream
 // end flush immediately, so ordering and final text are exact.
 const CHUNK_FLUSH_MS = 40;
+const CHAT_BRIDGE_WAIT_NOTICE_MS = 15_000;
 const CHAT_ATTACHMENT_ACCEPT = [
   "image/*",
   "video/*",
@@ -1211,8 +1212,7 @@ function ChatErrorStrip({
           ) : (
             <>
               <span className="min-w-0">
-                No projects are registered yet — register the folder this chat should run in,
-                then retry.
+                No projects are available to this familiar. Register a folder or request access to a project.
               </span>
               {onRegisterProject ? (
                 <button type="button" onClick={onRegisterProject} className={btn}>
@@ -3730,9 +3730,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     streamOwnerRef.current = false;
     currentStreamHealthRunIdRef.current = null;
     setBusy(false);
-    setHistoryState(change.reason === "missing" ? "missing" : "error");
-    setError("Chat access changed. Reload history to check current access.");
-    announce("Chat access changed. History was cleared.");
+    setLastFailedSend(null);
+    if (currentSessionRef.current === null) {
+      setHistoryState("idle");
+      setError("Chat access changed. Check your project and sign-in before sending again.");
+    } else {
+      setHistoryState(change.reason === "missing" ? "missing" : "error");
+      setError("Chat access changed. Reload history to check current access.");
+      announce("Chat access changed. History was cleared.");
+    }
   }), [announce]);
 
   useEffect(() => {
@@ -5674,6 +5680,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ...(controlsOverride?.runtimeHost ?? runtimeHost ? { runtimeHost: (controlsOverride?.runtimeHost ?? runtimeHost) ?? undefined } : {}),
       },
     };
+    const projectlessSend = explicitNoProject && !requestedProjectRoot;
     const projectRootForRequest = requestedProjectRoot;
     sendGenerationRef.current += 1;
     setBusy(true);
@@ -5857,6 +5864,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         clearWatermark: now,
       });
     }
+    const bridgeWaitNotice = setTimeout(() => {
+      if (abortRef.current !== controller || controller.signal.aborted || accessGuard.revoked()) return;
+      upsertTurnProgress(assistantId, {
+        id: "connect",
+        label: "Still waiting for the chat bridge",
+        status: "running",
+      }, liveGeneration.sessionId, liveStreamMetadata(liveGeneration));
+    }, CHAT_BRIDGE_WAIT_NOTICE_MS);
     try {
       setAssistantLifecycle(
         assistantId,
@@ -5882,7 +5897,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           ...(origin ? { origin } : {}),
           sessionId: liveGeneration.sessionId,
           ...(startNewConversation ? { startNewConversation: true } : {}),
-          ...(explicitNoProject && !projectRootForRequest ? { noProject: true } : { projectRoot: projectRootForRequest }),
+          ...(projectlessSend ? { noProject: true } : { projectRoot: projectRootForRequest }),
           modelControls: controlsOverride?.modelControls ?? modelControls,
           // Send the selected access level; the server refuses unsupported modes.
           permissionMode: controlsOverride?.permissionMode ?? permissionMode,
@@ -5927,7 +5942,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }),
         signal: controller.signal,
       });
-      if (res.status === 401 || res.status === 403) {
+      clearTimeout(bridgeWaitNotice);
+      // On a first projectless send, this code comes from the workspace
+      // overlap check. Recover through the project picker and server grants.
+      const firstSendRefusal = res.status === 403 && projectlessSend && !origin && liveGeneration.sessionId === null
+        ? await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown } | null
+        : null;
+      const workspaceProjectRequired = firstSendRefusal?.code === "project_access_denied";
+      if (accessGuard.revoked()) return;
+      controller.signal.throwIfAborted();
+      if (res.status === 401 || (res.status === 403 && !workspaceProjectRequired)) {
         invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
         // Keep the existing project repair action, without retaining the
         // rejected prompt as a retryable send or repainting its transcript.
@@ -5947,6 +5971,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           : null;
         const message = await chatBridgeFailureMessage(res);
         let surfacedMessage = message;
+        if (workspaceProjectRequired && typeof firstSendRefusal?.error === "string") {
+          surfacedMessage = firstSendRefusal.error;
+        }
         // Resending a model the server refused can only be refused again, so
         // Retry follows the composer and the composer catches up (#6419).
         const modelRefused = /model_runtime_mismatch|unsupported_model_override/.test(message);
@@ -6001,8 +6028,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           )
         ) {
           setProjectRootRequired(true);
-          surfacedMessage =
-            "This chat can’t run in its current project. Choose a project this familiar can access below and your message will be retried there.";
+          if (!workspaceProjectRequired) {
+            surfacedMessage =
+              "This chat can’t run in its current project. Choose a project this familiar can access below and your message will be retried there.";
+          }
           reloadProjects();
         }
         // The server refused a second live turn for this chat. Nothing was
@@ -6221,6 +6250,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         });
       }
     } finally {
+      clearTimeout(bridgeWaitNotice);
       accessGuard.dispose();
       attentionSettlement.reconcileIfNeeded();
       // All terminal exits — HTTP rejection, missing body, exhausted recovery,
@@ -9147,7 +9177,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           failingTurn={
             debugError?.turnId ? turns.find((t) => t.id === debugError.turnId) ?? null : null
           }
-          canRetry={!!lastFailedSend}
+          canRetry={!!lastFailedSend && !projectRootRequired}
           busy={busy}
           onRetry={retryLastSend}
           onOpenDebug={openDebug}

@@ -298,6 +298,48 @@ test("late session recency cannot assign a project to an untagged send or its pr
   }
 });
 
+test("first send can choose an authorized project after the familiar workspace is refused", async ({ page }) => {
+  let releaseSessions!: () => void;
+  const pendingSessions = new Promise<void>((resolve) => { releaseSessions = resolve; });
+  const sends: Record<string, unknown>[] = [];
+  const message = "The familiar workspace overlaps a registered project. Select the project to continue.";
+  await setup(page, "cody", pendingSessions);
+  await page.route("**/api/chat/send", (route) => {
+    const request = route.request().postDataJSON();
+    sends.push(request);
+    if (request.noProject === true) {
+      return route.fulfill({ status: 403, json: { ok: false, code: "project_access_denied", error: message } });
+    }
+    return route.fulfill({
+      contentType: "text/event-stream",
+      body: 'id: 1\ndata: {"kind":"assistant_chunk","text":"The project answer arrived."}\n\nid: 2\ndata: {"kind":"done","sessionId":"workspace-project-recovery"}\n\n',
+    });
+  });
+
+  try {
+    const chat = page.getByTestId("chat-main");
+    await expect(chat.getByRole("button", { name: /^Project:/ })).toContainText("Familiar workspace");
+    const composer = chat.getByRole("textbox", { name: "Message", exact: true });
+    await composer.fill("Keep my first message");
+    await composer.press("Enter");
+
+    await expect(chat.getByText(message, { exact: true })).toBeVisible();
+    const picker = chat.getByRole("combobox", { name: "Pick a project to run this chat in" });
+    await expect(picker).toBeEnabled();
+    await expect(chat.getByText("Couldn't load chat history", { exact: true })).toHaveCount(0);
+    expect(sends).toHaveLength(1);
+    expect(sends[0]).toMatchObject({ sessionId: null, noProject: true });
+
+    await picker.selectOption("alpha");
+    await expect(chat.getByText("The project answer arrived.", { exact: true })).toBeVisible();
+    expect(sends).toHaveLength(2);
+    expect(sends[1]).toMatchObject({ sessionId: null, prompt: sends[0].prompt, projectRoot: "/context/alpha" });
+    expect(sends[1]).not.toHaveProperty("noProject");
+  } finally {
+    releaseSessions();
+  }
+});
+
 test("a remote-host handoff carries follow-up text through its owned session promotion", async ({ page }) => {
   await setup(page);
   await page.evaluate(() => {
