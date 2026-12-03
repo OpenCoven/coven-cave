@@ -417,3 +417,33 @@ test("queued follow-ups can be removed and reordered before automatic delivery",
   await expect(queue).toHaveCount(0);
   await expect(draft).toHaveValue("");
 });
+
+test("linking a task filters the board and preserves the search after a rejected write @canonical-search", async ({ page, isMobile }) => {
+  const card = { id: "search-result", title: "Review the navigation", status: "inbox", priority: "medium", notes: "", labels: [], cwd: "/tmp/coven-cave" };
+  const requests: unknown[] = [];
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [card, { ...card, id: "second", title: "Archive old drafts" }] } }));
+  await page.route("**/api/board/search-result", route => {
+    requests.push(route.request().postDataJSON());
+    return requests.length === 1
+      ? route.fulfill({ status: 409, json: { ok: false, error: "Task changed. Try again." } })
+      : route.fulfill({ json: { ok: true, card: { ...card, sessionId: SESSION_ID } } });
+  });
+  await setup(page, []);
+  await page.getByTestId("chat-main").getByRole("button", { name: "Tools" }).click();
+  const linked = page.getByRole("menuitem", { name: "Add from GitHub" });
+  if (isMobile) await linked.tap();
+  else await linked.hover();
+  await page.getByRole("menuitem", { name: "Link a task to this chat" }).click();
+  const picker = page.getByRole("dialog", { name: "Link a task to this chat" });
+  const search = picker.getByRole("searchbox", { name: "Search tasks to link" });
+  await expect(search).toBeFocused();
+  await search.fill("navigation");
+  const result = picker.getByRole("button", { name: /Review the navigation/ });
+  await expect(picker.getByRole("button", { name: /Archive old drafts/ })).toHaveCount(0);
+  await result.click();
+  await expect(picker.getByText("Task changed. Try again.")).toBeVisible();
+  await expect(search).toHaveValue("navigation");
+  await result.click();
+  await expect(picker).toHaveCount(0);
+  expect(requests).toEqual([{ sessionId: SESSION_ID }, { sessionId: SESSION_ID }]);
+});
