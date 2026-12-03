@@ -332,49 +332,10 @@ assert.match(
   "footer actions should use the 30px resting-control family",
 );
 assert.match(
-  css,
-  /\.cave-composer-send\s*\{[^}]*?width:\s*32px;[^}]*?height:\s*32px;[^}]*?border:\s*1px solid var\(--accent-presence\);[^}]*?border-radius:\s*var\(--radius-control\);[^}]*?background:\s*transparent;/,
-  "send should use the same control radius as the composer toolbar",
-);
-assert.match(
   transcriptCss,
   /\.cave-chat-linear \.cave-composer-footer-action,[\s\S]*?\.cave-chat-linear \.cave-composer-plus \{[\s\S]*?width:\s*var\(--space-8\);[\s\S]*?height:\s*var\(--space-8\);/,
   "in-chat Call and Add controls should use the reference-sized 32px token",
 );
-assert.match(
-  transcriptCss,
-  /\.cave-chat-linear \.cave-composer-send \{[\s\S]*?width:\s*var\(--space-8\);[\s\S]*?height:\s*var\(--space-8\);/,
-  "in-chat Send should use the reference-sized 32px token",
-);
-assert.match(
-  css,
-  /\.cave-composer-send\[data-typing="true"\]\s*\{[\s\S]*?background:\s*color-mix\(in oklch, var\(--accent-presence\) 18%, transparent\);/,
-  "typing should still add the accent tint fill to the send button",
-);
-
-// The busy/cancel circle paints its glyph ON the danger fill, so the only
-// legible foreground is the on-danger token. `--danger-text` resolves to
-// `var(--color-danger)` — red type meant for neutral surfaces — and painting
-// the ✕ with it left a solid red square with no visible icon (cave-xrvns).
-for (const [sheet, label] of [
-  [css, "cave-composer.css"],
-  [transcriptCss, "transcript.css"],
-] as const) {
-  const busy = sheet.match(/\.cave-composer-send--busy[^{]*\{[^}]*\}/g) ?? [];
-  assert.ok(busy.length > 0, `${label} should style the busy send button`);
-  for (const rule of busy) {
-    assert.doesNotMatch(
-      rule,
-      /color:\s*var\(--danger-text\)/,
-      `${label}: the busy glyph must not reuse --danger-text (same value as the danger fill)`,
-    );
-  }
-  assert.ok(
-    busy.some((rule) => /color:\s*var\(--color-danger-foreground\)/.test(rule)),
-    `${label}: the busy glyph should use the on-danger foreground token`,
-  );
-}
-
 // The "↵ send · ⇧↵ newline" typing hint is gone from the chat composer
 // (2026-07-21): the tinted send button already signals sendability. The
 // home composer dropped its hint in the same day's parity pass, so the
@@ -410,7 +371,7 @@ assert.match(
 );
 assert.match(
   transcriptCss,
-  /@media \(max-width: 767px\)[\s\S]*?\.cave-chat-linear \.cave-composer-footer-action,[\s\S]*?\.cave-chat-linear \.cave-composer-plus,[\s\S]*?\.cave-chat-linear \.cave-composer-send \{[\s\S]*?width:\s*var\(--touch-target\);[\s\S]*?height:\s*var\(--touch-target\);/,
+  /@media \(max-width: 767px\)[\s\S]*?\.cave-chat-linear \.cave-composer-footer-action,[\s\S]*?\.cave-chat-linear \.cave-composer-plus \{[\s\S]*?width:\s*var\(--touch-target\);[\s\S]*?height:\s*var\(--touch-target\);/,
   "chat-specific action sizing should restore mobile touch targets",
 );
 

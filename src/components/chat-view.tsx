@@ -213,6 +213,8 @@ import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import { startOmnigentRunFromBrowser } from "@/lib/omnigent/browser-run";
 import type { ComposerOptionSection } from "@/components/composer-options-menu";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { ComposerSubmitButton } from "@/components/composer-submit-button";
 import { ComposerModeTabs } from "@/components/composer-mode-tabs";
 import { planningPrompt, placeholderFor } from "@/components/home/home-destinations";
 import { ComposerActionsMenu } from "@/components/composer-actions-menu";
@@ -8546,29 +8548,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       }} /> : null}
 
                     {busy && (input.trim() || attachments.length > 0) ? (
-                      <button
-                        type="button"
+                      <ComposerSubmitButton
                         onClick={() => void send()}
-                        data-typing={input.trim() ? "true" : undefined}
-                        className="cave-composer-send cave-composer-send--queue focus-ring transition-colors"
                         disabled={attachmentsReading}
                         title="Queue message"
                         aria-label="Queue message"
-                      >
-                        <Icon name="ph:arrow-up-bold" width="var(--icon-md)" aria-hidden />
-                      </button>
+                      />
                     ) : null}
                     {busy ? (
-                      <button
+                      <CovenButton
                         type="button"
+                        variant="destructive"
+                        className="cave-composer-stop"
                         onClick={cancelSend}
-                        className="cave-composer-send cave-composer-send--busy focus-ring transition-colors"
                         title="Stop response (esc)"
                         aria-label="Cancel response"
                         aria-keyshortcuts="Escape"
                       >
-                        <span>esc · stop</span>
-                      </button>
+                        esc · stop
+                      </CovenButton>
                     ) : null}
                     <EnhanceControl
                       state={promptEnhance.state}
@@ -8588,18 +8586,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       <Icon name="ph:microphone" width="var(--icon-md)" aria-hidden />
                     </button>
                     {!busy ? (
-                      <button
-                        type="button"
+                      <ComposerSubmitButton
                         onClick={() => void send()}
                         disabled={attachmentsReading || !projectLaunchReady || (!input.trim() && attachments.length === 0)}
-                        data-typing={input.trim() ? "true" : undefined}
-                        className="cave-composer-send focus-ring transition-colors"
                         title={`${planSelected ? "Draft plan" : "Send message"} (${keys.enter})`}
                         aria-label={planSelected ? "Draft plan" : "Send message"}
-                      >
-                        {firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0 ? <span className="first-chat-send-label">Send message</span> : null}
-                        <Icon name="ph:arrow-up-bold" width="var(--icon-md)" aria-hidden />
-                      </button>
+                        showLabel={firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0}
+                      />
                     ) : null}
                   </div>
                 </div>
