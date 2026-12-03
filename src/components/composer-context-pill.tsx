@@ -77,6 +77,7 @@ export type ComposerContextProps = {
     options?: CreateProjectOptions,
   ) => Promise<CaveProject>;
   runtime: string;
+  neutralRuntimeIcon?: boolean;
   modelValue: string;
   modelOptions: RuntimeModelOption[];
   modelInventory?: RuntimeModelInventoryResult;
@@ -245,6 +246,7 @@ export function ComposerContextPickers({
         placement={context.config.popoverPlacement}
         runtime={context.config.runtime}
         executionRuntime={context.config.executionRuntime}
+        neutralRuntimeIcon={context.config.neutralRuntimeIcon}
         disabled={context.config.disabled || context.config.modelDisabled}
         onPickRuntime={(runtime) => {
           context.config.onPickRuntime(runtime);
@@ -399,7 +401,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
         onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "runtime" ? null : "runtime")); }}
       >
         <span className="cave-context-chip__lead cave-runtime-chip__logo" aria-hidden>
-          <RuntimeLogo runtime={context.config.runtime} size={13} />
+          <RuntimeLogo runtime={context.config.runtime} size={13} neutral={props.neutralRuntimeIcon} />
         </span>
         <span className="cave-context-chip__text">{context.runtimeName}</span>
         <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
@@ -539,6 +541,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
         placement={context.config.popoverPlacement}
         runtime={context.config.runtime}
         executionRuntime={context.config.executionRuntime}
+        neutralRuntimeIcon={context.config.neutralRuntimeIcon}
         disabled={context.config.disabled || context.config.modelDisabled}
         onPickRuntime={(runtime) => {
           context.config.onPickRuntime(runtime);

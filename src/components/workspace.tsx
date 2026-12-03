@@ -4514,7 +4514,7 @@ export function Workspace() {
         projectOpenRequest={projectPickerOpenRequest}
         createProjectOrThrow={homeProjects.createProjectOrThrow}
         onRequestProject={requestProjectForHome}
-        overview={<Suspense fallback={<p>Loading overview…</p>}><HomeOverview
+        overview={workspaceContextHydrated && <Suspense fallback={<p>Loading overview…</p>}><HomeOverview
           key={JSON.stringify([activeId, [...scopeIds].sort()])}
           sessions={homeObservation.loaded && homeObservation.scopeFamiliarId === activeId && sessionsScopeFamiliarId === activeId ? sessions : []}
           observation={homeObservation}
@@ -4540,7 +4540,7 @@ export function Workspace() {
         }}
         onRequestActingFamiliar={requestActingFamiliar}
         onValidateActingFamiliar={validateActingFamiliar}
-        sessions={homeObservation.loaded && !homeObservation.accessDenied
+        sessions={workspaceContextHydrated && homeObservation.loaded && !homeObservation.accessDenied
           && homeObservation.scopeFamiliarId === activeId
           && sessionsScopeFamiliarId === activeId ? familiarSessions : []}
         onStartChat={(prompt, fid, projectRoot, opts) => {
