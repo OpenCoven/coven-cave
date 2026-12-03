@@ -846,28 +846,30 @@ export function CodeWorkbench({
           </div>
         </div>
         <div className="code-room__header-actions" role="group" aria-label="Session controls">
-          <button
+          <Button
             ref={inspectorAnchor}
             type="button"
-            className="focus-ring code-room__action"
+            size="xs"
+            variant={inspectorOpen ? "secondary" : "ghost"}
+            leadingIcon="ph:sliders-bold"
             aria-expanded={inspectorOpen}
             aria-label="Session inspector — branch, worktree, environment"
             title="Session inspector — branch, worktree, environment"
             onClick={() => setInspectorOpen((open) => !open)}
           >
-            <Icon name="ph:sliders-bold" width={12} height={12} aria-hidden />
             Session
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="focus-ring code-room__action"
+            size="xs"
+            variant="ghost"
+            leadingIcon="ph:key-bold"
             aria-label="Keyboard shortcuts"
             title="Keyboard shortcuts"
             onClick={() => setKeysOpen(true)}
           >
-            <Icon name="ph:key-bold" width={12} height={12} aria-hidden />
             Shortcuts
-          </button>
+          </Button>
           <Button size="sm" onClick={() => onJumpToSession(row.id, row.familiarId)}>
             Open in Chat
           </Button>

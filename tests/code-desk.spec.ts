@@ -1774,6 +1774,11 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await base(page);
     await openDesk(page);
     const trigger = page.getByRole("button", { name: /Session inspector/ });
+    await expect(trigger).toHaveAttribute("data-slot", "button");
+    await expect(trigger).toHaveText("Session");
+    const shortcuts = page.getByRole("button", { name: "Keyboard shortcuts", exact: true });
+    await expect(shortcuts).toHaveAttribute("data-slot", "button");
+    await expect(shortcuts).toHaveText("Shortcuts");
     await trigger.focus();
     await page.keyboard.press("Enter");
     await expect

@@ -1213,25 +1213,27 @@ export function CanvasEditor(props: {
                       <span className="canvas-editor__sel-excerpt">{selection.excerpt}</span>
                     ) : null}
                     <span className="canvas-editor__sel-actions">
-                      <button
+                      <Button
                         type="button"
-                        className="canvas-editor__sel-action focus-ring"
+                        size="xs"
+                        variant={attached ? "secondary" : "ghost"}
+                        leadingIcon="ph:arrow-bend-up-left"
                         aria-pressed={attached}
                         title={attached ? "Detach from the design chat" : "Send this component with the next message"}
                         onClick={() => setAttached((current) => !current)}
                       >
-                        <Icon name="ph:arrow-bend-up-left" width={11} aria-hidden />
                         {attached ? "Attached to chat" : "Attach to chat"}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className="canvas-editor__sel-action focus-ring"
+                        size="xs"
+                        variant="ghost"
+                        leadingIcon="ph:sliders-horizontal"
                         title="Open the inspector for this component"
                         onClick={() => setMode("edit")}
                       >
-                        <Icon name="ph:sliders-horizontal" width={11} aria-hidden />
                         Edit styles
-                      </button>
+                      </Button>
                     </span>
                   </div>
                 ) : null}

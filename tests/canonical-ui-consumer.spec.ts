@@ -163,6 +163,35 @@ test("transcript search keeps its filters, hit navigation and composer draft @ca
   await expect(composer).toHaveValue("Keep this draft");
 });
 
+test("familiar analytics keeps session paging labelled and bounded @canonical-labelled-action", async ({ page }, info) => {
+  const now = Date.now();
+  const sessions = Array.from({ length: 7 }, (_, index) => ({
+    id: `audit-${index}`, title: `Audit conversation ${index}`, familiarId: "sage",
+    harness: "codex", status: "completed", origin: "chat", exit_code: 0,
+    created_at: new Date(now - (index + 1) * 60_000).toISOString(),
+    updated_at: new Date(now - index * 60_000).toISOString(),
+  }));
+  await page.route("**/api/familiars", route => route.fulfill({ json: { ok: true, familiars: [
+    { id: "sage", display_name: "Sage", role: "Scribe", status: "active", icon: "ph:sparkle" },
+  ] } }));
+  await page.route("**/api/sessions/list?**", route => route.fulfill({ json: { ok: true, sessions } }));
+  await page.goto("/dashboard/familiars/sage/analytics");
+  const previous = page.getByRole("button", { name: "Previous page of sessions" });
+  const next = page.getByRole("button", { name: "Next page of sessions" });
+  await expect(previous).toHaveAttribute("data-slot", "button");
+  await expect(previous).toHaveText("Prev");
+  await expect(previous).toBeDisabled();
+  await expect(next).toHaveText("Next");
+  await next.press("Enter");
+  await expect(next).toBeDisabled();
+  await expect(previous).toBeEnabled();
+  await expect(page.locator(".fa-pager__label")).toHaveText("2 / 2");
+  await previous.click();
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeEnabled();
+  await page.locator(".fa-pager").screenshot({ path: info.outputPath("session-pager.png"), animations: "disabled" });
+});
+
 test("corner radius follows a saved preference that arrives after Settings opens", async ({ page }) => {
   const saved = createDefaultPreferences(true);
   saved.appearance.cornerRadius = "sharp";

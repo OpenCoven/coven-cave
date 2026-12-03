@@ -448,29 +448,6 @@
   display: flex;
   gap: var(--space-2);
 }
-.canvas-editor__sel-action {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: 26px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-.canvas-editor__sel-action:hover {
-  color: var(--text-primary);
-  border-color: var(--border-strong);
-}
-.canvas-editor__sel-action[aria-pressed="true"] {
-  color: var(--accent-presence);
-  border-color: color-mix(in oklch, var(--accent-presence) 45%, transparent);
-  background: color-mix(in oklch, var(--accent-presence) 12%, transparent);
-}
 
 /* Edit mode: a settings list, one property per fixed-height row, so the
    values line up in a column you can scan without reading the labels. */

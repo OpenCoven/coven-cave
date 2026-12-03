@@ -2011,21 +2011,6 @@
   justify-content: space-between;
   flex: none;
 }
-.fa-pager__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-.fa-pager__btn:hover:not(:disabled) { color: var(--text-primary); }
-.fa-pager__btn:disabled { opacity: 0.45; cursor: default; }
 .fa-pager__label {
   font-family: var(--font-mono);
   font-size: var(--text-xs);

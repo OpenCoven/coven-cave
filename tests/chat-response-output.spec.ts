@@ -204,7 +204,10 @@ test("completed assistant responses render editorial Markdown and accessible con
     bubble.getByRole("button", { name: "Copy completed response" }),
   ).toBeVisible();
   await expect(bubble.getByRole("button", { name: "Retry response" })).toBeVisible();
-  await bubble.getByRole("button", { name: "Collapse", exact: true }).click();
+  await expect(bubble.getByRole("button", { name: "Retry response" })).toHaveText("Retry");
+  const collapse = bubble.getByRole("button", { name: "Collapse", exact: true });
+  await expect(collapse).toHaveAttribute("data-slot", "button");
+  await collapse.click();
   await expect(bubble.getByText("Response collapsed")).toBeVisible();
   await bubble.getByRole("button", { name: "Expand", exact: true }).click();
 
