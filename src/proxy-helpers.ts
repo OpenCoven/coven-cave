@@ -288,6 +288,7 @@ export const CLIENT_V1_AUTHENTICATED_PATHS: RegExp[] = [
   "/api/client/v1/familiars",
   "/api/client/v1/familiars/:id/contract",
   "/api/client/v1/familiars/:id/analytics",
+  "/api/client/v1/watch/access",
   "/api/client/v1/projects",
   "/api/client/v1/conversations",
   "/api/client/v1/conversations/:id",
