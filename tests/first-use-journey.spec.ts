@@ -469,8 +469,13 @@ test("changing from a Write actor to a Read actor requires a new access choice",
   await guide.getByRole("button", { name: /^Sage/ }).click();
   await expect(guide.locator('li[aria-current="step"]')).toContainText("Choose a project");
   await expect(guide.getByRole("radio", { name: /^Full Read, create/ })).not.toBeChecked();
-  await expect(guide.getByRole("button", { name: "Continue with Read", exact: true })).toBeDisabled();
-  await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
+  await expect(guide.getByRole("button", { name: "Choose access to continue", exact: true })).toBeDisabled();
+  const access = guide.getByRole("radiogroup", { name: "Project access for Sage" });
+  const read = access.getByRole("radio", { name: /^Read Explore files/ });
+  await read.focus();
+  await expect(access.getByRole("radio", { checked: true })).toHaveCount(0);
+  await read.press("Space");
+  await expect(read).toBeChecked();
   await guide.getByRole("button", { name: "Continue with Read", exact: true }).click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cave:chat-composer-controls:v1") ?? "{}").permissionMode)).toBe("read");
 });

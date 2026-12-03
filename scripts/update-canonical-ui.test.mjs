@@ -7,6 +7,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { selectCanonicalUiRelease } from "./select-canonical-ui-release.mjs";
+
 const update = fileURLToPath(new URL("./update-canonical-ui.mjs", import.meta.url));
 const checksum = bytes => createHash("sha256").update(bytes).digest("hex");
 
@@ -124,4 +126,19 @@ esac
   }
   assert.equal(await readFile(path.join(root, "proposed"), "utf8"), "proposed\n");
   assert.equal(git(root, "--git-dir", origin, "rev-parse", ref), pushed);
+});
+
+test("stable release selection handles pagination, promotion and newer Cave candidates", () => {
+  const release = tag => ({ tag_name: "ui-v" + tag, draft: false, prerelease: false });
+  const pin = version => "file:vendor/opencoven-ui/opencoven-ui-" + version + ".tgz";
+  const stable = release("0.1.10");
+  const pages = [[release("0.1.9"), { ...release("0.1.12"), draft: true }], [
+    { ...release("0.1.11"), prerelease: true }, release("0.2.0-preview.1"), stable,
+  ]];
+  assert.deepEqual(selectCanonicalUiRelease(pages, pin("0.1.9")), stable);
+  assert.deepEqual(selectCanonicalUiRelease(pages, pin("0.1.10-cave.1")), stable);
+  assert.deepEqual(selectCanonicalUiRelease(pages, pin("0.1.10")), stable);
+  assert.equal(selectCanonicalUiRelease(pages, pin("0.1.11-cave.1")), null);
+  assert.equal(selectCanonicalUiRelease([], pin("0.1.9")), null);
+  assert.throws(() => selectCanonicalUiRelease(pages, "latest"), /package pin/);
 });

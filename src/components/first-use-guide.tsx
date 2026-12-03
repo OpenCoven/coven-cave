@@ -1,5 +1,8 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
+import { Textarea } from "@opencoven/ui/components/ui/textarea";
 import { Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -263,7 +266,26 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
                 ...(projectId && !project ? [{ value: projectId, label: "Saved project unavailable", disabled: true }] : []), ...projects.projects.map((entry) => ({ value: entry.id, label: entry.name, detail: entry.root })),
               ]} />
               {projects.error ? <p role="alert" className="first-use-error">{projects.error}<Button variant="ghost" onClick={projects.reload}>Retry projects</Button></p> : null}
-              {!actor ? <p role="alert">The saved familiar is unavailable. Choose another assistant.</p> : project ? <fieldset className="first-use-access"><legend>How can {actor.display_name} work here?</legend><div>{([{ value: "read", label: "Read", description: "Explore files. Suggest next steps." }, { value: "full", label: "Full", description: "Read, create, edit, and delete files." }] as const).map((choice) => <label key={choice.value} className={`first-use-access-card${accessChoice === choice.value ? " is-selected" : ""}`}><input type="radio" name="setup-access" value={choice.value} checked={accessChoice === choice.value} disabled={disabled || !project || !effective} onChange={() => setAccessChoice(choice.value)} /><span><strong>{choice.label}</strong><small>{choice.description}</small></span></label>)}</div></fieldset> : null}
+              {!actor ? <p role="alert">The saved familiar is unavailable. Choose another assistant.</p> : project ? (
+                <fieldset className="first-use-access">
+                  <legend>How can {actor.display_name} work here?</legend>
+                  <SegmentedRadioGroup<AccessChoice>
+                    key={selectionKey}
+                    aria-label={`Project access for ${actor.display_name}`}
+                    name="setup-access"
+                    required
+                    equalWidth
+                    className="w-full"
+                    value={accessChoice}
+                    onValueChange={setAccessChoice}
+                    disabled={disabled || !effective || stale}
+                    options={[
+                      { value: "read", label: <span className="grid gap-1 py-1"><strong>Read</strong><span className="text-xs font-normal">Explore files. Suggest next steps.</span></span> },
+                      { value: "full", label: <span className="grid gap-1 py-1"><strong>Full</strong><span className="text-xs font-normal">Read, create, edit, and delete files.</span></span> },
+                    ]}
+                  />
+                </fieldset>
+              ) : null}
               {project && actor ? <p className="first-use-fine">{effective ? `Existing project grant: ${effective.level === "write" ? "Full" : effective.level === "read" ? "Read" : "None"}${effective.groups.length ? ` through ${effective.groups.map((entry) => entry.groupName).join(", ")}` : ""}. ` : "Loading project access… "}{accessChoice === "read" ? "New chats use Read only; existing grants remain visible and unchanged." : accessChoice === "full" ? "Full permits file changes in this folder, subject to runtime and approval controls." : "Choosing a project grants no access."}</p> : null}
               {actor && project && runtime?.key === selectionKey && !runtime.ready ? <p role="alert">This assistant’s runtime is unavailable. <Button variant="ghost" onClick={() => requestOpenSetup()}>Open setup</Button></p> : null}
               <Disclosure className="first-use-disclosure" summary="Access stays in your hands">
@@ -273,7 +295,7 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
               </Disclosure>
               <Disclosure className="first-use-disclosure" summary="Familiar scope and defaults">
                 <DisclosureSection>
-                  <p>Saved scope is retained. Choose which familiars belong to this default; existing chats keep their own context.</p>{[...new Set([...scope, ...known.map((entry) => entry.id)])].map((id) => <label key={id} className="first-use-scope"><input type="checkbox" checked={scope.includes(id)} disabled={disabled || id === actorId} onChange={(event) => setScope((ids) => event.target.checked ? [...ids, id] : ids.filter((entry) => entry !== id))} />{known.find((entry) => entry.id === id)?.display_name ?? `Unavailable familiar ${id}`}{scope.includes(id) && !accessFor(id)?.level && id !== actorId ? " · review project access in Projects" : ""}</label>)}
+                  <p>Saved scope is retained. Choose which familiars belong to this default; existing chats keep their own context.</p>{[...new Set([...scope, ...known.map((entry) => entry.id)])].map((id) => <label key={id} className="first-use-scope"><input className="accent-primary" type="checkbox" checked={scope.includes(id)} disabled={disabled || id === actorId} onChange={(event) => setScope((ids) => event.target.checked ? [...ids, id] : ids.filter((entry) => entry !== id))} />{known.find((entry) => entry.id === id)?.display_name ?? `Unavailable familiar ${id}`}{scope.includes(id) && !accessFor(id)?.level && id !== actorId ? " · review project access in Projects" : ""}</label>)}
                 </DisclosureSection>
               </Disclosure>
 
@@ -289,15 +311,15 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
               </div>
               <div className="first-use-starters" role="group" aria-label="Suggested requests">
                 {FIRST_USE_STARTERS.map((starter) => (
-                  <button className="first-use-starter focus-ring" type="button" key={starter.title} disabled={disabled} aria-pressed={draft === starter.prompt} onClick={() => setDraft(starter.prompt)}>
+                  <CovenButton className="first-use-starter" variant={draft === starter.prompt ? "secondary" : "outline"} type="button" key={starter.title} disabled={disabled} aria-pressed={draft === starter.prompt} onClick={() => setDraft(starter.prompt)}>
                     <Icon name={starter.icon} width={18} aria-hidden />
                     <strong>{starter.title}</strong>
                     {draft === starter.prompt && <Icon className="first-use-starter-check" name="ph:check" width={14} aria-hidden />}
-                  </button>
+                  </CovenButton>
                 ))}
               </div>
               <label className="first-use-field first-use-draft" htmlFor="first-use-draft">Message draft
-                <textarea id="first-use-draft" className="ui-textarea" value={draft} disabled={disabled} onChange={(event) => setDraft(event.target.value)} rows={3} aria-describedby="first-use-launch-note" />
+                <Textarea id="first-use-draft" value={draft} disabled={disabled} onChange={(event) => setDraft(event.target.value)} rows={3} aria-describedby="first-use-launch-note" />
               </label>
             </> : null}
           </div>
@@ -324,7 +346,7 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
           <Button variant="ghost" size="sm" onClick={() => { setView("assistant"); setAccessChoice(null); }} disabled={disabled}>Back to assistants</Button>
           <div className="first-use-next">
             {actor && project && runtime?.key !== selectionKey && <span role="status">Checking runtime…</span>}
-            <Button variant="primary" disabled={disabled || stale || !project || !actor || !accessChoice || !effective || !scopeReady || !ready} onClick={() => void saveProject()}>{grantNeeded ? `Allow ${accessLabel} and continue` : `Continue with ${accessLabel}`}<Icon name="ph:arrow-right" width={16} aria-hidden /></Button>
+            <Button variant="primary" disabled={disabled || stale || !project || !actor || !accessChoice || !effective || !scopeReady || !ready} onClick={() => void saveProject()}>{!accessChoice ? "Choose access to continue" : grantNeeded ? `Allow ${accessLabel} and continue` : `Continue with ${accessLabel}`}<Icon name="ph:arrow-right" width={16} aria-hidden /></Button>
           </div>
         </> : <>
           <p className="first-use-fine" id="first-use-launch-note">You can edit this in Chat before sending.</p>
