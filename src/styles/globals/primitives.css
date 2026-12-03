@@ -1192,6 +1192,8 @@
   min-width: 0;
   background: transparent;
   border: none;
+  /* The frame draws one focus ring around the icon, field and clear action. */
+  box-shadow: none;
   outline: none;
   color: var(--text-primary);
   font-family: inherit;
