@@ -422,7 +422,7 @@ test("Memories views share keyboard selection and fit the header @canonical-memo
     expect(item).not.toBeNull();
     expect(item!.x).toBeGreaterThanOrEqual(box!.x);
     expect(item!.x + item!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
-    if (isMobile) expect(item!.height).toBeGreaterThanOrEqual(44);
+    if (isMobile) expect(Number(item!.height.toFixed(3))).toBeGreaterThanOrEqual(44);
   }
   await views.screenshot({ path: info.outputPath("memories-views.png") });
 });

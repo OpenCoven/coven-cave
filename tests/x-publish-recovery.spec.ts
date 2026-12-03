@@ -174,7 +174,8 @@ test("X planning radio choices keep the active draft and require explicit public
     const rect = await radio.boundingBox();
     expect(rect!.x).toBeGreaterThanOrEqual(0);
     expect(rect!.x + rect!.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth + 1));
-    if (info.project.use.isMobile) expect(Math.min(rect!.width, rect!.height)).toBeGreaterThanOrEqual(44);
+    // WebKit can return 43.999969 CSS pixels for a 44px box at a fractional origin.
+    if (info.project.use.isMobile) expect(Number(Math.min(rect!.width, rect!.height).toFixed(3))).toBeGreaterThanOrEqual(44);
   }
   await choose("Density", "End", "compact");
   await choose("Density", "ArrowRight", "comfortable");
