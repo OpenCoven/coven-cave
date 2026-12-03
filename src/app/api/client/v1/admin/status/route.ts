@@ -4,7 +4,7 @@
  * The operational state of the client v1 surface itself, for the Settings
  * screen that manages it (cave-6rwq0).
  *
- * Two degraded states used to exist only on stderr — the CLIENT V1 DISABLED
+ * Two degraded states used to exist only on stderr — the CLIENT V1 DISCOVERY UNAVAILABLE
  * banner (server.ts reportClientV1DiscoveryUnavailable, printed when the
  * discovery record cannot be published) and the SECURITY WAIVER line
  * (path-ownership.ts unverifiedOwnershipDisclosure, printed once per waived

@@ -355,7 +355,7 @@ describe("SettingsClientAccess", () => {
       onRevoke: vi.fn(),
     });
     const rendered = text(renderer);
-    expect(rendered).not.toContain("Client v1 is disabled");
+    expect(rendered).not.toContain("Client v1 discovery unavailable");
     expect(rendered).not.toContain("Security waiver in force");
     expect(rendered).toContain("No pending requests.");
     expect(renderer.root.findAll((node) => node.props.role === "alert")).toHaveLength(0);
@@ -377,8 +377,8 @@ describe("SettingsClientAccess", () => {
       onRevoke: vi.fn(),
     });
     const rendered = text(renderer);
-    expect(rendered).toContain("Client v1 is disabled");
-    expect(rendered).toContain("paired clients cannot find this server");
+    expect(rendered).toContain("Client v1 discovery unavailable");
+    expect(rendered).toContain("Paired clients cannot find this server through discovery");
     expect(rendered).toContain("Security waiver in force");
     expect(rendered).toContain("Kiosk operator accepted an unreadable DACL.");
     expect(rendered).toContain("COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP");
@@ -416,8 +416,8 @@ describe("SettingsClientAccess", () => {
     globalThis.fetch = fetchMock;
     const renderer = await render();
     const rendered = text(renderer);
-    expect(rendered).toContain("Client v1 is disabled");
-    expect(rendered).toContain("paired clients cannot find this server");
+    expect(rendered).toContain("Client v1 discovery unavailable");
+    expect(rendered).toContain("Paired clients cannot find this server through discovery");
     expect(rendered).toContain("Security waiver in force");
     expect(rendered).toContain("Kiosk operator accepted an unreadable DACL.");
     expect(
@@ -445,7 +445,7 @@ describe("SettingsClientAccess", () => {
         } }));
         await flush();
       });
-      expect(text(renderer)).toContain("Client v1 is disabled");
+      expect(text(renderer)).toContain("Client v1 discovery unavailable");
       expect(text(renderer)).toContain("Issued credentials");
     } finally {
       await act(async () => renderer.unmount());
@@ -507,7 +507,7 @@ describe("SettingsClientAccess", () => {
         } }));
         await flush();
       });
-      expect(text(renderer)).not.toContain("Client v1 is disabled");
+      expect(text(renderer)).not.toContain("Client v1 discovery unavailable");
       expect(text(renderer)).not.toContain("Security waiver in force");
     } finally {
       await act(async () => renderer.unmount());
@@ -571,7 +571,7 @@ describe("SettingsClientAccess", () => {
       phase = "healthy";
       await act(async () => { await vi.advanceTimersByTimeAsync(CLIENT_ACCESS_POLL_MS); });
       expect(text(renderer)).not.toContain("Security waiver in force");
-      expect(text(renderer)).not.toContain("Client v1 is disabled");
+      expect(text(renderer)).not.toContain("Client v1 discovery unavailable");
     } finally {
       await act(async () => renderer.unmount());
     }
@@ -661,7 +661,7 @@ describe("SettingsClientAccess", () => {
     const renderer = await render();
     expect(text(renderer)).toContain("No pending requests.");
     expect(text(renderer)).toContain("No client credentials issued.");
-    expect(text(renderer)).not.toContain("Client v1 is disabled");
+    expect(text(renderer)).not.toContain("Client v1 discovery unavailable");
     expect(renderer.root.findAll((node) => node.props.role === "alert")).toHaveLength(0);
   });
 
