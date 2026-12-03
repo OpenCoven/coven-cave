@@ -161,7 +161,7 @@ test("2a ⑤ — the composer omits the recommendation-card band", () => {
 test("2a ④ — the user turn is a card in the reading column, not a right-aligned bubble", () => {
   const bubble = styles.match(/\.cave-chat-linear \.cave-bubble-user \{[\s\S]*?\n\}/g)?.at(-1) ?? "";
   assert.match(bubble, /border-radius: var\(--radius-card\)/, "uniform 12px corners");
-  assert.match(bubble, /background: color-mix\(in oklch, var\(--bg-raised\)/, "neutral raised fill");
+  assert.match(bubble, /background: color-mix\(in oklch, var\(--accent-presence\) 7%, var\(--bg-raised\)\)/, "raised fill with a subtle presence tint");
   assert.doesNotMatch(bubble, /14px 14px 4px 14px/, "the old tail-cornered bubble is gone");
   // #5954: sized to its content, up to ~80% of the column, instead of a
   // full-width card for a one-line message.

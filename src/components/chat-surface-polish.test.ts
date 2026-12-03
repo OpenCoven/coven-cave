@@ -31,9 +31,9 @@ test("chat-surface tab strip uses the shared Vercel-style Tabs component", () =>
 
 test("shared Tabs component renders ARIA roles and the rounded 2px underline", () => {
   const src = read("./ui/tabs.tsx");
-  assert.match(src, /role="tablist"/, "tablist role present");
-  assert.match(src, /role="tab"/, "tab role present");
-  assert.match(src, /aria-selected=\{isActive\}/, "aria-selected wired");
+  assert.match(src, /<CovenTabs className="contents" value=\{value\}/, "the controlled selection reaches the shared tab root");
+  assert.match(src, /<TabsList aria-label=\{ariaLabel\}/, "the group retains its accessible name");
+  assert.match(src, /<TabsTrigger\s+key=\{t.id\}\s+value=\{t.id\}\s+id=\{tabId\}\s+aria-controls=\{panelId\}/, "each tab selects its item and identifies its panel");
   assert.match(src, /after:h-\[2px\]/, "2px underline pseudo-element present");
   assert.match(src, /after:rounded-full/, "rounded underline present");
 });

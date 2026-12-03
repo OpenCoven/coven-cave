@@ -2896,6 +2896,7 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/components/ui/surface-toolbar.test.ts",
   "src/components/document-boot-scripts.test.tsx",
   "src/lib/signal-sweep-launch.test.ts",
   "src/components/thread-signal-card.behavior.test.tsx",
