@@ -926,9 +926,10 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               value={search}
               shortcut={search ? undefined : "/"}
               onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && search) {
-                  event.preventDefault();
+              onKeyDown={(e) => {
+                if (e.key !== "Escape") return;
+                if (search) {
+                  e.preventDefault();
                   setSearch("");
                 }
               }}
