@@ -155,41 +155,20 @@ test("a slow first response keeps one send active and still shows its late answe
   }
 });
 
-test("a write refusal preserves the first message for an explicit read-only retry", async ({ page }) => {
+test("a denied first send leaves the composer available for a new attempt", async ({ page }) => {
   await seed(page);
-  const sends: Record<string, unknown>[] = [];
-  const message = "This project's access is read-only. Choose Read-only mode or request write access, then retry.";
-  await page.route("**/api/chat/send", (route) => {
-    const request = route.request().postDataJSON();
-    sends.push(request);
-    if (request.permissionMode === "read") {
-      return route.fulfill({
-        contentType: "text/event-stream",
-        body: 'id: 1\ndata: {"kind":"assistant_chunk","text":"The read-only answer arrived."}\n\nid: 2\ndata: {"kind":"done","sessionId":"read-only-retry"}\n\n',
-      });
-    }
-    return route.fulfill({ status: 403, json: {
-      ok: false, code: "project_write_access_required", error: message,
-    } });
-  });
-
+  await page.route("**/api/chat/send", (route) =>
+    route.fulfill({ status: 403, json: { ok: false, error: "Forbidden" } }));
   await page.goto("/?mode=home");
   const home = page.locator(".home-composer-root");
-  await home.getByRole("textbox", { name: "Chat message" }).fill("First send needing write access");
+  await home.getByRole("textbox", { name: "Chat message" }).fill("Check Chat access");
   await home.getByRole("button", { name: "Send message", exact: true }).click();
 
   const chat = page.getByTestId("chat-main");
-  await expect(chat.getByText(message, { exact: true })).toBeVisible();
-  await expect(chat.getByRole("button", { name: "Cancel response" })).toHaveCount(0);
-  expect(sends).toHaveLength(1);
-  expect(sends[0]).toMatchObject({ sessionId: null, permissionMode: "full" });
-
-  await chat.getByRole("button", { name: "Retry in Read-only mode", exact: true }).click();
-  await expect(chat.getByText("The read-only answer arrived.", { exact: true })).toBeVisible();
-  expect(sends).toHaveLength(2);
-  expect(sends[1]).toMatchObject({
-    sessionId: null, permissionMode: "read", prompt: sends[0].prompt, projectRoot: sends[0].projectRoot,
-  });
+  await expect(chat.getByRole("alert").filter({ hasText: "Check your project and sign-in before sending again." })).toBeVisible();
+  await expect(chat.getByText("Couldn't load chat history", { exact: true })).toHaveCount(0);
+  await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toBeEditable();
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
 });
 
 test("Chat switches a draft to a read-only plan without changing its project", async ({ page, isMobile }) => {

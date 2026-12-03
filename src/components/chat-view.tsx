@@ -1130,7 +1130,7 @@ function ChatErrorStrip({
           {canRetry && !usageLimit ? (
             <button type="button" onClick={onRetry} disabled={busy} className={btn}>
               <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-              {code === "project_write_access_required" ? "Retry in Read-only mode" : "Retry"}
+              Retry
             </button>
           ) : null}
           <button type="button" onClick={onDismiss} aria-label="Dismiss error" className={btn}>
@@ -1212,8 +1212,7 @@ function ChatErrorStrip({
           ) : (
             <>
               <span className="min-w-0">
-                No projects are registered yet — register the folder this chat should run in,
-                then retry.
+                No projects are available to this familiar. Register a folder or request access to a project.
               </span>
               {onRegisterProject ? (
                 <button type="button" onClick={onRegisterProject} className={btn}>
@@ -3731,9 +3730,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     streamOwnerRef.current = false;
     currentStreamHealthRunIdRef.current = null;
     setBusy(false);
-    setHistoryState(change.reason === "missing" ? "missing" : "error");
-    setError("Chat access changed. Reload history to check current access.");
-    announce("Chat access changed. History was cleared.");
+    setLastFailedSend(null);
+    if (currentSessionRef.current === null) {
+      setHistoryState("idle");
+      setError("Chat access changed. Check your project and sign-in before sending again.");
+    } else {
+      setHistoryState(change.reason === "missing" ? "missing" : "error");
+      setError("Chat access changed. Reload history to check current access.");
+      announce("Chat access changed. History was cleared.");
+    }
   }), [announce]);
 
   useEffect(() => {
@@ -5676,6 +5681,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       },
     };
     const projectRootForRequest = requestedProjectRoot;
+    const projectlessSend = explicitNoProject && !projectRootForRequest;
     sendGenerationRef.current += 1;
     setBusy(true);
     setError(null);
@@ -5891,7 +5897,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           ...(origin ? { origin } : {}),
           sessionId: liveGeneration.sessionId,
           ...(startNewConversation ? { startNewConversation: true } : {}),
-          ...(explicitNoProject && !projectRootForRequest ? { noProject: true } : { projectRoot: projectRootForRequest }),
+          ...(projectlessSend ? { noProject: true } : { projectRoot: projectRootForRequest }),
           modelControls: controlsOverride?.modelControls ?? modelControls,
           // Send the selected access level; the server refuses unsupported modes.
           permissionMode: controlsOverride?.permissionMode ?? permissionMode,
@@ -5937,15 +5943,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         signal: controller.signal,
       });
       clearTimeout(bridgeWaitNotice);
-      // A project refusing write mode on a brand-new chat still grants read
-      // access. Preserve the message for an explicit read-only retry.
-      const firstSendRefusal = res.status === 403 && liveGeneration.sessionId === null
+      // On a first projectless send, this code comes from the workspace
+      // overlap check. Recover through the project picker and server grants.
+      const firstSendRefusal = res.status === 403 && projectlessSend && !origin && liveGeneration.sessionId === null
         ? await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown } | null
         : null;
-      const writeAccessRequired = firstSendRefusal?.code === "project_write_access_required";
+      const workspaceProjectRequired = firstSendRefusal?.code === "project_access_denied";
       if (accessGuard.revoked()) return;
       controller.signal.throwIfAborted();
-      if (res.status === 401 || (res.status === 403 && !writeAccessRequired)) {
+      if (res.status === 401 || (res.status === 403 && !workspaceProjectRequired)) {
         invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
         // Keep the existing project repair action, without retaining the
         // rejected prompt as a retryable send or repainting its transcript.
@@ -5964,7 +5970,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
-        let surfacedMessage = writeAccessRequired && typeof firstSendRefusal?.error === "string"
+        let surfacedMessage = workspaceProjectRequired && typeof firstSendRefusal?.error === "string"
           ? firstSendRefusal.error
           : message;
         // Resending a model the server refused can only be refused again, so
@@ -6021,8 +6027,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           )
         ) {
           setProjectRootRequired(true);
-          surfacedMessage =
-            "This chat can’t run in its current project. Choose a project this familiar can access below and your message will be retried there.";
+          if (!workspaceProjectRequired) {
+            surfacedMessage =
+              "This chat can’t run in its current project. Choose a project this familiar can access below and your message will be retried there.";
+          }
           reloadProjects();
         }
         // The server refused a second live turn for this chat. Nothing was
@@ -6064,7 +6072,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         // above is Cave's own copy and the whole reason.
         raiseDebugError({
           turnId: assistantId,
-          code: writeAccessRequired ? "project_write_access_required" : `HTTP ${res.status}`,
+          code: `HTTP ${res.status}`,
           ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
         });
         publishStreamHealth({
@@ -6344,7 +6352,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }
   };
 
-  function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>, permissionOverride?: "read") {
+  function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>) {
     if (!lastFailedSend || busy) return;
     setError(null);
     setLastFailedSend(null);
@@ -6352,13 +6360,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       (lastFailedSend.promptOverride
         ? { promptOverride: lastFailedSend.promptOverride }
         : undefined);
-    const controls = lastFailedSend.controls;
     void sendRaw(
       lastFailedSend.text,
       lastFailedSend.attachments,
       lastFailedSend.mentionedFiles ?? [],
       optionOverrides ? { ...savedOptions, ...optionOverrides } : savedOptions,
-      controls && permissionOverride ? { ...controls, permissionMode: permissionOverride } : controls,
+      lastFailedSend.controls,
     );
   }
 
@@ -9169,11 +9176,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           failingTurn={
             debugError?.turnId ? turns.find((t) => t.id === debugError.turnId) ?? null : null
           }
-          canRetry={!!lastFailedSend}
+          canRetry={!!lastFailedSend && !projectRootRequired}
           busy={busy}
-          onRetry={debugError?.code === "project_write_access_required"
-            ? () => retryFailedSend(undefined, "read")
-            : retryLastSend}
+          onRetry={retryLastSend}
           onOpenDebug={openDebug}
           onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
           onOpenSetup={() => window.dispatchEvent(new CustomEvent("cave:onboarding-open"))}

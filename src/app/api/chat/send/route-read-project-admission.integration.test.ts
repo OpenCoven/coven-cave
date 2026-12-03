@@ -100,4 +100,18 @@ assert.equal((await calls()).at(-1).cwd, await realpath(workspace));
 const conflicting = await send({ noProject: true, projectRoot: readRoot });
 assert.equal(conflicting.status, 400);
 assert.equal((await calls()).length, 3);
+
+// A registered project within the familiar workspace blocks a projectless
+// send. Choosing a project must go through the ordinary grant checks.
+const overlappingRoot = path.join(workspace, "registered-project");
+await mkdir(overlappingRoot);
+await createProject({ name: "Registered workspace project", root: overlappingRoot });
+const overlapping = await send({ noProject: true, permissionMode: "read" });
+assert.equal(overlapping.status, 403);
+assert.deepEqual(JSON.parse(overlapping.body), {
+  ok: false,
+  code: "project_access_denied",
+  error: "The familiar workspace overlaps a registered project. Select the project to continue.",
+});
+assert.equal((await calls()).length, 3, "the projectless refusal must not launch a harness");
 console.log("route-read-project-admission.integration.test.ts: ok");
