@@ -125,6 +125,7 @@ const nativeFileTriggers = new Map([
 ]);
 
 const checkboxSurfaces = new Set([
+  "src/components/thread-signals-section.tsx",
   "src/components/grimoire-graph-view.tsx",
   "src/components/first-use-guide.tsx",
   "src/components/settings-device-access.tsx",

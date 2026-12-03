@@ -120,6 +120,7 @@ Use the public Checkbox for independent selections. An aggregate control passes 
 | Workspace setup | Keep unavailable familiars visible and prevent removal of the acting familiar. |
 | Settings → Phone | Require a separate consent action before submitting the device-access form. |
 | Projects | Select cards for a bulk action without changing a grant until the user applies it. |
+| Familiar Analytics → Thread signals | Select eligible rows together. Pending rows keep their selection, failed writes can be retried, and successful writes disable the added rows. |
 | Memories → Relations | Group and connection filters change the visible graph locally. The optional rotation control follows layout and motion preferences. |
 | Records table specimen | Expose partial selection to assistive technology and toggle all visible rows from the keyboard. |
 
