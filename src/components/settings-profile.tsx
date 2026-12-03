@@ -1,5 +1,6 @@
 "use client";
 
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
 import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
 
 import Link from "next/link";
@@ -1252,8 +1253,8 @@ export function ProfileSection() {
                       return (
                         <label key={axis.key}>
                           <span className={!towardB ? "is-active" : ""}>{axis.a}</span>
-                          <input
-                            type="range"
+                          <RangeInput
+                            density="compact"
                             min="0"
                             max="100"
                             step="1"

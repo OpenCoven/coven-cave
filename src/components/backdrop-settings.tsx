@@ -1,5 +1,6 @@
 "use client";
 
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
 import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
 
 import { Switch } from "@opencoven/ui/components/ui/switch";
@@ -204,8 +205,7 @@ export function BackdropSettings() {
         <div className="flex flex-col gap-3 border-l border-[var(--border-hairline)] pl-3">
           <label className="flex items-center gap-3 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
             <span className="w-16 shrink-0">Intensity</span>
-            <input
-              type="range"
+            <RangeInput
               min={10}
               max={80}
               value={prefs.intensity}
@@ -217,7 +217,7 @@ export function BackdropSettings() {
               onPointerCancel={confirmIntensitySave}
               onKeyUp={confirmIntensitySave}
               onBlur={confirmIntensitySave}
-              className="cave-backdrop-intensity min-w-0 flex-1"
+              className="flex-1"
               aria-label="Backdrop intensity"
             />
             <span className="w-8 text-right font-mono text-[length:var(--text-xs)] text-[var(--text-muted)]">

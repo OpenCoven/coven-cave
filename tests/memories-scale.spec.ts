@@ -142,6 +142,17 @@ test("large Memories corpus remains searchable and traversable without query res
       return color;
     });
     await expect(settings).toHaveCSS("background-color", expectedSurface);
+    const repel = settings.getByRole("slider", { name: "Repel force" });
+    const distance = settings.getByRole("slider", { name: "Link distance" });
+    for (const [slider, step] of [[repel, 0.05], [distance, 5]] as const) {
+      await expect(slider).toHaveAttribute("data-slot", "range-input");
+      const before = Number(await slider.inputValue());
+      await slider.focus();
+      await slider.press("ArrowRight");
+      await expect(slider).toHaveValue(String(Number((before + step).toFixed(2))));
+      await slider.press("ArrowLeft");
+      await expect(slider).toHaveValue(String(before));
+    }
     const memory = settings.getByRole("group", { name: "Groups" }).getByRole("checkbox", { name: /Memory/ });
     const links = settings.getByRole("group", { name: "Connections" }).getByRole("checkbox", { name: "Links", exact: true });
     await expect(memory).toHaveAttribute("data-slot", "checkbox");

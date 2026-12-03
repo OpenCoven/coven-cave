@@ -220,6 +220,7 @@ function scanTsxSource(sourcePath, source) {
         const attribute = name => node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === name);
         const types = tsxStringValues(attribute("type")?.initializer).map(value => value.toLowerCase());
         if (types.includes("search")) addFinding("components/no-native-search", node);
+        if (types.includes("range")) addFinding("components/no-native-range", node);
         if (checkboxSurfaces.has(path) && types.includes("checkbox")) {
           addFinding("components/no-native-migrated-control", node);
         }

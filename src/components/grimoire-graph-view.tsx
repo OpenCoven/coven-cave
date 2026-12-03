@@ -1,5 +1,6 @@
 "use client";
 
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import { Button as CaveAction } from "@/components/ui/button";
@@ -1641,28 +1642,28 @@ export function GrimoireGraphView({
               </legend>
               <label className="block py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
                 Repel
-                <input
-                  type="range"
+                <RangeInput
+                  density="compact"
                   min={0.25}
                   max={3}
                   step={0.05}
                   value={prefs.repel}
                   onChange={(e) => setPrefs((p) => ({ ...p, repel: Number(e.target.value) }))}
                   aria-label="Repel force"
-                  className="focus-ring mt-0.5 w-full accent-[var(--accent-presence)]"
+                  className="mt-0.5"
                 />
               </label>
               <label className="block py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
                 Link distance
-                <input
-                  type="range"
+                <RangeInput
+                  density="compact"
                   min={40}
                   max={240}
                   step={5}
                   value={prefs.linkDistance}
                   onChange={(e) => setPrefs((p) => ({ ...p, linkDistance: Number(e.target.value) }))}
                   aria-label="Link distance"
-                  className="focus-ring mt-0.5 w-full accent-[var(--accent-presence)]"
+                  className="mt-0.5"
                 />
               </label>
             </fieldset>

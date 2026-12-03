@@ -443,6 +443,7 @@ assert.deepEqual(
     "components/no-native-migrated-control",
     "components/no-native-file-picker",
     "components/no-native-search",
+    "components/no-native-range",
     "components/no-native-switch",
     "copy/no-ascii-ellipsis",
     "copy/no-generic-submit",
@@ -459,6 +460,10 @@ assert.deepEqual(
   ["components/no-native-switch"],
 );
 assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Setting = () => <Switch checked={true} />' }), []);
+for (const type of ['"range"', '{compact ? "range" : "number"}']) {
+  assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: `const Field = () => <input type=${type} />` }).map(item => item.rule), ["components/no-native-range"]);
+}
+
 for (const type of ['"search"', '{"search"}']) {
   assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: `const Field = () => <input type=${type} />` }).map(item => item.rule), ["components/no-native-search"]);
 }

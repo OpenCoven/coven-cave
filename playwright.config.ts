@@ -283,7 +283,7 @@ export default defineConfig({
     {
       name: "composer-options-iphone",
       dependencies: ["preferences-iphone-13"],
-      testMatch: /(?:chat-composer-access|composer-runtime-chip|chat-response-output)\.spec\.ts/,
+      testMatch: /(?:chat-composer-access|composer-runtime-chip|chat-response-output|chat-ui-block)\.spec\.ts/,
       grep: /@composer-options|@chat-feedback/,
       use: { ...devices["iPhone 13"] },
     },

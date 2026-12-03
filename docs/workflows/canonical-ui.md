@@ -147,3 +147,7 @@ Use the public Checkbox for independent selections. An aggregate control passes 
 | Records table specimen | Expose partial selection to assistive technology and toggle all visible rows from the keyboard. |
 
 The release workflow runs `pnpm exec playwright test --grep @canonical-checkbox --project=desktop --project=canonical-checkbox-iphone`. These tests use isolated fixtures for settings and permission changes.
+
+## Numeric ranges
+
+Chat pricing, Memories graph forces, appearance preferences and profile tuning use the package RangeInput. The native input keeps its accessible label, numeric step, form events and keyboard controls. Graph repel changes by 0.05 and link distance by 5. Backdrop intensity writes the preview immediately and confirms a completed edit on pointer release, key release or blur. Profile axes stay in the draft until Save changes. Chat sliders update their bound state and formatted spoken value.
