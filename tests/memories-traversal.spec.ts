@@ -1,56 +1,11 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+
+import { openMemoriesFixture } from "./fixtures/memories";
 
 test.use({ contextOptions: { reducedMotion: "reduce", serviceWorkers: "block" } });
 
-const entries = [
-  { fullPath: "/fixture/nova/decisions.md", relPath: "decisions.md", familiarId: "nova", rootLabel: "Coven memory", sourceKindLabel: "Coven native memory", modified: "2026-10-20T15:36:18.614Z" },
-  { fullPath: "/fixture/sage/notes.md", relPath: "notes.md", familiarId: "sage", rootLabel: "Coven memory", sourceKindLabel: "Coven native memory", modified: "2026-10-20T15:36:18.614Z" },
-];
-const nodes = [
-  { id: `memory:${entries[0].fullPath}`, kind: "memory", title: "Release decisions", ref: { kind: "memory", path: entries[0].fullPath }, degree: 1, scanned: true },
-  { id: "knowledge:guide", kind: "knowledge", title: "Deployment guide", ref: { kind: "knowledge", id: "guide" }, degree: 2, scanned: true },
-  { id: `memory:${entries[1].fullPath}`, kind: "memory", title: "Sage notes", ref: { kind: "memory", path: entries[1].fullPath }, degree: 1, scanned: true },
-];
-async function setup(page: Page, failMemory = false, hash = "", body = "Use the verified release checklist.") {
-  let failure = failMemory;
-  await page.addInitScript(() => {
-    localStorage.setItem("cave:onboarding:dismissed", "1");
-    localStorage.setItem("cave:first-use:suppressed", "1");
-    // Traversal starts across familiars, then the page filter narrows to Sage.
-    localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": [] }));
-  });
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: {
-    ok: true, familiars: [{ id: "nova", display_name: "Nova", status: "active" }, { id: "sage", display_name: "Sage", status: "active" }],
-  } }));
-  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
-  await page.route("**/api/knowledge", (route) => route.fulfill({ json: { ok: true, entries: [
-    { id: "guide", title: "Deployment guide", body, tags: [], scope: "global", enabled: true },
-  ] } }));
-  await page.route("**/api/knowledge/collections", (route) => route.fulfill({ json: { ok: true, collections: [] } }));
-  await page.route("**/api/memory", (route) => route.fulfill(failure
-    ? { status: 503, json: { ok: false, error: "Memory service unavailable" } }
-    : { json: { ok: true, entries } }));
-  await page.route("**/api/memory/file**", (route) => route.fulfill({ json: {
-    ok: true, text: "# Release decisions\nKeep the verified release checklist.", mtimeMs: 1,
-  } }));
-  await page.route("**/api/journal**", (route) => route.fulfill({ json: { ok: true, days: [] } }));
-  await page.route("**/api/grimoire/graph**", (route) => route.fulfill({ json: {
-    ok: true, nodes,
-    edges: [
-      { id: "a-b", source: nodes[0].id, target: nodes[1].id, type: "link" },
-      { id: "c-b", source: nodes[2].id, target: nodes[1].id, type: "link" },
-    ],
-    meta: { knowledge: { scanned: 1 }, memory: { scanned: 2, total: 2, scoped: false }, journal: { scanned: 0, total: 0 } },
-  } }));
-  await page.goto(`/?mode=grimoire${hash}`, { waitUntil: "domcontentloaded" });
-  // The route heading paints before the lazy Memories view on a cold build.
-  await expect(page.locator(".grimoire-view")).toBeVisible({ timeout: 20_000 });
-  return () => { failure = false; };
-}
-
 test("Relations preserves reader traversal and clears it when the familiar scope changes", async ({ page }, testInfo) => {
-  await setup(page);
+  await openMemoriesFixture(page);
   await page.getByRole("button", { name: "Relations", exact: true }).click();
   await page.getByRole("button", { name: "Explore", exact: true }).click();
   await page.locator(".grimoire-graph-node").filter({ hasText: "Release decisions" }).click();
@@ -87,7 +42,7 @@ test("Relations preserves reader traversal and clears it when the familiar scope
 });
 
 test("Library failure offers a working retry instead of an empty collection", async ({ page }, testInfo) => {
-  const recover = await setup(page, true);
+  const recover = await openMemoriesFixture(page, true);
   const home = page.locator(".gl-root");
   await expect(home).toContainText("Couldn't load memories");
   await expect(home).not.toContainText("No memories yet");
@@ -103,7 +58,7 @@ test("Library failure offers a working retry instead of an empty collection", as
 
 
 test("a restored stitch tab can recover from an inventory failure", async ({ page }) => {
-  const recover = await setup(page, true, "#grimoire:knowledge:guide");
+  const recover = await openMemoriesFixture(page, true, "#grimoire:knowledge:guide");
   const reader = page.locator(".grimoire-reader");
   await expect(reader).toContainText("Memory service unavailable");
   recover();
@@ -117,7 +72,7 @@ test("Memories keeps long outlines on demand and renders formatted table cells",
     "| Item | Example |\n| --- | --- |\n| **Preference** | `default` |",
     ...Array.from({ length: 24 }, (_, i) => `## Section ${i + 1}\nReading notes for this section.`),
   ].join("\n\n");
-  await setup(page, false, "#grimoire:knowledge:guide", body);
+  await openMemoriesFixture(page, false, "#grimoire:knowledge:guide", body);
   const reader = page.getByRole("region", { name: "Document reader" });
   await expect(reader.locator("td strong")).toHaveText("Preference");
   await expect(reader.locator("td code")).toHaveText("default");
@@ -146,7 +101,7 @@ test("a stitch keeps its format, captures a source and opens the manually sewn e
   await page.route("**/api/stitches", route => route.fulfill({ json: { ok: true, threads: [], thread: { ...thread, pins: [] } } }));
   await page.route("**/api/stitches/pins", route => route.fulfill({ json: { ok: true, thread } }));
   await page.route("**/api/stitches/sew", route => route.fulfill({ json: { ok: true, entry: { id: "guide" } } }));
-  await setup(page);
+  await openMemoriesFixture(page);
   await page.getByRole("button", { name: "More Memories actions" }).click();
   await page.getByRole("menuitem", { name: "New stitch", exact: true }).click();
   const intake = page.getByTestId("stitch-intake");
@@ -169,21 +124,4 @@ test("a stitch keeps its format, captures a source and opens the manually sewn e
   await intake.getByRole("button", { name: "Sew manually" }).click();
   expect((await sew).postDataJSON()).toMatchObject({ mode: "manual", title: thread.title, patternId: "decision-record" });
   await expect(page.locator(".grimoire-reader")).toContainText("Use the verified release checklist.");
-});
-
-test("opening a collapsed Memories section moves keyboard focus to its heading", async ({ page }) => {
-  await setup(page);
-  for (const section of ["Stitches", "Memory files"]) {
-    const collapse = page.getByRole("button", { name: "Collapse Memories sidebar" });
-    await collapse.click();
-    const shortcut = page.getByRole("button", { name: `Open ${section} navigator` });
-    await shortcut.focus();
-    await shortcut.press("Enter");
-    const heading = page.getByRole("region", { name: section, exact: true }).getByRole("heading").first().getByRole("button");
-    await expect(heading).toHaveAttribute("aria-expanded", "true");
-    await expect(heading).toBeFocused();
-    await heading.press("ArrowDown");
-    const sectionRows = page.getByRole("region", { name: section, exact: true }).locator("[data-rail-item]");
-    await expect(sectionRows.nth(1)).toBeFocused();
-  }
 });

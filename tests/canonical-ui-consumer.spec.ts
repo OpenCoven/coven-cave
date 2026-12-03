@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openMemoriesFixture } from "./fixtures/memories";
 import { installChatContext } from "./chat-context-fixture";
 import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { THEME_IDS } from "../src/lib/theme-palettes";
@@ -424,4 +425,21 @@ test("Memories views share keyboard selection and fit the header @canonical-memo
     if (isMobile) expect(item!.height).toBeGreaterThanOrEqual(44);
   }
   await views.screenshot({ path: info.outputPath("memories-views.png") });
+});
+
+test("opening a collapsed Memories section moves keyboard focus to its heading", async ({ page }) => {
+  await openMemoriesFixture(page);
+  for (const section of ["Stitches", "Memory files"]) {
+    const collapse = page.getByRole("button", { name: "Collapse Memories sidebar" });
+    await collapse.click();
+    const shortcut = page.getByRole("button", { name: `Open ${section} navigator` });
+    await shortcut.focus();
+    await shortcut.press("Enter");
+    const heading = page.getByRole("region", { name: section, exact: true }).getByRole("heading").first().getByRole("button");
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(heading).toBeFocused();
+    await heading.press("ArrowDown");
+    const sectionRows = page.getByRole("region", { name: section, exact: true }).locator("[data-rail-item]");
+    await expect(sectionRows.nth(1)).toBeFocused();
+  }
 });
