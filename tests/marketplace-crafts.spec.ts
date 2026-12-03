@@ -101,7 +101,7 @@ async function openCrafts(page: Page, plugin = craftPlugin()) {
 }
 
 test.describe("Craft Marketplace transactions", () => {
-  test("preview → install → equip → inspect origins → detach → remove", { tag: "@canonical-checkbox" }, async ({ page }, info) => {
+  test("preview → install → equip → inspect origins → detach → remove", { tag: "@canonical-checkbox" }, async ({ page, browserName }, info) => {
     const marketplacePlugin = craftPlugin();
     let equipped = false;
     const roleWrites: Array<{ attach: boolean }> = [];
@@ -182,6 +182,13 @@ test.describe("Craft Marketplace transactions", () => {
 
     const equip = dialog.getByRole("checkbox", { name: /Equip Seeker's Lens on Researcher/ });
     await equip.focus();
+    await equip.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+    const inspectRole = dialog.getByRole("button", { name: /Researcher/ });
+    await expect(inspectRole).toBeFocused();
+    await expect(inspectRole).toHaveCSS("outline-style", "solid");
+    await inspectRole.press(browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab");
+    await expect(equip).toBeFocused();
+    await expect(equip).not.toHaveCSS("box-shadow", "none");
     await equip.press("Space");
     const equippedCheckbox = dialog.getByRole("checkbox", { name: /Detach Seeker's Lens from Researcher/ });
     await expect(equippedCheckbox).toBeChecked();
