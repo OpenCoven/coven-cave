@@ -67,23 +67,59 @@
   color: var(--text-muted);
 }
 
-/* Page heading as the share card's checkerboard wordmark. */
 .familiars-view__wordmark {
-  display: inline-block;
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: lowercase;
+  margin: 0;
+  font: 500 var(--text-display)/var(--leading-tight) var(--font-serif), serif;
   color: var(--text-primary);
-  text-shadow: var(--glow-numeral);
-  background:
-    repeating-conic-gradient(
-      color-mix(in srgb, var(--foreground) 6%, transparent) 0% 25%,
-      transparent 0% 50%
-    )
-    0 0 / 12px 12px;
+}
+
+.familiars-view__card-open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+  content: "";
+}
+
+.familiars-view__role-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--touch-target) auto;
+  align-items: start;
+  gap: var(--space-1);
+  min-height: calc(var(--touch-target) + var(--space-1));
+  padding: var(--space-1) var(--space-3) 0;
+}
+
+.familiars-view__role {
+  align-self: center;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.familiars-view__role-action {
+  position: relative;
+  align-self: center;
+}
+
+.familiars-view__role-action button {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+}
+
+.familiars-view__role-row .familiars-view__microlabel {
+  align-self: center;
+}
+
+.familiars-view__card-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: var(--space-8);
+  padding: 0 var(--space-3) var(--space-2);
 }
 
 /* Detail-panel nameplate — the share card's halftone strip, theme-aware. */
@@ -149,14 +185,13 @@
 }
 
 /* 14-day activity strip — accent-tinted level ramp, same 1..4 bucketing as
-   the profile-card heatmap. Cells are decorative (aria-hidden); the count
-   lives in the title tooltip. */
+   the profile-card heatmap. The range and count appear above the strip. */
 .familiars-view__strip {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3) 0;
+  padding-top: var(--space-1);
 }
 .familiars-view__strip i {
   display: block;

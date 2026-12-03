@@ -91,3 +91,12 @@ const boardFetches = composer.match(/fetch\("\/api\/board"/g) ?? [];
 assert.equal(boardFetches.length, 1, "home-composer keeps exactly one /api/board call site (the Task-create POST)");
 
 console.log("home-hearth.test.ts: ok");
+
+const contextChips = await readFile(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
+const runtimePicker = await readFile(new URL("./composer-runtime-chip.tsx", import.meta.url), "utf8");
+const runtimeLogo = await readFile(new URL("./runtime-logo.tsx", import.meta.url), "utf8");
+assert.match(composer, /<ComposerContextChips\s+neutralRuntimeIcon\b/, "Home opts in to the neutral runtime icon");
+assert.match(contextChips, /<RuntimeLogo[^>]*neutral=\{props\.neutralRuntimeIcon\}/, "Home's runtime chip uses the neutral icon");
+assert.match(contextChips, /<ComposerRuntimePopover[\s\S]*?neutralRuntimeIcon=\{context\.config\.neutralRuntimeIcon\}/, "the runtime picker receives the Home choice");
+assert.match(runtimePicker, /<RuntimeLogo[^>]*neutral=\{neutralRuntimeIcon\}/, "all runtime options use the same icon convention");
+assert.match(runtimeLogo, /if \(neutral\) return <Icon name="ph:terminal-window"/, "neutral runtime rendering bypasses provider marks");

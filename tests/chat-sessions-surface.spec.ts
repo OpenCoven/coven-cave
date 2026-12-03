@@ -84,6 +84,24 @@ async function openSessionsList(page: Page, seededSessions = sessions) {
   await expect(rows(page).first()).toBeVisible({ timeout: 30_000 });
 }
 
+test("session search keeps focus when clearing and restores filtered rows @canonical-search", async ({ page }) => {
+  await openSessionsList(page);
+  const search = page.getByRole("searchbox", { name: "Filter sessions" });
+  const clear = page.getByRole("button", { name: "Clear chat search" });
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await search.fill("image");
+  await expect(rows(page)).toHaveCount(1);
+  await clear.click();
+  await expect(search).toBeFocused();
+  await expect(rows(page)).toHaveCount(SEEDS.length);
+  await search.fill("failed");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(clear).toHaveCount(0);
+});
+
 test.describe("sessions list", () => {
   test.beforeEach(async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "the list's card layout is desktop-only (min-width: 768px)");

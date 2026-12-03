@@ -83,7 +83,7 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /<RuntimeLogo runtime=\{context\.config\.runtime\} size=\{13\} \/>/,
+  /<RuntimeLogo runtime=\{context\.config\.runtime\} size=\{13\} neutral=\{props\.neutralRuntimeIcon\} \/>/,
   "the runtime chip receives the actual runtime id for the shared RuntimeLogo",
 );
 assert.match(
