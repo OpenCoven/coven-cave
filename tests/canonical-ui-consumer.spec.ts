@@ -224,6 +224,9 @@ test("notification actions share the canonical button and restore row focus @can
     await expect(choice).toHaveAttribute("data-slot", "button");
     if (isMobile) expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
+  const summary = await row.locator(".notification-row__main").boundingBox();
+  const tray = await choices.boundingBox();
+  expect(tray!.y).toBeGreaterThanOrEqual(summary!.y + summary!.height - 1);
   await panel.screenshot({ path: info.outputPath("notification-snooze.png"), animations: "disabled" });
   await page.keyboard.press("Escape");
   await expect(choices).toHaveCount(0);

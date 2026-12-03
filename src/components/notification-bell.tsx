@@ -564,7 +564,7 @@ export function NotificationBell({
     return (
       <ListRow
         key={row.id}
-        className={`notification-row reveal-scope${unread ? " notification-row--unread" : ""}${isReports ? " notification-row--reports" : ""}`}
+        className={`notification-row reveal-scope flex-col items-stretch gap-0${unread ? " notification-row--unread" : ""}${isReports ? " notification-row--reports" : ""}`}
         data-kind={latest.kind}
       >
         <div className="notification-row__main">
