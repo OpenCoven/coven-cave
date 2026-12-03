@@ -44,6 +44,11 @@ test("the packed composer retains named palettes, local fonts and body portal fo
           await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
           await document.fonts.ready;
           const style = getComputedStyle(el);
+          const surface = document.createElement("span");
+          surface.style.backgroundColor = "var(--popover)";
+          el.append(surface);
+          const expectedFill = getComputedStyle(surface).backgroundColor;
+          surface.remove();
           const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
           const luminance = (token: string) => {
             const paint = style.getPropertyValue(token).trim();
@@ -69,6 +74,7 @@ test("the packed composer retains named palettes, local fonts and body portal fo
             primaryHoverContrast: (Math.max(ink, hover) + 0.05) / (Math.min(ink, hover) + 0.05),
             portal: el.parentElement?.parentElement === document.body,
             fill: style.backgroundColor,
+            expectedFill,
             ink: style.color,
             radius: style.borderRadius,
             fonts: bodyStyle.fontFamily,
@@ -79,6 +85,7 @@ test("the packed composer retains named palettes, local fonts and body portal fo
         expect([sample.theme, sample.mode]).toEqual([theme, mode]);
         expect(sample.primaryHoverContrast, `${theme} ${mode} primary hover`).toBeGreaterThanOrEqual(4.5);
         expect(sample.portal).toBe(true);
+        expect(sample.fill, `${theme} ${mode} menu surface`).toBe(sample.expectedFill);
         expect(sample.fill).not.toBe("rgba(0, 0, 0, 0)");
         expect(sample.fill).not.toBe(sample.ink);
         expect(sample.textAvailable).toBe(true);
@@ -118,4 +125,62 @@ test("corner radius follows a saved preference that arrives after Settings opens
   }
   await expect(group.getByRole("button", { name: "Corner radius: Sharp" })).toHaveAttribute("aria-pressed", "true");
   await expect(group).toHaveCSS("border-top-left-radius", "2px");
+});
+
+test("Backdrop saves slider edits and profile axes wait for Save changes", async ({ page }) => {
+  const preferences = createDefaultPreferences(true);
+  Object.assign(preferences.appearance.theme, { id: "tide", modePreference: "light", resolvedMode: "light" });
+  Object.assign(preferences.appearance.backdrop, { enabled: true, style: "blaze", intensity: 40 });
+  await page.route("**/api/preferences", async route => {
+    if (route.request().method() === "PATCH") {
+      Object.assign(preferences.appearance.backdrop, route.request().postDataJSON().appearance?.backdrop);
+    }
+    await route.fulfill({ json: { ok: true, preferences } });
+  });
+  const profile = { firstName: "Nova", links: [], personality: { type: "INTJ", tuned: false, axes: { ei: 75, sn: 25, tf: 25, jp: 25 } } };
+  let profileWrites = 0;
+  await page.route("**/api/profile", async route => {
+    if (route.request().method() === "PATCH") {
+      profileWrites++;
+      Object.assign(profile, route.request().postDataJSON());
+    }
+    await route.fulfill({ json: { ok: true, profile, avatar: { present: false } } });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
+  });
+  await page.goto("/settings#appearance");
+  const intensity = page.getByRole("slider", { name: "Backdrop intensity" });
+  await expect(intensity).toHaveAttribute("data-slot", "range-input");
+  await expect(intensity).toHaveValue("40");
+  await intensity.focus();
+  await intensity.press("ArrowRight");
+  await expect.poll(() => preferences.appearance.backdrop.intensity).toBe(41);
+  await page.reload();
+  await expect(intensity).toHaveValue("41");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "tide");
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+  const accent = await intensity.evaluate(el => {
+    const reference = document.createElement("span");
+    reference.style.color = "var(--presence)";
+    el.after(reference);
+    const color = getComputedStyle(reference).color;
+    reference.remove();
+    return color;
+  });
+  await expect(intensity).toHaveCSS("accent-color", accent);
+
+  await page.goto("/settings#profile");
+  await page.getByRole("button", { name: "Fine-tune axes" }).click();
+  const axis = page.getByRole("slider", { name: "Extraversion to Introversion" });
+  await expect(axis).toHaveAttribute("data-slot", "range-input");
+  const before = Number(await axis.inputValue());
+  await axis.focus();
+  await axis.press("ArrowLeft");
+  await expect(axis).toHaveValue(String(before - 1));
+  expect(profileWrites).toBe(0);
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect.poll(() => profileWrites).toBe(1);
+  expect(profile.personality.axes.ei).toBe(before - 1);
 });

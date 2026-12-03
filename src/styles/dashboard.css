@@ -770,24 +770,6 @@
   flex: 1 1 200px;
 }
 
-.settings-backup-file {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--space-8);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-
-.settings-backup-file:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-hover);
-}
-
 .settings-backup-footnote,
 .settings-backup-selection,
 .settings-backup-status,

@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 
 // Renderer acceptance with deterministic API payloads. These measurements do
 // not measure filesystem scans, daemon throughput, or native macOS behavior.
-test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.use({ serviceWorkers: "block", contextOptions: { reducedMotion: "reduce" } });
 
 const DOCUMENT_COUNT = 1500;
 const entries = Array.from({ length: DOCUMENT_COUNT }, (_, index) => {
@@ -130,6 +130,52 @@ test("large Memories corpus remains searchable and traversable without query res
       await testInfo.attach("memories-initial-graph-cpu-profile", { contentType: "application/json", body: Buffer.from(JSON.stringify(profile)) });
       await profiler.detach();
     }
+    const filterTrigger = page.getByRole("button", { name: "Expand graph filters" });
+    await filterTrigger.click();
+    const settings = page.getByRole("dialog", { name: "Graph settings" });
+    const expectedSurface = await settings.evaluate(el => {
+      const reference = document.createElement("span");
+      reference.style.backgroundColor = "var(--popover)";
+      el.append(reference);
+      const color = getComputedStyle(reference).backgroundColor;
+      reference.remove();
+      return color;
+    });
+    await expect(settings).toHaveCSS("background-color", expectedSurface);
+    const repel = settings.getByRole("slider", { name: "Repel force" });
+    const distance = settings.getByRole("slider", { name: "Link distance" });
+    for (const [slider, step] of [[repel, 0.05], [distance, 5]] as const) {
+      await expect(slider).toHaveAttribute("data-slot", "range-input");
+      const before = Number(await slider.inputValue());
+      await slider.focus();
+      await slider.press("ArrowRight");
+      await expect(slider).toHaveValue(String(Number((before + step).toFixed(2))));
+      await slider.press("ArrowLeft");
+      await expect(slider).toHaveValue(String(before));
+    }
+    const memory = settings.getByRole("group", { name: "Groups" }).getByRole("checkbox", { name: /Memory/ });
+    const links = settings.getByRole("group", { name: "Connections" }).getByRole("checkbox", { name: "Links", exact: true });
+    await expect(memory).toHaveAttribute("data-slot", "checkbox");
+    await expect(memory).toBeChecked();
+    await expect(links).toBeChecked();
+    const beforeFilters = { ...requests };
+    await memory.focus();
+    await memory.press("Space");
+    await expect(memory).not.toBeChecked();
+    await expect(links).toBeChecked();
+    await expect(explorer.locator(".grimoire-graph-node")).toHaveCount(0);
+    if (isMobile) expect(await memory.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    await memory.press("Escape");
+    await expect(settings).toBeHidden();
+    await expect(filterTrigger).toBeFocused();
+    await filterTrigger.click();
+    await expect(memory).not.toBeChecked();
+    await memory.click();
+    await expect(memory).toBeChecked();
+    await memory.press("Escape");
+    await expect(explorer.locator(".grimoire-graph-node")).toHaveCount(40);
+    expect(requests).toEqual(beforeFilters);
+
     domRows.push({ scope: "all.initial", rows: await explorer.locator(".grimoire-graph-node").count() });
     await explorer.getByRole("button", { name: "Show more documents", exact: true }).click();
     await expect(explorer.locator(".grimoire-graph-node")).toHaveCount(80);

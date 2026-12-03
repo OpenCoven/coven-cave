@@ -67,13 +67,6 @@
 .first-use-project-options .ui-btn { min-height: calc(var(--touch-target) + var(--space-4)); justify-content: flex-start; }
 .first-use-access { border: 0; padding: 0; margin: var(--space-2) 0 0; min-width: 0; }
 .first-use-access legend { font-size: var(--text-sm); margin-bottom: var(--space-3); }
-.first-use-access > div { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
-.first-use-access-card { display: flex; align-items: flex-start; gap: var(--space-2); background: var(--bg-base); border: 1px solid var(--border-hairline); border-radius: var(--radius-control); padding: var(--space-4); cursor: pointer; min-height: var(--touch-target); }
-.first-use-access-card.is-selected, .first-use-access-card:hover { border-color: var(--border-strong); background: var(--bg-elevated); }
-.first-use-access-card:focus-within { outline: 2px solid var(--accent-presence); outline-offset: 2px; }
-.first-use-access-card input { accent-color: var(--accent-presence); margin: var(--space-1) 0 0; }
-.first-use-access-card strong, .first-use-access-card small { display: block; }
-.first-use-access-card small { margin-top: var(--space-1); font-size: var(--text-xs); line-height: var(--leading-relaxed); }
 .first-use-disclosure summary, .first-use-method summary { cursor: pointer; font-size: var(--text-xs); color: var(--text-muted); min-height: var(--space-6); }
 .first-use-disclosure p, .first-use-method p { font-size: var(--text-sm); margin-top: var(--space-2); }
 .first-use-scope { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); font-size: var(--text-sm); }
@@ -130,14 +123,8 @@
 .first-use-context-summary dt { color: var(--text-secondary); font-size: var(--text-xs); }
 .first-use-context-summary dd { margin: var(--space-1) 0 0; color: var(--text-primary); font-size: var(--text-sm); font-weight: 500; overflow-wrap: anywhere; }
 .first-use-starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
-.first-use-starter { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: var(--touch-target); padding: var(--space-2) var(--space-3); text-align: start; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: transparent; cursor: pointer; }
-.first-use-starter > svg { flex: none; color: var(--text-secondary); }
-.first-use-starter strong { font-size: var(--text-sm); font-weight: 500; }
-.first-use-starter:hover { background: var(--bg-hover); }
-.first-use-starter[aria-pressed="true"] { border-color: color-mix(in oklch, var(--accent-presence) 55%, var(--border-hairline)); background: color-mix(in oklch, var(--accent-presence) 9%, var(--bg-panel)); }
+.first-use-starter { min-width: 0; min-height: var(--touch-target); justify-content: flex-start; white-space: normal; text-align: left; }
 .first-use-starter .first-use-starter-check { margin-inline-start: auto; color: var(--accent-presence); }
-.first-use-draft textarea { padding: var(--space-3); background: var(--bg-base); border: 1px solid var(--border-hairline); border-radius: var(--radius-control); color: var(--text-primary); line-height: var(--leading-relaxed); }
-.first-use-draft textarea:focus-visible { outline: var(--ring-width) solid var(--ring-focus); outline-offset: var(--ring-offset); }
 .first-use-guide .first-use-method { border: 0; background: transparent; }
 .first-use-method > summary.ui-disclosure__trigger { width: fit-content; min-height: var(--space-8); padding-inline: 0; background: transparent; }
 .first-use-error { padding: var(--space-3); border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-raised); color: var(--text-primary); overflow-wrap: anywhere; }

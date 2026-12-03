@@ -26,12 +26,10 @@ assert.match(
   "raised glass derives from the theme's raised surface",
 );
 
-// ── Primitives: popover + modal are glass; the scrim gains a depth blur ──────
-assert.match(
-  css,
-  /\.ui-popover \{[\s\S]{0,400}?background: var\(--glass-elevated\);[\s\S]{0,200}?backdrop-filter: blur\(var\(--glass-blur\)\) saturate\(var\(--glass-saturate\)\);/,
-  "ui-popover pairs the translucent fill with backdrop blur",
-);
+// Dialogs and popovers inherit their surfaces from the component package.
+const popoverLayout = css.match(/\.ui-popover \{([^}]*)\}/)?.[1];
+assert.ok(popoverLayout);
+assert.doesNotMatch(popoverLayout, /(?:^|\n)\s*(?:background(?:-color)?|backdrop-filter|border(?:-radius)?|box-shadow):/, "popover positioning preserves the public MenuSurface");
 const dialogLayout = css.match(/\.ui-modal \{([^}]*)\}/)?.[1];
 assert.ok(dialogLayout);
 assert.doesNotMatch(dialogLayout, /(?:^|\n)\s*(?:background|backdrop-filter|box-shadow):/, "dialog layout preserves the opaque public DialogSurface");
@@ -120,7 +118,7 @@ for (const sel of ["ui-dock-chat", "ui-tooltip", "familiar-switcher__popover", "
 
 // Feature stylesheets carry the same pairing + their own fallback blocks.
 // (#3264 split: snooze menu → dash-act.css; model popover → cave-composer.css;
-// table lightbox → cave-md.css — each sheet owns its selectors' fallbacks so
+// each sheet owns its selectors' fallbacks so
 // surfaces loading only the split sheet keep opaque glass.)
 const featureSheets: Array<[string, string[]]> = [
   // The shared sparkline's sheet, imported by src/components/ui/sparkline.tsx.
@@ -128,7 +126,6 @@ const featureSheets: Array<[string, string[]]> = [
   ["../styles/dash-act.css", ["dash-snooze__menu"]],
   ["../styles/voice-call.css", ["voice-call-overlay__dialog"]],
   ["../styles/cave-composer.css", ["cave-chat-model-popover"]],
-  ["../styles/cave-md.css", ["cave-table-lightbox__panel"]],
   // flow.css left with the retired FlowView surface (cave-c3yt).
   ["../styles/home-composer.css", ["hc-slash-menu"]],
   ["../styles/summoning-circle.css", ["summoning-dialog"]],

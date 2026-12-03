@@ -1100,15 +1100,6 @@
   padding-left: var(--space-2);
 }
 
-/* Keep composer choices readable over the draft and the workspace behind it. */
-.ui-popover.composer-options__panel,
-.ui-popover.composer-plus__panel,
-.ui-popover.composer-actions__panel,
-.ui-popover-submenu:has(.composer-plus__item, .composer-options__section) {
-  background: var(--popover);
-  backdrop-filter: none;
-  border-radius: var(--radius-card);
-}
 .composer-plus__panel .ui-popover-body { padding: var(--space-2); max-height: min(32rem, 70dvh); overflow-y: auto; }
 .composer-plus__panel .ui-popover-label { font: 500 var(--text-xs) var(--font-sans); color: var(--text-secondary); text-transform: none; letter-spacing: normal; padding: var(--space-2) var(--space-2) var(--space-1); }
 .composer-plus__panel .ui-popover-item, .composer-actions__panel .ui-popover-item, .ui-popover-submenu:has(.composer-plus__item) .ui-popover-item { min-height: var(--space-8); border-radius: var(--radius-control); }
