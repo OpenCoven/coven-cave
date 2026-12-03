@@ -236,3 +236,48 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await expect(identityTab).toBeFocused();
   await expect(familiarTabs.getByRole("tab", { name: "Settings", exact: true })).toHaveAttribute("aria-selected", "true");
 });
+
+test("familiar memory preserves the selected file through pagination, display changes and fullscreen reading", async ({ page }) => {
+  await installFixtures(page);
+  const root = "/workspace/nova/memory";
+  const text = "## Field observations\n\nA durable note for Nova.";
+  const entries = Array.from({ length: 81 }, (_, index) => {
+    const relPath = `note-${String(index).padStart(2, "0")}.md`;
+    return {
+      root, rootPath: root, rootLabel: "Nova", relPath, fullPath: `${root}/${relPath}`,
+      sourceId: "nova", sourceKind: "coven-origin", sourceKindLabel: "Coven", familiarId: "nova",
+      size: text.length, modified: "2026-01-01T12:00:00Z",
+    };
+  });
+  await page.route("**/api/memory", route => route.fulfill({ json: { ok: true, entries } }));
+  await page.route("**/api/memory/file?*", route => route.fulfill({ json: { ok: true, text, mtimeMs: 1 } }));
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("region", { name: "Settings for Nova" });
+  const section = settings.getByRole("combobox", { name: "Settings section" });
+  if (await section.isVisible()) {
+    await section.selectOption("memory");
+  } else {
+    await settings.getByRole("tab", { name: "Memory", exact: true }).click();
+  }
+  const more = settings.getByRole("button", { name: /Show more.*80 of 81/ });
+  await more.click();
+  await expect(more).toHaveCount(0);
+  const row = settings.getByRole("button", { name: /^note-80\.md/ });
+  await row.click();
+  const display = settings.getByRole("group", { name: "Memory display" });
+  await display.getByRole("button", { name: "Raw" }).click();
+  await expect(settings.locator("pre").filter({ hasText: "## Field observations" })).toBeVisible();
+  await display.getByRole("button", { name: "Rendered" }).click();
+  await expect(settings.getByRole("heading", { name: "Field observations" })).toBeVisible();
+  const expand = settings.getByRole("button", { name: "Expand to fullscreen reader" });
+  await expand.focus();
+  await expand.press("Enter");
+  const reader = page.getByRole("dialog", { name: "Memory reader: note-80.md" });
+  await expect(reader.getByRole("heading", { name: "Field observations" })).toBeVisible();
+  await reader.getByRole("button", { name: "Close memory reader" }).press("Escape");
+  await expect(reader).toHaveCount(0);
+  await expect(expand).toBeFocused();
+  await expect(settings.getByRole("heading", { name: "note-80.md", level: 3 })).toBeVisible();
+});

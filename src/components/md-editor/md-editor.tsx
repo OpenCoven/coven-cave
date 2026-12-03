@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import "@/styles/md-editor.css";
 
 /**
@@ -673,38 +674,25 @@ function MdEditorConflictPanel({
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-[var(--border-hairline)] px-3 py-2">
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          leadingIcon="ph:floppy-disk-bold"
+          className="border-[var(--color-warning)]/40 text-[var(--color-warning)] hover:bg-[var(--color-warning)]/10"
           onClick={onKeepMine}
-          className="focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-[var(--color-warning)]/40 px-2 text-[length:var(--text-xs)] text-[var(--color-warning)] hover:bg-[var(--color-warning)]/10"
         >
-          <Icon name="ph:floppy-disk-bold" width={11} aria-hidden />
           Keep my draft
-        </button>
-        <button
-          type="button"
-          onClick={onTakeTheirs}
-          className="focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-        >
-          <Icon name="ph:arrow-counter-clockwise" width={11} aria-hidden />
+        </Button>
+        <Button variant="secondary" size="sm" leadingIcon="ph:arrow-counter-clockwise" onClick={onTakeTheirs}>
           Take disk version
-        </button>
-        <button
-          type="button"
-          onClick={onMerge}
-          className="focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-        >
-          <Icon name="ph:git-merge" width={11} aria-hidden />
+        </Button>
+        <Button variant="secondary" size="sm" leadingIcon="ph:git-merge" onClick={onMerge}>
           Merge both
-        </button>
+        </Button>
         <span className="flex-1" />
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="focus-ring inline-flex h-7 items-center rounded-md px-2 text-[length:var(--text-xs)] text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-        >
+        <Button variant="ghost" size="sm" onClick={onDismiss}>
           Back to editing
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -374,7 +374,7 @@ assert.match(view, /aria-label="Exit focus reading"/, "the focus bar has an expl
 assert.match(view, /const readerTitle =[\s\S]{0,500}knowledgeDrafts/, "focus reading derives its label from the live knowledge draft");
 assert.match(view, /<h1[^>]*>[\s\S]{0,120}\{readerTitle\}[\s\S]{0,40}<\/h1>/, "focus reading retains a live level-one document heading");
 assert.match(view, /if \(focusMode && selectedKey\) requestReaderFocus\(selectedKey\)/, "focus reading hands the keyboard to the document, including after link navigation");
-assert.match(view, /<Icon name="ph:pencil-simple"[\s\S]{0,80}Edit/, "the edit action is visibly labelled Edit");
+assert.match(view, /<Button\s+size="sm"\s+leadingIcon="ph:pencil-simple"[\s\S]{0,200}>\s*Edit\s*<\/Button>/, "the edit action is visibly labelled Edit");
 assert.match(view, /visualLifecycleQueuesRef[\s\S]{0,900}visualLifecycleQueueFor/, "each persistent Grimoire tab owns a stable visual lifecycle queue");
 assert.match(view, /visualLifecycleQueuesRef\.current\.set\(nextKey, queue\)/, "draft-to-saved tab replacement preserves its lifecycle queue");
 assert.match(view, /openTabKeysRef\.current\.has\(key\)[\s\S]{0,500}visualLifecycleQueuesRef\.current\.delete\(key\)/, "closed and evicted tabs release settled visual lifecycle queues");

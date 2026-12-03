@@ -21,6 +21,7 @@
  * Deep link: `#grimoire:<kind>:<id>` selects a document on entry.
  */
 
+import { IconButton } from "@/components/ui/icon-button";
 import {
   useCallback,
   useEffect,
@@ -2092,25 +2093,22 @@ export function GrimoireView({
           <span className="hidden text-[length:var(--text-2xs)] text-[var(--text-muted)] @min-[480px]/grimoire:inline">
             Esc to exit focus
           </span>
-          <button
-            type="button"
+          <Button
+            size="sm"
+            leadingIcon="ph:pencil-simple"
             onClick={() => {
               if (selectedKey) startEditing(selectedKey);
             }}
-            className="focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
           >
-            <Icon name="ph:pencil-simple" width={11} aria-hidden />
             Edit
-          </button>
-          <button
-            type="button"
+          </Button>
+          <IconButton
+            icon="ph:arrows-in-simple"
+            size="md"
             onClick={leaveFocus}
             aria-label="Exit focus reading"
             title="Exit focus reading (Esc)"
-            className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-          >
-            <Icon name="ph:arrows-in-simple" width={12} aria-hidden />
-          </button>
+          />
         </header>
       ) : (
         <header className="surface-compact-header grimoire-header">
@@ -2479,14 +2477,12 @@ export function GrimoireView({
                 aside condition above), so give an explicit way back to the list
                 — mirrors the document view's back header. */}
             <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border-hairline)] px-3 py-1.5 @min-[880px]/grimoire:hidden">
-              <button
-                type="button"
+              <IconButton
+                icon="ph:arrow-left"
+                size="md"
                 onClick={() => setView("docs")}
                 aria-label="Back to document list"
-                className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-              >
-                <Icon name="ph:arrow-left" width={13} aria-hidden />
-              </button>
+              />
               <span className="text-[length:var(--text-xs)] text-[var(--text-secondary)]">Documents</span>
             </div>
             <div className="min-h-0 flex-1">
@@ -2517,14 +2513,13 @@ export function GrimoireView({
           <div className={view === "docs" ? "flex h-full min-h-0 flex-col" : "hidden"}>
             {selection && !focusMode ? (
               <div className="grimoire-mobile-back shrink-0 items-center gap-2 border-b border-[var(--border-hairline)] px-2 py-1">
-              <button
-                type="button"
+              <IconButton
+                icon="ph:arrow-left"
+                size="md"
                 onClick={() => setTabState((prev) => ({ ...prev, selection: null }))}
                 aria-label="Back to document list"
-                className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] @min-[880px]/grimoire:hidden"
-              >
-                <Icon name="ph:arrow-left" width={13} aria-hidden />
-              </button>
+                className="@min-[880px]/grimoire:hidden!"
+              />
               <span className="text-[length:var(--text-xs)] text-[var(--text-secondary)] @min-[880px]/grimoire:hidden">Documents</span>
               <span className="min-w-0 flex-1" />
               </div>
