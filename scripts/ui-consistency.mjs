@@ -124,6 +124,12 @@ const nativeFileTriggers = new Map([
   ["src/components/familiar-studio-inline.tsx", "inputRef"],
 ]);
 
+const checkboxSurfaces = new Set([
+  "src/components/first-use-guide.tsx",
+  "src/components/settings-device-access.tsx",
+  "src/components/projects-view.tsx",
+  "src/components/ui/beautiful/RecordsTable.tsx",
+]);
 const textInputTypes = new Set(["text", "search", "email", "url", "password", "tel"]);
 
 const boardFieldSurfaces = new Set([
@@ -203,7 +209,11 @@ function scanTsxSource(sourcePath, source) {
       const tag = node.tagName.getText(sourceFile);
       if (tag === "input") {
         const attribute = name => node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === name);
-        if (tsxStringValues(attribute("type")?.initializer).some(value => value.toLowerCase() === "file")) {
+        const types = tsxStringValues(attribute("type")?.initializer).map(value => value.toLowerCase());
+        if (checkboxSurfaces.has(path) && types.includes("checkbox")) {
+          addFinding("components/no-native-migrated-control", node);
+        }
+        if (types.includes("file")) {
           const ref = attribute("ref")?.initializer;
           const hidden = attribute("hidden");
           const backingInput = !fileTriggerUsed && hidden && !hidden.initializer && ref && ts.isJsxExpression(ref) &&

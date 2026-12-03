@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { Textarea } from "@opencoven/ui/components/ui/textarea";
@@ -295,7 +296,21 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
               </Disclosure>
               <Disclosure className="first-use-disclosure" summary="Familiar scope and defaults">
                 <DisclosureSection>
-                  <p>Saved scope is retained. Choose which familiars belong to this default; existing chats keep their own context.</p>{[...new Set([...scope, ...known.map((entry) => entry.id)])].map((id) => <label key={id} className="first-use-scope"><input className="accent-primary" type="checkbox" checked={scope.includes(id)} disabled={disabled || id === actorId} onChange={(event) => setScope((ids) => event.target.checked ? [...ids, id] : ids.filter((entry) => entry !== id))} />{known.find((entry) => entry.id === id)?.display_name ?? `Unavailable familiar ${id}`}{scope.includes(id) && !accessFor(id)?.level && id !== actorId ? " · review project access in Projects" : ""}</label>)}
+                  <p>Saved scope is retained. Choose which familiars belong to this default; existing chats keep their own context.</p>
+                  {[...new Set([...scope, ...known.map((entry) => entry.id)])].map((id) => (
+                    <Checkbox
+                      key={id}
+                      className="first-use-scope"
+                      checked={scope.includes(id)}
+                      disabled={disabled || id === actorId}
+                      onCheckedChange={(checked) => setScope((ids) => checked ? [...ids, id] : ids.filter((entry) => entry !== id))}
+                    >
+                      <span>
+                        {known.find((entry) => entry.id === id)?.display_name ?? `Unavailable familiar ${id}`}
+                        {scope.includes(id) && !accessFor(id)?.level && id !== actorId ? " · review project access in Projects" : ""}
+                      </span>
+                    </Checkbox>
+                  ))}
                 </DisclosureSection>
               </Disclosure>
 

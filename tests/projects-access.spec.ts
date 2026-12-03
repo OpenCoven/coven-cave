@@ -45,6 +45,7 @@ async function openProjectAccess(page: Page, seed: GrantRow[]): Promise<GrantRow
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({
@@ -89,6 +90,8 @@ async function openProjectAccess(page: Page, seed: GrantRow[]): Promise<GrantRow
   return grants;
 }
 
+test.use({ serviceWorkers: "block" });
+
 test("cards are sectioned and their pill cycles no access → read → full → none", async ({ page }) => {
   const grants = await openProjectAccess(page, [
     { familiarId: "nova", projectId: "repo-docs", access: "read" },
@@ -124,7 +127,7 @@ test("cards are sectioned and their pill cycles no access → read → full → 
   await expect.poll(() => grants.some((g) => g.projectId === "repo-cave")).toBe(false);
 });
 
-test("the ledger, the views, and the bulk band all drive the same map", async ({ page }) => {
+test("the ledger, the views, and the bulk band all drive the same map", { tag: "@canonical-checkbox" }, async ({ page }) => {
   const grants = await openProjectAccess(page, [
     { familiarId: "nova", projectId: "repo-docs", access: "read" },
     { familiarId: "nova", projectId: "ws-nova", access: "write" },
@@ -149,7 +152,11 @@ test("the ledger, the views, and the bulk band all drive the same map", async ({
   // Back to cards, then bulk-set both repositories to Full in one action.
   await page.getByRole("button", { name: "Grid" }).click();
   await page.getByRole("button", { name: "Select" }).click();
-  await page.getByLabel("Select Coven Cave").check();
+  const checkbox = page.getByRole("checkbox", { name: "Select Coven Cave" });
+  await expect(checkbox).toHaveAttribute("data-slot", "checkbox");
+  await checkbox.focus();
+  await checkbox.press("Space");
+  await expect(checkbox).toBeChecked();
   await page.getByLabel("Select Coven Docs").check();
   await expect(page.locator(".projects-access-bulk-count")).toHaveText("2 selected");
   await page.getByRole("button", { name: "Set full" }).click();

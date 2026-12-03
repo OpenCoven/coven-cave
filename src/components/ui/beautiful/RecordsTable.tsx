@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Icon } from "@/lib/icon";
 
 import { useMemo, useState } from "react";
@@ -97,17 +98,6 @@ const INITIAL_ROWS: Row[] = [
 ];
 
 
-function Checkbox({ checked, mixed = false, onChange, label }: { checked: boolean; mixed?: boolean; onChange: () => void; label: string }) {
-  return (
-    <label className="records-checkbox" title={label}>
-      <input type="checkbox" checked={checked} onChange={onChange} aria-label={label} />
-      <span className={`records-checkbox-box ${checked || mixed ? "is-active" : ""}`}>
-        {mixed ? <span className="records-checkbox-dash" /> : checked ? <Icon name="ph:check-bold" width={12} height={12} /> : null}
-      </span>
-    </label>
-  );
-}
-
 function Tag({ name }: { name: string }) {
   const color = TAG_COLORS[name] ?? "var(--bui-ink-3)";
   return (
@@ -169,7 +159,7 @@ export function RecordsTable() {
           <colgroup><col className="records-company-col" /><col className="records-category-col" /><col className="records-last-col" /><col className="records-strength-col" /><col className="records-link-col" /></colgroup>
           <thead>
             <tr>
-              <th className="records-header-cell records-sticky-cell"><div className="records-company-header"><Checkbox checked={allSelected} mixed={partiallySelected} onChange={toggleAll} label="Select all companies" /><span>Company</span></div></th>
+              <th className="records-header-cell records-sticky-cell"><div className="records-company-header"><Checkbox density="compact" checked={allSelected} indeterminate={partiallySelected} onCheckedChange={toggleAll} aria-label="Select all companies" /><span>Company</span></div></th>
               <HeaderCell label="Categories" sort={sort} onSort={toggleSort} icon={<Icon name="ph:tag" width={15} height={15} />} />
               <HeaderCell label="Last interaction" sortKey="last" sort={sort} onSort={toggleSort} icon={<Icon name="ph:list-plus" width={15} height={15} />} />
               <HeaderCell label="Connection strength" sortKey="strength" sort={sort} onSort={toggleSort} icon={<Icon name="ph:heart" width={15} height={15} />} />
@@ -181,7 +171,7 @@ export function RecordsTable() {
               const selectedRow = selected.has(row.id);
               const strength = STRENGTH[row.strength];
               return <tr key={row.id} className={`records-row ${selectedRow ? "is-selected" : ""}`}>
-                <td className="records-cell records-sticky-cell records-company-cell"><Checkbox checked={selectedRow} onChange={() => toggleRow(row.id)} label={`Select ${row.name}`} /><span className="records-company-mark">{row.name.slice(0, 1).toUpperCase()}</span><a href={row.website ? `https://${row.website}` : "#"} onClick={(event) => !row.website && event.preventDefault()} className={`records-company-name ${row.website ? "has-link" : ""}`}>{row.name}</a></td>
+                <td className="records-cell records-sticky-cell records-company-cell"><Checkbox density="compact" checked={selectedRow} onCheckedChange={() => toggleRow(row.id)} aria-label={`Select ${row.name}`} /><span className="records-company-mark">{row.name.slice(0, 1).toUpperCase()}</span><a href={row.website ? `https://${row.website}` : "#"} onClick={(event) => !row.website && event.preventDefault()} className={`records-company-name ${row.website ? "has-link" : ""}`}>{row.name}</a></td>
                 <td className="records-cell"><div className="records-tags">{row.tags.slice(0, 4).map((tag) => <Tag key={tag} name={tag} />)}{row.tags.length > 4 ? <span className="records-more-tag">+{row.tags.length - 4}</span> : null}</div></td>
                 <td className={`records-cell ${row.last === "No contact" ? "records-muted" : ""}`}>{row.last}</td>
                 <td className="records-cell"><span className="records-strength"><span className="records-strength-dot" style={{ background: strength.color }} />{strength.label}</span></td>

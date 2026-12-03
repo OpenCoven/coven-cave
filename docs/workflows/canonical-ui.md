@@ -104,3 +104,16 @@ Use the public `FilePickerButton` for a labeled file chooser. The input owns nat
 | Chat composer | `src/components/chat-view.tsx` | The attachment action takes files from the menu and dispatches them into the current draft. |
 | Tasks | `src/components/board-inspector.tsx` | The shared attachment button and drag target use the same batch handler and attachment limit. |
 | Familiar Studio | `src/components/familiar-studio-inline.tsx` | The portrait itself is a keyboard-operable replace button and image drop target. |
+
+## Checkbox selection
+
+Use the public Checkbox for independent selections. An aggregate control passes `indeterminate` when some eligible rows are selected. Cave supplies the state and decides when to save it. [Upstream specimen](https://ui.opencoven.ai/#checkbox)
+
+| Surface | Behavior |
+| --- | --- |
+| Workspace setup | Keep unavailable familiars visible and prevent removal of the acting familiar. |
+| Settings → Phone | Require a separate consent action before submitting the device-access form. |
+| Projects | Select cards for a bulk action without changing a grant until the user applies it. |
+| Records table specimen | Expose partial selection to assistive technology and toggle all visible rows from the keyboard. |
+
+The release workflow runs `pnpm exec playwright test --grep @canonical-checkbox --project=desktop --project=canonical-checkbox-iphone`. These tests use isolated fixtures for settings and permission changes.

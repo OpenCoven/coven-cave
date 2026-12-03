@@ -563,84 +563,12 @@ a:hover .animated-underline:after {
 .records-company-header {
   display: flex;
 }
-.records-company-header > span:not(.records-checkbox-box) {
+.records-company-header > span {
   white-space: nowrap;
 }
 .records-add-field:focus-visible,
 .records-company-header:hover .records-add-field {
   opacity: 1;
-}
-.records-checkbox {
-  border-radius: var(--bui-radius-chip);
-  flex: 0 0 24px;
-  justify-content: center;
-  align-items: center;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  position: relative;
-}
-.records-checkbox input {
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  position: absolute;
-}
-.records-checkbox-box {
-  color: var(--bui-ink-2);
-  width: 18px;
-  height: 18px;
-  transition:
-    border-color 0.14s ease-out,
-    background-color 0.14s ease-out,
-    box-shadow 0.14s ease-out,
-    transform 0.14s var(--bui-ease-out-strong);
-  background: var(--bui-surface);
-  border: 1px solid var(--bui-line-strong);
-  border-radius: var(--bui-radius-chip);
-  justify-content: center;
-  align-items: center;
-  display: inline-flex;
-}
-.records-checkbox:hover .records-checkbox-box {
-  background: var(--bui-field);
-  border-color: var(--bui-ink-3);
-}
-.records-checkbox:active .records-checkbox-box {
-  transform: scale(0.96);
-}
-.records-checkbox input:focus-visible + .records-checkbox-box {
-  outline: 2px solid var(--bui-accent);
-  outline-offset: 2px;
-}
-.records-checkbox-box.is-active {
-  border-color: var(--bui-accent);
-  color: var(--bui-surface);
-  background: var(--bui-accent);
-  box-shadow: none;
-}
-.records-checkbox-dash {
-  background: var(--bui-ink-2);
-  border-radius: var(--radius-pill);
-  width: 8px;
-  height: 1.5px;
-}
-[data-mode="dark"] .records-checkbox-box {
-  color: var(--bui-line-strong);
-  background: var(--bui-ink);
-  border-color: var(--bui-ink-2);
-}
-[data-mode="dark"] .records-checkbox:hover .records-checkbox-box {
-  background: var(--bui-ink-2);
-  border-color: var(--bui-ink-3);
-}
-[data-mode="dark"] .records-checkbox-box.is-active {
-  border-color: var(--bui-accent);
-  color: var(--bui-surface);
-  background: var(--bui-accent);
-}
-[data-mode="dark"] .records-checkbox-dash {
-  background: var(--bui-line-strong);
 }
 .records-cell {
   white-space: nowrap;
