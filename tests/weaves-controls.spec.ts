@@ -44,9 +44,24 @@ test("weave filters retain familiar scope and the detail view preserves presenta
   await rail.getByRole("button", { name: "Clear filters" }).click();
   await expect(familiar).toHaveText(/All familiars/);
   await expect(statuses.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
-  const row = rail.getByRole("button", { name: /Sage/ });
-  await row.press("Enter");
   const detail = page.getByRole("region", { name: "Weave detail" });
+  if (!isMobile) await expect(detail.getByRole("heading", { name: /Nova/ })).toBeVisible();
+  let finishRead!: () => void;
+  const waiting = new Promise<void>(resolve => { finishRead = resolve; });
+  await page.route("**/api/weaves/w-sage", async route => {
+    await waiting;
+    return route.fallback();
+  });
+  const row = rail.getByRole("button", { name: /Sage/ });
+  try {
+    await row.press("Enter");
+    await expect(detail).toHaveAttribute("aria-busy", "true");
+    await expect(detail.getByRole("heading", { name: /Nova/ })).toHaveCount(0);
+    await expect(detail.getByRole("group", { name: "Map presentation" })).toHaveCount(0);
+  } finally {
+    finishRead();
+  }
+  await expect(detail.getByRole("heading", { name: /Sage/ })).toBeVisible();
   const modes = detail.getByRole("group", { name: "Map presentation" });
   await expect(detail.getByRole("img", { name: /^Weave map:/ })).toBeVisible();
   await modes.getByRole("button", { name: "List" }).press("Space");

@@ -70,7 +70,11 @@ export function WeavesView() {
   const [railState, setRailState] = useState<SurfaceState<WeaveListEntry[]>>({ kind: "loading" });
   const [scope, setScope] = useState<WeaveScope>(ALL_WEAVES_SCOPE);
   const [selectedWeaveId, setSelectedWeaveId] = useState<string | null>(null);
-  const [paneState, setPaneState] = useState<SurfaceState<WeaveDetail> | null>(null);
+  const [paneResult, setPaneResult] = useState<{
+    weaveId: string;
+    state: SurfaceState<WeaveDetail>;
+  } | null>(null);
+  const paneState = paneResult && paneResult.weaveId === selectedWeaveId ? paneResult.state : null;
   // Retrying a blocked weave read re-runs the same request, so the effect needs
   // a reason to fire again beyond the (unchanged) selected id.
   const [paneAttempt, setPaneAttempt] = useState(0);
@@ -121,14 +125,14 @@ export function WeavesView() {
 
   useEffect(() => {
     if (!selectedWeaveId) {
-      setPaneState(null);
+      setPaneResult(null);
       return;
     }
     let cancelled = false;
-    setPaneState({ kind: "loading" });
+    setPaneResult(null);
     void fetchSurface<WeaveDetail>(`/api/weaves/${encodeURIComponent(selectedWeaveId)}`).then(
       (state) => {
-        if (!cancelled) setPaneState(state);
+        if (!cancelled) setPaneResult({ weaveId: selectedWeaveId, state });
       },
     );
     return () => {
@@ -304,7 +308,11 @@ export function WeavesView() {
           }}
         />
 
-        <section aria-label="Weave detail" className="wv-pane-detail">
+        <section
+          aria-label="Weave detail"
+          aria-busy={selected !== null && (paneState === null || paneState.kind === "loading")}
+          className="wv-pane-detail"
+        >
           {selected === null ? (
             <div className="wv-center">
               <p className="wv-quiet">
