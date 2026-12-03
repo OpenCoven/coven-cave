@@ -677,9 +677,9 @@
   background: color-mix(in oklch, var(--color-danger) 12%, transparent);
 }
 
-/* Code's organization popover keeps desktop density while restoring the
-   44px interaction contract on devices where hover is unavailable. */
+/* Keep dense desktop controls touch-safe on phones. */
 @media (hover: none) and (pointer: coarse) {
+  .ui-icon-btn--lg,
   .github-org-settings__trigger {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
