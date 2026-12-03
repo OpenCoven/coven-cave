@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+test.use({ serviceWorkers: "block" });
+
 const CRAFT_ID = "seekers-lens";
 
 const directEffective = {
@@ -99,7 +101,7 @@ async function openCrafts(page: Page, plugin = craftPlugin()) {
 }
 
 test.describe("Craft Marketplace transactions", () => {
-  test("preview → install → equip → inspect origins → detach → remove", async ({ page }) => {
+  test("preview → install → equip → inspect origins → detach → remove", { tag: "@canonical-checkbox" }, async ({ page }, info) => {
     const marketplacePlugin = craftPlugin();
     let equipped = false;
     const roleWrites: Array<{ attach: boolean }> = [];
@@ -166,6 +168,9 @@ test.describe("Craft Marketplace transactions", () => {
     await expect(dialog.getByText("EXA_API_KEY")).toBeVisible();
     await expect(dialog.getByText("not a security sandbox", { exact: false }).first()).toBeVisible();
 
+    const locked = dialog.getByRole("checkbox", { name: /Equip Seeker's Lens on Researcher.*install the Craft first/ });
+    await expect(locked).toBeDisabled();
+    await expect(locked).toHaveAttribute("data-slot", "checkbox");
     const install = dialog.getByRole("button", { name: "Install Craft" });
     await install.click();
     await expect.poll(() => installCalls).toBe(1);
@@ -176,18 +181,23 @@ test.describe("Craft Marketplace transactions", () => {
     expect(installCalls).toBe(1);
 
     const equip = dialog.getByRole("checkbox", { name: /Equip Seeker's Lens on Researcher/ });
-    await equip.click();
+    await equip.focus();
+    await equip.press("Space");
     const equippedCheckbox = dialog.getByRole("checkbox", { name: /Detach Seeker's Lens from Researcher/ });
     await expect(equippedCheckbox).toBeChecked();
     await expect(dialog.getByText("via Seeker's Lens").first()).toBeVisible();
     await expect(dialog.getByText("Direct")).toBeVisible();
     await expect(dialog.getByRole("button", { name: /Detach from 1 Role first/ })).toBeDisabled();
 
+    await equippedCheckbox.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("craft-role-equipped.png"), animations: "disabled" });
     await equippedCheckbox.click();
     await expect(dialog.getByRole("checkbox", { name: /Equip Seeker's Lens on Researcher/ })).not.toBeChecked();
     await dialog.getByRole("button", { name: "Remove Craft" }).click();
     await expect(dialog.getByText("Not installed")).toBeVisible();
-    expect(roleWrites.map((entry) => entry.attach)).toEqual([true, false]);
+    expect(roleWrites).toEqual([true, false].map(attach => ({
+      craftId: CRAFT_ID, roleId: "researcher", familiar: "nova", attach,
+    })));
     expect(uninstallCalls).toBe(1);
 
     await page.keyboard.press("Escape");
@@ -282,7 +292,7 @@ test.describe("Craft authoring: one progressive flow", () => {
     },
   ];
 
-  test("describe-first default, pick-roles previews the real ledger before saving", async ({ page }, info) => {
+  test("describe-first default, pick-roles previews the real ledger before saving", { tag: "@canonical-checkbox" }, async ({ page }, info) => {
     const draftPosts: Array<Record<string, unknown>> = [];
     await page.route(/\/api\/roles(?:\?.*)?$/, (route) => route.fulfill({ json: { ok: true, roles } }));
     await page.route("**/api/marketplace/crafts/drafts**", async (route) => {
@@ -307,7 +317,19 @@ test.describe("Craft authoring: one progressive flow", () => {
     // Power path: pick roles → preview the REAL extraction ledger → save.
     await drawer.getByRole("tab", { name: "Pick roles" }).click();
     await expect(drawer.getByText("A Craft bundles roles from one familiar", { exact: false })).toBeVisible();
-    await drawer.getByRole("checkbox").first().check();
+    const researcher = drawer.getByRole("checkbox", { name: /Researcher/ });
+    const scribe = drawer.getByRole("checkbox", { name: /Scribe/ });
+    await expect(researcher).toHaveAttribute("data-slot", "checkbox");
+    await researcher.focus();
+    await researcher.press("Space");
+    await expect(researcher).toBeChecked();
+    await expect(scribe).not.toBeChecked();
+    await researcher.scrollIntoViewIfNeeded();
+    if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+      expect((await researcher.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(draftPosts).toHaveLength(0);
+    await page.screenshot({ path: info.outputPath("craft-draft-roles.png"), animations: "disabled" });
     const previewButton = drawer.getByRole("button", { name: "Preview draft" });
     await expect(previewButton).toBeEnabled();
     await previewButton.click();
@@ -322,7 +344,8 @@ test.describe("Craft authoring: one progressive flow", () => {
 
     // Adjust roles returns to selection with state intact.
     await drawer.getByRole("button", { name: "Adjust roles" }).click();
-    await expect(drawer.getByRole("checkbox").first()).toBeChecked();
+    await expect(researcher).toBeChecked();
+    expect(draftPosts).toHaveLength(0);
     await drawer.getByRole("button", { name: "Preview draft" }).click();
 
     // Optional rename rides the save; identity stays derived.

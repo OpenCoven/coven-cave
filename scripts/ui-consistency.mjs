@@ -125,6 +125,8 @@ const nativeFileTriggers = new Map([
 ]);
 
 const checkboxSurfaces = new Set([
+  "src/components/marketplace/craft-detail.tsx",
+  "src/components/marketplace/craft-create-drawer.tsx",
   "src/components/settings-github.tsx",
   "src/components/code-new-session.tsx",
   "src/components/vault-panel.tsx",

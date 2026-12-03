@@ -498,13 +498,12 @@
 .craft-dossier__section-head > span { color: var(--text-muted); font-size: 10.5px; }
 .craft-role-grid { display: grid; grid-template-columns: minmax(170px, 0.72fr) minmax(0, 1.4fr); min-height: 230px; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-panel); }
 .craft-role-list { overflow-y: auto; border-right: 1px solid var(--border-hairline); padding: 6px; }
-.craft-role-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 7px; border-radius: 6px; padding: 7px; }
+.craft-role-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); border-radius: var(--radius-control); padding: var(--space-2); }
 .craft-role-row[data-selected],
 .craft-role-row:hover { background: var(--bg-raised); }
-.craft-role-row:focus-within { outline: var(--ring-width) solid var(--ring-focus); outline-offset: -2px; }
-.craft-role-row > button { display: flex; min-width: 0; flex-direction: column; border: 0; background: transparent; text-align: left; }
+.craft-role-row__inspect { display: flex; min-width: 0; flex-direction: column; border: 0; background: transparent; text-align: left; }
 .craft-role-row strong { overflow: hidden; color: var(--text-primary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.craft-role-row span,
+.craft-role-row__inspect span,
 .craft-role-row small { color: var(--text-muted); font-size: 9.5px; }
 .craft-role-effective { overflow-y: auto; padding: 11px 12px; }
 .craft-role-effective h4 { margin: 0 0 10px; color: var(--text-primary); font-size: 12px; }
@@ -697,22 +696,16 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
-.craft-create-drawer__role-list { display: grid; gap: 8px; }
+.craft-create-drawer__role-list { display: grid; gap: var(--space-1); }
 .craft-create-drawer__role {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 9px;
-  border: 1px solid var(--border-hairline);
+  justify-content: flex-start;
+  gap: var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--bg-panel);
-  padding: 10px;
+  padding: var(--space-2) var(--space-3);
 }
-.craft-create-drawer__role:focus-within {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 1px;
+.craft-create-drawer__role:hover, .craft-create-drawer__role[data-checked] {
+  background: var(--bg-raised);
 }
-.craft-create-drawer__role input { margin-top: 2px; }
 .craft-create-drawer__role strong {
   display: block;
   color: var(--text-primary);

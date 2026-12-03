@@ -142,6 +142,8 @@ Use the public Checkbox for independent selections. An aggregate control passes 
 | Code → GitHub organizations | Select memberships and remove stale entries. Clearing the final organization restores All and returns keyboard focus to the scope control. |
 | Familiar Analytics → Thread signals | Select eligible rows together. Pending rows keep their selection, failed writes can be retried, and successful writes disable the added rows. |
 | Memories → Relations | Group and connection filters change the visible graph locally. The optional rotation control follows layout and motion preferences. |
+| Marketplace → Craft details | Inspect a role independently from equipping or detaching the Craft. Changes apply to the named role and familiar. |
+| Marketplace → Create Craft | Stage role selections, preview the extracted contents, then save the draft for that familiar. |
 | Records table specimen | Expose partial selection to assistive technology and toggle all visible rows from the keyboard. |
 
 The release workflow runs `pnpm exec playwright test --grep @canonical-checkbox --project=desktop --project=canonical-checkbox-iphone`. These tests use isolated fixtures for settings and permission changes.

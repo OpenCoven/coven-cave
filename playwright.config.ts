@@ -250,7 +250,7 @@ export default defineConfig({
     {
       name: "canonical-checkbox-iphone",
       dependencies: ["preferences-iphone-13"],
-      testMatch: /(?:canonical-checkbox|device-access|projects-access|first-use-journey|signal-sweep-recovery|familiar-studio-destinations)\.spec\.ts/,
+      testMatch: /(?:canonical-checkbox|device-access|projects-access|first-use-journey|signal-sweep-recovery|familiar-studio-destinations|marketplace-crafts)\.spec\.ts/,
       grep: /@canonical-checkbox/,
       use: { ...devices["iPhone 13"] },
     },

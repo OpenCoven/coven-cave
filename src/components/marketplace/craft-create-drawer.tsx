@@ -1,5 +1,7 @@
 "use client";
 
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+
 import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
 import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -290,11 +292,11 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
     setSelectedRoleIds(selectionsByFamiliar.current.get(next) ?? new Set());
   }, [selectedRoleIds]);
 
-  const toggleRole = useCallback((roleId: string) => {
+  const selectRole = useCallback((roleId: string, checked: boolean) => {
     setSelectedRoleIds((current) => {
       const next = new Set(current);
-      if (next.has(roleId)) next.delete(roleId);
-      else next.add(roleId);
+      if (checked) next.add(roleId);
+      else next.delete(roleId);
       return next;
     });
   }, []);
@@ -568,17 +570,17 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
               ) : (
                 <div className="craft-create-drawer__role-list">
                   {visibleRoles.map((role) => (
-                    <label key={`${role.familiar}:${role.id}`} className="craft-create-drawer__role">
-                      <input
-                        type="checkbox"
-                        checked={selectedRoleIds.has(role.id)}
-                        onChange={() => toggleRole(role.id)}
-                      />
+                    <Checkbox
+                      key={`${role.familiar}:${role.id}`}
+                      className="craft-create-drawer__role"
+                      checked={selectedRoleIds.has(role.id)}
+                      onCheckedChange={(checked) => selectRole(role.id, checked)}
+                    >
                       <span>
                         <strong>{role.name}</strong>
                         <em>{role.description ?? `${role.skills.length} skills · ${role.tools.length} capabilities`}</em>
                       </span>
-                    </label>
+                    </Checkbox>
                   ))}
                 </div>
               )}
