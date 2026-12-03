@@ -127,6 +127,8 @@ const nativeFileTriggers = new Map([
 const checkboxSurfaces = new Set([
   "src/components/settings-github.tsx",
   "src/components/code-new-session.tsx",
+  "src/components/vault-panel.tsx",
+  "src/components/settings-shell.tsx",
   "src/components/thread-signals-section.tsx",
   "src/components/grimoire-graph-view.tsx",
   "src/components/first-use-guide.tsx",

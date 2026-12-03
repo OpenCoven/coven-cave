@@ -14,6 +14,7 @@
  * window-level listeners on close.
  */
 
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { staticPhosphorIcon } from "@/lib/static-phosphor-icon";
 
 const MIN_SCALE = 0.1;
@@ -50,17 +51,17 @@ export function wireMermaidDiagrams(container: HTMLElement): void {
 
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "cm-mermaid-expand";
+    btn.className = buttonVariants({ size: "icon", variant: "outline", density: "compact", class: "cm-mermaid-expand" });
     btn.setAttribute("aria-label", "Expand diagram");
     btn.title = "Expand diagram";
     btn.innerHTML = EXPAND_ICON;
     btn.addEventListener("click", (event) => {
       event.stopPropagation();
-      openMermaidViewer(svg);
+      openMermaidViewer(svg, btn);
     });
     diagram.appendChild(btn);
 
-    diagram.addEventListener("click", () => openMermaidViewer(svg));
+    diagram.addEventListener("click", () => openMermaidViewer(svg, btn));
   }
 }
 
@@ -72,7 +73,7 @@ function naturalSize(svg: SVGSVGElement): { w: number; h: number } {
 }
 
 /** Open the fullscreen viewer for a (live, rendered) mermaid `<svg>`. */
-export function openMermaidViewer(source: SVGSVGElement): void {
+export function openMermaidViewer(source: SVGSVGElement, trigger?: HTMLElement): void {
   if (typeof document === "undefined") return;
   // Only one viewer at a time — reopening replaces any existing one.
   activeViewer?.close();
@@ -116,22 +117,22 @@ export function openMermaidViewer(source: SVGSVGElement): void {
   const toolbar = document.createElement("div");
   toolbar.className = "cm-mermaid-viewer__toolbar";
 
-  const makeBtn = (cls: string, label: string, html: string) => {
+  const makeBtn = (label: string, html: string) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = `cm-mermaid-viewer__btn ${cls}`;
+    b.className = buttonVariants({ size: "icon", variant: "ghost", density: "compact", class: "cm-mermaid-viewer__btn" });
     b.setAttribute("aria-label", label);
     b.title = label;
     b.innerHTML = html;
     return b;
   };
 
-  const zoomOutBtn = makeBtn("", "Zoom out", MINUS_ICON);
+  const zoomOutBtn = makeBtn("Zoom out", MINUS_ICON);
   const level = document.createElement("span");
   level.className = "cm-mermaid-viewer__level";
-  const zoomInBtn = makeBtn("", "Zoom in", PLUS_ICON);
-  const fitBtn = makeBtn("", "Fit to screen", FIT_ICON);
-  const closeBtn = makeBtn("cm-mermaid-viewer__btn--close", "Close diagram viewer", CLOSE_ICON);
+  const zoomInBtn = makeBtn("Zoom in", PLUS_ICON);
+  const fitBtn = makeBtn("Fit to screen", FIT_ICON);
+  const closeBtn = makeBtn("Close diagram viewer", CLOSE_ICON);
 
   toolbar.append(zoomOutBtn, level, zoomInBtn, fitBtn, closeBtn);
   overlay.appendChild(toolbar);
@@ -297,7 +298,7 @@ export function openMermaidViewer(source: SVGSVGElement): void {
   window.addEventListener("keydown", onKey, { capture: true });
   stage.addEventListener("dblclick", onDblClick);
 
-  const previousActive = document.activeElement as HTMLElement | null;
+  const previousActive = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   activeViewer = { close };
 
   // Initial fit needs layout — clientWidth/Height are 0 until the overlay is in

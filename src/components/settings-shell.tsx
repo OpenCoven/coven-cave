@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
 
 import { Switch } from "@opencoven/ui/components/ui/switch";
@@ -1356,14 +1357,9 @@ function OmnigentSettingsGroup() {
         label="Show fleet in Host chip"
         hint="When on — and OMNIGENT_TOKEN is set up in your Vault — Chat and Home Host pickers list Omnigent hosts (omnigent:…) so a send can start a fleet session. Without the Vault env, no Fleet buttons appear anywhere."
       >
-        <label className="flex items-center gap-2 text-[length:var(--text-sm)]">
-          <input
-            type="checkbox"
-            checked={exposeHosts}
-            onChange={(e) => setExposeHosts(e.target.checked)}
-          />
+        <Checkbox checked={exposeHosts} onCheckedChange={setExposeHosts}>
           Expose Omnigent hosts in composer
-        </label>
+        </Checkbox>
       </SettingControlRow>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2.5 pt-0.5">
         <span className="text-[length:var(--text-xs)] text-[var(--text-muted)]">{statusLine || "—"}</span>

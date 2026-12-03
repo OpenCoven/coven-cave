@@ -1,3 +1,5 @@
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
+import { staticPhosphorIcon } from "@/lib/static-phosphor-icon";
 import { createContext, useEffect, useRef } from "react";
 import { copyText } from "@/lib/clipboard";
 import { parseFileRef, type FileRef } from "@/lib/file-ref";
@@ -270,7 +272,7 @@ function wireFilePathLinks(container: HTMLElement, resolve: FileLinkResolver | n
   }
 }
 
-function openTableLightbox(scroll: HTMLElement) {
+function openTableLightbox(scroll: HTMLElement, trigger: HTMLButtonElement) {
   const table = scroll.querySelector("table");
   if (!table) return;
   const overlay = document.createElement("div");
@@ -287,7 +289,7 @@ function openTableLightbox(scroll: HTMLElement) {
   title.textContent = "Table";
   const close = document.createElement("button");
   close.type = "button";
-  close.className = "cave-table-lightbox__close focus-ring";
+  close.className = buttonVariants({ variant: "outline", density: "compact", class: "cave-table-lightbox__close" });
   close.textContent = "Close";
   bar.append(title, close);
   const body = document.createElement("div");
@@ -298,12 +300,11 @@ function openTableLightbox(scroll: HTMLElement) {
   document.body.appendChild(overlay);
   const prevOverflow = document.body.style.overflow;
   document.body.style.overflow = "hidden";
-  const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const dismiss = () => {
     document.body.style.overflow = prevOverflow;
     document.removeEventListener("keydown", onKey);
     overlay.remove();
-    returnFocus?.focus();
+    trigger.focus();
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
@@ -460,11 +461,12 @@ function wireExpandableTables(container: HTMLElement) {
     wrap.appendChild(scroll);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "cave-table-expand-btn";
+    btn.className = buttonVariants({ variant: "outline", density: "compact", class: "cave-table-expand-btn" });
     btn.title = "Expand table";
     btn.setAttribute("aria-label", "Expand table");
-    btn.innerHTML = '<span class="cave-table-expand-glyph" aria-hidden="true">⤢</span> Expand';
-    btn.addEventListener("click", () => openTableLightbox(scroll));
+    btn.innerHTML = staticPhosphorIcon("arrows-out-simple", 14);
+    btn.append("Expand");
+    btn.addEventListener("click", () => openTableLightbox(scroll, btn));
     wrap.appendChild(btn);
   }
 }

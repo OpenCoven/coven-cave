@@ -20,6 +20,18 @@ To roll back, restore the previously reviewed dependency, lockfile and tarball f
 
 Run `pnpm ui:inventory /absolute/path/inventory.json` to record JSX sites, candidate definitions and matching CSS selectors with file and line locations. These are review candidates. Feature-specific actions and legitimate native semantics can share a family without being duplicate implementations.
 
+The report also lists statically named native button, input, textarea, select and summary controls created by React or DOM factories in JavaScript and TypeScript. The separate `factoryControls` array preserves the historical JSX counts. Each entry gives its file, line, factory and tag. Inspect DOM assignments and dynamic React props when the input type depends on runtime values.
+
+Cave tracks the following factory uses in #6613.
+
+| Source | Use and decision |
+| --- | --- |
+| `message-dom-wiring.ts` and `mermaid-viewer.ts` | Four DOM button creation sites supply table expansion and dismissal, diagram expansion and the viewer toolbar. Use the public button variants on elements attached to rendered Markdown. Preserve keyboard focus, the zoom controls and touch targets. |
+| `document-reader-markdown.tsx` | Inline wiki links open a document in the active reader. Keep the inline text treatment. The disabled task checkbox represents authored document content. |
+| `streaming-markdown-blocks.tsx` | The JSX task marker represents authored Markdown during generation. Preserve its disabled state and spoken completion label. |
+| `chat-tool-run-disclosure.ts` | The native summary drives a details element. Repeated runs preserve their expansion state and keep focus during streamed updates. |
+| `clipboard.ts` | This offscreen textarea supports selecting text for the WebView clipboard fallback. It is removed immediately after copying. |
+
 ## Reproducing a live update
 
 Start the specimen and linked Cave preview in two terminals using the commands above. Use an upstream worktree reserved for this demonstration. The following command temporarily changes the shared button outline and the dark Coven menu surface. It opens the menu once, takes six before-and-after screenshots across both apps, verifies the restored appearance, and saves the measurements to `live-update.json`. It checks for intervening source edits before restoring either file.
@@ -122,6 +134,8 @@ Use the public Checkbox for independent selections. An aggregate control passes 
 | Workspace setup | Keep unavailable familiars visible and prevent removal of the acting familiar. |
 | Settings → Phone | Require a separate consent action before submitting the device-access form. |
 | Projects | Select cards for a bulk action without changing a grant until the user applies it. |
+| Settings → Daemon | Stage composer host visibility until Save Omnigent. The fleet switch saves independently. |
+| Familiar Settings → Vault | Stage the required flag with the variable and apply it on Save in the selected familiar’s scope. |
 | Code → New session | Stage a branch name in the dialog. Provision the worktree only when the user starts the session. |
 | Code → GitHub organizations | Select memberships and remove stale entries. Clearing the final organization restores All and returns keyboard focus to the scope control. |
 | Familiar Analytics → Thread signals | Select eligible rows together. Pending rows keep their selection, failed writes can be retried, and successful writes disable the added rows. |

@@ -250,7 +250,7 @@ export default defineConfig({
     {
       name: "canonical-checkbox-iphone",
       dependencies: ["preferences-iphone-13"],
-      testMatch: /(?:canonical-checkbox|device-access|projects-access|first-use-journey|signal-sweep-recovery)\.spec\.ts/,
+      testMatch: /(?:canonical-checkbox|device-access|projects-access|first-use-journey|signal-sweep-recovery|familiar-studio-destinations)\.spec\.ts/,
       grep: /@canonical-checkbox/,
       use: { ...devices["iPhone 13"] },
     },
@@ -283,7 +283,7 @@ export default defineConfig({
     {
       name: "composer-options-iphone",
       dependencies: ["preferences-iphone-13"],
-      testMatch: /(?:chat-composer-access|composer-runtime-chip)\.spec\.ts/,
+      testMatch: /(?:chat-composer-access|composer-runtime-chip|chat-response-output)\.spec\.ts/,
       grep: /@composer-options|@chat-feedback/,
       use: { ...devices["iPhone 13"] },
     },

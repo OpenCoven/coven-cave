@@ -26,46 +26,29 @@
   margin: 0;
 }
 
-.cave-table-expand-btn {
+/* Shared button variants own the surface, type, radius and focus treatment. */
+.cave-table-expand-btn,
+.cm-mermaid-expand {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
   z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--bg-elevated) 88%, transparent);
-  backdrop-filter: blur(6px);
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  cursor: pointer;
   opacity: 0;
-  transition:
-    opacity var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
 }
 .cave-table-block:hover .cave-table-expand-btn,
 .cave-table-block:focus-within .cave-table-expand-btn,
-.cave-table-expand-btn:focus-visible {
+.cm-mermaid-diagram--interactive:hover .cm-mermaid-expand,
+.cm-mermaid-diagram--interactive:focus-within .cm-mermaid-expand {
   opacity: 1;
 }
-.cave-table-expand-btn:hover {
-  color: var(--text-primary);
-  border-color: color-mix(in oklch, var(--accent-presence) 50%, transparent);
-}
-.cave-table-expand-glyph {
-  font-size: var(--text-sm);
-  line-height: 1;
-}
-/* Touch devices have no hover — keep the affordance visible. */
 @media (hover: none) {
-  .cave-table-expand-btn { opacity: 0.85; }
+  .cave-table-expand-btn, .cm-mermaid-expand { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .cave-table-expand-btn, .cave-table-lightbox__close, .cm-mermaid-expand, .cm-mermaid-viewer__btn {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
 }
 
 .cave-table-lightbox {
@@ -112,25 +95,6 @@
   text-transform: uppercase;
   color: var(--text-muted);
 }
-.cave-table-lightbox__close {
-  padding: var(--space-1) 14px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard);
-}
-.cave-table-lightbox__close:hover {
-  color: var(--text-primary);
-  border-color: var(--border-strong);
-  background: color-mix(in oklch, var(--bg-hover) 70%, transparent);
-}
 .cave-table-lightbox__body {
   min-height: 0;
   overflow: auto;
@@ -172,33 +136,6 @@
   position: relative;
   cursor: zoom-in;
 }
-.cm-mermaid-expand {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--bg-panel) 82%, transparent);
-  color: var(--text-secondary);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
-}
-.cm-mermaid-diagram--interactive:hover .cm-mermaid-expand,
-.cm-mermaid-expand:focus-visible {
-  opacity: 1;
-}
-.cm-mermaid-expand:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
 /* Fullscreen diagram viewer (zoom + pan), mounted on <body>. */
 .cm-mermaid-viewer {
   position: fixed;
@@ -256,27 +193,6 @@
   background: color-mix(in oklch, var(--bg-panel) 78%, transparent);
   backdrop-filter: blur(12px);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
-}
-.cm-mermaid-viewer__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: color 120ms ease, background 120ms ease;
-}
-.cm-mermaid-viewer__btn:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-.cm-mermaid-viewer__btn--close {
-  color: var(--text-muted);
 }
 .cm-mermaid-viewer__level {
   min-width: 46px;
