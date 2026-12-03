@@ -61,3 +61,11 @@ jobs:
           VERSION: ${{ steps.release.outputs.version }}
           GH_TOKEN: ${{ secrets.CANONICAL_UI_SYNC_TOKEN }}
         run: bash scripts/propose-canonical-ui-update.sh
+      - name: Preserve consumer browser failures
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: canonical-ui-consumer-browser-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
