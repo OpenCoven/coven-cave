@@ -128,6 +128,11 @@
   border-color: transparent;
   font-size: var(--text-sm);
 }
+@media (pointer: fine) {
+  .chat-sessions-toolbar .chat-status-chip {
+    padding-inline: var(--space-1);
+  }
+}
 .chat-status-chip:hover:not(:disabled) {
   background: color-mix(in oklch, var(--foreground) 5%, transparent);
   color: var(--text-primary);

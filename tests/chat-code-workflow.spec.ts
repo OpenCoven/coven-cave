@@ -911,7 +911,11 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   expectBoundsNear(constrainedChat, { x: 9, y: 43, width: 1102, height: 680 });
   // Desktop familiar selection belongs to the shell titlebar, so the code rail
   // begins immediately below the Chat tabs instead of reserving a duplicate row.
-  expectBoundsNear(constrainedRail, { x: 831, y: 77, width: 280, height: 646 });
+  const tabs = await requiredBounds(page, ".chat-scope-tabs");
+  const railTop = tabs.y + tabs.height;
+  expectBoundsNear(constrainedRail, {
+    x: 831, y: railTop, width: 280, height: constrainedChat.y + constrainedChat.height - railTop,
+  });
   const shellContract = await page.locator(".shell-detail").evaluate((element) => {
     const style = getComputedStyle(element);
     const rootStyle = getComputedStyle(document.documentElement);

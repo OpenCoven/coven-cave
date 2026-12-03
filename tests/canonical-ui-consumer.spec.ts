@@ -31,39 +31,60 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   await trigger.click();
   const menu = page.locator('[data-slot="menu-surface"].composer-plus__panel:visible');
   await expect(menu).toBeVisible();
-  const samples = [];
+  const samples: Array<{ theme?: string; mode?: string; fill: string }> = [];
   for (const theme of THEME_IDS) {
     for (const mode of ["light", "dark"]) {
-      const sample = await menu.evaluate(async (el, state) => {
-        const root = document.documentElement;
-        root.dataset.theme = state.theme;
-        root.dataset.mode = state.mode;
-        // WebKit applies the new token to composited portal paint on the next frame.
-        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-        await document.fonts.ready;
-        const style = getComputedStyle(el);
-        const bodyStyle = getComputedStyle(document.body);
-        // Next serves script-specific subsets as separate font families. Check
-        // the primary face for the actual label, without demanding every script.
-        const primaryFont = "400 14px " + bodyStyle.fontFamily.split(",")[0];
-        const faces = await document.fonts.load(primaryFont, "Chat");
-        return {
-          ...state,
-          portal: el.parentElement?.parentElement === document.body,
-          fill: style.backgroundColor,
-          ink: style.color,
-          radius: style.borderRadius,
-          fonts: bodyStyle.fontFamily,
-          textAvailable: faces.some(face => face.status === "loaded") && document.fonts.check(primaryFont, "Chat"),
-          reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
-        };
-      }, { theme, mode });
-      expect(sample.portal).toBe(true);
-      expect(sample.fill).not.toBe("rgba(0, 0, 0, 0)");
-      expect(sample.fill).not.toBe(sample.ink);
-      expect(sample.textAvailable).toBe(true);
-      expect(sample.reducedMotion).toBe(true);
-      samples.push(sample);
+      // Preference hydration can finish while the first palette is being sampled.
+      await expect(async () => {
+        const sample = await menu.evaluate(async (el, state) => {
+          const root = document.documentElement;
+          root.dataset.theme = state.theme;
+          root.dataset.mode = state.mode;
+          // WebKit applies the new token to composited portal paint on the next frame.
+          await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          await document.fonts.ready;
+          const style = getComputedStyle(el);
+          const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+          const luminance = (token: string) => {
+            const paint = style.getPropertyValue(token).trim();
+            if (!CSS.supports("color", paint)) throw new Error(`Missing color for ${token}`);
+            canvas.fillStyle = paint;
+            canvas.fillRect(0, 0, 1, 1);
+            const [r, g, b] = Array.from(canvas.getImageData(0, 0, 1, 1).data, byte => {
+              const c = byte / 255;
+              return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const ink = luminance("--primary-foreground");
+          const hover = luminance("--oc-action-hover");
+          const bodyStyle = getComputedStyle(document.body);
+          // Next serves script-specific subsets as separate font families. Check
+          // the primary face for the actual label, without demanding every script.
+          const primaryFont = "400 14px " + bodyStyle.fontFamily.split(",")[0];
+          const faces = await document.fonts.load(primaryFont, "Chat");
+          return {
+            theme: root.dataset.theme,
+            mode: root.dataset.mode,
+            primaryHoverContrast: (Math.max(ink, hover) + 0.05) / (Math.min(ink, hover) + 0.05),
+            portal: el.parentElement?.parentElement === document.body,
+            fill: style.backgroundColor,
+            ink: style.color,
+            radius: style.borderRadius,
+            fonts: bodyStyle.fontFamily,
+            textAvailable: faces.some(face => face.status === "loaded") && document.fonts.check(primaryFont, "Chat"),
+            reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+          };
+        }, { theme, mode });
+        expect([sample.theme, sample.mode]).toEqual([theme, mode]);
+        expect(sample.primaryHoverContrast, `${theme} ${mode} primary hover`).toBeGreaterThanOrEqual(4.5);
+        expect(sample.portal).toBe(true);
+        expect(sample.fill).not.toBe("rgba(0, 0, 0, 0)");
+        expect(sample.fill).not.toBe(sample.ink);
+        expect(sample.textAvailable).toBe(true);
+        expect(sample.reducedMotion).toBe(true);
+        samples.push(sample);
+      }).toPass({ timeout: 5000 });
     }
   }
   const coven = samples.filter(s => s.theme === "coven");

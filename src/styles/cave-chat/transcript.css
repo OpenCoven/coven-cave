@@ -596,6 +596,7 @@
 }
 
 .cave-chat-linear .cave-composer-controls {
+  container: chat-controls / inline-size;
   padding: 0 var(--space-2) var(--space-1);
 }
 
@@ -615,6 +616,20 @@
    remaining icon controls can set the command rail's compact floor. */
 .cave-chat-linear .cave-composer-control-row {
   min-height: var(--space-8);
+}
+
+@container chat-controls (max-width: 34rem) {
+  .cave-chat-linear .cave-composer-control-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .cave-chat-linear .cave-composer-utility-row,
+  .cave-chat-linear .cave-composer-submit-row {
+    flex-wrap: wrap;
+  }
+  .cave-chat-linear .cave-composer-submit-row {
+    margin-inline-start: auto;
+  }
 }
 
 .cave-chat-linear .cave-composer-send {
@@ -1036,6 +1051,7 @@
      Enhance, voice, context meter) and the context chips never vanish under
      the control being used. A running reply clears data-composer-rest, so
      the busy Cancel control never hides. */
+  .cave-chat-linear[data-composer-rest="true"] .cave-composer-edge-actions > .hc-modes,
   .cave-chat-linear[data-composer-rest="true"] .cave-composer-controls,
   .cave-chat-linear[data-composer-rest="true"] .cave-composer-footer-band {
     display: none;
@@ -1100,6 +1116,15 @@
     padding: 0;
     border-top: 0;
     background: transparent;
+  }
+
+  /* Keep the usage meter with the context chips so the draft keeps its writing width. */
+  .cave-chat-linear:not([data-composer-rest="true"]) .cave-composer-panel .cave-composer-utility-row {
+    order: 5;
+    flex: none;
+  }
+  .cave-chat-linear:not([data-composer-rest="true"]) .cave-composer-utility-row:empty {
+    display: none;
   }
 
   .cave-chat-linear:not([data-composer-rest="true"]) .cave-composer-panel .composer-enhance-control {

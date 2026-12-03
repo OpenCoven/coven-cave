@@ -7899,6 +7899,22 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         : modelState?.runtime ?? session?.runtime ?? (modelState ? "local" : null)}
     />
   );
+  const composerModeTabs = (
+    <ComposerModeTabs
+      value={composerMode}
+      idPrefix={modeTabsId}
+      panelId={modePanelId}
+      disabled={busy || historyState === "offline" || flowBackedSession}
+      disableTask={!activeProjectRoot || Boolean(linkedContext?.task || linkedContext?.tasks?.length) || isOmnigentHostOptionId(runtimeHost)}
+      disablePlan={isOmnigentHostOptionId(runtimeHost)}
+      onChange={next => {
+        taskArmedRef.current = next === "board";
+        setTaskArmed(next === "board");
+        setPlanSelected(next === "plan");
+      }}
+    />
+  );
+
   // One Tools menu, placed by width (#5954): desktop puts it in the action
   // cluster beside Send, where the context meter sat; narrower layouts keep
   // the floating tab and the phone's rest-state geometry unchanged.
@@ -8302,6 +8318,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             >
               <div className="cave-composer-edge-actions">
                 {isMobile ? composerActionsMenu : null}
+                {isMobile && composerModeTabs}
                 {linkedContext?.task && onOpenTask ? (
                   <button
                     type="button"
@@ -8500,19 +8517,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                     {isMobile ? (
                       <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
                     ) : composerActionsMenu}
-                    <ComposerModeTabs
-                      value={composerMode}
-                      idPrefix={modeTabsId}
-                      panelId={modePanelId}
-                      disabled={busy || historyState === "offline" || flowBackedSession}
-                      disableTask={!activeProjectRoot || Boolean(linkedContext?.task || linkedContext?.tasks?.length) || isOmnigentHostOptionId(runtimeHost)}
-                      disablePlan={isOmnigentHostOptionId(runtimeHost)}
-                      onChange={next => {
-                        taskArmedRef.current = next === "board";
-                        setTaskArmed(next === "board");
-                        setPlanSelected(next === "plan");
-                      }}
-                    />
+                    {!isMobile && composerModeTabs}
                   </div>
                   <div className="cave-composer-submit-row">
                     {!isMobile && sessionId && !flowBackedSession && composerMode === "chat" ? <ChatSendLater key={sessionId} sessionId={sessionId}

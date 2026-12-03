@@ -30,7 +30,7 @@ test.describe("home before the first familiar", () => {
 
     const summon = page.getByRole("button", { name: "Summon a familiar", exact: true });
     await expect(summon).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText("No familiars yet. Summon one to start a chat.")).toBeVisible();
+    await expect(page.getByText("Summon a familiar to get started.")).toBeVisible();
 
     // Sending without a familiar asks for one rather than for a project.
     const composer = page.getByRole("textbox", { name: "Chat message" });

@@ -67,7 +67,7 @@ for (const entry of ["saved split", "legacy event"] as const) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     const { salemRequests, errors } = await prepare(page);
     await page.goto(entry === "saved split" ? "/?mode=home&split=salem" : "/?mode=home", { waitUntil: "domcontentloaded" });
-    await expect(page.locator(".home-overview").getByRole("heading", { name: "Overview", exact: true })).toBeVisible({ timeout: 45_000 });
+    await expect(page.locator(".home-overview").getByRole("heading", { name: "Workspace activity", exact: true })).toBeVisible({ timeout: 45_000 });
     // A painted lazy heading can precede the shell's passive effects. The
     // accepted scope read establishes readiness before delivering an event.
     await expect(page.locator(".home-overview")).toHaveAttribute("data-observation", "current");
@@ -83,7 +83,7 @@ for (const entry of ["saved split", "legacy event"] as const) {
     const retired = page.getByRole("region", { name: "Retired Ask Salem", exact: true });
     await expect(retired).toBeVisible();
     await expect(retired.locator("textarea,input,form,select")).toHaveCount(0);
-    await expect(page.locator(".home-overview").getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+    await expect(page.locator(".home-overview").getByRole("heading", { name: "Workspace activity", exact: true })).toBeVisible();
     expect(await page.evaluate((key) => localStorage.getItem(key), HISTORY_KEY)).toBe(RAW_HISTORY);
     await page.screenshot({ path: info.outputPath(`retired-${entry.replace(" ", "-")}.png`), animations: "disabled" });
     expect(salemRequests).toEqual([]);

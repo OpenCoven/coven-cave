@@ -256,6 +256,11 @@ async function seedChat(
       { kind: "done", sessionId: CHAT_SESSION.id },
     ]);
   });
+  const project = { id: "e2e-project", name: "E2E Project", root: PROJECT_ROOT, access: "write" as const };
+  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [project] } }));
+  await installCompletedFirstUse(page, {
+    project, familiarIds: ["nova"], actingFamiliarId: "nova", harness: "codex", permissionMode: "full", seedWorkspaceScope: true,
+  });
   return fixture;
 }
 
@@ -557,7 +562,7 @@ test.describe("Chat agentic prompt enhancement", () => {
     expect(enhancementPrompt).not.toContain("Composer model scope");
     expect(fixture.modelPatches).toEqual([]);
 
-    const why = applied.getByText("Why this?", { exact: true });
+    const why = applied.locator("summary").filter({ hasText: "Why this?" });
     await why.click();
     await expect(applied.getByText("Smart enhance was selected to improve the current draft without changing its objective.")).toBeVisible();
     await expect(applied.getByLabel("Evidence")).toContainText("Recent chat message");
@@ -629,7 +634,7 @@ test.describe("Chat agentic prompt enhancement", () => {
     await expect(draft).toHaveValue("fix login bug on Safari");
     const apply = suggested.getByRole("button", { name: "Apply enhanced prompt" });
     const dismiss = suggested.getByRole("button", { name: "Dismiss enhanced prompt" });
-    const why = suggested.getByText("Why this?", { exact: true });
+    const why = suggested.locator("summary").filter({ hasText: "Why this?" });
     await apply.focus();
     await page.keyboard.press("Tab");
     await expect(dismiss).toBeFocused();
@@ -781,7 +786,7 @@ for (const variant of [
     await clickChatEnhance(page, chat);
     const strip = chatEnhanceStatus(chat, "Prompt improved.");
     await expect(strip).toBeVisible();
-    await strip.getByText("Why this?", { exact: true }).click();
+    await strip.locator("summary").filter({ hasText: "Why this?" }).click();
     const message = strip.getByText("Prompt improved.", { exact: true });
     const revert = strip.getByRole("button", { name: "Revert enhanced prompt" });
     await expect(message).toBeVisible();
