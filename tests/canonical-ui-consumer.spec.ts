@@ -129,6 +129,7 @@ test("corner radius follows a saved preference that arrives after Settings opens
 
 test("Backdrop saves slider edits and profile axes wait for Save changes", async ({ page }) => {
   const preferences = createDefaultPreferences(true);
+  Object.assign(preferences.appearance.theme, { id: "tide", modePreference: "light", resolvedMode: "light" });
   Object.assign(preferences.appearance.backdrop, { enabled: true, style: "blaze", intensity: 40 });
   await page.route("**/api/preferences", async route => {
     if (route.request().method() === "PATCH") {
@@ -158,10 +159,8 @@ test("Backdrop saves slider edits and profile axes wait for Save changes", async
   await expect.poll(() => preferences.appearance.backdrop.intensity).toBe(41);
   await page.reload();
   await expect(intensity).toHaveValue("41");
-  await page.evaluate(() => {
-    document.documentElement.dataset.theme = "tide";
-    document.documentElement.dataset.mode = "light";
-  });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "tide");
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
   const accent = await intensity.evaluate(el => {
     const reference = document.createElement("span");
     reference.style.color = "var(--presence)";
