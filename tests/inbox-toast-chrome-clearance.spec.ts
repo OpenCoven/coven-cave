@@ -270,6 +270,7 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
   ]);
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
     localStorage.setItem("cave:shell:right-chat-open", "0");
   });
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
