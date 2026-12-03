@@ -314,7 +314,7 @@
 .mobile-code-rail-toggle[aria-expanded="true"],
 .workspace-rail__tab[aria-pressed="true"],
 .chat-scope-group-btn.is-active {
-  color: var(--accent-presence);
+  color: color-mix(in oklch, var(--accent-presence) 45%, var(--foreground));
   border-color: color-mix(in oklch, var(--accent-presence) 42%, transparent);
   background: color-mix(in oklch, var(--accent-presence) 12%, transparent);
 }
@@ -413,6 +413,19 @@
   align-items: center;
   gap: 2px;
 }
+@media (pointer: coarse) {
+  .mobile-code-rail-toggle,
+  .mobile-code-rail-sheet__panel .workspace-rail__tab,
+  .mobile-code-rail-sheet__panel .workspace-rail__actions > button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .mobile-code-rail-sheet__panel .workspace-rail__strip {
+    flex-basis: calc(var(--touch-target) + var(--space-2));
+  }
+}
+
 .workspace-rail__pane {
   flex: 1 1 auto;
   min-height: 0;

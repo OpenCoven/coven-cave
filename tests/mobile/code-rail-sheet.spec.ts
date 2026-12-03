@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { measureCodeRailContrast } from "../fixtures/code-rail-contrast";
 
 // PR 3 / Task 3: below the mobile breakpoint the code rail (WorkspaceRail) has
 // no room for the third-column Panel, so it is presented as a full-height
@@ -144,6 +145,12 @@ test.describe("mobile code-rail slide-over sheet", () => {
 
     const files = sheet.getByRole("button", { name: "Files", exact: true });
     await expect(files).toHaveAttribute("data-slot", "button");
+    const controls = sheet.locator(".workspace-rail__strip button, .workspace-rail__actions button");
+    for (const control of await controls.all()) {
+      const box = await control.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
     await files.click();
     await expect(files).toHaveAttribute("aria-pressed", "true");
     expect(await files.evaluate(button => getComputedStyle(button, "::before").content)).toBe('""');
@@ -156,6 +163,11 @@ test.describe("mobile code-rail slide-over sheet", () => {
     await expand.click();
     await sheet.getByRole("button", { name: "Exit code rail fullscreen" }).click();
 
+    await page.mouse.move(0, 0);
+    const samples = await measureCodeRailContrast(changes);
+    await testInfo.attach("rail-contrast", { body: JSON.stringify(samples), contentType: "application/json" });
+    // The Tasks opener uses the same selected ink for its visible Code label.
+    expect(samples.filter(sample => sample.icon < 4.5 || sample.badge < 4.5)).toEqual([]);
     await sheet.screenshot({ path: testInfo.outputPath("open-code-rail.png"), animations: "disabled" });
 
     // Dismiss: tapping the backdrop closes the sheet and restores aria-expanded.
