@@ -20,6 +20,20 @@ To roll back, restore the previously reviewed dependency, lockfile and tarball f
 
 Run `pnpm ui:inventory /absolute/path/inventory.json` to record JSX sites, candidate definitions and matching CSS selectors with file and line locations. These are review candidates. Feature-specific actions and legitimate native semantics can share a family without being duplicate implementations.
 
+The report also lists statically named native button, input, textarea, select and summary controls created by React or DOM factories in JavaScript and TypeScript. The separate `factoryControls` array preserves the historical JSX counts. Each entry gives its file, line, factory and tag. Inspect DOM assignments and dynamic React props when the input type depends on runtime values.
+
+Cave tracks the following factory uses in #6613.
+
+| Source | Use and decision |
+| --- | --- |
+| `message-dom-wiring.ts` and `mermaid-viewer.ts` | Four DOM button creation sites supply table expansion and dismissal, diagram expansion and the viewer toolbar. Use the public button variants on elements attached to rendered Markdown. Preserve keyboard focus, the zoom controls and touch targets. |
+| `document-reader-markdown.tsx` | Inline wiki links open a document in the active reader. Keep the inline text treatment. The disabled task checkbox represents authored document content. |
+| `streaming-markdown-blocks.tsx` | The JSX task marker represents authored Markdown during generation. Preserve its disabled state and spoken completion label. |
+| `chat-tool-run-disclosure.ts` | The native summary drives a details element. Repeated runs preserve their expansion state and keep focus during streamed updates. |
+| `clipboard.ts` | This offscreen textarea supports selecting text for the WebView clipboard fallback. It is removed immediately after copying. |
+
+The table and diagram viewers open above the shell in a native browser dialog. Their controls inherit the public button variants. Run `CI=1 pnpm exec playwright test tests/chat-response-output.spec.ts --grep @chat-feedback --project=desktop --project=composer-options-iphone` to check both viewers, keyboard focus return after Markdown rerenders, zoom, fit, touch sizing and the phone navigation layer. The test saves a screenshot of each open viewer.
+
 ## Reproducing a live update
 
 Start the specimen and linked Cave preview in two terminals using the commands above. Use an upstream worktree reserved for this demonstration. The following command temporarily changes the shared button outline and the dark Coven menu surface. It opens the menu once, takes six before-and-after screenshots across both apps, verifies the restored appearance, and saves the measurements to `live-update.json`. It checks for intervening source edits before restoring either file.
@@ -27,6 +41,8 @@ Start the specimen and linked Cave preview in two terminals using the commands a
 ```sh
 node scripts/verify-linked-ui.mjs "$UI_WORKTREE" "$SPECIMEN_ORIGIN" "$CAVE_ORIGIN" "$EVIDENCE_DIR"
 ```
+
+The release watcher requires GitHub’s immutable-release flag before proposing a stable update. It verifies the tarball digest and commits those exact bytes and the lockfile into Cave. The release flag is visible on the OpenCoven/ui release page and in the releases API.
 
 ## Checking a packed consumer
 
@@ -38,8 +54,9 @@ node --test scripts/update-canonical-ui.test.mjs
 pnpm check:ui-consistency
 pnpm check:tokens:defined
 pnpm exec playwright install chromium webkit
-CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts --project=desktop --project=iphone-13
+CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/canonical-file-picker.spec.ts tests/board-github-identity.spec.ts --project=desktop --project=iphone-13
 CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback|@composer-submit' --project=desktop --project=composer-options-iphone
+CI=1 pnpm exec playwright test tests/familiar-studio-destinations.spec.ts --grep @canonical-file-picker --project=desktop --project=canonical-files-iphone
 ```
 
 To compare two package revisions, save the first reviewed tarball outside the consumer checkout. Pack the upstream candidate under a new version, pin it with its SHA-256 digest, and repeat the frozen install, build and browser checks. Run the updater again with the archived first package and its original digest to verify rollback. The updater restores the prior manifest and lockfile if resolution fails.
@@ -85,7 +102,7 @@ The Chats session filter and linked-task picker use the public SearchField. The 
 
 ## Radio choice inventory
 
-Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. The remaining 16 JSX radio declarations span eight files.
+Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. Workspace setup uses an initially unanswered radio group for project access. Changing the familiar or project clears the answer. Marketplace uses the shared control for the seed destination. The remaining 13 JSX radio declarations span six files.
 
 | Sources under `src/components/` | Declarations | Behavior the migration must preserve |
 | --- | ---: | --- |
@@ -94,6 +111,47 @@ Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the
 | `automation-create-dialog.tsx`, `automations/revision-conflict-review.tsx`, `chat-approve-card.tsx` | 5 | Native form groups preserve per-question names, free-text alternatives, revision scope and explicit approval. |
 | `composer-options-menu.tsx` | 1 | Migrated. A stored model missing from discovery stays selected until the user chooses another option. Long identifiers wrap within the panel. |
 | `composer-host-chip.tsx` | 1 | Host rows include availability and independent removal actions. |
-| `first-use-guide.tsx`, `marketplace/knowledge-pack-seed-modal.tsx` | 3 | Choice cards retain their descriptions, target-specific actions and handoff to an unsent draft or seed review. |
+| `first-use-guide.tsx` | 1 | Migrated. The named radio group preserves explicit access confirmation and both descriptions. The shared Button and Textarea prepare an unsent draft. |
+| `marketplace/knowledge-pack-seed-modal.tsx` | 2 | Migrated. Vault and project destinations use shared radios, and the project subfolder uses the package Input. Optional bundled skills use the package Checkbox. Selections are locked during installation and after success, and can be revised before retrying a failed install. |
 | `familiar-summoning-circle.tsx` | 6 | Vessel, runtime, agent, profile and aura choices preserve selection, availability and focus recovery. |
 | `auto-mode-feedback-modal.tsx` | 1 | Migrated. The shared group starts unrated and supports keyboard selection. Each star has an accessible label. The dialog owns tag selection, note routing and the feedback request. |
+
+The release watcher compares the stable release with the version in the local package pin. It accepts a stable promotion of the same prerelease series and skips a stable release from an older series. The manual update command still accepts an explicit rollback.
+
+## File selection
+
+Use the public `FilePickerButton` for a labeled file chooser. The input owns native keyboard activation, file filters and multiple selection. Cave owns validation, preview, saving and restore. Run `tests/canonical-file-picker.spec.ts` on desktop and phone to check visible focus, the native dialog, touch sizing and selection before committing a change.
+
+| Surface owner | Hidden native input | Reason |
+| --- | --- | --- |
+| Home composer | `src/components/home-composer.tsx` | The portaled attachment menu and shortcut invoke the same file chooser. |
+| Chat composer | `src/components/chat-view.tsx` | The attachment action takes files from the menu and dispatches them into the current draft. |
+| Tasks | `src/components/board-inspector.tsx` | The shared attachment button and drag target use the same batch handler and attachment limit. |
+| Familiar Studio | `src/components/familiar-studio-inline.tsx` | The portrait itself is a keyboard-operable replace button and image drop target. |
+
+The shared Popover and its cascading submenus inherit their fill, ink, border, radius and elevation from the public MenuSurface. Cave positions the portal and handles dismissal and focus return. The Memories test compares the rendered graph settings panel with the active theme’s popover token.
+
+## Checkbox selection
+
+Use the public Checkbox for independent selections. An aggregate control passes `indeterminate` when some eligible rows are selected. Cave supplies the state and decides when to save it. [Upstream specimen](https://ui.opencoven.ai/#checkbox)
+
+| Surface | Behavior |
+| --- | --- |
+| Workspace setup | Keep unavailable familiars visible and prevent removal of the acting familiar. |
+| Settings → Phone | Require a separate consent action before submitting the device-access form. |
+| Projects | Select cards for a bulk action without changing a grant until the user applies it. |
+| Settings → Daemon | Stage composer host visibility until Save Omnigent. The fleet switch saves independently. |
+| Familiar Settings → Vault | Stage the required flag with the variable and apply it on Save in the selected familiar’s scope. |
+| Code → New session | Stage a branch name in the dialog. Provision the worktree only when the user starts the session. |
+| Code → GitHub organizations | Select memberships and remove stale entries. Clearing the final organization restores All and returns keyboard focus to the scope control. |
+| Familiar Analytics → Thread signals | Select eligible rows together. Pending rows keep their selection, failed writes can be retried, and successful writes disable the added rows. |
+| Memories → Relations | Group and connection filters change the visible graph locally. The optional rotation control follows layout and motion preferences. |
+| Marketplace → Craft details | Inspect a role independently from equipping or detaching the Craft. Changes apply to the named role and familiar. |
+| Marketplace → Create Craft | Stage role selections, preview the extracted contents, then save the draft for that familiar. |
+| Records table specimen | Expose partial selection to assistive technology and toggle all visible rows from the keyboard. |
+
+The release workflow runs `pnpm exec playwright test --grep @canonical-checkbox --project=desktop --project=canonical-checkbox-iphone`. These tests use isolated fixtures for settings and permission changes.
+
+## Numeric ranges
+
+Chat pricing, Memories graph forces, appearance preferences and profile tuning use the package RangeInput. The native input keeps its accessible label, numeric step, form events and keyboard controls. Graph repel changes by 0.05 and link distance by 5. Backdrop intensity writes the preview immediately and confirms a completed edit on pointer release, key release or blur. Profile axes stay in the draft until Save changes. Chat sliders update their bound state and formatted spoken value.

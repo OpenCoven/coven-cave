@@ -865,186 +865,134 @@ export function UpdateSettingsRow({
     });
   };
 
-  const accentBtn =
-    "rounded-[var(--radius-control)] bg-[var(--accent-presence)] px-3 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence-foreground)] transition-opacity hover:opacity-90";
-  const secondaryBtn =
-    "rounded-[var(--radius-control)] border border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]";
-
-  let control: ReactNode;
+  let status: string;
+  let detail: string | undefined;
+  let tone: "neutral" | "warning" | "success" = "neutral";
+  let hint: string | undefined;
+  let actions: ReactNode = null;
   if (state.phase === "checking") {
-    control = <span className="text-[length:var(--text-sm)] text-[var(--text-muted)]">Checking…</span>;
+    status = "Checking for updates…";
   } else if (state.phase === "preparing") {
-    control = (
-      <>
-        <span className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
-          {state.stage === "verifying" ? "Verifying signature…" : `Downloading… ${state.pct}%`}
-        </span>
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={() => cancelPreparation(state.version)}
-          className={secondaryBtn}
-        >
-          Cancel
-        </Button>
-      </>
+    status = state.stage === "verifying" ? "Verifying signature…" : `Downloading… ${state.pct}%`;
+    actions = (
+      <Button variant="secondary" size="xs" onClick={() => cancelPreparation(state.version)}>
+        Cancel
+      </Button>
     );
   } else if (state.phase === "cancelling") {
-    control = (
-      <span className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
-        Cancelling after verification…
-      </span>
-    );
+    status = "Cancelling after verification…";
   } else if (state.phase === "prepared") {
-    control = (
-      <>
-        <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">
-          v{state.version} verified
-        </span>
-        <Button
-          variant="primary"
-          size="xs"
-          onClick={() => install(state.update, state.version)}
-          className={accentBtn}
-          leadingIcon="ph:arrow-clockwise-bold"
-        >
-          Restart &amp; install
-        </Button>
-      </>
+    status = `v${state.version} verified`;
+    actions = (
+      <Button variant="primary" size="xs" onClick={() => install(state.update, state.version)} leadingIcon="ph:arrow-clockwise-bold">
+        Restart &amp; install
+      </Button>
     );
   } else if (state.phase === "installing") {
-    control = (
-      <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">
-        Installing update…
-      </span>
-    );
+    status = "Installing update…";
   } else if (state.phase === "installed") {
-    control = (
-      <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">
-        {`v${state.version} installed. Quit and reopen CovenCave to finish updating.`}
-      </span>
-    );
+    status = `v${state.version} installed`;
+    tone = "success";
+    detail = "Quit and reopen CovenCave to finish updating.";
   } else if (state.phase === "available") {
-    const r = state.r; // narrowed to native | fallback
-    control = (
-      <>
-        <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">v{r.version} available</span>
-        {r.kind === "native" ? (
-          <Button variant="primary" size="xs" onClick={() => prepare(r.update, r.version)} className={accentBtn} leadingIcon="ph:arrow-down-bold">
-            Download update
-          </Button>
-        ) : (
-          <Button variant="primary" size="xs" onClick={() => { void openUpdateUrl(r.url); }} className={accentBtn} leadingIcon="ph:arrow-square-out">
-            Open installer in system browser
-          </Button>
-        )}
-      </>
+    const release = state.r;
+    status = `Update v${release.version} available`;
+    actions = release.kind === "native" ? (
+      <Button variant="primary" size="xs" onClick={() => prepare(release.update, release.version)} leadingIcon="ph:arrow-down-bold">
+        Download update
+      </Button>
+    ) : (
+      <Button variant="primary" size="xs" onClick={() => { void openUpdateUrl(release.url); }} leadingIcon="ph:arrow-square-out">
+        Open installer in system browser
+      </Button>
     );
   } else if (state.phase === "native-unavailable") {
-    const r = state.r;
-    control = (
+    status = "Automatic update unavailable";
+    tone = "warning";
+    detail = `v${state.r.version} is available.`;
+    hint = state.r.message;
+    actions = (
       <>
-        <span
-          className="text-[length:var(--text-sm)] font-medium text-[var(--color-danger)]"
-          title={r.message}
-        >
-          Native updater unavailable
-        </span>
-        <Button variant="primary" size="xs" onClick={check} className={accentBtn} leadingIcon="ph:arrow-clockwise-bold">
-          Retry native update
+        <Button variant="primary" size="xs" onClick={check} leadingIcon="ph:arrow-clockwise-bold">
+          Retry update
         </Button>
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={openReleasePageInBrowser}
-          className={secondaryBtn}
-        >
-          Open release page in system browser
+        <Button variant="secondary" size="xs" onClick={openReleasePageInBrowser} leadingIcon="ph:arrow-square-out">
+          View release
         </Button>
       </>
     );
   } else if (state.phase === "failed") {
-    // The native install threw (e.g. unsigned/dev build, app translocation, or
-    // a network/verification error). Surface the reason and keep recovery on
-    // the canonical release page rather than a direct installer asset.
-    control = (
+    status = "Update failed";
+    tone = "warning";
+    hint = state.message;
+    detail = "Try again or open the release page in your browser.";
+    actions = (
       <>
-        <span
-          className="text-[length:var(--text-sm)] font-medium text-[var(--color-danger)]"
-          title={state.message}
-        >
-          Update failed
-        </span>
-        <Button
-          variant="primary"
-          size="xs"
-          onClick={openReleasePageInBrowser}
-          className={accentBtn}
-          leadingIcon="ph:arrow-square-out"
-        >
-          Open release page in system browser
+        <Button variant="primary" size="xs" onClick={openReleasePageInBrowser} leadingIcon="ph:arrow-square-out">
+          View release
         </Button>
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={check}
-          className={secondaryBtn}
-        >
+        <Button variant="secondary" size="xs" onClick={check}>
           Retry
         </Button>
       </>
+    );
+  } else if (state.phase === "unavailable" && state.message === DEVELOPMENT_UPDATES_OFF) {
+    status = "Updates unavailable in this build";
+    detail = DEVELOPMENT_UPDATES_OFF;
+    actions = (
+      <Button variant="secondary" size="xs" onClick={openReleasePageInBrowser} leadingIcon="ph:arrow-square-out">
+        View release
+      </Button>
     );
   } else if (state.phase === "unavailable") {
-    // Both the native check and the fallback fetch failed — we could not
-    // verify anything, so don't claim currency (cave-lsk4).
-    control = (
-      <>
-        <span className="text-[length:var(--text-sm)] text-[var(--color-warning)]" title={state.message}>
-          Couldn&apos;t check — you may be offline
-        </span>
-        {state.stale ? (
-          <span className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-            Last known {state.stale.kind === "current" ? "current" : `v${state.stale.version} available`} · {relativeTime(state.stale.checkedAt)}
-          </span>
-        ) : null}
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={check}
-          className={secondaryBtn}
-        >
-          Retry
-        </Button>
-      </>
+    status = "Couldn’t check for updates";
+    tone = "warning";
+    hint = state.message;
+    detail = state.stale
+      ? `Last known ${state.stale.kind === "current" ? "up to date" : `version v${state.stale.version} available`} · checked ${relativeTime(state.stale.checkedAt)}`
+      : "Check your connection and try again.";
+    actions = (
+      <Button variant="secondary" size="xs" onClick={check}>
+        Retry
+      </Button>
     );
   } else {
-    control = (
-      <>
-        <span className="text-[length:var(--text-sm)] text-[var(--text-muted)]" title={state.checkedAt}>
-          Up to date · confirmed {relativeTime(state.checkedAt)}
-        </span>
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={check}
-          className={secondaryBtn}
-        >
-          Check for updates
-        </Button>
-      </>
+    status = "Up to date";
+    tone = "success";
+    hint = state.checkedAt;
+    detail = `Checked ${relativeTime(state.checkedAt)}`;
+    actions = (
+      <Button variant="secondary" size="xs" onClick={check}>
+        Check for updates
+      </Button>
     );
   }
 
+  const release = state.phase === "available" || state.phase === "native-unavailable" ? state.r : null;
+  const notesVersion = release?.version ?? (state.phase === "prepared" ? state.version : undefined);
+  const rawNotes = release
+    ? release.kind === "native" ? release.update.body : release.notes
+    : state.phase === "prepared" ? state.update.body : undefined;
+  // Published release bodies can contain temporary workflow diagnostics.
+  const releasePending = rawNotes?.startsWith("Release artifacts are still being assembled by the release workflow.");
+  const releaseNotes = rawNotes
+    ?.replace(/^Release artifacts are still being assembled by the release workflow\.\r?\n?/, "")
+    .replace(/^> ⚠️ \*\*Partial updater coverage\*\*: latest\.json carries [^\n]*$/gm, "")
+    .trim();
+
   return (
-    <div className="settings-about-update-row flex items-center justify-between gap-4 px-4 py-3">
-      <span className="text-[length:var(--text-sm)] text-[var(--text-secondary)]">Updates</span>
-      <div className="settings-about-update-actions flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-        {control}
-        {state.phase === "available" || state.phase === "native-unavailable" ? (
-          <UpdateReleaseNotes key={state.r.version} notes={state.r.kind === "native" ? state.r.update.body : state.r.notes} />
-        ) : state.phase === "prepared" ? (
-          <UpdateReleaseNotes key={state.version} notes={state.update.body} />
-        ) : null}
+    <div className="settings-about-update-row">
+      <span className="settings-about-row__label">Updates</span>
+      <div className="settings-about-update-content">
+        <div className="settings-about-update-toolbar">
+          <div role="status" className="settings-about-update-summary">
+            <span className={`settings-about-update-status settings-about-update-status--${tone}`} title={hint}>{status}</span>
+            {detail ? <p>{detail}</p> : null}
+            {releasePending ? <p>Release files are still being prepared.</p> : null}
+          </div>
+          {actions ? <div className="settings-about-update-actions">{actions}</div> : null}
+        </div>
+        {releaseNotes ? <UpdateReleaseNotes key={notesVersion} notes={releaseNotes} /> : null}
       </div>
     </div>
   );

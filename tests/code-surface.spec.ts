@@ -261,6 +261,7 @@ async function base(
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["nova"]));
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({
@@ -1122,7 +1123,32 @@ test.describe("code surface (Coding familiar's room)", () => {
     await expect(page.getByRole("button", { name: "Back to the Cave" })).toBeVisible();
   });
 
-  test("organization settings move focus inside, retain it when selection disappears, and fit narrow panes", async ({
+  test("Code stages fresh worktree selection until session submission @canonical-checkbox", async ({ page }) => {
+    await base(page);
+    const writes: string[] = [];
+    page.on("request", request => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/changes") writes.push(request.postData() ?? "");
+    });
+    await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "New session", exact: true }).first().click();
+    const dialog = page.getByRole("dialog").filter({ has: page.getByRole("textbox", { name: "Kickoff prompt" }) });
+    const fresh = dialog.getByRole("checkbox", { name: "Work in a fresh worktree" });
+    const branch = dialog.getByRole("textbox", { name: "Worktree branch name" });
+    await expect(fresh).toHaveAttribute("data-slot", "checkbox");
+    await expect(fresh).not.toBeChecked();
+    await fresh.focus();
+    await page.keyboard.press("Space");
+    await branch.fill("feature/demo");
+    await fresh.click();
+    await expect(branch).toBeHidden();
+    await fresh.click();
+    await expect(branch).toHaveValue("feature/demo");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    expect(writes).toEqual([]);
+  });
+
+  test("organization settings move focus inside, retain it when selection disappears, and fit narrow panes @canonical-checkbox", async ({
     page,
     isMobile,
   }) => {
@@ -1199,8 +1225,10 @@ test.describe("code surface (Coding familiar's room)", () => {
     await expect(popover.getByText(/Every organization is included/)).toBeVisible();
     await selected.click();
     const checkbox = popover.getByRole("checkbox", { name: /OpenCoven/ });
+    await expect(checkbox).toHaveAttribute("data-slot", "checkbox");
     await expect(checkbox).toBeChecked();
-    await checkbox.click();
+    await checkbox.focus();
+    await page.keyboard.press("Space");
     await expect(all).toBeFocused();
     await expect(popover).toBeVisible();
   });

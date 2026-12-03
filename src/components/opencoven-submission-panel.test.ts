@@ -11,7 +11,7 @@ assert.match(source, /OpenCoven submissions/);
 assert.match(source, /Runtime[\s\S]*Harness/, "authors should choose Runtime or Harness");
 assert.match(source, /One package/, "the UI should ask for one package containing manifest and artifacts");
 assert.match(source, /files/, "the sample package should include actual file entries, not only artifact path names");
-assert.match(source, /type="file"/, "authors should be able to upload a package JSON file");
+assert.match(source, /<FilePickerButton\s+accept="\.json,application\/json"/, "authors should be able to upload a package JSON file");
 assert.match(source, /\/api\/opencoven\/submissions/, "panel should use the OpenCoven submission API");
 assert.match(source, /pass[\s\S]*warning[\s\S]*fail[\s\S]*review-required/, "validation statuses should be visible");
 assert.match(source, /Publish to OpenCoven catalog/, "passing packages publish into OpenCoven catalog");

@@ -2,6 +2,7 @@
 
 import "@/styles/thread-signal-launch.css";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Button } from "@/components/ui/button";
@@ -282,8 +283,8 @@ function ThreadSignalsTable({
   }, [allRows, sortKey, sortDir]);
 
   const selectableIds = useMemo(
-    () => allRows.map((row) => row.id).filter((id) => !added.has(id)),
-    [allRows, added],
+    () => allRows.map((row) => row.id).filter((id) => !added.has(id) && !pending.has(id)),
+    [allRows, added, pending],
   );
   const selectedCount = selectableIds.filter((id) => selected.has(id)).length;
   const allSelected = selectableIds.length > 0 && selectedCount === selectableIds.length;
@@ -310,8 +311,15 @@ function ThreadSignalsTable({
     });
   }
 
-  function toggleAll() {
-    setSelected(allSelected ? new Set() : new Set(selectableIds));
+  function toggleAll(checked: boolean) {
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of selectableIds) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   }
 
   async function createTasks(rows: ThreadSignalTableRow[]) {
@@ -362,11 +370,11 @@ function ThreadSignalsTable({
         className={[alt ? "board-table-row--alt" : "", isAdded ? "fa-thread-table__row--added" : ""].filter(Boolean).join(" ") || undefined}
       >
         <td className="fa-thread-table__select">
-          <input
-            type="checkbox"
+          <Checkbox
+            density="compact"
             checked={selected.has(row.id)}
             disabled={isAdded || isPending}
-            onChange={() => toggleRow(row.id)}
+            onCheckedChange={() => toggleRow(row.id)}
             aria-label={`Select ${row.signal}`}
           />
         </td>
@@ -454,16 +462,15 @@ function ThreadSignalsTable({
   return (
     <div className="fa-thread-table-shell">
       <div className="fa-thread-table-toolbar">
-        <label className="fa-thread-table__select-all">
-          <input
-            type="checkbox"
-            checked={allSelected}
-            disabled={selectableIds.length === 0}
-            onChange={toggleAll}
-            aria-label="Select all signals"
-          />
+        <Checkbox
+          checked={allSelected}
+          indeterminate={selectedCount > 0 && !allSelected}
+          disabled={selectableIds.length === 0}
+          onCheckedChange={toggleAll}
+          aria-label="Select all signals"
+        >
           {selectedCount > 0 ? `${selectedCount} selected` : "Select signals"}
-        </label>
+        </Checkbox>
         <Button
           variant="secondary"
           size="xs"
@@ -472,7 +479,7 @@ function ThreadSignalsTable({
           onClick={() => void createTasks(allRows.filter((row) => selected.has(row.id)))}
           title="Create task cards in Tasks from the selected signals"
         >
-          Add {selectedCount > 0 ? selectedCount : ""} as tasks
+          {selectedCount === 0 ? "Add tasks" : `Add ${selectedCount} ${selectedCount === 1 ? "task" : "tasks"}`}
         </Button>
       </div>
       <div className="fa-thread-table-wrap">
@@ -580,7 +587,7 @@ export function ThreadSignalsSection({ familiarId, reports }: { familiarId: stri
       {/* The metric averages + context-pressure mix live in the "Confidence
           from thread analysis" panel (fa-confidence) — this section stays
           focused on the actionable review queue and the signal table. */}
-      <ThreadSignalsTable familiarId={familiarId} sections={sections} reports={reports} />
+      <ThreadSignalsTable key={familiarId} familiarId={familiarId} sections={sections} reports={reports} />
     </div>
   );
 }

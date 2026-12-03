@@ -84,7 +84,7 @@ ${Array.from(
 <coven:skill name="verification-before-completion" stage="running" note="Checking the rendered result" />
 `;
 
-async function setup(page: Page) {
+async function setup(page: Page, wideReply = WIDE_MARKDOWN) {
   await page.addInitScript(() => {
     localStorage.setItem("cave:active-familiar", "nova");
     localStorage.setItem("cave:familiar:nova:last-surface", "chat");
@@ -121,7 +121,7 @@ async function setup(page: Page) {
             activeLeafId: "a-wide",
             turns: [
               { id: "u-wide", parentId: null, role: "user", text: "Show wide output", createdAt: ISO },
-              { id: "a-wide", parentId: "u-wide", role: "assistant", text: WIDE_MARKDOWN, createdAt: ISO },
+              { id: "a-wide", parentId: "u-wide", role: "assistant", text: wideReply, createdAt: ISO },
             ],
           },
         },
@@ -459,3 +459,81 @@ test(`${surface}: reduced-motion streaming preserves selected settled prose as n
   await expect(live.locator(".streaming-turn-current__spinner")).toHaveCount(0);
 });
 }
+
+test("response table and diagram actions follow shared sizing and restore focus", { tag: "@chat-feedback" }, async ({ page }, info) => {
+  const diagram = ["```mermaid", "flowchart LR", "  A[Review] --> B[Approve]", "```"].join("\n");
+  await setup(page, WIDE_MARKDOWN + "\n\n" + diagram);
+  await page.goto("/?mode=chat#chat-s-response-wide");
+  const reply = page.locator('.cave-bubble-assistant[data-state="complete"]').last();
+  const expandTable = reply.getByRole("button", { name: "Expand table" });
+  await expandTable.focus();
+  await expandTable.press("Enter");
+  const table = page.getByRole("dialog", { name: "Expanded table" });
+  const closeTable = table.getByRole("button", { name: "Close" });
+  await expect(closeTable).toBeFocused();
+  expect(await table.evaluate(el => el.matches(":modal"))).toBe(true);
+  await expect(table.getByRole("columnheader", { name: "Column A" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("expanded-response-table.png"), animations: "disabled" });
+  // Mermaid can finish rendering while the table is open. Replace the table
+  // markup so the normal MutationObserver wires a new opener before dismissal.
+  await reply.locator(".cave-table-block").evaluate(block => {
+    block.replaceWith(block.querySelector(".cave-table-scroll")!.cloneNode(true));
+  });
+  await expect(reply.locator(".cave-table-expand-btn")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(expandTable).toBeFocused();
+
+  const expandDiagram = reply.getByRole("button", { name: "Expand diagram" });
+  // Reproduce the padded viewBox observed in a live iPhone WebKit transcript.
+  // Swap the rendered block the same way a completed Markdown render does.
+  await expandDiagram.evaluate(button => {
+    const previous = button.closest(".cm-mermaid-diagram")!;
+    const rendered = previous.cloneNode(true) as HTMLElement;
+    rendered.querySelector(".cm-mermaid-expand")!.remove();
+    rendered.querySelector("svg")!.setAttribute("viewBox", "-8 -8 2211 2039");
+    previous.replaceWith(rendered);
+  });
+  await expandDiagram.click();
+  const viewer = page.getByRole("dialog", { name: "Diagram viewer" });
+  const close = viewer.getByRole("button", { name: "Close diagram viewer" });
+  await expect(close).toBeFocused();
+  expect(await viewer.evaluate(el => el.matches(":modal") && el.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 3)))).toBe(true);
+  const drawing = viewer.locator(".cm-mermaid-viewer__canvas svg > g").first();
+  const bounds = await drawing.boundingBox();
+  expect(bounds?.width).toBeGreaterThan(200);
+  expect(bounds?.height).toBeGreaterThan(40);
+  const stage = await viewer.locator(".cm-mermaid-viewer__stage").boundingBox();
+  if (!bounds || !stage) throw new Error("Expected a visible diagram and stage");
+  expect(Math.abs((bounds.x + bounds.width / 2) - (stage.x + stage.width / 2))).toBeLessThan(10);
+  for (const mode of ["light", "dark"]) {
+    const paint = await viewer.evaluate((el, mode) => {
+      document.documentElement.dataset.mode = mode;
+      const swatch = document.createElement("span");
+      swatch.style.backgroundColor = "var(--background)";
+      el.append(swatch);
+      const reference = getComputedStyle(swatch).backgroundColor;
+      swatch.remove();
+      return { actual: getComputedStyle(el).backgroundColor, reference };
+    }, mode);
+    expect(paint.actual).toBe(paint.reference);
+  }
+  await page.screenshot({ path: info.outputPath("expanded-response-diagram.png"), animations: "disabled" });
+  await close.press("Tab");
+  await expect(viewer.getByRole("button", { name: "Zoom out" })).toBeFocused();
+  const zoom = viewer.getByRole("button", { name: "Zoom in" });
+  const level = viewer.locator(".cm-mermaid-viewer__level");
+  const fitted = await level.innerText();
+  await zoom.click();
+  await expect(level).not.toHaveText(fitted);
+  await viewer.getByRole("button", { name: "Fit to screen" }).click();
+  await expect(level).toHaveText(fitted);
+  await page.evaluate(() => document.documentElement.style.setProperty("--radius-control", "7px"));
+  for (const control of [expandTable, expandDiagram, close, zoom]) {
+    await expect(control).toHaveCSS("border-top-left-radius", "7px");
+    if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+      expect(await control.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await page.keyboard.press("Escape");
+  await expect(expandDiagram).toBeFocused();
+});

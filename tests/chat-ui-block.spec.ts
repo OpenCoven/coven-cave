@@ -80,6 +80,7 @@ async function setup(page: Page, text: string) {
     localStorage.setItem("cave:active-familiar", "cody");
     localStorage.setItem("cave:familiar:cody:last-surface", "chat");
     localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
   });
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: {
     ok: true,
@@ -188,10 +189,11 @@ test("three coven:ui fixtures render natively in light and dark", async ({ page 
   await capture(dashboard, testInfo, "mini-dashboard-tide-dark");
 });
 
-test("local State drives values and a Button only prefills the composer", async ({ page }) => {
+test("local State drives values and a Button only prefills the composer", { tag: "@chat-feedback" }, async ({ page }) => {
   const { chat, sends } = await setup(page, SHOWCASE_REPLY);
   const pricing = chat.getByRole("group", { name: "Seat pricing" });
   const seats = pricing.getByRole("slider", { name: "Seats" });
+  await expect(seats).toHaveAttribute("data-slot", "range-input");
   await seats.focus();
   for (let i = 0; i < 4; i += 1) await seats.press("ArrowRight");
   await expect(seats).toHaveValue("12");

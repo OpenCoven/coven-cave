@@ -212,7 +212,7 @@ describe("aggregateThreadSignals", () => {
     assert.match(source, /title: `\$\{row\.type\}: \$\{row\.signal\}`/, "task titles carry the signal identity");
     assert.match(source, /labels: \["thread-signal"\]/, "created cards are labeled for provenance");
     assert.match(source, /critical: "urgent",[\s\S]*warning: "high",[\s\S]*info: "medium",/, "severity maps to card priority");
-    assert.match(source, /type="checkbox"/, "rows are selectable");
+    assert.match(source, /<Checkbox\s+[\s\S]*?checked=\{selected\.has\(row\.id\)\}/, "rows use the shared selection control");
     assert.match(source, /aria-label="Select all signals"/, "bulk selection has an accessible control");
     assert.match(source, /useAnnouncer/, "task creation results are announced to screen readers");
     assert.match(source, /fa-thread-table__row--added/, "promoted rows read as settled");

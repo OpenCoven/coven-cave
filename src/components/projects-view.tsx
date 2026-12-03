@@ -4,6 +4,7 @@
 // projects.css. Import it directly so the surface is always styled — it's
 // reachable straight from the Chat → Projects tab, before any other surface
 // has ever mounted.
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import "@/styles/projects.css";
 
@@ -845,15 +846,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       >
         <span className="projects-access-card-bar" aria-hidden />
         {bulk ? (
-          <label className="projects-access-check">
-            <input
-              type="checkbox"
-              checked={checked}
-              aria-label={`Select ${row.name}`}
-              onChange={() => toggleSelected(row.id)}
-            />
-            <Icon name="ph:check" width={11} aria-hidden />
-          </label>
+          <Checkbox
+            className="projects-access-check"
+            density="compact"
+            checked={checked}
+            aria-label={`Select ${row.name}`}
+            onCheckedChange={() => toggleSelected(row.id)}
+          />
         ) : null}
         <div className="projects-access-card-head">
           <span className={`projects-access-kind is-${row.kind}`} aria-hidden>

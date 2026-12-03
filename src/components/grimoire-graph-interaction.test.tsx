@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 // @ts-expect-error -- react-test-renderer has no bundled declarations.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { GrimoireGraphView } from "./grimoire-graph-view";
 import { createForceSim, unpinForceSimNode } from "@/lib/grimoire-force";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
@@ -279,9 +280,10 @@ test("modifier cancellation and non-primary clicks never open a document", () =>
 test("fit remains reachable when all groups are filtered away", () => {
   mount();
   act(() => root!.root.findByProps({ "aria-label": "Expand graph filters" }).props.onClick());
-  for (const checkbox of root!.root.findAllByType("input").filter((node: { props: { type: string } }) => node.props.type === "checkbox").slice(0, 4)) {
-    act(() => checkbox.props.onChange({ target: { checked: false } }));
-  }
+  const groups = root!.root.findAllByType("legend").find((node: { children: unknown[] }) => node.children.includes("Groups"))!.parent!;
+  const kinds = groups.findAllByType(Checkbox);
+  expect(kinds).toHaveLength(4);
+  for (const kind of kinds) act(() => kind.props.onCheckedChange(false));
   expect(button("Show all documents")).toBeDefined();
   act(() => button("Show all documents").props.onClick());
   frame();

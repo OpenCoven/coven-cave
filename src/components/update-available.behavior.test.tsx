@@ -70,6 +70,16 @@ test("fallback notes render as text in a labelled disclosure", async () => {
   expect(tree.root.findAllByType("details")).toHaveLength(1);
 });
 
+test("About replaces release workflow bookkeeping with a short pending note", async () => {
+  release.notes = "Release artifacts are still being assembled by the release workflow.\n\n> ⚠️ **Partial updater coverage**: latest.json carries 2/4 platforms — auto-update is unavailable on the missing ones until `gh run rerun --failed` heals this run.";
+  await mount(<UpdateSettingsRow />);
+  expect(text()).toContain("Release files are still being prepared.");
+  expect(text()).not.toContain("Partial updater coverage");
+  expect(text()).not.toContain("gh run rerun");
+  expect(tree.root.findAllByType("details")).toHaveLength(0);
+  expect(button("Open installer in system browser")).toBeDefined();
+});
+
 test("missing notes do not create an empty disclosure", async () => {
   delete release.notes;
   await mount(<UpdateSettingsRow />);
@@ -225,7 +235,7 @@ test("Settings says the update is installed and asks for a reopen when the relau
   expect(text()).toContain("v9.9.9 installed");
   expect(text()).toContain("Quit and reopen CovenCave to finish updating.");
   expect(text()).not.toContain("Update failed");
-  expect(button("Open release page in system browser")).toBeUndefined();
+  expect(button("View release")).toBeUndefined();
 });
 
 test("the banner says the update is installed and offers no release-page detour when the relaunch fails", async () => {
@@ -262,7 +272,7 @@ test("native failure uses the canonical release page, with failed shell handoff 
   native.check.mockRejectedValue(new Error("signature unavailable"));
   native.invoke.mockRejectedValue(new Error("shell unavailable"));
   await mount(<UpdateSettingsRow />);
-  await act(async () => button("Open release page in system browser").props.onClick());
+  await act(async () => button("View release").props.onClick());
   // The packaged main UI runs on a loopback origin without `shell_open`; update
   // links use the narrow release-URL opener granted there (#5981).
   expect(native.invoke).toHaveBeenCalledWith("open_update_release_url", { url: "https://github.com/OpenCoven/coven-cave/releases/latest" });
@@ -284,6 +294,7 @@ test("a successful recheck replaces notes with the newly reported version", asyn
   expect(text()).not.toContain("Résumé");
   release = { ...release, available: false, current: "10.0.0" };
   await act(async () => actionRef.current.check());
+  expect(text()).toContain("Up to date");
   expect(tree.root.findAllByType("details")).toHaveLength(0);
 });
 

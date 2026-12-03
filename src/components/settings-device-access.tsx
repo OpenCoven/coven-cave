@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -286,10 +287,11 @@ export function SettingsDeviceAccess({ onPolicyChange }: { onPolicyChange?: () =
         <textarea id="allowed-device-tailnets" className="focus-ring" rows={3} value={tailnets}
           onChange={(event) => setTailnets(event.target.value)} placeholder="example.ts.net" />
         <p className="device-access__hint">Enter exact tailnet DNS suffixes, one per line. No wildcards. Removing a tailnet revokes its devices; adding it again does not restore their access.</p>
-        {!data.enabled ? <label className="device-access__consent">
-          <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="focus-ring" />
-          Replace existing remote invite access. Every remote device must request approval again.
-        </label> : null}
+        {!data.enabled && (
+          <Checkbox className="device-access__consent" checked={consent} onCheckedChange={setConsent}>
+            Replace existing remote invite access. Every remote device must request approval again.
+          </Checkbox>
+        )}
         <div className="device-access__actions">
           <Button size="sm" type="submit" disabled={busy || (!data.enabled && !consent)}>Save tailnets</Button>
           <Button size="sm" variant="ghost" type="button" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button>

@@ -129,14 +129,16 @@ test.describe("immediately saved switches", () => {
 
   test("Fleet enablement stays separate from the saved composer host preference", async ({ page }) => {
     let enabled = false;
+    let exposeHostsInComposer = true;
     const patches: unknown[] = [];
     await page.route("**/api/config", async route => {
       if (route.request().method() === "PATCH") {
         const change = route.request().postDataJSON();
         patches.push(change);
-        enabled = change.omnigent.enabled;
+        if (typeof change.omnigent.enabled === "boolean") enabled = change.omnigent.enabled;
+        if (typeof change.omnigent.exposeHostsInComposer === "boolean") exposeHostsInComposer = change.omnigent.exposeHostsInComposer;
       }
-      await route.fulfill({ json: { ok: true, config: { omnigent: { enabled, exposeHostsInComposer: true } } } });
+      await route.fulfill({ json: { ok: true, config: { omnigent: { enabled, exposeHostsInComposer } } } });
     });
     await page.route("**/api/omnigent/status", route => route.fulfill({ json: { enabled, serverUrlInVault: true, configured: true, online: true } }));
     await page.goto("/settings#daemon");
@@ -148,10 +150,18 @@ test.describe("immediately saved switches", () => {
     await control.press("Space");
     await expect(control).toBeChecked();
     await expect(expose).toBeChecked();
-    await expose.uncheck();
+    await expect(expose).toHaveAttribute("data-slot", "checkbox");
+    await expose.focus();
+    await expose.press("Space");
+    await expect(expose).not.toBeChecked();
     expect(patches).toEqual([{ omnigent: { enabled: true } }]);
+    const saved = { omnigent: { defaultWorkspace: "", hostWorkspaceMap: {}, exposeHostsInComposer: false } };
+    await page.getByRole("button", { name: "Save Omnigent" }).click();
+    await expect.poll(() => patches).toEqual([{ omnigent: { enabled: true } }, saved]);
+    await page.reload();
+    await expect(expose).toHaveAttribute("aria-checked", "false");
     await control.click();
     await expect(expose).toHaveCount(0);
-    expect(patches).toEqual([{ omnigent: { enabled: true } }, { omnigent: { enabled: false } }]);
+    expect(patches).toEqual([{ omnigent: { enabled: true } }, saved, { omnigent: { enabled: false } }]);
   });
 });

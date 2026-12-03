@@ -456,6 +456,7 @@ placeholder.
 - Never render a failed request as a convincing empty collection. Use
   **Couldn't load <object>**, safe diagnostic detail, and a concrete recovery
   action such as **Retry** or **Open settings**.
+- Match the action to the failure. Offer **Retry** when the same request can succeed. When a prerequisite is missing, show the control that can resolve it and keep eligible work for an explicit retry. When recovery depends on something outside Cave, explain what needs to change and give the person a route back to usable work.
 - Announcements and toasts use the same action vocabulary as the visible
   control.
 
