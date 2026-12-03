@@ -24,10 +24,10 @@ Six adjacent fields also use Input for the Canvas inspector, commit message and 
 | [bottom-terminal.tsx](../../src/components/bottom-terminal.tsx) · 1145, 1149, 1153 | IconButton | Preserve terminal search direction and focus return when closing find. |
 | [browser-pane.tsx](../../src/components/browser-pane.tsx) · 921, 927 | IconButton | Retain embedded browser back and forward availability. |
 | [browser-pane.tsx](../../src/components/browser-pane.tsx) · 933, 964, 970 | IconButton | Preserve reload versus stop, Home and opening the system browser. |
-| [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 575, 607, 636, 711 | Button | Stop generation, dismiss errors and discard draft changes through their existing handlers. |
-| [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 599, 612, 621, 640, 715, 844, 921 | Button | Keep sign-in, generation retries and save actions tied to the active canvas operation. |
-| [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 695, 745 | Button | Apply only the selected suggestion to the current draft. |
-| [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 816, 875 | Button | Switch between code and description without discarding the canvas draft. |
+| [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 575, 607, 636, 711 | Button (adopted) | Stop generation, dismiss errors and discard draft changes through their existing handlers. |
+| [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 599, 612, 621, 640, 715, 844, 921 | Button (adopted) | Keep sign-in, generation retries and save actions tied to the active canvas operation. |
+| [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 695, 745 | Button (adopted) | Apply only the selected suggestion to the current draft. |
+| [canvas-add-tile.tsx](../../src/components/canvas-add-tile.tsx) · 816, 875 | Button (adopted) | Switch between code and description without discarding the canvas draft. |
 | [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1217, 1227 | Button with visible label and icon (adopted) | Keep attachment selection separate from opening a design inspector. |
 | [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1291, 1355 | Button | Preserve the saving and generating states for sketch and comment actions. |
 | [canvas-editor.tsx](../../src/components/canvas-editor.tsx) · 1368, 1429 | Input (adopted) | Preserve canvas comment and improvement drafts and Enter submission. |

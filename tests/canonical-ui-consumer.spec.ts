@@ -163,6 +163,88 @@ test("transcript search keeps its filters, hit navigation and composer draft @ca
   await expect(composer).toHaveValue("Keep this draft");
 });
 
+test.describe("Canvas sketch composer", () => {
+  // WebKit must send intercepted saves through Playwright for this offline fixture.
+  test.use({ serviceWorkers: "block" });
+
+  test("Canvas suggestions, code drafts and save recovery survive shared controls @canonical-canvas-draft", async ({ page }, info) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("cave:active-familiar", "nova");
+      localStorage.setItem("cave:onboarding:dismissed", "1");
+      localStorage.setItem("cave:first-use:suppressed", "1");
+    });
+    await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", status: "active", harness: "codex" }] } }));
+    await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
+    const writes: { id: string; title: string; code: string; createdAt: string }[] = [];
+    let confirm!: () => void;
+    const held = new Promise<void>(resolve => { confirm = resolve; });
+    await page.route("**/api/canvas", async route => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { ok: true, artifacts: [], positions: {} } });
+      const { artifact, expectedAbsent } = route.request().postDataJSON();
+      expect(expectedAbsent).toBe(true);
+      writes.push(artifact);
+      if (writes.length === 1) return route.fulfill({ status: 503, json: { ok: false } });
+      if (writes.length === 2) await held;
+      return route.fulfill({ json: { ok: true, artifacts: [artifact], savedId: artifact.id } });
+    });
+    await page.goto("/?mode=canvas");
+    await page.getByRole("button", { name: "New sketch", exact: true }).first().click();
+    const tile = page.locator(".chat-canvas-add--expanded");
+    const suggestion = tile.getByRole("button", { name: "Use starting suggestion: A pricing page with three plans" });
+    const create = tile.getByRole("button", { name: "Create preview", exact: true });
+    await expect(create).toBeDisabled();
+    await suggestion.press("Enter");
+    const description = tile.locator("textarea");
+    await expect(description).toHaveValue("A pricing page with three plans");
+    await expect(description).toBeFocused();
+    await expect(suggestion).toHaveAttribute("data-slot", "button");
+    await expect(create).toHaveAttribute("data-variant", "primary");
+    const bounds = await tile.boundingBox();
+    const primaryBounds = await create.boundingBox();
+    const suggestionBounds = await suggestion.boundingBox();
+    expect(primaryBounds!.x + primaryBounds!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width + 1);
+    const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+    expect(suggestionBounds!.height).toBeGreaterThanOrEqual(touch ? 44 : 24);
+    await tile.screenshot({ path: info.outputPath("sketch-composer.png"), animations: "disabled" });
+    const source = tile.getByRole("button", { name: "Start from code" });
+    await source.press("Enter");
+    await expect(page.getByRole("menu", { name: "Start from code" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(source).toBeFocused();
+    await source.click();
+    await page.getByRole("menuitem", { name: /Paste code/ }).click();
+    const code = tile.getByRole("textbox", { name: "Paste sketch code" });
+    const title = tile.getByRole("textbox", { name: "Sketch title" });
+    const save = tile.getByRole("button", { name: "Add to Canvas" });
+    await expect(save).toBeDisabled();
+    await code.fill("<main>Sketch</main>");
+    await title.fill("First sketch");
+    await tile.getByRole("button", { name: "Back to description" }).click();
+    await expect(description).toHaveValue("A pricing page with three plans");
+    await source.click();
+    await page.getByRole("menuitem", { name: /Paste code/ }).click();
+    await expect(code).toHaveValue("<main>Sketch</main>");
+    await save.click();
+    await expect(tile.getByRole("alert")).toHaveText("Couldn’t save this code to Canvas. Try again.");
+    await save.press("Enter");
+    try {
+      await expect(tile.getByRole("button", { name: "Saving…" })).toBeDisabled();
+      await title.fill("Edited during save");
+    } finally {
+      confirm();
+    }
+    await expect(save).toBeEnabled();
+    await expect(title).toHaveValue("Edited during save");
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toEqual(writes[0]);
+    await save.click();
+    await expect(tile).toHaveCount(0);
+    expect(writes).toHaveLength(3);
+    expect(writes[2].id).not.toBe(writes[0].id);
+    expect(writes[2].title).toBe("Edited during save");
+  });
+});
+
 test("familiar analytics keeps session paging labelled and bounded @canonical-labelled-action", async ({ page }, info) => {
   const now = Date.now();
   const sessions = Array.from({ length: 7 }, (_, index) => ({
