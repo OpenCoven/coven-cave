@@ -1130,7 +1130,7 @@ function ChatErrorStrip({
           {canRetry && !usageLimit ? (
             <button type="button" onClick={onRetry} disabled={busy} className={btn}>
               <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-              Retry
+              {code === "project_write_access_required" ? "Retry in Read-only mode" : "Retry"}
             </button>
           ) : null}
           <button type="button" onClick={onDismiss} aria-label="Dismiss error" className={btn}>
@@ -5937,7 +5937,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         signal: controller.signal,
       });
       clearTimeout(bridgeWaitNotice);
-      if (res.status === 401 || res.status === 403) {
+      // A project refusing write mode on a brand-new chat still grants read
+      // access. Preserve the message for an explicit read-only retry.
+      const firstSendRefusal = res.status === 403 && liveGeneration.sessionId === null
+        ? await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown } | null
+        : null;
+      const writeAccessRequired = firstSendRefusal?.code === "project_write_access_required";
+      if (accessGuard.revoked()) return;
+      controller.signal.throwIfAborted();
+      if (res.status === 401 || (res.status === 403 && !writeAccessRequired)) {
         invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
         // Keep the existing project repair action, without retaining the
         // rejected prompt as a retryable send or repainting its transcript.
@@ -5956,7 +5964,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
-        let surfacedMessage = message;
+        let surfacedMessage = writeAccessRequired && typeof firstSendRefusal?.error === "string"
+          ? firstSendRefusal.error
+          : message;
         // Resending a model the server refused can only be refused again, so
         // Retry follows the composer and the composer catches up (#6419).
         const modelRefused = /model_runtime_mismatch|unsupported_model_override/.test(message);
@@ -6054,7 +6064,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         // above is Cave's own copy and the whole reason.
         raiseDebugError({
           turnId: assistantId,
-          code: `HTTP ${res.status}`,
+          code: writeAccessRequired ? "project_write_access_required" : `HTTP ${res.status}`,
           ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
         });
         publishStreamHealth({
@@ -6334,7 +6344,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }
   };
 
-  function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>) {
+  function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>, permissionOverride?: "read") {
     if (!lastFailedSend || busy) return;
     setError(null);
     setLastFailedSend(null);
@@ -6342,12 +6352,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       (lastFailedSend.promptOverride
         ? { promptOverride: lastFailedSend.promptOverride }
         : undefined);
+    const controls = lastFailedSend.controls;
     void sendRaw(
       lastFailedSend.text,
       lastFailedSend.attachments,
       lastFailedSend.mentionedFiles ?? [],
       optionOverrides ? { ...savedOptions, ...optionOverrides } : savedOptions,
-      lastFailedSend.controls,
+      controls && permissionOverride ? { ...controls, permissionMode: permissionOverride } : controls,
     );
   }
 
@@ -9160,7 +9171,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           }
           canRetry={!!lastFailedSend}
           busy={busy}
-          onRetry={retryLastSend}
+          onRetry={debugError?.code === "project_write_access_required"
+            ? () => retryFailedSend(undefined, "read")
+            : retryLastSend}
           onOpenDebug={openDebug}
           onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
           onOpenSetup={() => window.dispatchEvent(new CustomEvent("cave:onboarding-open"))}
