@@ -14,6 +14,8 @@ From the UI workspace run `pnpm build`, `pnpm package:check` and `pnpm --filter 
 
 The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync selects a stable release from the current or a newer version series. It requires GitHub’s immutable-release flag, verifies the downloaded archive against the signed release attestation, and checks its SHA-256 digest before installing it. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
 
+To verify which scheduled run opened a dependency PR, run `python3 scripts/verify-canonical-ui-proposal.py VERSION PR_NUMBER RUN_ID` while its GitHub Actions logs are retained. The command uses read access through GitHub CLI. It checks the PR creation response in the successful proposal step, the consumer checks in that attempt, and the manifest, archive digest and lockfile integrity at the PR head. For a manually dispatched run, add `--event workflow_dispatch`. To inspect an earlier attempt, add `--attempt NUMBER`.
+
 To roll back, restore the previously reviewed dependency, lockfile and tarball from the earlier consumer revision, install with a frozen lockfile, and rebuild. A version change cannot alter an already-built desktop installation.
 
 ## Inventory
