@@ -16,7 +16,7 @@ import "@/styles/cave-chat.css";
 // come from the shared pure model in `@/lib/chat-start-from`, never from the
 // caller's own arithmetic.
 
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Icon } from "@/lib/icon";
 import type { StartFromGroupMeta, StartFromKind } from "@/lib/chat-start-from";
@@ -63,6 +63,8 @@ export function ChatStartFromBands({
   label?: string;
 }) {
   const tabsId = useId();
+  const pagerRef = useRef<HTMLDivElement>(null);
+  const transferPagerFocus = useRef(false);
   const [activeKind, setActiveKind] = useState<StartFromKind | null>(bands[0]?.meta.kind ?? null);
   const [pageByKind, setPageByKind] = useState<Partial<Record<StartFromKind, number>>>({});
   const activeBand = bands.find((band) => band.meta.kind === activeKind) ?? bands[0] ?? null;
@@ -88,9 +90,19 @@ export function ChatStartFromBands({
     }
   }, [activeKind, bands]);
 
+  useLayoutEffect(() => {
+    if (transferPagerFocus.current) {
+      transferPagerFocus.current = false;
+      pagerRef.current?.querySelector<HTMLButtonElement>("button:enabled")?.focus();
+    }
+  }, [page]);
+
   if (!activeBand) return null;
 
-  const setPage = (next: number) => {
+  const setPage = (next: number, trigger: HTMLButtonElement) => {
+    // At a boundary the focused button becomes disabled. Move focus after
+    // React has enabled its sibling so the reader can immediately page back.
+    transferPagerFocus.current = trigger === document.activeElement && (next === 0 || next === pageCount - 1);
     setPageByKind((current) => ({
       ...current,
       [activeBand.meta.kind]: Math.min(Math.max(next, 0), pageCount - 1),
@@ -199,21 +211,21 @@ export function ChatStartFromBands({
         </div>
 
         {pageCount > 1 ? (
-          <div className="cave-sf__pager" aria-label={`${activeBand.meta.label} pages`}>
-            <span>{page + 1} / {pageCount}</span>
+          <div ref={pagerRef} className="cave-sf__pager" role="group" aria-label={`${activeBand.meta.label} pages`}>
+            <span aria-live="polite" aria-atomic="true">{page + 1} / {pageCount}</span>
             <IconButton
               icon="ph:caret-left"
               variant="secondary"
               aria-label="Previous start-from page"
               disabled={page === 0}
-              onClick={() => setPage(page - 1)}
+              onClick={(event) => setPage(page - 1, event.currentTarget)}
             />
             <IconButton
               icon="ph:caret-right"
               variant="secondary"
               aria-label="Next start-from page"
               disabled={page === pageCount - 1}
-              onClick={() => setPage(page + 1)}
+              onClick={(event) => setPage(page + 1, event.currentTarget)}
             />
           </div>
         ) : null}

@@ -104,6 +104,40 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   await info.attach("theme-samples", { body: JSON.stringify(samples, null, 2), contentType: "application/json" });
 });
 
+test("Chat task pages preserve keyboard focus at both ends @canonical-chat-pager", async ({ page, isMobile }, info) => {
+  await installChatContext(page);
+  const now = new Date().toISOString();
+  const cards = Array.from({ length: 5 }, (_, index) => ({
+    id: `pager-${index}`, title: `Review task ${index + 1}`, status: "inbox",
+    priority: "medium", familiarId: "cody", projectId: null, cwd: null, createdAt: now, updatedAt: now,
+  }));
+  await page.route("**/api/board**", route => route.fulfill({ json: { ok: true, cards } }));
+  await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
+  await page.goto("/?mode=chat");
+  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+
+  const dashboard = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
+  const pager = dashboard.getByRole("group", { name: "Tasks pages" });
+  const next = pager.getByRole("button", { name: "Next start-from page" });
+  const previous = pager.getByRole("button", { name: "Previous start-from page" });
+  const deck = dashboard.getByRole("tabpanel", { name: /Tasks/ });
+  await expect(previous).toBeDisabled();
+  await expect(next).toHaveAttribute("data-slot", "button");
+  const first = await deck.innerText();
+
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(pager).toContainText("2 / 2");
+  await expect(deck).not.toHaveText(first, { useInnerText: true });
+  await expect(next).toBeDisabled();
+  await expect(previous).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeFocused();
+  await expect(deck).toHaveText(first, { useInnerText: true });
+  await pager.screenshot({ path: info.outputPath("start-from-pager.png") });
+});
+
 test("transcript search keeps its filters, hit navigation and composer draft @canonical-transcript-find", async ({ page }, info) => {
   await installChatContext(page);
   await page.goto("/?mode=chat");

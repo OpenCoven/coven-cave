@@ -207,31 +207,6 @@ test.describe("chat boot landing", () => {
     await expect(takeover).toHaveCount(0, { timeout: 15_000 });
   });
 
-  test("the Tasks source pages work with the keyboard @canonical-chat-pager", async ({ page, isMobile }, info) => {
-    await seed(page);
-    await page.route("**/api/board**", route => route.fulfill({ json: { ok: true, cards: Array.from({ length: 5 }, (_, index) => ({
-      ...BOARD.cards[0], id: `pager-${index}`, title: `Review task ${index + 1}`,
-    })) } }));
-    await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
-    await page.route("**/api/inbox", route => route.fulfill({ json: { ok: true, items: [] } }));
-    await page.goto("/?mode=chat");
-    if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
-    const dashboard = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
-    const next = dashboard.getByRole("button", { name: "Next start-from page" });
-    const previous = dashboard.getByRole("button", { name: "Previous start-from page" });
-    await expect(previous).toBeDisabled();
-    await expect(next).toHaveAttribute("data-slot", "button");
-    const first = await dashboard.locator(".cave-sf__deck").innerText();
-    await expect(next).toBeEnabled();
-    await next.press("Enter");
-    await expect(next).toBeDisabled();
-    await expect(dashboard.locator(".cave-sf__deck")).not.toHaveText(first, { useInnerText: true });
-    await previous.press("Space");
-    await expect(previous).toBeDisabled();
-    await expect(dashboard.locator(".cave-sf__deck")).toHaveText(first, { useInnerText: true });
-    await dashboard.locator(".cave-sf__pager").screenshot({ path: info.outputPath("start-from-pager.png") });
-  });
-
   test("landing surfaces board work and voice call from turn zero", async ({ page }) => {
     await seed(page);
     let voiceConversationCreateCalls = 0;
