@@ -122,19 +122,6 @@
   cursor: text;
 }
 
-.coven-tab__title-input {
-  flex: none;
-  width: 14rem;
-  min-height: 32px;
-  padding: 0 var(--space-2);
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 55%, transparent);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--text-md);
-  font-weight: 500;
-  outline: none;
-}
 
 .coven-tab__members {
   display: flex;

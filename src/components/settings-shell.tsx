@@ -1071,11 +1071,11 @@ function WorkspacePathField() {
 
   return (
     <div className="settings-workspace-control">
-      <input
+      <Input
         value={path}
         readOnly
         aria-label="Workspace path"
-        className="settings-workspace-path focus-ring"
+        className="font-mono"
       />
       <div className="settings-workspace-actions">
         <Button
@@ -1331,12 +1331,12 @@ function OmnigentSettingsGroup() {
         label="Default workspace"
         hint="Fallback absolute path when the selected host has no entry in the host workspace map."
       >
-        <input
+        <Input
           value={workspace}
           onChange={(e) => setWorkspace(e.target.value)}
           aria-label="Default Omnigent workspace"
           placeholder="/home/you/project"
-          className="w-full min-w-[260px] max-w-md rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-1.5 font-mono text-[length:var(--text-xs)] text-[var(--text-primary)] outline-none"
+          className="max-w-md font-mono"
           spellCheck={false}
         />
       </SettingControlRow>

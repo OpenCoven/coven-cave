@@ -1673,11 +1673,11 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
             {/* Header */}
             <header className="coven-tab__header">
               {renaming ? (
-                <input
+                <Input
                   autoFocus
                   defaultValue={activeGroup.name}
                   aria-label="Coven name — Enter saves, Escape cancels"
-                  className="coven-tab__title-input focus-ring-inset"
+                  className="w-56 max-w-full font-medium"
                   onBlur={(e) => {
                     renameGroup(e.target.value);
                     setRenaming(false);

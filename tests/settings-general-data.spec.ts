@@ -107,7 +107,10 @@ test("backup fields preserve draft values and commit the destination and retenti
   const destination = page.getByRole("textbox", { name: "Backup destination folder" });
   const retention = page.getByRole("spinbutton", { name: "Snapshots to keep" });
   const password = page.getByLabel("Sync passphrase", { exact: true });
-  for (const field of [destination, retention, password]) {
+  const workspace = page.getByRole("textbox", { name: "Workspace path", exact: true });
+  await expect(workspace).toHaveJSProperty("readOnly", true);
+  await expect(workspace).toHaveValue("/test/workspaces");
+  for (const field of [destination, retention, password, workspace]) {
     await expect(field).toHaveAttribute("data-slot", "input");
   }
   await expect(password).toHaveAttribute("type", "password");

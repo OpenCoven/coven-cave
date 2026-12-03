@@ -141,6 +141,12 @@ const checkboxSurfaces = new Set([
 ]);
 const textInputTypes = new Set(["text", "search", "email", "url", "password", "tel"]);
 
+const standardInputSurfaces = new Set([
+  "canvas-editor", "chat-settings-view", "familiar-studio-brain-tab", "github-view", "group-chat-view",
+  "settings-shell", "stitch-intake", "vault-panel", "voice-provider-settings",
+].map(name => `src/components/${name}.tsx`));
+const standardInputTypes = new Set([...textInputTypes, "number"]);
+
 const boardFieldSurfaces = new Set([
   "board-inspector", "board-inspector-debug", "board-view", "board-gantt",
   "new-card-modal", "project-settings-modal", "asana-connect-inline",
@@ -221,6 +227,9 @@ function scanTsxSource(sourcePath, source) {
       if (tag === "input") {
         const attribute = name => node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === name);
         const types = tsxStringValues(attribute("type")?.initializer).map(value => value.toLowerCase());
+        if (standardInputSurfaces.has(path) && (!attribute("type") || types.some(type => standardInputTypes.has(type)))) {
+          addFinding("components/no-native-migrated-control", attribute("aria-label") ?? node);
+        }
         if (types.includes("search")) addFinding("components/no-native-search", node);
         if (types.includes("range")) addFinding("components/no-native-range", node);
         if (checkboxSurfaces.has(path) && types.includes("checkbox")) {

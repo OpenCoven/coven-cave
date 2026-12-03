@@ -1126,8 +1126,7 @@ export function CanvasEditor(props: {
                       <div className="canvas-editor__delivery-form">
                         <label>
                           <span>Commit message</span>
-                          <input
-                            className="focus-ring"
+                          <Input
                             value={commitMessage}
                             onChange={(event) => setCommitMessage(event.target.value)}
                             placeholder="Describe the UI change"
@@ -1151,8 +1150,7 @@ export function CanvasEditor(props: {
                         </p>
                         <label>
                           <span>Pull request title</span>
-                          <input
-                            className="focus-ring"
+                          <Input
                             value={prTitle}
                             onChange={(event) => setPrTitle(event.target.value)}
                             placeholder="Pull request title"
@@ -1251,8 +1249,9 @@ export function CanvasEditor(props: {
                 {NUMBER_ROWS.map((row) => (
                   <div key={row.key} className="canvas-editor__insp-row">
                     <span className="canvas-editor__insp-label">{row.label}</span>
-                    <input
-                      className="canvas-editor__insp-num focus-ring"
+                    <Input
+                      density="compact"
+                      className="w-20 flex-none font-mono"
                       type="number"
                       min={0}
                       max={64}

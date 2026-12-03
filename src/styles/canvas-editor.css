@@ -373,7 +373,6 @@
   font-size: var(--text-2xs);
   font-weight: 600;
 }
-.canvas-editor__delivery-form input,
 .canvas-editor__delivery-form textarea {
   width: 100%;
   border: 1px solid var(--border-hairline);
@@ -487,19 +486,6 @@
   color: var(--text-secondary);
   flex: 1;
   min-width: 0;
-}
-.canvas-editor__insp-num {
-  width: 74px;
-  height: 28px;
-  font: inherit;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: var(--text-xs);
-  flex: none;
-  padding: 0 var(--space-2);
-  color: var(--text-primary);
-  background: var(--bg-base);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
 }
 .canvas-editor__insp-unit {
   font-family: var(--font-mono), ui-monospace, monospace;

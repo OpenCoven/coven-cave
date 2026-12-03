@@ -8,6 +8,8 @@ Buttons, inputs, segmented controls, disclosures and cards refer to the public O
 
 The nine Input groups below now use the public component at all 23 reviewed locations. The same change covers two adjacent backup settings fields for destination and snapshot retention. The Settings browser tests cover password masking, enabling Restore, preserving an unsaved draft and committing edits with Enter or Tab.
 
+Six adjacent fields also use Input for the Canvas inspector, commit message and pull request title, group rename, and two workspace paths. Cave’s consistency check covers all nine screens. Settings retains the inline stop-phrase entry beside its removable chips so the entire editor has one focus surface. Issue #6613 owns that exception.
+
 ## Adoption review
 
 | Source and lines | Decision | Behavior |
