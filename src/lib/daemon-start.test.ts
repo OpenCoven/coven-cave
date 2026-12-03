@@ -527,6 +527,33 @@ test("an exited but unhealthy launcher is cleaned up before it is reported", asy
   assert.deepEqual(result.cleanup, { attempted: true, completed: true, mode: "windows-tree" });
 });
 
+for (const [reason, code] of [
+  ["mobile gateway initialization failed; check mobile/gateway.json, its permissions and local address/port availability", "mobile_gateway_failed"],
+  ["invalid mobile gateway configuration; check mobile/gateway.json", "mobile_gateway_configuration"],
+] as const) {
+  test(`an exited launcher reports ${code} for its mobile gateway failure`, async () => {
+    const child = fakeChild();
+    const result = await startLocalDaemon({
+      restart: true,
+      startTimeoutMs: 1,
+      probe: async () => ({ ok: false }),
+      spawnImpl: () => {
+        queueMicrotask(() => {
+          child.stderr.write(`Error: ${reason}: address already in use at /private/example\n`);
+          child.emit("close", 1);
+        });
+        return child;
+      },
+      terminateLaunchTree: async () => ({ attempted: true, completed: true, mode: "process-group" }),
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, code);
+    assert.equal(result.exitCode, 1);
+    assert.doesNotMatch(result.error, /\/private\/example/);
+    assert.equal(result.cleanup?.completed, true);
+  });
+}
+
 test("an occupied-address launcher failure is named, not reported as a bare early exit", async () => {
   const child = fakeChild();
   let cleanupCalls = 0;
