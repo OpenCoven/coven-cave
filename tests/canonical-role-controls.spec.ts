@@ -29,7 +29,14 @@ test("the Writing Desk keeps draft and scope when navigating its shared controls
   await newDraft.press("Enter");
   const body = page.getByRole("textbox", { name: "Draft body" });
   await expect(body).toHaveAttribute("data-slot", "textarea");
+  // Compact layouts open Publishing over the canvas when creating a draft.
+  const hidePublishing = page.getByRole("button", { name: "Hide Publishing", exact: true });
+  const showPublishing = page.getByRole("button", { name: "Show Publishing", exact: true });
+  if (await hidePublishing.isVisible()) await hidePublishing.click();
+  await body.click();
   await body.fill("Verify the revised publication.");
+  await expect(page.getByLabel("Draft stats")).toContainText("4 words");
+  if (await showPublishing.isVisible()) await showPublishing.click();
   const scope = page.getByRole("group", { name: "Publish scope" });
   const all = scope.getByRole("button", { name: "All familiars" });
   await all.press("Space");
