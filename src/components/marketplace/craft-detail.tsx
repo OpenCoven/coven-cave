@@ -5,6 +5,7 @@ import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import { MarketplaceLogo } from "@/components/marketplace/marketplace-logo";
 import { isCraftInstallationVerified, type MarketplacePlugin } from "@/lib/marketplace-catalog";
@@ -251,9 +252,7 @@ export function CraftDetail({
             <h2>{plugin.displayName}</h2>
             <p>{plugin.description}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close Craft details" className="focus-ring craft-dossier__close">
-            <Icon name="ph:x" width={16} />
-          </button>
+          <IconButton icon="ph:x" size="lg" aria-label="Close Craft details" onClick={onClose} />
         </header>
 
         <div className="craft-dossier__body">
