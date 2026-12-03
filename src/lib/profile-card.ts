@@ -2,7 +2,7 @@
  * Profile card model — the pure numbers layer behind the Kaito-style profile
  * cards (cave-ujbr). One familiar (or the human operator) in, one render-ready
  * model out: an adaptive activity heatmap, streaks, busiest day,
- * share-of-coven percentage, weekly + cumulative sparkline series, stat tiles,
+ * share-of-coven percentage, weekly session series, stat tiles,
  * and a ranked top-collaborators row.
  *
  * No React, no fetch — unit-tested in profile-card.test.ts. All day bucketing
@@ -48,27 +48,17 @@ export type ProfileHeatmap = {
 
 export type ProfileSeriesPoint = { label: string; value: number };
 
-export type ProfileStatTile = { label: string; value: string };
+export type ProfileStatTile = { label: string; value: string; unavailable?: boolean };
 
 export type ProfileCollaborator = { familiarId: string; count: number };
 
 export type ProfileCardModel = {
   kind: ProfileKind;
-  /**
-   * The rail chip's count. For a familiar it is the shared
-   * `COUNT_LABELS.recentSessions` definition (issue 6357), so the card agrees with
-   * the roster and the analytics dock; for the human card it is the windowed
-   * total.
-   */
-  sessionsTotal: number;
-  /** Label for {@link sessionsTotal}. */
-  sessionsTotalLabel: string;
   statTiles: ProfileStatTile[];
   heatmap: ProfileHeatmap;
   sessionsPanel: {
-    total: number;
-    /** Running total per week column — the "up and to the right" line. */
-    cumulative: ProfileSeriesPoint[];
+    /** Sessions per week column. */
+    weekly: ProfileSeriesPoint[];
     busiestDay: { key: string; count: number } | null;
     /** Subject share of every coven session in the window, 0..100. */
     sharePct: number;
@@ -76,8 +66,6 @@ export type ProfileCardModel = {
   streakPanel: {
     current: number;
     longest: number;
-    /** Sessions per week column. */
-    weekly: ProfileSeriesPoint[];
     /** Share of window days with any activity, 0..100. */
     activeDaysPct: number;
   };
@@ -248,15 +236,6 @@ export function weeklySeries(heatmap: ProfileHeatmap): ProfileSeriesPoint[] {
   });
 }
 
-/** Running total across the weekly series. */
-export function cumulativeSeries(weekly: ProfileSeriesPoint[]): ProfileSeriesPoint[] {
-  let total = 0;
-  return weekly.map((point) => {
-    total += point.value;
-    return { label: point.label, value: total };
-  });
-}
-
 /**
  * Top-collaborator ranking. The human's card ranks familiars by their session
  * counts (the roster the operator works with most). A familiar's card ranks
@@ -361,8 +340,6 @@ export function buildProfileCardModel(input: ProfileCardInput): ProfileCardModel
 
   const heatmap = buildProfileHeatmap(allSubject, now);
   const streaks = computeStreaks(heatmap);
-  const weekly = weeklySeries(heatmap);
-  const cumulative = cumulativeSeries(weekly);
 
   const thirtyCutoff = now - THIRTY_DAYS_MS;
   const activeCutoff = now - ACTIVE_WINDOW_MS;
@@ -384,7 +361,6 @@ export function buildProfileCardModel(input: ProfileCardInput): ProfileCardModel
   const statTiles: ProfileStatTile[] =
     input.kind === "human"
       ? [
-          { label: "total sessions", value: compactCount(subject.length) },
           { label: "sessions (30d)", value: compactCount(last30d) },
           { label: "familiars", value: compactCount(input.familiarCount ?? input.familiarIds.length) },
           // Operator-initiated rows are Cave conversations without a
@@ -397,27 +373,23 @@ export function buildProfileCardModel(input: ProfileCardInput): ProfileCardModel
           { label: "sessions (30d)", value: compactCount(last30d) },
           {
             label: COUNT_LABELS.memories.toLowerCase(),
-            value: memoryCountDisplay(input.memoryCount ?? null, compactCount).value,
+            ...memoryCountDisplay(input.memoryCount ?? null, compactCount),
           },
           { label: "active now", value: compactCount(activeNow) },
         ];
 
   return {
     kind: input.kind,
-    sessionsTotal: input.kind === "human" ? subject.length : familiarRecent,
-    sessionsTotalLabel: input.kind === "human" ? "coven sessions" : COUNT_LABELS.recentSessions.toLowerCase(),
     statTiles,
     heatmap,
     sessionsPanel: {
-      total: subject.length,
-      cumulative,
+      weekly: weeklySeries(heatmap),
       busiestDay: busiestDay(heatmap),
       sharePct: pct(subject.length, allWindowed.length),
     },
     streakPanel: {
       current: streaks.current,
       longest: streaks.longest,
-      weekly,
       activeDaysPct: pct(heatmap.activeDays, heatmap.windowDays),
     },
     collaborators: rankCollaborators({

@@ -24,7 +24,7 @@
 import { IconButton } from "@/components/ui/icon-button";
 import {
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -83,7 +83,7 @@ export function HomeContinue({ sessions, familiarNameById, onOpenSession }: Prop
   // The deck remounts on a page turn (its cards are keyed by session id), so
   // whatever had focus is gone by the time this runs. Put it back where the
   // interaction said it should be.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const target = pendingFocusRef.current;
     pendingFocusRef.current = null;
     if (!target) return;

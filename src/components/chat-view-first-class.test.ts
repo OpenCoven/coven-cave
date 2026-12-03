@@ -105,13 +105,13 @@ assert.match(
 
 assert.match(
   source,
-  /aria-label="Cancel response"[\s\S]*<Icon name="ph:x-bold"/,
-  "Cancel should be a named icon button, not a raw square glyph",
+  /aria-label="Cancel response"\s+aria-keyshortcuts="Escape"\s*>\s*esc · stop/,
+  "Stop exposes its accessible name and keyboard shortcut",
 );
 
 assert.match(
   source,
-  /aria-label=\{planSelected \? "Draft plan" : "Send message"\}[\s\S]*<Icon name="ph:arrow-up-bold"/,
+  /<ComposerSubmitButton[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "Send should be a named icon button, not a raw arrow glyph",
 );
 

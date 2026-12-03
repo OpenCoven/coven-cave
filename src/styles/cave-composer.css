@@ -1273,45 +1273,16 @@
   flex: 0 0 auto;
 }
 
-/* All submit states share the toolbar control shape. */
+/* Submit and Stop use the public button treatments. Layout owns their touch target. */
 .cave-composer-send {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
-  border: 1px solid var(--accent-presence);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--accent-presence);
-  cursor: pointer;
+  width: var(--space-8);
+  height: var(--space-8);
 }
-
-.cave-composer-send[data-typing="true"] {
-  background: color-mix(in oklch, var(--accent-presence) 18%, transparent);
-}
-
-.cave-composer-send:hover:not(:disabled):not(.cave-composer-send--busy) {
-  background: color-mix(in oklch, var(--accent-presence) 26%, transparent);
-}
-
-.cave-composer-send:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-
-.cave-composer-send--busy {
-  border-color: transparent;
-  background: color-mix(in oklch, var(--color-danger) 90%, transparent);
-  color: var(--color-danger-foreground);
-}
-
-.cave-composer-send--busy:hover {
-  background: var(--color-danger);
-}
-
-.cave-composer-send--queue {
-  background: color-mix(in oklch, var(--accent-presence) 18%, transparent);
+.cave-composer-stop {
+  width: auto;
+  padding-inline: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }
 
 /* Input wrap — positioning anchor for affordances layered over the input
@@ -1492,6 +1463,8 @@
     min-height: var(--touch-target);
     -webkit-tap-highlight-color: transparent;
   }
+
+  .cave-composer-stop { min-height: var(--touch-target); }
 
   .cave-composer-tools-tab,
   .cave-composer-task-tab {

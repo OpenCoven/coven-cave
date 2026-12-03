@@ -28,6 +28,7 @@ import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { InitialCommandControls } from "@/lib/command-controls";
 import type { ModelControlFamily, ModelControlValues } from "@/lib/model-control-capabilities";
 import { Icon } from "@/lib/icon";
+import { ComposerSubmitButton } from "@/components/composer-submit-button";
 import { ComposerModeTabs } from "@/components/composer-mode-tabs";
 import { isRuntimeDefaultModelArg, resolveModelArg } from "@/lib/slash-model";
 import {
@@ -1227,26 +1228,13 @@ export function HomeComposer({
 
             </div>
             <div className="cave-composer-submit-row">
-              {/* Circular 32px send (chat revamp 1d): accent outline at rest,
-                  ~18% accent tint while the draft is non-empty. */}
-              <button
-                type="button"
+              <ComposerSubmitButton
                 onClick={() => void handleSubmit()}
-                disabled={
-                  (!text.trim() && attachments.length === 0) ||
-                  !rosterReady || attachmentsReading || sending
-                }
-                data-typing={text.trim() ? "true" : undefined}
-                className="cave-composer-send focus-ring transition-colors"
+                disabled={(!text.trim() && attachments.length === 0) || !rosterReady || attachmentsReading}
+                loading={sending}
                 title={`${submitLabel} (${keys.enter})`}
                 aria-label={submitLabel}
-              >
-                {sending ? (
-                  <span className="hc-spinner" />
-                ) : (
-                  <Icon name="ph:arrow-up-bold" width={13} aria-hidden />
-                )}
-              </button>
+              />
             </div>
           </div>
 
@@ -1301,6 +1289,7 @@ export function HomeComposer({
         <div className="cave-composer-footer-band home-composer-toolbar">
           <div className="home-composer-toolbar__left">
             <ComposerContextChips
+              neutralRuntimeIcon
               projects={projects}
               projectValue={projectValue ?? NO_PROJECT_ID}
               allowNoProject
