@@ -182,7 +182,7 @@ export default function BeautifulUiGallery() {
     // h-dvh + overflow-y-auto: globals.css keeps the app shell viewport-locked
     // with `overflow: hidden` on html/body, so the window never scrolls and a
     // long reference page must own its own scrolling — same as /aesthetic.
-    <main className="mx-auto flex h-dvh max-w-[900px] flex-col gap-8 overflow-y-auto bg-bui-canvas p-6">
+    <main className="mx-auto flex h-dvh w-full max-w-[900px] flex-col gap-8 overflow-y-auto bg-bui-canvas p-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-[length:var(--text-xl)] font-semibold text-bui-ink">
           Beautiful UI

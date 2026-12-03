@@ -1,5 +1,7 @@
 "use client";
 
+import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
+
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
@@ -188,18 +190,17 @@ export function FamiliarStudioLookTab({ familiar, allFamiliars }: Props) {
               Drop a PNG, JPEG, WebP, or SVG. Large raster images are downsized automatically, or
             </span>
           )}
-          <label className="familiar-studio-look__upload">
+          <FilePickerButton
+            density="compact"
+            accept={FAMILIAR_IMAGE_ACCEPT}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void onFile(file);
+              e.target.value = "";
+            }}
+          >
             <Icon name="ph:cloud-arrow-up-bold" width={14} /> Choose file
-            <input type="file"
-              accept={FAMILIAR_IMAGE_ACCEPT}
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void onFile(file);
-                e.target.value = "";
-              }}
-            />
-          </label>
+          </FilePickerButton>
         </div>
         {toast ? <p className="familiar-studio-look__toast" role="status">{toast}</p> : null}
       </section>
@@ -401,21 +402,19 @@ function FamiliarBackdropSection({ familiarId }: { familiarId: string }) {
         </Switch>
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="familiar-studio-look__upload">
+        <FilePickerButton
+          density="compact"
+          accept="image/png,image/jpeg,image/webp,image/avif,image/heic,image/heif"
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void pickImage(file);
+            e.target.value = "";
+          }}
+        >
           <Icon name="ph:cloud-arrow-up-bold" width={14} />
           {previewUrl ? " Replace image" : " Choose image"}
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/avif,image/heic,image/heif"
-            hidden
-            disabled={busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void pickImage(file);
-              e.target.value = "";
-            }}
-          />
-        </label>
+        </FilePickerButton>
         {previewUrl ? (
           <>
             <img

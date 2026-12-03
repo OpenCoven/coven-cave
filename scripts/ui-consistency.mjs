@@ -116,6 +116,29 @@ const migratedAdapters = new Set([
 migratedAdapters.add("src/components/composer-submit-button.tsx");
 const nativeControls = new Set(["button", "input", "textarea", "select", "details", "summary"]);
 
+// These host-owned actions also receive dropped files or open the chooser from
+// a portaled menu. Their single hidden backing input is outside the tab order.
+const nativeFileTriggers = new Map([
+  ["src/components/home-composer.tsx", "fileInputRef"],
+  ["src/components/chat-view.tsx", "fileInputRef"],
+  ["src/components/board-inspector.tsx", "fileInputRef"],
+  ["src/components/familiar-studio-inline.tsx", "inputRef"],
+]);
+
+const checkboxSurfaces = new Set([
+  "src/components/marketplace/craft-detail.tsx",
+  "src/components/marketplace/craft-create-drawer.tsx",
+  "src/components/settings-github.tsx",
+  "src/components/code-new-session.tsx",
+  "src/components/vault-panel.tsx",
+  "src/components/settings-shell.tsx",
+  "src/components/thread-signals-section.tsx",
+  "src/components/grimoire-graph-view.tsx",
+  "src/components/first-use-guide.tsx",
+  "src/components/settings-device-access.tsx",
+  "src/components/projects-view.tsx",
+  "src/components/ui/beautiful/RecordsTable.tsx",
+]);
 const textInputTypes = new Set(["text", "search", "email", "url", "password", "tel"]);
 
 const boardFieldSurfaces = new Set([
@@ -126,6 +149,7 @@ const chartChoiceSurfaces = new Set([
   "src/components/role-surfaces/chart-room-chain.tsx",
   "src/components/role-surfaces/navigator-surface.tsx",
 ]);
+const setupInputTypes = new Set([...textInputTypes, "radio"]);
 const seedInputTypes = new Set([...textInputTypes, "radio", "checkbox"]);
 const subscriptionInputTypes = new Set([...textInputTypes, "checkbox"]);
 const boardInputTypes = new Set([...textInputTypes, "date"]);
@@ -171,6 +195,7 @@ function scanTsxSource(sourcePath, source) {
       ),
     });
   };
+  let fileTriggerUsed = false;
   const inspectCopy = (values, node) => {
     if (values.some((value) => value.includes("..."))) {
       addFinding("copy/no-ascii-ellipsis", node);
@@ -193,6 +218,23 @@ function scanTsxSource(sourcePath, source) {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const path = toPosix(sourcePath);
       const tag = node.tagName.getText(sourceFile);
+      if (tag === "input") {
+        const attribute = name => node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === name);
+        const types = tsxStringValues(attribute("type")?.initializer).map(value => value.toLowerCase());
+        if (types.includes("search")) addFinding("components/no-native-search", node);
+        if (types.includes("range")) addFinding("components/no-native-range", node);
+        if (checkboxSurfaces.has(path) && types.includes("checkbox")) {
+          addFinding("components/no-native-migrated-control", node);
+        }
+        if (types.includes("file")) {
+          const ref = attribute("ref")?.initializer;
+          const hidden = attribute("hidden");
+          const backingInput = !fileTriggerUsed && hidden && !hidden.initializer && ref && ts.isJsxExpression(ref) &&
+            ref.expression && ts.isIdentifier(ref.expression) && nativeFileTriggers.get(path) === ref.expression.text;
+          if (backingInput) fileTriggerUsed = true;
+          else addFinding("components/no-native-file-picker", node);
+        }
+      }
       const isChartChoice = chartChoiceSurfaces.has(path) && tag === "button" &&
         node.attributes.properties.some(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "aria-pressed");
       const role = node.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "role");
@@ -200,17 +242,13 @@ function scanTsxSource(sourcePath, source) {
       const isXRadio = path === "src/components/role-surfaces/x-comms/segmented.tsx" && tag === "button";
       const isFeedbackControl = path === "src/components/auto-mode-feedback-modal.tsx" && (tag === "button" || tag === "textarea");
       const isHostField = path === "src/components/composer-host-chip.tsx" && isNativeTextField(node, sourceFile, textInputTypes);
+      const isSetupControl = path === "src/components/first-use-guide.tsx" &&
+        (tag === "button" || isNativeTextField(node, sourceFile, setupInputTypes));
       const isSeedField = path === "src/components/marketplace/knowledge-pack-seed-modal.tsx" &&
         (isNativeTextField(node, sourceFile, seedInputTypes) || (tag === "button" && tsxStringValues(role?.initializer).includes("radio")));
       const isSubscriptionField = path === "src/components/github-subscriptions-modal.tsx" && isNativeTextField(node, sourceFile, subscriptionInputTypes);
-      if (isSeedField || isSubscriptionField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
+      if (isSetupControl || isSeedField || isSubscriptionField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
         addFinding("components/no-native-migrated-control", node);
-      }
-      if (tag === "input") {
-        const type = node.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "type");
-        if (tsxStringValues(type?.initializer).some(value => value.toLowerCase() === "search")) {
-          addFinding("components/no-native-search", node);
-        }
       }
       if (/^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("switch")) {
         addFinding("components/no-native-switch", node);

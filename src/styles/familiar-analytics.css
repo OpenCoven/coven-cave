@@ -3175,14 +3175,6 @@
   gap: var(--space-2);
   min-width: 0;
 }
-.fa-thread-table__select-all {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
 .fa-thread-table-wrap {
   min-width: 0;
   /* Scrollable data table: the section spans both analytics columns, so the
@@ -3209,7 +3201,7 @@
   table-layout: fixed;
   font-size: var(--text-base);
 }
-.fa-thread-table__col-select { width: 34px; }
+.fa-thread-table__col-select { width: var(--touch-target); }
 .fa-thread-table__col-signal { width: 23%; }
 .fa-thread-table__col-type { width: 15%; }
 .fa-thread-table__col-state { width: 13%; }
@@ -3355,17 +3347,9 @@
 .fa-thread-table thead th .fa-thread-table__sort:hover {
   color: var(--text-primary);
 }
-.fa-thread-table__select {
+.fa-thread-table td.fa-thread-table__select {
+  padding-inline: 0;
   text-align: center;
-}
-.fa-thread-table__select input[type="checkbox"],
-.fa-thread-table__select-all input[type="checkbox"] {
-  accent-color: var(--accent-presence);
-  cursor: pointer;
-}
-.fa-thread-table__select input[type="checkbox"]:disabled {
-  cursor: default;
-  opacity: 0.4;
 }
 .fa-thread-table__actions {
   text-align: right;

@@ -14,6 +14,8 @@
  * window-level listeners on close.
  */
 
+import { captureViewerFocus } from "./markdown-viewer-focus";
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { staticPhosphorIcon } from "@/lib/static-phosphor-icon";
 
 const MIN_SCALE = 0.1;
@@ -31,6 +33,34 @@ type WiredEl = HTMLElement & { _mermaidWired?: boolean };
 
 let activeViewer: { close: () => void } | null = null;
 
+// WebKit can give a Mermaid flowchart a multi-thousand-unit viewBox even
+// when the drawing is only a few hundred units wide. Measure the live group
+// only when it accounts for all visible artwork in the SVG.
+function fitFlowchartViewBox(svg: SVGSVGElement): void {
+  if (!svg.querySelector(".flowchart-link")) return;
+  const graphics = Array.from(svg.children).filter(child =>
+    !child.matches("defs, style, title, desc, metadata, linearGradient, radialGradient"),
+  );
+  const group = graphics[0];
+  if (graphics.length !== 1 || !(group instanceof SVGGElement) || group.hasAttribute("transform")) return;
+
+  let drawing: DOMRect;
+  try {
+    drawing = group.getBBox();
+  } catch {
+    // Some browsers cannot measure an SVG in a hidden transcript.
+    return;
+  }
+  if (drawing.width <= 0 || drawing.height <= 0) return;
+  const padding = 8; // Mermaid's default flowchart diagramPadding, in SVG units.
+  const width = drawing.width + padding * 2;
+  const height = drawing.height + padding * 2;
+  const view = svg.viewBox.baseVal;
+  if (view.width <= width * 2 && view.height <= height * 2) return;
+  svg.setAttribute("viewBox", `${drawing.x - padding} ${drawing.y - padding} ${width} ${height}`);
+  svg.style.maxWidth = `min(100%, ${width}px)`;
+}
+
 /**
  * Wire every (rendered) mermaid diagram inside `container` with an Expand
  * button + click-to-open. Idempotent per DOM element via a `_mermaidWired`
@@ -45,22 +75,23 @@ export function wireMermaidDiagrams(container: HTMLElement): void {
     // Pre-render placeholder / render failure leaves no <svg> — skip; the next
     // settled render will replace this element and we'll wire that one.
     if (!svg) continue;
+    fitFlowchartViewBox(svg);
     (diagram as WiredEl)._mermaidWired = true;
     diagram.classList.add("cm-mermaid-diagram--interactive");
 
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "cm-mermaid-expand";
+    btn.className = buttonVariants({ size: "icon", variant: "outline", density: "compact", class: "cm-mermaid-expand" });
     btn.setAttribute("aria-label", "Expand diagram");
     btn.title = "Expand diagram";
     btn.innerHTML = EXPAND_ICON;
     btn.addEventListener("click", (event) => {
       event.stopPropagation();
-      openMermaidViewer(svg);
+      openMermaidViewer(svg, btn);
     });
     diagram.appendChild(btn);
 
-    diagram.addEventListener("click", () => openMermaidViewer(svg));
+    diagram.addEventListener("click", () => openMermaidViewer(svg, btn));
   }
 }
 
@@ -72,14 +103,16 @@ function naturalSize(svg: SVGSVGElement): { w: number; h: number } {
 }
 
 /** Open the fullscreen viewer for a (live, rendered) mermaid `<svg>`. */
-export function openMermaidViewer(source: SVGSVGElement): void {
+export function openMermaidViewer(source: SVGSVGElement, trigger?: HTMLElement): void {
   if (typeof document === "undefined") return;
   // Only one viewer at a time — reopening replaces any existing one.
   activeViewer?.close();
 
   const { w: baseW, h: baseH } = naturalSize(source);
 
-  const overlay = document.createElement("div");
+  const previousActive = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const restoreFocus = previousActive ? captureViewerFocus(previousActive, ".cm-mermaid-expand") : undefined;
+  const overlay = document.createElement("dialog");
   overlay.className = "cm-mermaid-viewer";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
@@ -116,32 +149,35 @@ export function openMermaidViewer(source: SVGSVGElement): void {
   const toolbar = document.createElement("div");
   toolbar.className = "cm-mermaid-viewer__toolbar";
 
-  const makeBtn = (cls: string, label: string, html: string) => {
+  const makeBtn = (label: string, html: string) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = `cm-mermaid-viewer__btn ${cls}`;
+    b.className = buttonVariants({ size: "icon", variant: "ghost", density: "compact", class: "cm-mermaid-viewer__btn" });
     b.setAttribute("aria-label", label);
     b.title = label;
     b.innerHTML = html;
     return b;
   };
 
-  const zoomOutBtn = makeBtn("", "Zoom out", MINUS_ICON);
+  const zoomOutBtn = makeBtn("Zoom out", MINUS_ICON);
   const level = document.createElement("span");
   level.className = "cm-mermaid-viewer__level";
-  const zoomInBtn = makeBtn("", "Zoom in", PLUS_ICON);
-  const fitBtn = makeBtn("", "Fit to screen", FIT_ICON);
-  const closeBtn = makeBtn("cm-mermaid-viewer__btn--close", "Close diagram viewer", CLOSE_ICON);
+  const zoomInBtn = makeBtn("Zoom in", PLUS_ICON);
+  const fitBtn = makeBtn("Fit to screen", FIT_ICON);
+  const closeBtn = makeBtn("Close diagram viewer", CLOSE_ICON);
 
   toolbar.append(zoomOutBtn, level, zoomInBtn, fitBtn, closeBtn);
   overlay.appendChild(toolbar);
 
   const hint = document.createElement("div");
   hint.className = "cm-mermaid-viewer__hint";
-  hint.textContent = "Scroll to zoom · drag to pan · Esc to close";
+  hint.textContent = matchMedia("(pointer: coarse)").matches
+    ? "Drag to pan · Use the buttons to zoom"
+    : "Scroll to zoom · drag to pan · Esc to close";
   overlay.appendChild(hint);
 
   document.body.appendChild(overlay);
+  overlay.showModal();
 
   // --- Transform state -------------------------------------------------------
   let scale = 1;
@@ -281,10 +317,12 @@ export function openMermaidViewer(source: SVGSVGElement): void {
     window.removeEventListener("pointerup", endDrag);
     window.removeEventListener("keydown", onKey, { capture: true });
     stage.removeEventListener("dblclick", onDblClick);
+    overlay.close();
     overlay.remove();
-    previousActive?.focus?.();
+    restoreFocus?.();
   }
 
+  overlay.addEventListener("cancel", event => { event.preventDefault(); close(); });
   closeBtn.addEventListener("click", close);
   zoomInBtn.addEventListener("click", () => zoomCenter(ZOOM_STEP));
   zoomOutBtn.addEventListener("click", () => zoomCenter(1 / ZOOM_STEP));
@@ -297,7 +335,6 @@ export function openMermaidViewer(source: SVGSVGElement): void {
   window.addEventListener("keydown", onKey, { capture: true });
   stage.addEventListener("dblclick", onDblClick);
 
-  const previousActive = document.activeElement as HTMLElement | null;
   activeViewer = { close };
 
   // Initial fit needs layout — clientWidth/Height are 0 until the overlay is in

@@ -1,5 +1,7 @@
 "use client";
 
+import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -265,7 +267,6 @@ function SummoningRite({
   const [glyph, setGlyph] = useState<string>(draft?.glyph || DEFAULT_GLYPH);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [aura, setAura] = useState<string | null>(draft?.aura ?? null);
-  const fileRef = useRef<HTMLInputElement | null>(null);
 
   // Stage IV — fine-tuning.
   const [model, setModel] = useState(draft?.model ?? "");
@@ -696,7 +697,6 @@ function SummoningRite({
                     setAvatarFile={setAvatarFile}
                     aura={aura}
                     setAura={setAura}
-                    fileRef={fileRef}
                   />
                 ) : (
                   <StageSummon
@@ -1322,6 +1322,28 @@ function StageName({
   );
 }
 
+function SummoningPortraitPicker({ file, onSelect, label }: {
+  file: File | null;
+  onSelect: (file: File) => void;
+  label: string;
+}) {
+  return (
+    <FilePickerButton
+      variant="secondary"
+      density="compact"
+      accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+      onChange={(event) => {
+        const selected = event.currentTarget.files?.[0];
+        if (selected) onSelect(selected);
+        event.currentTarget.value = "";
+      }}
+    >
+      <Icon name="ph:camera" />
+      {file ? "Replace photo" : label}
+    </FilePickerButton>
+  );
+}
+
 function StageForm({
   glyph,
   setGlyph,
@@ -1329,7 +1351,6 @@ function StageForm({
   setAvatarFile,
   aura,
   setAura,
-  fileRef,
 }: {
   glyph: string;
   setGlyph: (g: string) => void;
@@ -1337,7 +1358,6 @@ function StageForm({
   setAvatarFile: (f: File | null) => void;
   aura: string | null;
   setAura: (c: string | null) => void;
-  fileRef: RefObject<HTMLInputElement | null>;
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -1345,9 +1365,7 @@ function StageForm({
         <div className="mb-1 flex items-center justify-between">
           <span className={`${labelClass} mb-0`}>Sigil</span>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="xs" leadingIcon="ph:camera" onClick={() => fileRef.current?.click()}>
-              {avatarFile ? "Replace photo" : "Upload photo"}
-            </Button>
+            <SummoningPortraitPicker file={avatarFile} onSelect={setAvatarFile} label="Upload photo" />
             {avatarFile ? (
               <Button variant="ghost" size="xs" leadingIcon="ph:x" onClick={() => setAvatarFile(null)}>
                 Remove
@@ -1355,17 +1373,6 @@ function StageForm({
             ) : null}
           </div>
         </div>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0] ?? null;
-            if (file) setAvatarFile(file);
-            e.target.value = "";
-          }}
-        />
         {avatarFile ? (
           <p className="mb-1 text-[length:var(--text-xs)] text-[var(--text-muted)]">
             Photo attached · {avatarFile.name} — it becomes the portrait; the sigil stays as fallback.
@@ -1646,7 +1653,6 @@ function EnhancementRite({
   const [model, setModel] = useState(familiar.model ?? "");
   const [error, setError] = useState<string | null>(null);
   const [empowered, setEmpowered] = useState(false);
-  const fileRef = useRef<HTMLInputElement | null>(null);
 
   const vitality = useMemo(() => vitalityFor(familiar, memoryCount), [familiar, memoryCount]);
 
@@ -1837,9 +1843,7 @@ function EnhancementRite({
                   <div className="mb-1 flex items-center justify-between">
                     <h3 className="summoning-section__title">Form</h3>
                     <div className="flex items-center gap-2">
-                      <Button variant="secondary" size="xs" leadingIcon="ph:camera" onClick={() => fileRef.current?.click()}>
-                        {avatarFile ? "Replace photo" : "New portrait"}
-                      </Button>
+                      <SummoningPortraitPicker file={avatarFile} onSelect={setAvatarFile} label="New portrait" />
                       {avatarFile ? (
                         <Button variant="ghost" size="xs" leadingIcon="ph:x" onClick={() => setAvatarFile(null)}>
                           Remove
@@ -1847,17 +1851,6 @@ function EnhancementRite({
                       ) : null}
                     </div>
                   </div>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0] ?? null;
-                      if (file) setAvatarFile(file);
-                      e.target.value = "";
-                    }}
-                  />
                   <div role="listbox" aria-label="Starter sigils" className="summoning-glyphgrid">
                     {STARTER_GLYPHS.map((g) => (
                       <button

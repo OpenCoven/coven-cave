@@ -861,12 +861,6 @@
   color: var(--accent-presence);
 }
 
-.settings-profile__axes input {
-  width: 100%;
-  accent-color: var(--accent-presence);
-  cursor: pointer;
-}
-
 .settings-profile__axes output {
   font-weight: 500;
   text-align: right;

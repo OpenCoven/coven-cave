@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/vault-panel.css";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -343,15 +344,9 @@ function AddMappingForm({
               placeholder="What this secret is for"
             />
           </label>
-          <label className="vault-required-check">
-            <input
-              className="focus-ring"
-              type="checkbox"
-              checked={required}
-              onChange={(e) => setReq(e.target.checked)}
-            />
+          <Checkbox checked={required} onCheckedChange={setReq}>
             Required
-          </label>
+          </Checkbox>
         </DisclosureSection>
       </Disclosure>
       <div className="vault-add-footer">
