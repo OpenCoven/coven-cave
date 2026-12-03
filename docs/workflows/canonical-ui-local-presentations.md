@@ -10,6 +10,14 @@ The nine Input groups below now use the public component at all 23 reviewed loca
 
 Six adjacent fields also use Input for the Canvas inspector, commit message and pull request title, group rename, and two workspace paths. Cave’s consistency check covers all nine screens. Settings retains the inline stop-phrase entry beside its removable chips so the entire editor has one focus surface. Issue #6613 owns that exception.
 
+## Checking changes
+
+Run `pnpm check:ui-consistency` when changing desktop or web controls. It checks repeated static styling on native buttons, inputs, selects, textareas and disclosure summaries throughout `src`. A signature combines the native element, its static role and its sorted CSS classes. The check recognizes JSX string attributes and string literals in JSX expressions. It ignores controls with only focus or screen-reader utilities. Dynamic class expressions and controls constructed through factories still need the inventory review.
+
+The [baseline](../../scripts/native-presentation-baseline.json) records the count for each file and signature that occurs at least twice anywhere in the source. A duplicate that crosses a file boundary counts even if each file contains only one use. New or expanded repetitions fail with source locations. Use the shared component that owns the behavior, or document a necessary exception with its owner and rationale during review.
+
+After removing repetitions, run `node scripts/ui-consistency.mjs --ratchet-presentations` and commit the reduced baseline with the migration. This command can only retire allowances and leaves the baseline untouched when it finds an increase. `node scripts/ui-consistency.mjs --json` includes the same comparison for CI.
+
 ## Adoption review
 
 | Source and lines | Decision | Behavior |

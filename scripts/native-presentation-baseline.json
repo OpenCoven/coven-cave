@@ -1,0 +1,370 @@
+{
+  "version": 1,
+  "files": {
+    "src/components/arcade-panel.tsx": {
+      "button  arcade-panel__action focus-ring": 2
+    },
+    "src/components/automations/familiar-carousel.tsx": {
+      "button  focus-ring rituals-fam-card": 2
+    },
+    "src/components/automations/ritual-overview.tsx": {
+      "button  focus-ring-inset rituals-overview__need-main": 3
+    },
+    "src/components/board-inspector.tsx": {
+      "button  [align-items:center]! [background:transparent]! [border:0]! [color:var(--text-primary)]! [cursor:pointer]! [display:inline-flex]! [flex:1]! [gap:6px]! [min-width:0]! [padding:0]! [text-align:left]! board-github-attachment-open": 2,
+      "button  board-drawer-chat-cta": 2
+    },
+    "src/components/board-kanban.tsx": {
+      "button  board-swimlane-scroll-btn": 2
+    },
+    "src/components/bottom-terminal.tsx": {
+      "button  focus-ring grid h-5 hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] place-items-center rounded text-[var(--text-muted)] w-5": 3
+    },
+    "src/components/browser-pane.tsx": {
+      "button  browser-toolbar-button disabled:cursor-default disabled:opacity-30 focus-ring grid h-[26px] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)] place-items-center rounded text-[var(--fg-muted)] w-[26px]": 2,
+      "button  browser-toolbar-button focus-ring grid h-[26px] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)] place-items-center rounded text-[var(--fg-muted)] w-[26px]": 3
+    },
+    "src/components/canvas-editor.tsx": {
+      "button  canvas-editor__apply focus-ring": 2
+    },
+    "src/components/chat-artifact-viewer.tsx": {
+      "button  chat-artifact__btn": 3,
+      "button  chat-artifact__btn chat-artifact__btn--text": 3
+    },
+    "src/components/chat-attachment-cards.tsx": {
+      "button  flex focus-ring h-6 hover:bg-[var(--bg-raised)]/60 hover:text-[var(--text-primary)] items-center justify-center ml-2 rounded text-[var(--text-muted)] transition-colors w-6": 1
+    },
+    "src/components/chat-broadcast-composer.tsx": {
+      "button  absolute bg-[var(--backdrop-scrim)] inset-0": 1
+    },
+    "src/components/chat-canvas-view.tsx": {
+      "button  chat-canvas-preview__expand focus-ring": 2
+    },
+    "src/components/chat-familiar-capabilities.tsx": {
+      "button  bg-[var(--accent-presence)] focus-ring font-medium gap-1.5 inline-flex items-center min-h-9 px-3 rounded-md text-[length:var(--text-xs)] text-[var(--accent-presence-foreground)]": 2
+    },
+    "src/components/chat-list.tsx": {
+      "button  focus-ring grid h-5 hover:bg-[var(--bg-raised)] place-items-center rounded shrink-0 w-5": 1
+    },
+    "src/components/chat-reasoning-disclosure.tsx": {
+      "summary  cave-tool-summary focus-ring": 1
+    },
+    "src/components/chat-router.tsx": {
+      "button  bg-[var(--bg-raised)] border border-[var(--border-hairline)] hover:bg-[var(--bg-raised)] px-3 py-1.5 rounded-md text-[length:var(--text-sm)] text-[var(--text-primary)]": 2
+    },
+    "src/components/chat-start-from-bands.tsx": {
+      "button  cave-sf__page-button focus-ring": 2
+    },
+    "src/components/chat-threads-sheet.tsx": {
+      "button  absolute bg-[var(--backdrop-scrim)] inset-0": 1
+    },
+    "src/components/chat-view.tsx": {
+      "button  cave-edit-card__undo focus-ring": 3,
+      "button  cave-mobile-action-chip": 4,
+      "button  focus-ring grid h-5 hover:bg-[var(--bg-raised)] place-items-center rounded shrink-0 w-5": 1,
+      "button  focus-ring underline": 1,
+      "summary  cave-tool-summary focus-ring": 1
+    },
+    "src/components/code-composer.tsx": {
+      "button  code-composer__link focus-ring": 2
+    },
+    "src/components/code-review-rail.tsx": {
+      "button  code-rail__action focus-ring": 2
+    },
+    "src/components/code-session-picker.tsx": {
+      "button  code-picker__empty-action focus-ring": 2
+    },
+    "src/components/code-session-pr-panel.tsx": {
+      "button  focus-ring underline": 1
+    },
+    "src/components/code-terminal-drawer.tsx": {
+      "button  code-terminal-workspace__action focus-ring": 1
+    },
+    "src/components/code-terminal-workspace.tsx": {
+      "button  code-terminal-pane__action focus-ring": 3,
+      "button  code-terminal-workspace__action focus-ring": 4
+    },
+    "src/components/code-work-scheduler.tsx": {
+      "button  focus-ring wsch-issue-link": 3
+    },
+    "src/components/command-palette.tsx": {
+      "button  focus-ring hover:text-[var(--text-primary)] p-0.5 rounded-full text-[var(--text-muted)]": 2
+    },
+    "src/components/composer-context-pill.tsx": {
+      "button  cave-context-chip focus-ring": 3
+    },
+    "src/components/coven-roster-popover.tsx": {
+      "button  coven-roster__move focus-ring": 2
+    },
+    "src/components/daily-report-carousel.tsx": {
+      "button  drd-car-arrow": 2
+    },
+    "src/components/daily-report-day.tsx": {
+      "button  drd-cast__carry": 2,
+      "button  drd-more": 2,
+      "button  drd-rail__item": 2
+    },
+    "src/components/daily-report-shipped.tsx": {
+      "button  drd-ship-facet": 2
+    },
+    "src/components/dashboard/bento-dashboard.tsx": {
+      "button  bd-pager-btn focus-ring": 4
+    },
+    "src/components/debug-pane.tsx": {
+      "button  flex focus-ring gap-2 items-center px-2 py-1.5 rounded-md text-[length:var(--text-2xs)] text-left w-full": 2,
+      "button  focus-ring shrink-0 underline": 3
+    },
+    "src/components/desktop-history-nav.tsx": {
+      "button  focus-ring shell-top-toggle": 2
+    },
+    "src/components/detail-split-host.tsx": {
+      "button  split-host__pane-btn split-host__pane-close": 2
+    },
+    "src/components/document-reader-markdown.tsx": {
+      "button  document-reader__code-action focus-ring": 2
+    },
+    "src/components/document-reader.tsx": {
+      "button  document-reader__size-step focus-ring": 2
+    },
+    "src/components/familiar-analytics-content.tsx": {
+      "button  fa-heal-card__btn focus-ring": 1,
+      "button  fa-heal-card__open focus-ring": 1,
+      "button  fa-heal-card__trace focus-ring": 1
+    },
+    "src/components/familiar-analytics-stage.tsx": {
+      "button  fa-heal-card__btn focus-ring": 1,
+      "button  fa-heal-card__open focus-ring": 1,
+      "button  fa-heal-card__trace focus-ring": 1
+    },
+    "src/components/familiar-growth-view.tsx": {
+      "button  retro-icon-btn": 1
+    },
+    "src/components/familiar-summoning-circle.tsx": {
+      "button  focus-ring summoning-header__close": 2
+    },
+    "src/components/familiar-switcher.tsx": {
+      "button  familiar-switcher__foot-btn": 2
+    },
+    "src/components/familiar-tab-analytics.tsx": {
+      "button  familiar-analytics-tab__retry focus-ring": 2
+    },
+    "src/components/familiar-work-queue-sections.tsx": {
+      "button  fwq-act fwq-act--claim": 2,
+      "button  fwq-note-tool": 4
+    },
+    "src/components/familiars-memory-files.tsx": {
+      "button  border-[var(--border-hairline)] border-t flex focus-ring gap-1.5 hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] items-center justify-center px-3 py-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] w-full": 1
+    },
+    "src/components/familiars-memory-reader.tsx": {
+      "button  focus-ring h-7 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] inline-flex items-center justify-center rounded-md text-[var(--text-muted)] w-7": 1
+    },
+    "src/components/familiars-memory-view.tsx": {
+      "button  border-[var(--border-hairline)] border-t flex focus-ring gap-1.5 hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] items-center justify-center px-3 py-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] w-full": 1
+    },
+    "src/components/github-card/familiar-section.tsx": {
+      "button  focus-ring ghc-sec": 1
+    },
+    "src/components/github-card/gate-section.tsx": {
+      "button  focus-ring ghc-sec": 1
+    },
+    "src/components/github-card/merge-section.tsx": {
+      "button  focus-ring ghc-sec": 1
+    },
+    "src/components/github-card/meta-section.tsx": {
+      "button  focus-ring ghc-chip__x": 2,
+      "button  focus-ring ghc-sec": 1
+    },
+    "src/components/github-pr-reader.tsx": {
+      "button  focus-ring pr-reader__external": 2
+    },
+    "src/components/github-view.tsx": {
+      "button  gh-action-popover-item": 2,
+      "button  gh-check-logs": 2,
+      "button  gh-profile-link": 2
+    },
+    "src/components/grimoire-launcher.tsx": {
+      "button  focus-ring gl-primary-action": 2,
+      "button  focus-ring gl-template": 2
+    },
+    "src/components/grimoire-view.tsx": {
+      "button  border border-[var(--border-hairline)] focus-ring gap-1 h-7 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] inline-flex items-center px-2 rounded-md text-[length:var(--text-xs)] text-[var(--text-secondary)]": 1,
+      "button  border border-[var(--border-hairline)] focus-ring hover:border-[color-mix(in_oklch,var(--accent-presence)_50%,var(--border-hairline))] hover:text-[var(--text-primary)] px-2 py-0.5 rounded-full text-[length:var(--text-xs)] text-[var(--text-secondary)] transition-colors": 2,
+      "button  flex focus-ring-inset font-medium gap-1.5 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] items-center px-2 py-1 rounded-md text-[length:var(--text-xs)] text-[var(--text-secondary)] w-full": 2,
+      "button  focus-ring grimoire-tab": 3,
+      "button  focus-ring h-7 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] inline-flex items-center justify-center rounded-md text-[var(--text-muted)] w-7": 2,
+      "button  focus-ring-inset h-7 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] inline-flex items-center justify-center rounded-md text-[var(--text-secondary)] w-7": 2
+    },
+    "src/components/group-chat-view.tsx": {
+      "button  coven-run__banner-action focus-ring": 2
+    },
+    "src/components/home/home-feed.tsx": {
+      "button  home-feed__row": 2
+    },
+    "src/components/image-carousel.tsx": {
+      "button  flex focus-ring h-6 hover:bg-[var(--bg-raised)]/60 hover:text-[var(--text-primary)] items-center justify-center ml-2 rounded text-[var(--text-muted)] transition-colors w-6": 1
+    },
+    "src/components/inspector-pane.tsx": {
+      "button  border border-[var(--border-strong)] hover:bg-[var(--bg-raised)] px-2 py-0.5 rounded text-[var(--text-secondary)]": 2,
+      "button  hover:bg-[var(--bg-raised)] hover:text-[var(--text-secondary)] p-1 rounded text-[var(--text-muted)] transition-colors": 3
+    },
+    "src/components/journal/journal-entries.tsx": {
+      "button  journal-entry__action": 4
+    },
+    "src/components/marketplace/craft-detail.tsx": {
+      "button  craft-dossier__close focus-ring": 1
+    },
+    "src/components/marketplace/knowledge-pack-detail.tsx": {
+      "button  craft-dossier__close focus-ring": 1
+    },
+    "src/components/marketplace/marketplace-card.tsx": {
+      "button  flex focus-ring gap-3 items-center min-w-0 rounded-md text-left": 1
+    },
+    "src/components/marketplace/marketplace-detail.tsx": {
+      "button  focus-ring hover:text-[var(--text-primary)] p-1 rounded-md text-[var(--text-muted)]": 2
+    },
+    "src/components/marketplace/skill-explore-card.tsx": {
+      "button  flex focus-ring gap-3 items-center min-w-0 rounded-md text-left": 1
+    },
+    "src/components/md-editor/md-editor.tsx": {
+      "button  border border-[var(--border-hairline)] focus-ring gap-1 h-7 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] inline-flex items-center px-2 rounded-md text-[length:var(--text-xs)] text-[var(--text-secondary)]": 2,
+      "button  focus-ring gap-1 h-7 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] inline-flex items-center px-2 rounded-md text-[length:var(--text-xs)] text-[var(--text-secondary)]": 2
+    },
+    "src/components/message-bubble.tsx": {
+      "button  cave-chat-branch-nav__btn": 2,
+      "button  cave-copy-btn cave-copy-btn--icon cave-copy-btn-bubble": 2
+    },
+    "src/components/message-reader.tsx": {
+      "button  cave-reader-iconbtn cave-reader-iconbtn--close focus-ring": 3,
+      "button  cave-reader-iconbtn focus-ring": 2,
+      "button menuitem cave-reader-menu__item focus-ring": 2
+    },
+    "src/components/mobile-handoff-modal.tsx": {
+      "button  mobile-handoff__copy mobile-handoff__url": 2
+    },
+    "src/components/new-chat-launch.tsx": {
+      "button  cave-launch__card focus-ring": 2
+    },
+    "src/components/notification-bell.tsx": {
+      "button  focus-ring notification-bell__action notification-row__choice": 5,
+      "button  focus-ring notification-bell__toggle notification-bell__toggle--quiet": 2
+    },
+    "src/components/onboarding-overlay.tsx": {
+      "button  bg-[var(--bg-raised)] border border-[var(--border-strong)] focus-ring hover:bg-[var(--bg-raised)] px-2.5 py-1 rounded text-[length:var(--text-xs)] text-[var(--text-secondary)]": 2
+    },
+    "src/components/projects-view.tsx": {
+      "button  focus-ring projects-access-disclose": 2
+    },
+    "src/components/proposal-approval.tsx": {
+      "button  focus-ring wv-act": 2,
+      "button  focus-ring-inset wv-row__btn": 1
+    },
+    "src/components/rail-file-preview.tsx": {
+      "button  focus-ring workspace-rail__preview-action": 7
+    },
+    "src/components/right-chat-panel.tsx": {
+      "button  focus-ring right-chat__icon-button": 6
+    },
+    "src/components/role-surfaces/chart-room-band.tsx": {
+      "button  cr-owed__nav focus-ring": 2
+    },
+    "src/components/role-surfaces/chart-room-orchestration.tsx": {
+      "button  cr-orch__row focus-ring": 4
+    },
+    "src/components/role-surfaces/chart-room-step-sheet.tsx": {
+      "button  cr-conn__jump focus-ring": 2,
+      "button  cr-conn__trigger focus-ring": 2,
+      "button  cr-modal__scrim": 1,
+      "button  cr-sheet__arrow focus-ring": 2,
+      "button  cr-sheet__neighbour focus-ring": 2
+    },
+    "src/components/role-surfaces/navigator-surface.tsx": {
+      "button  cr-log__head focus-ring": 3,
+      "button  cr-modal__scrim": 1,
+      "button option cr-scope__option focus-ring": 2
+    },
+    "src/components/role-surfaces/scribe-surface.tsx": {
+      "button  focus-ring-inset role-surface-row-btn": 2
+    },
+    "src/components/role-surfaces/x-comms/approval-card.tsx": {
+      "button  focus-ring x-comms-card-toggle": 1,
+      "button  focus-ring x-comms-text-button": 3
+    },
+    "src/components/role-surfaces/x-comms/article-editor.tsx": {
+      "button  focus-ring x-comms-add-post": 1
+    },
+    "src/components/role-surfaces/x-comms/composer.tsx": {
+      "button  focus-ring x-comms-slash": 2
+    },
+    "src/components/role-surfaces/x-comms/dispatch-cards.tsx": {
+      "button  focus-ring x-comms-card-toggle": 1
+    },
+    "src/components/role-surfaces/x-comms/post-editor.tsx": {
+      "button  focus-ring x-comms-add-post": 1
+    },
+    "src/components/role-surfaces/x-comms/queue-rail.tsx": {
+      "button  focus-ring-inset x-comms-inline-action": 2
+    },
+    "src/components/session-changes-panel.tsx": {
+      "button  focus-ring shrink-0 underline": 1
+    },
+    "src/components/session-changes-rows.tsx": {
+      "button  border border-[var(--border-hairline)] focus-ring hover:bg-[var(--bg-raised)] px-1.5 py-0.5 rounded text-[length:var(--text-2xs)] text-[var(--text-secondary)] transition-colors": 2
+    },
+    "src/components/session-trace-overlay.tsx": {
+      "button  retro-icon-btn": 1
+    },
+    "src/components/shell.tsx": {
+      "button  focus-ring shell-top-toggle": 2
+    },
+    "src/components/speak-bubble.tsx": {
+      "button  cave-copy-btn cave-copy-btn--icon cave-copy-btn-bubble": 1
+    },
+    "src/components/stitch-intake.tsx": {
+      "select  bg-transparent border border-[var(--border-hairline)] focus-ring px-2 py-1.5 rounded-md text-[length:var(--text-sm)] text-[var(--text-primary)] w-full": 2
+    },
+    "src/components/strand-inspector.tsx": {
+      "button  focus-ring wv-ghost wv-ghost--sm": 1
+    },
+    "src/components/top-bar.tsx": {
+      "button  top-bar__mobile-toggle": 2
+    },
+    "src/components/ui/beautiful/ApprovalCard.tsx": {
+      "button  disabled:opacity-35 duration-100 enabled:hover:bg-bui-hover enabled:hover:text-bui-ink-2 flex items-center justify-center rounded-[5px] size-6 text-bui-ink-3 transition-colors": 2,
+      "input  bg-transparent flex-1 min-w-0 outline-none placeholder:text-bui-ink-3 text-[length:var(--text-base)] text-bui-ink": 1
+    },
+    "src/components/ui/beautiful/SearchList.tsx": {
+      "input  bg-transparent flex-1 min-w-0 outline-none placeholder:text-bui-ink-3 text-[length:var(--text-base)] text-bui-ink": 1
+    },
+    "src/components/ui/beautiful/SidebarNav.tsx": {
+      "input  bg-transparent flex-1 min-w-0 outline-none placeholder:text-bui-ink-3 text-[length:var(--text-base)] text-bui-ink": 1
+    },
+    "src/components/vault-panel.tsx": {
+      "button  focus-ring vault-action-btn": 3,
+      "button  focus-ring vault-btn": 3,
+      "button  focus-ring vault-btn vault-paste-button": 2
+    },
+    "src/components/voice-call-overlay.tsx": {
+      "button  focus-ring voice-call-overlay__control": 4,
+      "button  focus-ring voice-call-overlay__retry": 4
+    },
+    "src/components/weave-map.tsx": {
+      "button  focus-ring-inset wv-seg__btn": 2
+    },
+    "src/components/weave-rail.tsx": {
+      "button  focus-ring wv-ghost wv-ghost--sm": 1,
+      "button  focus-ring-inset wv-row__btn": 1,
+      "button  focus-ring-inset wv-seg__btn": 1
+    },
+    "src/components/weaves-view.tsx": {
+      "button  focus-ring wv-ghost wv-ghost--sm": 1,
+      "button  focus-ring wv-ghost wv-only-narrow": 2
+    },
+    "src/components/workspace-rail-sheet.tsx": {
+      "button  absolute bg-[var(--backdrop-scrim)] inset-0": 1
+    },
+    "src/components/workspace-sidebar.tsx": {
+      "button  cnav__more cnav__more--flat focus-ring": 3,
+      "button  shrink-0": 2
+    }
+  }
+}
