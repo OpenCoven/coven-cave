@@ -1289,6 +1289,7 @@ export function HomeComposer({
         <div className="cave-composer-footer-band home-composer-toolbar">
           <div className="home-composer-toolbar__left">
             <ComposerContextChips
+              neutralRuntimeIcon
               projects={projects}
               projectValue={projectValue ?? NO_PROJECT_ID}
               allowNoProject
