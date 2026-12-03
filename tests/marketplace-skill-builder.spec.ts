@@ -15,6 +15,7 @@ async function openMarketplace(page: Page, legacySkills = false) {
   await page.route("**/api/sessions/list**", (r) => r.fulfill({ json: { ok: true, sessions: [] } }));
   await page.addInitScript((legacy) => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
     if (legacy && !window.localStorage.getItem("test:marketplace-seeded")) {
       window.localStorage.setItem("test:marketplace-seeded", "1");
       window.localStorage.setItem("cave:surface-preferences:v1", JSON.stringify({ version: 1, values: {
@@ -52,6 +53,10 @@ test.describe("marketplace skill builder", () => {
     const form = page.getByRole("form", { name: "New skill" });
     const save = form.getByRole("button", { name: "Save skill" });
     await expect(save).toBeDisabled();
+    await expect(form.getByLabel("Name")).toHaveAttribute("data-slot", "input");
+    await expect(form.getByLabel("Description")).toHaveAttribute("data-slot", "textarea");
+    await expect(form.getByLabel(/Tags/)).toHaveAttribute("data-slot", "input");
+    await expect(page.getByRole("textbox", { name: /Draft with AI/ })).toHaveAttribute("data-slot", "textarea");
 
     await form.getByLabel("Name").fill("Release Notes Writer");
     await form.getByLabel("Description").fill("Draft release notes from merged PRs.");
@@ -59,6 +64,17 @@ test.describe("marketplace skill builder", () => {
     // The template gallery (cave-6ptj): inserting a kind fills the
     // instructions with a Tab-fillable body.
     await form.getByRole("group", { name: "Skill templates" }).getByRole("button", { name: "Procedure" }).click();
+
+    const instructions = form.locator("#skill-builder-instructions");
+    await expect(instructions).toHaveAttribute("data-slot", "textarea");
+    await expect(instructions).toBeFocused();
+    const selectedText = () => instructions.evaluate((node: HTMLTextAreaElement) =>
+      node.value.slice(node.selectionStart, node.selectionEnd));
+    await expect.poll(selectedText).toBe("{{the situation this skill is for}}");
+    await instructions.press("Tab");
+    await expect.poll(selectedText).toBe("{{first step}}");
+    await instructions.press("Shift+Tab");
+    await expect.poll(selectedText).toBe("{{the situation this skill is for}}");
 
     // The live preview shows the exact composed SKILL.md (frontmatter + slug path).
     const preview = page.locator('section[aria-label="SKILL.md preview"] pre');
@@ -77,6 +93,7 @@ test.describe("marketplace skill builder", () => {
     // The dry-run tester rides the success panel (cave-cyfc) — presence only;
     // probes need a codex runtime the e2e job doesn't have.
     await expect(page.getByTestId("skill-dry-run")).toBeVisible();
+    await expect(page.getByLabel("Dry-run scenario")).toHaveAttribute("data-slot", "input");
     await expect(page.getByRole("button", { name: "Test trigger" })).toBeDisabled();
     expect(postedBody).toMatchObject({
       name: "Release Notes Writer",

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs";
 import path from "node:path";
@@ -107,20 +107,55 @@ async function resolveIndexRoot(root: string): Promise<RootResolution> {
   }
 }
 
-async function listFiles(root: string): Promise<FilesPayload> {
-  const cached = cache.get(root);
-  if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.payload;
-
-  // Tracked + untracked-but-not-ignored, NUL-separated so filenames with
-  // newlines can't split entries.
-  const { stdout } = await git(root, [
+/** Read one name past the cap so an exact fit is distinguishable from truncation. */
+async function readFileNames(root: string): Promise<string[]> {
+  const child = spawn("git", [
     "ls-files",
     "-z",
     "--cached",
     "--others",
     "--exclude-standard",
-  ]);
-  const all = stdout.split("\0").filter(Boolean);
+  ], {
+    cwd: root,
+    windowsHide: true,
+    timeout: GIT_TIMEOUT_MS,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const names: string[] = [];
+  let pending = "";
+  let diagnostic = "";
+  return new Promise((resolve, reject) => {
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      diagnostic += chunk.slice(0, 4096 - diagnostic.length);
+    });
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      if (names.length > MAX_FILES) return;
+      const entries = (pending + chunk).split("\0");
+      pending = entries.pop() ?? "";
+      for (const name of entries) {
+        names.push(name);
+        if (names.length > MAX_FILES) {
+          child.kill();
+          break;
+        }
+      }
+    });
+    child.once("error", reject);
+    child.once("close", (code, signal) => {
+      if (code === 0 || (names.length > MAX_FILES && signal === "SIGTERM")) {
+        resolve(names);
+      } else {
+        reject(new Error(diagnostic.trim() || `git ls-files stopped (${signal ?? code})`));
+      }
+    });
+  });
+}
+
+async function listFiles(root: string): Promise<FilesPayload> {
+  const cached = cache.get(root);
+  if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.payload;
+
+  const all = await readFileNames(root);
   const truncated = all.length > MAX_FILES;
   const payload: FilesPayload = {
     ok: true,

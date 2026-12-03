@@ -115,6 +115,62 @@ test("Home sends its brief to the chosen familiar and project", async ({ page })
   });
 });
 
+test("a slow first response keeps one send active and still shows its late answer", async ({ page }) => {
+  await seed(page);
+  await page.goto("/?mode=home");
+  const home = page.locator(".home-composer-root");
+  await expect(home.getByRole("button", { name: /^Project: Cave/ })).toBeVisible();
+  await page.clock.install();
+
+  let sends = 0;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/chat/send", async (route) => {
+    sends++;
+    await held;
+    await route.fulfill({
+      contentType: "text/event-stream",
+      body: 'id: 1\ndata: {"kind":"assistant_chunk","text":"The late answer arrived."}\n\nid: 2\ndata: {"kind":"done","sessionId":"slow-first-send"}\n\n',
+    }).catch(() => {});
+  });
+
+  try {
+    await home.getByRole("textbox", { name: "Chat message" }).fill("Wait for the bridge");
+    await home.getByRole("button", { name: "Send message", exact: true }).click();
+    await expect.poll(() => sends).toBe(1);
+    const chat = page.getByTestId("chat-main");
+    const conversation = chat.getByLabel("Conversation", { exact: true });
+    await expect(conversation.getByText("Connecting to chat bridge", { exact: true })).toBeVisible();
+    await page.clock.fastForward(16_000);
+    await expect(conversation.getByText("Still waiting for the chat bridge", { exact: true })).toBeVisible();
+    await expect(chat.getByRole("button", { name: "Cancel response" })).toBeVisible();
+    expect(sends).toBe(1);
+
+    release();
+    await expect(chat.getByText("The late answer arrived.", { exact: true })).toBeVisible();
+    await expect(chat.getByText("Still waiting for the chat bridge", { exact: true })).toHaveCount(0);
+    expect(sends).toBe(1);
+  } finally {
+    release();
+  }
+});
+
+test("a denied first send leaves the composer available for a new attempt", async ({ page }) => {
+  await seed(page);
+  await page.route("**/api/chat/send", (route) =>
+    route.fulfill({ status: 403, json: { ok: false, error: "Forbidden" } }));
+  await page.goto("/?mode=home");
+  const home = page.locator(".home-composer-root");
+  await home.getByRole("textbox", { name: "Chat message" }).fill("Check Chat access");
+  await home.getByRole("button", { name: "Send message", exact: true }).click();
+
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.getByRole("alert").filter({ hasText: "Check your project and sign-in before sending again." })).toBeVisible();
+  await expect(chat.getByText("Couldn't load chat history", { exact: true })).toHaveCount(0);
+  await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toBeEditable();
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+});
+
 test("Chat switches a draft to a read-only plan without changing its project", async ({ page, isMobile }) => {
   await seed(page);
   const sends: Record<string, unknown>[] = [];

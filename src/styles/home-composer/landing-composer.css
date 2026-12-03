@@ -260,19 +260,6 @@
   opacity: 0.5;
 }
 
-/* Hidden native file input driven by the paperclip button. */
-.hc-file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* ── Attachment chips — chat-style strip above the textarea ──────────────── */
 .hc-attachments-wrap {
   display: flex;

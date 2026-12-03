@@ -686,7 +686,6 @@
   }
 
   .github-org-settings__segments button,
-  .github-org-settings__row,
   .github-org-settings__action {
     min-height: var(--touch-target);
   }
@@ -1296,13 +1295,6 @@
 }
 .ui-popover {
   position: absolute;
-  /* Glassmorphic overlay: translucent theme surface over blurred content.
-     Opaque fallbacks live in the @supports / reduced-transparency blocks. */
-  background: var(--glass-elevated);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  box-shadow: 0 16px 40px oklch(0 0 0 / 45%);
   min-width: 180px;
   max-width: min(420px, calc(100vw - var(--space-4) * 2));
   pointer-events: auto;
@@ -1339,7 +1331,6 @@ html[data-backdrop-on] .glass-overlay {
  * backdrop-filter support, a translucent fill over scrolling content is
  * unreadable soup — restore the opaque theme surfaces. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .ui-popover,
   .glass-overlay,
   .ui-tooltip,
   .ui-undo-toast,
@@ -1359,7 +1350,6 @@ html[data-backdrop-on] .glass-overlay {
 /* Native accessibility setting wins: users who asked the OS for less
  * transparency get the opaque surfaces (and their compositor back). */
 @media (prefers-reduced-transparency: reduce) {
-  .ui-popover,
   .glass-overlay,
   .ui-tooltip,
   .ui-undo-toast,

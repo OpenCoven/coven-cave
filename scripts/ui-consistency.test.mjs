@@ -441,7 +441,9 @@ assert.deepEqual(
     "components/no-native-room-text-field",
     "components/no-native-board-field",
     "components/no-native-migrated-control",
+    "components/no-native-file-picker",
     "components/no-native-search",
+    "components/no-native-range",
     "components/no-native-switch",
     "copy/no-ascii-ellipsis",
     "copy/no-generic-submit",
@@ -458,17 +460,38 @@ assert.deepEqual(
   ["components/no-native-switch"],
 );
 assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Setting = () => <Switch checked={true} />' }), []);
+for (const type of ['"range"', '{compact ? "range" : "number"}']) {
+  assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: `const Field = () => <input type=${type} />` }).map(item => item.rule), ["components/no-native-range"]);
+}
+
 for (const type of ['"search"', '{"search"}']) {
   assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: `const Field = () => <input type=${type} />` }).map(item => item.rule), ["components/no-native-search"]);
 }
 assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Field = () => <Input type="search" />' }), []);
 for (const [path, native, shared] of [
   ["src/components/composer-host-chip.tsx", '<input type="text" />', "<Input />"],
+  ["src/components/settings-github.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/code-new-session.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/vault-panel.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/settings-shell.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/thread-signals-section.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/grimoire-graph-view.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/first-use-guide.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/settings-device-access.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/projects-view.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/ui/beautiful/RecordsTable.tsx", '<input type="checkbox" />', "<Checkbox />"],
   ["src/components/github-subscriptions-modal.tsx", '<input type="checkbox" />', "<Switch />"],
   ["src/components/github-subscriptions-modal.tsx", "<input />", "<Input />"],
   ["src/components/auto-mode-feedback-modal.tsx", "<textarea />", "<Textarea />"],
   ["src/components/auto-mode-feedback-modal.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
   ["src/components/auto-mode-feedback-modal.tsx", "<button aria-pressed={on} />", "<Button aria-pressed={on} />"],
+  ["src/components/first-use-guide.tsx", '<input type="radio" />', "<SegmentedRadioGroup />"],
+  ["src/components/first-use-guide.tsx", "<button />", "<Button />"],
+  ["src/components/first-use-guide.tsx", "<textarea />", "<Textarea />"],
+  ["src/components/marketplace/knowledge-pack-seed-modal.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/marketplace/knowledge-pack-seed-modal.tsx", '<input type="radio" />', "<SegmentedRadioGroup />"],
+  ["src/components/marketplace/knowledge-pack-seed-modal.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
+  ["src/components/marketplace/knowledge-pack-seed-modal.tsx", "<input />", "<Input />"],
   ["src/components/composer-options-menu.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
   ["src/components/role-surfaces/x-comms/segmented.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
   ["src/components/quick-chat-controls.tsx", "<textarea />", "<Textarea />"],
@@ -482,14 +505,21 @@ const boardPath = "src/components/board-inspector.tsx";
 for (const control of ["<textarea />", '<input type="date" />', "<input />"]) {
   assert.deepEqual(scanSource({ path: boardPath, source: "const Field = () => " + control }).map(item => item.rule), ["components/no-native-board-field"]);
 }
-for (const control of ['<input type="file" hidden />', '<CovenInput type="date" />']) {
+for (const control of ['<input ref={fileInputRef} type="file" hidden />', '<CovenInput type="date" />']) {
   assert.deepEqual(scanSource({ path: boardPath, source: "const Field = () => " + control }), []);
 }
+const backingFileInput = '<input ref={fileInputRef} type="file" hidden />';
+const fileFindings = (path, source) => scanSource({path, source: "const Picker = () => <>" + source + "</>"}).map(entry => entry.rule);
+assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput), []);
+assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput.repeat(2)), ["components/no-native-file-picker"]);
+assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput.replace(" hidden", "")), ["components/no-native-file-picker"]);
+assert.deepEqual(fileFindings("src/components/example.tsx", backingFileInput), ["components/no-native-file-picker"]);
+
 const roomPath = "src/components/role-surfaces/example.tsx";
 for (const control of ["<input />", '<input type={"email"} />', "<textarea />"]) {
   assert.deepEqual(scanSource({ path: roomPath, source: "export const Field = () => " + control }).map(item => item.rule), ["components/no-native-room-text-field"]);
 }
-assert.deepEqual(scanSource({ path: roomPath, source: 'const Picker = () => <input type="file" />' }), []);
+assert.deepEqual(scanSource({ path: roomPath, source: 'const Picker = () => <input type="file" />' }).map(finding => finding.rule), ["components/no-native-file-picker"]);
 for (const source of [
   'export { X } from "@opencoven/ui/internal";',
   'const missing = import("@opencoven/ui/components/ui/missing-component");',

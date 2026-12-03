@@ -1,5 +1,7 @@
 "use client";
 
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+
 import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
 import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -371,16 +373,16 @@ export function CraftDetail({
                     const installFirst = !canAttach ? " (install the Craft first)" : "";
                     return (
                       <div key={key} className="craft-role-row" data-selected={selectedRoleKey === key || undefined}>
-                        <input
-                          type="checkbox"
+                        <Checkbox
+                          density="compact"
                           checked={checked}
                           disabled={roleBusy === key || !canAttach}
                           title={!canAttach ? "Install the Craft first to equip Roles" : undefined}
                           aria-label={`${checked ? "Detach" : "Equip"} ${plugin.displayName} ${checked ? "from" : "on"} ${role.name}${installFirst}`}
                           onFocus={() => setSelectedRoleKey(key)}
-                          onChange={(event) => void attachRole(role, event.target.checked)}
+                          onCheckedChange={(attach) => void attachRole(role, attach)}
                         />
-                        <button type="button" onClick={() => setSelectedRoleKey(key)} className="focus-ring">
+                        <button type="button" onClick={() => setSelectedRoleKey(key)} className="craft-role-row__inspect focus-ring">
                           <strong>{role.name}</strong><span>{role.familiar}</span>
                         </button>
                         {checked ? <small>Equipped</small> : null}

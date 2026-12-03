@@ -17,6 +17,7 @@
  *   UiBlockHostContext. Nothing here sends a message, fetches, or links.
  */
 
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import "@/styles/chat-ui-block.css";
 
@@ -605,10 +606,9 @@ function UiComponentView({ node, ctx }: { node: UiComponentNode; ctx: RenderCont
             <label htmlFor={`${id}-input`} className="chat-ui-field__label">{text(props.label)}</label>
             <output htmlFor={`${id}-input`} className="chat-ui-field__value">{formatted}</output>
           </div>
-          <input
+          <RangeInput
             id={`${id}-input`}
-            type="range"
-            className="chat-ui-range focus-ring"
+            density="compact"
             min={props.min as number}
             max={props.max as number}
             step={props.step as number}

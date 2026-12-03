@@ -13,6 +13,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/modal";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { StandardSelect } from "@/components/ui/select";
 import { streamFamiliarText } from "@/lib/familiar-stream";
@@ -237,15 +238,14 @@ export function CodeNewSession({
           options={familiars.map((f) => ({ value: f.id, label: f.display_name }))}
           disabled={busy || familiars.length === 0}
         />
-        <label className="flex items-center gap-2 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-          <input
-            type="checkbox"
-            checked={freshWorktree}
-            onChange={(e) => setFreshWorktree(e.target.checked)}
-            disabled={busy}
-          />
+        <Checkbox
+          checked={freshWorktree}
+          onCheckedChange={setFreshWorktree}
+          disabled={busy}
+          className="self-start"
+        >
           Work in a fresh worktree
-        </label>
+        </Checkbox>
         {freshWorktree ? (
           <input
             type="text"

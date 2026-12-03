@@ -234,6 +234,6 @@ assert.doesNotMatch(css, /\.craft-create-drawer__backdrop\b/, "Craft authoring l
 assert.match(css, /\.craft-create-drawer \{/, "Craft creation drawer has stable styling hooks");
 assert.match(css, /\.craft-draft-ledger \{/, "Craft draft extraction ledger has stable styling hooks");
 assert.match(css, /\.craft-dossier__ledger \{/, "Craft grouped contents use a stable dossier ledger");
-assert.match(css, /\.craft-role-row:focus-within \{/, "Role picker has a visible keyboard focus treatment");
+assert.match(craftDetail, /className="craft-role-row__inspect focus-ring"/, "Role inspection keeps its own keyboard focus ring");
 
 console.log("crafts-marketplace.test.ts: ok");

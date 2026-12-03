@@ -236,3 +236,67 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await expect(identityTab).toBeFocused();
   await expect(familiarTabs.getByRole("tab", { name: "Settings", exact: true })).toHaveAttribute("aria-selected", "true");
 });
+
+test("Appearance opens the portrait and backdrop choosers from the keyboard", { tag: "@canonical-file-picker" }, async ({ page }) => {
+  await installFixtures(page);
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("region", { name: "Settings for Nova" });
+  const appearance = settings.getByRole("button", { name: "Appearance", exact: true });
+  await appearance.click();
+  const avatar = settings.getByLabel("Choose file", { exact: true });
+  const backdrop = settings.getByLabel("Choose image", { exact: true });
+  const backdropSwitch = settings.getByRole("switch", { name: "Show backdrop while this familiar is active" });
+  for (const [previous, picker] of [[appearance, avatar], [backdropSwitch, backdrop]]) {
+    await expect(picker).toBeEnabled();
+    await previous.focus();
+    await page.keyboard.press("Tab");
+    await expect(picker).toBeFocused();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), picker.press("Space")]);
+    expect(await chooser.element().getAttribute("accept")).toContain("image/png");
+    await chooser.setFiles([]);
+    await expect(picker).toHaveValue("");
+  }
+});
+
+test("Vault stages the required flag and preserves it on a failed save", { tag: "@canonical-checkbox" }, async ({ page }) => {
+  await installFixtures(page);
+  const writes: unknown[] = [];
+  await page.route("**/api/vault", async route => {
+    if (route.request().method() === "POST") {
+      writes.push(route.request().postDataJSON());
+      if (writes.length === 1) return route.fulfill({ status: 503, json: { ok: false, error: "Please retry." } });
+    }
+    await route.fulfill({ json: { ok: true, mappings: [] } });
+  });
+  await page.goto("/?mode=chat");
+  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("region", { name: "Settings for Nova" });
+  const compact = settings.getByRole("combobox", { name: "Settings section" });
+  if (await compact.isVisible()) await compact.selectOption("vault");
+  else await settings.getByRole("tab", { name: "Vault", exact: true }).click();
+  const vault = settings.getByRole("tabpanel", { name: "Vault" });
+  await vault.getByRole("button", { name: "Add environment variable", exact: true }).first().click();
+  await vault.getByText("Storage and other options (optional)", { exact: true }).click();
+  await vault.getByRole("button", { name: "Environment", exact: true }).click();
+  await vault.getByRole("textbox", { name: "Variable name" }).fill("CAVE_FIXTURE_REQUIRED");
+  const required = vault.getByRole("checkbox", { name: "Required", exact: true });
+  await expect(required).toHaveAttribute("data-slot", "checkbox");
+  await required.focus();
+  await required.press("Space");
+  await expect(required).toBeChecked();
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+    expect(await required.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  }
+  expect(writes).toEqual([]);
+  const save = vault.getByRole("button", { name: "Save variable", exact: true });
+  await save.click();
+  await expect(vault.getByRole("alert")).toHaveText("Please retry.");
+  await expect(required).toBeChecked();
+  await save.click();
+  await expect(save).toBeHidden();
+  const entry = { key: "CAVE_FIXTURE_REQUIRED", storage: "environment", required: true, scope: ["nova"] };
+  expect(writes).toEqual([entry, entry]);
+});
