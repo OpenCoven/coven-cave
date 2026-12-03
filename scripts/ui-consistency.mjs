@@ -125,6 +125,7 @@ const chartChoiceSurfaces = new Set([
   "src/components/role-surfaces/chart-room-chain.tsx",
   "src/components/role-surfaces/navigator-surface.tsx",
 ]);
+const subscriptionInputTypes = new Set([...textInputTypes, "checkbox"]);
 const boardInputTypes = new Set([...textInputTypes, "date"]);
 
 function isNativeTextField(node, sourceFile, types) {
@@ -197,7 +198,8 @@ function scanTsxSource(sourcePath, source) {
       const isXRadio = path === "src/components/role-surfaces/x-comms/segmented.tsx" && tag === "button";
       const isFeedbackControl = path === "src/components/auto-mode-feedback-modal.tsx" && (tag === "button" || tag === "textarea");
       const isHostField = path === "src/components/composer-host-chip.tsx" && isNativeTextField(node, sourceFile, textInputTypes);
-      if (isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
+      const isSubscriptionField = path === "src/components/github-subscriptions-modal.tsx" && isNativeTextField(node, sourceFile, subscriptionInputTypes);
+      if (isSubscriptionField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
         addFinding("components/no-native-migrated-control", node);
       }
       if (tag === "input") {
