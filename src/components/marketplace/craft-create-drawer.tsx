@@ -1,5 +1,7 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { Textarea } from "@opencoven/ui/components/ui/textarea";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 
 import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
@@ -456,8 +458,7 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
           <>
             <label className="craft-create-drawer__field">
               <span>What should this Craft equip?</span>
-              <textarea
-                className="focus-ring craft-create-drawer__goal"
+              <Textarea
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
                 rows={4}
@@ -518,9 +519,8 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
                   </p>
                   <label className="craft-create-drawer__field">
                     <span>Name (optional)</span>
-                    <input
+                    <Input
                       type="text"
-                      className="focus-ring craft-create-drawer__name"
                       value={customName}
                       maxLength={120}
                       onChange={(e) => setCustomName(e.target.value)}

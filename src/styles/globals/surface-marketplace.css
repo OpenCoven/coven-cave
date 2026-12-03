@@ -581,27 +581,6 @@
 .craft-create-drawer__modes {
   align-self: flex-start;
 }
-.craft-create-drawer__goal {
-  resize: vertical;
-  min-height: 84px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control, 8px);
-  background: var(--bg-panel);
-  color: var(--text-primary);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  padding: var(--space-2) 10px;
-}
-.craft-create-drawer__goal::placeholder { color: var(--text-muted); }
-.craft-create-drawer__name {
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control, 8px);
-  background: var(--bg-panel);
-  color: var(--text-primary);
-  font-size: var(--text-base);
-  padding: var(--space-2) 10px;
-}
-.craft-create-drawer__name::placeholder { color: var(--text-muted); }
 .craft-create-drawer__hint {
   color: var(--text-muted);
   font-size: var(--text-xs);

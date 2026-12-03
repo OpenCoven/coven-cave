@@ -321,6 +321,13 @@ test.describe("Craft authoring: one progressive flow", () => {
     await expect(drawer.getByRole("tab", { name: "Describe it" })).toHaveAttribute("aria-selected", "true");
     await expect(drawer.getByRole("button", { name: "Draft with familiar" })).toBeDisabled();
 
+    const goal = drawer.getByLabel("What should this Craft equip?");
+    await expect(goal).toHaveAttribute("data-slot", "textarea");
+    await goal.fill("Equip a researcher to compare sources.");
+    await drawer.getByRole("tab", { name: "Pick roles" }).click();
+    await drawer.getByRole("tab", { name: "Describe it" }).click();
+    await expect(goal).toHaveValue("Equip a researcher to compare sources.");
+
     // Power path: pick roles → preview the REAL extraction ledger → save.
     await drawer.getByRole("tab", { name: "Pick roles" }).click();
     await expect(drawer.getByText("A Craft bundles roles from one familiar", { exact: false })).toBeVisible();
@@ -345,6 +352,7 @@ test.describe("Craft authoring: one progressive flow", () => {
     const ledger = drawer.locator(".craft-draft-ledger");
     await expect(ledger.getByText("deep-research")).toBeVisible();
     await expect(ledger.getByText("fetch")).toBeVisible();
+    await expect(drawer.getByLabel("Name (optional)")).toHaveAttribute("data-slot", "input");
     const screenshot = info.outputPath("craft-draft-preview.png");
     await page.screenshot({ path: screenshot, animations: "disabled" });
     await info.attach("craft-draft-preview", { path: screenshot, contentType: "image/png" });
