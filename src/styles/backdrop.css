@@ -251,16 +251,11 @@ html[data-backdrop-on] .cave-group-chat-shell {
    (faces, props) fights the copy. Ground the centered content clusters
    without dulling the scene at its edges. */
 
-/* Home: one uniform, theme-derived readability surface on the existing
-   hearth card (cave-hct3). The old full-area radial ground behind the whole
-   column read as a blurry oval over busy imagery; the card is the thing that
-   needs the contrast, so deepen ITS fill instead and leave the scene visible
-   around it. (The 3a dashboard that briefly replaced the hearth moved to the
-   new-chat starting view, where the chat thread's glass column grounds it.) */
+/* Keep the backdrop visible around the hearth. The opaque reading surface
+   gives the heading and composer a consistent background across images. */
 html[data-backdrop-on] .home-hearth-card {
-  background: color-mix(in oklch, var(--bg-base) 72%, transparent);
-  /* --radius-xl (not a hard-coded px / square corner) so the hearth glass
-     follows the Appearance → Corner radius setting like the chat glass. */
+  background: var(--bg-base);
+  padding-block-start: var(--space-2);
   border-radius: var(--radius-xl);
 }
 
@@ -332,10 +327,8 @@ html[data-backdrop-on] .home-composer-root {
     padding-inline: 0;
   }
 
-  /* Same reasoning for the new grounds: no image → no deepened fill; restore
-     the hearth card's normal translucent panel fill. */
   html[data-backdrop-on] .home-hearth-card {
-    background: color-mix(in oklch, var(--bg-panel) 55%, transparent);
+    background: var(--bg-panel);
   }
 
   html[data-backdrop-on] .cave-chat-empty-shell {

@@ -262,7 +262,7 @@ export default defineConfig({
     {
       name: "canonical-search-iphone",
       dependencies: ["preferences-iphone-13"],
-      testMatch: /(?:projects-access|command-palette-reliability|memories-scale|search-field-layout)\.spec\.ts/,
+      testMatch: /(?:projects-access|command-palette-reliability|memories-scale|search-field-layout|chat-sessions-surface|chat-composer-access)\.spec\.ts/,
       grep: /@canonical-search/,
       use: { ...devices["iPhone 13"] },
     },
@@ -270,7 +270,7 @@ export default defineConfig({
       name: "composer-options-iphone",
       dependencies: ["preferences-iphone-13"],
       testMatch: /(?:chat-composer-access|composer-runtime-chip)\.spec\.ts/,
-      grep: /@composer-options|@chat-feedback/,
+      grep: /@composer-options|@chat-feedback|@composer-submit/,
       use: { ...devices["iPhone 13"] },
     },
     {

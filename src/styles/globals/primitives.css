@@ -1639,14 +1639,6 @@ html[data-backdrop-on] .glass-overlay {
   color: var(--text-muted);
 }
 
-/* Session search keeps its specialized shortcut while sharing search focus. */
-.chat-list-search-control { border-color:var(--border-strong); }
-.chat-list-search-control:focus-within { outline:var(--ring-width) solid var(--ring-focus); outline-offset:var(--ring-offset); }
-@media (max-width:767px), (pointer:coarse) {
-  .chat-list-search-control { min-height:var(--touch-target); }
-  .chat-list-search-control input { font-size:var(--text-lg); }
-}
-
 /* Native filter inputs that retain surface-specific keyboard/combobox behavior. */
 input.ui-search-field {
   min-width: 0;

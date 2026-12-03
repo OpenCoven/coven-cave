@@ -69,7 +69,7 @@ describe("heatmap surfaces", () => {
     assert.match(pfc, /data-tip=\{formatHeatTip\(cell\.key, cell\.count\)\}/);
     assert.match(
       pfc,
-      /className=\{`pfc-heatmap-grid pfc-heatmap-grid--\$\{heatmap\.windowDays\}`\}[\s\S]{0,80}?aria-hidden[\s\S]{0,80}?\{\.\.\.heatTip\.gridProps\}/,
+      /className="pfc-heatmap-grid"[\s\S]{0,80}?aria-hidden[\s\S]{0,80}?\{\.\.\.heatTip\.gridProps\}/,
     );
     assert.doesNotMatch(pfc, /pfc-cell"[\s\S]{0,200}?title=/, "heatmap cells no longer rely on the native title tooltip");
   });

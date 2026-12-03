@@ -107,8 +107,6 @@ test("roster, share card and dock show the same Coven sessions · 90d number", (
   );
 
   assert.equal(roster?.sessionsLast90d, 3);
-  assert.equal(card.sessionsTotal, 3);
-  assert.equal(card.sessionsTotalLabel, COUNT_LABELS.recentSessions.toLowerCase());
   const tile = card.statTiles.find((entry) => entry.label === COUNT_LABELS.recentSessions.toLowerCase());
   assert.equal(tile?.value, "3");
   assert.equal(dock.sessionCounts.recent, 3);

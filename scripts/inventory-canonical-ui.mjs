@@ -28,7 +28,7 @@ const adapters = {
   DisclosureSection: "ui/disclosure", DisclosureFacts: "ui/disclosure",
   Popover: "ui/popover", PopoverItem: "ui/popover", PopoverSubmenu: "ui/popover",
   UndoToast: "ui/undo-toast", SettingsSaveToast: "ui/settings-save-toast",
-  ComposerModeTabs: "composer-mode-tabs",
+  ComposerModeTabs: "composer-mode-tabs", ComposerSubmitButton: "composer-submit-button",
 };
 
 const confirmedAdapters = new Set();

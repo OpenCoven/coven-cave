@@ -69,8 +69,8 @@ assert.doesNotMatch(css, /\.hc-send-label\s*\{/, "old .hc-send-label rule remove
 assert.doesNotMatch(css, /\.hc-send-btn\s*\{/, "bespoke .hc-send-btn CSS removed (chat composer button styles apply)");
 assert.match(
   source,
-  /cave-composer-send[\s\S]{0,400}?aria-label=\{submitLabel\}/,
-  "send button uses the chat composer's circular accent-outline send chrome",
+  /<ComposerSubmitButton[\s\S]{0,400}?aria-label=\{submitLabel\}/,
+  "Home uses the shared composer submit button with the current action label",
 );
 
 // ───────── Command-bar hierarchy ─────────

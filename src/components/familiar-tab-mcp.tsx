@@ -5,10 +5,10 @@
  *
  * One card: header (count + scan freshness), a status band with Rescan +
  * "Connect custom server", the live plugin/MCP rows from the capability
- * manifest, and a "Well-known servers" grid fed by /api/mcp (the marketplace
+ * manifest, and a "Well-known servers" catalog fed by /api/mcp (the marketplace
  * registry — id/transport/target only; the registry carries no descriptions
  * and we do not invent any). "Check servers" runs the MCP doctor
- * (/api/mcp/health) on demand and pins an honest verdict on each grid card:
+ * (/api/mcp/health) on demand and pins an honest verdict on each registry row:
  * ready / needs config / unavailable, with unmet requirement names in the
  * tooltip — never values.
  *
@@ -18,11 +18,13 @@
  * picked up by the next Rescan.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Modal } from "@/components/ui/modal";
 import { Field } from "@/components/ui/field";
+import { DisclosureButton, DisclosureFacts } from "@/components/ui/disclosure";
+import { SearchInput } from "@/components/ui/search-input";
 import { TextInput } from "@/components/ui/text-input";
 import { TextArea } from "@/components/ui/text-area";
 import { Icon } from "@/lib/icon";
@@ -114,6 +116,76 @@ type Draft = { name: string; command: string; env: string };
 
 const EMPTY_DRAFT: Draft = { name: "", command: "", env: "" };
 
+function CatalogServerRow({
+  server,
+  verdict,
+  onConnect,
+}: {
+  server: McpServerInfo;
+  verdict?: McpServerHealth;
+  onConnect: (server: McpServerInfo) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  const words = server.id.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const monogram = (words.length > 1
+    ? words.slice(0, 2).map((word) => Array.from(word)[0]).join("")
+    : Array.from(words[0] ?? server.id).slice(0, 2).join("")).toUpperCase();
+
+  return (
+    <li className="familiar-mcp__server">
+      <DisclosureButton
+        className="familiar-mcp__server-trigger"
+        expanded={expanded}
+        aria-controls={detailsId}
+        onClick={() => setExpanded((open) => !open)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && expanded) {
+            event.stopPropagation();
+            setExpanded(false);
+          }
+        }}
+      >
+        <span className="familiar-mcp__server-heading">
+          <span className="familiar-mcp__server-monogram" aria-hidden>{monogram}</span>
+          <span className="familiar-mcp__server-identity">
+            <span className="familiar-mcp__server-name">{server.id}</span>
+            <span className="familiar-mcp__server-transport">{server.transport}</span>
+            {verdict ? <HealthPill h={verdict} /> : null}
+          </span>
+        </span>
+      </DisclosureButton>
+      <Button
+        className="familiar-mcp__server-connect"
+        variant="secondary"
+        size="xs"
+        leadingIcon="ph:plus"
+        onClick={() => onConnect(server)}
+        aria-label={`Connect ${server.id}`}
+      >
+        Connect
+      </Button>
+      <div className="familiar-mcp__server-details" id={detailsId} hidden={!expanded}>
+        <DisclosureFacts
+          title="Server details"
+          rows={[
+            {
+              label: server.transport === "stdio" ? "Command" : "URL",
+              value: server.target
+                ? <code className="familiar-mcp__server-target">{server.target}</code>
+                : "Unavailable",
+            },
+            ...(verdict ? [{ label: "Health", value: verdict.detail }] : []),
+            ...(verdict?.requires.length
+              ? [{ label: "Requires", value: verdict.requires.join(", ") }]
+              : []),
+          ]}
+        />
+      </div>
+    </li>
+  );
+}
+
 export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
   // After a Rescan, the freshly fetched manifest overrides the prop snapshot
   // until the hub refetches on its own. Dropped when the familiar's harness
@@ -121,6 +193,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
   const [freshManifest, setFreshManifest] = useState<HarnessCapabilityManifest | null>(null);
   const [rescanning, setRescanning] = useState(false);
   const [rescanError, setRescanError] = useState<string | null>(null);
+  const [catalogQuery, setCatalogQuery] = useState("");
   const [catalog, setCatalog] = useState<McpServerInfo[] | null>(null);
   const [health, setHealth] = useState<Record<string, McpServerHealth> | null>(null);
   const [checking, setChecking] = useState(false);
@@ -248,6 +321,11 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
     setCopied(null);
   }, []);
 
+  const query = catalogQuery.trim().toLowerCase();
+  const visibleServers = catalog?.filter((server) =>
+    [server.id, server.transport].some((value) => value.toLowerCase().includes(query)),
+  ) ?? [];
+
   const scannedNote = manifest?.scanned_at ? `scanned ${relativeTime(manifest.scanned_at) || "just now"}` : "not scanned yet";
 
   const copyWrapClass = (field: "name" | "command") =>
@@ -295,19 +373,22 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
       </div>
 
       {hasPlugins ? (
-        <ul className="familiar-mcp__rows">
-          {nonMcpPlugins.map((p) => (
-            <PluginRow key={p.id} p={p} />
-          ))}
-          {mcpPlugins.map((p) => (
-            <PluginRow key={p.id} p={p} />
-          ))}
-        </ul>
+        <section aria-label="Installed capabilities">
+          <h3 className="familiar-mcp__catalog-title familiar-mcp__installed-title">Installed capabilities</h3>
+          <ul className="familiar-mcp__rows">
+            {nonMcpPlugins.map((p) => (
+              <PluginRow key={p.id} p={p} />
+            ))}
+            {mcpPlugins.map((p) => (
+              <PluginRow key={p.id} p={p} />
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <div className="familiar-mcp__catalog">
         <div className="familiar-mcp__catalog-title-row">
-          <div className="familiar-mcp__catalog-title">Well-known servers</div>
+          <h3 className="familiar-mcp__catalog-title">Well-known servers</h3>
           <Button
             variant="ghost"
             size="xs"
@@ -329,31 +410,29 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
         ) : catalog.length === 0 ? (
           <p className="familiar-mcp__catalog-note">No servers in the marketplace registry yet.</p>
         ) : (
-          <div className="familiar-mcp__grid">
-            {catalog.map((server) => (
-              <div key={server.id} className="familiar-mcp__server">
-                <span className="familiar-mcp__server-name">{server.id}</span>
-                <span className="familiar-mcp__pill">{server.transport}</span>
-                {health?.[server.id] ? <HealthPill h={health[server.id]} /> : null}
-                {server.target ? (
-                  <span className="familiar-mcp__server-target" title={server.target}>
-                    {server.target}
-                  </span>
-                ) : null}
-                <div className="familiar-mcp__server-cta">
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    leadingIcon="ph:plus"
-                    onClick={() => openConnect(server)}
-                    aria-label={`Connect ${server.id}`}
-                  >
-                    Connect
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
+          <>
+            <SearchInput
+              aria-label="Search well-known servers"
+              placeholder="Search servers…"
+              value={catalogQuery}
+              onValueChange={setCatalogQuery}
+              clearable
+            />
+            {visibleServers.length === 0 ? (
+              <p className="familiar-mcp__catalog-note" role="status">No servers match “{catalogQuery.trim()}”.</p>
+            ) : (
+              <ul className="familiar-mcp__catalog-rows">
+                {visibleServers.map((server) => (
+                  <CatalogServerRow
+                    key={server.id}
+                    server={server}
+                    verdict={health?.[server.id]}
+                    onConnect={openConnect}
+                  />
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </div>
 

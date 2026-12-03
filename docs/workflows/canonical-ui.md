@@ -39,7 +39,7 @@ pnpm check:ui-consistency
 pnpm check:tokens:defined
 pnpm exec playwright install chromium webkit
 CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts --project=desktop --project=iphone-13
-CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback' --project=desktop --project=composer-options-iphone
+CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback|@composer-submit' --project=desktop --project=composer-options-iphone
 ```
 
 To compare two package revisions, save the first reviewed tarball outside the consumer checkout. Pack the upstream candidate under a new version, pin it with its SHA-256 digest, and repeat the frozen install, build and browser checks. Run the updater again with the archived first package and its original digest to verify rollback. The updater restores the prior manifest and lockfile if resolution fails.
@@ -63,6 +63,8 @@ The Board tests open a task from the keyboard, edit and clear a date, toggle dia
 | Cards and rows | Card and ListRow | Navigation, secondary actions, permissions and data loading |
 | Empty and error states | EmptyState and ErrorState | Recovery actions, local context and duplicate-announcement suppression |
 
+Home and Chat share the primary composer button for Send, Draft plan and Queue. Stop uses the destructive button and keeps its Escape shortcut. Cave controls the destination, attachments, queued messages and cancellation. The product sets the touch target and uses the package for the radius, focus and button colors. The release checks exercise queue ordering, pending file reads and cancellation.
+
 In role rooms, use the public Button, Input and Textarea for standard actions and text entry. Use a selected treatment and a checkmark for the current audience, reserving the accent fill for the publish action. The UI consistency scan flags new raw text fields in these rooms. Chart Room’s overlaid native select preserves the platform picker. Hidden file inputs remain native to preserve file selection and accepted types.
 
 The inventory distinguishes direct public imports, verified adapter imports, feature components and native elements. A CSS selector or feature component name is only a review candidate. Use the locations in the JSON report to follow an instance to the owning screen and verify its behavior. The report also groups native controls with exactly matching static classes across multiple files under `repeatedPresentation`. Use those locations to review common interaction patterns and measure which groups disappear after adoption. Count a retired duplicate when its implementation is removed or consolidated.
@@ -78,6 +80,8 @@ To verify a cold start, run the Home and Quick Chat cases in `tests/chat-entry-u
 ## Search fields
 
 Use the public `SearchField` for filters with a magnifier or shortcut hint. Projects, Weaves, the shipped-work report, Journal, the event inspector and the Memories graph use it. Keep each screen’s query, filter and shortcut handlers in Cave. The two command-palette launchers use the public `Input` inside their existing search forms so clicking or submitting opens the palette and restoring focus keeps it closed. GitHub activity and Memories Recall use Cave’s `SearchInput` adapter for the clear button and Escape handling. The palette also uses the public input for its combobox and the shared icon button to clear it. The desktop and web UI consistency check flags new raw search fields. Run `pnpm exec playwright test --grep @canonical-search --project=desktop --project=canonical-search-iphone` to verify filtering, shortcut focus, clear actions, and palette recovery and tab order on package updates.
+
+The Chats session filter and linked-task picker use the public SearchField. The session list owns its slash shortcut, filtered results and clear action. Clearing returns focus to the input. The linked-task picker retains the query after a rejected link so the user can retry. Both flows run in the desktop and iPhone search checks.
 
 ## Radio choice inventory
 

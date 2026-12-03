@@ -474,7 +474,10 @@ test("Composer mode labels follow selection, hover and keyboard focus", async ({
   const radius = await home.getByRole("button", { name: "Composer actions" }).evaluate(el => getComputedStyle(el).borderRadius);
   await expect(group).toHaveCSS("border-radius", radius);
   await expect(home.getByRole("tabpanel", { name: "Plan" }).getByRole("textbox", { name: "Plan request" })).toBeVisible();
-  await expect(home.getByRole("button", { name: "Draft plan" })).toBeVisible();
+  const submit = home.getByRole("button", { name: "Draft plan" });
+  await expect(submit).toBeDisabled();
+  await expect(submit).toHaveAttribute("data-variant", "primary");
+  await expect(submit).toHaveCSS("border-radius", radius);
   await page.keyboard.press("ArrowRight");
   await expect(chat).toBeFocused();
   await expect(chat).toHaveAttribute("aria-selected", "true");

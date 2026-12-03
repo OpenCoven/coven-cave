@@ -40,7 +40,8 @@ export function runtimeDisplayName(runtime: string): string {
   return runtimeDisplayLabel(runtime);
 }
 
-export function RuntimeLogo({ runtime, size = 13 }: { runtime: string; size?: number }) {
+export function RuntimeLogo({ runtime, size = 13, neutral }: { runtime: string; size?: number; neutral?: boolean }) {
+  if (neutral) return <Icon name="ph:terminal-window" width={size} aria-hidden />;
   const brand = BRAND_PATHS[runtime];
   if (brand) {
     return (
