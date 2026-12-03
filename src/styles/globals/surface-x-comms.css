@@ -22,6 +22,7 @@
  */
 
 .x-comms {
+  container: x-comms / inline-size;
   /* Amber is the single accent: "needs you" and the primary action, nothing
      else. Posted green and revoked/failed red are semantic, not brand. */
   --x-accent: var(--color-warning);
@@ -145,6 +146,16 @@
   font-size: var(--text-xs);
   color: var(--text-secondary);
 }
+
+.x-comms-banner.workspace-notice-surface {
+  flex-wrap: wrap;
+  margin: var(--space-2) var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  font: var(--text-sm)/var(--leading-normal) var(--font-sans);
+}
+.x-comms-banner.workspace-notice-surface > .x-comms-banner-body { flex: 1 1 14rem; }
 
 .x-comms-banner-icon {
   display: inline-flex;
@@ -994,40 +1005,6 @@
   gap: var(--space-1);
 }
 
-.x-comms-mini {
-  height: 24px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-.x-comms-mini:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.x-comms-mini:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.x-comms-mini[data-icon="true"] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  padding: 0;
-}
-
-.x-comms-mini[data-danger="true"]:hover:not(:disabled) {
-  color: var(--color-danger);
-}
-
 .x-comms-post-body {
   display: flex;
   flex-direction: column;
@@ -1072,28 +1049,6 @@
   display: inline-flex;
   gap: var(--space-1);
   flex-wrap: wrap;
-}
-
-.x-comms-chip-button {
-  height: 22px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-.x-comms-chip-button:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.x-comms-chip-button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .x-comms-chip-button[data-active="true"] {
@@ -1194,31 +1149,6 @@
   margin-left: auto;
   display: inline-flex;
   gap: var(--space-1);
-}
-
-.x-comms-micro {
-  height: 20px;
-  padding: 0 var(--space-1);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  cursor: pointer;
-}
-
-.x-comms-micro:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.x-comms-micro[data-icon="true"] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  padding: 0;
 }
 
 /* A dashed frame rather than a fake thumbnail: the file is not here yet, and
@@ -3125,51 +3055,6 @@
   color: var(--text-primary);
 }
 
-/* ── Segmented ───────────────────────────────────────────────────────────── */
-
-/* The repo has no Segmented primitive and Tabs carries tab semantics this is
-   not — these are radio choices that change a value, not panels. */
-.x-comms-segmented {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg-sunken);
-  min-width: 0;
-}
-
-.x-comms-segment {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 22px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.x-comms-segmented[data-equal="true"] .x-comms-segment {
-  flex: 1 1 0;
-}
-
-.x-comms-segment:hover {
-  color: var(--text-primary);
-}
-
-.x-comms-segment[aria-checked="true"] {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-}
-
 /* ── Motion ──────────────────────────────────────────────────────────────── */
 
 @keyframes x-comms-reveal {
@@ -3429,4 +3314,75 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A narrow desktop pane has the same space constraints as a phone. */
+.x-comms .x-comms-queue-toggle {
+  display: none;
+}
+
+@container x-comms (max-width: 48rem) {
+  .x-comms-room {
+    overflow: auto;
+  }
+
+  .x-comms .role-surface-columns {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .x-comms .x-comms-queue-toggle {
+    display: flex;
+    justify-content: flex-start;
+    margin: var(--space-2) var(--space-3);
+  }
+
+  .x-comms .x-comms-queue-toggle svg:last-child {
+    margin-inline-start: auto;
+  }
+
+  .x-comms[data-queue-open="false"] .x-comms-queue,
+  .x-comms-resize {
+    display: none;
+  }
+
+  .x-comms-header,
+  .x-comms-header-tools {
+    flex-wrap: wrap;
+    height: auto;
+    gap: var(--space-2);
+  }
+
+  .x-comms-header-tools {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-inline-start: 0;
+  }
+
+  .x-comms-header {
+    padding-block: var(--space-2);
+    flex: none;
+  }
+
+  .x-comms-room > .x-comms-banner {
+    flex: none;
+  }
+
+  .x-comms-compose {
+    padding: var(--space-3);
+  }
+
+  .x-comms-rail-tabs {
+    flex-direction: row;
+    justify-content: center;
+  }
+
+  .x-comms[data-rail="collapsed"] .x-comms-dispatch {
+    position: static;
+    width: auto;
+    box-shadow: none;
+  }
 }

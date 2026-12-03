@@ -88,7 +88,10 @@ async function openCrafts(page: Page, plugin = craftPlugin()) {
   );
   await page.route("**/api/marketplace", (route) => route.fulfill({ json: { ok: true, plugins: [plugin] } }));
   await page.route(`**/api/marketplace/crafts/plan?id=${CRAFT_ID}`, (route) => route.fulfill({ json: { ok: true, plan } }));
-  await page.addInitScript(() => window.localStorage.setItem("cave:onboarding:dismissed", "1"));
+  await page.addInitScript(() => {
+    localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
+  });
   await page.goto("/?mode=marketplace");
   await expect(page.getByRole("heading", { name: "Marketplace" }).first()).toBeVisible({ timeout: 30_000 });
   await page.locator("#marketplace-tab-crafts").click();
@@ -279,7 +282,7 @@ test.describe("Craft authoring: one progressive flow", () => {
     },
   ];
 
-  test("describe-first default, pick-roles previews the real ledger before saving", async ({ page }) => {
+  test("describe-first default, pick-roles previews the real ledger before saving", async ({ page }, info) => {
     const draftPosts: Array<Record<string, unknown>> = [];
     await page.route(/\/api\/roles(?:\?.*)?$/, (route) => route.fulfill({ json: { ok: true, roles } }));
     await page.route("**/api/marketplace/crafts/drafts**", async (route) => {
@@ -313,6 +316,9 @@ test.describe("Craft authoring: one progressive flow", () => {
     const ledger = drawer.locator(".craft-draft-ledger");
     await expect(ledger.getByText("deep-research")).toBeVisible();
     await expect(ledger.getByText("fetch")).toBeVisible();
+    const screenshot = info.outputPath("craft-draft-preview.png");
+    await page.screenshot({ path: screenshot, animations: "disabled" });
+    await info.attach("craft-draft-preview", { path: screenshot, contentType: "image/png" });
 
     // Adjust roles returns to selection with state intact.
     await drawer.getByRole("button", { name: "Adjust roles" }).click();

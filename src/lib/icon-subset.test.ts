@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import {
   generate,
   serializeSubset,
+  serializeCaretMask,
+  CARET_MASK_URL,
   SUBSET_URL,
   GLYPH_URL,
   FAMILIAR_CORE_URL,
@@ -40,6 +42,8 @@ assert.equal(
   0,
   `Core familiar glyph(s) missing from Phosphor: ${missingFamiliarCore.join(", ")}`,
 );
+
+assert.equal(readFileSync(CARET_MASK_URL, "utf8"), serializeCaretMask(subset), "The CSS disclosure caret must match the shipped Phosphor glyph");
 
 const committed = readFileSync(SUBSET_URL, "utf8");
 assert.equal(

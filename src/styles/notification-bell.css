@@ -10,6 +10,7 @@
    hover or focus (design language §8). */
 
 .notification-bell__popover {
+  background: var(--bg-elevated);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -19,11 +20,12 @@
    and lets the list fill it; these caps are for the anchored desktop form. */
 @media (min-width: 1024px) {
   .notification-bell__popover {
-    max-height: min(640px, calc(100dvh - 96px));
+    width: min(29rem, calc(100vw - var(--space-8)));
+    max-height: min(40rem, calc(100dvh - 2 * var(--space-8)));
   }
 
   .notification-bell__list {
-    max-height: 460px;
+    max-height: 30rem;
   }
 }
 
@@ -49,14 +51,17 @@
 
 .notification-bell__title {
   margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font: 500 var(--text-lg) / var(--leading-tight) var(--font-serif);
   color: var(--text-primary);
 }
 
 .notification-bell__count {
-  font: 500 var(--text-2xs) var(--font-mono);
-  color: var(--color-warning);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -154,15 +159,22 @@
 }
 
 .notification-bell__chip {
-  padding: 2px var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-8);
+  padding-inline: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
   background: transparent;
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--text-secondary);
-  transition: background-color var(--duration-fast) var(--ease-standard);
 }
-
+.notification-bell__filter-count {
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
 .notification-bell__chip:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
@@ -214,10 +226,9 @@
   padding: var(--space-2) var(--space-4) var(--space-1);
   background: color-mix(in oklch, var(--bg-elevated) 92%, transparent);
   backdrop-filter: blur(6px);
-  font: 500 var(--text-2xs) var(--font-mono);
-  letter-spacing: var(--tracking-eyebrow);
-  text-transform: uppercase;
-  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 /* Needs you leads, and reads as asks: a warm tint and heading. */
@@ -234,7 +245,8 @@
   min-width: 16px;
   padding: 0 var(--space-1);
   border-radius: var(--radius-pill);
-  background: color-mix(in oklch, var(--color-warning) 16%, transparent);
+  background: var(--bg-raised);
+  font-variant-numeric: tabular-nums;
   text-align: center;
   letter-spacing: 0;
 }
@@ -252,6 +264,7 @@
   transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
+.notification-row + .notification-row { border-block-start: 1px solid var(--border-hairline); }
 .notification-row:hover,
 .notification-row:focus-within {
   background: var(--bg-hover);
@@ -329,9 +342,8 @@
 
 .notification-row__title {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: var(--leading-tight);
   font-size: var(--text-sm);
   color: var(--text-secondary);
 }
@@ -422,6 +434,18 @@
   padding: var(--space-2) var(--space-2) 0 0;
 }
 
+/* Align desktop actions with metadata so they never take space from a title. */
+@media (min-width: 768px) {
+  .notification-row:not(.notification-row--reports) .notification-row__main { display: grid; }
+  .notification-row:not(.notification-row--reports) .notification-row__main > * { grid-area: 1 / 1; }
+  .notification-row:not(.notification-row--reports) .notification-row__main > .notification-row__actions {
+    align-self: end;
+    justify-self: end;
+    padding: 0 var(--space-2) var(--space-1);
+  }
+  .notification-row:has(.notification-row__actions) .notification-row__meta { padding-inline-end: 7rem; min-height: var(--space-5); flex-wrap: wrap; }
+  .notification-row--reports:has(.notification-row__actions) .notification-row__meta { padding-inline-end: 0; }
+}
 /* Phones only (see below): one More button and the labeled actions it opens. */
 .notification-row__more,
 .notification-row__sheet {
@@ -477,6 +501,12 @@
   background: color-mix(in oklch, var(--bg-elevated) 70%, transparent);
 }
 
+.notification-bell__footer-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-3); }
+.notification-bell__footer-actions .notification-bell__open-inbox { width: auto; padding-inline: var(--space-1); }
+.notification-bell__settings { overflow-y: auto; max-height: 40dvh; }
+@media (pointer: coarse) {
+  .notification-bell__chip, .notification-bell__clear-all, .notification-bell__mark-all-read { min-height: var(--touch-target); }
+}
 .notification-bell__undo {
   display: flex;
   align-items: center;

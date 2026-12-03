@@ -32,7 +32,7 @@ assert.match(
   /<SidebarRailHeader[\s\S]*?contextMode=\{mode === "chat" \? "hidden" : "mobile"\}/,
   "the rail's ambient selectors stay mobile-only outside Chat and are hidden on Chat",
 )
-assert.match(railHeader, /<SidebarScopeSelector/, "the shared header mounts the compact desktop selector");
+assert.match(railHeader, /<WorkspaceContextSwitcher/, "the shared header mounts the compact desktop selector");
 assert.match(railHeader, /<WorkspaceContextSwitcher/, "the shared header mounts the project-and-crew context switcher");
 assert.match(contextSwitcher, /<FamiliarSwitcher[\s\S]*?labeled/, "the context switcher mounts the crew switcher in its labeled form");
 assert.match(

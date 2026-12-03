@@ -35,7 +35,7 @@
   display: flex;
   gap: 2px;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--bg-base);
 }
 
@@ -46,7 +46,7 @@
   font-size: 12.5px;
   font-weight: 500;
   padding: 5px 11px;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   border: none;
   background: transparent;
   color: var(--text-muted);
@@ -100,7 +100,7 @@
   gap: 3px;
   width: 100%;
   padding: 9px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   border: none;
   background: transparent;
   text-align: left;
@@ -167,7 +167,7 @@
   );
   background-size: 200% 100%;
   animation: ui-skeleton-shimmer 1.4s ease-in-out infinite;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   height: 10px;
   width: 100%;
 }
@@ -183,14 +183,12 @@
 }
 
 /* ── Focus rings (keyboard-only) ─────────────────────────────────────────── */
-.hc-dest-pill,
 .home-feed__tab,
 .home-feed__row,
 .home-feed__refresh,
 .home-feed__retry {
   outline: none;
 }
-.hc-dest-pill:focus-visible,
 .home-feed__tab:focus-visible,
 .home-feed__row:focus-visible,
 .home-feed__refresh:focus-visible,
@@ -210,7 +208,7 @@
   z-index: 10;
   overflow: hidden;
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-2xl, 14px);
+  border-radius: var(--radius-card);
   background: var(--glass-elevated);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   box-shadow:
@@ -281,7 +279,7 @@
   font-size: var(--text-2xs);
   color: var(--text-muted);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-hairline);
   background: var(--bg-raised);
 }
@@ -417,7 +415,7 @@
   flex: none;
   width: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
 }
 

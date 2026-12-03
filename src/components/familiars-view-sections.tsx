@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { COUNT_DEFINITIONS, COUNT_LABELS, memoryCountDisplay } from "@/lib/familiar-counts";
 import { useFocusTrap } from "@/lib/use-focus-trap";
@@ -20,6 +20,7 @@ import { Modal } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   ACTIVITY_DAYS,
   type FamiliarCardStats,
@@ -82,6 +83,26 @@ export function FamiliarRosterCard({
   memoryStatus,
   onSelect,
 }: AgentRosterCardProps) {
+  const role = familiar.role || familiar.harness || familiar.id;
+  const roleRef = useRef<HTMLSpanElement>(null);
+  const roleTriggerRef = useRef<HTMLButtonElement>(null);
+  const [roleClipped, setRoleClipped] = useState(false);
+  const [showFullRole, setShowFullRole] = useState(false);
+
+  useEffect(() => {
+    const text = roleRef.current;
+    if (!text) return;
+    const measure = () => setRoleClipped(text.scrollHeight > text.clientHeight);
+    const observer = new ResizeObserver(measure);
+    observer.observe(text);
+    document.fonts.addEventListener("loadingdone", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", measure);
+    };
+  }, [role]);
+
   const lastSessionLabel = stats.lastSessionAt
     ? `last session ${age(stats.lastSessionAt)}`
     : "No sessions yet";
@@ -101,130 +122,114 @@ export function FamiliarRosterCard({
       ? `${stats.streakDays} consecutive day${stats.streakDays === 1 ? "" : "s"} with sessions`
       : "No active streak — a session today starts one";
   return (
-    // De-boxed card (cave-g2r6) restyled as a terminal stat tile (cave-uw7c):
-    // the wrapper carries the wash + soft hairline so the open button and the
-    // profile/analytics links can sit inside one visual card as sibling
-    // interactive elements (no nested controls). Typography and the stat band
-    // follow the profile share card (src/styles/profile-card.css) — monospace
-    // lowercase labels, hairline-divided tiles, glowing numerals.
     <div className="familiars-view__card group relative flex h-full flex-col">
-      <button
-        type="button"
-        onClick={onSelect}
-        className="focus-ring flex flex-1 flex-col items-stretch rounded-[inherit] text-left"
-        aria-label={`Open ${familiar.display_name}`}
-      >
-        <span className="flex items-center gap-2.5 px-3 pt-3">
-          <span className="familiars-view__avatar-tile" aria-hidden="true">
-            <FamiliarAvatar familiar={familiar} size="lg" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-mono text-[length:var(--text-base)] font-semibold tracking-wide text-[var(--text-primary)]">
-              {familiar.display_name}
-            </span>
-            <span className="familiars-view__microlabel mt-1 flex min-w-0 items-center gap-1">
-              <span className="truncate">{familiar.role || familiar.harness || familiar.id}</span>
-              <span aria-hidden="true">·</span>
-              <span className="shrink-0 text-[var(--text-secondary)]" title={renownTitle}>
-                {renownAvailable ? renown.tier.label : "—"}
-              </span>
-            </span>
-          </span>
-          <span className="familiars-view__microlabel inline-flex shrink-0 items-center gap-1.5 self-start">
-            <span
-              className={`familiars-view__health-dot familiars-view__health-dot--${healthLabel}`}
-              aria-hidden="true"
-            />
-            {healthLabel}
-          </span>
+      <div className="flex items-center gap-2.5 px-3 pt-3">
+        <span className="familiars-view__avatar-tile" aria-hidden="true">
+          <FamiliarAvatar familiar={familiar} size="lg" />
         </span>
+        <button
+          type="button"
+          onClick={onSelect}
+          className="familiars-view__card-open focus-ring min-w-0 flex-1 text-left font-mono text-[length:var(--text-base)] font-semibold tracking-wide text-[var(--text-primary)]"
+          aria-label={`Open ${familiar.display_name}`}
+        >
+          <span className="block truncate">{familiar.display_name}</span>
+        </button>
+        <span className="familiars-view__microlabel inline-flex shrink-0 items-center gap-1.5 self-start">
+          <span
+            className={`familiars-view__health-dot familiars-view__health-dot--${healthLabel}`}
+            aria-hidden="true"
+          />
+          {healthLabel}
+        </span>
+      </div>
 
-        {stats.hasActiveSession || responseNeeded ? (
-          <span className="flex flex-wrap items-center gap-1.5 px-3 pt-2">
-            {stats.hasActiveSession ? (
-              <span className="familiars-view__chip text-[var(--accent-presence)]">
-                active session
-              </span>
-            ) : null}
-            {responseNeeded ? (
-              <span className="familiars-view__chip familiars-view__chip--warning">
-                response needed
-              </span>
-            ) : null}
+      <div className="familiars-view__role-row">
+        <span ref={roleRef} className="familiars-view__role line-clamp-2">{role}</span>
+        <span className="familiars-view__role-action">
+          {roleClipped || showFullRole ? (
+            <IconButton
+              ref={roleTriggerRef}
+              icon="ph:corners-out"
+              size="sm"
+              aria-label={`Read full role for ${familiar.display_name}`}
+              aria-haspopup="dialog"
+              onClick={() => setShowFullRole(true)}
+            />
+          ) : null}
+        </span>
+        <span className="familiars-view__microlabel" title={renownTitle}>
+          {renownAvailable ? renown.tier.label : "—"}
+        </span>
+      </div>
+
+      <div className="familiars-view__card-status" aria-hidden={!stats.hasActiveSession && !responseNeeded}>
+        {stats.hasActiveSession ? (
+          <span className="familiars-view__chip text-[var(--accent-presence)]">
+            active session
           </span>
         ) : null}
+        {responseNeeded ? (
+          <span className="familiars-view__chip familiars-view__chip--warning">
+            response needed
+          </span>
+        ) : null}
+      </div>
 
-        <span className="familiars-view__statband mt-3">
-          <span className="familiars-view__stat" title={COUNT_DEFINITIONS.recentSessions}>
-            <span className="familiars-view__stat-label">{COUNT_LABELS.recentSessions}</span>
-            <span className="familiars-view__stat-value">{compactCount(stats.sessionsLast90d)}</span>
-          </span>
-          <span className="familiars-view__stat">
-            <span className="familiars-view__stat-label">this week</span>
-            <span className="familiars-view__stat-value">{compactCount(stats.sessionsLast7d)}</span>
-          </span>
+      <div className="familiars-view__statband">
+        <span className="familiars-view__stat" title={COUNT_DEFINITIONS.recentSessions}>
+          <span className="familiars-view__stat-label">{COUNT_LABELS.recentSessions}</span>
+          <span className="familiars-view__stat-value">{compactCount(stats.sessionsLast90d)}</span>
+        </span>
+        <span className="familiars-view__stat">
+          <span className="familiars-view__stat-label">this week</span>
+          <span className="familiars-view__stat-value">{compactCount(stats.sessionsLast7d)}</span>
+        </span>
+        <span
+          className="familiars-view__stat"
+          title={stats.memoryAvailability === "ready"
+            ? COUNT_DEFINITIONS.memories
+            : "Workspace memory could not be read, so the count is unknown."}
+        >
+          <span className="familiars-view__stat-label">{COUNT_LABELS.memories}</span>
           <span
-            className="familiars-view__stat"
-            title={stats.memoryAvailability === "ready"
-              ? COUNT_DEFINITIONS.memories
-              : "Workspace memory could not be read, so the count is unknown."}
+            className={`familiars-view__stat-value${stats.memoryAvailability === "ready" ? "" : " familiars-view__stat-value--unavailable"}`}
           >
-            <span className="familiars-view__stat-label">{COUNT_LABELS.memories}</span>
-            <span
-              className={`familiars-view__stat-value${stats.memoryAvailability === "ready" ? "" : " familiars-view__stat-value--unavailable"}`}
-            >
-              {memoryCountDisplay(
-                stats.memoryAvailability === "ready" ? stats.memoryCount : null,
-                compactCount,
-              ).value}
-            </span>
-          </span>
-          <span className="familiars-view__stat" title={streakTitle}>
-            <span className="familiars-view__stat-label">streak</span>
-            <span className="familiars-view__stat-value">
-              {stats.streakDays > 0 ? `${stats.streakDays}d` : "—"}
-            </span>
+            {memoryStatus === "loading" ? (
+              <>
+                <span className="sr-only">Loading memory</span>
+                <span className="block" aria-hidden><Skeleton variant="text-sm" width="55%" /></span>
+              </>
+            ) : memoryCountDisplay(
+              stats.memoryAvailability === "ready" ? stats.memoryCount : null,
+              compactCount,
+            ).value}
           </span>
         </span>
+        <span className="familiars-view__stat" title={streakTitle}>
+          <span className="familiars-view__stat-label">streak</span>
+          <span className="familiars-view__stat-value">
+            {stats.streakDays > 0 ? `${stats.streakDays}d` : "—"}
+          </span>
+        </span>
+      </div>
 
-        <span
-          className="familiars-view__strip"
-          aria-hidden="true"
-          title={`${stripTotal} session${stripTotal === 1 ? "" : "s"} in the last ${ACTIVITY_DAYS} days`}
-        >
+      <div className="px-3 pt-2">
+        <div className="familiars-view__microlabel">
+          {ACTIVITY_DAYS}-day activity · {stripTotal} session{stripTotal === 1 ? "" : "s"}
+        </div>
+        <div className="familiars-view__strip" aria-hidden="true">
           {stats.activity.map((count, index) => (
             <i key={index} data-level={activityLevel(count, stats.activity)} />
           ))}
-        </span>
+        </div>
+      </div>
 
-        <span className="familiars-view__microlabel mt-auto block truncate px-3 pb-2.5 pt-2">
-          {lastSessionLabel}
-        </span>
-      </button>
+      <p className="familiars-view__microlabel mt-auto px-3 pb-2.5 pt-2">
+        {lastSessionLabel}
+      </p>
 
-      {/* Card footer — memory snapshot as a quiet one-liner + the profile and
-          analytics links folded inside the card (they used to float orphaned
-          below the border). Hairline divider, no second box. */}
-      <div className="familiars-view__card-footer flex items-center justify-between gap-2 border-t border-[var(--border-hairline)]/60 px-3 py-2 font-mono text-[length:var(--text-2xs)]">
-        <span className="min-w-0 flex-1 truncate text-[var(--text-muted)]" title={stats.latestMemory?.title}>
-          {memoryStatus === "loading" ? (
-            // Shimmer instead of a "Loading memory…" string — one loading
-            // language across the roster, and no dead-looking text while the
-            // first fetch is cold (cave-5qmm).
-            <span aria-hidden className="block py-0.5">
-              <Skeleton variant="text-sm" width="55%" />
-            </span>
-          ) : memoryStatus === "error" ? (
-            "Memory unavailable"
-          ) : stats.memoryCount === 0 ? (
-            "No memories yet"
-          ) : (
-            <>
-              {stats.memoryCount} memor{stats.memoryCount === 1 ? "y" : "ies"}
-              {stats.latestMemory ? ` · last write ${age(stats.latestMemory.updatedAt)}` : ""}
-            </>
-          )}
-        </span>
+      <div className="familiars-view__card-footer relative flex items-center justify-end gap-2 border-t border-[var(--border-hairline)]/60 px-3 py-2 font-mono text-[length:var(--text-2xs)]">
         <Link
           href={`/dashboard/familiars/${encodeURIComponent(familiar.id)}/profile`}
           aria-label={`Open profile for ${familiar.display_name}`}
@@ -241,6 +246,14 @@ export function FamiliarRosterCard({
           Analytics
         </Link>
       </div>
+      <Modal
+        open={showFullRole}
+        onClose={() => setShowFullRole(false)}
+        returnFocusTo={roleTriggerRef}
+        breadcrumb={[familiar.display_name, "Role"]}
+      >
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{role}</p>
+      </Modal>
     </div>
   );
 }

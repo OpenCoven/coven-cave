@@ -280,11 +280,12 @@
      reads as a short card, not a full-width bar. */
   width: fit-content;
   max-width: min(80%, 800px);
-  border: 1px solid var(--border-hairline);
+  border: 0;
   border-radius: var(--radius-card);
-  background: color-mix(in oklch, var(--bg-raised) 70%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--foreground) 5%, transparent);
-  padding: 11px 15px;
+  background: color-mix(in oklch, var(--accent-presence) 7%, var(--bg-raised));
+  box-shadow: none;
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
 }
 
 /* ── New session (Chat.dc.html 2b) ─────────────────────────────────────────

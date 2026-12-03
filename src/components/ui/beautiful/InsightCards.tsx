@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/lib/icon";
+
 import { useMemo, useState } from "react";
 
 import { TrendChart, type TrendPoint, type TrendSeries } from "@/components/ui/charts/trend-chart";
@@ -188,7 +190,7 @@ function AnomalyCard() {
     <div className="min-h-[278px] rounded-bui-card bg-bui-surface p-3 shadow-bui-hairline">
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[length:var(--text-sm)] font-medium text-bui-ink">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--bui-red)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+          <Icon name="ph:arrow-up" width={12} height={12} className="text-bui-red-text" />
           High freezer spend
         </span>
         <span className="rounded-full bg-bui-field px-2 py-0.5 text-[length:var(--text-xs)] font-medium text-bui-ink-2">
@@ -387,7 +389,7 @@ export function InsightCards() {
           <span className="text-[length:var(--text-base)] text-bui-ink-3 tabular-nums">{PAGES.length}</span>
         </span>
         <span className="flex items-center gap-0.5">
-          {(["M15 18l-6-6 6-6", "M9 6l6 6-6 6"] as const).map((d, i) => (
+          {(["ph:caret-left", "ph:caret-right"] as const).map((icon, i) => (
             <button
               key={i}
               aria-label={i === 0 ? "Previous insight" : "Next insight"}
@@ -396,9 +398,7 @@ export function InsightCards() {
                 transition-[background-color,color,transform] duration-100 hover:bg-bui-hover
                 hover:text-bui-ink active:scale-[0.96]"
             >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d={d} />
-              </svg>
+              <Icon name={icon} width={13} height={13} />
             </button>
           ))}
         </span>

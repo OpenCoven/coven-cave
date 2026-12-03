@@ -1,5 +1,6 @@
 "use client";
 
+import { Card } from "@opencoven/ui/components/ui/card";
 import { memo } from "react";
 import { Icon } from "@/lib/icon";
 import type { SkillBrowserEntry } from "@/lib/skill-directory";
@@ -15,7 +16,7 @@ export const SkillExploreCard = memo(function SkillExploreCard({
   onOpen,
 }: SkillExploreCardProps) {
   return (
-    <div className="marketplace-card flex flex-col gap-3">
+    <Card className="marketplace-card flex flex-col gap-3">
       <button
         type="button"
         onClick={() => onOpen(skill)}
@@ -53,6 +54,6 @@ export const SkillExploreCard = memo(function SkillExploreCard({
           <Icon name="ph:folder-open" width={11} aria-hidden /> {skill.local?.scope ?? "local"}
         </span>
       </div>
-    </div>
+    </Card>
   );
 });

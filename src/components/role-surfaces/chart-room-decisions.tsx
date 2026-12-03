@@ -13,6 +13,7 @@
  * "Answered" clears `needsHuman` on the real card, for every surface.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import type { CSSProperties } from "react";
 import { Icon } from "@/lib/icon";
 import { relativeTime } from "@/lib/relative-time";
@@ -136,26 +137,30 @@ export function ChartRoomDecisions({
                   </div>
 
                   <div className="cr-decision__foot">
-                    <button
+                    <CovenButton
+                      variant="primary"
+                      density="compact"
                       type="button"
-                      className="cr-btn cr-btn--primary focus-ring"
+                      className="cr-btn--primary focus-ring"
                       disabled={pendingId === decision.stepId}
                       onClick={() => onAnswer(decision.stepId)}
                     >
                       <Icon name="ph:check" width={10} height={10} aria-hidden />
                       {pendingId === decision.stepId ? "Answering…" : "Mark answered"}
-                    </button>
-                    <button type="button" className="cr-btn focus-ring" onClick={() => onOpenStep(decision.stepId)}>
+                    </CovenButton>
+                    <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={() => onOpenStep(decision.stepId)}>
                       Open the card
-                    </button>
+                    </CovenButton>
                     <span className="cr-lens__spacer" />
-                    <button
+                    <CovenButton
+                      variant="ghost"
+                      density="compact"
                       type="button"
-                      className="cr-btn cr-btn--quiet focus-ring"
+                      className="focus-ring"
                       onClick={() => onReveal(decision.stepId)}
                     >
                       In the flow <Icon name="ph:arrow-up-right" width={9} height={9} aria-hidden />
-                    </button>
+                    </CovenButton>
                   </div>
                 </div>
               ) : null}

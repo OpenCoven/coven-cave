@@ -12,6 +12,9 @@
  * thing that would otherwise upload silently.
  */
 
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Textarea as CovenTextarea } from "@opencoven/ui/components/ui/textarea";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import {
@@ -46,7 +49,7 @@ export function ArticleEditor({
           data-missing={draft.title.trim() ? "false" : "true"}
         >
           <span className="x-comms-target-label">title</span>
-          <input
+          <CovenInput
             value={draft.title}
             readOnly={!editable}
             placeholder="Article title…"
@@ -66,9 +69,11 @@ export function ArticleEditor({
             <span className="x-comms-media-dims">1200×675 · shows on the timeline card</span>
             {draft.cover && editable && (
               <span className="x-comms-media-tools">
-                <button
+                <CovenButton
+                  variant="ghost"
+                  density="compact"
                   type="button"
-                  className="x-comms-micro focus-ring"
+                  className="focus-ring"
                   onClick={() =>
                     actions.openGenerate({
                       target: "cover",
@@ -79,16 +84,19 @@ export function ArticleEditor({
                   }
                 >
                   regenerate
-                </button>
-                <button
+                </CovenButton>
+                <CovenButton
+                  variant="ghost"
+                  density="compact"
+                  size="icon"
                   type="button"
-                  className="x-comms-micro focus-ring"
+                  className="focus-ring"
                   data-icon="true"
                   aria-label="Remove cover"
                   onClick={() => actions.removeCover()}
                 >
                   <Icon name="ph:x" width={11} height={11} aria-hidden />
-                </button>
+                </CovenButton>
               </span>
             )}
           </div>
@@ -100,7 +108,7 @@ export function ArticleEditor({
                 <span>{draft.cover.prompt}</span>
               </div>
               <div className="x-comms-alt-row">
-                <input
+                <CovenInput
                   className="x-comms-alt-input"
                   data-missing={draft.cover.alt.trim() ? "false" : "true"}
                   value={draft.cover.alt}
@@ -133,7 +141,9 @@ export function ArticleEditor({
         </div>
 
         <div className="x-comms-article-inline-action">
-          <button
+          <CovenButton
+            variant="outline"
+            density="compact"
             type="button"
             className="x-comms-chip-button focus-ring"
             disabled={!editable}
@@ -149,7 +159,7 @@ export function ArticleEditor({
           >
             <Icon name="ph:sparkle" width={11} height={11} aria-hidden />
             inline image at cursor
-          </button>
+          </CovenButton>
           <span className="x-comms-generate-hint">
             {draft.inline.length} inline · 1600×900 each
           </span>
@@ -169,7 +179,7 @@ export function ArticleEditor({
             </span>
             <span className="x-comms-hint">local · 2 api at upload</span>
           </div>
-          <textarea
+          <CovenTextarea
             className="x-comms-prompt"
             value={generate.prompt}
             rows={2}
@@ -221,22 +231,25 @@ export function ArticleEditor({
                   >
                     {placed ? "placed" : "not in body"}
                   </span>
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
+                    size="icon"
                     type="button"
-                    className="x-comms-micro focus-ring"
+                    className="focus-ring"
                     data-icon="true"
                     disabled={!editable}
                     aria-label="Remove inline image"
                     onClick={() => actions.removeInline(index)}
                   >
                     <Icon name="ph:x" width={11} height={11} aria-hidden />
-                  </button>
+                  </CovenButton>
                 </div>
                 <span className="x-comms-generate-hint" title={image.prompt}>
                   {image.prompt}
                 </span>
                 <div className="x-comms-alt-row">
-                  <input
+                  <CovenInput
                     className="x-comms-alt-input"
                     data-missing={image.alt.trim() ? "false" : "true"}
                     value={image.alt}
@@ -255,7 +268,7 @@ export function ArticleEditor({
 
       <label className="x-comms-article-body">
         <span className="sr-only">Article body</span>
-        <textarea
+        <CovenTextarea
           placeholder="Write the article… place images with the button above; they appear as [img:1] where your cursor is."
           value={draft.body}
           readOnly={!editable}

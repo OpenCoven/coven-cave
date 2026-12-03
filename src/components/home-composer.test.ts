@@ -17,7 +17,7 @@ assert.match(source, /project: CaveProject \| null;/, "Home receives the shell p
 assert.match(source, /actingFamiliarId: string \| null;/, "Home receives the resolved actor");
 assert.match(
   source,
-  /onRequestActingFamiliar: \(\s*actionLabel: string,\s*authorityId: string,\s*requiresProjectAccess: boolean,\s*\) => Promise<string \| null>;/,
+  /onRequestActingFamiliar: \(\s*actionLabel: string,\s*authorityId: string,\s*requiresProjectAccess: boolean,\s*\) => Promise<\{ familiarId: string; project: CaveProject \| null \} \| null>;/,
   "Home requests one actor before an aggregate mutation",
 );
 assert.match(
@@ -40,16 +40,9 @@ assert.match(
   /const actionFamiliar = await resolveActionFamiliar\(actionLabel, !isOmnigentRun\);/,
   "aggregate Home launch asks the shared actor gate to resolve ownership",
 );
-assert.match(
-  source,
-  /<ComposerContextChips[\s\S]*showProject=\{false\}/,
-  "Home does not duplicate the project-primary rail selector",
-);
-assert.match(
-  source,
-  /home-composer-familiar-context[\s\S]*?<FamiliarQuickSwitch[\s\S]*?activeFamiliarId=\{activeFamiliarId\}[\s\S]*?onSelectFamiliar=\{\(id\) => \{\s*if \(id\) onSetActiveFamiliar\(id\);\s*\}\}[\s\S]*?labeled[\s\S]*?singleRequired[\s\S]*?hc-dest-pills hc-dest-pills--inline/,
-  "Home renders the shared familiar selector in a full-width context row above the Chat/Task destination tabs",
-);
+assert.match(source, /<ComposerContextChips[\s\S]*projectValue=\{projectValue \?\? NO_PROJECT_ID\}/, "Home displays its own draft project");
+assert.doesNotMatch(source, /FamiliarQuickSwitch|home-composer-familiar-context/);
+assert.match(source, /onRequestProjectActor=/, "a project action can resolve an actor in aggregate scope");
 assert.match(
   source,
   /home-composer-toolbar__left[\s\S]*?<ComposerContextChips[\s\S]*?<\/div>/,
@@ -58,14 +51,10 @@ assert.match(
 assert.doesNotMatch(source, /projectLaunchReady|projectLaunchMessage/, "shell owns launch eligibility");
 assert.match(
   workspaceSource,
-  /project=\{selectedWorkspaceProject\}[\s\S]*onRequestActingFamiliar=\{requestActingFamiliar\}[\s\S]*onValidateActingFamiliar=\{validateActingFamiliar\}/,
-  "Workspace forwards its canonical project and actor gate",
+  /project=\{homeProject\}[\s\S]*onRequestActingFamiliar=\{requestActingFamiliar\}[\s\S]*onValidateActingFamiliar=\{validateActingFamiliar\}/,
+  "Workspace forwards the Home draft project and actor gate",
 );
-assert.match(
-  workspaceSource,
-  /requiresProjectAccess\s*\? await resolveActorProjectAccess\(result\.familiarId, projectId\)\s*: true/,
-  "non-project-bound Omnigent actions do not require unrelated project access",
-);
+assert.match(workspaceSource, /requiresProjectAccess && requestedId && requestedId !== NO_PROJECT_ID/, "Only an explicit project needs a grant check");
 assert.match(
   source,
   /resolveActionFamiliar\(actionLabel, !isOmnigentRun\)/,
@@ -73,7 +62,7 @@ assert.match(
 );
 assert.match(
   workspaceSource,
-  /const requestActingFamiliar = useCallback\([\s\S]*resolveActorProjectAccess[\s\S]*currentAccessGeneration !== accessGeneration/,
+  /const requestActingFamiliar = useCallback\([\s\S]*fetchProjectsFromCache\(result\.familiarId[\s\S]*projectAccessGenerationRef\.current\.all !== accessGeneration/,
   "Home actor requests revalidate project access and reject stale access generations",
 );
 assert.match(
@@ -86,26 +75,14 @@ assert.match(
   /authority\.authorityId !== authorityId[\s\S]*return false;[\s\S]*homeActionAuthorityRef\.current = null;/,
   "a stale action cannot consume a newer action's lease",
 );
+assert.match(workspaceSource, /noProject: !projectRoot/, "Home carries an explicit untagged draft through launch");
 assert.match(
   source,
-  /if \(!isOmnigentRun && !project\)[\s\S]*Choose a project before starting a chat/,
-  "All projects cannot become an implicit No-project chat launch",
+  /familiarWorkspace: !actionFamiliar.project/,
+  "Home binds a workspace task to the resolved familiar",
 );
-assert.match(
-  source,
-  /Choose a project before creating a task/,
-  "All projects cannot become an implicit No-project task mutation",
-);
-assert.match(
-  workspaceSource,
-  /pending\.projectRoot === undefined && selectedWorkspaceProjectId === null[\s\S]*Choose a project to continue the pending chat/,
-  "cold-boot handoffs wait for an explicit project instead of launching unscoped",
-);
-assert.match(
-  workspaceSource,
-  /requestedProjectId === null && request\.projectRoot === undefined[\s\S]*setPendingAgentsNewChat\(request\)[\s\S]*Choose a project before starting a chat/,
-  "live omitted-root launches remain pending until project selection",
-);
+assert.doesNotMatch(workspaceSource, /homeProjectId/);
+assert.match(workspaceSource, /if \(started\) \{\s*setHomeDraftProjectId\(null\)/, "Home clears project selection after handing off its draft");
 assert.match(
   workspaceSource,
   /const startWorkspaceChat = useCallback[\s\S]*clearPendingAgentsNewChat\(\);\s*setPendingAgentsNewChat\(null\);[\s\S]*workspaceChatRequestGenerationRef/,
@@ -123,9 +100,10 @@ assert.match(
 );
 
 // Unaffected Home behavior remains covered while its authority moves to shell.
-assert.match(destinations, /id: "chat"[\s\S]*label: "Chat"/);
-assert.match(destinations, /id: "board"[\s\S]*label: "Task"/);
-assert.doesNotMatch(destinations, /id: "(?:reminder|call|inbox)"/);
+assert.match(destinations, /value: "chat"[\s\S]*label: "Chat"/);
+assert.match(destinations, /value: "plan"[\s\S]*label: "Plan"/);
+assert.match(destinations, /value: "board"[\s\S]*label: "Task"/);
+assert.doesNotMatch(destinations, /value: "(?:reminder|call|inbox)"/);
 assert.match(source, /home-composer-headline">What are we casting today\?<\/h1>/);
 assert.match(
   source,
@@ -135,12 +113,12 @@ assert.match(
 assert.doesNotMatch(source, /\/api\/chat\/send/, "ChatView remains the only chat sender");
 assert.match(
   source,
-  /onStartChat\(prompt, actionFamiliarId, project\?\.root \?\? null, \{[\s\S]*initialAttachments: outgoing/,
+  /onStartChat\(request, actionFamiliarId, actionFamiliar\.project\?\.root \?\? null, \{[\s\S]*initialAttachments: outgoing/,
   "chat handoff keeps shell actor, project, and attachments",
 );
 assert.match(
   source,
-  /body: JSON\.stringify\(\{[\s\S]*title: prompt,[\s\S]*familiarId: actionFamiliarId,[\s\S]*cwd: project\?\.root \?\? null,[\s\S]*projectId: project\?\.id \?\? null/,
+  /body: JSON\.stringify\(\{[\s\S]*title: prompt,[\s\S]*familiarId: actionFamiliarId,[\s\S]*projectId: actionFamiliar\.project\?\.id \?\? null,[\s\S]*familiarWorkspace: !actionFamiliar\.project/,
   "Board creation keeps shell actor and project attribution",
 );
 assert.match(
@@ -272,7 +250,7 @@ assert.match(
 );
 assert.match(
   source,
-  /No familiars yet\. Summon one to start a chat\./,
+  /Summon a familiar to get started\./,
   "the guidance line explains the empty roster",
 );
 assert.match(
@@ -281,26 +259,14 @@ assert.match(
   "the hero CTA routes to the Summoning Circle through summon-events",
 );
 assert.doesNotMatch(source, /cave:onboarding-open/, "Home never opens the setup wizard to create a familiar");
-assert.match(
-  source,
-  /if \(!requireFamiliar\(\)\) return;\s*if \(!isOmnigentRun && !project\) \{/,
-  "the zero-familiar check precedes the project check on the main path",
-);
-assert.match(
-  source,
-  /if \(command === "\/new"\) \{\s*if \(!requireFamiliar\(\)\) return;\s*if \(!project\) \{/,
-  "the zero-familiar check precedes the project check for /new",
-);
+assert.match(source, /if \(!requireFamiliar\(\)\) return;/);
+assert.match(source, /if \(command === "\/new"\) \{\s*if \(!requireFamiliar\(\)\) return;/);
 assert.match(
   source,
   /if \(!requireFamiliar\(\)\) return false;\s*if \(!project\) \{\s*onToast\("Choose a project before running a skill\."\);\s*onRequestProject\?\.\(\);/,
   "skills ask for a familiar, then a project",
 );
-assert.match(
-  source,
-  /: "Choose a project before starting a chat\.",\s*\);\s*onRequestProject\?\.\(\);\s*return;/,
-  "the no-project path keeps its toast and asks the shell for a project",
-);
+assert.doesNotMatch(source, /Choose a project before starting a chat/);
 assert.match(
   source,
   /onToast\("Choose a project before starting a voice call\."\);\s*onRequestProject\?\.\(\);/,
@@ -308,13 +274,13 @@ assert.match(
 );
 assert.match(
   workspaceSource,
-  /<HomeComposer\s+familiars=\{resolvedFamiliars\}\s+rosterReady=\{familiarsLoaded && familiarRosterLoadedSuccessfully\}\s+project=\{selectedWorkspaceProject\}\s+onRequestProject=\{requestProjectForHome\}/,
+  /<HomeComposer\s+familiars=\{resolvedFamiliars\}\s+rosterReady=\{familiarsLoaded && familiarRosterLoadedSuccessfully\}\s+project=\{homeProject\}[\s\S]*?onRequestProject=\{requestProjectForHome\}/,
   "Workspace tells Home when the roster is final and answers its project requests",
 );
 assert.match(
   workspaceSource,
   /if \(!projectRequestPending\) return;\s*if \(!familiarsLoaded \|\| accessibleGateProjectsLoading\) return;[\s\S]*?const candidate = preferredFirstProjectGateFamiliarId\(activeId, visibleFamiliars\);[\s\S]*?if \(candidate && accessKnownEmpty\) \{\s*setRequestedGateFamiliarId\(candidate\);\s*return;\s*\}\s*setProjectPickerOpenRequest\(\(count\) => count \+ 1\);/,
-  "a project request waits for the roster and access read, then a familiar without projects gets the gate; otherwise the titlebar picker opens",
+  "a project request waits for the roster and access read, then a familiar without projects gets the gate; otherwise the composer picker opens",
 );
 assert.match(
   workspaceSource,
@@ -322,7 +288,7 @@ assert.match(
   "a project request is decided only once the candidate familiar's scoped read has succeeded or failed, not merely stopped loading (#5890 CI race)",
 );
 assert.match(workspaceSource, /requestedFamiliarId: requestedGateFamiliarId,/, "the explicit request feeds the gate policy");
-assert.match(workspaceSource, /projectOpenRequest: projectPickerOpenRequest/, "the picker request reaches the shared context props");
-assert.match(workspaceSource, /<WorkspaceContextSwitcher \{\.\.\.workspaceContextProps\} variant="titlebar"/, "the titlebar consumes the shared picker request");
+assert.match(workspaceSource, /projectOpenRequest=\{projectPickerOpenRequest\}/, "the picker request reaches the shared context props");
+assert.match(workspaceSource, /<WorkspaceContextSwitcher \{\.\.\.workspaceContextProps\} variant="titlebar"/, "the titlebar mounts the shared familiar switcher");
 
 console.log("home-composer.test.ts: ok");

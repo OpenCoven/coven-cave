@@ -50,15 +50,15 @@ test("reference rail keeps named navigation and a true closed state at desktop w
     const body = await page.locator(".shell-body").boundingBox();
     expect(body!.y).toBeGreaterThanOrEqual(48);
     expect(body!.y + body!.height).toBeLessThanOrEqual(768);
-    const project = page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch project:/ });
-    const box = await project.boundingBox();
+    const familiar = page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch familiar/ });
+    const box = await familiar.boundingBox();
     expect(box!.width).toBeGreaterThan(40);
     expect(box!.x + box!.width).toBeLessThanOrEqual(1024);
     await expectShortScopeLabelsFit();
-    await project.click();
-    await expect(page.locator(".cave-project-picker__row").filter({ hasText: "Context alpha" }).first()).toBeVisible();
+    await familiar.click();
+    await expect(page.getByRole("option").filter({ hasText: "Cody" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(project).toBeFocused();
+    await expect(familiar).toBeFocused();
     await page.screenshot({ path: test.info().outputPath(`reference-rail-narrow-${appearance}.png`) });
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -94,23 +94,20 @@ test("long native context labels stay clear of search after reload", async ({ pa
     });
   });
   await setup(page);
-  const longName = "A deliberately long project name for the narrow desktop window";
-  await page.route("**/api/projects", async (route) => {
-    const now = new Date().toISOString();
-    await route.fulfill({ json: { ok: true, projects: [{ id: "alpha", name: longName, root: "/context/alpha", access: "write", createdAt: now, updatedAt: now }] } });
-  });
+  const longName = "A deliberately long familiar name for the narrow desktop window";
+  await page.route("**/api/familiars**", route => route.fulfill({ json: {
+    ok: true, familiars: [{ id: "cody", display_name: longName, role: "Code Familiar", status: "active" }],
+  } }));
   await page.reload();
   await page.waitForFunction(() => {
     window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
     return document.querySelector(".chat-surface") !== null;
   });
   await expect(page.locator(".chat-surface")).toBeVisible();
-  const project = page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch project:/ });
-  await project.click();
-  // Filtering removes the intentional Recent/All projects duplicates.
-  await page.getByRole("textbox", { name: "Filter projects", exact: true }).fill(longName);
-  await page.locator(".cave-project-picker__row").filter({ hasText: longName }).locator(".ui-popover-item").click();
-  await expect(project).toHaveAccessibleName(`Switch project: ${longName}, Full access`);
+  const familiar = page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch familiar/ });
+  await familiar.click();
+  await page.getByRole("option").filter({ hasText: longName }).click();
+  await expect(familiar).toHaveAccessibleName(new RegExp(longName));
   const context = await page.locator(".workspace-titlebar-context").boundingBox();
   const search = await page.locator(".shell-top .menu-bar__search").boundingBox();
   expect(context!.x + context!.width).toBeLessThanOrEqual(search!.x);

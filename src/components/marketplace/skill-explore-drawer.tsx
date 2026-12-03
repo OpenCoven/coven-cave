@@ -1,5 +1,7 @@
 "use client";
 
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { DrawerLayer } from "@/components/ui/drawer-layer";
 import "@/styles/cave-md.css";
 
 import { useEffect, useRef, useState, type JSX } from "react";
@@ -148,8 +150,8 @@ export function SkillExploreDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={panelRef}
         role="dialog"
         aria-modal="true"
@@ -246,7 +248,7 @@ export function SkillExploreDrawer({
             )
           ) : null}
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 
@@ -45,8 +46,8 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
     .filter(Boolean)
     .join(" ");
   return (
-    <button ref={ref} type={type} className={classes} aria-pressed={active || undefined} {...rest}>
+    <CovenButton size="icon" density={size === "lg" ? "default" : "compact"} variant={danger ? "destructive" : variant} ref={ref} type={type} className={classes} aria-pressed={active || undefined} {...rest}>
       <Icon name={icon} width={iconWidth[size]} aria-hidden />
-    </button>
+    </CovenButton>
   );
 });

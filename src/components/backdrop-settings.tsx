@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -233,23 +234,16 @@ export function BackdropSettings() {
           {prefs.style === "image" ? (
             <label className="flex items-center justify-between gap-3 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
               <span>Match accent to the image</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={prefs.matchAccent}
+              <Switch
+                checked={prefs.matchAccent}
                 aria-label="Match accent to the image"
-                onClick={() => {
+                onCheckedChange={() => {
                   writeBackdropPrefs({ matchAccent: !prefs.matchAccent });
                   void showSettingsSavedAfterPreferencesFlush();
                 }}
-                className={`focus-ring rounded-[var(--radius-control)] border px-3 py-1 text-[length:var(--text-sm)] transition-colors ${
-                  prefs.matchAccent
-                    ? "border-[var(--accent-presence)] bg-[var(--accent-presence)]/15 text-[var(--text-primary)]"
-                    : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                }`}
               >
                 {prefs.matchAccent ? "On" : "Off"}
-              </button>
+              </Switch>
             </label>
           ) : null}
         </div>

@@ -57,7 +57,7 @@ export function useDraftPersistence(
   value: string,
   delayMs = 250,
   { enabled = true }: { enabled?: boolean } = {},
-): { clearNow: () => void } {
+): { clearNow: () => void; trackEdit: (text: string) => void } {
   // Latest key/value for the unmount flush below, kept current by the
   // debounce effect (which runs after every value change) and by clearNow.
   const latestRef = useRef<{ key: string; value: string } | null>(enabled ? { key, value } : null);
@@ -87,6 +87,21 @@ export function useDraftPersistence(
     [key],
   );
 
+  // A document reload does not run React's unmount cleanup. Flush the latest
+  // restored text before leaving, including the tail still in the debounce.
+  useEffect(() => {
+    const flush = () => {
+      const latest = latestRef.current;
+      if (latest?.key === key) writeComposerDraft(key, latest.value);
+    };
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [key]);
+
   const clearNow = useCallback(() => {
     // A null latestRef means persistence is disabled, not that some other key
     // owns the draft — only an actual mismatch is a stale caller.
@@ -94,7 +109,10 @@ export function useDraftPersistence(
     latestRef.current = { key, value: "" };
     writeComposerDraft(key, "");
   }, [key]);
-  return { clearNow };
+  const trackEdit = useCallback((text: string) => {
+    if (enabled && latestRef.current?.key === key) latestRef.current = { key, value: text };
+  }, [enabled, key]);
+  return { clearNow, trackEdit };
 }
 
 /** A reused composer must switch text and persistence ownership together. */
@@ -105,6 +123,8 @@ export function useComposerDraft(key: string, delayMs = 250) {
   if (draft.key !== key) {
     setDraft({ key, value: readComposerDraft(key) });
   }
+  const value = draft.key === key ? draft.value : "";
+  const { clearNow: clearPersistedDraft, trackEdit } = useDraftPersistence(key, value, delayMs);
   const setValue = useCallback((next: SetStateAction<string>) => {
     const current = committedDraft.current;
     // Async work started on another thread must not change this draft.
@@ -113,10 +133,9 @@ export function useComposerDraft(key: string, delayMs = 250) {
     // Session promotion can arrive before React commits this edit. Transfer
     // the accepted value, including a send's clear, rather than a stale render.
     committedDraft.current = updated;
+    trackEdit(updated.value);
     setDraft(updated);
-  }, [key]);
-  const value = draft.key === key ? draft.value : "";
-  const { clearNow: clearPersistedDraft } = useDraftPersistence(key, value, delayMs);
+  }, [key, trackEdit]);
   const clearNow = useCallback(() => {
     if (committedDraft.current.key !== key) return;
     committedDraft.current = { key, value: "" };

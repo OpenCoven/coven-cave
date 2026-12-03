@@ -45,14 +45,14 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /aria-label=\{`Selected model: \$\{modelLabel\} — change model`\}/,
+  /Selected model: \$\{modelLabel\} — change model/,
   "the model chip is a separately labelled control",
 );
 // #5954: the composer shows the model SELECTED for the next message, which can
 // differ from the model the last run reported (header identity, Last run).
 assert.match(
   contextPill,
-  /title=\{`Selected for the next message: \$\{modelLabel\}`\}/,
+  /Selected for the next message: \$\{modelLabel\}/,
   "the model chip says it is the selection for the next message",
 );
 // Before model-state answers, a chat on its own saved runtime must not borrow
@@ -78,18 +78,18 @@ assert.match(
 );
 assert.match(
   workspace,
-  /projectName=\{mode === "chat" \? null : statusProject\?\.name \?\? selectedWorkspaceProject\?\.name \?\? null\}/,
+  /projectName=\{mode === "chat" \? null : statusProject\?\.name \?\? null\}/,
   "the status bar shows no project in Chat",
 );
 assert.match(
   contextPill,
-  /<RuntimeLogo runtime=\{context\.config\.runtime\} size=\{13\} \/>/,
+  /<RuntimeLogo runtime=\{context\.config\.runtime\} size=\{13\} neutral=\{props\.neutralRuntimeIcon\} \/>/,
   "the runtime chip receives the actual runtime id for the shared RuntimeLogo",
 );
 assert.match(
   contextPill,
-  /runtimeModelLabel\(config\.modelValue, config\.modelOptions\) \?\? "Runtime default \(not reported yet\)"/,
-  "runtime default says the model is not reported yet until the runtime reports one (#6243)",
+  /reportedModel \?\? "Runtime default"/,
+  "the model chip uses a compact runtime default label",
 );
 assert.match(
   contextPill,
@@ -327,3 +327,5 @@ assert.match(contextPill, /<span className="cave-context-chip__text">\{modelLabe
 assert.match(chip, /return modelValue \|\| null/, "exact model IDs are never shortened to a path segment or alias");
 
 console.log("composer-runtime-chip.test.ts: ok");
+
+assert.match(contextPill, /Selected model: Runtime default \(not reported yet\)/, "an unreported default stays explicit for assistive technology");

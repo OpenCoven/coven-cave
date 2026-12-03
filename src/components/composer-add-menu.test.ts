@@ -44,8 +44,8 @@ assert.match(
 );
 assert.match(
   menu,
-  /\{skills \|\| connectors \? <PopoverSeparator \/> : null\}/,
-  "skills/connectors group is separated from the add group",
+  /<PopoverLabel>Writing<\/PopoverLabel>/,
+  "writing utilities have a section label",
 );
 
 // ── Skills flyout: lazy list, insert-for-editing, manage/browse links ───────

@@ -1,3 +1,4 @@
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { memo, useEffect, useRef, useState } from "react";
 import { SyntaxBlock } from "@/components/message-bubble";
 import { Icon } from "@/lib/icon";
@@ -195,23 +196,15 @@ export const FileRow = memo(function FileRow({
           <td className="px-1 py-1.5 text-right">
             {/* "Viewed" is per-VERSION: the rail clears the tick when the file
                 changes again, so this can never certify unreviewed code. */}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={viewed}
+            <Switch
+              density="compact"
+              checked={viewed}
               data-grid-col={1}
               tabIndex={cellTab(1)}
-              onClick={() => onToggleViewed?.(file)}
+              onCheckedChange={() => onToggleViewed?.(file)}
               title={viewed ? `Mark ${file.path} unviewed` : `Mark ${file.path} viewed`}
-              // A switch's name names the setting; aria-checked carries the
-              // state. A name that flipped with it read "Mark … unviewed,
-              // switch, on" (#5729).
               aria-label={`Viewed: ${file.path}`}
-              className="focus-ring session-changes__viewed"
-              data-on={viewed ? "true" : undefined}
-            >
-              <Icon name={viewed ? "ph:check" : "ph:circle-dashed"} width={10} aria-hidden />
-            </button>
+            />
           </td>
         ) : null}
         <td className="px-2 py-1.5 text-right">

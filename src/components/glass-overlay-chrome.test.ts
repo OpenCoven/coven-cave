@@ -32,11 +32,9 @@ assert.match(
   /\.ui-popover \{[\s\S]{0,400}?background: var\(--glass-elevated\);[\s\S]{0,200}?backdrop-filter: blur\(var\(--glass-blur\)\) saturate\(var\(--glass-saturate\)\);/,
   "ui-popover pairs the translucent fill with backdrop blur",
 );
-assert.match(
-  css,
-  /\.ui-modal \{[\s\S]{0,500}?background: var\(--glass-raised\);[\s\S]{0,300}?backdrop-filter: blur\(/,
-  "ui-modal is a glass sheet",
-);
+const dialogLayout = css.match(/\.ui-modal \{([^}]*)\}/)?.[1];
+assert.ok(dialogLayout);
+assert.doesNotMatch(dialogLayout, /(?:^|\n)\s*(?:background|backdrop-filter|box-shadow):/, "dialog layout preserves the opaque public DialogSurface");
 assert.match(
   css,
   /\.ui-modal-backdrop \{[\s\S]{0,300}?backdrop-filter: blur\(/,
@@ -88,7 +86,7 @@ assert.deepEqual(
 // ── Component-class surfaces ride the shared utility ─────────────────────────
 assert.match(palette, /className="command-palette glass-overlay\b/, "the command palette dialog is glass");
 assert.doesNotMatch(palette, /command-palette glass-overlay[^"]*bg-\[var\(--bg-elevated\)\]/, "the palette's old opaque fill is gone");
-assert.match(bell, /notification-bell__popover glass-overlay/, "the notification bell popover is glass");
+assert.doesNotMatch(bell, /notification-bell__popover[^"]*glass-overlay/, "notification text has a solid surface above the workspace");
 
 // ── Frosted floating chrome (autopilot: "ultra opaque components → frosty") ──
 // Floating overlays that used to paint fully-solid theme fills now pair a

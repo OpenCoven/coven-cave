@@ -50,6 +50,7 @@ const css = (
   await Promise.all(
     [
       "../styles/home-composer/landing-composer.css",
+      "../styles/composer-mode-tabs.css",
       "../styles/home-composer/feed-menus.css",
       "../styles/home-composer/hearth-continuations.css",
     ].map((sheet) => readFile(new URL(sheet, import.meta.url), "utf8")),
@@ -68,8 +69,8 @@ assert.doesNotMatch(css, /\.hc-send-label\s*\{/, "old .hc-send-label rule remove
 assert.doesNotMatch(css, /\.hc-send-btn\s*\{/, "bespoke .hc-send-btn CSS removed (chat composer button styles apply)");
 assert.match(
   source,
-  /cave-composer-send[\s\S]{0,400}?aria-label=\{submitLabel\}/,
-  "send button uses the chat composer's circular accent-outline send chrome",
+  /<ComposerSubmitButton[\s\S]{0,400}?aria-label=\{submitLabel\}/,
+  "Home uses the shared composer submit button with the current action label",
 );
 
 // ───────── Command-bar hierarchy ─────────
@@ -77,11 +78,7 @@ assert.match(
 // dictation · call · enhance · Model & tuning) leads the utility row, then the
 // Chat/Task pills; the circular send hugs the right. The model context anchors
 // the footer band beneath; project context is owned by the shell rail.
-assert.match(
-  source,
-  /cave-composer-utility-row[\s\S]*?<ComposerPlusMenu[\s\S]*?hc-dest-pills hc-dest-pills--inline[\s\S]*?role="radiogroup"[\s\S]*?aria-label="Send to"/,
-  "the utility row leads with the + menu, then the Chat/Task pill toggle",
-);
+assert.match(source, /cave-composer-utility-row[\s\S]*?<ComposerPlusMenu[\s\S]*?<ComposerModeTabs/, "one mode picker lives inside the input beside the attachment menu");
 assert.match(
   source,
   /className="cave-composer-footer-band[^"]*"[^>]*>[\s\S]*?<ComposerContextChips/,
@@ -112,11 +109,7 @@ assert.doesNotMatch(
   /home-composer-toolbar__left[\s\S]*?<FamiliarQuickSwitch/,
   "the footer context cluster no longer owns familiar selection",
 );
-assert.match(
-  source,
-  /home-composer-familiar-context[\s\S]*?<FamiliarQuickSwitch[\s\S]*?home-composer-card\b/,
-  "Home establishes familiar context in a dedicated row before the reference composer",
-);
+assert.doesNotMatch(source, /<FamiliarQuickSwitch/);
 assert.match(
   source,
   /actingFamiliarId: string \| null;[\s\S]*selectedFamiliar \? \(\) => setOptionsOpen\(true\) : undefined/,
@@ -168,32 +161,8 @@ assert.match(
 );
 assert.match(
   css,
-  /@container \(max-width: 620px\)\s*\{[\s\S]*?\.hc-dest-pill\s*\{[\s\S]*?min-height:\s*var\(--touch-target\);/,
-  "phone composer keeps thumb-sized home-only controls (destination tabs)",
-);
-
-// ── Chat/Task destinations render as flat inline field tabs ──
-// The boxed segmented pill treatment (bordered container, solid accent-filled
-// active pill) was retired for quiet inline tabs with an accent underline.
-assert.match(
-  css,
-  /\.hc-dest-pill \{[^}]*border-bottom: 2px solid transparent;/,
-  "every destination tab reserves the 2px underline slot so activation can't shift the row",
-);
-assert.match(
-  css,
-  /\.hc-dest-pill\.active \{[^}]*border-bottom-color: var\(--accent-presence\);/,
-  "the active destination tab is marked by an accent underline, not a solid fill",
-);
-assert.doesNotMatch(
-  css,
-  /\.hc-dest-pills \{[^}]*border: 1px solid/,
-  "the destination tab group is flat — no boxed segmented container",
-);
-assert.doesNotMatch(
-  css,
-  /\.hc-dest-pill\.active \{[^}]*background: var\(--accent-presence\)/,
-  "the solid accent-filled active pill treatment is retired",
+  /@container \(max-width: 620px\)\s*\{[\s\S]*?\.hc-modes > :is\(\[role="tab"\], \.hc-mode\)\s*\{[\s\S]*?min-height:\s*var\(--touch-target\);/,
+  "phone composer keeps thumb-sized home-only mode picker",
 );
 
 // ── Below-composer stack REMOVED (ultra-minimal home) ──

@@ -90,8 +90,8 @@ export function openCovenToolPresentation(
       return {
         state,
         versionText: `${tool.current} → ${tool.latest}`,
-        statusText: "Newer release available; the installed version remains compatible.",
-        action: null,
+        statusText: "Update available",
+        action: "update",
       };
     case "latest-unknown":
       return {

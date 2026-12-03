@@ -53,6 +53,7 @@ function readEffectiveCssSync(input, options = "utf8") {
 
 module.exports = {
   FACADE_PATHS,
+  readCanonicalUiCss: () => expandCss(require.resolve("@opencoven/ui/coven.css")),
   isFacade,
   readRawCssSync,
   readEffectiveCssSync,

@@ -97,6 +97,7 @@ function generationOriginOf(url: string): string {
 async function seed(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
+    localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId: "e2e-project" }));
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
@@ -106,18 +107,20 @@ async function seed(page: Page) {
     route.fulfill({ json: { ok: true, sessions: [] } }),
   );
   await page.route("**/api/board**", (route) => route.fulfill({ json: { ok: true, cards: [] } }));
+  const project = { id: "e2e-project", name: "E2E Project", root: PROJECT_ROOT, access: "write" as const };
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [project] } }));
   await installCompletedFirstUse(page, {
-    project: { id: "e2e-project", name: "E2E Project", root: PROJECT_ROOT },
+    project,
     familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude", seedWorkspaceScope: true,
   });
 }
 
-async function openHome(page: Page) {
+async function openHome(page: Page, projectName: string | null = "E2E Project") {
   await page.goto("/?mode=home");
   const draft = page.getByRole("textbox", { name: "Chat message" });
   await expect(draft).toBeVisible({ timeout: 45_000 });
   // Start after the intended context is restored; changing it cancels Enhance.
-  await expect(page.getByRole("button", { name: "Switch project: E2E Project", exact: true })).toBeVisible();
+  if (projectName) await expect(page.getByRole("button", { name: `Project: ${projectName}`, exact: false })).toBeVisible();
   return draft;
 }
 
@@ -252,6 +255,11 @@ async function seedChat(
       },
       { kind: "done", sessionId: CHAT_SESSION.id },
     ]);
+  });
+  const project = { id: "e2e-project", name: "E2E Project", root: PROJECT_ROOT, access: "write" as const };
+  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [project] } }));
+  await installCompletedFirstUse(page, {
+    project, familiarIds: ["nova"], actingFamiliarId: "nova", harness: "codex", permissionMode: "full", seedWorkspaceScope: true,
   });
   return fixture;
 }
@@ -514,7 +522,7 @@ test.describe("prompt enhance", () => {
       return fulfillSse(route, ENHANCED);
     });
 
-    const draft = await openHome(page);
+    const draft = await openHome(page, null);
     await draft.fill("explain docker networking");
     await page.getByRole("button", { name: "Composer actions" }).click();
     const menu = page.getByRole("menu", { name: "Composer actions" });
@@ -554,7 +562,7 @@ test.describe("Chat agentic prompt enhancement", () => {
     expect(enhancementPrompt).not.toContain("Composer model scope");
     expect(fixture.modelPatches).toEqual([]);
 
-    const why = applied.getByText("Why this?", { exact: true });
+    const why = applied.locator("summary").filter({ hasText: "Why this?" });
     await why.click();
     await expect(applied.getByText("Smart enhance was selected to improve the current draft without changing its objective.")).toBeVisible();
     await expect(applied.getByLabel("Evidence")).toContainText("Recent chat message");
@@ -626,7 +634,7 @@ test.describe("Chat agentic prompt enhancement", () => {
     await expect(draft).toHaveValue("fix login bug on Safari");
     const apply = suggested.getByRole("button", { name: "Apply enhanced prompt" });
     const dismiss = suggested.getByRole("button", { name: "Dismiss enhanced prompt" });
-    const why = suggested.getByText("Why this?", { exact: true });
+    const why = suggested.locator("summary").filter({ hasText: "Why this?" });
     await apply.focus();
     await page.keyboard.press("Tab");
     await expect(dismiss).toBeFocused();
@@ -778,7 +786,7 @@ for (const variant of [
     await clickChatEnhance(page, chat);
     const strip = chatEnhanceStatus(chat, "Prompt improved.");
     await expect(strip).toBeVisible();
-    await strip.getByText("Why this?", { exact: true }).click();
+    await strip.locator("summary").filter({ hasText: "Why this?" }).click();
     const message = strip.getByText("Prompt improved.", { exact: true });
     const revert = strip.getByRole("button", { name: "Revert enhanced prompt" });
     await expect(message).toBeVisible();

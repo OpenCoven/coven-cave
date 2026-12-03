@@ -30,7 +30,7 @@ test.describe("home before the first familiar", () => {
 
     const summon = page.getByRole("button", { name: "Summon a familiar", exact: true });
     await expect(summon).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText("No familiars yet. Summon one to start a chat.")).toBeVisible();
+    await expect(page.getByText("Summon a familiar to get started.")).toBeVisible();
 
     // Sending without a familiar asks for one rather than for a project.
     const composer = page.getByRole("textbox", { name: "Chat message" });
@@ -44,19 +44,17 @@ test.describe("home before the first familiar", () => {
     await expect(page.getByRole("dialog", { name: "Summoning circle" })).toBeVisible({ timeout: 30_000 });
   });
 
-  test("one familiar, none active, no project: sending opens the first-project gate", async ({ page }) => {
+  test("one familiar can send from its workspace with no registered project", async ({ page }) => {
     await seedFirstProjectGate(page, { activeFamiliar: false });
     await installCompletedFirstUse(page, { project: { id: "removed-home-project", name: "Previous project", root: "/tmp/removed-home-project" }, familiarIds: ["cody"], actingFamiliarId: "cody", repairReason: "project" });
+    const send = page.waitForRequest(request => request.url().endsWith("/api/chat/send") && request.method() === "POST");
+    await page.route("**/api/chat/send", route => route.fulfill({ status: 200, contentType: "text/event-stream", body: "data: [DONE]\n\n" }));
     await page.goto("/?mode=home");
-
     const composer = page.getByRole("textbox", { name: "Chat message" });
-    await expect(composer).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole("dialog", { name: "Create your first project" })).toHaveCount(0);
+    await expect(composer).toHaveAttribute("placeholder", /Cody/);
     await composer.fill("Start something");
-    await page.keyboard.press("Enter");
-
-    const gate = page.getByRole("dialog", { name: "Create your first project" });
-    await expect(gate).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("Choose a project before starting a chat.")).toBeVisible();
+    await composer.press("Enter");
+    expect((await send).postDataJSON()).toMatchObject({ familiarId: "cody", noProject: true });
+    await expect(page.getByRole("dialog", { name: "Create your first project" })).toHaveCount(0);
   });
 });

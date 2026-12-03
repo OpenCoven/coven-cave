@@ -7,7 +7,7 @@ import {
 } from "../src/lib/onboarding-bootstrap";
 
 // #5585: a project-scoped chat list tells loading apart from failure, and the
-// open chat stays reachable when the project filter would hide it.
+// open chat stays reachable when the familiar filter would hide it.
 
 const now = new Date().toISOString();
 const initialBootstrap = createOnboardingBootstrapState(true);
@@ -18,7 +18,7 @@ const completedBootstrap: OnboardingBootstrapState = {
   status: "complete",
   stages: initialBootstrap.stages.map((stage) => ({ ...stage, status: "complete", detail: "Ready in the fixture." })),
 };
-const familiars = [{ id: "cody", display_name: "Cody", role: "Code Familiar", status: "active", icon: "ph:code" }];
+const familiars = [{ id: "cody", display_name: "Cody", role: "Code Familiar", status: "active", icon: "ph:code" }, { id: "sage", display_name: "Sage", role: "Research Familiar", status: "active", icon: "ph:book-open" }];
 const projects = ["alpha", "beta"].map((id) => ({
   id, name: `Scope ${id}`, root: `/scope/${id}`, access: "write", createdAt: now, updatedAt: now,
 }));
@@ -26,7 +26,7 @@ const sessions = [
   { id: "scope-a", project_root: "/scope/alpha", title: "Scope thread A" },
   { id: "scope-b", project_root: "/scope/beta", title: "Scope thread B" },
 ].map((session) => ({
-  ...session, familiarId: "cody", status: "completed", origin: "chat", harness: "codex", exit_code: null,
+  ...session, familiarId: session.id === "scope-b" ? "sage" : "cody", status: "completed", origin: "chat", harness: "codex", exit_code: null,
   archived_at: null, created_at: now, updated_at: now, attention: { state: "none", since: null, reason: null },
 }));
 
@@ -40,7 +40,7 @@ async function setup(page: Page, options: { project?: string; scopedProjects?: S
     localStorage.setItem("cave:familiar:cody:last-surface", "chat");
     localStorage.setItem("cave:shell:nav-open", "1");
     localStorage.setItem("cave:workspace:familiar-scope-by-project:v1",
-      JSON.stringify({ "__all-projects__": ["cody"], alpha: ["cody"], beta: ["cody"] }));
+      JSON.stringify({ "__all-projects__": [], alpha: [], beta: [] }));
     if (project) localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify(project));
   }, options.project ?? null);
   await page.route("**/api/**", async (route) => {
@@ -100,6 +100,9 @@ test("All chats remains readable while the saved actor project is loading", asyn
   await setup(page, { project: "beta", scopedProjects: "hold", release: released });
   await expect(rail(page).locator(".cnav__thread-main").filter({ hasText: "Scope thread B" })).toBeVisible({ timeout: 30_000 });
   await expect(rail(page).getByText("Loading this project's chats…")).toHaveCount(0);
+  const filter = await openChatFilter(page);
+  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
+  await expect(page.getByRole("option").filter({ hasText: "Sage" })).toBeVisible();
   release();
 });
 
@@ -109,14 +112,14 @@ test("All chats remains readable when the saved actor project fetch fails", asyn
   await expect(rail(page).getByText("Project context is unavailable. Choose another project or retry.")).toHaveCount(0);
 });
 
-test("the open chat stays reachable when the project filter would hide it (#5585)", async ({ page }) => {
+test("the open chat stays reachable when the familiar filter would hide it (#5585)", async ({ page }) => {
   await setup(page);
   await rail(page).locator(".cnav__thread-main").filter({ hasText: "Scope thread A" }).first().click();
   await expect(page.getByTestId("chat-main").getByText("scope-a opened")).toBeVisible({ timeout: 30_000 });
 
   const filter = await openChatFilter(page);
-  await filter.controls.getByRole("button", { name: /^Switch project:/ }).click();
-  await page.locator(".cave-project-picker__row").filter({ hasText: "Scope beta" }).first().locator(".ui-popover-item").click();
+  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
+  await page.getByRole("option").filter({ hasText: "Sage" }).click();
 
   await filter.close();
   const outside = rail(page).getByRole("region", { name: "Open chat outside these filters" });

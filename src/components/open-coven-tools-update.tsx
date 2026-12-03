@@ -1,6 +1,8 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAnnouncer } from "@/components/ui/live-region";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import {
@@ -47,6 +49,7 @@ export type ToolStatus = {
 };
 
 type InstallVerification = {
+  executablePath?: string | null;
   path: string | null;
   current: string | null;
   latest: string | null;
@@ -208,7 +211,8 @@ function installResultFromCompletion(
     return looksWindows ? normalized.toLowerCase() : value;
   };
   const consistent =
-    normalizePath(rechecked.path) === normalizePath(verification.path) &&
+    (normalizePath(rechecked.path) === normalizePath(verification.path) ||
+      (Boolean(verification.executablePath) && normalizePath(rechecked.executablePath) === normalizePath(verification.executablePath))) &&
     rechecked.current === verification.current &&
     rechecked.latest === verification.latest &&
     rechecked.packageVerified &&
@@ -359,6 +363,9 @@ export function OpenCovenToolsUpdate({
   const [diagnosticsStatus, setDiagnosticsStatus] = useState<
     "idle" | "copied" | "failed"
   >("idle");
+  const { announce } = useAnnouncer();
+  const startingRef = useRef(false);
+  const [starting, setStarting] = useState(false);
   const [copiedCommand, setCopiedCommand] = useState<InstallTarget | null>(null);
   const [installJobs, setInstallJobs] = useState<
     Partial<Record<InstallTarget, InstallJobView>>
@@ -505,6 +512,9 @@ export function OpenCovenToolsUpdate({
   ]);
 
   const updateTool = async (target: InstallTarget, action: OpenCovenToolAction) => {
+    if (startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
     setError(null);
     setInstallResults((prev) => {
       const next = { ...prev };
@@ -515,7 +525,7 @@ export function OpenCovenToolsUpdate({
       const res = await fetch("/api/onboarding/install", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ target, confirmInstall: true }),
+        body: JSON.stringify({ target, confirmInstall: true, updateCli: true }),
       });
       const json = (await res.json().catch(() => ({}))) as {
         status?: string;
@@ -546,6 +556,11 @@ export function OpenCovenToolsUpdate({
         }));
         return;
       }
+      if (json.status === "current") {
+        await load(true);
+        announce("Coven CLI is up to date.");
+        return;
+      }
       setInstallJobs((prev) => ({
         ...prev,
         [target]:
@@ -568,6 +583,9 @@ export function OpenCovenToolsUpdate({
           detail: err instanceof Error ? err.message : "update failed",
         },
       }));
+    } finally {
+      startingRef.current = false;
+      if (mounted.current) setStarting(false);
     }
   };
 
@@ -614,6 +632,8 @@ export function OpenCovenToolsUpdate({
     `${toolActionBtn} settings-tool-action--primary bg-[var(--accent-presence)] px-3 font-semibold text-[var(--accent-presence-foreground)] disabled:opacity-50`;
   const ghostBtn =
     `${toolActionBtn} border border-[var(--border-hairline)] px-2.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]`;
+  const showToolFooter = checking || error || stale || showDiagnosticsAction || tools.length === 0 ||
+    tools.some((tool) => tool.latestCheck.status !== "verified" || tool.discoveryError);
   const footerStatusText =
     diagnosticsStatus === "copied"
       ? "Diagnostics copied"
@@ -655,7 +675,7 @@ export function OpenCovenToolsUpdate({
           <div
             key={tool.id}
             data-tool-state={presentation.state}
-            className="flex items-center justify-between gap-4 px-4 py-3"
+            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
           >
             <div className="min-w-0">
               <p className="text-[length:var(--text-sm)] text-[var(--text-secondary)]">{tool.label}</p>
@@ -680,7 +700,7 @@ export function OpenCovenToolsUpdate({
                   {result.detail}
                 </p>
               ) : null}
-              {daemon ? (
+              {daemon && !busy && !result?.ok ? (
                 <p
                   className={`mt-1 text-[length:var(--text-xs)] ${
                     daemon.health === "running"
@@ -693,10 +713,14 @@ export function OpenCovenToolsUpdate({
                   Daemon: {daemonLifecycleText(daemon)}
                 </p>
               ) : null}
-              {(busy && job?.tail) || (!busy && !result?.ok && result?.tail) ? (
-                <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-xs)] leading-4 text-[var(--text-muted)]">
-                  {busy ? job?.tail : result?.tail}
-                </pre>
+              {!busy && !result?.ok && result?.tail ? (
+                <Disclosure summary="Installation details">
+                  <DisclosureSection>
+                    <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-xs)] leading-4 text-[var(--text-muted)]">
+                      {result.tail}
+                    </pre>
+                  </DisclosureSection>
+                </Disclosure>
               ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -715,6 +739,8 @@ export function OpenCovenToolsUpdate({
                   <Icon name="ph:circle-notch-bold" className="animate-spin" width={12} />
                   Updating in another Cave window
                 </span>
+              ) : starting ? (
+                <span role="status">Checking installation…</span>
               ) : presentation.action ? (
                 <Button
                   variant="primary"
@@ -736,7 +762,12 @@ export function OpenCovenToolsUpdate({
                     : openCovenToolActionLabel(presentation.action, tool.label)}
                 </Button>
               ) : null}
-              {!busy && !updatingElsewhere ? (
+              {!busy && !updatingElsewhere && !starting && !presentation.action && presentation.state === "current" ? (
+                <Button variant="secondary" size="xs" disabled={blockedByGlobalNpm} onClick={() => void updateTool(tool.id, "update")} className={ghostBtn}>
+                  Check and update
+                </Button>
+              ) : null}
+              {!busy && !updatingElsewhere && !starting && result?.ok === false ? (
                 <Button
                   variant="secondary"
                   size="xs"
@@ -752,40 +783,42 @@ export function OpenCovenToolsUpdate({
           </div>
         );
       })}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-[length:var(--text-sm)] text-[var(--text-secondary)]">{footerStatusText}</p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {showDiagnosticsAction ? (
-            <Button
-              variant="secondary"
-              size="xs"
-              title="Copies tool summaries; paths, raw output, URL queries, and secrets are omitted or redacted."
-              onClick={() => void copyDiagnostics()}
-              className={`${ghostBtn} cave-fill-btn`}
-              data-state={diagnosticsStatus}
-              aria-live="polite"
-              leadingIcon={
-                diagnosticsStatus === "copied"
-                  ? "ph:check-bold"
+      {showToolFooter && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-[length:var(--text-sm)] text-[var(--text-secondary)]">{footerStatusText}</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {showDiagnosticsAction ? (
+              <Button
+                variant="secondary"
+                size="xs"
+                title="Copies tool summaries; paths, raw output, URL queries, and secrets are omitted or redacted."
+                onClick={() => void copyDiagnostics()}
+                className={`${ghostBtn} cave-fill-btn`}
+                data-state={diagnosticsStatus}
+                aria-live="polite"
+                leadingIcon={
+                  diagnosticsStatus === "copied"
+                    ? "ph:check-bold"
+                    : diagnosticsStatus === "failed"
+                      ? "ph:warning"
+                      : "ph:copy"
+                }
+              >
+                {diagnosticsStatus === "copied"
+                  ? "Copied"
                   : diagnosticsStatus === "failed"
-                    ? "ph:warning"
-                    : "ph:copy"
-              }
-            >
-              {diagnosticsStatus === "copied"
-                ? "Copied"
-                : diagnosticsStatus === "failed"
-                  ? "Copy failed"
-                  : "Copy diagnostics (safe)"}
+                    ? "Copy failed"
+                    : "Copy diagnostics (safe)"}
+              </Button>
+            ) : null}
+            <Button variant="secondary" size="xs" onClick={() => void load(true)} className={ghostBtn} disabled={checking}>
+              Check tools
             </Button>
-          ) : null}
-          <Button variant="secondary" size="xs" onClick={() => void load(true)} className={ghostBtn} disabled={checking}>
-            Check tools
-          </Button>
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

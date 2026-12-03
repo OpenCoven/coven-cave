@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // Verifies the chat threads rail. Until cave-fh9so this list REPLACED
 // SidebarMinimal in the Shell nav whenever Chat was active; it is now a rail
@@ -150,6 +151,7 @@ async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, se
   await page.route("**/api/projects**", (route) =>
     route.fulfill({ json: { ok: true, projects: PROJECTS } }),
   );
+  await installCompletedFirstUse(page, { project: PROJECTS[0], familiarIds: ["nova"], actingFamiliarId: "nova" });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
   await ensureChatSurface(page, { expectRail });
 }
@@ -253,7 +255,7 @@ test.describe("chat threads rail", () => {
         // The title bar carries Chat's filter, as on every other page (#6478).
         // Its familiar matches the shared Nova selection (#6495).
         const titleBar = page.getByRole("group", { name: "Filter chats", exact: true });
-        await expect(titleBar.getByRole("button", { name: "Switch project: All projects", exact: true })).toBeVisible();
+        await expect(titleBar.getByRole("button", { name: /Switch project/ })).toHaveCount(0);
         await expect(titleBar.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
         await expect(visibleTrigger(page.locator("body")), `one familiar filter at ${viewport.width}px`).toHaveCount(1);
         await expect(page.getByRole("button", { name: /^Filter chats:/ })).toBeHidden();
@@ -463,7 +465,7 @@ test.describe("chat threads rail", () => {
       await assertTailVisible(list, title);
       await assertTailVisible(list, pinnedTitle);
     }
-    await list.getByRole("textbox", { name: "Filter sessions", exact: true }).fill("distinguishing");
+    await list.getByRole("searchbox", { name: "Filter sessions", exact: true }).fill("distinguishing");
     await assertTailVisible(list, title);
     await expect(list.locator(`.chat-row-title[title="${pinnedTitle}"]`)).toHaveCount(0);
   });

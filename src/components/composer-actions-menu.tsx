@@ -1,5 +1,7 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+
 import "@/styles/cave-composer.css";
 
 // ComposerActionsMenu — the chat composer's "+" menu, now the shared
@@ -161,7 +163,9 @@ export function ComposerActionsMenu({
 
   return (
     <>
-      <button
+      <CovenButton
+        variant="ghost"
+        size={isToolsTrigger ? "default" : "icon"}
         ref={triggerRef}
         type="button"
         className={`${isToolsTrigger ? "cave-composer-tools-tab" : "cave-composer-plus"} composer-actions__trigger focus-ring`}
@@ -178,10 +182,10 @@ export function ComposerActionsMenu({
           setOpen(true);
         }}
       >
-        <Icon name={isToolsTrigger ? "ph:sparkle" : "ph:plus"} width="var(--icon-md)" aria-hidden />
+        <Icon name={isToolsTrigger ? "ph:sparkle" : "ph:circles-three-plus"} width={isToolsTrigger ? "var(--icon-md)" : 18} height={isToolsTrigger ? "var(--icon-md)" : 18} aria-hidden />
         {isToolsTrigger ? <span>Tools</span> : null}
         {showIndicator ? <span className="composer-actions__indicator" aria-hidden /> : null}
-      </button>
+      </CovenButton>
 
       <Popover
         open={open}
@@ -292,6 +296,7 @@ export function ComposerActionsMenu({
 
       {connectOpen && (
         <ConnectHostDialog
+          returnFocusTo={triggerRef}
           onClose={() => setConnectOpen(false)}
           onConnected={(host) => {
             response.onHostPick(host);

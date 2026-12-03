@@ -145,7 +145,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /@media \(max-width: 767px\) \{[\s\S]*\.board-drawer-lifecycle-action,[\s\S]*\.board-drawer-chat-cta,[\s\S]*\.board-drawer-delete-btn,[\s\S]*min-height:\s*var\(--touch-target\)/,
+  /@media \(max-width: 767px\) \{[\s\S]*\.board-drawer-lifecycle-action,[\s\S]*\.board-drawer-chat-cta,[\s\S]*\.board-drawer \[data-slot="button"\],[\s\S]*min-height:\s*var\(--touch-target\)/,
   "Mobile inspector lifecycle/chat/delete actions should meet the shared touch target",
 );
 

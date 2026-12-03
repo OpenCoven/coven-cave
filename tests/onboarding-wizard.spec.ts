@@ -831,6 +831,8 @@ test("completed setup can explicitly recheck a later daemon failure", async ({ p
 
 for (const scenario of ["foreground", "background", "unavailable"] as const) {
   test(`setup completion reconciles daemon health (${scenario})`, async ({ page }) => {
+    // This returning user is repairing an offline daemon from the shell banner.
+    await page.addInitScript(() => localStorage.setItem("cave:first-use:suppressed", "1"));
     let current = state();
     let freshReads = 0;
     let familiarReads = 0;

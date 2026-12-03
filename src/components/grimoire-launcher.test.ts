@@ -35,7 +35,7 @@ assert.match(view, /className="focus-ring grimoire-tab"[\s\S]{0,60}>\s*Library/,
 assert.match(view, /className="focus-ring grimoire-tab"[\s\S]{0,60}>\s*Relations/, "the graph tab is labeled Relations");
 assert.match(
   view,
-  /\{view === "docs" \? \(\s*<button[\s\S]{0,260}grimoire-newstitch/,
+  /\{view === "docs" && !readerEligible \? \(\s*<button[\s\S]{0,260}grimoire-newstitch/,
   "the New stitch control is contextual to the Library tab",
 );
 assert.match(view, /<OverflowMenu[\s\S]*?ariaLabel="More Memories actions"/, "Weaves and Blank entry move to overflow");
@@ -97,7 +97,7 @@ assert.match(
   "the launcher knows whether a familiar scope is active",
 );
 assert.doesNotMatch(launcher, /detached docs/, "the home no longer shows a statistic that cannot open its exact set");
-assert.match(launcher, /aria-label="Search memories"/, "Recall owns the visible search");
+assert.match(launcher, /<label htmlFor=\{searchId\}>Search memories<\/label>\s*<SearchInput\s+id=\{searchId\}/, "Recall labels its shared search field with visible text");
 assert.match(launcher, /aria-label="URL to capture"/, "Weave owns a separate URL input");
 assert.ok(!/\bfetch\(/.test(launcher), "the launcher fetches nothing — it renders what the view loaded");
 

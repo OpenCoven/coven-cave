@@ -9,6 +9,8 @@
  * included, which writes canonical dependencies on the card.
  */
 
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import type { CSSProperties } from "react";
 import { Icon } from "@/lib/icon";
 import { ChartDot, ChartSelect, StateTag } from "./chart-room-parts";
@@ -140,15 +142,18 @@ export function ChartRoomTable({
               </td>
               <td>
                 <span className="cr-node__top">
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
+                    size="icon"
                     type="button"
-                    className="cr-icon-btn focus-ring"
+                    className="focus-ring"
                     aria-label={`Open ${step.title}`}
                     onClick={() => onOpen(step.id)}
                   >
                     <Icon name="ph:arrows-out-simple" width={11} height={11} aria-hidden />
-                  </button>
-                  <input
+                  </CovenButton>
+                  <CovenInput
                     className="cr-cell-input"
                     value={step.title}
                     aria-label="Step title"
@@ -167,14 +172,17 @@ export function ChartRoomTable({
                     return (
                       <span key={parentId} className="cr-chip">
                         {upstream?.title ?? parentId}
-                        <button
+                        <CovenButton
+                          variant="destructive-ghost"
+                          density="compact"
+                          size="icon"
                           type="button"
-                          className="cr-icon-btn cr-icon-btn--danger focus-ring"
+                          className="focus-ring"
                           aria-label={`Unlink ${upstream?.title ?? parentId} from ${step.title}`}
                           onClick={() => onUnlink(step.id, parentId)}
                         >
                           <Icon name="ph:x" width={9} height={9} aria-hidden />
-                        </button>
+                        </CovenButton>
                       </span>
                     );
                   })}
@@ -213,14 +221,17 @@ export function ChartRoomTable({
                 />
               </td>
               <td>
-                <button
+                <CovenButton
+                  variant="destructive-ghost"
+                  density="compact"
+                  size="icon"
                   type="button"
-                  className="cr-icon-btn cr-icon-btn--danger focus-ring"
+                  className="focus-ring"
                   aria-label={`Remove ${step.title}`}
                   onClick={() => onRemove(step.id)}
                 >
                   <Icon name="ph:trash" width={11} height={11} aria-hidden />
-                </button>
+                </CovenButton>
               </td>
             </tr>
           ))}
@@ -301,9 +312,12 @@ export function ChartRoomTable({
               <span className="cr-board__head" data-filled={cards.length > 0}>
                 <span className="cr-board__name">{stage.name}</span>
                 <span className="cr-mono">{cards.length}</span>
-                <button
+                <CovenButton
+                  variant="ghost"
+                  density="compact"
+                  size="icon"
                   type="button"
-                  className="cr-icon-btn focus-ring"
+                  className="focus-ring"
                   aria-label={`${collapsed ? "Expand" : "Collapse"} ${stage.name}`}
                   aria-expanded={!collapsed}
                   onClick={() => onToggleColumn(stage.id)}
@@ -314,7 +328,7 @@ export function ChartRoomTable({
                     height={10}
                     aria-hidden
                   />
-                </button>
+                </CovenButton>
               </span>
               {collapsed ? (
                 <button type="button" className="cr-board__collapsed focus-ring" onClick={() => onToggleColumn(stage.id)}>

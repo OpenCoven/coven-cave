@@ -89,7 +89,7 @@ test("short onboarding resumes and opens an editable real-chat draft without aut
   await page.screenshot({ animations: "disabled", path: testInfo.outputPath("project-desktop.png") });
   await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
   await guide.getByRole("button", { name: "Continue with Read", exact: true }).click();
-  await expect(guide).toContainText("Your first request");
+  await expect(guide).toContainText("Message draft");
   expect(f.getState().practice.verified).toBe(false);
   expect(f.getState().step).toBe("complete");
   await page.screenshot({ animations: "disabled", path: testInfo.outputPath("first-request-desktop.png") });
@@ -107,6 +107,57 @@ test("short onboarding resumes and opens an editable real-chat draft without aut
   await chat.getByRole("button", { name: "Send message", exact: true }).click();
   await expect.poll(() => f.sends.length).toBe(1);
   expect(f.sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECT.root, permissionMode: "read" });
+});
+
+test("conversation setup keeps the draft and footer available during timeout recovery", async ({ page }, info) => {
+  const selected = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
+  const state = advanceFirstUse(selected, { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" });
+  const f = await fixture(page, state);
+  await page.goto("/?mode=home");
+  await page.getByRole("button", { name: "Continue setup", exact: true }).click();
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  const heading = guide.getByRole("heading", { name: "Your first message" });
+  await expect(heading).toBeVisible();
+  const help = guide.locator("summary").filter({ hasText: "Working with familiars" });
+  await help.click();
+  await expect(guide.getByText("Before sending", { exact: true })).toBeVisible();
+  await expect(guide.getByText("While it runs", { exact: true })).toBeVisible();
+  await expect(guide.getByText("When it finishes", { exact: true })).toBeVisible();
+  await guide.screenshot({ path: info.outputPath("setup-guidance.png"), animations: "disabled" });
+  await help.click();
+  const improve = guide.getByRole("button", { name: "Find an improvement" });
+  await improve.click();
+  await expect(improve).toHaveAttribute("aria-pressed", "true");
+  await guide.screenshot({ path: info.outputPath("setup-conversation.png"), animations: "disabled" });
+  const draft = guide.getByRole("textbox", { name: "Message draft" });
+  const brief = "Help me understand the garden project.";
+  await draft.fill(brief);
+  await expect(improve).toHaveAttribute("aria-pressed", "false");
+  await page.setViewportSize({ width: 320, height: 568 });
+  const launch = guide.getByRole("button", { name: "Open in Chat" });
+  await expect(launch).toBeInViewport({ ratio: 1 });
+  await page.route("**/api/onboarding/journey", async (route) => {
+    await route.fulfill({ status: 503, json: { ok: false, error: "signal timed out" } });
+  }, { times: 1 });
+  await page.evaluate(() => window.dispatchEvent(new Event("cave:project-access-changed")));
+  const notice = guide.getByRole("alert").filter({ hasText: "Cave took too long to respond." });
+  await expect(notice).toBeVisible();
+  await expect(notice.getByText("signal timed out")).toBeHidden();
+  await notice.getByText("Details", { exact: true }).click();
+  await expect(notice.getByText("signal timed out")).toBeVisible();
+  await expect(launch).toBeInViewport({ ratio: 1 });
+  await notice.getByRole("button", { name: "Retry" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(draft).toHaveValue(brief);
+  await heading.scrollIntoViewIfNeeded();
+  await guide.screenshot({ path: info.outputPath("setup-small-screen.png"), animations: "disabled" });
+  await launch.click();
+  const chat = page.getByTestId("chat-main");
+  const message = chat.getByRole("textbox", { name: "Message", exact: true });
+  await expect(message).toHaveValue(brief);
+  expect((await message.boundingBox())!.height).toBeGreaterThanOrEqual(88);
+  await expect(chat.locator(".cave-composer-send")).toHaveCSS("border-radius", await chat.evaluate(el => getComputedStyle(el).getPropertyValue("--radius-control").trim()));
+  expect(f.sends).toEqual([]);
 });
 
 test("a missing runtime installs in the assistant chooser only after explicit action", async ({ page }) => {
@@ -245,13 +296,13 @@ for (const destination of ["project", "session"] as const) {
   });
 }
 
-test("a saved default is restored into the shared Chat workspace selection", async ({ page }) => {
+test("the reviewed familiar is restored into the global Chat filter", async ({ page }) => {
   const state: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
   await fixture(page, state);
   await page.goto("/?mode=chat");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("cave:workspace:project-scope:v1"))).toBe(JSON.stringify(PROJECT.id));
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cave:workspace:familiar-filter:v1"))).toBe(JSON.stringify(["nova"]));
   const filter = await openChatFilter(page);
-  await expect(filter.controls.getByRole("button", { name: /^Switch project: Practice garden/ })).toBeVisible();
+  await expect(filter.controls.getByRole("button", { name: /^Switch project:/ })).toHaveCount(0);
   await expect(filter.controls.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
   await filter.close();
 });
@@ -393,13 +444,13 @@ test("a stale context form offers an explicit reload before it can save the curr
   await page.goto("/?mode=home");
   await page.getByRole("button", { name: "Continue setup", exact: true }).click();
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
-  await guide.getByRole("button", { name: "Change", exact: true }).click();
+  await guide.getByRole("button", { name: "Edit context", exact: true }).click();
   await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
   f.changeInOtherWindow();
   await guide.getByRole("button", { name: "Continue with Read", exact: true }).click();
   await expect(guide).toContainText("changed in another window");
   await guide.getByRole("button", { name: "Reload saved context", exact: true }).click();
-  await guide.getByRole("button", { name: "Change", exact: true }).click();
+  await guide.getByRole("button", { name: "Edit context", exact: true }).click();
   await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
   await guide.getByRole("button", { name: "Continue with Read", exact: true }).click();
   await expect.poll(() => f.getState().revision).toBe(11);
@@ -428,7 +479,11 @@ for (const presentation of ["tray"] as const) {
   test(`${presentation} restores concrete defaults and keeps its draft when introduction needs the main window`, async ({ page }) => {
     const initial: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
     const f = await fixture(page, initial);
-    await page.addInitScript(() => { localStorage.setItem("cave.quick-chat.last-familiar", "old-actor"); localStorage.setItem("cave:chat-composer-controls:v1", JSON.stringify({ permissionMode: "read" })); });
+    await page.addInitScript((projectId) => {
+      localStorage.setItem("cave.quick-chat.last-familiar", "old-actor");
+      localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId }));
+      localStorage.setItem("cave:chat-composer-controls:v1", JSON.stringify({ permissionMode: "read" }));
+    }, PROJECT.id);
     await page.goto("/quick-chat");
     const pane = page.getByRole("tabpanel");
     await expect(pane).toContainText(PROJECT.name);
@@ -444,7 +499,7 @@ for (const presentation of ["tray"] as const) {
     const f = await fixture(page, initial);
     await page.goto("/quick-chat");
     const pane = page.getByRole("tabpanel");
-    await expect(pane).toContainText(PROJECT.name);
+    await expect(pane).toContainText("Familiar workspace");
     const input = pane.getByRole("combobox", { name: "Message", exact: true });
     await input.fill("Keep this compact chat brief");
     await expect(input).toHaveValue("Keep this compact chat brief");
@@ -605,7 +660,7 @@ test("compact default-derived drafts wait when another scope member needs repair
   const f = await fixture(page, initial);
   await page.goto("/quick-chat");
   const pane = page.getByRole("tabpanel");
-  await expect(pane).toContainText(PROJECT.name);
+  await expect(pane).toContainText("Familiar workspace");
   const input = pane.getByRole("combobox", { name: "Message", exact: true });
   await input.fill("Keep the entire configured scope");
   f.revoke();
@@ -624,7 +679,7 @@ test(`a compact skill invocation preserves the ${outcome === "failed" ? "origina
   await page.route("**/api/skills/local", (route) => route.fulfill({ json: { ok: true, skills: [{ id: "review", name: "Review", description: "Review the chosen project" }] } }));
   await page.goto("/quick-chat");
   const pane = page.getByRole("tabpanel");
-  await expect(pane).toContainText(PROJECT.name);
+  await expect(pane).toContainText("Familiar workspace");
   const input = pane.getByRole("combobox", { name: "Message", exact: true });
   await input.fill("/skill review");
   await expect(pane.getByRole("listbox", { name: "Skills", exact: true })).toBeVisible();
@@ -656,6 +711,7 @@ test(`a compact skill invocation preserves the ${outcome === "failed" ? "origina
 test("Home retains its draft and files when a non-acting default-scope member loses access", async ({ page }) => {
   const initial: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova", "sage"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
   const f = await fixture(page, initial);
+  await page.addInitScript(projectId => localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId })), PROJECT.id);
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [...FAMILIARS.map((f) => ({ ...f, projectAccess: "read" })), { ...FAMILIARS[0], id: "sage", display_name: "Sage", projectAccess: "read" }] } }));
   await page.goto("/?mode=home");
   await expect(page.getByRole("button", { name: "Continue setup", exact: true })).toBeVisible();
@@ -666,6 +722,7 @@ test("Home retains its draft and files when a non-acting default-scope member lo
   await expect(home).toContainText("scope-evidence.txt");
   f.revokeMember("sage"); // Registry/roster remain cached; Nova retains Read access.
   await home.getByRole("button", { name: "Send message", exact: true }).click();
+  await page.getByRole("dialog", { name: "Choose a familiar", exact: true }).getByRole("button", { name: "Nova", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Get started with Cave" })).toBeVisible();
   await page.getByRole("dialog", { name: "Get started with Cave" }).getByRole("button", { name: "Close", exact: true }).click();
   await expect(input).toHaveValue("Keep the entire saved scope before starting");
@@ -718,17 +775,18 @@ test("host Explore restores after a bound-chat deep link writes automatic compos
   await expect(newChat.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
   await input.press("Enter");
   await expect.poll(() => f.sends.length).toBe(2);
-  expect(f.sends[1]).toMatchObject({ permissionMode: "read", projectRoot: PROJECT.root, prompt: "New work uses reviewed Explore", sessionId: null });
+  expect(f.sends[1]).toMatchObject({ permissionMode: "read", noProject: true, prompt: "New work uses reviewed Explore", sessionId: null });
 });
 
 for (const leave of [false, true]) {
   test(`automatic voice ${leave ? "stays closed after leaving its target" : "waits for project access before opening once"}`, async ({ page }) => {
     const initial: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
     const f = await fixture(page, initial);
-    await page.addInitScript(() => {
+    await page.addInitScript((projectId) => {
+      localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId }));
       Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => new MediaStream() } });
       Object.assign(window, { SpeechRecognition: class { start() {} stop() {} } });
-    });
+    }, PROJECT.id);
     await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS.map((f) => ({ ...f, projectAccess: "read", voiceProvider: "elevenlabs" })) } }));
     const session = { id: "voice-race", title: "Voice context", familiarId: "nova", project_root: PROJECT.root, harness: "codex", status: "completed", hasLocalConversation: true, created_at: "2026-11-11T00:00:00.000Z", updated_at: "2026-11-11T00:00:00.000Z" };
     let minted = false;
@@ -738,7 +796,7 @@ for (const leave of [false, true]) {
     const gate = new Promise<void>((resolve) => { release = resolve; });
     await page.route("**/api/projects**", async (route) => {
       if (minted && new URL(route.request().url()).searchParams.get("familiarId") === "nova") { held++; await gate; }
-      return route.fulfill({ json: { ok: true, projects: [PROJECT] } });
+      return route.fulfill({ json: { ok: true, projects: [{ ...PROJECT, access: "read" }] } });
     });
     await page.route("**/api/chat/conversation", async (route) => {
       minted = true;
@@ -751,6 +809,7 @@ for (const leave of [false, true]) {
     await page.route("**/api/voice/session", (route) => { calls++; return route.fulfill({ status: 503, json: { ok: false, error: "provider_error", hint: "Synthetic voice service" } }); });
     await page.goto("/?mode=home");
     const home = page.locator(".home-composer-root");
+    await expect(home.getByRole("button", { name: `Project: ${PROJECT.name}`, exact: false })).toBeVisible();
     await home.getByRole("button", { name: "Composer actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Voice call", exact: true }).click();
     await expect(page.getByTestId("chat-main")).toBeVisible();

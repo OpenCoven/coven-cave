@@ -44,7 +44,7 @@ export const THEME_META: Record<ThemeId, ThemeMeta> = {
     name: "Coven",
     description: "Lavender-inked grimoire. The house default; mind the runes.",
     hue: 291, accentDark: "#9386d0", accentLight: "#6859ac",
-    bgDark: "oklch(0.225 0.004 291)", bgLight: "oklch(0.975 0.004 291)",
+    bgDark: "#121212", bgLight: "#f5f5f5",
   },
   tide: {
     name: "Tide",

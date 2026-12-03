@@ -39,7 +39,7 @@ const sessions = [
   attention: { state: "none", since: null, reason: null },
 }));
 
-export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?: Promise<void>, pendingHistory?: Promise<void>) {
+export async function installChatContext(page: Page, betaFamiliar = "cody", pendingSessions?: Promise<void>, pendingHistory?: Promise<void>) {
   const conversationRequests: string[] = [];
   // Next dev uses its HMR socket for hydration debug data. Block only app sockets.
   await page.context().routeWebSocket((url) => url.pathname !== "/_next/hmr", (socket) => socket.close());
@@ -73,9 +73,11 @@ export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?:
     else if (url.pathname === "/api/projects") payload = { ok: true, projects };
     else if (url.pathname === "/api/sessions/list") {
       if (pendingSessions) await pendingSessions;
-      payload = { ok: true, sessions: pendingSessions ? sessions.map((session) => ({
-        ...session, updated_at: session.id === "context-b" ? new Date(Date.parse(now) + 1_000).toISOString() : now,
-      })) : sessions };
+      payload = { ok: true, sessions: sessions.map(session => ({
+        ...session,
+        familiarId: session.id === "context-b" ? betaFamiliar : session.familiarId,
+        updated_at: pendingSessions && session.id === "context-b" ? new Date(Date.parse(now) + 1_000).toISOString() : now,
+      })) };
     }
     else if (url.pathname === "/api/queue/project") payload = { ok: true, projectId: "alpha", project: projects[0] };
     else if (url.pathname === "/api/daemon/connection") payload = { ok: true, connected: true, running: true, target: { mode: "local" } };
@@ -106,6 +108,11 @@ export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?:
   await page.context().addCookies([
     { name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" },
   ]);
+  return conversationRequests;
+}
+
+export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?: Promise<void>, pendingHistory?: Promise<void>) {
+  const conversationRequests = await installChatContext(page, betaFamiliar, pendingSessions, pendingHistory);
   await page.goto("/?mode=chat");
   // The side panel is a separate conversation surface. Open the main Chat
   // destination after hydration, as the Chat/Code workflow fixture does.
@@ -125,10 +132,10 @@ export async function openThread(page: Page, letter: "A" | "B") {
   await expect(page.getByTestId("chat-main").locator(`[data-turn-id="context-${letter.toLowerCase()}-999"]`)).toBeAttached();
 }
 
-export async function switchProject(page: Page, projectId: "alpha" | "beta") {
+export async function switchFamiliar(page: Page, name: "Cody" | "Sage" | "All familiars") {
   const filter = await openChatFilter(page);
-  await filter.controls.getByRole("button", { name: /^Switch project:/ }).click();
-  await page.locator(".cave-project-picker__row").filter({ hasText: `Context ${projectId}` }).first().locator(".ui-popover-item").click();
+  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
+  await page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: name }).click();
   await filter.close();
 }
 

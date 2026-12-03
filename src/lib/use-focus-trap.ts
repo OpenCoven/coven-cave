@@ -31,6 +31,8 @@ type Options = {
   cycleTabFocus?: boolean;
   /** Late-bound restoration gate for transitions directly into another layer. */
   restoreFocus?: () => boolean;
+  /** Stable opener when a menu item unmounts during the handoff to a dialog. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
   /** Body-portaled descendants that remain part of this trap's focus boundary. */
   portalLayers?: FocusTrapPortalLayers;
   /** Root shared by nested traps; independent roots compete by activation order. */
@@ -291,6 +293,7 @@ export function useFocusTrap(
     containTabFocus = false,
     cycleTabFocus = false,
     restoreFocus = () => true,
+    returnFocusTo,
     portalLayers,
     portalRootId,
   }: Options = {},
@@ -324,7 +327,7 @@ export function useFocusTrap(
     const container = containerRef.current;
     if (!container) return;
 
-    returnFocusRef.current = (document.activeElement as HTMLElement) ?? null;
+    returnFocusRef.current = returnFocusTo?.current ?? (document.activeElement as HTMLElement | null);
     const trapId = idRef.current;
     registerTrap(
       trapId,
@@ -487,6 +490,7 @@ export function useFocusTrap(
   }, [
     active,
     containerRef,
+    returnFocusTo,
     focusFirst,
     containTabFocus,
     cycleTabFocus,

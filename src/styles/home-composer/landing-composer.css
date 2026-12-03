@@ -139,7 +139,7 @@
 }
 
 .home-composer-headline {
-  font-family: var(--font-eb-garamond, "EB Garamond", "Iowan Old Style", Georgia, "Times New Roman", serif);
+  font-family: var(--font-serif, "EB Garamond", "Iowan Old Style", Georgia, "Times New Roman", serif);
   font-weight: 500;
   font-size: var(--text-display);
   line-height: 1.12;
@@ -148,23 +148,14 @@
   margin: 0 0 var(--space-1);
 }
 
-/* Live-context subtitle: familiar · role · model. */
-.home-composer-sub {
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  margin: 0;
-  letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .home-composer-guidance {
-  margin: var(--space-2) 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--text-secondary);
   font-size: var(--text-base);
   line-height: var(--leading-relaxed);
-  text-wrap: pretty;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Zero-familiar hearth (#5982): the one primary action under the guidance.
@@ -183,59 +174,6 @@
   container-type: inline-size;
 }
 
-/* ── Familiar context row (cave-3pnnq) ─────────────────────────────────────
- *   The shared familiar selector sits directly above the composer, but it
- *   hugs its content instead of becoming a second full-width toolbar. The
- *   small persistent label carries the field meaning; the trigger can stay
- *   compact even before a familiar has been chosen. */
-.home-composer-familiar-context {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: 0 0 var(--space-2);
-}
-
-.home-composer-familiar-label {
-  flex: none;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.home-composer-familiar-context .familiar-quickswitch {
-  flex: 0 1 calc(var(--space-10) * 8);
-  min-width: 0;
-}
-
-.home-composer-familiar-context .familiar-switcher__trigger--labeled {
-  width: 100%;
-  max-width: 100%;
-  border-color: var(--border-hairline);
-  background: var(--bg-subtle);
-}
-
-.home-composer-familiar-context .familiar-switcher__trigger--labeled:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-hover);
-}
-
-@container (max-width: 420px) {
-  .home-composer-familiar-context {
-    align-items: stretch;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .home-composer-familiar-context .familiar-quickswitch {
-    flex-basis: auto;
-    width: 100%;
-  }
-}
-
 /* The hearth-glow halo behind the composer is retired with the washes above:
    its breathing radial oval was the largest "blurry background color" source
    on the page. The card's own chrome carries the focus treatment. */
@@ -250,9 +188,13 @@
   max-width: 100%;
 }
 
-/* File drag: tint border toward accent so the drop target reads before the overlay fades in. */
-.home-composer-card.is-drop-active {
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, var(--border-strong));
+.home-composer-card.cave-composer-panel,
+.home-composer-card.cave-composer-panel:focus-within {
+  border: 0;
+  box-shadow: none;
+}
+.home-composer-card .hc-textarea:focus-visible {
+  box-shadow: inset 2px 0 var(--ring-focus);
 }
 
 /* Drag-and-drop overlay — covers the card while a file drag hovers it. */
@@ -358,7 +300,7 @@
   font-size: var(--text-xs);
   color: var(--text-muted);
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   transition: background 0.12s ease, color 0.12s ease;
 }
 .hc-attachments-clear:hover:not(:disabled) { background: var(--bg-base); color: var(--text-secondary); }
@@ -389,7 +331,7 @@
   flex-shrink: 0;
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   display: block;
 }
@@ -407,7 +349,7 @@
   width: 16px;
   height: 16px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -415,87 +357,11 @@
 }
 .hc-attachment-remove:hover { background: var(--bg-hover); color: var(--text-primary); }
 
-.hc-dest-pills {
-  display: inline-flex;
-  align-items: stretch;
-  gap: 10px;
-  flex: 0 0 auto;
-  min-width: 0;
-}
-
-.hc-dest-pills--inline {
-  position: relative;
-}
-
-.hc-dest-pill {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 28px;
-  box-sizing: border-box;
-  font-size: var(--text-sm);
-
-  font-weight: 450;
-  padding: var(--space-1);
-  border: none;
-
-  border-bottom: 2px solid transparent;
-  border-radius: var(--radius-control) var(--radius-control) 0 0;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease;
-  white-space: nowrap;
-}
-
-/* The inactive icon fades further than its label so the tab reads as dormant. */
-.hc-dest-pill svg {
-  opacity: 0.55;
-  transition: opacity 0.12s ease;
-}
-
-.hc-dest-pill:hover {
-  color: var(--text-secondary);
-}
-
-.hc-dest-pill:hover svg {
-  opacity: 0.9;
-}
-
-.hc-dest-pill.active {
-  color: var(--text-primary);
-  font-weight: 600;
-  border-bottom-color: var(--accent-presence);
-}
-
-.hc-dest-pill.active svg {
-  color: var(--accent-presence);
-  opacity: 1;
-}
-
-/* ── Phone-width composer (container query on the card wrap) ─────────────────
- * The shared cave-composer footer rules (cave-chat.css) already adapt the icon
- * buttons on small screens; the home-only destination tabs stay flat but need
- * thumb-sized touch targets. */
 @container (max-width: 620px) {
-  .hc-dest-pill {
-    min-height: var(--touch-target);
-    justify-content: center;
-    padding-inline: 10px;
-  }
+  .home-composer-card .cave-composer-control-row,
+  .home-composer-card .cave-composer-utility-row { gap: var(--space-1); }
 }
-
-/* Spinner — shown inside the send button while a submit is in flight. */
-.hc-spinner {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  border: 2px solid color-mix(in oklch, var(--foreground) 30%, transparent);
-  border-top-color: var(--foreground);
-  border-radius: 50%;
-  animation: hc-spin 0.6s linear infinite;
-}
-
-@keyframes hc-spin {
-  to { transform: rotate(360deg); }
+@container (max-width: 22rem) {
+  .home-composer-card .cave-composer-control-row { flex-wrap: wrap; }
+  .home-composer-card .cave-composer-submit-row { margin-inline-start: auto; }
 }

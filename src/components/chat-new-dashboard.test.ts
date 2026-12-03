@@ -141,8 +141,8 @@ assert.doesNotMatch(
   /\.home-dash__composer-trail\s*\{[^}]*display:\s*none/,
   "short panes must not remove project defaults",
 );
-assert.match(dash, /label="Pick up existing work"/, "dashboard describes its actual navigation");
-assert.match(dash, /note="Resume a chat, open a task, or start a follow-up\."/);
+assert.match(dash, /label="Continue working"/, "dashboard describes its actual navigation");
+assert.match(dash, /note=""/);
 assert.doesNotMatch(dash, /No open work — start something below/, "empty-state direction must match composer placement");
 assert.match(
   css,
@@ -206,10 +206,10 @@ assert.doesNotMatch(
 // the headline no longer duplicates a number that is on screen four times.
 assert.match(
   dash,
-  /bands\.length > 0 \? "What should we begin\?" : "A clean slate/,
-  "the hero asks the design's question, and falls back to the clean-slate line",
+  /Chat with \{familiar\.display_name\}/,
+  "the greeting identifies the recipient",
 );
-assert.match(dash, /badge: "resume"/, "resumable threads keep a Resume affordance, now as a tile badge");
+assert.match(dash, /ariaLabel: `Resume '/, "resume cards announce their action");
 // Chat.dc.html 2b turned the board into a "Start from" launcher: the sections
 // are now named after the SOURCE of the work (Tasks / Chats) and each states
 // how much of that source is on screen, from the shared pure model.
@@ -246,8 +246,8 @@ assert.ok(
 );
 assert.match(
   dash,
-  /home-dash__meta">[\s\S]*?\{familiar\.harness\}[\s\S]*?\{modelId \? <span>\{modelId\}<\/span> : null\}/,
-  "the board head carries the harness · model identity meta (runtime-chip probe)",
+  /modelId && <p className="home-dash__meta">\{modelId\}/,
+  "the header shows a reported model when available",
 );
 
 // ── (5) Self-contained navigation — window-event bridges ─────────────────

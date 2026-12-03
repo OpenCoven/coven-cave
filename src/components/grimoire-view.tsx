@@ -1533,7 +1533,16 @@ export function GrimoireView({
   });
   const selectedTabIndex = openTabs.findIndex((t) => selectionKey(t) === selectedKey);
   useEffect(() => {
-    if (selectedTabIndex >= 0) setTabStopIndex(selectedTabIndex);
+    if (selectedTabIndex < 0) return;
+    setTabStopIndex(selectedTabIndex);
+    const strip = tabStripRef.current;
+    const tab = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (strip && tab && strip.scrollWidth > strip.clientWidth) {
+      const bounds = strip.getBoundingClientRect();
+      const active = tab.parentElement!.getBoundingClientRect();
+      if (active.right > bounds.right) strip.scrollLeft += active.right - bounds.right;
+      else if (active.left < bounds.left) strip.scrollLeft += active.left - bounds.left;
+    }
   }, [selectedTabIndex, setTabStopIndex]);
 
   // Roving focus for the navigator rail (↑/↓ across section headers, memory
@@ -1984,7 +1993,7 @@ export function GrimoireView({
           ref={tabStripRef}
           role="tablist"
           aria-label="Open documents"
-          className={focusMode ? "hidden" : "flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--border-hairline)] px-2 py-1"}
+          className={focusMode ? "hidden" : "memory-document-tabs"}
         >
           {openTabs.map((tab, i) => {
             const key = selectionKey(tab);
@@ -1992,11 +2001,8 @@ export function GrimoireView({
             return (
               <span
                 key={key}
-                className={`inline-flex max-w-52 shrink-0 items-center overflow-hidden rounded-md border text-[length:var(--text-xs)] transition-colors ${
-                  active
-                    ? "border-[var(--accent-presence)]/40 bg-[var(--accent-presence)]/12 text-[var(--text-primary)]"
-                    : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
-                }`}
+                className="memory-document-tab"
+                data-active={active}
               >
                 <button
                   type="button"
@@ -2021,7 +2027,7 @@ export function GrimoireView({
                   type="button"
                   aria-label={`Close ${tabTitle(tab)}${dirtyTabs[key] ? " (unsaved changes)" : ""}`}
                   onClick={() => void requestCloseTab(key, tabTitle(tab))}
-                  className="focus-ring-inset shrink-0 px-1.5 py-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  className="memory-document-tab__close focus-ring-inset"
                 >
                   <Icon name="ph:x" width={9} aria-hidden />
                 </button>
@@ -2147,14 +2153,14 @@ export function GrimoireView({
                   announce(familiarId ? `Showing memories for ${familiarLabel(familiarId)}` : "Showing memories in the current familiar scope", "polite");
                 }}
                 options={[
-                  { value: "", label: shellScope.size ? "Selected familiars" : "All familiars" },
+                  { value: "", label: shellScope.size === 1 ? `Following ${familiarLabel([...shellScope][0])}` : shellScope.size ? `Following ${shellScope.size} familiars` : "All familiars" },
                   ...familiars.filter((f) => shellScope.size === 0 || shellScope.has(f.id)).map((f) => ({ value: f.id, label: f.display_name || f.id })),
                 ]}
               />
             </div>
             {/* The wide landing owns Recall. Narrow panes show only the
                 navigator, so retain its search even with no document open. */}
-            {view === "docs" ? <div className={openTabs.length > 0 ? "contents" : "memories-mobile-search"}>
+            {view === "docs" ? <div className={openTabs.length > 0 ? "contents" : "memories-mobile-search"} data-document-open={Boolean(selection)}>
               <SearchInput
                 value={query}
                 onValueChange={setQuery}
@@ -2182,7 +2188,7 @@ export function GrimoireView({
                 {selectedEditing ? "Done" : "Edit"}
               </button>
             ) : null}
-            {view === "docs" ? (
+            {view === "docs" && !readerEligible ? (
               <button
                 type="button"
                 onClick={() => openStitchNew()}
@@ -2330,7 +2336,7 @@ export function GrimoireView({
               >
                 {visibleKnowledge.length === 0 ? (
                   <p className="px-2 py-1 text-[length:var(--text-xs)] text-[var(--text-muted)]">
-                    {q ? "No matches." : "No stitches yet — pin sources and sew your first entry."}
+                    {q ? "No matches." : "No stitches yet."}
                   </p>
                 ) : (
                   <>
@@ -2381,7 +2387,7 @@ export function GrimoireView({
                     {q
                       ? "No matches."
                       : memoryScoped
-                        ? `No memory for ${memoryScopeLabel} yet — clear the familiar filter to see everything.`
+                        ? `No memory files for ${memoryScopeLabel}.`
                         : "No memory yet — it fills in as your familiars work and remember."}
                   </p>
                 ) : (

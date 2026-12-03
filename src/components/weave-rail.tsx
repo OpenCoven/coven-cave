@@ -6,6 +6,7 @@
 // The rail is the list half of the list+detail pair. It scopes by search,
 // familiar, and operator status ("does this ask something of me?"), and it
 // orders worst-first so the default selection is the weave in most trouble.
+import { SearchField } from "@opencoven/ui/components/search-field";
 import { Icon } from "@/lib/icon";
 import {
   matchesScope,
@@ -109,16 +110,13 @@ export function WeaveRail({
   return (
     <section aria-label="Weaves" className="wv-pane-list">
       <div className="wv-listhead">
-        <label className="wv-search">
-          <Icon name="ph:magnifying-glass" aria-hidden />
-          <span className="sr-only">Search weaves</span>
-          <input
-            type="search"
-            value={scope.query}
-            onChange={(e) => onScope({ ...scope, query: e.target.value })}
-            placeholder="Search weaves…"
-          />
-        </label>
+        <SearchField
+          className="min-w-0"
+          value={scope.query}
+          onChange={(e) => onScope({ ...scope, query: e.target.value })}
+          placeholder="Search weaves…"
+          aria-label="Search weaves"
+        />
         <div className="wv-filters">
           <label className="wv-select-label">
             Familiar

@@ -15,6 +15,7 @@
  * room at all, and role matching says whether this FAMILIAR holds it.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
@@ -44,9 +45,9 @@ class SurfaceErrorBoundary extends Component<
         <div className="role-surface-unavailable" role="alert">
           <Icon name="ph:warning" width={20} height={20} aria-hidden />
           <p>{this.props.surfaceTitle} couldn't finish loading. Return to the Cave and reopen the room to try again.</p>
-          <button type="button" className="role-surface-chip focus-ring" onClick={this.props.onLeave}>
+          <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={this.props.onLeave}>
             Back to the Cave
-          </button>
+          </CovenButton>
         </div>
       );
     }
@@ -135,9 +136,9 @@ export function RoleSurfaceHost({
         <Icon name="ph:user-circle" width={22} height={22} aria-hidden />
         <p>Choose a familiar before entering a room.</p>
         <p className="role-surface-unavailable-hint">Each room is available through a familiar's roles.</p>
-        <button type="button" className="role-surface-chip focus-ring" onClick={onLeave}>
+        <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onLeave}>
           Back to the Cave
-        </button>
+        </CovenButton>
       </div>
     );
   }
@@ -151,9 +152,9 @@ export function RoleSurfaceHost({
         <div className="role-surface-unavailable">
           <Icon name="ph:hammer" width={22} height={22} aria-hidden />
           <p>{surface.title} is still under construction and isn't part of this build.</p>
-          <button type="button" className="role-surface-chip focus-ring" onClick={onLeave}>
+          <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onLeave}>
             Back to the Cave
-          </button>
+          </CovenButton>
         </div>
       );
     }
@@ -168,9 +169,9 @@ export function RoleSurfaceHost({
             ? `${context.activeFamiliar.display_name} doesn't hold the ${surface.role} role, so this room stays closed.`
             : "This room doesn't exist."}
         </p>
-        <button type="button" className="role-surface-chip focus-ring" onClick={onLeave}>
+        <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onLeave}>
           Back to the Cave
-        </button>
+        </CovenButton>
       </div>
     );
   }
@@ -210,17 +211,19 @@ export function RoleSurfaceHost({
         </span>
         <span className="role-surface-header-actions">
           {directActions.map((action) => (
-            <button
+            <CovenButton
+              variant="outline"
+              density="compact"
               key={action.id}
               type="button"
-              className="role-surface-chip focus-ring"
+              className="focus-ring"
               title={action.title}
               aria-label={action.title}
               onClick={() => action.run(context)}
             >
               {action.iconName && <Icon name={action.iconName} width={14} height={14} aria-hidden />}
               {action.title}
-            </button>
+            </CovenButton>
           ))}
           {(overflowActions.length > 0 || commands.length > 0) && (
             <OverflowMenu ariaLabel={`${surface.title} actions`}>

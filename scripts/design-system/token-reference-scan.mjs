@@ -72,6 +72,7 @@
 //   node scripts/design-system/token-reference-scan.mjs --check   # exit 1
 //   node scripts/design-system/token-reference-scan.mjs --json
 
+import cssContract from "../css-source-contract.cjs";
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -361,6 +362,7 @@ export function scanTokenReferences(root = repoRoot) {
     // var() usages are framework-internal and never repo reference sites.
     files.push({ path: "tailwindcss/theme.css", kind: "css", source, external: true });
   }
+  files.push({ path: "@opencoven/ui/coven.css", kind: "css", source: cssContract.readCanonicalUiCss(), external: true });
   for (const rel of cssFiles) {
     files.push({ path: rel, kind: "css", source: readFileSync(path.join(root, rel), "utf8") });
   }

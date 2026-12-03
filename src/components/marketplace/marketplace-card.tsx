@@ -1,5 +1,6 @@
 "use client";
 
+import { Card } from "@opencoven/ui/components/ui/card";
 import { memo } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
@@ -107,7 +108,7 @@ export const MarketplaceCard = memo(function MarketplaceCard({
   const capability = capabilityPreview(plugin);
   const roleFit = roleFitLabel(plugin);
   return (
-    <div className="marketplace-card flex flex-col gap-3">
+    <Card className="marketplace-card flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"
@@ -231,6 +232,6 @@ export const MarketplaceCard = memo(function MarketplaceCard({
           </span>
         ) : null}
       </div>
-    </div>
+    </Card>
   );
 });

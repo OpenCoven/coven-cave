@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useCallback, useEffect, useState } from "react";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { AsanaWorkspace, AsanaWorkspacesResponse } from "@/lib/asana-tasks";
@@ -198,16 +199,11 @@ export function FamiliarAsanaSection({ familiar }: { familiar: ResolvedFamiliar 
           <div className="familiar-studio-brain__row">
             <span className="familiar-studio-brain__label">Work with Asana tasks</span>
             <div className="familiar-studio-brain__control">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={enabled}
+              <Switch
+                checked={enabled}
                 aria-label="Work with Asana tasks"
-                onClick={toggleEnabled}
-                className={`settings-switch focus-ring${enabled ? " is-on" : ""}`}
-              >
-                <span className="settings-switch__knob" aria-hidden />
-              </button>
+                onCheckedChange={toggleEnabled}
+              />
             </div>
           </div>
 

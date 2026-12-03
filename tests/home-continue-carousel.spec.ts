@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { completedFirstUsePayload } from "./fixtures/first-use";
+
+test.use({ serviceWorkers: "block" });
 
 /**
  * Home's "Continue where you left off" carousel (cave-9oi1s).
@@ -41,9 +44,10 @@ const SESSIONS = Array.from({ length: 9 }, (_, i) => ({
   hasLocalConversation: true,
 }));
 
-async function openHome(page: Page) {
+async function mockHome(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
     window.localStorage.setItem("cave:active-familiar", "nova");
   });
   await page.route("**/api/familiars**", (route) =>
@@ -53,6 +57,10 @@ async function openHome(page: Page) {
     route.fulfill({ json: { ok: true, sessions: SESSIONS } }),
   );
   await page.route("**/api/board**", (route) => route.fulfill({ json: { ok: true, cards: [] } }));
+}
+
+async function openHome(page: Page) {
+  await mockHome(page);
   await page.goto("/?mode=home");
   await expect(page.locator(".home-continue")).toBeVisible({ timeout: 45_000 });
 }
@@ -76,6 +84,42 @@ function focusedLabel(page: Page) {
 }
 
 test.describe("Home Continue carousel", () => {
+  test("shows recent chats only after the saved familiar scope is restored", async ({ page }) => {
+    await mockHome(page);
+    const project = { id: "home", name: "Home", root: "/workspace/home" };
+    const payload = completedFirstUsePayload({ project, familiarIds: ["nova"], actingFamiliarId: "nova" });
+    const unscopedTitle = "Outside the saved familiar filter";
+    await page.addInitScript((title) => {
+      localStorage.setItem("cave:workspace:familiar-filter:v1", JSON.stringify(["nova"]));
+      new MutationObserver(() => {
+        const seen = [...document.querySelectorAll(".home-continue__title")].some(node => node.textContent === title);
+        if (seen) document.documentElement.dataset.unscopedChatShown = "true";
+      }).observe(document, { childList: true, subtree: true });
+    }, unscopedTitle);
+    let releaseContext!: () => void;
+    const contextReady = new Promise<void>(resolve => { releaseContext = resolve; });
+    await page.route("**/api/onboarding/journey", async route => {
+      await contextReady;
+      await route.fulfill({ json: { ok: true, ...payload } });
+    });
+    await page.route("**/api/sessions/list**", route => {
+      const scoped = new URL(route.request().url()).searchParams.get("familiarId") === "nova";
+      return route.fulfill({ json: { ok: true, sessions: scoped ? SESSIONS : [{ ...SESSIONS[0], familiarId: "other", title: unscopedTitle }] } });
+    });
+    try {
+      const initialList = page.waitForResponse(r => r.url().includes("/api/sessions/list?") && !new URL(r.url()).searchParams.has("familiarId"));
+      await page.goto("/?mode=home");
+      await (await initialList).finished();
+      await expect(page.getByRole("textbox", { name: "Chat message" })).toBeVisible();
+      // Let both the state update and its paint finish while the saved scope is held.
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    } finally {
+      releaseContext();
+    }
+    await expect(cards(page).first()).toContainText("Continue session 1");
+    await expect(page.locator("html")).not.toHaveAttribute("data-unscoped-chat-shown", "true");
+  });
+
   test("pages past the third session instead of truncating", async ({ page }) => {
     await openHome(page);
     await expect(cards(page)).toHaveCount(3);
@@ -152,12 +196,10 @@ test.describe("Home Continue carousel", () => {
 
   test("the pager takes keyboard focus and paints a visible focus ring", async ({ page }) => {
     await openHome(page);
-    // Tab there for real rather than calling focus(): `.focus-ring` paints on
-    // `:focus-visible`, which is a keyboard-modality question. "Previous
-    // sessions" is disabled on page 1, so Tab out of the last card reaches
-    // "More sessions".
-    await cards(page).nth(2).focus();
-    await page.keyboard.press("Tab");
+    await expect(next(page)).toHaveAttribute("data-slot", "button");
+    // The pager precedes the cards in reading order at the top of the section.
+    await cards(page).first().focus();
+    await page.keyboard.press("Shift+Tab");
     await expect(next(page)).toBeFocused();
 
     // Not merely "some ring": the DESIGN SYSTEM's ring. Chromium paints its
@@ -214,6 +256,7 @@ test.describe("Home Continue carousel", () => {
   test("no pager when every resumable session already fits on one page", async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
       window.localStorage.setItem("cave:active-familiar", "nova");
     });
     await page.route("**/api/familiars**", (route) =>

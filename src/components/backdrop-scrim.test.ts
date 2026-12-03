@@ -10,8 +10,8 @@ const css = readFileSync(new URL("../styles/backdrop.css", import.meta.url), "ut
 // ── Home hearth glass ─────────────────────────────────────────────────────────
 assert.match(
   css,
-  /html\[data-backdrop-on\] \.home-hearth-card \{[^}]*background: color-mix\(in oklch, var\(--bg-base\) 72%, transparent\);[^}]*\}/,
-  "Home uses one uniform theme-derived hearth surface while a backdrop is active",
+  /html\[data-backdrop-on\] \.home-hearth-card \{[^}]*background: var\(--bg-base\);[^}]*\}/,
+  "Home's opaque hearth keeps backdrop pixels out from behind the heading and composer",
 );
 assert.match(
   css,
@@ -63,7 +63,7 @@ assert.match(
 );
 assert.match(
   css,
-  /prefers-reduced-transparency: reduce[\s\S]*html\[data-backdrop-on\] \.home-hearth-card \{[^}]*background: color-mix\(in oklch, var\(--bg-panel\) 55%, transparent\);[^}]*\}/,
+  /prefers-reduced-transparency: reduce[\s\S]*html\[data-backdrop-on\] \.home-hearth-card \{[^}]*background: var\(--bg-panel\);[^}]*\}/,
   "reduced transparency restores the normal Home card fill",
 );
 assert.match(

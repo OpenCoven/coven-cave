@@ -48,21 +48,8 @@ assert.doesNotMatch(
 assert.doesNotMatch(css, /home-halo/, "the hearth-glow halo CSS is removed");
 // The subtitle derives from live state — no invented user-profile name.
 assert.doesNotMatch(composer, /casting today, /, "no invented user name in the heading");
-assert.match(
-  composer,
-  /home-composer-familiar-label">Familiar<\/span>[\s\S]{0,120}?<FamiliarQuickSwitch/,
-  "the compact familiar picker keeps a persistent visible field label",
-);
-assert.match(
-  css,
-  /\.home-composer-familiar-context \{[\s\S]{0,220}?gap: var\(--space-2\);[\s\S]{0,160}?padding: 0 0 var\(--space-2\)/,
-  "the familiar picker is an attached context row rather than a second full-width toolbar",
-);
-assert.match(
-  css,
-  /\.home-composer-familiar-context \.familiar-quickswitch \{[\s\S]{0,160}?flex: 0 1 calc\(var\(--space-10\) \* 8\)/,
-  "the familiar picker hugs a bounded readable width",
-);
+assert.doesNotMatch(composer, /home-composer-familiar-label|FamiliarQuickSwitch/);
+assert.doesNotMatch(composer, /hc-dest-pills|role="radiogroup"/, "Home has one compact mode picker");
 
 // ── Ultra-minimal pass: the stacked sections + Ask Salem are OFF home ───────
 // Note: HomeContinue was re-added in the reference parity pass (2026-07-22).
@@ -76,22 +63,12 @@ assert.doesNotMatch(composer, /<HomeDigestCarousel/, "the digest carousel no lon
 // ── (2) Cards-only home: pills removed; Continue cards centered ─────────────
 assert.doesNotMatch(composer, /HomeSuggestionPills|useBoardCards\(\)/, "the cold-start pills (and their board snapshot) are gone from home");
 assert.doesNotMatch(css, /home-suggest-pill/, "the pill CSS is removed with the component");
-// Label strip (2026-07-22): the visible "Continue where you left off" heading
-// is retired — the cards read as resumable sessions on their own (title,
-// "Edited N ago", resume arrow); the section keeps its aria-label.
 const continueTsx = await readFile(new URL("./home/home-continue.tsx", import.meta.url), "utf8");
-assert.doesNotMatch(continueTsx, /home-continue__label/, "no visible Continue heading renders");
-assert.match(continueTsx, /aria-label="Continue where you left off"/, "the section keeps its screen-reader label");
-assert.doesNotMatch(css, /home-continue__label/, "the label CSS is removed with the heading");
+assert.match(continueTsx, /aria-label="Continue where you left off"/, "the carousel keeps its accessible name");
 assert.match(
   css,
-  /\.home-continue__cards \{[\s\S]{0,300}?justify-content: center/,
-  "the card grid centers its tracks",
-);
-assert.match(
-  css,
-  /\.home-continue__cards\[data-count="1"\] \{ grid-template-columns: minmax\(0, 30rem\); \}/,
-  "a lone card stays content-width and centered instead of stretching",
+  /\.home-continue__cards \{[^}]+grid-template-columns: minmax\(0, 1fr\)/,
+  "recent chats stack when the available pane narrows",
 );
 assert.match(
   css,
@@ -114,3 +91,12 @@ const boardFetches = composer.match(/fetch\("\/api\/board"/g) ?? [];
 assert.equal(boardFetches.length, 1, "home-composer keeps exactly one /api/board call site (the Task-create POST)");
 
 console.log("home-hearth.test.ts: ok");
+
+const contextChips = await readFile(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
+const runtimePicker = await readFile(new URL("./composer-runtime-chip.tsx", import.meta.url), "utf8");
+const runtimeLogo = await readFile(new URL("./runtime-logo.tsx", import.meta.url), "utf8");
+assert.match(composer, /<ComposerContextChips\s+neutralRuntimeIcon\b/, "Home opts in to the neutral runtime icon");
+assert.match(contextChips, /<RuntimeLogo[^>]*neutral=\{props\.neutralRuntimeIcon\}/, "Home's runtime chip uses the neutral icon");
+assert.match(contextChips, /<ComposerRuntimePopover[\s\S]*?neutralRuntimeIcon=\{context\.config\.neutralRuntimeIcon\}/, "the runtime picker receives the Home choice");
+assert.match(runtimePicker, /<RuntimeLogo[^>]*neutral=\{neutralRuntimeIcon\}/, "all runtime options use the same icon convention");
+assert.match(runtimeLogo, /if \(neutral\) return <Icon name="ph:terminal-window"/, "neutral runtime rendering bypasses provider marks");

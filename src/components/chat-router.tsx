@@ -1,5 +1,6 @@
 "use client";
 
+import type { AgentsNewChatRequest } from "@/lib/agents-new-chat";
 import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
@@ -98,7 +99,7 @@ type Props = {
   /** Retry a failed roster load. */
   onRetryFamiliars?: () => void;
   /** Delegate user-initiated blank-chat launches to the shell's actor gate. */
-  onRequestNewChat?: () => void;
+  onRequestNewChat?: (request?: AgentsNewChatRequest) => void;
   onSlashFromChat?: (command: string, args: string) => boolean;
   onOpenOnboarding?: () => void;
   pendingProjectRoot?: string | null;
@@ -431,7 +432,6 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
     const next = familiarId
       ? familiars.find((entry) => entry.id === familiarId) ?? null
       : familiar ?? fallbackFamiliar;
-    if (next) onSetActiveFamiliar?.(next.id);
     return next;
   }
 
@@ -596,25 +596,6 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-
-  // Inside a workspace project scope, async familiar hydration and restored
-  // project crews must not navigate a chat (effect below). An *unsent* compose
-  // is different: it already follows the project's root, so it follows the
-  // project's familiar too, or it would send as the previous familiar inside
-  // the new project (#5584). Open chats keep the familiar they were opened with.
-  const previousScopedFamiliarIdRef = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (browseScope === undefined) return;
-    const nextFamiliarId = familiar?.id ?? null;
-    const previous = previousScopedFamiliarIdRef.current;
-    previousScopedFamiliarIdRef.current = nextFamiliarId;
-    if (previous === undefined || previous === nextFamiliarId || nextFamiliarId === null) return;
-    setView((prev) =>
-      prev.kind === "chat" && prev.sessionId === null && !prev.started && prev.familiarId !== nextFamiliarId
-        ? { ...prev, familiarId: nextFamiliarId }
-        : prev,
-    );
-  }, [familiar?.id, browseScope]);
 
   useEffect(() => {
     if (browseScope !== undefined) return;

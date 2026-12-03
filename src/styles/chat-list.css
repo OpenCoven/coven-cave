@@ -128,6 +128,11 @@
   border-color: transparent;
   font-size: var(--text-sm);
 }
+@media (pointer: fine) {
+  .chat-sessions-toolbar .chat-status-chip {
+    padding-inline: var(--space-1);
+  }
+}
 .chat-status-chip:hover:not(:disabled) {
   background: color-mix(in oklch, var(--foreground) 5%, transparent);
   color: var(--text-primary);
@@ -220,17 +225,14 @@
     align-items: center;
     margin: 0 var(--space-3);
     padding: var(--space-2) var(--space-3);
-    /* The mock's 2% fill reads on its near-black ground; Cave's --bg-base is
-       several steps lighter, so the same mix disappears. 4% over a resting
-       hairline is the translation that keeps a row reading as a card here. */
-    border: 1px solid color-mix(in oklch, var(--foreground) 6%, transparent);
+    margin-block: var(--space-1);
+    border: 1px solid var(--border-hairline);
     border-radius: var(--radius-card);
-    background: color-mix(in oklch, var(--foreground) 4%, transparent);
+    background: var(--bg-raised);
   }
   .chat-list-row.chat-session-card:hover {
     border-color: var(--border-strong);
-    background: color-mix(in oklch, var(--foreground) 7%, transparent);
-    /* The card's own border replaces the flat list's leading-edge hairline. */
+    background: var(--bg-hover);
     box-shadow: none;
   }
   .chat-list-row.chat-session-card[data-active="true"] {
@@ -368,4 +370,31 @@
  * span at the same edge and deliberately paints over this. */
 .chat-list-row[data-status="failed"] {
   box-shadow: inset 2px 0 0 var(--color-danger);
+}
+
+.chat-list-row.chat-session-card[data-selected="true"] {
+  border-color: var(--accent-presence);
+  background: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-raised));
+}
+
+@media (max-width: 767px) {
+  .chat-list-layout { container: phone-chat-list / size; }
+
+  /* When banners or a short window leave little room for rows, let the
+     controls scroll with the list so every conversation stays reachable. */
+  @container phone-chat-list (max-height: 24rem) {
+    .chat-list-layout > .chat-list-surface {
+      display: block;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .chat-list-surface > .chat-list-dossier { position: static; }
+    .chat-list-surface > .chat-list-scroll { overflow: visible; padding-bottom: var(--space-4); }
+  }
+}
+
+/* The named clear action also returns keyboard focus to the filter. */
+.chat-list-search-control input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
 }
