@@ -9,7 +9,7 @@ const stylesheet = path.resolve(upstream, "packages/ui/src/styles/coven.css");
 const beforeButton = await readFile(button, "utf8");
 const beforeCss = await readFile(stylesheet, "utf8");
 const afterButton = beforeButton.replace('data-slot="button"', 'data-slot="button" data-contract-proof="true" style={{ outline: "3px dashed magenta" }}');
-const afterCss = beforeCss.replace(/(:root\[data-theme="coven"\]\[data-mode="dark"\]\s*\{[^}]*?--oc-surface-2:\s*)[^;]+/, "$1#30485b");
+const afterCss = beforeCss.replace(/(:root\[data-theme="coven"\]\[data-mode="dark"\]\s*\{[^}]*?--popover:\s*)[^;]+/, "$1#30485b");
 if (beforeButton === afterButton || beforeCss === afterCss) throw new Error("The probe needs a distinct button and dark surface value");
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch();
@@ -41,7 +41,7 @@ try {
     const readButton = locator => locator.evaluate(el => ({
       mark: el.getAttribute("data-contract-proof"),
       outline: getComputedStyle(el).outline,
-      token: getComputedStyle(el).getPropertyValue("--oc-surface-2").trim(),
+      token: getComputedStyle(el).getPropertyValue("--popover").trim(),
     }));
     const result = {
       specimen: await readButton(specimenButton),
