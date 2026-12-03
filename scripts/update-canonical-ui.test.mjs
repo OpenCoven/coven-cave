@@ -7,6 +7,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { parse } from "yaml";
+import { BRANCH_CAP } from "./enforce-branch-cap.mjs";
 import { selectCanonicalUiRelease } from "./select-canonical-ui-release.mjs";
 
 const update = fileURLToPath(new URL("./update-canonical-ui.mjs", import.meta.url));
@@ -85,7 +87,7 @@ test("the checked release proposal recovers after a push and deduplicates retrie
   git(job, "remote", "add", "origin", origin);
   git(job, "push", "origin", "main");
 
-  // Git operates against a real local bare remote. Only the PR service is simulated.
+  // The read API reports the branches in the local bare remote.
   const gh = path.join(bin, "gh");
   await writeFile(gh, `#!/bin/sh
 set -eu
@@ -93,7 +95,12 @@ case "$1 $2" in
   "auth setup-git") exit 0 ;;
   "api -X")
     case "$3" in
-      GET) if test -f "$RUNNER_TEMP/proposed"; then echo 1; else echo 0; fi ;;
+      GET)
+        case "$4" in
+          */branches*) test "$5" = "--paginate" && test "$6" = "--jq" || exit 2; git ls-remote --heads origin | cut -f2 | sed 's,^refs/heads/,,' ;;
+          */pulls) if test -f "$RUNNER_TEMP/proposed"; then echo 1; else echo 0; fi ;;
+          *) exit 2 ;;
+        esac ;;
       POST) test "$FAIL_PROPOSAL" = 0 || exit 1; echo proposed >> "$RUNNER_TEMP/proposed" ;;
       *) exit 2 ;;
     esac ;;
@@ -113,10 +120,32 @@ esac
     await writeFile(path.join(job, "pnpm-lock.yaml"), lock);
   };
 
+  const stateScript = fileURLToPath(new URL("./canonical-ui-proposal-state.mjs", import.meta.url));
+  const state = () => {
+    const result = spawnSync(process.execPath, [stateScript, environment.VERSION], { cwd: job, encoding: "utf8", env: environment });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
   await prepare();
-  assert.notEqual(propose(true).status, 0);
   const ref = "refs/heads/bot/canonical-ui-1.0.0";
+  const initial = git(job, "rev-parse", "main");
+  assert.equal(state(), "create");
+  const occupied = Array.from({ length: BRANCH_CAP - 1 }, (_, index) => "refs/heads/fixture-" + index);
+  const fillRemote = spawnSync("git", ["--git-dir", origin, "update-ref", "--stdin"], {
+    env: environment, encoding: "utf8", input: occupied.map(name => "create " + name + " " + initial + "\n").join(""),
+  });
+  assert.equal(fillRemote.status, 0, fillRemote.stderr);
+  assert.equal(state(), "deferred");
+  const deferred = propose(false);
+  assert.equal(deferred.status, 0, deferred.stderr);
+  assert.match(deferred.stderr, /Deferred OpenCoven UI/);
+  assert.equal(git(job, "ls-remote", "origin", ref), "");
+  await assert.rejects(readFile(path.join(root, "proposed")), { code: "ENOENT" });
+  git(root, "--git-dir", origin, "update-ref", "-d", occupied[0], initial);
+  assert.equal(state(), "create");
+  assert.notEqual(propose(true).status, 0);
   const pushed = git(root, "--git-dir", origin, "rev-parse", ref);
+  assert.equal(state(), "recover", "the version branch occupies the last slot");
   await prepare("new \n");
   assert.notEqual(propose(false).status, 0, "a whitespace-only difference must refuse the orphan branch");
   await prepare();
@@ -124,6 +153,7 @@ esac
     const result = propose(false);
     assert.equal(result.status, 0, result.stderr);
   }
+  assert.equal(state(), "existing");
   assert.equal(await readFile(path.join(root, "proposed"), "utf8"), "proposed\n");
   assert.equal(git(root, "--git-dir", origin, "rev-parse", ref), pushed);
 });
@@ -141,4 +171,20 @@ test("stable release selection handles pagination, promotion and newer Cave cand
   assert.equal(selectCanonicalUiRelease(pages, pin("0.1.11-cave.1")), null);
   assert.equal(selectCanonicalUiRelease([], pin("0.1.9")), null);
   assert.throws(() => selectCanonicalUiRelease(pages, "latest"), /package pin/);
+});
+
+
+test("release eligibility gates the consumer suite and the credentialed proposal", async () => {
+  const workflow = parse(await readFile(new URL("../.github/workflows/sync-canonical-ui.yml", import.meta.url), "utf8"));
+  const steps = workflow.jobs.propose.steps;
+  const check = steps.find(step => step.id === "proposal");
+  const verify = steps.find(step => step.name === "Verify the pinned consumer");
+  const publish = steps.find(step => step.name === "Propose one checked update per release");
+  assert.ok(steps.indexOf(check) < steps.indexOf(verify) && steps.indexOf(verify) < steps.indexOf(publish));
+  assert.deepEqual(workflow.permissions, { contents: "read", "pull-requests": "read" });
+  assert.equal(check.env.GH_TOKEN, "${{ github.token }}");
+  assert.match(check.run, /node scripts\/canonical-ui-proposal-state\.mjs/);
+  assert.equal(verify.if, "steps.proposal.outputs.state == 'create' || steps.proposal.outputs.state == 'recover'");
+  assert.equal(publish.if, verify.if);
+  assert.equal(publish.env.GH_TOKEN, "${{ secrets.CANONICAL_UI_SYNC_TOKEN }}");
 });
