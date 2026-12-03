@@ -34,6 +34,8 @@ Cave tracks the following factory uses in #6613.
 
 The table and diagram viewers open above the shell in a native browser dialog. Their controls inherit the public button variants. Run `CI=1 pnpm exec playwright test tests/chat-response-output.spec.ts --grep @chat-feedback --project=desktop --project=composer-options-iphone` to check both viewers, keyboard focus return after Markdown rerenders, zoom, fit, touch sizing and the phone navigation layer. The test saves a screenshot of each open viewer.
 
+The inventory also reports repeated native control styling within each file. Each group includes its signature, source path and matching lines. The [file-local review](canonical-ui-local-presentations.md) records the target component or retained exception and the behavior to verify.
+
 ## Reproducing a live update
 
 Start the specimen and linked Cave preview in two terminals using the commands above. Use an upstream worktree reserved for this demonstration. The following command temporarily changes the shared button outline and the dark Coven menu surface. It opens the menu once, takes six before-and-after screenshots across both apps, verifies the restored appearance, and saves the measurements to `live-update.json`. It checks for intervening source edits before restoring either file.

@@ -33,3 +33,27 @@ test("the UI inventory distinguishes native factories from JSX and unrelated fac
     ["src/reader.ts", 6, "dom", "button", undefined],
   ]);
 });
+
+test("the UI inventory tracks repeated native styles within a file and across files independently", t => {
+  const cwd = mkdtempSync(join(tmpdir(), "cave-local-ui-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const source = join(cwd, "src");
+  mkdirSync(source);
+  writeFileSync(join(source, "one.tsx"), [
+    'export const Actions = () => <>',
+    '  <button className="shared focus-ring">Open</button>',
+    '  <button className="focus-ring shared">Close</button>',
+    '  <input className="local-field" /><input className="local-field" />',
+    '  <button className="focus-ring">Cancel</button><button className="focus-ring">Retry</button>',
+    '</>;',
+  ].join("\n"));
+  writeFileSync(join(source, "two.tsx"), 'export const Other = () => <button className="shared focus-ring">Save</button>;');
+  const report = join(cwd, "inventory.json");
+  execFileSync(process.execPath, [fileURLToPath(new URL("./inventory-canonical-ui.mjs", import.meta.url)), report], { cwd });
+  const { repeatedPresentation, fileLocalPresentation } = JSON.parse(readFileSync(report, "utf8"));
+  assert.deepEqual(repeatedPresentation.map(group => group.locations.length), [3]);
+  assert.deepEqual(fileLocalPresentation, [
+    { signature: "button  focus-ring shared", path: "src/one.tsx", lines: [2, 3] },
+    { signature: "input  local-field", path: "src/one.tsx", lines: [4, 4] },
+  ]);
+});

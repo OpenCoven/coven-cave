@@ -192,11 +192,21 @@ const totals = Object.fromEntries(Object.keys(families).map(key => [key, {
   candidateDefinitions: components.filter(site => site.family === key).length,
   cssRules: selectors.filter(site => site.family === key).length,
 }]));
-const repeatedPresentation = [...repeatedControls.entries()]
-  .filter(([, locations]) => new Set(locations.map(location => location.path)).size > 1)
-  .map(([signature, locations]) => ({ signature, locations }))
-  .sort((a, b) => b.locations.length - a.locations.length || a.signature.localeCompare(b.signature));
-const report = { totals, sites, factoryControls, components, selectors, repeatedPresentation };
+const repeatedPresentation = [];
+const fileLocalPresentation = [];
+for (const [signature, locations] of repeatedControls) {
+  if (locations.length < 2) continue;
+  const byFile = Map.groupBy(locations, location => location.path);
+  if (byFile.size > 1) repeatedPresentation.push({ signature, locations });
+  for (const [path, uses] of byFile) {
+    if (uses.length > 1) {
+      fileLocalPresentation.push({ signature, path, lines: uses.map(use => use.line) });
+    }
+  }
+}
+repeatedPresentation.sort((a, b) => b.locations.length - a.locations.length || a.signature.localeCompare(b.signature));
+fileLocalPresentation.sort((a, b) => b.lines.length - a.lines.length || a.signature.localeCompare(b.signature) || a.path.localeCompare(b.path));
+const report = { totals, sites, factoryControls, components, selectors, repeatedPresentation, fileLocalPresentation };
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 2) + "\n");
 console.table(totals);
 console.log(`Found ${factoryControls.length} additional native controls created with React or DOM factories.`);
