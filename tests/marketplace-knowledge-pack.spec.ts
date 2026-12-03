@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// These fixtures intercept writes and assert the requests that reach the page router.
+test.use({ serviceWorkers: "block" });
+
 async function openSeedDialog(page: Page) {
   const pack = { id: "worldbuilding", displayName: "Worldbuilding", version: "1.0.0", description: "Build a world." };
   const plugin = {
