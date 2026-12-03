@@ -27,7 +27,7 @@ const edges = nodes.flatMap((node, index) => [2, 4].map((offset) => ({
   target: nodes[(index + offset) % DOCUMENT_COUNT].id, type: "link",
 })));
 
-test("large Memories corpus remains searchable and traversable without query rescans", async ({ page, isMobile }, testInfo) => {
+test("large Memories corpus remains searchable and traversable without query rescans", { tag: "@canonical-search" }, async ({ page, isMobile }, testInfo) => {
   test.setTimeout(120_000);
   const requests = { memoryInventory: 0, graphInventory: 0, fileReads: 0 };
   const graphRequests: Array<{ scope: string[]; nodes: number; edges: number }> = [];

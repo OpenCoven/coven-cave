@@ -26,7 +26,7 @@ const boardView = readFileSync(
 // Input is labelled.
 assert.match(
   source,
-  /<input[\s\S]*?(aria-label|aria-labelledby)=/,
+  /<Input[\s\S]*?(aria-label|aria-labelledby)=/,
   "command palette input has an accessible name",
 );
 
@@ -71,7 +71,7 @@ assert.match(source, /aria-label="Clear search query"/, "the palette offers a vi
 assert.match(source, /placeholder="Search Cave…"/, "the palette uses concise search-first placeholder copy");
 assert.match(
   source,
-  /ph:magnifying-glass[\s\S]*?<input/,
+  /ph:magnifying-glass[\s\S]*?<Input/,
   "the compact search beam leads with a stable search icon",
 );
 assert.match(

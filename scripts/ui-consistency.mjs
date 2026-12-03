@@ -200,6 +200,12 @@ function scanTsxSource(sourcePath, source) {
       if (isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
         addFinding("components/no-native-migrated-control", node);
       }
+      if (tag === "input") {
+        const type = node.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "type");
+        if (tsxStringValues(type?.initializer).some(value => value.toLowerCase() === "search")) {
+          addFinding("components/no-native-search", node);
+        }
+      }
       if (/^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("switch")) {
         addFinding("components/no-native-switch", node);
       }

@@ -1652,6 +1652,7 @@ input.ui-search-field {
   border-color: var(--border-strong);
 }
 @media (max-width: 767px), (pointer: coarse) {
+  [data-slot="search-field"] input,
   input.ui-search-field { min-height: var(--touch-target); font-size: var(--text-lg); }
   .ui-search-action { min-width: var(--touch-target); min-height: var(--touch-target); }
 }

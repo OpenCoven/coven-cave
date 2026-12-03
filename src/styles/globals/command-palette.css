@@ -51,21 +51,6 @@
   color: var(--text-muted);
 }
 
-.command-palette__clear {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--space-8);
-  height: var(--space-8);
-  border-radius: var(--radius-control);
-  color: var(--text-muted);
-}
-
-.command-palette__clear:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
 .command-palette__filters {
   display: flex;
   align-items: center;
