@@ -65,6 +65,7 @@ const bands = (page: Page) => page.locator(".chat-activity-header__label");
 async function openSessionsList(page: Page, seededSessions = sessions) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
     window.localStorage.setItem("cave:active-familiar", "nova");
     // This list fixture explicitly browses all projects using the shared scope.
     window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
@@ -72,16 +73,8 @@ async function openSessionsList(page: Page, seededSessions = sessions) {
   });
   await page.route("**/api/familiars**", (r) => r.fulfill({ json: { ok: true, familiars: [FAMILIAR] } }));
   await page.route("**/api/sessions/list**", (r) => r.fulfill({ json: { ok: true, sessions: seededSessions } }));
-  await page.goto("/");
-  await page.waitForSelector(".shell-frame", { timeout: 30_000 });
-  await page.waitForFunction(
-    () => {
-      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
-      return document.querySelector(".chat-surface") !== null;
-    },
-    undefined,
-    { timeout: 30_000 },
-  );
+  await page.goto("/?mode=chat");
+  await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
   // The surface lands on the new-chat launcher with Chats already selected,
   // so clicking that tab fires no onChange. Bounce off Projects to make the
   // router hand back the list.
@@ -98,6 +91,27 @@ test.describe("sessions list", () => {
     // page load, so it installs its counter first and opens the list itself.
     if (testInfo.title.includes(IN_FLIGHT_REUSE_TEST)) return;
     await openSessionsList(page);
+  });
+
+  test("list and rail selections keep checked state and return keyboard focus", async ({ page }) => {
+    await page.getByRole("button", { name: "Select multiple chats", exact: true }).click();
+    const first = rows(page).first();
+    await first.press("Space");
+    await expect(first).toBeChecked();
+    await expect(first).toHaveAttribute("data-selected", "true");
+    await page.getByRole("button", { name: "Exit select mode", exact: true }).click();
+    const expand = page.getByRole("button", { name: "Expand chat list", exact: true });
+    if (await expand.isVisible()) await expand.click();
+    const rail = page.locator(".workspace-sidebar:visible").first();
+    const select = rail.getByRole("button", { name: "Select", exact: true });
+    await select.click();
+    const chats = rail.getByRole("checkbox");
+    await chats.first().press("Space");
+    await chats.nth(1).press("Space");
+    await expect(chats.first()).toBeChecked();
+    await expect(rail.getByRole("button", { name: "Broadcast", exact: true })).toBeEnabled();
+    await chats.nth(1).press("Escape");
+    await expect(select).toBeFocused();
   });
 
   test("status chips filter the list and count what the search found", async ({ page }) => {

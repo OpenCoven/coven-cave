@@ -18,6 +18,7 @@ test("About update recovery stays reachable in a narrow coarse-pointer pane", as
         current: "0.2.0",
         latest: "9.9.9",
         available: true,
+        notes: "Update details for v9.9.9",
         url: "https://github.com/OpenCoven/coven-cave/releases/tag/v9.9.9",
         checkedAt: new Date().toISOString(),
       },
@@ -31,6 +32,16 @@ test("About update recovery stays reachable in a narrow coarse-pointer pane", as
     /Native updater unavailable|Update v9\.9\.9/,
     { timeout: 30_000 },
   );
+
+  const notice = page.getByRole("region", { name: "Notifications" }).locator(".shell-banner").filter({ hasText: "v9.9.9" });
+  const notesButton = notice.getByRole("button", { name: "Release notes" });
+  await notesButton.click();
+  const notes = notice.getByRole("region", { name: "Release notes" });
+  await expect(notes).toHaveText("Update details for v9.9.9");
+  await notes.focus();
+  await notes.press("Escape");
+  await expect(notesButton).toBeFocused();
+  await expect(notes).toBeHidden();
 
   const layout = await row.evaluate((element) => {
     const actions = element.querySelector<HTMLElement>(
@@ -109,7 +120,7 @@ test("release notes stay readable and blocked browser handoff is actionable", as
   const warning = page.locator(".shell-banner").filter({ hasText: "Couldn't open system browser" });
   await expect(warning).toBeVisible();
   await expect(warning.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-  await warning.locator("summary").click();
+  await warning.getByRole("button", { name: "Details" }).click();
   await expect(warning.locator("code")).toHaveText("https://github.com/OpenCoven/coven-cave/releases/tag/v9.9.9");
   expect(await page.evaluate(() => document.documentElement.dataset.unexpectedEmbeddedHandoff)).toBeUndefined();
 });

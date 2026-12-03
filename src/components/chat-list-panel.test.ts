@@ -16,18 +16,8 @@ assert.match(
   "ChatList should label the familiar agent source as a runtime",
 );
 
-assert.match(
-  source,
-  /<FamiliarAvatar familiar=\{resolvedFamiliar\} size="md" \/>/,
-  "ChatList dossier header should render the familiar avatar (post-FamiliarAvatar migration in 0244b6a)",
-);
-
-assert.match(
-  source,
-  /panelRole[\s\S]*Runtime/,
-  "ChatList dossier header should keep the familiar role and runtime subtitle together",
-);
-
+assert.match(source, /<h1 className="chat-sessions-title[^"]*">Chats<\/h1>/, "the list identifies the surface once");
+assert.match(source, /<FamiliarAvatar[^>]*familiar=\{rowFamiliar\}/, "each session identifies its familiar");
 // NOTE: the running/project-count "Stats" summary that used to live in the
 // dossier header was deliberately removed for side-panel optimization
 // (chat-list.tsx: "Stats removed for sidepanel optimization"). The former
@@ -63,11 +53,7 @@ assert.doesNotMatch(
   "ChatList should not keep the sparse centered empty-state layout from the screenshot",
 );
 
-assert.match(
-  source,
-  /\{!familiar && \(\s*<div className="px-4 pb-0 pt-2">/,
-  "Dossier identity row (avatar + name + role) renders only in all-familiars mode — the sidebar already names the selected familiar",
-);
+assert.doesNotMatch(source, /All project conversations/, "The Chats heading does not repeat aggregate workspace context.");
 
 // Placement guard, not a familiar-selection one: the CTA moved OUT of the
 // `{familiar && …}` branch in cave-n3jg2 — the handoff gives the surface one

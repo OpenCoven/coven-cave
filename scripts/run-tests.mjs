@@ -1284,6 +1284,7 @@ export const SUITES = {
     "src/components/voice-provider-settings.integration.test.tsx",
     "src/components/use-openai-voice-preview.test.tsx",
     "src/components/theme-script.test.ts",
+    "src/components/document-boot-scripts.test.tsx",
     "src/components/ui/error-state.test.ts",
     "src/components/ui/avatar-lightbox.behavior.test.tsx",
     "src/components/ui/avatar-lightbox.test.ts",
@@ -1467,6 +1468,7 @@ export const SUITES = {
     "src/components/minimalism-invariants.test.ts",
     "src/components/dead-ui-removal.test.ts",
     "scripts/ui-consistency.test.mjs",
+    "scripts/update-canonical-ui.test.mjs",
     "scripts/docs-index.test.mjs",
     "scripts/docs-check.test.mjs",
     "scripts/readme-screenshots.test.mjs",
@@ -2894,6 +2896,8 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/components/ui/surface-toolbar.test.ts",
+  "src/components/document-boot-scripts.test.tsx",
   "src/lib/signal-sweep-launch.test.ts",
   "src/components/thread-signal-card.behavior.test.tsx",
   "src/components/notification-bell.behavior.test.tsx",

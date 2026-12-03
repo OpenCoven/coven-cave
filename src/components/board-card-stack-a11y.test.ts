@@ -17,8 +17,8 @@ assert.match(
 assert.doesNotMatch(src, /aria-pressed/, "the opener row does not claim toggle semantics");
 assert.match(
   src,
-  /onKeyDown=\{\(e\) => \{\s*if \(e\.key === "Enter" \|\| e\.key === " "\) \{ e\.preventDefault\(\); onSelect\(\); \}/,
-  "the card body activates on Enter/Space",
+  /onKeyDown=\{\(e\) => \{\s*if \(e\.target !== e\.currentTarget\) return;\s*if \(e\.key === "Enter" \|\| e\.key === " "\) \{ e\.preventDefault\(\); onSelect\(\); \}/,
+  "the card body handles its own Enter/Space without intercepting nested actions",
 );
 
 // The Open / Start actions are real, focusable <button>s — keyboard and screen

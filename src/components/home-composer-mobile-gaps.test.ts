@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const css = (await Promise.all(["landing-composer", "feed-menus"].map(name =>
   readFile(new URL(`../styles/home-composer/${name}.css`, import.meta.url), "utf8"),
-))).join("\n");
+))).join("\n") + await readFile(new URL("../styles/composer-mode-tabs.css", import.meta.url), "utf8");
 const globals = await readFile(new URL("../styles/globals/shell-responsive.css", import.meta.url), "utf8");
 
 // ───── Home feed rows ellipsis cleanly and scroll within a bounded card ─────
@@ -45,7 +45,7 @@ assert.match(
 // touch targets from the container query.
 assert.match(
   css,
-  /@container \(max-width: 620px\)\s*\{[\s\S]*?\.hc-mode-picker\s*\{[\s\S]*?min-height:\s*var\(--touch-target\);/,
+  /@container \(max-width: 620px\)\s*\{[\s\S]*?\.hc-modes > :is\(\[role="tab"\], \.hc-mode\)\s*\{[\s\S]*?min-height:\s*var\(--touch-target\);/,
   "phone composer keeps thumb-sized home-only controls (mode picker)",
 );
 

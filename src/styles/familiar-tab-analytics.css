@@ -49,7 +49,7 @@
 }
 
 .familiar-analytics-tab__freshness {
-  font-family: var(--font-jetbrains-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--text-muted);
 }
@@ -92,7 +92,7 @@
 }
 
 .familiar-analytics-tab__kpi-value {
-  font-family: var(--font-jetbrains-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-lg);
   font-weight: 600;
   line-height: 1.2;
@@ -164,7 +164,7 @@
 }
 
 .familiar-analytics-tab__card-meta {
-  font-family: var(--font-jetbrains-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--text-muted);
 }
@@ -245,7 +245,7 @@
 .familiar-analytics-tab__run-title {
   flex: 1;
   min-width: 0;
-  font-family: var(--font-jetbrains-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-primary);
@@ -263,7 +263,7 @@
   width: 70px;
   flex-shrink: 0;
   text-align: right;
-  font-family: var(--font-jetbrains-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--text-muted);
   white-space: nowrap;
@@ -273,7 +273,7 @@
   width: 36px;
   flex-shrink: 0;
   text-align: right;
-  font-family: var(--font-jetbrains-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--text-muted);
 }
@@ -282,7 +282,7 @@
 
 .familiar-analytics-tab__count-pill {
   white-space: nowrap;
-  font-family: var(--font-jetbrains-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-2xs);
   border-radius: var(--radius-pill);
   height: 18px;
@@ -309,7 +309,7 @@
 }
 
 .familiar-analytics-tab__heal-title {
-  font-family: var(--font-jetbrains-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 600;
 }

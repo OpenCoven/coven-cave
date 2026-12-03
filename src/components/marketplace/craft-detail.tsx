@@ -1,5 +1,7 @@
 "use client";
 
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -227,8 +229,8 @@ export function CraftDetail({
   const displayedAffectedRoles = actionError?.affectedRoles ?? [];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
@@ -419,7 +421,7 @@ export function CraftDetail({
             <Button variant="primary" leadingIcon="ph:package-bold" loading={busy} disabled={!plan} onClick={onInstall}>{installLabel}</Button>
           )}
         </footer>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }

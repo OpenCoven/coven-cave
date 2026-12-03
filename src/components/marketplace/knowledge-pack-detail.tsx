@@ -1,5 +1,7 @@
 "use client";
 
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
@@ -94,8 +96,8 @@ export function KnowledgePackDetail({ plugin, busy, onClose }: Props) {
   const installLabel = trackedInstalled ? "Seed again…" : "Install & seed…";
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -195,7 +197,7 @@ export function KnowledgePackDetail({ plugin, busy, onClose }: Props) {
           </div>
           <Button variant="primary" leadingIcon="ph:books" loading={busy} disabled={!manifest} onClick={() => setSeedOpen(true)}>{installLabel}</Button>
         </footer>
-      </div>
+      </DialogSurface>
       {manifest ? (
         <KnowledgePackSeedModal
           open={seedOpen}
@@ -205,6 +207,6 @@ export function KnowledgePackDetail({ plugin, busy, onClose }: Props) {
           onTrackedInstalled={() => setTrackedInstalled(true)}
         />
       ) : null}
-    </div>
+    </DrawerLayer>
   );
 }

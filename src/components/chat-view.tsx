@@ -213,6 +213,8 @@ import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import { startOmnigentRunFromBrowser } from "@/lib/omnigent/browser-run";
 import type { ComposerOptionSection } from "@/components/composer-options-menu";
+import { ComposerModeTabs } from "@/components/composer-mode-tabs";
+import { planningPrompt, placeholderFor } from "@/components/home/home-destinations";
 import { ComposerActionsMenu } from "@/components/composer-actions-menu";
 import { ThinkingIndicator } from "@/components/ui/thinking-indicator";
 import { DebugPane } from "@/components/debug-pane";
@@ -2471,8 +2473,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // linked board card from the first prompt. State renders the armed chip; the
   // ref is what handleEvent reads mid-stream (one-shot, cleared on fire).
   const [taskArmed, setTaskArmed] = useState(false);
+  const [planSelected, setPlanSelected] = useState(false);
+  const composerMode = taskArmed ? "board" : planSelected ? "plan" : "chat";
+  const modeTabsId = useId();
+  const modePanelId = `${modeTabsId}-input`;
   const taskArmedRef = useRef(false);
   const armTask = () => {
+    setPlanSelected(false);
     taskArmedRef.current = true;
     setTaskArmed(true);
     inputRef.current?.focus();
@@ -4109,7 +4116,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     completeCommand,
     handleKeyDown: handleMenuKey,
   } = useInlineSlashMenus({
-    text: input,
+    text: planSelected ? "" : input,
     setText: setInput,
     caret: composerCaret,
     onCompleteText: completeComposerText,
@@ -4566,6 +4573,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     // An armed "Start a task" belongs to the thread it was armed on.
     taskArmedRef.current = false;
     setTaskArmed(false);
+    setPlanSelected(false);
     setFlowTranscriptFallback(null);
     if (!sessionId) {
       setTurns([]);
@@ -6679,7 +6687,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       return;
     }
     if (!firstUse.ensureIntroduction()) return;
-    if (attachments.length === 0 && intentFromSlash(text)) return;
+    const planning = planSelected && override === undefined;
+    if (planning && isOmnigentHostOptionId(runtimeHost)) {
+      announce("Choose a local or SSH host to send a read-only plan request.", "assertive");
+      return;
+    }
+    if (!planning && attachments.length === 0 && intentFromSlash(text)) return;
     if (attachmentsReading) return;
     if (!projectLaunchReady) {
       setError(projectLaunchMessage);
@@ -6701,7 +6714,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     pushHistory(text);
     // Reply to Chat: fold the quoted target into the outgoing prompt so the
     // model sees it and it persists in the transcript; pass-through when unset.
-    const outgoingText = buildQuotedPrompt(replyTarget, text);
+    const quotedText = buildQuotedPrompt(replyTarget, text);
+    const outgoingText = planning ? planningPrompt(quotedText) : quotedText;
     // Branching: consume a pending branch parent set by editTurnInComposer.
     // Read-and-clear atomically so it only applies to THIS send or queue item.
     const branchParent = pendingBranchParent;
@@ -6773,13 +6787,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           thinkingEffort,
           responseSpeed,
           modelControls,
-          permissionMode,
+          permissionMode: planning ? "read" : permissionMode,
           queuedRuntimeHost: runtimeHost,
         },
       });
       return;
     }
-    await sendRaw(outgoingText, outgoingAttachments, outgoingMentions, sendOptions);
+    await sendRaw(outgoingText, outgoingAttachments, outgoingMentions, sendOptions,
+      planning ? { thinkingEffort, responseSpeed, modelControls, permissionMode: "read" } : undefined);
   };
 
   // Latest-ref for the memoized transcript's per-row actions (cave-likl).
@@ -7884,6 +7899,22 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         : modelState?.runtime ?? session?.runtime ?? (modelState ? "local" : null)}
     />
   );
+  const composerModeTabs = (
+    <ComposerModeTabs
+      value={composerMode}
+      idPrefix={modeTabsId}
+      panelId={modePanelId}
+      disabled={busy || historyState === "offline" || flowBackedSession}
+      disableTask={!activeProjectRoot || Boolean(linkedContext?.task || linkedContext?.tasks?.length) || isOmnigentHostOptionId(runtimeHost)}
+      disablePlan={isOmnigentHostOptionId(runtimeHost)}
+      onChange={next => {
+        taskArmedRef.current = next === "board";
+        setTaskArmed(next === "board");
+        setPlanSelected(next === "plan");
+      }}
+    />
+  );
+
   // One Tools menu, placed by width (#5954): desktop puts it in the action
   // cluster beside Send, where the context meter sat; narrower layouts keep
   // the floating tab and the phone's rest-state geometry unchanged.
@@ -8274,7 +8305,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
             <div
               className="cave-composer-panel"
-              data-access-mode={permissionMode}
+              data-access-mode={planSelected ? "read" : permissionMode}
               onBlur={(event) => {
                 const dock = event.currentTarget.closest(".cave-composer-dock") ?? event.currentTarget;
                 const next = event.relatedTarget as Node | null;
@@ -8287,6 +8318,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             >
               <div className="cave-composer-edge-actions">
                 {isMobile ? composerActionsMenu : null}
+                {isMobile && composerModeTabs}
                 {linkedContext?.task && onOpenTask ? (
                   <button
                     type="button"
@@ -8374,7 +8406,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   Restore previous draft
                 </Button>
               ) : null}
-              <div className="cave-composer-input-wrap">
+              <div className="cave-composer-input-wrap" role="tabpanel" id={modePanelId} aria-labelledby={`${modeTabsId}-tab-${composerMode}`}>
               <ComposerMarkdownLayer
                 value={input}
                 textareaRef={inputRef}
@@ -8396,6 +8428,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 placeholder={
                   busy
                     ? "Streaming… (send to queue · esc to cancel)"
+                    : composerMode !== "chat" ? placeholderFor(composerMode, familiar.display_name)
                     : recommendedNextPath
                       ? recommendedNextPath.prompt
                       : `Message ${familiar.display_name}…`
@@ -8480,11 +8513,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   }}
                 />
                 <div className="cave-composer-control-row">
-                  {isMobile ? (
-                    <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
-                  ) : composerActionsMenu}
+                  <div className="cave-composer-utility-row">
+                    {isMobile ? (
+                      <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
+                    ) : composerActionsMenu}
+                    {!isMobile && composerModeTabs}
+                  </div>
                   <div className="cave-composer-submit-row">
-                    {!isMobile && sessionId && !flowBackedSession ? <ChatSendLater key={sessionId} sessionId={sessionId}
+                    {!isMobile && sessionId && !flowBackedSession && composerMode === "chat" ? <ChatSendLater key={sessionId} sessionId={sessionId}
                       captureMessage={() => {
                         if (historyState !== "loaded" || !projectLaunchReady || attachmentsReading) throw new Error("Load this chat and finish preparing attachments before scheduling.");
                         if (isOmnigentHostOptionId(runtimeHost)) throw new Error("Choose a chat host before scheduling a reply.");
@@ -8563,8 +8599,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                         disabled={attachmentsReading || !projectLaunchReady || (!input.trim() && attachments.length === 0)}
                         data-typing={input.trim() ? "true" : undefined}
                         className="cave-composer-send focus-ring transition-colors"
-                        title={`Send message (${keys.enter})`}
-                        aria-label="Send message"
+                        title={`${planSelected ? "Draft plan" : "Send message"} (${keys.enter})`}
+                        aria-label={planSelected ? "Draft plan" : "Send message"}
                       >
                         {firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0 ? <span className="first-chat-send-label">Send message</span> : null}
                         <Icon name="ph:arrow-up-bold" width="var(--icon-md)" aria-hidden />
@@ -8608,6 +8644,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       className="cave-chat-linear flex h-full flex-col bg-[var(--bg-base)] text-[var(--text-primary)]"
       onKeyDown={onChatSectionKeyDown}
       {...(offlineReadOnly ? {} : dropHandlers)}
+      data-new-chat={inlineComposer || undefined}
       data-first-use={firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0 ? "true" : undefined}
       // On the root, not the dock: the dock rides up by it and the transcript
       // reserves the same height so its last turn is never under the keyboard.
@@ -8816,7 +8853,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onPrev={findPrev}
         onClose={closeFind}
       />
-      {currentStarterConflict ? <aside className="first-use-nudge" aria-label="Starter request needs review"><span>Your existing draft is kept. Use the onboarding starter instead?</span><Button variant="ghost" size="xs" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button><Button variant="ghost" size="xs" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button></aside> : null}
+      {currentStarterConflict ? <aside className="first-use-nudge workspace-notice-surface" aria-label="Starter request needs review"><span>Your existing draft is kept. Use the onboarding starter instead?</span><Button variant="ghost" size="xs" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button><Button variant="ghost" size="xs" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button></aside> : null}
       <ToolProjectRootContext.Provider value={session?.project_root ?? projectRoot ?? null}>
       <FileLinkResolverContext.Provider value={fileLinkResolver}>
       <CodeReadingContext.Provider value={codeReading}>

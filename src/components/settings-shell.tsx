@@ -1,5 +1,8 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
+
 import "@/styles/dashboard.css";
 import "@/styles/settings-familiars.css";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -403,7 +406,7 @@ function GeneralSection() {
       <ReviewsSettingsGroup />
       <SettingsGroup label="Setup" variant="ruled" panel={false}>
         <SetupStatusRow />
-        <Link className="ui-btn ui-btn--secondary focus-ring" href="/?firstUse=1">Open assistant and project setup</Link>
+        <Link className={buttonVariants({ variant: "outline", className: "focus-ring" })} href="/?firstUse=1">Open assistant and project setup</Link>
       </SettingsGroup>
       <BackupSettingsGroup />
       <SettingsGroup label="Installed capabilities" variant="ruled" panel={false}>
@@ -415,7 +418,7 @@ function GeneralSection() {
           {/* Settings is its own route with no Workspace listening for
               cave:navigate-mode, so this is a real navigation to the saved-link
               form of the surface. */}
-          <Link className="ui-btn ui-btn--secondary focus-ring" href="/?mode=marketplace">
+          <Link className={buttonVariants({ variant: "outline", className: "focus-ring" })} href="/?mode=marketplace">
             Manage installed items
           </Link>
         </SettingsRow>
@@ -452,19 +455,14 @@ function CelebrationsToggle() {
       label="Celebrations"
       description="Milestone toasts and completion flourishes. Off keeps milestones in the inbox only."
     >
-      <button
-        type="button"
-        role="switch"
-        aria-checked={celebrationsEnabled}
+      <Switch
+        checked={celebrationsEnabled}
         aria-label="Celebrations"
-        onClick={() => {
+        onCheckedChange={() => {
           writeCelebrationsEnabled(!celebrationsEnabled);
           void showSettingsSavedAfterPreferencesFlush();
         }}
-        className={`settings-switch focus-ring${celebrationsEnabled ? " is-on" : ""}`}
-      >
-        <span className="settings-switch__knob" aria-hidden />
-      </button>
+      />
     </SettingsRow>
   );
 }
@@ -506,18 +504,13 @@ function QuickChatShortcutToggle() {
       label="Quick Chat shortcut"
       description={`${key} opens Quick Chat from any app. While it's on, other apps can't use ${key}.`}
     >
-      <button
-        type="button"
-        role="switch"
-        aria-checked={enabled}
+      <Switch
+        checked={enabled}
         aria-label="Quick Chat shortcut"
         aria-busy={pending || undefined}
         disabled={pending}
-        onClick={() => void toggle()}
-        className={`settings-switch focus-ring${enabled ? " is-on" : ""}`}
-      >
-        <span className="settings-switch__knob" aria-hidden />
-      </button>
+        onCheckedChange={() => void toggle()}
+      />
       {error ? <p role="alert" className="settings-workspace-error">{error}</p> : null}
     </SettingsRow>
   );
@@ -877,17 +870,12 @@ function ScheduledSyncSettings() {
           actions={<Button size="sm" onClick={() => void loadOverview()}>Retry</Button>} />
       ) : null}
       <div className="settings-backup-sync__header">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
+        <Switch
+          checked={enabled}
           aria-label="Scheduled sync"
           disabled={busy}
-          onClick={() => update({ enabled: !enabled }, enabled ? "Scheduled sync off." : "Scheduled sync on.")}
-          className={`settings-switch focus-ring${enabled ? " is-on" : ""}`}
-        >
-          <span className="settings-switch__knob" aria-hidden />
-        </button>
+          onCheckedChange={() => update({ enabled: !enabled }, enabled ? "Scheduled sync off." : "Scheduled sync on.")}
+        />
         <h3 id="settings-backup-sync-title">Scheduled sync</h3>
         <span className={`settings-backup-sync__state${enabled ? " is-on" : ""}`}>
           {enabled ? "On" : "Off"}
@@ -1310,15 +1298,13 @@ function OmnigentSettingsGroup() {
         label="Enable fleet"
         hint="Master switch (off by default). Off keeps every Omnigent surface hidden — fleet host options, Fleet buttons, per-familiar fleet defaults — and Cave contacts no Omnigent server. Available because OMNIGENT_SERVER_URL is in your Cave Vault."
       >
-        <label className="flex items-center gap-2 text-[length:var(--text-sm)]">
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={toggling}
-            onChange={(e) => void setFleetEnabled(e.target.checked)}
-          />
-          Omnigent fleet {enabled ? "on" : "off"}
-        </label>
+        <Switch
+          aria-label="Enable Omnigent fleet"
+          checked={enabled}
+          aria-busy={toggling}
+          readOnly={toggling}
+          onCheckedChange={(next) => void setFleetEnabled(next)}
+        />
       </SettingControlRow>
       {!enabled && error && (
         <div className="px-4 pb-2.5">

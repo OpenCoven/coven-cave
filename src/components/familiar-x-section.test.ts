@@ -28,8 +28,8 @@ assert.match(source, /oauthFlowId/);
 assert.match(source, /oauthOutcome/);
 assert.doesNotMatch(source, /accessToken|refreshToken/, "connection UI must never handle credentials");
 
-assert.ok((source.match(/role="switch"/g) ?? []).length >= 2, "both grants use switches");
-assert.ok((source.match(/settings-switch focus-ring/g) ?? []).length >= 2, "both switches keep focus rings");
+assert.ok((source.match(/<Switch\b/g) ?? []).length >= 2, "both grants use switches");
+assert.match(source, /import \{ Switch \} from "@opencoven\/ui\/components\/ui\/switch"/);
 assert.match(source, /\[grant\]: enabled \? true : null/, "grant patches write true or delete with null");
 assert.match(
   source,

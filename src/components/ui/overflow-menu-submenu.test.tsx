@@ -102,7 +102,10 @@ function eventNodeFor(testNode) {
   return node;
 }
 
+class MockHTMLElement {}
+
 function installDom() {
+  vi.stubGlobal("HTMLElement", MockHTMLElement);
   frames = [];
   windowListeners = new Map();
   documentListeners = new Map();
@@ -158,7 +161,7 @@ function installDom() {
   };
 
   vi.stubGlobal("document", documentStub);
-  vi.stubGlobal("window", windowStub);
+  vi.stubGlobal("window", { ...windowStub, HTMLElement: MockHTMLElement });
   vi.stubGlobal("requestAnimationFrame", requestAnimationFrame);
   vi.stubGlobal("cancelAnimationFrame", cancelAnimationFrame);
 }
@@ -172,6 +175,8 @@ function flushFrames() {
 
 function createNodeMock(element) {
   const node = makeNode(element.props ?? {});
+  node.tagName = element.type.toUpperCase();
+  Object.setPrototypeOf(node, MockHTMLElement.prototype);
   if (
     typeof element.type === "string" &&
     element.props?.className?.includes("ui-popover-submenu")
@@ -293,6 +298,8 @@ describe("OverflowMenu + PopoverSubmenu", () => {
 
     act(() => {
       overflow.props.onKeyDown({
+        target: eventNodeFor(overflow),
+        currentTarget: eventNodeFor(overflow),
         key: "ArrowDown",
         preventDefault() {},
         stopPropagation() {},
@@ -310,6 +317,8 @@ describe("OverflowMenu + PopoverSubmenu", () => {
     );
     act(() => {
       submenu.props.onKeyDown({
+        target: eventNodeFor(submenu),
+        currentTarget: eventNodeFor(submenu),
         key: "ArrowRight",
         preventDefault() {},
         stopPropagation() {},

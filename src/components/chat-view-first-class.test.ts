@@ -111,7 +111,7 @@ assert.match(
 
 assert.match(
   source,
-  /aria-label="Send message"[\s\S]*<Icon name="ph:arrow-up-bold"/,
+  /aria-label=\{planSelected \? "Draft plan" : "Send message"\}[\s\S]*<Icon name="ph:arrow-up-bold"/,
   "Send should be a named icon button, not a raw arrow glyph",
 );
 
@@ -123,7 +123,7 @@ assert.match(
 
 assert.match(
   source,
-  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*triggerVariant="tools"[\s\S]*className="cave-composer-edge-actions"[\s\S]*className="cave-composer-control-row"[\s\S]*<ComposerContextMeter[\s\S]*className="cave-composer-submit-row"[\s\S]*<EnhanceControl[\s\S]*aria-label="Voice call"[\s\S]*aria-label="Send message"/,
+  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*triggerVariant="tools"[\s\S]*className="cave-composer-edge-actions"[\s\S]*className="cave-composer-control-row"[\s\S]*<ComposerContextMeter[\s\S]*className="cave-composer-submit-row"[\s\S]*<EnhanceControl[\s\S]*aria-label="Voice call"[\s\S]*aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "Composer should keep Tools at its edge plus context, enhance, voice, and send actions in the command rail",
 );
 assert.doesNotMatch(source, /className="cave-composer-mode-switch"/, "Access should live inside Response options instead of a large direct switch");
@@ -229,8 +229,7 @@ assert.match(
 
 // Options render as inline radio pills — no nested StandardSelect popover in the panel.
 const optionsSource = readFileSync(new URL("./composer-options-menu.tsx", import.meta.url), "utf8");
-assert.match(optionsSource, /role="radio"/, "Options choices are radio pills");
-assert.match(optionsSource, /composer-options__choice/, "Options choices use the choice-pill class");
+assert.match(optionsSource, /<SegmentedRadioGroup/, "Response options use the shared single-select control");
 assert.doesNotMatch(source, /StandardSelect/, "the composer no longer wraps controls in StandardSelect pills");
 
 assert.match(
@@ -256,10 +255,5 @@ assert.match(
   "Composer panel should use the minimal glass treatment",
 );
 
-assert.match(
-  styles,
-  /\.composer-options__choices\s*\{[\s\S]*flex-wrap:\s*wrap/,
-  "Options menu choices wrap instead of clipping when a control has many options",
-);
 
 console.log("chat-view-first-class.test.ts: ok");

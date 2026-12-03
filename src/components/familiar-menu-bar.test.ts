@@ -39,7 +39,7 @@ assert.match(
 );
 assert.match(
   source,
-  /<input[\s\S]*type="search"[\s\S]*className="menu-bar__search-input"/,
+  /<Input[\s\S]*type="search"[\s\S]*className="menu-bar__search-input\b/,
   "desktop menu bar search should be a real input",
 );
 assert.match(

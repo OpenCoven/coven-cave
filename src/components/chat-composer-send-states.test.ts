@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Source pins for the chat composer's send-state grammar (cave-9v9jr handoff,
-// Composer.dc.html): one circular submit control that renders in four distinct
+// Composer.dc.html): one submit control that renders in four distinct
 // states — idle (empty draft), ready (draft present), queue (draft staged while
 // a turn streams), and stop (cancel the streaming turn). The queue itself
 // renders as steerable/removable chips above the control row. These pins keep
@@ -34,12 +34,12 @@ const submitRow = submitRowMatch[0];
 // to ready via data-typing="true" once the draft (or an attachment) exists.
 assert.match(
   submitRow,
-  /className="cave-composer-send focus-ring transition-colors"[\s\S]*?aria-label="Send message"/,
+  /className="cave-composer-send focus-ring transition-colors"[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "the resting send control keeps the plain cave-composer-send class",
 );
 assert.match(
   submitRow,
-  /data-typing=\{input\.trim\(\) \? "true" : undefined\}[\s\S]*?className="cave-composer-send focus-ring transition-colors"[\s\S]*?aria-label="Send message"/,
+  /data-typing=\{input\.trim\(\) \? "true" : undefined\}[\s\S]*?className="cave-composer-send focus-ring transition-colors"[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "the ready state is signalled by data-typing=true on the plain send control",
 );
 assert.match(
@@ -53,7 +53,7 @@ assert.match(
 assert.match(
   submitRow,
   /className="cave-composer-send cave-composer-send--queue focus-ring transition-colors"[\s\S]*?title="Queue message"[\s\S]*?aria-label="Queue message"/,
-  "a staged draft during a streaming turn renders the queue variant of the send circle",
+  "a staged draft during a streaming turn renders the queue variant of the send button",
 );
 
 // Stop: while busy, the circle becomes the cancel/stop control (danger tint),
@@ -61,24 +61,24 @@ assert.match(
 assert.match(
   submitRow,
   /className="cave-composer-send cave-composer-send--busy focus-ring transition-colors"[\s\S]*?title="Stop response \(esc\)"[\s\S]*?aria-label="Cancel response"[\s\S]*?aria-keyshortcuts="Escape"/,
-  "a streaming turn renders the stop variant of the send circle with the esc shortcut",
+  "a streaming turn renders the stop variant of the send button with the esc shortcut",
 );
 
-// The send circle is a circle — pill radius, accent presence outline at rest.
+// The send button shares the toolbar control radius and outlines at rest.
 assert.match(
   css,
-  /\.cave-composer-send\s*\{[\s\S]*?border-radius:\s*var\(--radius-pill\);/,
-  "the send circle uses the pill radius token",
+  /\.cave-composer-send\s*\{[^}]*border-radius:\s*var\(--radius-control\);/,
+  "the send button uses the toolbar control radius",
 );
 assert.match(
   css,
   /\.cave-composer-send\s*\{[\s\S]*?border:\s*1px solid var\(--accent-presence\);/,
-  "the send circle outlines with the accent-presence token",
+  "the send button outlines with the accent-presence token",
 );
 assert.match(
   css,
   /\.cave-composer-send\s*\{[\s\S]*?background:\s*transparent;/,
-  "the send circle rests on transparent",
+  "the send button rests on transparent",
 );
 
 // State colours ride the token system — accent tint for ready/queue, danger
@@ -133,11 +133,11 @@ assert.match(
   "queue chips use token borders and the pill radius",
 );
 
-// Mobile: the send circle grows to the touch target.
+// Mobile: the send button grows to the touch target.
 assert.match(
   css,
   /@media \(max-width: 767px\)[\s\S]*?\.cave-composer-send\s*\{[\s\S]*?width:\s*var\(--touch-target\);/,
-  "the send circle grows to the touch target on mobile",
+  "the send button grows to the touch target on mobile",
 );
 
 console.log("chat-composer-send-states.test.ts: ok");

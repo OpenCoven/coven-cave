@@ -277,16 +277,6 @@
   padding: 14px var(--space-5);
   flex: none;
 }
-.bd-heat-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-}
-.bd-heat-chevron {
-  color: var(--muted-foreground);
-}
 .bd-heat-legend {
   display: flex;
   align-items: center;
@@ -404,10 +394,6 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--space-2);
-}
-.bd-fam-toggle {
-  flex: 1;
-  min-width: 0;
 }
 .bd-fam-pager {
   display: flex;

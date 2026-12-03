@@ -28,6 +28,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import YAML from "yaml";
+import { compareVersions } from "./compare-versions.mjs";
 import {
   readCanonicalYamlStringSetting,
   replaceCanonicalYamlStringSetting,
@@ -50,19 +51,7 @@ export function bumpVersion(current, level = "patch") {
   throw new Error(`unknown bump level: "${level}"`);
 }
 
-export function compareVersions(left, right) {
-  const parse = (value, label) => {
-    const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(value).trim());
-    if (!match) throw new Error(`unparseable ${label} version: "${value}"`);
-    return match.slice(1).map(Number);
-  };
-  const a = parse(left, "left");
-  const b = parse(right, "right");
-  for (let index = 0; index < 3; index += 1) {
-    if (a[index] !== b[index]) return a[index] < b[index] ? -1 : 1;
-  }
-  return 0;
-}
+export { compareVersions };
 
 /** The iOS CFBundleVersion stamp: a YYYYMMDDHH instant in UTC.
  *

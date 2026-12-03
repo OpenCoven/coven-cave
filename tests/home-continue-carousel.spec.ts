@@ -44,6 +44,7 @@ const SESSIONS = Array.from({ length: 9 }, (_, i) => ({
 async function openHome(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
     window.localStorage.setItem("cave:active-familiar", "nova");
   });
   await page.route("**/api/familiars**", (route) =>
@@ -152,12 +153,10 @@ test.describe("Home Continue carousel", () => {
 
   test("the pager takes keyboard focus and paints a visible focus ring", async ({ page }) => {
     await openHome(page);
-    // Tab there for real rather than calling focus(): `.focus-ring` paints on
-    // `:focus-visible`, which is a keyboard-modality question. "Previous
-    // sessions" is disabled on page 1, so Tab out of the last card reaches
-    // "More sessions".
-    await cards(page).nth(2).focus();
-    await page.keyboard.press("Tab");
+    await expect(next(page)).toHaveAttribute("data-slot", "button");
+    // The pager precedes the cards in reading order at the top of the section.
+    await cards(page).first().focus();
+    await page.keyboard.press("Shift+Tab");
     await expect(next(page)).toBeFocused();
 
     // Not merely "some ring": the DESIGN SYSTEM's ring. Chromium paints its
@@ -214,6 +213,7 @@ test.describe("Home Continue carousel", () => {
   test("no pager when every resumable session already fits on one page", async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
       window.localStorage.setItem("cave:active-familiar", "nova");
     });
     await page.route("**/api/familiars**", (route) =>

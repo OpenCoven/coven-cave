@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchField } from "@opencoven/ui/components/search-field";
+import { Button as CaveAction } from "@/components/ui/button";
 // The Grimoire graph: a force-directed constellation over every doc the Cave
 // keeps (cave-hand). Nodes are docs (and tags), sized by connection count;
 // edges carry their generator: solid = explicit [[wiki-link]], dashed =
@@ -1506,10 +1508,8 @@ export function GrimoireGraphView({
         className="grimoire-graph-toolbar"
       >
         <div className="grimoire-graph-search">
-          <Icon name="ph:magnifying-glass" width={12} aria-hidden className="shrink-0 text-[var(--text-muted)]" />
-          <input
+          <SearchField
             ref={searchRef}
-            type="search"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setResultLimit(40); setStickyId(null); setExplorerOpen(true); }}
             onKeyDown={(e) => {
@@ -1526,7 +1526,7 @@ export function GrimoireGraphView({
             }}
             placeholder="Search documents…"
             aria-label="Highlight graph nodes"
-            className="ui-search-field focus-ring min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="min-w-0 flex-1"
           />
           <button
             type="button"
@@ -1542,9 +1542,9 @@ export function GrimoireGraphView({
             <Icon name="ph:sliders-horizontal" width={12} aria-hidden />
           </button>
         </div>
-        <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" aria-expanded={explorerOpen} onClick={() => setExplorerOpen((v) => !v)}>
+        <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" aria-expanded={explorerOpen} onClick={() => setExplorerOpen((v) => !v)}>
           <Icon name="ph:list" width={14} aria-hidden /> {explorerOpen ? "Hide explorer" : "Explore"}
-        </button>
+        </CaveAction>
         {queryMatches ? (
           <p className="border-t border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] text-[var(--text-muted)]">
             {queryMatches.size === 0 ? "No matching nodes" : `${queryMatches.size} match${queryMatches.size === 1 ? "" : "es"} · Enter to fly to the best connected`}
@@ -1731,7 +1731,7 @@ export function GrimoireGraphView({
       {visible.nodes.length === 0 ? <div className="grimoire-graph-empty">
         <EmptyState icon="ph:graph" headline={scanning ? "Loading connections…" : graph.nodes.length ? "No documents in this view" : scopeLabel ? `No relations for ${scopeLabel}` : "Nothing to graph yet"}
           subtitle={graph.nodes.length ? "Show unconnected documents or reset the filters to explore this collection." : "Choose another familiar or add a memory, stitch, or journal entry."}
-          actions={graph.nodes.length ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => { setQuery(""); setPrefs((p) => ({ ...p, groups: DEFAULT_PREFS.groups, edgeTypes: DEFAULT_PREFS.edgeTypes, orphans: true })); }}>Show all documents</button> : undefined} />
+          actions={graph.nodes.length ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => { setQuery(""); setPrefs((p) => ({ ...p, groups: DEFAULT_PREFS.groups, edgeTypes: DEFAULT_PREFS.edgeTypes, orphans: true })); }}>Show all documents</CaveAction> : undefined} />
       </div> : null}
       </div>
 
@@ -1797,7 +1797,7 @@ export function GrimoireGraphView({
                     </p>
                     {rows.slice(0, relationLimit).map((r) => nodeButton(r.node, () => selectNode(r.node.id), `:${group.key}`))}
                     {rows.length > relationLimit ? (
-                      <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => setRelationLimit((n) => n + 40)}>Show more connections ({rows.length - relationLimit})</button>
+                      <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setRelationLimit((n) => n + 40)}>Show more connections ({rows.length - relationLimit})</CaveAction>
                     ) : null}
                   </div>
                 );
@@ -1832,8 +1832,8 @@ export function GrimoireGraphView({
               {query.trim() ? `${searchResults.length} matching documents` : "Choose a document to follow its connections."}
             </p>
             {hubs.map((n) => nodeButton(n, () => selectNode(n.id)))}
-            {searchResults.length > resultLimit ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => setResultLimit((n) => n + 40)}>Show more documents</button> : null}
-            {query.trim() && !searchResults.length ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => setQuery("")}>Clear search</button> : null}
+            {searchResults.length > resultLimit ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setResultLimit((n) => n + 40)}>Show more documents</CaveAction> : null}
+            {query.trim() && !searchResults.length ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setQuery("")}>Clear search</CaveAction> : null}
           </div>
         )}
       </section> : null}
@@ -1859,7 +1859,7 @@ export function GrimoireGraphView({
       </div>
       {scanError ? <div className="grimoire-graph-notice" role="alert">
         <span>Couldn't refresh all connections. Showing the available documents.</span>
-        {onRetry ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={onRetry}>Retry</button> : null}
+        {onRetry ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={onRetry}>Retry</CaveAction> : null}
       </div> : null}
       {/* Status line. */}
       <div className="grimoire-graph-status" role="status">

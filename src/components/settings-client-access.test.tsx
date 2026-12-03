@@ -18,6 +18,7 @@ vi.mock("@/lib/icon", () => ({
   Icon: ({ name }: { name: string }) => <span data-icon={name} />,
 }));
 
+import { Button } from "@/components/ui/button";
 import { SECTIONS, SETTINGS_INDEX } from "./settings-sections";
 import {
   CLIENT_ACCESS_LOAD_TIMEOUT_MS,
@@ -121,6 +122,11 @@ function buttonByLabel(renderer: ReactTestRenderer, label: string): ReactTestIns
   return renderer.root.find(
     (node) => node.type === "button" && node.props["aria-label"] === label,
   );
+}
+
+function submitDecision(renderer: ReactTestRenderer, label: string) {
+  const action = renderer.root.find((node) => node.type === Button && node.props["aria-label"] === label);
+  return action.props.onClick();
 }
 
 function nodeText(node: ReactTestInstance): string {
@@ -622,15 +628,15 @@ describe("SettingsClientAccess", () => {
       await act(async () => { await Promise.all(initialReads); await flush(); });
       expect(text(renderer!)).toContain("Issued credentials");
       await act(async () => {
-        await buttonByLabel(renderer!, "Approve access for Integration client").props.onClick();
+        await submitDecision(renderer!, "Approve access for Integration client");
       });
       expect(runtime.pairingStore.get(approved.id)?.status).toBe("approved");
       await act(async () => {
-        await buttonByLabel(renderer!, "Deny access for Denied integration client").props.onClick();
+        await submitDecision(renderer!, "Deny access for Denied integration client");
       });
       expect(runtime.pairingStore.get(denied.id)?.status).toBe("denied");
       await act(async () => {
-        await buttonByLabel(renderer!, "Revoke access for Integration client").props.onClick();
+        await submitDecision(renderer!, "Revoke access for Integration client");
       });
       expect(await runtime.credentialStore.verify(issued.credential.id, issued.bearer)).toBe(false);
       expect((await runtime.credentialStore.reload()).get(issued.credential.id)?.revocationReason).toBe("Revoked in Cave settings");
@@ -979,17 +985,15 @@ describe("SettingsClientAccess", () => {
     });
     globalThis.fetch = fetchMock;
     const renderer = await render();
-    const approve = buttonByLabel(renderer, "Approve access for OpenCoven Chat");
-
     let firstAction!: Promise<void>;
     await act(async () => {
-      firstAction = approve.props.onClick();
+      firstAction = submitDecision(renderer, "Approve access for OpenCoven Chat");
       await flush();
     });
     const busyApprove = buttonByLabel(renderer, "Approve access for OpenCoven Chat");
     expect(busyApprove.props.disabled).toBe(true);
     await act(async () => {
-      await busyApprove.props.onClick();
+      await submitDecision(renderer, "Approve access for OpenCoven Chat");
     });
     expect(
       fetchMock.mock.calls.filter(([, init]) => init?.method === "POST"),

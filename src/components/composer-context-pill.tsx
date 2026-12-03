@@ -145,7 +145,8 @@ export function useComposerContextActions(config: ComposerContextProps) {
   const canAddProject = Boolean(config.createProject || config.createProjectOrThrow);
 
   const runtimeName = runtimeDisplayName(config.runtime);
-  const modelLabel = runtimeModelLabel(config.modelValue, config.modelOptions) ?? "Runtime default (not reported yet)";
+  const reportedModel = runtimeModelLabel(config.modelValue, config.modelOptions);
+  const modelLabel = reportedModel ?? "Runtime default";
   const controlChips = useMemo(
     () => composerControlChips(config.modelCapabilities ?? []),
     [config.modelCapabilities],
@@ -176,6 +177,7 @@ export function useComposerContextActions(config: ComposerContextProps) {
    canAddProject,
     runtimeName,
     modelLabel,
+    modelReported: Boolean(reportedModel),
     controlChips,
     root,
     loaded,
@@ -409,8 +411,8 @@ export function ComposerContextChips(props: ComposerContextProps) {
         disabled={props.disabled || context.config.modelDisabled}
         aria-haspopup="menu"
         aria-expanded={menu === "model"}
-        aria-label={`Selected model: ${modelLabel} — change model`}
-        title={`Selected for the next message: ${modelLabel}`}
+        aria-label={!context.modelReported ? "Selected model: Runtime default (not reported yet) — change model" : `Selected model: ${modelLabel} — change model`}
+        title={!context.modelReported ? "The runtime has not reported a model yet" : `Selected for the next message: ${modelLabel}`}
         onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "model" ? null : "model")); }}
       >
         <span className="cave-context-chip__lead" aria-hidden>

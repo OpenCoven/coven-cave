@@ -24,7 +24,7 @@ assert.match(
 );
 assert.match(
   source,
-  /<EnhanceControl[\s\S]*?className="cave-composer-footer-action focus-ring"[\s\S]*?<Icon name="ph:microphone"[\s\S]*?aria-label="Send message"/,
+  /<EnhanceControl[\s\S]*?className="cave-composer-footer-action focus-ring"[\s\S]*?<Icon name="ph:microphone"[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "the right action rail keeps Enhance, microphone, and Send together",
 );
 assert.match(

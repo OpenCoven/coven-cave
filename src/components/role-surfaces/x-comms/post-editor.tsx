@@ -14,6 +14,9 @@
  * not have would be a claim it cannot make.
  */
 
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Textarea as CovenTextarea } from "@opencoven/ui/components/ui/textarea";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useRef, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { StandardSelect } from "@/components/ui/select";
@@ -121,7 +124,9 @@ export function PostEditor({
                   {length}/{limit}
                 </span>
                 <span className="x-comms-post-tools">
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
                     type="button"
                     className="x-comms-mini focus-ring"
                     disabled={!canSplit || !editable}
@@ -133,8 +138,10 @@ export function PostEditor({
                     onClick={() => actions.splitPost(index)}
                   >
                     split
-                  </button>
-                  <button
+                  </CovenButton>
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
                     type="button"
                     className="x-comms-mini focus-ring"
                     disabled={index === posts.length - 1 || !editable}
@@ -142,8 +149,11 @@ export function PostEditor({
                     onClick={() => actions.mergePost(index)}
                   >
                     merge ↓
-                  </button>
-                  <button
+                  </CovenButton>
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
+                    size="icon"
                     type="button"
                     className="x-comms-mini focus-ring"
                     data-icon="true"
@@ -153,8 +163,11 @@ export function PostEditor({
                     onClick={() => actions.movePost(index, index - 1)}
                   >
                     <Icon name="ph:arrow-up" width={12} height={12} aria-hidden />
-                  </button>
-                  <button
+                  </CovenButton>
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
+                    size="icon"
                     type="button"
                     className="x-comms-mini focus-ring"
                     data-icon="true"
@@ -164,8 +177,11 @@ export function PostEditor({
                     onClick={() => actions.movePost(index, index + 1)}
                   >
                     <Icon name="ph:arrow-down" width={12} height={12} aria-hidden />
-                  </button>
-                  <button
+                  </CovenButton>
+                  <CovenButton
+                    variant="destructive-ghost"
+                    density="compact"
+                    size="icon"
                     type="button"
                     className="x-comms-mini focus-ring"
                     data-icon="true"
@@ -176,7 +192,7 @@ export function PostEditor({
                     onClick={() => actions.removePost(index)}
                   >
                     <Icon name="ph:x" width={12} height={12} aria-hidden />
-                  </button>
+                  </CovenButton>
                 </span>
               </div>
             )}
@@ -185,7 +201,7 @@ export function PostEditor({
               <span className="sr-only">
                 {isThread ? `Post ${index + 1} of ${posts.length}` : "Post text"}
               </span>
-              <textarea
+              <CovenTextarea
                 className="x-comms-textarea"
                 placeholder={
                   index === 0 ? X_POST_TYPES[draft.type].placeholder : "Continue…"
@@ -236,19 +252,23 @@ export function PostEditor({
                           {item.kind === "image" &&
                             affordances.imageCount === 1 &&
                             editable && (
-                              <button
+                              <CovenButton
+                                variant="ghost"
+                                density="compact"
                                 type="button"
-                                className="x-comms-micro focus-ring"
+                                className="focus-ring"
                                 title="Convert this PNG to a looping GIF · keeps alt text · still 1 attachment"
                                 onClick={() => actions.convertToGif(index, mediaIndex)}
                               >
                                 → gif
-                              </button>
+                              </CovenButton>
                             )}
                           {item.origin === "generated" && editable && (
-                            <button
+                            <CovenButton
+                              variant="ghost"
+                              density="compact"
                               type="button"
-                              className="x-comms-micro focus-ring"
+                              className="focus-ring"
                               title="Reopen the generator with this prompt"
                               onClick={() =>
                                 actions.openGenerate({
@@ -261,18 +281,21 @@ export function PostEditor({
                               }
                             >
                               regenerate
-                            </button>
+                            </CovenButton>
                           )}
-                          <button
+                          <CovenButton
+                            variant="ghost"
+                            density="compact"
+                            size="icon"
                             type="button"
-                            className="x-comms-micro focus-ring"
+                            className="focus-ring"
                             data-icon="true"
                             disabled={!editable}
                             aria-label="Remove attachment"
                             onClick={() => actions.removeMedia(index, mediaIndex)}
                           >
                             <Icon name="ph:x" width={11} height={11} aria-hidden />
-                          </button>
+                          </CovenButton>
                         </span>
                       </div>
 
@@ -297,7 +320,7 @@ export function PostEditor({
                       </div>
 
                       <div className="x-comms-alt-row">
-                        <input
+                        <CovenInput
                           className="x-comms-alt-input"
                           data-missing={missingAlt ? "true" : "false"}
                           value={item.alt}
@@ -339,16 +362,19 @@ export function PostEditor({
                       onChange={(next) => actions.setPollDuration(index, next)}
                     />
                   </span>
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
+                    size="icon"
                     type="button"
-                    className="x-comms-micro focus-ring"
+                    className="focus-ring"
                     data-icon="true"
                     disabled={!editable}
                     aria-label="Remove poll"
                     onClick={() => actions.removePoll(index)}
                   >
                     <Icon name="ph:x" width={11} height={11} aria-hidden />
-                  </button>
+                  </CovenButton>
                 </div>
 
                 {post.poll.options.map((option, optionIndex) => {
@@ -379,7 +405,7 @@ export function PostEditor({
                       <span className="x-comms-grip" title="Drag to reorder" aria-hidden>
                         <Icon name="ph:dots-six-vertical" width={12} height={12} aria-hidden />
                       </span>
-                      <input
+                      <CovenInput
                         className="x-comms-poll-input"
                         data-at-limit={atLimit ? "true" : "false"}
                         value={option}
@@ -403,9 +429,12 @@ export function PostEditor({
                       >
                         {option.length}/{X_POLL_OPTION_LIMIT} chars
                       </span>
-                      <button
+                      <CovenButton
+                        variant="ghost"
+                        density="compact"
+                        size="icon"
                         type="button"
-                        className="x-comms-micro focus-ring"
+                        className="focus-ring"
                         data-icon="true"
                         disabled={post.poll!.options.length <= X_MIN_POLL_OPTIONS || !editable}
                         aria-label="Remove option"
@@ -417,7 +446,7 @@ export function PostEditor({
                         onClick={() => actions.removePollOption(index, optionIndex)}
                       >
                         <Icon name="ph:x" width={11} height={11} aria-hidden />
-                      </button>
+                      </CovenButton>
                     </div>
                   );
                 })}
@@ -441,7 +470,9 @@ export function PostEditor({
 
             <div className="x-comms-post-foot">
               <span className="x-comms-attach-group">
-                <button
+                <CovenButton
+                  variant="outline"
+                  density="compact"
                   type="button"
                   className="x-comms-chip-button focus-ring"
                   disabled={!affordances.canAddImage || !editable}
@@ -453,8 +484,10 @@ export function PostEditor({
                   onClick={() => actions.addMedia(index, "image")}
                 >
                   +image
-                </button>
-                <button
+                </CovenButton>
+                <CovenButton
+                  variant="outline"
+                  density="compact"
                   type="button"
                   className="x-comms-chip-button focus-ring"
                   disabled={!affordances.canAddSingle || !editable}
@@ -462,8 +495,10 @@ export function PostEditor({
                   onClick={() => actions.addMedia(index, "gif")}
                 >
                   +gif
-                </button>
-                <button
+                </CovenButton>
+                <CovenButton
+                  variant="outline"
+                  density="compact"
                   type="button"
                   className="x-comms-chip-button focus-ring"
                   disabled={!affordances.canAddSingle || !editable}
@@ -471,8 +506,10 @@ export function PostEditor({
                   onClick={() => actions.addMedia(index, "video")}
                 >
                   +video
-                </button>
-                <button
+                </CovenButton>
+                <CovenButton
+                  variant="outline"
+                  density="compact"
                   type="button"
                   className="x-comms-chip-button focus-ring"
                   data-active={genOpen ? "true" : undefined}
@@ -497,9 +534,11 @@ export function PostEditor({
                   }
                 >
                   +generate
-                </button>
+                </CovenButton>
                 {draft.type !== "dm" && (
-                  <button
+                  <CovenButton
+                    variant="outline"
+                    density="compact"
                     type="button"
                     className="x-comms-chip-button focus-ring"
                     disabled={!affordances.canAddPoll || !editable}
@@ -513,7 +552,7 @@ export function PostEditor({
                     onClick={() => actions.addPoll(index)}
                   >
                     +poll
-                  </button>
+                  </CovenButton>
                 )}
               </span>
 
@@ -623,7 +662,9 @@ function GeneratePanel({
       {canConvert && (
         <div className="x-comms-convert">
           <span>or</span>
-          <button
+          <CovenButton
+            variant="outline"
+            density="compact"
             type="button"
             className="x-comms-chip-button focus-ring"
             onClick={() => {
@@ -635,12 +676,12 @@ function GeneratePanel({
             }}
           >
             convert the attached png → gif
-          </button>
+          </CovenButton>
           <span>keeps alt · 1 frame · loops</span>
         </div>
       )}
 
-      <textarea
+      <CovenTextarea
         className="x-comms-prompt"
         value={generate.prompt}
         rows={2}

@@ -274,6 +274,12 @@ BASELINES.inlineTsxStyles = 287;
 // Measured 284 on this branch at origin/main cb1598389.
 BASELINES.inlineTsxStyles = 284;
 
+// Measured after the Home/Chats redesign and shared UI migration (#6604, #6613).
+BASELINES.offScaleFontSizePx = 118;
+BASELINES.offScaleSpacingPx = 1320;
+BASELINES.offScaleRadiusPx = 184;
+BASELINES.inlineTsxStyles = 278;
+
 // ── unit sanity for the codemod transform ───────────────────────────────────
 
 {
@@ -323,8 +329,19 @@ BASELINES.inlineTsxStyles = 284;
 {
   const globals = cssContract.readEffectiveCssSync("src/app/globals.css", "utf8") as string;
   const defined = new Map<string, string>();
-  for (const m of globals.matchAll(/^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);/gim)) {
+  for (const m of (globals + "\n" + cssContract.readCanonicalUiCss()).matchAll(/^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);/gim)) {
     if (!defined.has(m[1])) defined.set(m[1], m[2].trim()); // first (=:root dark) wins
+  }
+  // Compare the nominal scale at the browser's default 16px root. Upstream
+  // spacing is rem-based so user magnification still scales the rendered UI.
+  function nominalLength(token: string, seen = new Set<string>()): string | undefined {
+    assert.ok(!seen.has(token), `Token alias cycle at ${token}`);
+    seen.add(token);
+    const value = defined.get(token);
+    const alias = value?.match(/^var\((--[\w-]+)\)$/);
+    if (alias) return nominalLength(alias[1], seen);
+    const rem = value?.match(/^([\d.]+)rem$/);
+    return rem ? `${Number(rem[1]) * 16}px` : value;
   }
   for (const [table, name] of [
     [FONT_SIZE_TOKENS, "font-size"],
@@ -333,7 +350,7 @@ BASELINES.inlineTsxStyles = 284;
   ] as const) {
     for (const [px, token] of table as Map<string, string>) {
       assert.equal(
-        defined.get(token),
+        nominalLength(token),
         px,
         `${name} table drift: codemod maps ${px} -> ${token}, but globals.css defines ${token}: ${defined.get(token) ?? "(missing)"} — update scripts/codemods/tokenize-css.mjs to match`,
       );

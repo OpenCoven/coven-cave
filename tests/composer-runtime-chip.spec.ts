@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 import {
   runtimeModelInventoryAvailability,
   runtimeModelInventoryFreshness,
@@ -151,7 +152,7 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
     if (route.request().method() === "PATCH") {
       const body = route.request().postDataJSON() as { model?: string };
       if (state.modelSaveGate) await state.modelSaveGate;
-      if (body?.model) state.effectiveModel = body.model;
+      if (typeof body?.model === "string") state.effectiveModel = body.model;
     } else {
       state.modelStateServed += 1;
     }
@@ -255,12 +256,7 @@ test.describe("composer runtime picker (context chips)", () => {
     const modelChip = main.getByRole("button", { name: /change model/ });
     await expect(runtimeChip).toBeVisible({ timeout: 45_000 });
     await expect(modelChip).toContainText(CODEX_MODEL.id, { timeout: 15_000 });
-    // The landing identity line reads the roster's familiar.harness. Scoped
-    // to the primary chat panel — the shell also mounts a persistent,
-    // closed-by-default auxiliary Chat panel (data-testid="right-chat") that
-    // renders its own copy of this same `.home-dash__meta` element while
-    // unopened, so an unscoped page-wide locator now matches two elements.
-    await expect(main.locator(".home-dash__meta")).toContainText("codex");
+    await expect(runtimeChip).toContainText("Codex");
     const servedBefore = state.familiarsServed;
     const modelStateGetsBefore = state.modelStateServed;
 
@@ -292,9 +288,7 @@ test.describe("composer runtime picker (context chips)", () => {
 
     // cave:familiars-refresh refetched the roster…
     await expect(() => expect(state.familiarsServed).toBeGreaterThan(servedBefore)).toPass({ timeout: 10_000 });
-    // …so the identity line catches up without a reload. Scoped to the
-    // primary chat panel — see the earlier assertion in this test for why.
-    await expect(main.locator(".home-dash__meta")).toContainText("claude", { timeout: 10_000 });
+    expect(state.harness).toBe("claude");
 
     // Let the runtime pick's reconciling model-state refetch land before the
     // model pick, so a stale in-flight GET can't overwrite the model PATCH.
@@ -337,6 +331,57 @@ test.describe("composer runtime picker (context chips)", () => {
     expect(sent.modelControls).toEqual({ performance: "thorough" });
     expect(sent.responseSpeed).toBeUndefined();
   });
+
+  for (const surface of ["Home", "Chat"] as const) {
+    test(`${surface} response options wrap a saved model missing from inventory`, { tag: "@composer-options" }, async ({ page, isMobile }) => {
+      const state = await seed(page, false);
+      await installCompletedFirstUse(page, {
+        familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true,
+        project: { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture" },
+      });
+      const model = "provider/" + "uninterruptedmodelidentifier".repeat(5);
+      state.effectiveModel = model;
+      if (surface === "Home") {
+        await page.goto("/?mode=home");
+        const home = page.locator(".home-composer-root");
+        await home.getByRole("button", { name: "Composer actions" }).click();
+        await page.getByRole("menuitem", { name: /Model & tuning/ }).click();
+      } else {
+        await openModelChat(page, isMobile);
+        await page.getByTestId("chat-main").getByRole("button", { name: "Tools" }).click();
+        const options = page.getByRole("menuitem", { name: /Response options/ });
+        if (isMobile) await options.tap();
+        else await options.hover();
+      }
+      const panel = page.getByRole("dialog", { name: surface === "Home" ? "Composer options" : "Response options", exact: true });
+      const group = panel.getByRole("radiogroup", { name: /^Model/ });
+      const saved = group.getByRole("radio", { name: `Current selection · ${model} (not in current inventory)`, exact: true });
+      await expect(saved).toBeChecked();
+      expect(await saved.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        const panel = element.closest('[role="dialog"]')!.getBoundingClientRect();
+        return element.scrollWidth <= element.clientWidth + 1 && bounds.left >= panel.left - 1 &&
+          bounds.right <= Math.min(panel.right, innerWidth) + 1;
+      })).toBe(true);
+      expect(await panel.evaluate(element => {
+        const sample = document.createElement("span");
+        sample.style.backgroundColor = "var(--popover)";
+        element.appendChild(sample);
+        const expected = getComputedStyle(sample).backgroundColor;
+        sample.remove();
+        return getComputedStyle(element).backgroundColor === expected;
+      })).toBe(true);
+      expect(state.configPatches).toHaveLength(0);
+      const reset = page.waitForRequest(request => request.method() === "PATCH" &&
+        new URL(request.url()).pathname === "/api/chat/model-state");
+      await saved.press("End");
+      expect((await reset).postDataJSON()).toMatchObject({ familiarId: "nova", model: "", scope: "familiar-default" });
+      const runtimeDefault = group.getByRole("radio", { name: "Runtime default", exact: true });
+      await expect(runtimeDefault).toBeFocused();
+      await expect(runtimeDefault).toBeChecked();
+      await expect.poll(() => state.effectiveModel).toBe("");
+    });
+  }
 
   test("unavailable inventory preserves the stored ID without offering it as a model", async ({ page }) => {
     await seed(page, false);

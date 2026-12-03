@@ -9,7 +9,8 @@
   flex: 0 1 auto;
   max-width: 30%;
   font-size: var(--text-xs);
-  padding-inline: var(--space-1);
+  color: var(--text-secondary);
+  padding-inline: var(--space-2);
 }
 .cave-context-controls--minimal .cave-context-chip__chevron {
   display: none;

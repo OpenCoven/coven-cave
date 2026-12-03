@@ -1,5 +1,6 @@
 "use client";
 
+import type { AgentsNewChatRequest } from "@/lib/agents-new-chat";
 import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
@@ -98,7 +99,7 @@ type Props = {
   /** Retry a failed roster load. */
   onRetryFamiliars?: () => void;
   /** Delegate user-initiated blank-chat launches to the shell's actor gate. */
-  onRequestNewChat?: () => void;
+  onRequestNewChat?: (request?: AgentsNewChatRequest) => void;
   onSlashFromChat?: (command: string, args: string) => boolean;
   onOpenOnboarding?: () => void;
   pendingProjectRoot?: string | null;

@@ -1,0 +1,95 @@
+# Shared UI development and delivery
+
+OpenCoven/ui owns the package, registry and specimen. Cave pins a release tarball under `vendor/opencoven-ui` with its pnpm integrity entry. Its desktop shell and web renderer use the same package. Cave’s React icon provider supplies Phosphor glyphs to shared component slots and their portals.
+
+## Local development
+
+Install each worktree’s locked dependencies. Start the specimen in OpenCoven/ui with `pnpm dev`. From Cave run `pnpm dev:ui /absolute/path/to/the/ui/worktree`. Set `COVEN_CAVE_PORT` to choose a free local port and use an isolated `COVEN_HOME` for qualification. The development command watches upstream TypeScript and CSS and stages them inside the consumer’s Turbopack root. Dependencies resolve from Cave’s own install. Changes to package dependencies require a new pack and install before restarting the preview.
+
+## Versioned consumer
+
+From the UI workspace run `pnpm build`, `pnpm package:check` and `pnpm --filter @opencoven/ui pack --pack-destination /absolute/output`. Use a distinct prerelease version for a local candidate. In Cave run `node scripts/update-canonical-ui.mjs /absolute/output/opencoven-ui-VERSION.tgz SHA256`, followed by `pnpm install --frozen-lockfile` and `pnpm build`. The updater checks the checksum, package name, version and required exports and refuses different bytes for an existing version. A fully populated pnpm store supports `pnpm install --offline --frozen-lockfile`. Application startup uses bundled components and styles.
+
+## Releases
+
+The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync selects a stable release from the current or a newer version series. It requires GitHub’s immutable-release flag, verifies the downloaded archive against the signed release attestation, and checks its SHA-256 digest before installing it. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
+
+To roll back, restore the previously reviewed dependency, lockfile and tarball from the earlier consumer revision, install with a frozen lockfile, and rebuild. A version change cannot alter an already-built desktop installation.
+
+## Inventory
+
+Run `pnpm ui:inventory /absolute/path/inventory.json` to record JSX sites, candidate definitions and matching CSS selectors with file and line locations. These are review candidates. Feature-specific actions and legitimate native semantics can share a family without being duplicate implementations.
+
+## Reproducing a live update
+
+Start the specimen and linked Cave preview in two terminals using the commands above. Use an upstream worktree reserved for this demonstration. The following command temporarily changes the shared button outline and the dark Coven menu surface. It opens the menu once, takes six before-and-after screenshots across both apps, verifies the restored appearance, and saves the measurements to `live-update.json`. It checks for intervening source edits before restoring either file.
+
+```sh
+node scripts/verify-linked-ui.mjs "$UI_WORKTREE" "$SPECIMEN_ORIGIN" "$CAVE_ORIGIN" "$EVIDENCE_DIR"
+```
+
+## Checking a packed consumer
+
+Install the reviewed pin in a clean source checkout with a populated pnpm store. Keep the linked preview in its own checkout. The production build and the browser test use the installed tarball. To exercise the opt-in Crafts workflow, set `NEXT_PUBLIC_CAVE_CRAFTS=1` for the build. Run the repository’s Playwright fixtures for product actions. The canonical consumer test covers a portaled menu, focus return, bundled fonts, both color modes and the full named palette roster.
+
+```sh
+pnpm install --offline --frozen-lockfile
+node --test scripts/update-canonical-ui.test.mjs
+pnpm check:ui-consistency
+pnpm check:tokens:defined
+pnpm exec playwright install chromium webkit
+CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts --project=desktop --project=iphone-13
+CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback' --project=desktop --project=composer-options-iphone
+```
+
+To compare two package revisions, save the first reviewed tarball outside the consumer checkout. Pack the upstream candidate under a new version, pin it with its SHA-256 digest, and repeat the frozen install, build and browser checks. Run the updater again with the archived first package and its original digest to verify rollback. The updater restores the prior manifest and lockfile if resolution fails.
+
+The role-room fixtures exercise Writing Desk draft and audience selection, the Archive’s keyboard tag submission and the Chart Room’s table search and expanded layout. The X publishing recovery fixture intercepts all drafting, publishing and OAuth requests.
+
+The Board tests open a task from the keyboard, edit and clear a date, toggle diagnostics, cancel deletion, detach a GitHub reference and check focus after closing the inspector. A second flow covers New task validation and values in its optional fields. Both run with isolated Board fixtures. The phone profile also measures the touch target and editable text size. Run the Board filter suite in desktop Chromium and WebKit to check keyboard entry, persistent checkbox selection, and focus return after Escape. Its phone-width case covers the compact status list, viewport bounds, and the popup’s position above bottom navigation. Cave applies its shared popover layer to the package positioner because the positioner creates the stacking context.
+
+## Reviewing adoption
+
+| Family | Public implementation | Behavior retained by Cave |
+| --- | --- | --- |
+| Buttons and icon buttons | Button and buttonVariants | Keyboard shortcuts, loading indicators, navigation targets and accessible action names |
+| Binary preferences and grants | Switch | Controlled values, read-only and busy states, persistence, descriptions and review-grid focus |
+| Text inputs and search | Input, Textarea and SearchField | Field descriptions, validation associations, clear actions and draft persistence |
+| Menus and disclosures | MenuSurface, Disclosure and Card | Positioned submenus, pointer intent, Escape ordering and focus return |
+| Exclusive choices | SegmentedControl | Chart lens, filter, chain view and Settings values retain manual keyboard activation |
+| Tabs and composer modes | Tabs, TabsList and TabsTrigger | Selected destination, external panel IDs, project context and read-only Plan requests |
+| Dialogs and drawers | DialogSurface | Overlay stacking, focus trapping, focus restoration and dismissal policy |
+| Notifications | Notice and ListRow | Announcement urgency, undo, mark-read, snooze and retries |
+| Cards and rows | Card and ListRow | Navigation, secondary actions, permissions and data loading |
+| Empty and error states | EmptyState and ErrorState | Recovery actions, local context and duplicate-announcement suppression |
+
+In role rooms, use the public Button, Input and Textarea for standard actions and text entry. Use a selected treatment and a checkmark for the current audience, reserving the accent fill for the publish action. The UI consistency scan flags new raw text fields in these rooms. Chart Room’s overlaid native select preserves the platform picker. Hidden file inputs remain native to preserve file selection and accepted types.
+
+The inventory distinguishes direct public imports, verified adapter imports, feature components and native elements. A CSS selector or feature component name is only a review candidate. Use the locations in the JSON report to follow an instance to the owning screen and verify its behavior. The report also groups native controls with exactly matching static classes across multiple files under `repeatedPresentation`. Use those locations to review common interaction patterns and measure which groups disappear after adoption. Count a retired duplicate when its implementation is removed or consolidated.
+
+The upstream specimen library exposes the shared button at `/#button` and the interactive switch at `/#switch`. The switch uses a native button with Base UI semantics, reports its checked value while rendering on the server, and enables user changes once hydrated. Cave owns each preference or permission mutation. The UI consistency check reports a new hand-built element with the switch role.
+
+The GitHub subscription preferences in the Rituals inbox and the Settings fleet control apply changes immediately with the shared Switch. The GitHub repository field uses the package Input. The fleet’s “Expose Omnigent hosts in composer” checkbox stages a choice until Save. The release browser suite exercises a failed subscription write and retry, dependent event preferences, and the distinction between immediate and staged fleet changes.
+
+The Chart Room and Settings use the shared segmented control for mutually exclusive choices. Arrow keys move focus and Enter or Space selects a value. Decisions can be open with every chart lens unpressed. All six X communications groups use the upstream SegmentedRadioGroup. The radio group selects immediately on arrow movement and supports Home and End. On narrow panes, the Work queue control reveals the same queue used on desktop and returns focus after a draft is selected. Quick Chat uses the content-sized package textarea. Server-rendered controlled drafts become editable after hydration. Uncontrolled native forms remain editable during startup. The delayed-script Quick Chat test exercises that boundary and stages a file after the first edit.
+
+To verify a cold start, run the Home and Quick Chat cases in `tests/chat-entry-ux.spec.ts`. They hold client scripts while the server-rendered page is visible, then exercise the first available edit or attachment action. The Settings case in `tests/canonical-ui-consumer.spec.ts` delays the preference read until the corner control is on screen and checks both the selected option and its computed radius after the response arrives. The release sync includes this test, the shared switch, Chart Room and the Board inspector on desktop Chromium and iPhone WebKit.
+
+## Search fields
+
+Use the public `SearchField` for filters with a magnifier or shortcut hint. Projects, Weaves, the shipped-work report, Journal, the event inspector and the Memories graph use it. Keep each screen’s query, filter and shortcut handlers in Cave. The two command-palette launchers use the public `Input` inside their existing search forms so clicking or submitting opens the palette and restoring focus keeps it closed. GitHub activity and Memories Recall use Cave’s `SearchInput` adapter for the clear button and Escape handling. The palette also uses the public input for its combobox and the shared icon button to clear it. The desktop and web UI consistency check flags new raw search fields. Run `pnpm exec playwright test --grep @canonical-search --project=desktop --project=canonical-search-iphone` to verify filtering, shortcut focus, clear actions, and palette recovery and tab order on package updates.
+
+## Radio choice inventory
+
+Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. The remaining 16 JSX radio declarations span eight files.
+
+| Sources under `src/components/` | Declarations | Behavior the migration must preserve |
+| --- | ---: | --- |
+| `role-surfaces/x-comms/segmented.tsx` | 1 | Arrow keys select and wrap, Home and End select the extremes, and exactly one option participates in Tab navigation. Migrated. The room owns draft and publication decisions. |
+| `role-surfaces/x-comms/slot-picker.tsx` | 1 | Day and hour navigation retain their chosen send time. |
+| `automation-create-dialog.tsx`, `automations/revision-conflict-review.tsx`, `chat-approve-card.tsx` | 5 | Native form groups preserve per-question names, free-text alternatives, revision scope and explicit approval. |
+| `composer-options-menu.tsx` | 1 | Migrated. A stored model missing from discovery stays selected until the user chooses another option. Long identifiers wrap within the panel. |
+| `composer-host-chip.tsx` | 1 | Host rows include availability and independent removal actions. |
+| `first-use-guide.tsx`, `marketplace/knowledge-pack-seed-modal.tsx` | 3 | Choice cards retain their descriptions, target-specific actions and handoff to an unsent draft or seed review. |
+| `familiar-summoning-circle.tsx` | 6 | Vessel, runtime, agent, profile and aura choices preserve selection, availability and focus recovery. |
+| `auto-mode-feedback-modal.tsx` | 1 | Migrated. The shared group starts unrated and supports keyboard selection. Each star has an accessible label. The dialog owns tag selection, note routing and the feedback request. |

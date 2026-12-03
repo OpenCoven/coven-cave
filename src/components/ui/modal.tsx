@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useContext, useId, useMemo, useRef, type ReactNode } from "react";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+
+import { useCallback, useContext, useId, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
 import { createPortal } from "react-dom";
 import { Icon } from "@/lib/icon";
 import {
@@ -34,6 +37,7 @@ type ModalProps = {
   ariaDescribedBy?: string;
   /** Explicit keyboard cycle for dialogs made entirely of standard controls. */
   cycleTabFocus?: boolean;
+  returnFocusTo?: RefObject<HTMLElement | null>;
   /** Called with the complete backdrop layer once mounted, and null on
    *  unmount. This lets a caller register the whole Modal — including backdrop
    *  presses — with an owning portaled layer such as Popover. */
@@ -53,6 +57,7 @@ export function Modal({
   ariaLabel,
   ariaDescribedBy,
   cycleTabFocus = false,
+  returnFocusTo,
   onLayerElement,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -93,6 +98,7 @@ export function Modal({
   // makes Esc a no-op without releasing Tab cycling or focus return.
   useFocusTrap(open, dialogRef, {
     onEscape: dismissOnEscape ? onClose : undefined,
+    returnFocusTo,
     portalLayers,
     portalRootId: portalLayerRootId,
     cycleTabFocus,
@@ -107,7 +113,7 @@ export function Modal({
       onClick={dismissOnBackdrop ? onClose : undefined}
       role="presentation"
     >
-      <div
+      <DialogSurface
         ref={dialogRef}
         className={`ui-modal${wide ? " ui-modal--wide" : ""}`}
         onClick={(e) => e.stopPropagation()}
@@ -139,14 +145,14 @@ export function Modal({
                       </span>
                     ))}
                   </div>
-                  <button
+                  <CovenButton variant="ghost"
                     type="button"
                     className="ui-modal-close focus-ring"
                     onClick={onClose}
                     aria-label="Close"
                   >
                     <Icon name="ph:x" width={14} />
-                  </button>
+                  </CovenButton>
                 </header>
               ) : null}
 
@@ -161,7 +167,7 @@ export function Modal({
             </PortalLayerDepthContext.Provider>
           </PortalLayerRootContext.Provider>
         </FocusTrapPortalLayersContext.Provider>
-      </div>
+      </DialogSurface>
     </div>,
     document.body,
   );

@@ -40,6 +40,7 @@ function iconFor(draft: XDraft): IconName {
 }
 
 export function QueueRail({
+  id,
   drafts,
   selectedId,
   collapsedGroups,
@@ -56,6 +57,7 @@ export function QueueRail({
   onResizeKey,
   now,
 }: {
+  id: string;
   drafts: readonly XDraft[];
   selectedId: string | null;
   collapsedGroups: Partial<Record<XGroupLabel, boolean>>;
@@ -74,7 +76,7 @@ export function QueueRail({
   now: number;
 }) {
   return (
-    <aside className="x-comms-queue" aria-label="Work queue">
+    <aside id={id} className="x-comms-queue" aria-label="Work queue">
       <div className="x-comms-queue-actions">
         <Button
           variant="secondary"

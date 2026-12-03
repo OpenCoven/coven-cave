@@ -82,11 +82,7 @@ assert.match(
 );
 
 // ── The composer input keeps its visible focus treatment ────────────────────
-assert.match(
-  overlayStyles,
-  /\.quick-chat-overlay__input:focus \{\s*\n\s*border-color: var\(--accent-presence\);/,
-  "Composer input keeps the accent focus treatment",
-);
+assert.match(controls, /<Textarea\s+autoGrow/, "the composer uses the shared growing field and focus treatment");
 
 // ── The --bg-subtle token is actually defined ────────────────────────────────
 // Chips, keycaps, and recent-search pills referenced --bg-subtle while no

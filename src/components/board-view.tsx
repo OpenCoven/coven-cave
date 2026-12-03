@@ -1,5 +1,7 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import "@/styles/board.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { replaceHistoryUrl } from "@/lib/history-url";
@@ -1355,21 +1357,23 @@ export function BoardView({
           />
           {clearConfirm ? (
             <div className="board-clear-confirm" role="group" aria-label="Confirm clear done tasks">
-              <button
+              <CovenButton
+                variant="destructive"
+                density="compact"
                 type="button"
-                className="board-toolbar-btn board-toolbar-btn--danger"
                 onClick={() => void handleClearDone()}
               >
                 <Icon name="ph:trash" width={13} />
                 Clear {doneCards.length} done
-              </button>
-              <button
+              </CovenButton>
+              <CovenButton
+                variant="outline"
+                density="compact"
                 type="button"
-                className="board-toolbar-btn"
                 onClick={() => setClearConfirm(false)}
               >
                 Cancel
-              </button>
+              </CovenButton>
             </div>
           ) : null}
           {toolbarDeleteConfirm && hasSelection ? (
@@ -1379,8 +1383,8 @@ export function BoardView({
                 <div className="board-confirm-title">Delete {selectionCount} {selectionCount === 1 ? "task" : "tasks"}?</div>
                 <div className="board-confirm-desc">This removes them from the queue. Undo is available briefly.</div>
                 <div className="board-confirm-actions">
-                  <button type="button" className="board-toolbar-btn" onClick={() => setToolbarDeleteConfirm(false)}>Cancel</button>
-                  <button type="button" className="board-confirm-delete" onClick={() => { bulkDelete(); setToolbarDeleteConfirm(false); }}>Delete</button>
+                  <CovenButton variant="outline" density="compact" type="button" onClick={() => setToolbarDeleteConfirm(false)}>Cancel</CovenButton>
+                  <CovenButton variant="destructive" density="compact" type="button" onClick={() => { bulkDelete(); setToolbarDeleteConfirm(false); }}>Delete</CovenButton>
                 </div>
               </div>
             </div>
@@ -1602,14 +1606,14 @@ export function BoardView({
                 className="inline-flex items-center gap-1"
                 onSubmit={(e) => { e.preventDefault(); void bulkAddLabel(labelDraft); }}
               >
-                <input
+                <CovenInput
+                  density="compact"
                   list="board-bulk-label-options"
                   value={labelDraft}
                   onChange={(e) => setLabelDraft(e.target.value)}
                   placeholder="Add label…"
                   aria-label="Add a label to selected tasks"
-                  disabled={bulkBusy || cardSelect.selectedCount === 0}
-                  className="focus-ring h-6 box-border w-24 rounded border border-[var(--border-hairline)] bg-[var(--bg-base)] px-1.5 text-[length:var(--text-xs)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-50"
+                  disabled={bulkBusy || cardSelect.selectedCount === 0} className="w-24"
                 />
                 <datalist id="board-bulk-label-options">
                   {bulkLabelOptions.map((l) => <option key={l} value={l} />)}

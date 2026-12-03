@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
@@ -24,6 +25,7 @@ const Module = require("node:module");
 const originalResolveFilename = Module._resolveFilename;
 const suffixes = ["", ".ts", ".tsx", ".js", ".mjs", "/index.ts", "/index.tsx"];
 Module._resolveFilename = function resolveTypeScript(request, parent, isMain, options) {
+  if (request.startsWith("@opencoven/ui/")) return fileURLToPath(import.meta.resolve(request));
   let base = null;
   if (request.startsWith("@/")) {
     base = path.join(process.cwd(), "src", request.slice(2));

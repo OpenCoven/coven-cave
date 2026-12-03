@@ -1,6 +1,7 @@
 "use client";
 
 import "@/styles/cave-composer.css";
+import { Textarea } from "@opencoven/ui/components/ui/textarea";
 import { ModelInventoryFeedback } from "@/components/model-inventory-feedback";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -790,7 +791,8 @@ export function QuickChatComposer({
         onDismiss={recommendation.dismiss}
         onRegenerate={recommendation.regenerate}
       />
-      <textarea
+      <Textarea
+        autoGrow
         ref={composerRef}
         id={inputId}
         value={draft}

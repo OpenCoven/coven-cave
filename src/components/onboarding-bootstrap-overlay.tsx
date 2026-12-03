@@ -1,5 +1,7 @@
 "use client";
 
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { Notice } from "@opencoven/ui/components/ui/notice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OnboardingSetupDiagnosticsModal } from "@/components/onboarding-setup-diagnostics";
 import { Button } from "@/components/ui/button";
@@ -283,8 +285,8 @@ export function OnboardingOverlay({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--backdrop-scrim)] p-4">
-      <div
+      <div className="ui-modal-backdrop">
+      <DialogSurface
         ref={dialogRef}
         role="dialog"
         aria-modal={diagnosticsOpen ? undefined : true}
@@ -353,7 +355,7 @@ export function OnboardingOverlay({
           ) : null}
 
           {state.failure ? (
-            <div
+            <Notice
               role="alert"
               className="rounded-[var(--radius-card)] border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3"
             >
@@ -388,11 +390,11 @@ export function OnboardingOverlay({
                   </Button>
                 ) : null}
               </div>
-            </div>
+            </Notice>
           ) : null}
 
           {requestError ? (
-            <div
+            <Notice
               role="alert"
               className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3"
             >
@@ -406,7 +408,7 @@ export function OnboardingOverlay({
               >
                 Retry
               </Button>
-            </div>
+            </Notice>
           ) : null}
 
           <div className="grid gap-2 rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 text-[length:var(--text-xs)] leading-4 text-[var(--text-secondary)]">
@@ -471,7 +473,7 @@ export function OnboardingOverlay({
           </div>
         </footer>
       </section>
-      </div>
+      </DialogSurface>
       </div>
       {state.failure?.diagnostics && diagnosticsOpen ? (
         <OnboardingSetupDiagnosticsModal

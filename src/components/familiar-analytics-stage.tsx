@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ANALYTICS_WINDOWS,
@@ -472,9 +473,12 @@ export const StatBand = memo(function StatBand({
       <section className="fa-stat fa-stat--pulse" aria-label="14-day pulse">
         <span className="fa-stat__head">
           14-day pulse
-          <button
+          <CovenButton
+            variant="ghost"
+            density="compact"
+            size="icon"
             type="button"
-            className="fa-icon-btn fa-icon-btn--xs focus-ring"
+            className="fa-icon-btn focus-ring"
             onClick={onTogglePulse}
             aria-expanded={pulseOpen}
             title={pulseOpen ? "Collapse the activity detail" : "Expand the activity detail"}
@@ -485,7 +489,7 @@ export const StatBand = memo(function StatBand({
               width={11}
               aria-hidden
             />
-          </button>
+          </CovenButton>
         </span>
         <PulseBars
           pulse={pulse}
@@ -643,10 +647,10 @@ export const SelfHealStrip = memo(function SelfHealStrip({
           <Icon name="ph:hand-grabbing" width={12} aria-hidden />
           drag to scroll · select a card for detail
         </span>
-        <button type="button" className="fa-ghost-btn focus-ring" onClick={onViewAll} title="Open the full request board">
+        <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onViewAll} title="Open the full request board">
           <Icon name="ph:arrows-out-simple" width={11} aria-hidden />
           Board
-        </button>
+        </CovenButton>
         {pageCount > 1 ? (
           <>
             <span className="fa-dots" role="group" aria-label="Request pages">
@@ -662,22 +666,28 @@ export const SelfHealStrip = memo(function SelfHealStrip({
               ))}
             </span>
             <span className="fa-band-page">{page + 1} / {pageCount}</span>
-            <button
+            <CovenButton
+              variant="ghost"
+              density="compact"
+              size="icon"
               type="button"
-              className="fa-icon-btn fa-icon-btn--xs focus-ring"
+              className="fa-icon-btn focus-ring"
               onClick={() => step(-1)}
               aria-label="Previous requests"
             >
               <Icon name="ph:caret-left" width={11} aria-hidden />
-            </button>
-            <button
+            </CovenButton>
+            <CovenButton
+              variant="ghost"
+              density="compact"
+              size="icon"
               type="button"
-              className="fa-icon-btn fa-icon-btn--xs focus-ring"
+              className="fa-icon-btn focus-ring"
               onClick={() => step(1)}
               aria-label="More requests"
             >
               <Icon name="ph:caret-right" width={11} aria-hidden />
-            </button>
+            </CovenButton>
           </>
         ) : null}
       </div>
@@ -790,10 +800,10 @@ export const PulseOverlay = memo(function PulseOverlay({
           {peak && peak.count > 0 ? ` · peak ${peak.label}` : ""}
         </span>
         <span className="fa-band-hint">select a bar to filter the session list</span>
-        <button type="button" className="fa-ghost-btn focus-ring" onClick={onClose} title="Collapse · Esc">
+        <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onClose} title="Collapse · Esc">
           <Icon name="ph:arrows-in-simple" width={12} aria-hidden />
           Collapse
-        </button>
+        </CovenButton>
       </div>
       <FamiliarActivityLattice
         lattice={lattice}

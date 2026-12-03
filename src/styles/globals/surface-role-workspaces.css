@@ -80,37 +80,6 @@
   flex-shrink: 0;
 }
 
-.role-surface-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 3px 10px;
-  background: transparent;
-  cursor: pointer;
-  transition: color 0.12s, border-color 0.12s, background 0.12s;
-}
-
-.role-surface-chip:hover {
-  color: var(--text-primary);
-  border-color: var(--border-strong);
-  background: var(--bg-hover);
-}
-
-.role-surface-chip--accent {
-  color: var(--accent-presence-foreground);
-  background: var(--accent-presence);
-  border-color: transparent;
-}
-
-.role-surface-chip--accent:hover {
-  color: var(--accent-presence-foreground);
-  background: var(--accent-presence-hover);
-}
-
 .role-surface-overflow-label {
   display: flex;
   align-items: center;
@@ -392,39 +361,10 @@
 
 .role-surface-inline-form input,
 .role-surface-stack-form input,
-.role-surface-field input,
-.role-surface-field select {
+.role-surface-field :is(input, select) {
   flex: 1;
   min-width: 0;
   width: 100%;
-  color: var(--text-primary);
-  background: color-mix(in oklch, var(--bg-base, var(--background)) 60%, transparent);
-  border: 1px solid var(--input);
-  border-radius: var(--radius-sm);
-  padding: 5px var(--space-2);
-}
-
-/* Desktop-only compact sizes; on touch the global `max(16px, 1em)` input rule
-   applies so iOS Safari doesn't auto-zoom the fields on focus. */
-@media (pointer: fine) {
-  .role-surface-inline-form input,
-  .role-surface-stack-form input,
-  .role-surface-field input,
-  .role-surface-field select {
-    font-size: var(--text-sm);
-  }
-  .role-surface-notes {
-    font-size: var(--text-base);
-  }
-}
-
-.role-surface-inline-form input:focus-visible,
-.role-surface-stack-form input:focus-visible,
-.role-surface-field input:focus-visible,
-.role-surface-field select:focus-visible,
-.role-surface-notes:focus-visible {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 1px;
 }
 
 .role-surface-field {
@@ -453,11 +393,6 @@
   min-height: 220px;
   resize: vertical;
   line-height: 1.6;
-  color: var(--text-primary);
-  background: color-mix(in oklch, var(--bg-base, var(--background)) 55%, transparent);
-  border: 1px solid var(--input);
-  border-radius: var(--radius-md);
-  padding: 10px var(--space-3);
 }
 
 .role-surface-notes--short { min-height: 90px; }

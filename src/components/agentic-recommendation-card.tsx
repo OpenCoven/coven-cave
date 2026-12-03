@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -151,17 +152,18 @@ export function AgenticRecommendationCard({
         </div>
       </header>
 
-      <details className="agentic-recommendation-card__why">
-        <summary className="focus-ring">Why this recommendation?</summary>
-        <p>{recommendation.rationale}</p>
-        {recommendation.rankReasons.length > 0 ? (
-          <ul>
-            {recommendation.rankReasons.map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
-        ) : null}
-      </details>
+      <Disclosure className="agentic-recommendation-card__why" summary="Why this recommendation?">
+        <DisclosureSection>
+          <p>{recommendation.rationale}</p>
+          {recommendation.rankReasons.length > 0 ? (
+            <DisclosureList>
+              {recommendation.rankReasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </DisclosureList>
+          ) : null}
+        </DisclosureSection>
+      </Disclosure>
 
       <div className="agentic-recommendation-card__evidence" aria-label="Evidence">
         <span className="agentic-recommendation-card__label">Evidence</span>
@@ -182,16 +184,15 @@ export function AgenticRecommendationCard({
         <p>{reversibilityCopy}</p>
         {isBlocked ? <p className="agentic-recommendation-card__blocked">Blocked — review the checks below.</p> : null}
         {recommendation.verification.checks.length > 0 ? (
-          <details className="agentic-recommendation-card__checks">
-            <summary className="focus-ring">Verification details</summary>
-            <ul>
+          <Disclosure className="agentic-recommendation-card__checks" summary="Verification details" preview={recommendation.verification.checks.length}>
+            <DisclosureList>
               {recommendation.verification.checks.map((check) => (
                 <li key={check.id} data-state={check.state}>
                   {verificationLabels[check.state]} — {check.detail}
                 </li>
               ))}
-            </ul>
-          </details>
+            </DisclosureList>
+          </Disclosure>
         ) : null}
       </section>
 

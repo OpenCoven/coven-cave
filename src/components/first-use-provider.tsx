@@ -1,6 +1,7 @@
 "use client";
 
-import { CHAT_REPLY_COMPLETED_EVENT } from "@/lib/setup-events";
+import { getOnboardingBootstrapStatusSnapshot } from "@/lib/onboarding-bootstrap-status";
+import { CHAT_REPLY_COMPLETED_EVENT, SETUP_BACKGROUNDED_EVENT } from "@/lib/setup-events";
 import { FIRST_REPLY_AT_KEY } from "@/lib/first-run-stamps";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { parseFirstUseState, type FirstUseAction, type FirstUseContextResolution, type FirstUseState } from "@/lib/first-use";
@@ -78,7 +79,8 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
       setPayload(next);
       setError(null);
       setLoaded(true);
-      if (firstLoad.current && !suppressionRef.current && next.state.revision === 0) setOpen(true);
+      const bootstrapStatus = getOnboardingBootstrapStatusSnapshot().state?.status;
+      if (firstLoad.current && !suppressionRef.current && next.state.revision === 0 && bootstrapStatus !== "running" && bootstrapStatus !== "failed") setOpen(true);
       firstLoad.current = false;
       return next;
     } catch (cause) {
@@ -95,7 +97,15 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
       suppressionRef.current = window.localStorage.getItem("cave:first-use:suppressed") === "1";
       setSuppressed(suppressionRef.current);
     } catch { /* Storage may be unavailable. */ }
+    // Backgrounding local setup returns to the workspace. Leave its progress
+    // and Retry action reachable even if the introduction request is in flight.
+    const onSetupBackgrounded = () => {
+      firstLoad.current = false;
+      setOpen(false);
+    };
+    window.addEventListener(SETUP_BACKGROUNDED_EVENT, onSetupBackgrounded);
     void refresh();
+    return () => window.removeEventListener(SETUP_BACKGROUNDED_EVENT, onSetupBackgrounded);
   }, [refresh]);
   useEffect(() => {
     const reload = () => { void refresh(); };

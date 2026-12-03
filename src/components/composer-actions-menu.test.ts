@@ -202,7 +202,7 @@ assert.match(
   "native-button rows do not carry a checked-row aria-checked",
 );
 
-assert.match(options, /role="radiogroup"/);
+assert.match(options, /<SegmentedRadioGroup\s+aria-label=\{label\}\s+value=\{value\}\s+options=\{visibleOptions\}\s+onValueChange=\{onChange\}/);
 assert.match(options, /ComposerHostChoices/);
 assert.match(options, /ConnectHostDialog/);
 assert.match(options, /Save draft as template…/);

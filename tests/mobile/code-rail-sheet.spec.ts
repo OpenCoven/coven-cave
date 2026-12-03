@@ -37,6 +37,7 @@ async function base(page: Page) {
     window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
     window.localStorage.setItem("cave:familiar:nova:last-surface", "chat");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
     window.localStorage.setItem("cave:code-rail:pinned:v1", "false");
   });
   await page.route("**/api/familiars**", (route) =>

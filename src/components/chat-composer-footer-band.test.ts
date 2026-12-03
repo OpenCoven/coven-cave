@@ -51,12 +51,12 @@ assert.match(actionsMenu, /triggerVariant="tools"/, "the grouped actions cascade
 assert.match(edgeActions, /\{isMobile \? composerActionsMenu : null\}/, "narrow layouts keep the floating Tools tab");
 assert.match(
   controlRow,
-  /<div className="cave-composer-control-row">\s*\{isMobile \? \(\s*<ComposerContextMeter[\s\S]*?\/>\s*\) : composerActionsMenu\}/,
+  /<div className="cave-composer-control-row">\s*<div className="cave-composer-utility-row">\s*\{isMobile \? \(\s*<ComposerContextMeter[\s\S]*?\/>\s*\) : composerActionsMenu\}/,
   "desktop puts Tools in the action cluster, where the meter was",
 );
 assert.match(
   controlRow,
-  /<ComposerContextMeter[\s\S]*?<div className="cave-composer-submit-row">[\s\S]*?<EnhanceControl[\s\S]*?aria-label="Voice call"[\s\S]*?aria-label="Send message"/,
+  /<ComposerContextMeter[\s\S]*?<div className="cave-composer-submit-row">[\s\S]*?<EnhanceControl[\s\S]*?aria-label="Voice call"[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "the control row should keep truthful context, Enhance, Voice, and Send in order",
 );
 assert.doesNotMatch(controlRow, /cave-composer-mode-switch/, "access mode belongs in the grouped Response options menu");
@@ -177,7 +177,7 @@ assert.doesNotMatch(
 
 // ── Each chip opens its own picker; the hub popover is gone ─────────────────
 // Project, runtime and model stay primary; git and tuning live in the disclosure.
-assert.match(pill, /aria-label=\{`Project:[\s\S]*?aria-label=\{`Runtime:[\s\S]*?aria-label=\{`Selected model:[\s\S]*?aria-label="More composer options"/, "primary choices remain independently labelled (the model as the selection for the next message, #5954)");
+assert.match(pill, /aria-label=\{`Project:[\s\S]*?aria-label=\{`Runtime:[\s\S]*?aria-label=\{!context\.modelReported \? "Selected model: Runtime default[^"]+" : `Selected model:[\s\S]*?aria-label="More composer options"/, "primary choices remain independently labelled (the model as the selection for the next message, #5954)");
 assert.match(pill, /className="cave-context-controls__secondary" hidden=\{!optionsOpen\}[\s\S]*?aria-label=\{`Worktree:[\s\S]*?aria-label=\{`Branch:[\s\S]*?context\.controlChips\.map/, "secondary options retain independent pickers behind the disclosure");
 assert.match(pill, /const worktreeRef = useRef/, "worktree has its own independent ref anchor");
 assert.match(pill, /const branchRef = useRef/, "branch has its own independent ref anchor");
@@ -320,7 +320,7 @@ assert.match(
   "follow-up rationale should render in a bounded overlay instead of resizing the footer",
 );
 
-// ── Footer action family + circular send ────────────────────────────────────
+// ── Footer action family and send ────────────────────────────────────
 assert.match(
   controlRow,
   /className="cave-composer-footer-action focus-ring"[\s\S]*?<Icon name="ph:microphone"/,
@@ -333,8 +333,8 @@ assert.match(
 );
 assert.match(
   css,
-  /\.cave-composer-send\s*\{[\s\S]*?width:\s*32px;[\s\S]*?height:\s*32px;[\s\S]*?border:\s*1px solid var\(--accent-presence\);[\s\S]*?border-radius:\s*var\(--radius-pill\);[\s\S]*?background:\s*transparent;/,
-  "send should remain the circular 32px accent-outline button",
+  /\.cave-composer-send\s*\{[^}]*?width:\s*32px;[^}]*?height:\s*32px;[^}]*?border:\s*1px solid var\(--accent-presence\);[^}]*?border-radius:\s*var\(--radius-control\);[^}]*?background:\s*transparent;/,
+  "send should use the same control radius as the composer toolbar",
 );
 assert.match(
   transcriptCss,
@@ -412,11 +412,6 @@ assert.match(
   transcriptCss,
   /@media \(max-width: 767px\)[\s\S]*?\.cave-chat-linear \.cave-composer-footer-action,[\s\S]*?\.cave-chat-linear \.cave-composer-plus,[\s\S]*?\.cave-chat-linear \.cave-composer-send \{[\s\S]*?width:\s*var\(--touch-target\);[\s\S]*?height:\s*var\(--touch-target\);/,
   "chat-specific action sizing should restore mobile touch targets",
-);
-assert.match(
-  css,
-  /\.composer-options__choices\s*\{[\s\S]*?flex-wrap:\s*wrap/,
-  "grouped choice panels wrap inside the popover rather than the composer footer",
 );
 
 // ── Adaptive context overflow + header containment + mobile touch targets ────

@@ -4,7 +4,7 @@ import "@/styles/voice-call.css";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "@iconify/react";
+import { Icon } from "@/lib/icon";
 import type { Familiar } from "@/lib/types";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { buildQuotedPrompt, buildReplySnippet, type ReplyTarget } from "@/lib/chat-reply";
@@ -438,17 +438,17 @@ export function VoiceCallOverlay({ familiar: initialFamiliar, sessionId: initial
             {state.state === "live" && <span className="voice-call-overlay__duration">{mm}:{ss}</span>}
             <button ref={voiceButtonRef} type="button" className="voice-call-overlay__voice focus-ring" aria-label="Change familiar voice" title={providerLabel}
               disabled={waiting || state.state === "ending"} onClick={() => setVoiceSettingsOpen(true)}>
-              <Icon icon="ph:waveform" aria-hidden="true" /><span>{voiceLabel || "Voice"}</span><Icon icon="ph:caret-down-bold" aria-hidden="true" />
+              <Icon name="ph:waveform" aria-hidden /><span>{voiceLabel || "Voice"}</span><Icon name="ph:caret-down-bold" aria-hidden />
             </button>
             <button type="button" className="voice-call-overlay__control focus-ring"
               aria-label={arcadeOpen ? "Close Glitter Crypt" : "Play Glitter Crypt"}
               title={arcadeOpen ? "Close Glitter Crypt" : "Play Glitter Crypt"}
               aria-pressed={arcadeOpen} onClick={() => { setArcadeOpen(open => !open); setHistoryOpen(false); }}>
-              <Icon icon="ph:magic-wand-fill" />
+              <Icon name="ph:magic-wand-fill" />
             </button>
             {arcadeOpen && <button type="button" className="voice-call-overlay__control focus-ring"
               aria-label={historyOpen ? "Hide full transcript" : "Show full transcript"} aria-pressed={historyOpen}
-              onClick={() => setHistoryOpen(open => !open)}><Icon icon="ph:chat-text" /></button>}
+              onClick={() => setHistoryOpen(open => !open)}><Icon name="ph:chat-text" /></button>}
           </div>
         </header>
         <div className="voice-call-overlay__body" data-game={arcadeOpen || undefined} data-history={historyOpen || undefined}>
@@ -468,7 +468,7 @@ export function VoiceCallOverlay({ familiar: initialFamiliar, sessionId: initial
               className="voice-call-overlay__arcade-invite focus-ring"
               onClick={() => setArcadeOpen(true)}
             >
-              <Icon icon="ph:magic-wand-fill" aria-hidden="true" />
+              <Icon name="ph:magic-wand-fill" aria-hidden />
               <span>Play Glitter Crypt while you wait</span>
             </button>
           )}
@@ -615,7 +615,7 @@ export function VoiceCallOverlay({ familiar: initialFamiliar, sessionId: initial
           >
             {replyTarget && (
               <div className="voice-call-overlay__reply-target">
-                <Icon icon="ph:arrow-bend-up-left" aria-hidden="true" />
+                <Icon name="ph:arrow-bend-up-left" aria-hidden />
                 <span className="voice-call-overlay__reply-author">{replyTarget.author}</span>
                 <span className="voice-call-overlay__reply-snippet">{replyTarget.snippet}</span>
                 <button
@@ -624,7 +624,7 @@ export function VoiceCallOverlay({ familiar: initialFamiliar, sessionId: initial
                   aria-label="Cancel reply"
                   onClick={() => setReplyTarget(null)}
                 >
-                  <Icon icon="ph:x" />
+                  <Icon name="ph:x" />
                 </button>
               </div>
             )}
@@ -645,7 +645,7 @@ export function VoiceCallOverlay({ familiar: initialFamiliar, sessionId: initial
                 aria-label="Send reply"
                 disabled={replyDraft.trim() === ""}
               >
-                <Icon icon="ph:paper-plane-tilt-fill" />
+                <Icon name="ph:paper-plane-tilt-fill" />
               </button>
             </div>
           </form>
@@ -664,7 +664,7 @@ export function VoiceCallOverlay({ familiar: initialFamiliar, sessionId: initial
               }}
               disabled={state.state !== "live"}
             >
-              <Icon icon={state.muted ? "ph:microphone-slash-fill" : "ph:microphone-fill"} />
+              <Icon name={state.muted ? "ph:microphone-slash-fill" : "ph:microphone-fill"} />
             </button>
             {/* Barge-in without typing: cut the familiar off mid-sentence.
                 Only offered while it is actually speaking, so the control
@@ -677,7 +677,7 @@ export function VoiceCallOverlay({ familiar: initialFamiliar, sessionId: initial
                 title="Stop speaking"
                 onClick={() => liveRef.current?.interrupt?.()}
               >
-                <Icon icon="ph:speaker-slash-fill" />
+                <Icon name="ph:speaker-slash-fill" />
               </button>
             )}
           </div>
