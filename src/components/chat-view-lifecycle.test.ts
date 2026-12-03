@@ -466,7 +466,7 @@ assert.match(
 
 assert.match(
   bubbleSource,
-  /aria-label="Edit message"[\s\S]{0,200}className="cave-copy-btn cave-copy-btn-bubble cave-copy-btn--icon"/,
+  /<IconButton\s+icon="ph:pencil-simple"\s+size="xs"\s+aria-label="Edit message"[\s\S]{0,200}className="cave-copy-btn-bubble"/,
   "Edit renders in the user bubble's CSS-revealed action row with the shared button styling (CHAT-D6-01)",
 );
 

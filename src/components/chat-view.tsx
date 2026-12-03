@@ -208,6 +208,7 @@ import {
   MAX_FILE_MENTIONS,
 } from "@/lib/file-mention";
 import { Modal } from "@/components/ui/modal";
+import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
@@ -9127,14 +9128,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
             <span className="min-w-0 truncate">{reflectError}</span>
           </span>
-          <button
-            type="button"
+          <IconButton
+            icon="ph:x-bold"
+            size="xs"
             onClick={() => setReflectError(null)}
             aria-label="Dismiss reflection error"
-            className="focus-ring grid h-5 w-5 shrink-0 place-items-center rounded hover:bg-[var(--bg-raised)]"
-          >
-            <Icon name="ph:x-bold" width={10} aria-hidden />
-          </button>
+          />
         </div>
       ) : null}
 
@@ -11088,7 +11087,9 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
       {fetchedOutput.status === "error" ? (
         <p role="alert" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
           {tool.outputSessionId ? <>Couldn&apos;t load this output.{" "}
-            <button type="button" onClick={fetchedOutput.retry} className="focus-ring underline">Retry</button>
+            <CovenButton variant="link" density="compact" onClick={fetchedOutput.retry}>
+              Retry
+            </CovenButton>
           </> : "Reload this chat to load its saved output."}
         </p>
       ) : (

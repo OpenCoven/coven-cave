@@ -1392,26 +1392,24 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
         {!pending ? (
           <div className="cave-bubble-actions">
             {onReply ? (
-              <button
-                type="button"
+              <IconButton
+                icon="ph:arrow-bend-up-left"
+                size="xs"
                 aria-label="Reply to message"
                 title="Reply"
                 onClick={onReply}
-                className="cave-copy-btn cave-copy-btn-bubble cave-copy-btn--icon"
-              >
-                <Icon name="ph:arrow-bend-up-left" width={11} aria-hidden />
-              </button>
+                className="cave-copy-btn-bubble"
+              />
             ) : null}
             {onEdit ? (
-              <button
-                type="button"
+              <IconButton
+                icon="ph:pencil-simple"
+                size="xs"
                 aria-label="Edit message"
                 title="Edit and resend"
                 onClick={onEdit}
-                className="cave-copy-btn cave-copy-btn-bubble cave-copy-btn--icon"
-              >
-                <Icon name="ph:pencil-simple" width={11} aria-hidden />
-              </button>
+                className="cave-copy-btn-bubble"
+              />
             ) : null}
             <CopyBubble text={content} />
           </div>

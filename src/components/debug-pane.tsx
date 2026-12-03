@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/lib/icon";
@@ -725,13 +726,9 @@ function DebugPaneInner({ paneKey, snapshot }: { paneKey: string; snapshot: Debu
               <span className="min-w-0 truncate" title={streamStatusError}>
                 stream status: {streamStatusError}
               </span>
-              <button
-                type="button"
-                className="focus-ring shrink-0 underline"
-                onClick={() => void fetchStreamStatus()}
-              >
+              <CovenButton variant="link" density="compact" onClick={() => void fetchStreamStatus()}>
                 Retry
-              </button>
+              </CovenButton>
             </div>
           ) : null}
           {streamStatus ? (
@@ -782,13 +779,9 @@ function DebugPaneInner({ paneKey, snapshot }: { paneKey: string; snapshot: Debu
               <span className="min-w-0 truncate" title={eventsError}>
                 events: {eventsError}
               </span>
-              <button
-                type="button"
-                className="focus-ring shrink-0 underline"
-                onClick={() => void fetchEvents()}
-              >
+              <CovenButton variant="link" density="compact" onClick={() => void fetchEvents()}>
                 Retry
-              </button>
+              </CovenButton>
             </div>
           ) : null}
           {events.length > 0 ? (
@@ -823,13 +816,9 @@ function DebugPaneInner({ paneKey, snapshot }: { paneKey: string; snapshot: Debu
           {tailCapped ? (
             <div className="mt-1 flex items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-2 py-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
               <span>Long event tail — showing the first {events.length} events.</span>
-              <button
-                type="button"
-                className="focus-ring shrink-0 underline"
-                onClick={() => void fetchEvents()}
-              >
+              <CovenButton variant="link" density="compact" onClick={() => void fetchEvents()}>
                 Load more
-              </button>
+              </CovenButton>
             </div>
           ) : null}
         </Section>

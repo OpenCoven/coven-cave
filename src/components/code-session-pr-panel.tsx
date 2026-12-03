@@ -14,6 +14,7 @@
  * /api/github/{checks,comments,review,merge,resolve-thread}.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useCallback, useEffect, useState } from "react";
 import { readGitHubWriteAnswer, isUncertainGitHubWrite, UNREADABLE_GITHUB_WRITE_ANSWER } from "@/lib/github-write-answer";
 import { Icon } from "@/lib/icon";
@@ -302,9 +303,9 @@ function ChecksSection({ state, onRetry }: { state: ChecksState; onRetry: () => 
         <p className="flex items-center gap-2 text-[length:var(--text-xs)] text-[var(--text-muted)]">
           Couldn’t load checks.
           {/* Not a dead end (#5756): review and merge wait on these checks. */}
-          <button type="button" className="focus-ring underline" onClick={onRetry}>
+          <CovenButton variant="link" density="compact" onClick={onRetry}>
             Retry
-          </button>
+          </CovenButton>
         </p>
       ) : rows.length === 0 ? (
         <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">No checks reported.</p>
