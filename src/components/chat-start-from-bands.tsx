@@ -1,5 +1,6 @@
 "use client";
 
+import { IconButton } from "@/components/ui/icon-button";
 import "@/styles/cave-chat.css";
 
 // ── ChatStartFromBands ───────────────────────────────────────────────────────
@@ -200,24 +201,20 @@ export function ChatStartFromBands({
         {pageCount > 1 ? (
           <div className="cave-sf__pager" aria-label={`${activeBand.meta.label} pages`}>
             <span>{page + 1} / {pageCount}</span>
-            <button
-              type="button"
-              className="cave-sf__page-button focus-ring"
+            <IconButton
+              icon="ph:caret-left"
+              variant="secondary"
               aria-label="Previous start-from page"
               disabled={page === 0}
               onClick={() => setPage(page - 1)}
-            >
-              <Icon name="ph:caret-left" width={12} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="cave-sf__page-button focus-ring"
+            />
+            <IconButton
+              icon="ph:caret-right"
+              variant="secondary"
               aria-label="Next start-from page"
               disabled={page === pageCount - 1}
               onClick={() => setPage(page + 1)}
-            >
-              <Icon name="ph:caret-right" width={12} aria-hidden />
-            </button>
+            />
           </div>
         ) : null}
       </div>

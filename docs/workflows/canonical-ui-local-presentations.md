@@ -48,7 +48,7 @@ After removing repetitions, run `node scripts/ui-consistency.mjs --ratchet-prese
 | [chat-find-band.tsx](../../src/components/chat-find-band.tsx) · 306, 312 | Button (adopted) | Preserve the labels and keyboard actions for find options. |
 | [chat-router.tsx](../../src/components/chat-router.tsx) · 769, 804 | Button | Keep chat routing retries and the setup recovery destination. |
 | [chat-settings-view.tsx](../../src/components/chat-settings-view.tsx) · 95, 139 | Input (adopted) | Retain numeric bounds, Enter-to-blur and preference commit behavior. |
-| [chat-start-from-bands.tsx](../../src/components/chat-start-from-bands.tsx) · 203, 212 | IconButton | Keep carousel boundaries and the selected start page. |
+| [chat-start-from-bands.tsx](../../src/components/chat-start-from-bands.tsx) · 203, 212 | IconButton (adopted) | Keep carousel boundaries and the selected start page. |
 | [chat-view.tsx](../../src/components/chat-view.tsx) · 2132, 2136, 2140, 2144 | Button | Keep retry, stop, summarize and attachment availability tied to the active turn. |
 | [chat-view.tsx](../../src/components/chat-view.tsx) · 11051, 11056, 11064 | Button | Retain pending undo and the confirmation needed to revert a file. |
 | [code-composer.tsx](../../src/components/code-composer.tsx) · 201, 253 | Button | Keep the full-thread and continuation destinations tied to the current code session. |

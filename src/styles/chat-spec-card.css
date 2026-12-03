@@ -42,8 +42,8 @@
 }
 
 .chat-spec-card__icon {
-  width: var(--space-9);
-  height: var(--space-9);
+  width: var(--space-10);
+  height: var(--space-10);
 }
 
 .chat-spec-card__content,

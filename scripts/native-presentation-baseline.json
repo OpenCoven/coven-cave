@@ -52,9 +52,6 @@
     "src/components/chat-router.tsx": {
       "button  bg-[var(--bg-raised)] border border-[var(--border-hairline)] hover:bg-[var(--bg-raised)] px-3 py-1.5 rounded-md text-[length:var(--text-sm)] text-[var(--text-primary)]": 2
     },
-    "src/components/chat-start-from-bands.tsx": {
-      "button  cave-sf__page-button focus-ring": 2
-    },
     "src/components/chat-threads-sheet.tsx": {
       "button  absolute bg-[var(--backdrop-scrim)] inset-0": 1
     },

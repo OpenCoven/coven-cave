@@ -628,8 +628,8 @@
   right: var(--space-2);
   z-index: 8;
   display: grid;
-  width: var(--space-7);
-  height: var(--space-7);
+  width: var(--space-8);
+  height: var(--space-8);
   place-items: center;
   border-radius: var(--radius-pill);
   background: color-mix(in oklch, var(--bg-elevated) 82%, transparent);
