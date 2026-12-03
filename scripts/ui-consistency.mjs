@@ -195,7 +195,9 @@ function scanTsxSource(sourcePath, source) {
       const role = node.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "role");
       const isComposerRadio = path === "src/components/composer-options-menu.tsx" && /^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("radio");
       const isXRadio = path === "src/components/role-surfaces/x-comms/segmented.tsx" && tag === "button";
-      if (isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
+      const isFeedbackControl = path === "src/components/auto-mode-feedback-modal.tsx" && (tag === "button" || tag === "textarea");
+      const isHostField = path === "src/components/composer-host-chip.tsx" && isNativeTextField(node, sourceFile, textInputTypes);
+      if (isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
         addFinding("components/no-native-migrated-control", node);
       }
       if (/^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("switch")) {

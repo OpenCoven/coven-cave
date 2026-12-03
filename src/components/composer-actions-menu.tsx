@@ -296,6 +296,7 @@ export function ComposerActionsMenu({
 
       {connectOpen && (
         <ConnectHostDialog
+          returnFocusTo={triggerRef}
           onClose={() => setConnectOpen(false)}
           onConnected={(host) => {
             response.onHostPick(host);

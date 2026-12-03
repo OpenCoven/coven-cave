@@ -258,6 +258,7 @@ export function ComposerOptionsMenu({
       </Popover>
       {connectOpen && (
         <ConnectHostDialog
+          returnFocusTo={anchorRef}
           onClose={() => setConnectOpen(false)}
           onConnected={(host) => {
             onHostPick(host);

@@ -123,6 +123,82 @@ test("Response options preserves Explore and Build permission payloads", { tag: 
     .toBe("full");
 });
 
+test("connection fields retain the draft after a registry failure and retry once", { tag: "@composer-options" }, async ({ page, isMobile }) => {
+  const registrations: unknown[] = [];
+  await page.route("**/api/hosts*", async (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fulfill({ json: { ok: true, hosts: [{ id: "local", kind: "local", label: "This machine" }] } });
+    }
+    registrations.push(route.request().postDataJSON());
+    if (registrations.length === 1) return route.abort();
+    return route.fulfill({ json: { ok: true } });
+  });
+  await setup(page, []);
+  await page.getByTestId("chat-main").getByRole("button", { name: "Tools" }).click();
+  const trigger = page.getByRole("menuitem", { name: /Response options/ });
+  if (isMobile) await trigger.tap();
+  else await trigger.hover();
+  const options = page.getByRole("dialog", { name: "Response options" });
+  await options.getByRole("button", { name: "Connect new host" }).click();
+  const dialog = page.getByRole("dialog", { name: /Connect a new host/ });
+  const host = dialog.getByRole("textbox", { name: "Host", exact: true });
+  const directory = dialog.getByRole("textbox", { name: "Remote directory (optional)" });
+  await expect(dialog.getByRole("button", { name: "Connect", exact: true })).toBeDisabled();
+  await host.fill("staging");
+  await directory.fill("/srv/work");
+  await directory.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("Try again");
+  await expect(host).toHaveAttribute("data-slot", "input");
+  await expect(host).toHaveValue("staging");
+  await expect(directory).toHaveValue("/srv/work");
+  await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(registrations).toEqual(Array(2).fill({ host: "staging", cwd: "/srv/work" }));
+  await expect(page.getByTestId("chat-main").getByRole("button", { name: "Tools" })).toBeFocused();
+});
+
+test("mission feedback preserves keyboard ratings, multiple tags and correction notes", { tag: "@chat-feedback" }, async ({ page }) => {
+  let saved: unknown;
+  await page.route("**/api/auto-mode/feedback", (route) => {
+    saved = route.request().postDataJSON();
+    return route.fulfill({ json: { ok: true } });
+  });
+  await setup(page, []);
+  await page.evaluate((sessionId) => {
+    localStorage.setItem(`cave:auto-mission:${sessionId}`, JSON.stringify({
+      mission: "Review the draft", familiarId: "nova", completedAt: new Date().toISOString(),
+      outcome: "done", feedbackPending: true,
+    }));
+    window.dispatchEvent(new CustomEvent("cave:auto-mission-changed", { detail: { sessionId } }));
+  }, SESSION_ID);
+  const dialog = page.getByRole("dialog", { name: /Auto mission/ });
+  const rating = dialog.getByRole("radiogroup", { name: "Rating, 1 to 5 stars" });
+  await expect(rating.getByRole("radio", { checked: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Save feedback" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Pick a rating");
+  await rating.getByRole("radio", { name: "1 star", exact: true }).press("Home");
+  await rating.getByRole("radio", { name: "1 star", exact: true }).press("ArrowRight");
+  await expect(rating.getByRole("radio", { name: "2 stars" })).toBeChecked();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  const surfaceAlpha = await dialog.evaluate((element) => {
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.fillStyle = getComputedStyle(element).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    return context.getImageData(0, 0, 1, 1).data[3];
+  });
+  expect(surfaceAlpha).toBe(255);
+  for (const name of ["Clear summary", "Left it unfinished"]) {
+    const tag = dialog.getByRole("button", { name });
+    await tag.click();
+    await expect(tag).toHaveAttribute("aria-pressed", "true");
+  }
+  await dialog.getByRole("textbox", { name: "What should it do differently?" }).fill("Check the citations.");
+  await dialog.getByRole("button", { name: "Save feedback" }).click();
+  await expect(dialog).toBeHidden();
+  expect(saved).toEqual({ familiarId: "nova", mission: "Review the draft", rating: 2,
+    liked: "Clear summary", disliked: "Left it unfinished — Check the citations.", freeform: "" });
+});
+
 test("attachments remain removable after picker, drop and paste, without consuming the draft", async ({ page }, testInfo) => {
   const sends: Array<Record<string, unknown>> = [];
   await setup(page, sends);

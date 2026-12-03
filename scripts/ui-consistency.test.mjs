@@ -458,6 +458,10 @@ assert.deepEqual(
 );
 assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Setting = () => <Switch checked={true} />' }), []);
 for (const [path, native, shared] of [
+  ["src/components/composer-host-chip.tsx", '<input type="text" />', "<Input />"],
+  ["src/components/auto-mode-feedback-modal.tsx", "<textarea />", "<Textarea />"],
+  ["src/components/auto-mode-feedback-modal.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
+  ["src/components/auto-mode-feedback-modal.tsx", "<button aria-pressed={on} />", "<Button aria-pressed={on} />"],
   ["src/components/composer-options-menu.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
   ["src/components/role-surfaces/x-comms/segmented.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
   ["src/components/quick-chat-controls.tsx", "<textarea />", "<Textarea />"],

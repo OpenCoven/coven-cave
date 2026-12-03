@@ -39,7 +39,7 @@ pnpm check:ui-consistency
 pnpm check:tokens:defined
 pnpm exec playwright install chromium webkit
 CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts --project=desktop --project=iphone-13
-CI=1 pnpm exec playwright test --grep @composer-options --project=desktop --project=composer-options-iphone
+CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback' --project=desktop --project=composer-options-iphone
 ```
 
 To compare two package revisions, save the first reviewed tarball outside the consumer checkout. Pack the upstream candidate under a new version, pin it with its SHA-256 digest, and repeat the frozen install, build and browser checks. Run the updater again with the archived first package and its original digest to verify rollback. The updater restores the prior manifest and lockfile if resolution fails.
@@ -75,7 +75,7 @@ To verify a cold start, run the Home and Quick Chat cases in `tests/chat-entry-u
 
 ## Radio choice inventory
 
-Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. The remaining 17 JSX radio declarations span nine files.
+Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. The remaining 16 JSX radio declarations span eight files.
 
 | Sources under `src/components/` | Declarations | Behavior the migration must preserve |
 | --- | ---: | --- |
@@ -86,4 +86,4 @@ Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the
 | `composer-host-chip.tsx` | 1 | Host rows include availability and independent removal actions. |
 | `first-use-guide.tsx`, `marketplace/knowledge-pack-seed-modal.tsx` | 3 | Choice cards retain their descriptions, target-specific actions and handoff to an unsent draft or seed review. |
 | `familiar-summoning-circle.tsx` | 6 | Vessel, runtime, agent, profile and aura choices preserve selection, availability and focus recovery. |
-| `auto-mode-feedback-modal.tsx` | 1 | The five-star rating retains its accessible value labels. |
+| `auto-mode-feedback-modal.tsx` | 1 | Migrated. The shared group starts unrated and supports keyboard selection. Each star has an accessible label. The dialog owns tag selection, note routing and the feedback request. |

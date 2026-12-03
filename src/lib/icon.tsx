@@ -337,6 +337,7 @@ export const ICON_NAMES = [
   "ph:traffic-sign",
   "ph:git-fork",
   "ph:star",
+  "ph:star-fill",
   "ph:text-align-left",
   "ph:signpost",
   "ph:arrows-merge",

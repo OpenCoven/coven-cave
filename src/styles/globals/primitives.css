@@ -42,15 +42,10 @@
   width: 100%;
   max-width: 560px;
   max-height: calc(100vh - 2 * var(--space-4));
-  /* Glassmorphic sheet — the dimmed app blurs through the dialog body. */
-  background: var(--glass-raised);
-  backdrop-filter: blur(calc(var(--glass-blur) + 2px)) saturate(var(--glass-saturate));
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
+  /* DialogSurface provides the opaque theme surface, border, radius and elevation. */
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 24px 64px oklch(0 0 0 / 50%);
   animation: ui-modal-enter var(--duration-base) var(--ease-decelerate);
 }
 
@@ -1349,7 +1344,6 @@ html[data-backdrop-on] .glass-overlay {
   .familiar-switcher__popover {
     background: var(--bg-elevated);
   }
-  .ui-modal,
   .ui-dock-chat,
   .cave-cal-detail-panel,
   .familiar-studio__drawer {
@@ -1371,7 +1365,6 @@ html[data-backdrop-on] .glass-overlay {
     background: var(--bg-elevated);
     backdrop-filter: none;
   }
-  .ui-modal,
   .ui-dock-chat,
   .cave-cal-detail-panel,
   .familiar-studio__drawer {

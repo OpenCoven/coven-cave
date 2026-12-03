@@ -32,11 +32,9 @@ assert.match(
   /\.ui-popover \{[\s\S]{0,400}?background: var\(--glass-elevated\);[\s\S]{0,200}?backdrop-filter: blur\(var\(--glass-blur\)\) saturate\(var\(--glass-saturate\)\);/,
   "ui-popover pairs the translucent fill with backdrop blur",
 );
-assert.match(
-  css,
-  /\.ui-modal \{[\s\S]{0,500}?background: var\(--glass-raised\);[\s\S]{0,300}?backdrop-filter: blur\(/,
-  "ui-modal is a glass sheet",
-);
+const dialogLayout = css.match(/\.ui-modal \{([^}]*)\}/)?.[1];
+assert.ok(dialogLayout);
+assert.doesNotMatch(dialogLayout, /(?:^|\n)\s*(?:background|backdrop-filter|box-shadow):/, "dialog layout preserves the opaque public DialogSurface");
 assert.match(
   css,
   /\.ui-modal-backdrop \{[\s\S]{0,300}?backdrop-filter: blur\(/,
