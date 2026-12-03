@@ -7,6 +7,15 @@ breaking config changes; patch releases stay additive.
 
 ## [Unreleased]
 
+## [0.5.24] - 2026-12-03
+
+> Cave now tells you how to recover when a mobile gateway blocks setup or two servers share a discovery record.
+
+### Fixed
+
+- **First-run setup** identifies a mobile gateway startup failure in the dialog and copied diagnostics. If the gateway uses Tailscale, reconnect Tailscale on this computer and click **Retry setup**. If it still fails, check the configured gateway address, port availability, and file permissions. (#6619)
+- **Running two Cave servers** now shows which live server paired clients will find. The second server's web UI remains available. To give both servers independent discovery on macOS, stop the second server and run the command printed in its terminal from its Cave checkout. The command sets a separate `COVEN_CAVE_HOME` and keeps the same port. Settings → Client access also identifies the discovery owner. (#6625)
+
 ## [0.5.23] - 2026-11-30
 
 > Home leads with the composer, Chat pops out into its own window, and Board tasks start and settle on their own.
