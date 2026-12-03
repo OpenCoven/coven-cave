@@ -686,7 +686,6 @@
   }
 
   .github-org-settings__segments button,
-  .github-org-settings__row,
   .github-org-settings__action {
     min-height: var(--touch-target);
   }

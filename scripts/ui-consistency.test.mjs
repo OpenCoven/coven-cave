@@ -465,6 +465,8 @@ for (const type of ['"search"', '{"search"}']) {
 assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Field = () => <Input type="search" />' }), []);
 for (const [path, native, shared] of [
   ["src/components/composer-host-chip.tsx", '<input type="text" />', "<Input />"],
+  ["src/components/settings-github.tsx", '<input type="checkbox" />', "<Checkbox />"],
+  ["src/components/code-new-session.tsx", '<input type="checkbox" />', "<Checkbox />"],
   ["src/components/thread-signals-section.tsx", '<input type="checkbox" />', "<Checkbox />"],
   ["src/components/grimoire-graph-view.tsx", '<input type="checkbox" />', "<Checkbox />"],
   ["src/components/first-use-guide.tsx", '<input type="checkbox" />', "<Checkbox />"],
