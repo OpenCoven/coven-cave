@@ -54,7 +54,7 @@ jobs:
           pnpm exec playwright install --with-deps chromium webkit
           CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/marketplace-skill-builder.spec.ts tests/home-continue-carousel.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/canonical-file-picker.spec.ts tests/board-github-identity.spec.ts tests/x-publish-recovery.spec.ts tests/first-use-journey.spec.ts --project=desktop --project=iphone-13
           CI=1 pnpm exec playwright test --grep @canonical-search --project=desktop --project=canonical-search-iphone
-          CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback' --project=desktop --project=composer-options-iphone
+          CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback|@composer-submit' --project=desktop --project=composer-options-iphone
           CI=1 pnpm exec playwright test tests/familiar-studio-destinations.spec.ts --grep @canonical-file-picker --project=desktop --project=canonical-files-iphone
           CI=1 pnpm exec playwright test --grep @canonical-checkbox --project=desktop --project=canonical-checkbox-iphone
       - name: Propose one checked update per release

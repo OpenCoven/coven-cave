@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
+// These fixtures intercept writes and assert the requests that reach the page router.
+test.use({ serviceWorkers: "block" });
+
 const ISO = "2026-08-25T02:00:00.000Z";
 const SESSION_ID = "composer-access";
 
@@ -292,7 +295,7 @@ for (const width of [1280, 390]) {
   });
 }
 
-test("oversized attachments are explained and pending reads block send until capture finishes", async ({ page }) => {
+test("oversized attachments are explained and pending reads block send until capture finishes", { tag: "@composer-submit" }, async ({ page }) => {
   const sends: Array<Record<string, unknown>> = [];
   await setup(page, sends);
   const chat = page.getByTestId("chat-main");
@@ -326,7 +329,7 @@ test("oversized attachments are explained and pending reads block send until cap
   await expect(chat.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
 });
 
-test("a stop phrase cancels a streaming response while an attachment is still reading", async ({ page }) => {
+test("a stop phrase cancels a streaming response while an attachment is still reading", { tag: "@composer-submit" }, async ({ page }) => {
   await setup(page, []);
   const stops: unknown[] = [];
   await page.route("**/api/chat/stop", route => {
@@ -370,7 +373,7 @@ test("a stop phrase cancels a streaming response while an attachment is still re
   await expect(chat.getByRole("button", { name: "Remove slow.txt", exact: true })).toBeVisible();
 });
 
-test("queued follow-ups can be removed and reordered before automatic delivery", async ({ page }) => {
+test("queued follow-ups can be removed and reordered before automatic delivery", { tag: "@composer-submit" }, async ({ page }) => {
   await setup(page, []);
   const sends: Array<Record<string, unknown>> = [];
   let releaseFirst!: () => void;
@@ -389,9 +392,16 @@ test("queued follow-ups can be removed and reordered before automatic delivery",
   });
   const chat = page.getByTestId("chat-main");
   const draft = chat.locator(".cave-composer-input");
+  const send = chat.getByRole("button", { name: "Send message", exact: true });
+  await draft.focus();
+  await expect(send).toBeDisabled();
+  await expect(send).toHaveAttribute("data-variant", "primary");
   await draft.fill("Start the first response.");
-  await chat.getByRole("button", { name: "Send message", exact: true }).click();
+  await send.click();
   await expect.poll(() => sends.length).toBe(1);
+  const stop = chat.getByRole("button", { name: "Cancel response", exact: true });
+  await expect(stop).toHaveAttribute("data-variant", "destructive");
+  await expect(stop).toHaveAttribute("aria-keyshortcuts", "Escape");
   for (const prompt of ["Follow-up A", "Follow-up B", "Discard this follow-up"]) {
     await draft.fill(prompt);
     await chat.getByRole("button", { name: "Queue message", exact: true }).click();

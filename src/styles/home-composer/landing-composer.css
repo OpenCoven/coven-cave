@@ -193,17 +193,6 @@
   border: 0;
   box-shadow: none;
 }
-.home-composer-card .cave-composer-send {
-  border-radius: var(--radius-control);
-}
-.home-composer-card .cave-composer-send:enabled {
-  border-color: transparent;
-  background: var(--text-primary);
-  color: var(--bg-panel);
-}
-.home-composer-card .cave-composer-send:enabled:hover {
-  background: color-mix(in oklch, var(--text-primary) 84%, var(--bg-hover));
-}
 .home-composer-card .hc-textarea:focus-visible {
   box-shadow: inset 2px 0 var(--ring-focus);
 }
@@ -362,19 +351,4 @@
 @container (max-width: 22rem) {
   .home-composer-card .cave-composer-control-row { flex-wrap: wrap; }
   .home-composer-card .cave-composer-submit-row { margin-inline-start: auto; }
-}
-
-/* Spinner — shown inside the send button while a submit is in flight. */
-.hc-spinner {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  border: 2px solid color-mix(in oklch, var(--foreground) 30%, transparent);
-  border-top-color: var(--foreground);
-  border-radius: 50%;
-  animation: hc-spin 0.6s linear infinite;
-}
-
-@keyframes hc-spin {
-  to { transform: rotate(360deg); }
 }

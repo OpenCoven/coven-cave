@@ -55,7 +55,7 @@ pnpm check:ui-consistency
 pnpm check:tokens:defined
 pnpm exec playwright install chromium webkit
 CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/canonical-file-picker.spec.ts tests/board-github-identity.spec.ts --project=desktop --project=iphone-13
-CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback' --project=desktop --project=composer-options-iphone
+CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback|@composer-submit' --project=desktop --project=composer-options-iphone
 CI=1 pnpm exec playwright test tests/familiar-studio-destinations.spec.ts --grep @canonical-file-picker --project=desktop --project=canonical-files-iphone
 ```
 
@@ -79,6 +79,8 @@ The Board tests open a task from the keyboard, edit and clear a date, toggle dia
 | Notifications | Notice and ListRow | Announcement urgency, undo, mark-read, snooze and retries |
 | Cards and rows | Card and ListRow | Navigation, secondary actions, permissions and data loading |
 | Empty and error states | EmptyState and ErrorState | Recovery actions, local context and duplicate-announcement suppression |
+
+Home and Chat share the primary composer button for Send, Draft plan and Queue. Stop uses the destructive button and keeps its Escape shortcut. Cave controls the destination, attachments, queued messages and cancellation. The product sets the touch target and uses the package for the radius, focus and button colors. The release checks exercise queue ordering, pending file reads and cancellation.
 
 In role rooms, use the public Button, Input and Textarea for standard actions and text entry. Use a selected treatment and a checkmark for the current audience, reserving the accent fill for the publish action. The UI consistency scan flags new raw text fields in these rooms. Chart Room’s overlaid native select preserves the platform picker. Hidden file inputs remain native to preserve file selection and accepted types.
 
