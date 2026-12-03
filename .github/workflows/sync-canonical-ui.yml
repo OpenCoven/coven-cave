@@ -46,7 +46,7 @@ jobs:
           pnpm check:tokens:defined
           pnpm check:ui-consistency
           pnpm exec playwright install --with-deps chromium webkit
-          CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts tests/x-publish-recovery.spec.ts --project=desktop --project=iphone-13
+          CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonical-role-controls.spec.ts tests/canonical-switch.spec.ts tests/board-github-identity.spec.ts tests/x-publish-recovery.spec.ts tests/marketplace-knowledge-pack.spec.ts --project=desktop --project=iphone-13
           CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback' --project=desktop --project=composer-options-iphone
       - name: Propose one checked update per release
         if: steps.release.outputs.version != ''

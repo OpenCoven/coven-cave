@@ -125,6 +125,7 @@ const chartChoiceSurfaces = new Set([
   "src/components/role-surfaces/chart-room-chain.tsx",
   "src/components/role-surfaces/navigator-surface.tsx",
 ]);
+const seedInputTypes = new Set([...textInputTypes, "radio"]);
 const boardInputTypes = new Set([...textInputTypes, "date"]);
 
 function isNativeTextField(node, sourceFile, types) {
@@ -197,7 +198,9 @@ function scanTsxSource(sourcePath, source) {
       const isXRadio = path === "src/components/role-surfaces/x-comms/segmented.tsx" && tag === "button";
       const isFeedbackControl = path === "src/components/auto-mode-feedback-modal.tsx" && (tag === "button" || tag === "textarea");
       const isHostField = path === "src/components/composer-host-chip.tsx" && isNativeTextField(node, sourceFile, textInputTypes);
-      if (isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
+      const isSeedField = path === "src/components/marketplace/knowledge-pack-seed-modal.tsx" &&
+        (isNativeTextField(node, sourceFile, seedInputTypes) || (tag === "button" && tsxStringValues(role?.initializer).includes("radio")));
+      if (isSeedField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
         addFinding("components/no-native-migrated-control", node);
       }
       if (/^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("switch")) {

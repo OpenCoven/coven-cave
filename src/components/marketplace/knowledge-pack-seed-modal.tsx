@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Input } from "@opencoven/ui/components/ui/input";
+import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Modal } from "@/components/ui/modal";
@@ -127,7 +129,6 @@ export function KnowledgePackSeedModal({ open, manifest, alreadyInstalled, onClo
         // GrimoireView. Discard its post-launch landing snapshot so a later
         // navigation cannot display the pre-seed vault until the TTL expires.
         if (target === "vault") invalidateIfDefined("grimoire:knowledge", "grimoire:collections");
-        setSeedResult(seed);
       } catch (error) {
         throw { step: "Seed folders", message: error instanceof Error ? error.message : "Seed failed" };
       }
@@ -145,6 +146,7 @@ export function KnowledgePackSeedModal({ open, manifest, alreadyInstalled, onClo
         }
       }
       setSkillResults(installedSkills);
+      setSeedResult(seed);
       const summary = summarizeSeedResult(seed);
       announce(`Knowledge pack seeded. ${summary}`, "polite");
     } catch (error) {
@@ -181,19 +183,22 @@ export function KnowledgePackSeedModal({ open, manifest, alreadyInstalled, onClo
     >
       <div className="flex flex-col gap-5" aria-live="polite">
         <section className="flex flex-col gap-2">
-          <h3 className="text-[length:var(--text-sm)] font-semibold text-[var(--text-primary)]">1. Choose where the pack should seed</h3>
-          <div className="grid gap-2 @min-[620px]:grid-cols-2">
-            <label className="focus-within:ring-2 focus-within:ring-[var(--ring-focus)] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3">
-              <input className="focus-ring mr-2" type="radio" name="knowledge-pack-target" checked={target === "vault"} onChange={() => setTarget("vault")} />
-              <span className="text-[length:var(--text-base)] font-medium text-[var(--text-primary)]">Knowledge vault</span>
-              <p className="mt-1 text-[length:var(--text-sm)] text-[var(--text-muted)]">Collections appear in the Grimoire; entries start disabled for prompt injection — agents look them up on demand.</p>
-            </label>
-            <label className="focus-within:ring-2 focus-within:ring-[var(--ring-focus)] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3">
-              <input className="focus-ring mr-2" type="radio" name="knowledge-pack-target" checked={target === "project"} onChange={() => setTarget("project")} />
-              <span className="text-[length:var(--text-base)] font-medium text-[var(--text-primary)]">Project folder</span>
-              <p className="mt-1 text-[length:var(--text-sm)] text-[var(--text-muted)]">Seed folders into a project tree, like <code>ok seed</code>.</p>
-            </label>
-          </div>
+          <h3 className="text-[length:var(--text-sm)] font-semibold text-[var(--text-primary)]">Seed destination</h3>
+          <SegmentedRadioGroup<Target>
+            aria-label="Seed destination"
+            value={target}
+            onValueChange={setTarget}
+            disabled={busy || Boolean(seedResult)}
+            options={[
+              { value: "vault", label: "Knowledge vault" },
+              { value: "project", label: "Project folder" },
+            ]}
+          />
+          <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
+            {target === "vault"
+              ? "Create collections in the Grimoire. Agents can look up entries on demand. Entries start with automatic prompt inclusion off."
+              : "Create the pack’s folders and files in the selected project."}
+          </p>
 
           {target === "project" ? (
             <div className="mt-2 flex flex-col gap-3 rounded-lg border border-[var(--border-hairline)] p-3">
@@ -204,20 +209,21 @@ export function KnowledgePackSeedModal({ open, manifest, alreadyInstalled, onClo
                 {!projectsLoading && !projectsError && projects.length === 0 ? (
                   <p role="alert" className="text-[length:var(--text-sm)] text-[var(--danger-text)]">No registered projects are available.</p>
                 ) : (
-                  <ProjectPicker projects={projects} value={projectId} onChange={setProjectId} ariaLabel="Choose project for knowledge pack seed" disabled={busy || projectsLoading} />
+                  <ProjectPicker projects={projects} value={projectId} onChange={setProjectId} ariaLabel="Choose project for knowledge pack seed" disabled={busy || projectsLoading || Boolean(seedResult)} />
                 )}
               </div>
               <label className="flex flex-col gap-1 text-[length:var(--text-sm)] text-[var(--text-muted)]">
                 <span className="font-medium text-[var(--text-secondary)]">Subfolder</span>
-                <input
-                  className="focus-ring rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-2 py-1.5 text-[length:var(--text-base)] text-[var(--text-primary)]"
+                <Input
+                  disabled={busy || Boolean(seedResult)}
                   value={subfolder}
                   onChange={(event) => setSubfolder(event.target.value)}
                   placeholder="project root"
                   aria-invalid={Boolean(subfolderError)}
-                  aria-describedby={subfolderError ? "knowledge-pack-subfolder-error" : undefined}
+                  aria-label="Subfolder"
+                  aria-describedby={subfolderError ? "knowledge-pack-subfolder-hint knowledge-pack-subfolder-error" : "knowledge-pack-subfolder-hint"}
                 />
-                <span>Use up to 3 lowercase slug segments. Empty seeds into the project root.</span>
+                <span id="knowledge-pack-subfolder-hint">Use up to three lowercase folder names separated by slashes. Leave empty to use the project root.</span>
                 {subfolderError ? <span id="knowledge-pack-subfolder-error" role="alert" className="text-[var(--danger-text)]">{subfolderError}</span> : null}
               </label>
             </div>
@@ -226,11 +232,11 @@ export function KnowledgePackSeedModal({ open, manifest, alreadyInstalled, onClo
 
         {manifest.skills.length ? (
           <section className="flex flex-col gap-2">
-            <h3 className="text-[length:var(--text-sm)] font-semibold text-[var(--text-primary)]">2. Install bundled skills</h3>
+            <h3 className="text-[length:var(--text-sm)] font-semibold text-[var(--text-primary)]">Bundled skills</h3>
             <div className="flex flex-col gap-2">
               {manifest.skills.map((skillId) => (
                 <label key={skillId} className="inline-flex items-start gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-2 text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                  <input className="focus-ring mt-0.5" type="checkbox" checked={selectedSkills.has(skillId)} onChange={(event) => toggleSkill(skillId, event.target.checked)} />
+                  <input className="focus-ring mt-0.5 accent-primary" type="checkbox" disabled={busy || Boolean(seedResult)} checked={selectedSkills.has(skillId)} onChange={(event) => toggleSkill(skillId, event.target.checked)} />
                   <span><span className="font-medium text-[var(--text-primary)]">Install the {skillId} skill</span> for local agents.</span>
                 </label>
               ))}
