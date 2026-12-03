@@ -35,9 +35,9 @@ Six adjacent fields also use Input for the Canvas inspector, commit message and 
 | [chat-artifact-viewer.tsx](../../src/components/chat-artifact-viewer.tsx) · 758, 884, 978 | Button | Preserve copy, generation cancellation and the saving state. |
 | [chat-canvas-view.tsx](../../src/components/chat-canvas-view.tsx) · 410, 420 | IconButton | Keep live-preview interaction and fullscreen expansion independently selectable. |
 | [chat-familiar-capabilities.tsx](../../src/components/chat-familiar-capabilities.tsx) · 741, 761 | Button | Keep retry and familiar setup reachable when capability loading fails. |
-| [chat-find-band.tsx](../../src/components/chat-find-band.tsx) · 155, 165 | Button | Keep match-case and whole-word pressed state and query updates. |
-| [chat-find-band.tsx](../../src/components/chat-find-band.tsx) · 179, 189, 199 | IconButton | Previous and next match and close must preserve find navigation. |
-| [chat-find-band.tsx](../../src/components/chat-find-band.tsx) · 306, 312 | Button | Preserve the labels and keyboard actions for find options. |
+| [chat-find-band.tsx](../../src/components/chat-find-band.tsx) · 155, 165 | Button (adopted) | Keep match-case and whole-word pressed state and query updates. |
+| [chat-find-band.tsx](../../src/components/chat-find-band.tsx) · 179, 189, 199 | IconButton (adopted) | Previous and next match and close must preserve find navigation. |
+| [chat-find-band.tsx](../../src/components/chat-find-band.tsx) · 306, 312 | Button (adopted) | Preserve the labels and keyboard actions for find options. |
 | [chat-router.tsx](../../src/components/chat-router.tsx) · 769, 804 | Button | Keep chat routing retries and the setup recovery destination. |
 | [chat-settings-view.tsx](../../src/components/chat-settings-view.tsx) · 95, 139 | Input (adopted) | Retain numeric bounds, Enter-to-blur and preference commit behavior. |
 | [chat-start-from-bands.tsx](../../src/components/chat-start-from-bands.tsx) · 203, 212 | IconButton | Keep carousel boundaries and the selected start page. |

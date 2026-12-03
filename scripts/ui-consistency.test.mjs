@@ -523,6 +523,10 @@ for (const surface of ["canvas-editor", "chat-settings-view", "familiar-studio-b
   assert.deepEqual(fileFindings(path, '<Input /><textarea /><input type="color" />'), []);
 }
 
+assert.deepEqual(fileFindings("src/components/chat-find-band.tsx", "<button /><input />"), [
+  "components/no-native-migrated-control", "components/no-native-migrated-control",
+]);
+
 const roomPath = "src/components/role-surfaces/example.tsx";
 for (const control of ["<input />", '<input type={"email"} />', "<textarea />"]) {
   assert.deepEqual(scanSource({ path: roomPath, source: "export const Field = () => " + control }).map(item => item.rule), ["components/no-native-room-text-field"]);

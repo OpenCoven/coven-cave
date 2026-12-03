@@ -190,5 +190,5 @@ test("split-pane headers keep metadata readable and actions separate at 320–60
     await header.screenshot({ animations: "disabled", path: testInfo.outputPath(`header-${width}.png`) });
   }
   await header.getByRole("button", { name: "Find in conversation", exact: true }).click();
-  await expect(chat.getByRole("textbox", { name: /Find in conversation/ })).toBeVisible();
+  await expect(chat.getByRole("searchbox", { name: /Find in conversation/ })).toBeVisible();
 });

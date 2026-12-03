@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { installChatContext } from "./chat-context-fixture";
 import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { THEME_IDS } from "../src/lib/theme-palettes";
 
@@ -101,6 +102,65 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   await expect(trigger).toBeFocused();
   expect(renderingErrors).toEqual([]);
   await info.attach("theme-samples", { body: JSON.stringify(samples, null, 2), contentType: "application/json" });
+});
+
+test("transcript search keeps its filters, hit navigation and composer draft @canonical-transcript-find", async ({ page }, info) => {
+  await installChatContext(page);
+  await page.goto("/?mode=chat");
+  await expect(page.locator(".chat-surface")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-open-session", {
+    detail: { sessionId: "context-a", familiarId: "cody" },
+  })));
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.locator('[data-turn-id="context-a-999"]')).toBeAttached();
+  const composer = chat.getByRole("textbox", { name: "Message", exact: true });
+  await composer.fill("Keep this draft");
+  await composer.press("ControlOrMeta+f");
+  const search = chat.getByRole("search", { name: "Find in conversation" });
+  const query = search.getByRole("searchbox", { name: "Find in conversation" });
+  await expect(query).toBeFocused();
+  await expect(query.locator("..")).toHaveAttribute("data-slot", "search-field");
+  await query.fill("context-a message");
+  const next = search.getByRole("button", { name: "Next match" });
+  await expect(search.getByRole("list", { name: "Search results" }).getByRole("button").first()).toHaveAttribute("data-slot", "button");
+  await next.click();
+  await expect(search.locator("[aria-live=polite]")).toHaveText("2/1000");
+  await query.press("Shift+Enter");
+  await expect(search.locator("[aria-live=polite]")).toHaveText("1/1000");
+
+  const options = search.getByRole("group", { name: "Match options" });
+  const matchCase = options.getByRole("button", { name: "Match case" });
+  await matchCase.click();
+  await expect(matchCase).toHaveAttribute("aria-pressed", "true");
+  await query.fill("CONTEXT-A MESSAGE");
+  await expect(next).toBeDisabled();
+  await search.getByRole("status").getByRole("button", { name: "Match case" }).click();
+  await expect(next).toBeEnabled();
+  const word = options.getByRole("button", { name: "Whole word" });
+  await word.click();
+  await expect(word).toHaveAttribute("aria-pressed", "true");
+  const controls = search.getByRole("group", { name: /^Match (options|navigation)$/ }).getByRole("button");
+  const sizes = await controls.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()));
+  expect(sizes).toHaveLength(5);
+  const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+  for (const rect of sizes) {
+    expect(rect.x).toBeGreaterThanOrEqual(0);
+    expect(rect.right).toBeLessThanOrEqual(page.viewportSize()!.width);
+    if (coarse) {
+      expect(Math.min(rect.height, rect.width)).toBeGreaterThanOrEqual(44);
+    }
+  }
+  for (const control of [query, search.getByRole("button", { name: "Later matches" })]) {
+    await expect.poll(() => control.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+  }
+  await search.screenshot({ path: info.outputPath("transcript-search.png"), animations: "disabled" });
+  await word.press("Escape");
+  await expect(search).toHaveCount(0);
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveValue("Keep this draft");
 });
 
 test("corner radius follows a saved preference that arrives after Settings opens", async ({ page }) => {

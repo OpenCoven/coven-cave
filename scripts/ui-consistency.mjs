@@ -250,6 +250,9 @@ function scanTsxSource(sourcePath, source) {
       const isComposerRadio = path === "src/components/composer-options-menu.tsx" && /^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("radio");
       const isXRadio = path === "src/components/role-surfaces/x-comms/segmented.tsx" && tag === "button";
       const isFeedbackControl = path === "src/components/auto-mode-feedback-modal.tsx" && (tag === "button" || tag === "textarea");
+      if (path === "src/components/chat-find-band.tsx" && (tag === "button" || tag === "input")) {
+        addFinding("components/no-native-migrated-control", node);
+      }
       const isHostField = path === "src/components/composer-host-chip.tsx" && isNativeTextField(node, sourceFile, textInputTypes);
       const isSetupControl = path === "src/components/first-use-guide.tsx" &&
         (tag === "button" || isNativeTextField(node, sourceFile, setupInputTypes));
