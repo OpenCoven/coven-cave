@@ -44,6 +44,11 @@ test("the packed composer retains named palettes, local fonts and body portal fo
           await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
           await document.fonts.ready;
           const style = getComputedStyle(el);
+          const surface = document.createElement("span");
+          surface.style.backgroundColor = "var(--popover)";
+          el.append(surface);
+          const expectedFill = getComputedStyle(surface).backgroundColor;
+          surface.remove();
           const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
           const luminance = (token: string) => {
             const paint = style.getPropertyValue(token).trim();
@@ -69,6 +74,7 @@ test("the packed composer retains named palettes, local fonts and body portal fo
             primaryHoverContrast: (Math.max(ink, hover) + 0.05) / (Math.min(ink, hover) + 0.05),
             portal: el.parentElement?.parentElement === document.body,
             fill: style.backgroundColor,
+            expectedFill,
             ink: style.color,
             radius: style.borderRadius,
             fonts: bodyStyle.fontFamily,
@@ -79,6 +85,7 @@ test("the packed composer retains named palettes, local fonts and body portal fo
         expect([sample.theme, sample.mode]).toEqual([theme, mode]);
         expect(sample.primaryHoverContrast, `${theme} ${mode} primary hover`).toBeGreaterThanOrEqual(4.5);
         expect(sample.portal).toBe(true);
+        expect(sample.fill, `${theme} ${mode} menu surface`).toBe(sample.expectedFill);
         expect(sample.fill).not.toBe("rgba(0, 0, 0, 0)");
         expect(sample.fill).not.toBe(sample.ink);
         expect(sample.textAvailable).toBe(true);

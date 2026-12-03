@@ -111,6 +111,8 @@ Use the public `FilePickerButton` for a labeled file chooser. The input owns nat
 | Tasks | `src/components/board-inspector.tsx` | The shared attachment button and drag target use the same batch handler and attachment limit. |
 | Familiar Studio | `src/components/familiar-studio-inline.tsx` | The portrait itself is a keyboard-operable replace button and image drop target. |
 
+The shared Popover and its cascading submenus inherit their fill, ink, border, radius and elevation from the public MenuSurface. Cave positions the portal and handles dismissal and focus return. The Memories test compares the rendered graph settings panel with the active theme’s popover token.
+
 ## Checkbox selection
 
 Use the public Checkbox for independent selections. An aggregate control passes `indeterminate` when some eligible rows are selected. Cave supplies the state and decides when to save it. [Upstream specimen](https://ui.opencoven.ai/#checkbox)

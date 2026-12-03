@@ -26,12 +26,10 @@ assert.match(
   "raised glass derives from the theme's raised surface",
 );
 
-// ── Primitives: popover + modal are glass; the scrim gains a depth blur ──────
-assert.match(
-  css,
-  /\.ui-popover \{[\s\S]{0,400}?background: var\(--glass-elevated\);[\s\S]{0,200}?backdrop-filter: blur\(var\(--glass-blur\)\) saturate\(var\(--glass-saturate\)\);/,
-  "ui-popover pairs the translucent fill with backdrop blur",
-);
+// Dialogs and popovers inherit their surfaces from the component package.
+const popoverLayout = css.match(/\.ui-popover \{([^}]*)\}/)?.[1];
+assert.ok(popoverLayout);
+assert.doesNotMatch(popoverLayout, /(?:^|\n)\s*(?:background(?:-color)?|backdrop-filter|border(?:-radius)?|box-shadow):/, "popover positioning preserves the public MenuSurface");
 const dialogLayout = css.match(/\.ui-modal \{([^}]*)\}/)?.[1];
 assert.ok(dialogLayout);
 assert.doesNotMatch(dialogLayout, /(?:^|\n)\s*(?:background|backdrop-filter|box-shadow):/, "dialog layout preserves the opaque public DialogSurface");

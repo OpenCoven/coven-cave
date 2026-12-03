@@ -133,6 +133,15 @@ test("large Memories corpus remains searchable and traversable without query res
     const filterTrigger = page.getByRole("button", { name: "Expand graph filters" });
     await filterTrigger.click();
     const settings = page.getByRole("dialog", { name: "Graph settings" });
+    const expectedSurface = await settings.evaluate(el => {
+      const reference = document.createElement("span");
+      reference.style.backgroundColor = "var(--popover)";
+      el.append(reference);
+      const color = getComputedStyle(reference).backgroundColor;
+      reference.remove();
+      return color;
+    });
+    await expect(settings).toHaveCSS("background-color", expectedSurface);
     const memory = settings.getByRole("group", { name: "Groups" }).getByRole("checkbox", { name: /Memory/ });
     const links = settings.getByRole("group", { name: "Connections" }).getByRole("checkbox", { name: "Links", exact: true });
     await expect(memory).toHaveAttribute("data-slot", "checkbox");
