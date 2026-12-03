@@ -1,3 +1,4 @@
+import { captureViewerFocus } from "./markdown-viewer-focus";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { staticPhosphorIcon } from "@/lib/static-phosphor-icon";
 import { createContext, useEffect, useRef } from "react";
@@ -275,7 +276,8 @@ function wireFilePathLinks(container: HTMLElement, resolve: FileLinkResolver | n
 function openTableLightbox(scroll: HTMLElement, trigger: HTMLButtonElement) {
   const table = scroll.querySelector("table");
   if (!table) return;
-  const overlay = document.createElement("div");
+  const restoreFocus = captureViewerFocus(trigger, ".cave-table-expand-btn");
+  const overlay = document.createElement("dialog");
   overlay.className = "cave-table-lightbox";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
@@ -298,16 +300,19 @@ function openTableLightbox(scroll: HTMLElement, trigger: HTMLButtonElement) {
   panel.append(bar, body);
   overlay.appendChild(panel);
   document.body.appendChild(overlay);
+  overlay.showModal();
   const prevOverflow = document.body.style.overflow;
   document.body.style.overflow = "hidden";
   const dismiss = () => {
     document.body.style.overflow = prevOverflow;
     document.removeEventListener("keydown", onKey);
+    overlay.close();
     overlay.remove();
-    trigger.focus();
+    restoreFocus();
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
+      event.preventDefault();
       event.stopPropagation();
       dismiss();
       return;
@@ -333,6 +338,7 @@ function openTableLightbox(scroll: HTMLElement, trigger: HTMLButtonElement) {
     }
   };
   overlay.addEventListener("click", (event) => { if (event.target === overlay) dismiss(); });
+  overlay.addEventListener("cancel", event => { event.preventDefault(); dismiss(); });
   close.addEventListener("click", dismiss);
   document.addEventListener("keydown", onKey);
   close.focus();

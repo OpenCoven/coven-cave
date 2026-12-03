@@ -32,6 +32,8 @@ Cave tracks the following factory uses in #6613.
 | `chat-tool-run-disclosure.ts` | The native summary drives a details element. Repeated runs preserve their expansion state and keep focus during streamed updates. |
 | `clipboard.ts` | This offscreen textarea supports selecting text for the WebView clipboard fallback. It is removed immediately after copying. |
 
+The table and diagram viewers open above the shell in a native browser dialog. Their controls inherit the public button variants. Run `CI=1 pnpm exec playwright test tests/chat-response-output.spec.ts --grep @chat-feedback --project=desktop --project=composer-options-iphone` to check both viewers, keyboard focus return after Markdown rerenders, zoom, fit, touch sizing and the phone navigation layer. The test saves a screenshot of each open viewer.
+
 ## Reproducing a live update
 
 Start the specimen and linked Cave preview in two terminals using the commands above. Use an upstream worktree reserved for this demonstration. The following command temporarily changes the shared button outline and the dark Coven menu surface. It opens the menu once, takes six before-and-after screenshots across both apps, verifies the restored appearance, and saves the measurements to `live-update.json`. It checks for intervening source edits before restoring either file.

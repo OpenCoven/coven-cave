@@ -471,8 +471,15 @@ test("response table and diagram actions follow shared sizing and restore focus"
   const table = page.getByRole("dialog", { name: "Expanded table" });
   const closeTable = table.getByRole("button", { name: "Close" });
   await expect(closeTable).toBeFocused();
+  expect(await table.evaluate(el => el.matches(":modal"))).toBe(true);
   await expect(table.getByRole("columnheader", { name: "Column A" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("expanded-response-table.png"), animations: "disabled" });
+  // Mermaid can finish rendering while the table is open. Replace the table
+  // markup so the normal MutationObserver wires a new opener before dismissal.
+  await reply.locator(".cave-table-block").evaluate(block => {
+    block.replaceWith(block.querySelector(".cave-table-scroll")!.cloneNode(true));
+  });
+  await expect(reply.locator(".cave-table-expand-btn")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(expandTable).toBeFocused();
 
@@ -481,6 +488,19 @@ test("response table and diagram actions follow shared sizing and restore focus"
   const viewer = page.getByRole("dialog", { name: "Diagram viewer" });
   const close = viewer.getByRole("button", { name: "Close diagram viewer" });
   await expect(close).toBeFocused();
+  expect(await viewer.evaluate(el => el.matches(":modal") && el.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 3)))).toBe(true);
+  for (const mode of ["light", "dark"]) {
+    const paint = await viewer.evaluate((el, mode) => {
+      document.documentElement.dataset.mode = mode;
+      const swatch = document.createElement("span");
+      swatch.style.backgroundColor = "var(--background)";
+      el.append(swatch);
+      const reference = getComputedStyle(swatch).backgroundColor;
+      swatch.remove();
+      return { actual: getComputedStyle(el).backgroundColor, reference };
+    }, mode);
+    expect(paint.actual).toBe(paint.reference);
+  }
   await page.screenshot({ path: info.outputPath("expanded-response-diagram.png"), animations: "disabled" });
   await close.press("Tab");
   await expect(viewer.getByRole("button", { name: "Zoom out" })).toBeFocused();

@@ -118,7 +118,7 @@ for (const sel of ["ui-dock-chat", "ui-tooltip", "familiar-switcher__popover", "
 
 // Feature stylesheets carry the same pairing + their own fallback blocks.
 // (#3264 split: snooze menu → dash-act.css; model popover → cave-composer.css;
-// table lightbox → cave-md.css — each sheet owns its selectors' fallbacks so
+// each sheet owns its selectors' fallbacks so
 // surfaces loading only the split sheet keep opaque glass.)
 const featureSheets: Array<[string, string[]]> = [
   // The shared sparkline's sheet, imported by src/components/ui/sparkline.tsx.
@@ -126,7 +126,6 @@ const featureSheets: Array<[string, string[]]> = [
   ["../styles/dash-act.css", ["dash-snooze__menu"]],
   ["../styles/voice-call.css", ["voice-call-overlay__dialog"]],
   ["../styles/cave-composer.css", ["cave-chat-model-popover"]],
-  ["../styles/cave-md.css", ["cave-table-lightbox__panel"]],
   // flow.css left with the retired FlowView surface (cave-c3yt).
   ["../styles/home-composer.css", ["hc-slash-menu"]],
   ["../styles/summoning-circle.css", ["summoning-dialog"]],

@@ -14,6 +14,7 @@
  * window-level listeners on close.
  */
 
+import { captureViewerFocus } from "./markdown-viewer-focus";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { staticPhosphorIcon } from "@/lib/static-phosphor-icon";
 
@@ -80,7 +81,9 @@ export function openMermaidViewer(source: SVGSVGElement, trigger?: HTMLElement):
 
   const { w: baseW, h: baseH } = naturalSize(source);
 
-  const overlay = document.createElement("div");
+  const previousActive = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const restoreFocus = previousActive ? captureViewerFocus(previousActive, ".cm-mermaid-expand") : undefined;
+  const overlay = document.createElement("dialog");
   overlay.className = "cm-mermaid-viewer";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
@@ -139,10 +142,13 @@ export function openMermaidViewer(source: SVGSVGElement, trigger?: HTMLElement):
 
   const hint = document.createElement("div");
   hint.className = "cm-mermaid-viewer__hint";
-  hint.textContent = "Scroll to zoom · drag to pan · Esc to close";
+  hint.textContent = matchMedia("(pointer: coarse)").matches
+    ? "Drag to pan · Use the buttons to zoom"
+    : "Scroll to zoom · drag to pan · Esc to close";
   overlay.appendChild(hint);
 
   document.body.appendChild(overlay);
+  overlay.showModal();
 
   // --- Transform state -------------------------------------------------------
   let scale = 1;
@@ -282,10 +288,12 @@ export function openMermaidViewer(source: SVGSVGElement, trigger?: HTMLElement):
     window.removeEventListener("pointerup", endDrag);
     window.removeEventListener("keydown", onKey, { capture: true });
     stage.removeEventListener("dblclick", onDblClick);
+    overlay.close();
     overlay.remove();
-    previousActive?.focus?.();
+    restoreFocus?.();
   }
 
+  overlay.addEventListener("cancel", event => { event.preventDefault(); close(); });
   closeBtn.addEventListener("click", close);
   zoomInBtn.addEventListener("click", () => zoomCenter(ZOOM_STEP));
   zoomOutBtn.addEventListener("click", () => zoomCenter(1 / ZOOM_STEP));
@@ -298,7 +306,6 @@ export function openMermaidViewer(source: SVGSVGElement, trigger?: HTMLElement):
   window.addEventListener("keydown", onKey, { capture: true });
   stage.addEventListener("dblclick", onDblClick);
 
-  const previousActive = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   activeViewer = { close };
 
   // Initial fit needs layout — clientWidth/Height are 0 until the overlay is in
