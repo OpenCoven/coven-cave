@@ -5970,9 +5970,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
-        let surfacedMessage = workspaceProjectRequired && typeof firstSendRefusal?.error === "string"
-          ? firstSendRefusal.error
-          : message;
+        let surfacedMessage = message;
+        if (workspaceProjectRequired && typeof firstSendRefusal?.error === "string") {
+          surfacedMessage = firstSendRefusal.error;
+        }
         // Resending a model the server refused can only be refused again, so
         // Retry follows the composer and the composer catches up (#6419).
         const modelRefused = /model_runtime_mismatch|unsupported_model_override/.test(message);
