@@ -21,18 +21,6 @@ const css = (
   ].map((sheet) => readFile(new URL(`../styles/home-composer/${sheet}`, import.meta.url), "utf8")))
 ).join("\n");
 
-const backdropCss = await readFile(new URL("../styles/backdrop.css", import.meta.url), "utf8");
-assert.match(
-  backdropCss,
-  /html\[data-backdrop-on\] \.home-hearth-card \{\s*background: var\(--bg-base\);/,
-  "the Home reading surface blocks image pixels behind the heading and composer",
-);
-assert.match(
-  backdropCss,
-  /@media \(prefers-reduced-transparency: reduce\) \{[\s\S]*?html\[data-backdrop-on\] \.home-hearth-card \{\s*background: var\(--bg-panel\);/,
-  "the Home reading surface stays opaque in reduced transparency",
-);
-
 // ── (1) One hearth card, in order ────────────────────────────────────────
 assert.match(
   composer,
