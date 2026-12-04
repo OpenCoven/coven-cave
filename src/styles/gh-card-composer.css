@@ -433,7 +433,6 @@
   flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--text-primary);
 }
 
 .ghc-pal__desc {
@@ -442,7 +441,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-xs);
-  color: var(--text-secondary);
 }
 
 .ghc-pal__hint {
@@ -450,7 +448,6 @@
   flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
-  color: var(--text-muted);
 }
 
 .ghc-pal__nomatch {
@@ -466,6 +463,10 @@
   border-top: 1px solid var(--border-hairline);
   padding: 5px 9px;
   font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+.ghc-pal__foot .ghc-pal__hint {
   color: var(--text-muted);
 }
 
@@ -497,18 +498,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--text-xs);
-  color: var(--text-primary);
 }
 
 .ghc-pal__role {
   font-size: var(--text-2xs);
-  color: var(--text-secondary);
 }
 
 .ghc-pal__state {
   margin-left: auto;
   font-size: var(--text-2xs);
-  color: var(--accent-presence-soft);
 }
 
 /* ── accordion sections ──────────────────────────────────────────────────── */

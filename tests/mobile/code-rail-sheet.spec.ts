@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { measureCodeRailContrast } from "../fixtures/code-rail-contrast";
+import { measureThemeContrast } from "../fixtures/theme-contrast";
 
 // PR 3 / Task 3: below the mobile breakpoint the code rail (WorkspaceRail) has
 // no room for the third-column Panel, so it is presented as a full-height
@@ -164,10 +164,10 @@ test.describe("mobile code-rail slide-over sheet", () => {
     await sheet.getByRole("button", { name: "Exit code rail fullscreen" }).click();
 
     await page.mouse.move(0, 0);
-    const samples = await measureCodeRailContrast(changes);
+    const samples = await measureThemeContrast(changes, { icon: null, badge: '[data-slot="badge"]' });
     await testInfo.attach("rail-contrast", { body: JSON.stringify(samples), contentType: "application/json" });
     // The Tasks opener uses the same selected ink for its visible Code label.
-    expect(samples.filter(sample => sample.icon < 4.5 || sample.badge < 4.5)).toEqual([]);
+    expect(samples.filter(sample => sample.ratio < 4.5)).toEqual([]);
     await sheet.screenshot({ path: testInfo.outputPath("open-code-rail.png"), animations: "disabled" });
 
     // Dismiss: tapping the backdrop closes the sheet and restores aria-expanded.

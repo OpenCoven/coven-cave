@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { measureThemeContrast } from "./fixtures/theme-contrast";
 
 // GitHub chat cards end-to-end (cave-fpqx.9 / cave-076kh, design
 // docs/chat-github-integration.md §8 + "Final Card Components.dc.html" §01):
@@ -184,6 +185,8 @@ test("GitHub picker choices preserve selection, draft and focus @canonical-revie
   await addLabel.click();
   const label = card.getByRole("button", { name: "chat", exact: true });
   await expect(label).toHaveAttribute("aria-pressed", "true");
+  const colors = await measureThemeContrast(label, { name: ".ghc-pal__name", state: ".ghc-pal__state" });
+  expect(colors.filter(sample => sample.ratio < 4.5)).toEqual([]);
   await label.click();
   await expect(label).toHaveAttribute("aria-pressed", "false");
   await expect(draft).toHaveValue("Please review @buns ");

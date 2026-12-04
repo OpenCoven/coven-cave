@@ -1,16 +1,19 @@
 import type { Locator } from "@playwright/test";
 import { THEME_IDS } from "../../src/lib/theme-palettes";
 
-// The translucent selected background composites over the rail strip, whose
-// surface differs from a standalone button specimen in some light palettes.
-export async function measureCodeRailContrast(changes: Locator) {
-  return changes.evaluate(async (button, themes) => {
+/** Measure foregrounds over their rendered solid-color layers in each Cave palette. */
+export async function measureThemeContrast(control: Locator, selectors: Record<string, string | null>) {
+  return control.evaluate(async (button, { themes, selectors }) => {
     const root = document.documentElement;
     const initialTheme = root.getAttribute("data-theme");
     const initialMode = root.getAttribute("data-mode");
-    const badge = button.querySelector('[data-slot="badge"]');
     const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    if (!badge || !canvas) throw new Error("The rail contrast check needs a visible change count and a canvas.");
+    if (!canvas) throw new Error("Contrast measurements require a 2D canvas.");
+    const targets = Object.entries(selectors).map(([field, selector]) => {
+      const element = selector === null ? button : button.querySelector(selector);
+      if (!element) throw new Error("Missing contrast target: " + field);
+      return { field, element };
+    });
 
     function luminance(layers: string[]) {
       canvas!.clearRect(0, 0, 1, 1);
@@ -19,7 +22,7 @@ export async function measureCodeRailContrast(changes: Locator) {
         canvas!.fillRect(0, 0, 1, 1);
       }
       const [red, green, blue, alpha] = canvas!.getImageData(0, 0, 1, 1).data;
-      if (alpha !== 255) throw new Error("The rail contrast check needs an opaque underlying surface.");
+      if (alpha !== 255) throw new Error("Contrast measurements need an opaque underlying surface.");
       const linear = (byte: number) => {
         const channel = byte / 255;
         return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
@@ -31,8 +34,13 @@ export async function measureCodeRailContrast(changes: Locator) {
       const layers: string[] = [];
       for (let node: Element | null = target; node; node = node.parentElement) {
         const style = getComputedStyle(node);
-        if (style.backgroundImage !== "none") throw new Error("Measure the rendered image beneath the rail control.");
+        if (style.backgroundImage !== "none") throw new Error("Sample the rendered image behind this control.");
         layers.unshift(style.backgroundColor);
+        // A solid layer hides all images and surfaces behind it.
+        canvas!.clearRect(0, 0, 1, 1);
+        canvas!.fillStyle = style.backgroundColor;
+        canvas!.fillRect(0, 0, 1, 1);
+        if (canvas!.getImageData(0, 0, 1, 1).data[3] === 255) break;
       }
       const background = luminance(layers);
       const foreground = luminance([...layers, getComputedStyle(target).color]);
@@ -45,8 +53,8 @@ export async function measureCodeRailContrast(changes: Locator) {
         for (const mode of ["dark", "light"]) {
           Object.assign(root.dataset, { theme, mode });
           await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-          await Promise.allSettled([...button.getAnimations(), ...badge.getAnimations()].map(animation => animation.finished));
-          samples.push({ theme, mode, icon: contrast(button), badge: contrast(badge) });
+          await Promise.allSettled(button.getAnimations({ subtree: true }).map(animation => animation.finished));
+          for (const { field, element } of targets) samples.push({ theme, mode, field, ratio: contrast(element) });
         }
       }
     } finally {
@@ -56,5 +64,5 @@ export async function measureCodeRailContrast(changes: Locator) {
       else root.setAttribute("data-mode", initialMode);
     }
     return samples;
-  }, THEME_IDS);
+  }, { themes: THEME_IDS, selectors });
 }
