@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createDefaultPreferences } from "../src/lib/preferences-schema";
+import { installOverviewFixture } from "./fixtures/home-overview";
 import { THEME_IDS } from "../src/lib/theme-palettes";
 
 test("the packed composer retains named palettes, local fonts and body portal focus", async ({ page }, info) => {
@@ -183,4 +184,51 @@ test("Backdrop saves slider edits and profile axes wait for Save changes", async
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect.poll(() => profileWrites).toBe(1);
   expect(profile.personality.axes.ei).toBe(before - 1);
+});
+
+test("notification actions share the canonical button and restore row focus @canonical-notification-actions", async ({ page, isMobile }, info) => {
+  const now = new Date().toISOString();
+  const title = "Review the new workspace";
+  const items = [{ id: "review", title, kind: "agent", status: "fired", source: "system", createdAt: now, updatedAt: now, firedAt: now, readAt: null, recurrence: { type: "none" } }];
+  await installOverviewFixture(page, 200, items);
+  await page.goto("/?mode=home");
+  await page.locator(".notification-bell__trigger:visible").click();
+  const panel = page.getByRole("dialog", { name: "Notifications", exact: true });
+  const row = panel.getByRole("listitem").filter({ hasText: title });
+  const more = row.getByRole("button", { name: `More actions: ${title}` });
+  const snooze = row.getByRole("button", { name: `Snooze: ${title}` });
+  if (isMobile) {
+    await more.click();
+    const actions = row.getByRole("group", { name: `Actions for ${title}` });
+    for (const action of await actions.getByRole("button").all()) {
+      await expect(action).toHaveAttribute("data-slot", "button");
+      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    const read = row.getByRole("button", { name: "Mark read", exact: true });
+    await expect(read).toBeFocused();
+    const [request] = await Promise.all([
+      page.waitForRequest(req => req.method() === "POST" && new URL(req.url()).pathname === "/api/inbox/bulk"),
+      read.press("Enter"),
+    ]);
+    expect(request.postDataJSON()).toMatchObject({ action: "read", ids: ["review"] });
+    await expect(more).toBeFocused();
+    await more.press("Enter");
+    await row.getByRole("button", { name: "Snooze…" }).click();
+  } else {
+    await snooze.click();
+  }
+  const choices = row.getByRole("group", { name: `Snooze ${title} for` });
+  const buttons = choices.getByRole("button");
+  await expect(buttons.first()).toBeFocused();
+  for (const choice of await buttons.all()) {
+    await expect(choice).toHaveAttribute("data-slot", "button");
+    if (isMobile) expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  const summary = await row.locator(".notification-row__main").boundingBox();
+  const tray = await choices.boundingBox();
+  expect(tray!.y).toBeGreaterThanOrEqual(summary!.y + summary!.height - 1);
+  await panel.screenshot({ path: info.outputPath("notification-snooze.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(choices).toHaveCount(0);
+  await expect(isMobile ? more : snooze).toBeFocused();
 });
