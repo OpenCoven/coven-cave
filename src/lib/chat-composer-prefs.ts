@@ -85,6 +85,18 @@ export function readChatAccess(storage: Pick<Storage, "getItem"> | null, session
   return readChatComposerPrefs(storage).permissionMode;
 }
 
+/** Capture the opening mode once. Later workspace defaults apply to new chats. */
+export function bindChatAccess(storage: Pick<Storage, "getItem" | "setItem">, sessionId: string | null): CommandPermissionMode {
+  const mode = readChatAccess(storage, sessionId);
+  if (sessionId) {
+    try {
+      const key = sessionAccessKey(sessionId);
+      if (storage.getItem(key) !== mode) storage.setItem(key, mode);
+    } catch { /* Storage may be unavailable in a private window. */ }
+  }
+  return mode;
+}
+
 export function chooseChatAccess(sessionId: string | null, mode: CommandPermissionMode) {
   try {
     const storage = window.localStorage;

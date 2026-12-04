@@ -131,7 +131,7 @@ import {
   chatFoldLabel,
   chatTranscriptFold,
 } from "@/lib/chat-transcript-fold";
-import { chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
+import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import { shouldShowDockedComposer } from "@/lib/chat-composer-visibility";
 import { isFlowSession, useFlowDiscussion } from "@/lib/flow-discussion";
 import { newSessionDefaultsMatch } from "@/lib/chat-new-session-defaults";
@@ -2545,7 +2545,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     return reviewed === "read" || reviewed === "full" ? reviewed : readChatAccess(typeof window === "undefined" ? null : window.localStorage, sessionId);
   });
   useEffect(() => {
-    if (sessionId || !initialControls?.permissionMode) setPermissionMode(readChatAccess(window.localStorage, sessionId));
+    if (sessionId || !initialControls?.permissionMode) setPermissionMode(bindChatAccess(window.localStorage, sessionId));
     return subscribeChatAccess(sessionId, () => setPermissionMode(readChatAccess(window.localStorage, sessionId)));
   }, [sessionId, initialControls?.permissionMode]);
   // Composer Host chip: null = auto — the conversation's recorded host, else

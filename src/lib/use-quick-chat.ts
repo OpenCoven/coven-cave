@@ -24,7 +24,7 @@ import type {
 import { resolveQuickChatTarget, type QuickChatTarget } from "@/lib/quick-chat";
 import { streamFamiliarText } from "@/lib/familiar-stream";
 import type { Familiar } from "@/lib/types";
-import { chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs } from "@/lib/chat-composer-prefs";
+import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import type { CommandPermissionMode } from "@/lib/command-controls";
 import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
 import { useFirstUse } from "@/components/first-use-provider";
@@ -727,7 +727,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
 
   useEffect(() => {
     const restoreMode = () => setPermissionMode(readChatAccess(window.localStorage, sessionId));
-    restoreMode();
+    setPermissionMode(bindChatAccess(window.localStorage, sessionId));
     return subscribeChatAccess(sessionId, restoreMode);
   }, [firstUse.loaded, sessionId]);
 
