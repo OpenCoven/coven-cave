@@ -62,6 +62,11 @@ function skillCounts(skills: SkillStageUpdate[]): string {
 function useSkillAnnouncement(skills: SkillStageUpdate[], live: boolean) {
   const previousSkills = useRef<Map<string, SkillStageUpdate> | null>(null);
   const liveRegion = useRef<HTMLSpanElement>(null);
+  const frame = useRef(0);
+
+  useEffect(() => () => {
+    if (frame.current) cancelAnimationFrame(frame.current);
+  }, []);
 
   useEffect(() => {
     const previous = previousSkills.current;
@@ -72,12 +77,21 @@ function useSkillAnnouncement(skills: SkillStageUpdate[], live: boolean) {
       if (stage === "done" && !previousSkill) return false;
       return previousSkill?.stage !== stage || previousSkill.note !== note;
     });
-    if (changed.length && liveRegion.current) {
-      liveRegion.current.textContent = changed.map(({ name, stage, note }) => {
-        const outcome = stage !== "done" && note && note.length <= 240 && !note.includes("\n") ? ` ${note}` : "";
-        return `${name}. ${stageLabels[stage]}.${outcome}`;
-      }).join(" ");
-    }
+    if (!changed.length || !liveRegion.current) return;
+
+    const message = changed.map(({ name, stage, note }) => {
+      const outcome = stage !== "done" && note && note.length <= 240 && !note.includes("\n") ? ` ${note}` : "";
+      return `${name}. ${stageLabels[stage]}.${outcome}`;
+    }).join(" ");
+
+    // Give the empty region a paint before its first update so assistive
+    // technology can register it when the first skill marker arrives.
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      frame.current = requestAnimationFrame(() => {
+        if (liveRegion.current) liveRegion.current.textContent = message;
+      });
+    });
   }, [live, skills]);
 
   return liveRegion;
@@ -100,10 +114,10 @@ export function SkillRunSummary({
   const liveRegion = (
     <span ref={liveRegionRef} className="sr-only" role="status" aria-live="polite" aria-atomic="true" />
   );
-  if (!skills.length && !live) return null;
+  if (!skills.length) return null;
 
   return (
-    <div className={skills.length ? "cave-skill-run" : undefined}>
+    <div className="cave-skill-run">
       {!open ? liveRegion : null}
       {activeSkills.length > 0 ? (
         <ul className="cave-skill-run__list cave-skill-run__list--inline" aria-label="Skills needing attention">
@@ -121,19 +135,17 @@ export function SkillRunSummary({
           ))}
         </ul>
       ) : null}
-      {skills.length ? (
-        <Button
-          ref={triggerRef}
-          type="button"
-          density="compact"
-          variant="ghost"
-          aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
-        >
-          <Icon name="ph:sparkle" width={14} aria-hidden />
-          Run activity
-        </Button>
-      ) : null}
+      <Button
+        ref={triggerRef}
+        type="button"
+        density="compact"
+        variant="ghost"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <Icon name="ph:sparkle" width={14} aria-hidden />
+        Run activity
+      </Button>
       <Modal open={open} title="Run skills" onClose={() => setOpen(false)} returnFocusTo={triggerRef} cycleTabFocus>
         {liveRegion}
         {skills.length > 1 ? <p className="cave-skill-run__counts">{skillCounts(skills)}</p> : null}
