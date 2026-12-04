@@ -6,7 +6,7 @@ import { THEME_IDS } from "../src/lib/theme-palettes";
 
 test.use({ serviceWorkers: "block" });
 
-test("the packed composer retains named palettes, local fonts and body portal focus", async ({ page }, info) => {
+test("the packed composer retains named palettes, local fonts and body portal focus", async ({ page, isMobile }, info) => {
   const renderingErrors: string[] = [];
   page.on("pageerror", error => renderingErrors.push(error.message));
   page.on("console", event => {
@@ -16,6 +16,7 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   await installChatContext(page);
   await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.goto("/");
+  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
   const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
   await expect(composer).toBeVisible({ timeout: 45_000 });
   const trigger = composer.getByRole("button", { name: "Tools", exact: true });
