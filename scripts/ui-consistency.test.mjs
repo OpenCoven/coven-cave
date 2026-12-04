@@ -168,7 +168,7 @@ const allowedBeautifulUiPaths = [
 const allowedBeautifulUiFiles = new Set(["src/styles/beautiful-ui.css"]);
 const buiMatches = spawnSync(
   "git",
-  ["grep", "--untracked", "-n", "-I", "-E", "\\bbui-[a-z0-9-]+\\b", "--", "src"],
+  ["grep", "--untracked", "-n", "-I", "-w", "-E", "bui-[a-z0-9-]+", "--", "src"],
   {
     cwd: fileURLToPath(repoRoot),
     encoding: "utf8",

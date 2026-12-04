@@ -38,6 +38,7 @@ import cssContract from "../../scripts/css-source-contract.cjs";
 }
 
 import {
+  BANKED_UNDEFINED_NO_FALLBACK,
   analyzeSources,
   assessTokenReferences,
   blankCssNoise,
@@ -267,36 +268,23 @@ const names = (list: { name: string }[]) => list.map((x) => x.name);
     "the defined token on the same line is never implicated",
   );
 
-  // The "went UP" branch, isolated: a banked name over its banked count.
-  const overBank = assessTokenReferences({
-    undefinedRefs: Array.from({ length: 2 }, (_, i) => ({
-      name: "--bui-shadow-bui-btn",
-      fallback: false,
-      file: "vendor-fixture.css",
-      line: 240 + i,
-    })),
-    themeScopedOnlyRefs: [],
-    dynamicSites: [],
-  });
-  assert.equal(overBank.ok, false);
-  assert.ok(
-    overBank.failures.some((f: string) => f.includes("--bui-shadow-bui-btn") && f.includes("went UP")),
-    `a banked name over its count must fail: ${overBank.failures.join(" | ")}`,
-  );
+  for (const [name, allowance] of BANKED_UNDEFINED_NO_FALLBACK) {
+    const assessCount = (count: number) => assessTokenReferences({
+      undefinedRefs: Array.from({ length: count }, (_, index) => ({
+        name, fallback: false, file: "vendor-fixture.css", line: index + 1,
+      })),
+      themeScopedOnlyRefs: [],
+      dynamicSites: [],
+    });
 
-  // …and exactly at the banked count it must NOT fail, or the gate fires on
-  // the tree it was measured against.
-  const atBank = assessTokenReferences({
-    undefinedRefs: Array.from({ length: 1 }, (_, i) => ({
-      name: "--bui-shadow-bui-btn",
-      fallback: false,
-      file: "vendor-fixture.css",
-      line: 32 + i,
-    })),
-    themeScopedOnlyRefs: [],
-    dynamicSites: [],
-  });
-  assert.equal(atBank.ok, true, "at the banked count the gate is quiet");
+    assert.equal(assessCount(allowance).ok, true, `the recorded allowance for ${name} passes`);
+    const overBank = assessCount(allowance + 1);
+    assert.equal(overBank.ok, false);
+    assert.ok(
+      overBank.failures.some((failure: string) => failure.includes(name) && failure.includes("went UP")),
+      `one extra use of ${name} must fail: ${overBank.failures.join(" | ")}`,
+    );
+  }
 }
 
 // ── the same three tokens WITH fallbacks are a different verdict ────────────
