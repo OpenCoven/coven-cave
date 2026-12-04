@@ -3,7 +3,6 @@ import { openMemoriesFixture } from "./fixtures/memories";
 import { installChatContext } from "./chat-context-fixture";
 import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { THEME_IDS } from "../src/lib/theme-palettes";
-import { installCompletedFirstUse } from "./fixtures/first-use";
 
 test.use({ serviceWorkers: "block" });
 
@@ -14,22 +13,11 @@ test("the packed composer retains named palettes, local fonts and body portal fo
     if (event.type() === "error" && /hydration|server rendered HTML|invalid hook call|encountered a script tag/i.test(event.text())) renderingErrors.push(event.text());
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript(() => {
-    localStorage.setItem("cave:onboarding:dismissed", "1");
-    localStorage.setItem("cave:active-familiar", "nova");
-  });
-  const project = { id: "palette-project", name: "Palette test", root: "/tmp/palette-project", access: "write" };
-  await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true });
-  await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [
-    { id: "nova", display_name: "Nova", status: "active", harness: "codex" },
-  ] } }));
-  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [project] } }));
+  await installChatContext(page);
   await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.goto("/");
   const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
-  const newSession = page.getByRole("button", { name: "New session", exact: true });
-  await expect(composer.or(newSession).first()).toBeVisible({ timeout: 45_000 });
-  if (!(await composer.isVisible())) await newSession.click();
+  await expect(composer).toBeVisible({ timeout: 45_000 });
   const trigger = composer.getByRole("button", { name: "Tools", exact: true });
   // This class comes from the installed TabsTrigger. Read its name from the
   // rendered control so the test source cannot seed the Tailwind scanner.

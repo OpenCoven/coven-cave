@@ -43,13 +43,15 @@ async function restore(filename, before, ...ownedValues) {
 }
 
 try {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", colorScheme: "dark" });
-  await context.addInitScript(() => {
+  const options = { viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", colorScheme: "dark" };
+  // Cave's fixture intercepts local daemon sockets. The specimen needs its Vite socket.
+  const [specimenContext, caveContext] = await Promise.all([browser.newContext(options), browser.newContext(options)]);
+  await Promise.all([specimenContext, caveContext].map(context => context.addInitScript(() => {
     Object.defineProperty(window, "__covenPreviewDocument", { value: crypto.randomUUID() });
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:first-use:suppressed", "1");
-  });
-  const [specimen, cave] = await Promise.all([context.newPage(), context.newPage()]);
+  })));
+  const [specimen, cave] = await Promise.all([specimenContext.newPage(), caveContext.newPage()]);
   await installChatContext(cave);
   await cave.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
   await cave.route("**/api/inbox/stream", route => route.fulfill({ contentType: "text/event-stream", body: ": idle\n\n" }));
