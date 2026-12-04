@@ -3,6 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 import { checkDialogClose } from "./fixtures/dialog-close";
 
+// These previews use a fully routed session. Service worker fetches can
+// bypass Playwright routes and replace that session with an empty roster.
+test.use({ serviceWorkers: "block" });
+
 const ISO = "2026-08-14T10:00:00.000Z";
 const LANDSCAPE = "https://images.example/landscape.png";
 const PORTRAIT = "https://images.example/portrait.png";
