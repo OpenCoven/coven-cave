@@ -11,6 +11,16 @@ const playwright = createRequire(import.meta.url).resolve("@playwright/test/cli"
 const desktopAndPhone = ["desktop", "iphone-13"];
 const groups = [
   {
+    projects: desktopAndPhone,
+    files: ["tests/right-chat-panel.spec.ts"],
+    grep: "@canonical-chat-rail",
+  },
+  {
+    projects: ["desktop"],
+    files: ["tests/right-chat-panel.spec.ts"],
+    grep: "fix-thread bridge retains the requested actor",
+  },
+  {
     projects: ["desktop", "shared-overlay-iphone"],
     files: [
       "tests/chat-activity-acceptance.spec.ts",
@@ -31,6 +41,7 @@ const groups = [
   {
     projects: desktopAndPhone,
     files: [
+      "tests/canvas-viewport.spec.ts",
       "tests/marketplace-logos.spec.ts",
       "tests/canonical-ui-consumer.spec.ts",
       "tests/marketplace-skill-builder.spec.ts",
@@ -56,6 +67,7 @@ const groups = [
       "tests/report-refresh.spec.ts",
     ],
   },
+  { projects: ["desktop"], files: ["tests/workspace-half-split.spec.ts"], grep: "@canonical-split" },
   {
     projects: ["desktop", "canonical-search-iphone"],
     grep: "@canonical-search",

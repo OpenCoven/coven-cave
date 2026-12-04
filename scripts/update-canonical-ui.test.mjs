@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -7,6 +7,11 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { setTimeout as delay } from "node:timers/promises";
+
+import { createSourceReconciler } from "./reconcile-linked-source.mjs";
+import { watchCompiledStyles } from "./watch-compiled-styles.mjs";
+import { parse } from "yaml";
 import { BRANCH_CAP } from "./enforce-branch-cap.mjs";
 import { selectCanonicalUiRelease } from "./select-canonical-ui-release.mjs";
 
@@ -86,7 +91,7 @@ test("the checked release proposal recovers after a push and deduplicates retrie
   git(job, "remote", "add", "origin", origin);
   git(job, "push", "origin", "main");
 
-  // Git operates against a real local bare remote. Only the PR service is simulated.
+  // The read API reports the branches in the local bare remote.
   const gh = path.join(bin, "gh");
   await writeFile(gh, `#!/bin/sh
 set -eu
@@ -94,7 +99,12 @@ case "$1 $2" in
   "auth setup-git") exit 0 ;;
   "api -X")
     case "$3" in
-      GET) if test -f "$RUNNER_TEMP/proposed"; then echo 1; else echo 0; fi ;;
+      GET)
+        case "$4" in
+          */branches*) test "$5" = "--paginate" && test "$6" = "--jq" || exit 2; git ls-remote --heads origin | cut -f2 | sed 's,^refs/heads/,,' ;;
+          */pulls) if test -f "$RUNNER_TEMP/proposed"; then echo 1; else echo 0; fi ;;
+          *) exit 2 ;;
+        esac ;;
       POST) test "$FAIL_PROPOSAL" = 0 || exit 1; echo proposed >> "$RUNNER_TEMP/proposed" ;;
       *) exit 2 ;;
     esac ;;
@@ -114,22 +124,32 @@ esac
     await writeFile(path.join(job, "pnpm-lock.yaml"), lock);
   };
 
+  const stateScript = fileURLToPath(new URL("./canonical-ui-proposal-state.mjs", import.meta.url));
+  const state = () => {
+    const result = spawnSync(process.execPath, [stateScript, environment.VERSION], { cwd: job, encoding: "utf8", env: environment });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
   await prepare();
   const ref = "refs/heads/bot/canonical-ui-1.0.0";
   const initial = git(job, "rev-parse", "main");
+  assert.equal(state(), "create");
   const occupied = Array.from({ length: BRANCH_CAP - 1 }, (_, index) => "refs/heads/fixture-" + index);
   const fillRemote = spawnSync("git", ["--git-dir", origin, "update-ref", "--stdin"], {
     env: environment, encoding: "utf8", input: occupied.map(name => "create " + name + " " + initial + "\n").join(""),
   });
   assert.equal(fillRemote.status, 0, fillRemote.stderr);
+  assert.equal(state(), "deferred");
   const deferred = propose(false);
   assert.equal(deferred.status, 0, deferred.stderr);
-  assert.match(deferred.stdout, /Deferred OpenCoven UI/);
+  assert.match(deferred.stderr, /Deferred OpenCoven UI/);
   assert.equal(git(job, "ls-remote", "origin", ref), "");
   await assert.rejects(readFile(path.join(root, "proposed")), { code: "ENOENT" });
   git(root, "--git-dir", origin, "update-ref", "-d", occupied[0], initial);
+  assert.equal(state(), "create");
   assert.notEqual(propose(true).status, 0);
   const pushed = git(root, "--git-dir", origin, "rev-parse", ref);
+  assert.equal(state(), "recover", "the version branch occupies the last slot");
   await prepare("new \n");
   assert.notEqual(propose(false).status, 0, "a whitespace-only difference must refuse the orphan branch");
   await prepare();
@@ -137,8 +157,107 @@ esac
     const result = propose(false);
     assert.equal(result.status, 0, result.stderr);
   }
+  assert.equal(state(), "existing");
   assert.equal(await readFile(path.join(root, "proposed"), "utf8"), "proposed\n");
   assert.equal(git(root, "--git-dir", origin, "rev-parse", ref), pushed);
+});
+
+test("linked source recovers missed edit, add and removal events", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cave-linked-source-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const filename = path.join(root, "button.tsx");
+  await writeFile(filename, "first");
+  const changes = [];
+  const reconcile = await createSourceReconciler(root, async file => { changes.push(file); });
+  await writeFile(filename, "other");
+  await mkdir(path.join(root, "styles"));
+  await writeFile(path.join(root, "styles", "coven.css"), "body{}");
+  await reconcile();
+  assert.deepEqual(changes.sort(), ["button.tsx", "styles", path.join("styles", "coven.css")].sort());
+  changes.length = 0;
+  await reconcile();
+  assert.deepEqual(changes, []);
+  await rm(filename);
+  await reconcile();
+  assert.deepEqual(changes, ["button.tsx"]);
+});
+
+test("the linked mirror handles a file becoming a directory and back again", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cave-linked-paths-"));
+  const upstream = path.join(root, "upstream");
+  const producer = path.join(upstream, "packages/ui");
+  const source = path.join(producer, "src");
+  const cave = path.join(root, "cave");
+  const installed = path.join(cave, "node_modules/@opencoven/ui");
+  await mkdir(source, { recursive: true });
+  await mkdir(installed, { recursive: true });
+  for (const directory of [producer, installed]) {
+    await writeFile(path.join(directory, "package.json"), JSON.stringify({ name: "@opencoven/ui" }));
+  }
+  const input = path.join(source, "sample");
+  const output = path.join(cave, ".coven-ui-dev/src/sample");
+  await writeFile(input, "original");
+  await writeFile(path.join(cave, "server.ts"), "setInterval(() => {}, 1000);\n");
+  const runner = fileURLToPath(new URL("./dev-canonical-ui.mjs", import.meta.url));
+  const child = spawn(process.execPath, [runner, upstream], { cwd: cave, stdio: ["ignore", "ignore", "pipe"] });
+  let diagnostics = "";
+  child.stderr.on("data", chunk => { diagnostics += chunk; });
+  const exited = new Promise(resolve => child.once("exit", resolve));
+  t.after(async () => {
+    child.kill();
+    await exited;
+    await rm(root, { recursive: true, force: true });
+  });
+  async function expectFile(file, expected) {
+    const deadline = Date.now() + 8000;
+    do {
+      assert.equal(child.exitCode, null, diagnostics);
+      try {
+        if (await readFile(file, "utf8") === expected) return;
+      } catch (error) {
+        if (!["ENOENT", "ENOTDIR", "EISDIR"].includes(error.code)) throw error;
+      }
+      await delay(20);
+    } while (Date.now() < deadline);
+    assert.fail("Mirror did not publish " + file + ". " + diagnostics);
+  }
+  await expectFile(output, "original");
+  await rm(input);
+  await mkdir(path.join(input, "nested"), { recursive: true });
+  await writeFile(path.join(input, "nested/button.tsx"), "nested");
+  await expectFile(path.join(output, "nested/button.tsx"), "nested");
+  await rm(input, { recursive: true });
+  await writeFile(input, "restored");
+  await expectFile(output, "restored");
+});
+
+test("linked styles publish final compiled bytes and retire removed chunks", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cave-linked-styles-"));
+  const directory = path.join(root, "chunks");
+  const manifest = path.join(root, "revisions.json");
+  const watcher = await watchCompiledStyles(directory, manifest);
+  t.after(async () => {
+    watcher.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  async function waitFor(expected) {
+    const deadline = Date.now() + 5000;
+    do {
+      const actual = JSON.parse(await readFile(manifest, "utf8"));
+      if (JSON.stringify(actual) === JSON.stringify(expected)) return;
+      await delay(20);
+    } while (Date.now() < deadline);
+    assert.deepEqual(JSON.parse(await readFile(manifest, "utf8")), expected);
+  }
+  const filename = path.join(directory, "theme one.css");
+  const url = "/_next/static/chunks/theme%20one.css";
+  await writeFile(path.join(directory, "runtime.js"), "unrelated");
+  for (const css of ["body{color:red}", "body{color:blue}", "body{color:red}"]) {
+    await writeFile(filename, css);
+    await waitFor({ [url]: checksum(css) });
+  }
+  await rm(filename);
+  await waitFor({});
 });
 
 test("linked UI development restarts after a locked dependency changes or disappears", { skip: process.platform === "win32" }, async t => {
@@ -184,4 +303,19 @@ test("stable release selection handles pagination, promotion and newer Cave cand
   assert.equal(selectCanonicalUiRelease(pages, pin("0.1.11-cave.1")), null);
   assert.equal(selectCanonicalUiRelease([], pin("0.1.9")), null);
   assert.throws(() => selectCanonicalUiRelease(pages, "latest"), /package pin/);
+});
+
+test("release eligibility gates the consumer suite and the credentialed proposal", async () => {
+  const workflow = parse(await readFile(new URL("../.github/workflows/sync-canonical-ui.yml", import.meta.url), "utf8"));
+  const steps = workflow.jobs.propose.steps;
+  const check = steps.find(step => step.id === "proposal");
+  const verify = steps.find(step => step.name === "Verify the pinned consumer");
+  const publish = steps.find(step => step.name === "Propose one checked update per release");
+  assert.ok(steps.indexOf(check) < steps.indexOf(verify) && steps.indexOf(verify) < steps.indexOf(publish));
+  assert.deepEqual(workflow.permissions, { contents: "read", "pull-requests": "read" });
+  assert.equal(check.env.GH_TOKEN, "${{ github.token }}");
+  assert.match(check.run, /node scripts\/canonical-ui-proposal-state\.mjs/);
+  assert.equal(verify.if, "steps.proposal.outputs.state == 'create' || steps.proposal.outputs.state == 'recover'");
+  assert.equal(publish.if, verify.if);
+  assert.equal(publish.env.GH_TOKEN, "${{ secrets.CANONICAL_UI_SYNC_TOKEN }}");
 });

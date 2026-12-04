@@ -4,6 +4,7 @@
 // here so the surface is styled even when it loads before the Board surface —
 // both views are code-split, and board.css was previously only pulled in by
 // board-view, so opening GitHub first left this surface unstyled.
+import { Input } from "@opencoven/ui/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
 import "@/styles/board.css";
 import {
@@ -240,7 +241,7 @@ function PatSetupModal({
             <label htmlFor="gh-pat-username" className="block text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] mb-1.5">
               GitHub username
             </label>
-            <input
+            <Input
               id="gh-pat-username"
               ref={inputRef}
               type="text"
@@ -249,7 +250,6 @@ function PatSetupModal({
               value={usernameInput}
               onChange={(e) => setUsernameInput(e.target.value)}
               placeholder="your-username"
-              className="gh-input"
             />
           </div>
 
@@ -257,7 +257,7 @@ function PatSetupModal({
             <label htmlFor="gh-pat-token" className="block text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] mb-1.5">
               Personal Access Token <span className="font-normal text-[var(--text-muted)]">(optional — for private repos)</span>
             </label>
-            <input
+            <Input
               id="gh-pat-token"
               type="password"
               name="github-pat"
@@ -265,7 +265,6 @@ function PatSetupModal({
               value={pat}
               onChange={(e) => setPat(e.target.value)}
               placeholder="ghp_…"
-              className="gh-input"
             />
           </div>
 

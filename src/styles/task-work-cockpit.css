@@ -21,8 +21,7 @@
 }
 
 .task-work-cockpit__back,
-.task-work-cockpit__details,
-.task-work-cockpit__code {
+.task-work-cockpit__details {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -37,8 +36,7 @@
 }
 
 .task-work-cockpit__back:hover,
-.task-work-cockpit__details:hover,
-.task-work-cockpit__code:hover {
+.task-work-cockpit__details:hover {
   border-color: var(--border-strong);
   background: var(--bg-hover);
   color: var(--text-primary);

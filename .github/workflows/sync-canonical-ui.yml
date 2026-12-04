@@ -5,6 +5,7 @@ on:
     - cron: '23 * * * *'
 permissions:
   contents: read
+  pull-requests: read
 concurrency:
   group: sync-canonical-ui
   cancel-in-progress: false
@@ -44,8 +45,17 @@ jobs:
           if [[ -n "$(git status --porcelain -- vendor/opencoven-ui package.json pnpm-lock.yaml)" ]]; then
             echo "version=$version" >> "$GITHUB_OUTPUT"
           fi
-      - name: Verify the pinned consumer
+      - name: Check whether the dependency PR can be proposed
+        id: proposal
         if: steps.release.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          state=$(node scripts/canonical-ui-proposal-state.mjs "$VERSION")
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+      - name: Verify the pinned consumer
+        if: steps.proposal.outputs.state == 'create' || steps.proposal.outputs.state == 'recover'
         run: |
           pnpm install --frozen-lockfile
           node --test scripts/update-canonical-ui.test.mjs scripts/dependency-policy.test.mjs
@@ -54,7 +64,7 @@ jobs:
           pnpm exec playwright install --with-deps chromium webkit
           node scripts/test-canonical-ui-browser.mjs
       - name: Propose one checked update per release
-        if: steps.release.outputs.version != ''
+        if: steps.proposal.outputs.state == 'create' || steps.proposal.outputs.state == 'recover'
         env:
           VERSION: ${{ steps.release.outputs.version }}
           GH_TOKEN: ${{ secrets.CANONICAL_UI_SYNC_TOKEN }}

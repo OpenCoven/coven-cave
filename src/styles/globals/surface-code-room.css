@@ -295,26 +295,6 @@
   align-items: center;
   gap: var(--space-1);
 }
-.code-room__header-actions .code-room__action {
-  width: auto;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-}
-.code-room__action {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-6);
-  height: var(--space-6);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  background: transparent;
-}
-.code-room__action:hover { background: var(--bg-hover); color: var(--text-primary); }
-.code-room__action[aria-expanded="true"] { background: var(--bg-hover); color: var(--text-primary); }
 .code-room__inspector { padding: var(--space-2); max-height: 60vh; overflow-y: auto; }
 
 /* ── Shared queue scope controls ── */

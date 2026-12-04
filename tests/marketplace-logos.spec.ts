@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { checkDialogClose } from "./fixtures/dialog-close";
+
 function plugin(
   id: string,
   displayName: string,
@@ -144,6 +146,26 @@ test("marketplace cards and details show brand marks with resilient monograms", 
   ).toBeVisible();
 });
 
+test("collection layout follows keyboard selection and survives a new visit", async ({ page }) => {
+  await page.route("**/api/skills/directory**", route => route.fulfill({ json: { ok: true, entries: [] } }));
+  await openMarketplace(page);
+  const group = page.getByRole("group", { name: "Card layout" });
+  const grid = group.getByRole("button", { name: "Grid view" });
+  const list = group.getByRole("button", { name: "List view" });
+  await expect(group).toHaveAttribute("data-slot", "segmented-control");
+  await grid.focus();
+  await grid.press("ArrowRight");
+  await expect(list).toBeFocused();
+  await list.press("Space");
+  await expect(list).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".marketplace-category-grid--rows").first()).toBeVisible();
+  await page.goto("/?mode=marketplace");
+  await expect(list).toHaveAttribute("aria-pressed", "true");
+  await grid.click();
+  await expect(grid).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".marketplace-category-grid--rows")).toHaveCount(0);
+});
+
 test("catalog entry buttons open details, return focus and keep item actions separate", async ({ page }) => {
   const writes: string[] = [];
   page.on("request", request => {
@@ -163,12 +185,8 @@ test("catalog entry buttons open details, return focus and keep item actions sep
     await expect(entry.locator("button, a")).toHaveCount(0);
     if (name === "GitHub") expect(await card.getByRole("button").count()).toBeGreaterThan(1);
     expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await entry.press(key);
     const detail = page.getByRole("dialog", { name: name + " details" });
-    await expect(detail).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(detail).toHaveCount(0);
-    await expect(entry).toBeFocused();
+    await checkDialogClose(entry, detail, name === "GitHub" ? "Close listing details" : "Close skill details", key);
   }
   expect(writes).toEqual([]);
 });

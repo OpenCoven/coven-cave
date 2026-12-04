@@ -554,6 +554,18 @@ assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInp
 assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput.replace(" hidden", "")), ["components/no-native-file-picker"]);
 assert.deepEqual(fileFindings("src/components/example.tsx", backingFileInput), ["components/no-native-file-picker"]);
 
+for (const surface of ["canvas-editor", "chat-settings-view", "familiar-studio-brain-tab", "github-view", "group-chat-view", "settings-shell", "stitch-intake", "vault-panel", "voice-provider-settings"]) {
+  const path = `src/components/${surface}.tsx`;
+  for (const field of ['<input />', '<input type="number" />', '<input type={visible ? "text" : "password"} />']) {
+    assert.deepEqual(fileFindings(path, field), ["components/no-native-migrated-control"]);
+  }
+  assert.deepEqual(fileFindings(path, '<Input /><textarea /><input type="color" />'), []);
+}
+
+assert.deepEqual(fileFindings("src/components/chat-find-band.tsx", "<button /><input />"), [
+  "components/no-native-migrated-control", "components/no-native-migrated-control",
+]);
+
 const roomPath = "src/components/role-surfaces/example.tsx";
 for (const control of ["<input />", '<input type={"email"} />', "<textarea />"]) {
   assert.deepEqual(scanSource({ path: roomPath, source: "export const Field = () => " + control }).map(item => item.rule), ["components/no-native-room-text-field"]);

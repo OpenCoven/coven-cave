@@ -110,7 +110,7 @@
 
 .cave-composer-git-chip svg {
   flex-shrink: 0;
-  color: var(--composer-pill-gold, oklch(0.81 0.105 83));
+  color: var(--text-secondary);
 }
 
 .cave-composer-git-chip__label {

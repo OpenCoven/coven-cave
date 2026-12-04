@@ -35,7 +35,6 @@
 @container grimoire (max-width: 760px) {
   .grimoire-header { display: flex; flex-wrap: wrap; height: auto; gap: var(--space-2); padding: var(--space-2); }
   .grimoire-header .grimoire-tabs { flex: 1; }
-  .grimoire-header .grimoire-tab { flex: 1; }
   .grimoire-header .surface-compact-actions { flex: 1 0 100%; justify-content: flex-end; }
   .memories-familiar-filter { flex: 1; }
   .memories-familiar-filter .standard-select-trigger { width: 100%; max-width: none; }
@@ -64,7 +63,6 @@
   .grimoire-journal-tab .journal-detail { min-height: 0; padding: var(--space-3); }
 }
 @media (pointer: coarse) {
-  .grimoire-view .grimoire-tab,
   .grimoire-view .journal-day,
   .grimoire-view .journal-list__rail-toggle { min-height: var(--touch-target); }
 }

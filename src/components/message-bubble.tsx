@@ -1494,32 +1494,30 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
         <div className="cave-bubble-actions" role="group" aria-label="Response actions">
           {content && !hideCopyAction ? <CopyBubble text={content} response /> : null}
           {onRegenerate ? (
-            <button
+            <Button
               type="button"
               aria-label="Retry response"
               title="Retry"
               onClick={onRegenerate}
-              className="cave-copy-btn cave-copy-btn-bubble cave-response-action focus-ring"
+              size="xs"
+              variant="ghost"
+              leadingIcon="ph:arrow-clockwise"
             >
-              <Icon name="ph:arrow-clockwise" width={12} aria-hidden />
               Retry
-            </button>
+            </Button>
           ) : null}
           {canCollapse ? (
-            <button
+            <Button
               type="button"
               aria-controls={responseBodyId}
               aria-expanded={!collapsed}
               onClick={() => setCollapsed((value) => !value)}
-              className="cave-copy-btn cave-copy-btn-bubble cave-response-action focus-ring"
+              size="xs"
+              variant="ghost"
+              leadingIcon={collapsed ? "ph:arrows-out-simple" : "ph:arrows-in-simple"}
             >
-              <Icon
-                name={collapsed ? "ph:arrows-out-simple" : "ph:arrows-in-simple"}
-                width={12}
-                aria-hidden
-              />
               {collapsed ? "Expand" : "Collapse"}
-            </button>
+            </Button>
           ) : null}
           {branchNav && branchNav.total > 1 ? (
             <span className="cave-chat-branch-nav" role="group" aria-label="Switch response branch">

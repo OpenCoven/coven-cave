@@ -715,29 +715,31 @@ const RecentSessionsBody = memo(function RecentSessionsBody({
       )}
       {filtered.length > SESSIONS_PAGE_SIZE ? (
         <div className="fa-pager">
-          <button
+          <Button
             type="button"
-            className="fa-pager__btn focus-ring"
+            size="xs"
+            variant="ghost"
+            leadingIcon="ph:caret-left"
             disabled={safePage === 0}
             onClick={() => setPage((p) => Math.max(0, p - 1))}
             aria-label="Previous page of sessions"
           >
-            <Icon name="ph:caret-left" width={11} aria-hidden />
             Prev
-          </button>
+          </Button>
           <span className="fa-pager__label">
             {safePage + 1} / {pageCount}
           </span>
-          <button
+          <Button
             type="button"
-            className="fa-pager__btn focus-ring"
+            size="xs"
+            variant="ghost"
+            trailingIcon="ph:caret-right"
             disabled={safePage >= pageCount - 1}
             onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
             aria-label="Next page of sessions"
           >
             Next
-            <Icon name="ph:caret-right" width={11} aria-hidden />
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>

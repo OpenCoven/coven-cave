@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -940,7 +941,7 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                     />
                   ) : null}
                   {!runtimeModelInventory.loading && allowCustomModel && (modelOptions.length === 0 || modelIsCustom) ? (
-                    <input
+                    <Input
                       type="text"
                       value={draftModel}
                       onChange={(e) => setDraftModel(e.target.value)}
@@ -955,7 +956,6 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                       autoCapitalize="none"
                       autoCorrect="off"
                       spellCheck={false}
-                      className="familiar-studio-brain__input"
                     />
                   ) : null}
                 </div>
@@ -992,7 +992,7 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
               <label className="familiar-studio-brain__row">
                 <span className="familiar-studio-brain__label">Agent id</span>
                 <div className="familiar-studio-brain__control">
-                  <input
+                  <Input
                     type="text"
                     value={draftOmnigentAgentId}
                     onChange={(e) => setDraftOmnigentAgentId(e.target.value)}
@@ -1009,14 +1009,13 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    className="familiar-studio-brain__input"
                   />
                 </div>
               </label>
               <label className="familiar-studio-brain__row">
                 <span className="familiar-studio-brain__label">Host id</span>
                 <div className="familiar-studio-brain__control">
-                  <input
+                  <Input
                     type="text"
                     value={draftOmnigentHostId}
                     onChange={(e) => setDraftOmnigentHostId(e.target.value)}
@@ -1033,14 +1032,13 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    className="familiar-studio-brain__input"
                   />
                 </div>
               </label>
               <label className="familiar-studio-brain__row">
                 <span className="familiar-studio-brain__label">Workspace</span>
                 <div className="familiar-studio-brain__control">
-                  <input
+                  <Input
                     type="text"
                     value={draftOmnigentWorkspace}
                     onChange={(e) => setDraftOmnigentWorkspace(e.target.value)}
@@ -1065,7 +1063,6 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    className="familiar-studio-brain__input"
                   />
                 </div>
               </label>
@@ -1224,7 +1221,7 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                     {draftVoiceProvider === "local" ? "Local model" : "Voice model"}
                   </span>
                   <div className="familiar-studio-brain__control">
-                    <input
+                    <Input
                       type="text"
                       value={draftVoiceModel}
                       onChange={(e) => setDraftVoiceModel(e.target.value)}
@@ -1242,7 +1239,6 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                             ? DEFAULT_ELEVENLABS_MODEL_ID
                             : OPENAI_REALTIME_MODEL_IDS[0]
                       }
-                      className="familiar-studio-brain__input"
                     />
                   </div>
                 </label>
@@ -1334,7 +1330,7 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                   <label className="familiar-studio-brain__row">
                     <span className="familiar-studio-brain__label">Voice</span>
                     <div className="familiar-studio-brain__control">
-                      <input
+                      <Input
                         type="text"
                         value={draftVoiceName}
                         onChange={(e) => setDraftVoiceName(e.target.value)}
@@ -1349,7 +1345,6 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                             ? "ElevenLabs voice id (default: Rachel)"
                             : "System default (e.g. Samantha)"
                         }
-                        className="familiar-studio-brain__input"
                       />
                       {previewButton}
                     </div>
@@ -1444,7 +1439,7 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                       ]}
                     />
                     {imageModelIsCustom ? (
-                      <input
+                      <Input
                         type="text"
                         value={draftImageModel}
                         onChange={(e) => setDraftImageModel(e.target.value)}
@@ -1464,7 +1459,6 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                         autoCapitalize="none"
                         autoCorrect="off"
                         spellCheck={false}
-                        className="familiar-studio-brain__input"
                       />
                     ) : null}
                   </div>

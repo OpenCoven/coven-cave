@@ -1572,7 +1572,7 @@ describe("StreamingTurnResponse", () => {
       role: "group",
       "aria-label": "Response actions",
     });
-    expect(actions.findAllByProps({ "aria-label": "Retry response" })).toHaveLength(1);
+    expect(actions.findAll((node) => node.type === "button" && node.props["aria-label"] === "Retry response")).toHaveLength(1);
     expect(actions.findAll((node) => node.type === "button" && node.props["aria-expanded"] === true)).toHaveLength(1);
     expect(
       actions.findAll(

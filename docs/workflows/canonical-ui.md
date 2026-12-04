@@ -12,7 +12,9 @@ From the UI workspace run `pnpm build`, `pnpm package:check` and `pnpm --filter 
 
 ## Releases
 
-The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync selects a stable release from the current or a newer version series. It requires GitHub’s immutable-release flag, verifies the downloaded archive against the signed release attestation, and checks its SHA-256 digest before installing it. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. When all repository branch slots are occupied, the sync records a notice and retries on a later schedule. An existing update branch can still recover its pending PR at capacity. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
+The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync selects a stable release from the current or a newer version series. It requires GitHub’s immutable-release flag, verifies the downloaded archive against the signed release attestation, and checks its SHA-256 digest before installing it. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. The scheduler checks for an existing PR and an available branch slot before starting the browser suite. It uses read access for that check, then rechecks availability with the sync identity before pushing or recovering a branch. A full repository defers new proposals to a later schedule. A checked update branch can still recover its pending PR at capacity. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
+
+To verify which scheduled run opened a dependency PR, run `python3 scripts/verify-canonical-ui-proposal.py VERSION PR_NUMBER RUN_ID` while its GitHub Actions logs are retained. The command uses read access through GitHub CLI. It checks the PR creation response in the successful proposal step, the consumer checks in that attempt, and the manifest, archive digest and lockfile integrity at the PR head. For a manually dispatched run, add `--event workflow_dispatch`. To inspect an earlier attempt, add `--attempt NUMBER`.
 
 To roll back, restore the previously reviewed dependency, lockfile and tarball from the earlier consumer revision, install with a frozen lockfile, and rebuild. A version change cannot alter an already-built desktop installation.
 
@@ -34,6 +36,8 @@ Cave tracks the following factory uses in #6613.
 
 The table and diagram viewers open above the shell in a native browser dialog. Their controls inherit the public button variants. Run `CI=1 pnpm exec playwright test tests/chat-response-output.spec.ts --grep @chat-feedback --project=desktop --project=composer-options-iphone` to check both viewers, keyboard focus return after Markdown rerenders, zoom, fit, touch sizing and the phone navigation layer. The test saves a screenshot of each open viewer.
 
+The inventory also reports repeated native control styling within each file. Each group includes its signature, source path and matching lines. The [file-local review](canonical-ui-local-presentations.md) records the target component or retained exception and the behavior to verify.
+
 ## Reproducing a live update
 
 Start the specimen and linked Cave preview in two terminals using the commands above. Use an upstream worktree reserved for this demonstration. The following command temporarily changes the shared button outline and the dark Coven menu surface. It opens the menu once, takes six before-and-after screenshots across both apps, verifies the restored appearance, and saves the measurements to `live-update.json`. It checks for intervening source edits before restoring either file.
@@ -41,6 +45,10 @@ Start the specimen and linked Cave preview in two terminals using the commands a
 ```sh
 node scripts/verify-linked-ui.mjs "$UI_WORKTREE" "$SPECIMEN_ORIGIN" "$CAVE_ORIGIN" "$EVIDENCE_DIR"
 ```
+
+The launcher also checks upstream file metadata periodically to recover editor saves missed by the operating system’s file watcher. The linked launcher watches the compiled Next.js stylesheet chunks. When their bytes change, the preview refreshes the corresponding stylesheet URL with its content digest. Open menus and the current document keep their state through the update. Production builds load the pinned package through Cave’s regular CSS imports.
+
+The verifier first changes an invisible button attribute and exercises the menu token with the menu closed to establish that both development servers are delivering component and stylesheet updates. A cold Cave tab can absorb the first edit while initializing Fast Refresh. The verifier tries a second marker on the same tab, then reconnects once if needed. It records those attempts in `live-update.json` and restores both sources before opening the composer menu. The measured edit updates the button first, then changes the token while the menu is open. Restoration follows the same order. Each change must reach both original documents before the verifier continues. A stalled update fails the proof and restores the source files.
 
 The release watcher requires GitHub’s immutable-release flag before proposing a stable update. It verifies the tarball digest and commits those exact bytes and the lockfile into Cave. The release flag is visible on the OpenCoven/ui release page and in the releases API.
 

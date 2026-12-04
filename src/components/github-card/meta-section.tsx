@@ -10,6 +10,9 @@
  * `github-card-composer.tsx`.
  */
 
+import { Button } from "@opencoven/ui/components/ui/button";
+import { useRef } from "react";
+import { pickerRowClass } from "@/components/github-card/shared";
 import { ReviewSection } from "@/components/github-card/review-section";
 import { Icon } from "@/lib/icon";
 
@@ -51,6 +54,8 @@ export function MetaSection({
   onTogglePerson,
   onToggleLabel,
 }: MetaSectionProps) {
+  const addAssignee = useRef<HTMLButtonElement>(null);
+  const addLabel = useRef<HTMLButtonElement>(null);
   return (
     <ReviewSection
       label="Assignees and labels"
@@ -70,39 +75,47 @@ export function MetaSection({
         <span className="ghc-field__label">assignees</span>
         <div className="ghc-field__body">
           {people.map((p) => (
-            <span key={p} className="ghc-chip">
+            <Button
+              key={p}
+              variant="outline"
+              density="compact"
+              className="max-w-full pointer-coarse:min-h-[var(--touch-target)]"
+              aria-label={`Unassign ${p}`}
+              onClick={() => {
+                addAssignee.current?.focus();
+                onTogglePerson(p);
+              }}
+            >
               <span aria-hidden className="ghc-avatar">
                 {p.slice(0, 1).toUpperCase()}
               </span>
-              {p}
-              <button
-                type="button"
-                className="ghc-chip__x focus-ring"
-                onClick={() => onTogglePerson(p)}
-                aria-label={`Unassign ${p}`}
-              >
-                <Icon name="ph:x" width={8} aria-hidden />
-              </button>
-            </span>
+              <span className="truncate">{p}</span>
+              <Icon name="ph:x" width={12} aria-hidden />
+            </Button>
           ))}
-          <button
-            type="button"
-            className="ghc-add focus-ring"
+          <Button
+            ref={addAssignee}
+            variant="ghost"
+            density="compact"
+            className="pointer-coarse:min-h-[var(--touch-target)]"
+            aria-label="Add assignee"
             aria-expanded={pick === "people"}
             onClick={() => onTogglePick("people")}
           >
-            <Icon name="ph:plus" width={9} aria-hidden />
-            add
-          </button>
+            <Icon name="ph:plus" width={12} aria-hidden />
+            Add
+          </Button>
           {pick === "people" ? (
             <div className="ghc-picker">
               <div className="ghc-pal__label">PEOPLE</div>
               <div className="ghc-pal__rows">
                 {roster.map((p) => (
-                  <button
+                  <Button
                     key={p.login}
-                    type="button"
-                    className={`ghc-pal__row ghc-pal__row--person focus-ring${people.includes(p.login) ? " ghc-pal__row--active" : ""}`}
+                    variant="ghost"
+                    density="compact"
+                    className={pickerRowClass}
+                    aria-pressed={people.includes(p.login)}
                     onClick={() => onTogglePerson(p.login)}
                   >
                     <span aria-hidden className="ghc-avatar">
@@ -110,8 +123,8 @@ export function MetaSection({
                     </span>
                     <span className="ghc-pal__name">{p.login}</span>
                     <span className="ghc-pal__role">{p.role}</span>
-                    <span className="ghc-pal__state">{people.includes(p.login) ? "assigned" : ""}</span>
-                  </button>
+                    <span aria-hidden className="ghc-pal__state">{people.includes(p.login) ? "assigned" : ""}</span>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -124,38 +137,46 @@ export function MetaSection({
           {labels.map((name) => {
             const hex = labelColor(name);
             return (
-              <span key={name} className="ghc-chip ghc-chip--label">
+              <Button
+                key={name}
+                variant="outline"
+                density="compact"
+                className="max-w-full pointer-coarse:min-h-[var(--touch-target)]"
+                aria-label={`Remove label ${name}`}
+                onClick={() => {
+                  addLabel.current?.focus();
+                  onToggleLabel(name);
+                }}
+              >
                 <span aria-hidden className="ghc-chip__dot" style={hex ? { background: `#${hex}` } : undefined} />
-                {name}
-                <button
-                  type="button"
-                  className="ghc-chip__x focus-ring"
-                  onClick={() => onToggleLabel(name)}
-                  aria-label={`Remove label ${name}`}
-                >
-                  <Icon name="ph:x" width={8} aria-hidden />
-                </button>
-              </span>
+                <span className="truncate">{name}</span>
+                <Icon name="ph:x" width={12} aria-hidden />
+              </Button>
             );
           })}
-          <button
-            type="button"
-            className="ghc-add ghc-add--label focus-ring"
+          <Button
+            ref={addLabel}
+            variant="ghost"
+            density="compact"
+            className="pointer-coarse:min-h-[var(--touch-target)]"
+            aria-label="Add label"
             aria-expanded={pick === "labels"}
             onClick={() => onTogglePick("labels")}
           >
-            <Icon name="ph:plus" width={9} aria-hidden />
-            add
-          </button>
+            <Icon name="ph:plus" width={12} aria-hidden />
+            Add
+          </Button>
           {pick === "labels" ? (
             <div className="ghc-picker">
               <div className="ghc-pal__label">REPO LABELS</div>
               <div className="ghc-pal__rows">
                 {labelPalette.map((l) => (
-                  <button
+                  <Button
                     key={l.name}
-                    type="button"
-                    className={`ghc-pal__row ghc-pal__row--person focus-ring${labels.includes(l.name) ? " ghc-pal__row--active" : ""}`}
+                    variant="ghost"
+                    density="compact"
+                    className={pickerRowClass}
+                    aria-pressed={labels.includes(l.name)}
                     onClick={() => onToggleLabel(l.name)}
                   >
                     <span
@@ -164,8 +185,8 @@ export function MetaSection({
                       style={l.color ? { background: `#${l.color}` } : undefined}
                     />
                     <span className="ghc-pal__name">{l.name}</span>
-                    <span className="ghc-pal__state">{labels.includes(l.name) ? "applied" : ""}</span>
-                  </button>
+                    <span aria-hidden className="ghc-pal__state">{labels.includes(l.name) ? "applied" : ""}</span>
+                  </Button>
                 ))}
               </div>
             </div>

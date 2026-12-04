@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
-export async function checkDialogClose(opener: Locator, dialog: Locator, name: string) {
-  await opener.press("Enter");
+export async function checkDialogClose(opener: Locator, dialog: Locator, name: string, openKey: "Enter" | "Space" = "Enter") {
+  await opener.press(openKey);
   const close = dialog.getByRole("button", { name, exact: true });
   await expect(close).toHaveAttribute("data-slot", "button");
   await close.focus();

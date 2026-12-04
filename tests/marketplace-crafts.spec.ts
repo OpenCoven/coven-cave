@@ -106,6 +106,21 @@ async function openCrafts(page: Page, plugin = craftPlugin()) {
   await expect(page.locator("#marketplace-panel-crafts")).toBeVisible();
 }
 
+test("Craft creation and draft details close back to their own openers @canonical-dialog", async ({ page }) => {
+  await page.route("**/api/marketplace/crafts/drafts**", route => route.fulfill({ json: { ok: true, drafts: [] } }));
+  await openCrafts(page, craftPlugin({ draft: true, draftId: CRAFT_ID }));
+  await checkDialogClose(
+    page.getByRole("button", { name: "Create Craft", exact: true }),
+    page.getByRole("dialog", { name: "Create Craft", exact: true }),
+    "Close Craft creation",
+  );
+  await checkDialogClose(
+    page.getByRole("button", { name: "Draft", exact: true }),
+    page.getByRole("dialog", { name: "Seeker's Lens draft" }),
+    "Close Craft draft",
+  );
+});
+
 for (const kind of ["craft", "knowledge-pack"] as const) {
   test(`the ${kind} preview closes back to its card @canonical-dialog`, async ({ page }) => {
     const pack = { id: "worldbuilding", displayName: "Worldbuilding", version: "1.0.0", description: "Build a world." };
