@@ -1,11 +1,11 @@
 import { expect, type Page } from "@playwright/test";
-import { openChatFilter } from "./fixtures/chat-filter";
-import { installCompletedFirstUse } from "./fixtures/first-use";
+import { openChatFilter } from "./fixtures/chat-filter.ts";
+import { installCompletedFirstUse } from "./fixtures/first-use.ts";
 import {
   createOnboardingBootstrapState,
   ONBOARDING_BOOTSTRAP_BOUNDARIES,
   type OnboardingBootstrapState,
-} from "../src/lib/onboarding-bootstrap";
+} from "../src/lib/onboarding-bootstrap.ts";
 
 export const now = new Date().toISOString();
 // `cave:onboarding:dismissed` alone is not enough: the workspace still asks the

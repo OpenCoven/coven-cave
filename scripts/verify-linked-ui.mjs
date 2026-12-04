@@ -2,6 +2,8 @@ import { readFile, writeFile, mkdir, mkdtemp, rename, rm, stat } from "node:fs/p
 import path from "node:path";
 import { chromium, expect } from "@playwright/test";
 
+import { installChatContext } from "../tests/chat-context-fixture.ts";
+
 const [upstream, specimenOrigin, caveOrigin, output] = process.argv.slice(2);
 if (!output) throw new Error("Usage: node scripts/verify-linked-ui.mjs <disposable-ui-worktree> <specimen-origin> <cave-origin> <evidence-directory>");
 const button = path.resolve(upstream, "packages/ui/src/components/ui/button.tsx");
@@ -48,12 +50,15 @@ try {
     localStorage.setItem("cave:first-use:suppressed", "1");
   });
   const [specimen, cave] = await Promise.all([context.newPage(), context.newPage()]);
+  await installChatContext(cave);
+  await cave.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
+  await cave.route("**/api/inbox/stream", route => route.fulfill({ contentType: "text/event-stream", body: ": idle\n\n" }));
   await Promise.all([
     specimen.goto(new URL("/#button", specimenOrigin).href),
-    cave.goto(new URL("/?mode=home&demo=1", caveOrigin).href),
+    cave.goto(new URL("/", caveOrigin).href),
   ]);
   const specimenButton = specimen.locator('#button [role="tabpanel"] [data-slot="button"]:visible').first();
-  const caveButton = cave.getByRole("button", { name: "Composer actions" }).first();
+  const caveButton = cave.getByTestId("chat-main").getByRole("button", { name: "Tools", exact: true });
   // A cold Turbopack session can capture an early edit as its initial module
   // version. Prove that the tabs are receiving updates before measuring one.
   const attempts = [];
@@ -97,8 +102,11 @@ try {
   const pages = [specimen, cave];
   const documentIds = () => Promise.all(pages.map(page => page.evaluate(() => window.__covenPreviewDocument)));
   const originalDocuments = await documentIds();
+  const draft = cave.getByTestId("chat-main").getByRole("textbox", { name: "Message", exact: true });
+  const savedDraft = "Keep this draft during the component update";
+  await draft.fill(savedDraft);
   await caveButton.click();
-  const portal = cave.locator('[data-slot="menu-surface"].composer-plus__panel:visible');
+  const portal = cave.locator('[data-slot="menu-surface"].composer-actions__panel:visible');
   await expect(portal).toBeVisible();
 
   async function capture(phase) {
@@ -115,6 +123,7 @@ try {
     };
     await Promise.all([specimen.screenshot({ path: path.join(output, phase + "-specimen.png") }), cave.screenshot({ path: path.join(output, phase + "-cave.png") })]);
     expect(await documentIds()).toEqual(originalDocuments);
+    await expect(draft).toHaveValue(savedDraft);
     return result;
   }
   const baseline = await capture("before");
