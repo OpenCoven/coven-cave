@@ -56,7 +56,15 @@ async function openMainComposer(page: Page) {
   const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
   const newSession = page.getByRole("button", { name: "New session", exact: true });
   await expect(composer.or(newSession).first()).toBeVisible({ timeout: 45_000 });
-  if (!(await composer.isVisible())) await newSession.click();
+  if (!(await composer.isVisible())) {
+    try {
+      await newSession.click({ timeout: 3_000 });
+    } catch (error) {
+      // On a cold desktop launch the list can yield to the composer first.
+      if (!(await composer.isVisible())) throw error;
+    }
+  }
+  await expect(composer).toBeVisible({ timeout: 45_000 });
   return composer;
 }
 

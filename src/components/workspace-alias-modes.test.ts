@@ -101,7 +101,7 @@ assert.match(
 );
 assert.match(
   workspace,
-  /const target = readModeParam\(\);[\s\S]{0,500}?if \(isWorkspaceMode\(target\) \|\| isRoleSurfaceMode\(target\)\) setMode\(target\)/,
+  /const target = readModeParam\(\);[\s\S]*?if \(isWorkspaceMode\(target\) \|\| isRoleSurfaceMode\(target\)\) setMode\(target\)/,
   "deep-link restoration validates through the shared mode vocabulary and lets setMode route aliases",
 );
 assert.match(

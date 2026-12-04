@@ -514,13 +514,6 @@
   box-shadow: 0 8px 24px color-mix(in oklch, var(--bg-base) 60%, transparent);
 }
 
-.cave-mobile-header-identity,
-.cave-mobile-header-task,
-.cave-mobile-action-strip,
-.cave-mobile-context {
-  display: none;
-}
-
 .cave-chat-model-wrap {
   position: relative;
   min-width: 0;

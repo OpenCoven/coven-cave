@@ -195,9 +195,13 @@ test("short setup retains the first failed request for Retry and Stop reaches ca
   await page.goto("/?mode=home");
   await expect(page.getByRole("complementary", { name: "Getting started", exact: true })).toContainText("Your workspace is ready.");
   await page.getByRole("button", { name: "Continue setup", exact: true }).click();
-  await page.getByRole("dialog", { name: "Get started with Cave" }).getByRole("button", { name: "Open in Chat", exact: true }).click();
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  const starter = await guide.getByRole("textbox", { name: "Message draft" }).inputValue();
+  await guide.getByRole("button", { name: "Open in Chat", exact: true }).click();
+  await expect(guide).toBeHidden();
   const chat = page.getByTestId("chat-main");
   const input = chat.getByRole("textbox", { name: "Message", exact: true });
+  await expect(input).toHaveValue(starter);
   await input.fill("Keep this first request after a failed send");
   await chat.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toBeVisible();

@@ -261,8 +261,8 @@ assert.match(
 );
 assert.match(
   chatSurfaceSource,
-  /if \(onRequestNewChat\) \{[\s\S]{0,140}onRequestNewChat\(d \?\? \{\}\);[\s\S]{0,100}return;/,
-  "mounted Chat surfaces validate all new-chat handoffs with their payload intact",
+  /if \(!onRequestNewChat\) window\.addEventListener\("cave:agents-new-chat", onNewChat\)/,
+  "a Chat surface delegates window launch ownership to the shell when it supplies the actor gate",
 );
 assert.doesNotMatch(
   workspaceSource,

@@ -17,13 +17,13 @@ test("reference rail keeps named navigation and a true closed state at desktop w
     parseFloat(getComputedStyle(node).getPropertyValue("--shell-nav-chrome-width")),
   )).toBeCloseTo(48, 0);
   const primary = page.getByRole("navigation", { name: "Primary", exact: true });
-  const home = primary.getByRole("button", { name: "Home", exact: true });
-  await expect(home).toBeVisible();
+  const chat = primary.getByRole("button", { name: "Chat", exact: true });
+  await expect(chat).toBeVisible();
+  await expect(chat).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: test.info().outputPath("reference-desktop-preview.png") });
-  await home.focus();
+  await chat.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(primary.getByRole("button", { name: "Chat", exact: true })).toBeFocused();
-  await expect(primary.getByRole("button", { name: "Chat", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(primary.getByRole("button", { name: "Tasks", exact: true })).toBeFocused();
   await expect(primary.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
   const scopeLabels = page.locator(".workspace-titlebar-context :is(.cave-project-picker__trigger-label, .familiar-switcher__trigger-label)");
   const expectShortScopeLabelsFit = async () => {
@@ -62,8 +62,8 @@ test("reference rail keeps named navigation and a true closed state at desktop w
     await page.screenshot({ path: test.info().outputPath(`reference-rail-narrow-${appearance}.png`) });
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await home.focus();
-  await expect(home).toBeFocused();
+  await chat.focus();
+  await expect(chat).toBeFocused();
   await page.screenshot({ path: test.info().outputPath("reference-rail-focus-reduced-motion.png") });
 
   for (const open of [true, false]) {
@@ -82,7 +82,7 @@ test("reference rail keeps named navigation and a true closed state at desktop w
   await expect(page.getByRole("button", { name: "Expand navigation", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
   await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(188);
-  await expect(primary.locator(".sidebar-folder-label").filter({ hasText: /^Home$/ })).toHaveCSS("position", "static");
+  await expect(primary.locator(".sidebar-folder-label").filter({ hasText: /^Chat$/ })).toHaveCSS("position", "static");
 });
 
 test("long native context labels stay clear of search after reload", async ({ page }) => {

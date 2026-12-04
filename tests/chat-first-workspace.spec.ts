@@ -153,3 +153,13 @@ test("saved Home split resolves to the existing Chat pane and the first shortcut
   await expect(nav.getByRole("button", { name: /^Chat/ })).toHaveAttribute("aria-current", "page");
   await expect(chat(page)).toBeVisible();
 });
+
+test("saved Home split remains separate from the Group Chat pane", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The desktop layout can show both split panes at once.");
+  await seed(page);
+  await page.goto("/?mode=groupchat&split=home");
+  const split = page.locator(".split-host__group");
+  await expect(split.locator(":scope > [data-panel]")).toHaveCount(2);
+  await expect(split.getByRole("button", { name: /^Group chat/, pressed: true })).toBeVisible();
+  await expect(split.getByRole("tab", { name: "Chats", exact: true, selected: true })).toBeVisible();
+});

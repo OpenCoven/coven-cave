@@ -71,7 +71,7 @@ assert.match(
 assert.match(
   workspace,
   /CustomEvent<AgentsNewChatRequest>[\s\S]*?startWorkspaceChat\(d \?\? \{\}\)/,
-  "Workspace non-chat bridge should carry the complete cave:agents-new-chat request through actor validation",
+  "Workspace should carry the complete cave:agents-new-chat request through actor validation on every surface",
 );
 
 assert.match(workspace, /request\.initialDraft/, "Workspace forwards an editable draft into the Chat launcher");

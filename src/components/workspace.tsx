@@ -1598,22 +1598,25 @@ export function Workspace() {
     const primary = target
       ? normalizeWorkspacePaneRequest("workspace-primary-link", target)
       : null;
+    const secondary = splitTarget
+      ? normalizeWorkspacePaneRequest("workspace-secondary-link", splitTarget)
+      : null;
     if (primary && target && !executionOwnerLink) {
-      if (isWorkspaceMode(target) || isRoleSurfaceMode(target)) setMode(target);
+      if (target === "groupchat" && secondary?.pageId === "chat" && secondary.variant === "default") {
+        // Keep the Group variant in the primary pane when the other pane is
+        // ordinary Chat, including when a legacy Home pane resolves to it.
+        commitMode("chat", "groupchat");
+        primaryPaneRequestRef.current = primary;
+        setPrimaryPaneRequest(primary);
+      } else if (isWorkspaceMode(target) || isRoleSurfaceMode(target)) setMode(target);
       else {
         primaryPaneRequestRef.current = primary;
         setPrimaryPaneRequest(primary);
       }
     }
 
-    if (splitTarget) {
-      const secondary = normalizeWorkspacePaneRequest("workspace-secondary-link", splitTarget);
-      if (
-        secondary &&
-        (!primary || workspacePaneRequestKey(primary) !== workspacePaneRequestKey(secondary))
-      ) {
-        addSplitTarget(secondary, readSplitSideParam());
-      }
+    if (secondary && (!primary || workspacePaneRequestKey(primary) !== workspacePaneRequestKey(secondary))) {
+      addSplitTarget(secondary, readSplitSideParam());
     }
     clearModeParam();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2409,8 +2412,7 @@ export function Workspace() {
         // ⌘J (Ctrl+J off-Mac) → jump straight into a fresh chat with the active
         // familiar, from anywhere. cave-xsq.6 retired the parallel quick-chat
         // overlay in favor of the real (now ChatGPT-clean) chat surface; this
-        // reuses the tested new-chat plumbing (workspace handles it off-chat,
-        // ChatSurface handles it in-chat — see the cave:agents-new-chat wiring).
+        // uses the workspace's shared actor and project launch gate.
         if (k === "j") {
           e.preventDefault();
           quickChatLaunchRef.current();
@@ -3146,15 +3148,9 @@ export function Workspace() {
     quickChatLaunchRef.current = startWorkspaceChat;
   }, [startWorkspaceChat]);
 
-  // Bridge `cave:agents-new-chat` from surfaces that aren't the chat view.
-  // ChatSurface owns this event, but it only mounts when mode === "chat", so a
-  // dispatch from the Familiar Studio drawer (e.g. the Contract tab's
-  // rehabilitation button) or other non-chat surfaces would otherwise be lost.
-  // When already in chat, ChatSurface handles it directly — skip here to avoid
-  // opening the new chat twice.
+  // The shell owns new-chat events even while the first Chat surface loads.
   useEffect(() => {
     const onAgentsNewChat = (e: Event) => {
-      if (modeRef.current === "chat") return;
       const d = (e as CustomEvent<AgentsNewChatRequest>).detail;
       startWorkspaceChat(d ?? {});
     };
@@ -4479,6 +4475,7 @@ export function Workspace() {
     <RightChatPanel
       launchRequest={rightChatLaunchRequest}
       onFollowMainChat={() => setRightChatLaunchRequest(null)}
+      fetchFamiliarSessions
       open={rightChatOpen}
       familiars={familiars}
       activeFamiliar={active}
