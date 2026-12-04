@@ -1,5 +1,5 @@
 # GitHub.com has no native numeric branch-count rule. This workflow rolls back
-# only the newly created topic branch when the repository exceeds 40 branches.
+# only the newly created topic branch when the repository exceeds 100 branches.
 # Automatic head-branch deletion after merge is enabled separately in the
 # repository settings so normal PR completion continuously frees capacity.
 
@@ -23,14 +23,14 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      - name: Enforce 40-branch cap
+      - name: Enforce 100-branch cap
         env:
           CREATED_BRANCH: ${{ github.event.ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GITHUB_API_URL: ${{ github.api_url }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
-          MAX_BRANCHES: "40"
+          MAX_BRANCHES: "100"
         run: |
           if [[ ! -f scripts/enforce-branch-cap.mjs ]]; then
             echo "::notice::Branch-cap enforcement is not installed on the default branch yet; allowing the bootstrap event."
