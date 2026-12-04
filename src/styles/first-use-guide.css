@@ -89,34 +89,21 @@
 .first-use-file-preview code { font-size: var(--text-2xs); overflow-wrap: anywhere; }
 .first-use-preview-note { display: flex; align-items: flex-start; gap: var(--space-3); border-top: 1px solid var(--border-hairline); padding-top: var(--space-5); }
 .first-use-preview-note > svg { flex-shrink: 0; }
-.first-use-runtime-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border-strong); background: var(--bg-base); border-radius: var(--radius-card); }
-.first-use-runtime-row strong, .first-use-runtime-row small { display: block; }
-.first-use-runtime-row small, .first-use-status { font-size: var(--text-xs); color: var(--text-muted); }
-.first-use-status { margin-left: auto; }
-.first-use-glyph { display: grid; place-items: center; width: var(--touch-target); height: var(--touch-target); background: var(--bg-elevated); border-radius: var(--radius-control); }
-.first-use-meet { display: flex; align-items: center; gap: var(--space-4); width: 100%; background: none; border: 0; padding: var(--space-4) 0; text-align: left; color: inherit; cursor: pointer; min-height: var(--touch-target); }
-.first-use-meet > span:nth-child(2) { flex: 1; }
-.first-use-meet strong, .first-use-meet small { display: block; }
-.first-use-meet small { font-size: var(--text-xs); color: var(--text-muted); }
-.first-use-meet > svg { transition: transform var(--duration-base) var(--ease-standard); }
-.first-use-little-coven { display: flex; padding-right: var(--space-2); }
-.first-use-little-coven i { width: var(--space-8); height: var(--space-8); display: grid; place-items: center; border: 2px solid var(--bg-raised); background: var(--bg-elevated); border-radius: var(--radius-control); margin-right: calc(-1 * var(--space-2)); transform: rotate(-8deg); transition: transform var(--duration-base) var(--ease-standard); }
-.first-use-little-coven i:nth-child(2) { transform: rotate(5deg); }
-.first-use-little-coven i:nth-child(3) { transform: rotate(15deg); }
-.first-use-little-coven svg { width: var(--space-4); height: var(--space-4); }
-.first-use-assistant-deck { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-3); }
-.first-use-assistant-card { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-hairline); background: var(--bg-base); border-radius: var(--radius-card); cursor: pointer; transition: transform var(--duration-base) var(--ease-standard); min-width: 0; color: inherit; }
-.first-use-assistant-card:hover { background: var(--bg-hover); }
-.first-use-assistant-card[aria-pressed=true] { border-color: var(--border-strong); background: var(--bg-elevated); }
-.first-use-assistant-card strong { overflow-wrap: anywhere; }
-.first-use-assistant-card small, .first-use-assistant-card > span { font-size: var(--text-xs); color: var(--text-muted); }
-.first-use-assistant-card > span { display: flex; justify-content: space-between; gap: var(--space-2); width: 100%; margin-top: auto; }
-.first-use-assistant-card > span svg { width: var(--space-3); height: var(--space-3); }
-.first-use-runtime-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-block: var(--space-3); }
-.first-use-runtime-choices button { display: flex; gap: var(--space-2); align-items: center; border: 1px solid var(--border-hairline); padding: var(--space-2); min-height: var(--touch-target); border-radius: var(--radius-control); background: var(--bg-base); color: inherit; cursor: pointer; }
-.first-use-runtime-choices button[aria-pressed=true] { border-color: var(--border-strong); }
-.first-use-assistants .first-use-field { margin-block: var(--space-3); }
-.first-use-assistants .first-use-fine { margin-top: var(--space-2); }
+.first-use-assistants, .first-use-create { display: grid; gap: var(--space-4); min-width: 0; }
+.first-use-assistants > .first-use-create { background: var(--bg-base); padding: var(--space-4); border-radius: var(--radius-card); }
+.first-use-runtime-field { display: grid; margin: 0; padding: 0; min-width: 0; border: 0; }
+.first-use-runtime-field legend { margin-bottom: var(--space-2); padding: 0; font-size: var(--text-sm); color: var(--text-primary); }
+.first-use-runtime-label { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+.first-use-runtime-label svg { flex: none; width: var(--space-4); height: var(--space-4); }
+.first-use-create-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-2) var(--space-3); }
+.first-use-create-form > button { min-height: var(--touch-target); }
+.first-use-create-form p { grid-column: 1 / -1; margin: 0; }
+.first-use-assistant-deck { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-2); }
+.first-use-assistant-deck .first-use-assistant-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; text-align: start; gap: var(--space-3); height: auto; min-height: var(--touch-target); padding: var(--space-3); }
+.first-use-identity { display: grid; min-width: 0; gap: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
+.first-use-identity small { color: var(--text-secondary); font-size: var(--text-xs); }
+.first-use-assistant-card[aria-pressed=true] { background: var(--bg-elevated); }
+.first-use-assistant-card[aria-pressed=true] > svg:last-child { color: var(--accent-presence); }
 
 .first-use-context-summary { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--bg-base); }
 .first-use-context-summary dl { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
@@ -166,8 +153,8 @@
   .first-use-progress li { gap: var(--space-1); }
   .first-use-progress li:not(:last-child)::after { display: none; }
   .first-use-starters, .first-use-assistant-deck { grid-template-columns: 1fr; }
-  .first-use-assistant-card { flex-direction: row; align-items: center; flex-wrap: wrap; }
-  .first-use-assistant-card > span { width: auto; margin: 0 0 0 auto; }
+  .first-use-create-form { grid-template-columns: minmax(0, 1fr); }
+  .first-use-runtime-label { flex-direction: column; gap: var(--space-1); }
   .first-use-select, .first-use-field input, .first-use-field textarea { font-size: var(--text-lg); }
   .first-use-context-summary { flex-wrap: wrap; padding: var(--space-3); }
   .first-use-context-summary dl { flex-basis: 100%; }

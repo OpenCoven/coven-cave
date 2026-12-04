@@ -257,8 +257,8 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
         <div className="first-use-stage" data-step={view}>
           <div className="first-use-form">
             <div className="first-use-intro">
-              <h1 ref={headingRef} tabIndex={-1}>{view === "assistant" ? "Choose your familiar" : view === "project" ? "Set up your workspace" : "Your first message"}</h1>
-              <p className="first-use-lede">{view === "assistant" ? "Select the assistant you want to work with, or connect a new one." : view === "project" ? "Choose a folder and decide what your familiar can do there." : "Choose a prompt or write your own."}</p>
+              <h1 ref={headingRef} tabIndex={-1}>{view === "assistant" ? (known.length ? "Choose your familiar" : "Create your first familiar") : view === "project" ? "Set up your workspace" : "Your first message"}</h1>
+              <p className="first-use-lede">{view === "assistant" ? (known.length ? "Choose who to work with on your project." : "Choose an assistant and give your familiar a name.") : view === "project" ? "Choose a folder and decide what your familiar can do there." : "Choose a prompt or write your own."}</p>
             </div>
             {view === "assistant" ? <><FirstUseAssistantPicker familiars={known} selectedId={actorId} busy={disabled || stale} onSelect={(id) => { selectActor(id); void chooseAssistant(id); }} onCreated={(created) => { setRoster((entries) => [...entries.filter((entry) => entry.id !== created.id), created]); selectActor(created.id); onFamiliarsChange?.(); announce(`${created.display_name} created. Choose a project next.`); }} onRefresh={reloadFamiliars} onAdvanced={() => { firstUse.closeGuide(); onManageFamiliars(); }} /></> : null}
             {view === "project" ? <>
@@ -353,9 +353,9 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
         </Disclosure>
       </>}
       </div>
-      {payload && <footer className="first-use-footer">
+      {payload && (view !== "assistant" || actor) && <footer className="first-use-footer">
         {view === "assistant" ? <>
-          <span className="first-use-fine">Setup uses your installed runtime.</span>
+          <span className="first-use-fine">{actor?.display_name} selected</span>
           <Button variant="primary" disabled={disabled || !actor || stale} onClick={() => void chooseAssistant()}>Choose a project<Icon name="ph:arrow-right" width={16} aria-hidden /></Button>
         </> : view === "project" ? <>
           <Button variant="ghost" size="sm" onClick={() => { setView("assistant"); setAccessChoice(null); }} disabled={disabled}>Back to assistants</Button>

@@ -160,6 +160,45 @@ test("conversation setup keeps the draft and footer available during timeout rec
   expect(f.sends).toEqual([]);
 });
 
+test("an empty workspace offers one keyboard-accessible familiar form and focuses its result", async ({ page }, info) => {
+  const f = await fixture(page);
+  let created = false;
+  await page.route("**/api/familiars**", (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON().familiar).toMatchObject({ id: "nova", displayName: "Nova", harness: "codex" });
+      created = true;
+      return route.fulfill({ json: { ok: true, id: "nova" } });
+    }
+    return route.fulfill({ json: { ok: true, familiars: created ? FAMILIARS : [] } });
+  });
+  await page.goto("/?mode=home");
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await expect(guide.getByRole("heading", { name: "Create your first familiar" })).toBeVisible();
+  await expect(guide.getByRole("button", { name: "Choose a project" })).toHaveCount(0);
+  const codex = guide.getByRole("radio", { name: "Codex", exact: true });
+  await expect(codex).toBeChecked();
+  const name = guide.getByRole("textbox", { name: "Familiar name" });
+  await expect(name).toBeVisible();
+  const runtime = guide.getByRole("radiogroup", { name: "Assistant runtime" });
+  const form = guide.locator(".first-use-create-form");
+  expect(Math.abs((await runtime.boundingBox())!.width - (await form.boundingBox())!.width)).toBeLessThanOrEqual(1);
+  await guide.screenshot({ animations: "disabled", path: info.outputPath("create-familiar.png") });
+  const scroll = guide.locator(".first-use-scroll");
+  expect(await scroll.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await codex.focus();
+  await codex.press("ArrowRight");
+  const claude = guide.getByRole("radio", { name: "Claude Code" });
+  await expect(claude).toBeChecked();
+  await claude.press("ArrowLeft");
+  await name.fill("Nova");
+  await name.press("Enter");
+  const nova = guide.getByRole("button", { name: /^Nova/ });
+  await expect(nova).toBeFocused();
+  await expect(nova).toHaveAttribute("aria-pressed", "true");
+  await guide.getByRole("button", { name: "Choose a project" }).click();
+  await expect.poll(() => f.getState().step).toBe("project");
+});
+
 test("a missing runtime installs in the assistant chooser only after explicit action", async ({ page }) => {
   const f = await fixture(page);
   let started = false, complete = false, installed = false;
@@ -428,7 +467,6 @@ test("a removed familiar stays visible for explicit scope repair before choosing
   await expect(removed).toHaveAttribute("data-slot", "checkbox");
   await expect(removed).toBeChecked(); expect(f.getState().defaults?.familiarIds).toEqual(["nova"]);
   await guide.getByRole("button", { name: "Back to assistants", exact: true }).click();
-  await guide.getByRole("button", { name: /Choose or create a familiar/ }).click();
   await guide.getByRole("button", { name: /^Sage/ }).click();
   await expect(guide.locator('li[aria-current="step"]')).toContainText("Choose a project");
   await guide.getByText("Familiar scope and defaults", { exact: true }).click();
@@ -466,7 +504,6 @@ test("changing from a Write actor to a Read actor requires a new access choice",
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await guide.getByRole("radio", { name: /^Full Read, create/ }).check();
   await guide.getByRole("button", { name: "Back to assistants", exact: true }).click();
-  await guide.getByRole("button", { name: /Choose or create a familiar/ }).click();
   await guide.getByRole("button", { name: /^Sage/ }).click();
   await expect(guide.locator('li[aria-current="step"]')).toContainText("Choose a project");
   await expect(guide.getByRole("radio", { name: /^Full Read, create/ })).not.toBeChecked();
