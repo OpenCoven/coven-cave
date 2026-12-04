@@ -6,7 +6,9 @@ existing=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=all -f head="
 [[ "$existing" = 0 ]] || exit 0
 gh auth setup-git
 git add vendor/opencoven-ui package.json pnpm-lock.yaml
-if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+remote_heads="$RUNNER_TEMP/ui-remote-heads"
+git ls-remote --heads origin | cut -f2 > "$remote_heads"
+if grep -Fxq "refs/heads/$branch" "$remote_heads"; then
   # A prior job may have pushed successfully before PR creation failed.
   git fetch --depth=2 origin "refs/heads/$branch"
   release_tip=$(git rev-parse FETCH_HEAD)
@@ -20,6 +22,14 @@ if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
   fi
   git merge-base --is-ancestor "$release_tip^" HEAD
 else
+  # The repository rolls back new branches above its cap. A future scheduled
+  # run can still propose this version after an existing branch is retired.
+  limit=$(cd "$(dirname "$0")" && node --input-type=module -e 'import { BRANCH_CAP } from "./enforce-branch-cap.mjs"; console.log(BRANCH_CAP)')
+  count=$(wc -l < "$remote_heads")
+  if (( count >= limit )); then
+    echo "::notice::Deferred OpenCoven UI $VERSION until a repository branch slot is available."
+    exit 0
+  fi
   git switch -c "$branch"
   git config user.name 'github-actions[bot]'
   git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { BRANCH_CAP } from "./enforce-branch-cap.mjs";
 import { selectCanonicalUiRelease } from "./select-canonical-ui-release.mjs";
 
 const update = fileURLToPath(new URL("./update-canonical-ui.mjs", import.meta.url));
@@ -114,8 +115,20 @@ esac
   };
 
   await prepare();
-  assert.notEqual(propose(true).status, 0);
   const ref = "refs/heads/bot/canonical-ui-1.0.0";
+  const initial = git(job, "rev-parse", "main");
+  const occupied = Array.from({ length: BRANCH_CAP - 1 }, (_, index) => "refs/heads/fixture-" + index);
+  const fillRemote = spawnSync("git", ["--git-dir", origin, "update-ref", "--stdin"], {
+    env: environment, encoding: "utf8", input: occupied.map(name => "create " + name + " " + initial + "\n").join(""),
+  });
+  assert.equal(fillRemote.status, 0, fillRemote.stderr);
+  const deferred = propose(false);
+  assert.equal(deferred.status, 0, deferred.stderr);
+  assert.match(deferred.stdout, /Deferred OpenCoven UI/);
+  assert.equal(git(job, "ls-remote", "origin", ref), "");
+  await assert.rejects(readFile(path.join(root, "proposed")), { code: "ENOENT" });
+  git(root, "--git-dir", origin, "update-ref", "-d", occupied[0], initial);
+  assert.notEqual(propose(true).status, 0);
   const pushed = git(root, "--git-dir", origin, "rev-parse", ref);
   await prepare("new \n");
   assert.notEqual(propose(false).status, 0, "a whitespace-only difference must refuse the orphan branch");

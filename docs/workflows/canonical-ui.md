@@ -12,7 +12,7 @@ From the UI workspace run `pnpm build`, `pnpm package:check` and `pnpm --filter 
 
 ## Releases
 
-The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync selects a stable release from the current or a newer version series. It requires GitHub’s immutable-release flag, verifies the downloaded archive against the signed release attestation, and checks its SHA-256 digest before installing it. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
+The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync selects a stable release from the current or a newer version series. It requires GitHub’s immutable-release flag, verifies the downloaded archive against the signed release attestation, and checks its SHA-256 digest before installing it. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. When all repository branch slots are occupied, the sync records a notice and retries on a later schedule. An existing update branch can still recover its pending PR at capacity. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
 
 To roll back, restore the previously reviewed dependency, lockfile and tarball from the earlier consumer revision, install with a frozen lockfile, and rebuild. A version change cannot alter an already-built desktop installation.
 
@@ -58,6 +58,8 @@ CI=1 pnpm exec playwright test tests/canonical-ui-consumer.spec.ts tests/canonic
 CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback|@composer-submit' --project=desktop --project=composer-options-iphone
 CI=1 pnpm exec playwright test tests/familiar-studio-destinations.spec.ts --grep @canonical-file-picker --project=desktop --project=canonical-files-iphone
 ```
+
+To repeat the entire release browser check, run `node scripts/test-canonical-ui-browser.mjs`. Pass `--list` to see its selected tests. It collects the named journeys for each browser profile, removes duplicate prerequisites and builds one production server for the run. The normal Playwright configuration creates a fresh workspace and closes the server afterward.
 
 To compare two package revisions, save the first reviewed tarball outside the consumer checkout. Pack the upstream candidate under a new version, pin it with its SHA-256 digest, and repeat the frozen install, build and browser checks. Run the updater again with the archived first package and its original digest to verify rollback. The updater restores the prior manifest and lockfile if resolution fails.
 
