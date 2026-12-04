@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { cp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { watch } from "node:fs";
 import path from "node:path";
+import { watchCompiledStyles } from "./watch-compiled-styles.mjs";
 
 const upstream = process.argv[2];
 if (!upstream) throw new Error("Usage: pnpm dev:ui <OpenCoven/ui worktree>");
@@ -55,8 +56,16 @@ let pending = Promise.resolve();
 const watcher = watch(source, { recursive: true }, (_, file) => {
   if (file) pending = pending.then(() => sync(file)).catch(error => { console.error(error); child.kill(); });
 });
+const compiledStyles = await watchCompiledStyles(
+  path.resolve(".next/dev/static/chunks"),
+  path.join(local, "style-revisions.json"),
+);
 const child = spawn(process.execPath, ["--experimental-strip-types", "server.ts"], {
   stdio: "inherit", env: { ...process.env, COVEN_UI_PREVIEW: "1" },
 });
 for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => child.kill(sig));
-child.on("exit", code => { watcher.close(); process.exitCode = code ?? 1; });
+child.on("exit", code => {
+  watcher.close();
+  compiledStyles.close();
+  process.exitCode = code ?? 1;
+});

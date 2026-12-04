@@ -7,6 +7,9 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { setTimeout as delay } from "node:timers/promises";
+
+import { watchCompiledStyles } from "./watch-compiled-styles.mjs";
 import { parse } from "yaml";
 import { BRANCH_CAP } from "./enforce-branch-cap.mjs";
 import { selectCanonicalUiRelease } from "./select-canonical-ui-release.mjs";
@@ -156,6 +159,35 @@ esac
   assert.equal(state(), "existing");
   assert.equal(await readFile(path.join(root, "proposed"), "utf8"), "proposed\n");
   assert.equal(git(root, "--git-dir", origin, "rev-parse", ref), pushed);
+});
+
+test("linked styles publish final compiled bytes and retire removed chunks", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cave-linked-styles-"));
+  const directory = path.join(root, "chunks");
+  const manifest = path.join(root, "revisions.json");
+  const watcher = await watchCompiledStyles(directory, manifest);
+  t.after(async () => {
+    watcher.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  async function waitFor(expected) {
+    const deadline = Date.now() + 5000;
+    do {
+      const actual = JSON.parse(await readFile(manifest, "utf8"));
+      if (JSON.stringify(actual) === JSON.stringify(expected)) return;
+      await delay(20);
+    } while (Date.now() < deadline);
+    assert.deepEqual(JSON.parse(await readFile(manifest, "utf8")), expected);
+  }
+  const filename = path.join(directory, "theme one.css");
+  const url = "/_next/static/chunks/theme%20one.css";
+  await writeFile(path.join(directory, "runtime.js"), "unrelated");
+  for (const css of ["body{color:red}", "body{color:blue}", "body{color:red}"]) {
+    await writeFile(filename, css);
+    await waitFor({ [url]: checksum(css) });
+  }
+  await rm(filename);
+  await waitFor({});
 });
 
 test("stable release selection handles pagination, promotion and newer Cave candidates", () => {
