@@ -22,7 +22,6 @@ export const UPSTREAM_API_IDS = [
   "openai",
   "gemini",
   "elevenlabs",
-  "x-rss-bridge",
   "rss-feeds",
   "skills-directory",
   "huggingface",
