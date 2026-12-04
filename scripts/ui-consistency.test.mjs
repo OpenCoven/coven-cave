@@ -463,6 +463,15 @@ assert.deepEqual(
   ["components/no-native-switch"],
 );
 assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Setting = () => <Switch checked={true} />' }), []);
+for (const [file, hostControl] of [
+  ["code-terminal-workspace", '<button role="option" aria-selected={selected} />'],
+  ["code-terminal-drawer", '<button aria-expanded={open} aria-controls={drawerId} />'],
+]) {
+  const path = `src/components/${file}.tsx`;
+  assert.deepEqual(scanSource({ path, source: "const Control = () => <button>Split</button>" }).map(finding => finding.rule), ["components/no-native-migrated-control"]);
+  assert.deepEqual(scanSource({ path, source: `const Host = () => ${hostControl}` }), []);
+}
+
 for (const type of ['"range"', '{compact ? "range" : "number"}']) {
   assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: `const Field = () => <input type=${type} />` }).map(item => item.rule), ["components/no-native-range"]);
 }

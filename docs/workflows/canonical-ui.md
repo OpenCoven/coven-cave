@@ -155,3 +155,9 @@ The release workflow runs `pnpm exec playwright test --grep @canonical-checkbox 
 ## Numeric ranges
 
 Chat pricing, Memories graph forces, appearance preferences and profile tuning use the package RangeInput. The native input keeps its accessible label, numeric step, form events and keyboard controls. Graph repel changes by 0.05 and link distance by 5. Backdrop intensity writes the preview immediately and confirms a completed edit on pointer release, key release or blur. Profile axes stay in the draft until Save changes. Chat sliders update their bound state and formatted spoken value.
+
+## Coding Desk terminal
+
+Use Cave’s upstream-backed Button for the named toolbar actions and IconButton for each pane’s split and close actions. The drawer header controls the mounted terminal session. The focus-mode pane carousel retains its native listbox options and roving focus. The terminal owns its split limits, session routing and persisted height. The release check exercises keyboard selection, touch targets and landscape dismissal.
+
+Three native inputs in `ui/beautiful/ApprovalCard.tsx`, `ui/beautiful/SearchList.tsx` and `ui/beautiful/SidebarNav.tsx` render exclusively in the vendored compatibility gallery at `/aesthetic/beautiful`. Preserve them when comparing the vendor snapshot across Cave palettes. Production approval forms, navigation and search should use the public input or search component. Cave tracks the gallery exception in #6613.

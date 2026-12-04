@@ -182,11 +182,9 @@ export function CodeWorkbench({
   const roomRef = useRef<HTMLDivElement | null>(null);
   const measuredWidth = useMeasuredWidth(roomRef);
   const deskRef = useRef<HTMLDivElement | null>(null);
-  // The column body's height bounds the terminal drawer (#5718). The drawer
-  // shares its space only with the columns — measuring the whole desk counted
-  // the header and the composer too, and let the drawer leave the columns so
-  // little height that the review rail painted over the drawer's pane bar.
-  const bodyHeight = useMeasuredHeight(roomRef);
+  // Measure the space shared by the columns and terminal independently of the drawer animation.
+  const workAreaRef = useRef<HTMLDivElement | null>(null);
+  const workAreaHeight = useMeasuredHeight(workAreaRef);
   const isMobile = useIsMobile();
   const roomWidth = measuredWidth ?? (isMobile ? 390 : 1200);
 
@@ -931,164 +929,166 @@ export function CodeWorkbench({
         </div>
       )}
 
-      <div
-        className="code-room__body"
-        ref={roomRef}
-        data-split={fitsSplit ? "true" : undefined}
-        onFocus={(event) => { lastBodyFocusRef.current = event.target; }}
-      >
-        {rootNotice ? (
-          <div className="code-room__root-notice">
-            <EmptyState
-              icon={rootNotice.icon}
-              headline={rootNotice.headline}
-              subtitle={rootNotice.subtitle}
-              actions={rootNotice.retry ? (
-                <Button variant="secondary" size="xs" onClick={changes.refresh}>Check again</Button>
-              ) : undefined}
-            />
-            {rootNotice.retry && goneDrafts.length > 0 ? (
-              <section className="code-room__gone-drafts" aria-labelledby={`${deskId}-gone-drafts`} data-testid="code-gone-drafts">
-                <p className="code-room__gone-drafts-title" id={`${deskId}-gone-drafts`}>
-                  {goneDrafts.length === 1
-                    ? "One unsaved edit in this folder is kept. Copy it before you discard it."
-                    : `${goneDrafts.length} unsaved edits in this folder are kept. Copy them before you discard them.`}
-                </p>
-                <ul className="code-room__gone-drafts-list">
-                  {goneDrafts.map((path, index) => {
-                    const label = goneDraftLabel(path);
-                    return (
-                      <li key={path} className="code-room__gone-draft">
-                        <span className="code-room__gone-draft-name" title={describeHiddenUnicode(path)}>
-                          <bdi className="[direction:ltr] [unicode-bidi:isolate]"><HiddenUnicodeText text={label} /></bdi>
-                        </span>
-                        {/* Named for their file, the visible word first. */}
-                        <Button
-                          variant="secondary"
-                          size="xs"
-                          aria-label={`${copiedDraft === path ? "Copied" : "Copy edit"}, ${describeHiddenUnicode(label)}`}
-                          onClick={() => copyGoneDraft(path)}
-                        >
-                          {copiedDraft === path ? "Copied" : "Copy edit"}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          aria-label={`Discard, ${describeHiddenUnicode(label)}`}
-                          onClick={() => discardGoneDraft(path, index)}
-                        >
-                          Discard
-                        </Button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ) : null}
-          </div>
-        ) : (
-        <>
-        {prFull ? (
-          <LazyPrReader repo={prFull.repo} number={prFull.number} onBack={closeFullPr} />
-        ) : null}
-        {prFull ? null : fitsSplit || step === "files" ? (
-          <div className="code-room__tree" {...stepPanel("files")}>
-            <CodeWorkbenchTree
-              projectRoot={workRoot}
-              familiarId={row.familiarId}
-              selectedPath={selectedPath}
-              onSelect={(path) => {
-                openPath(path);
-                // Picking a file on a narrow room is a request to READ it —
-                // staying on the tree would look like the click did nothing.
-                if (!fitsSplit) setStep("source");
-              }}
-              changes={changedFiles}
-              repoRoot={changes.repoRoot}
-              changedOnly={treeChangedOnly}
-              changesStatus={changes.loaded ? (changes.ok ? "ready" : "unavailable") : "loading"}
-              onChangedOnlyChange={setTreeChangedOnly}
-            />
-          </div>
-        ) : null}
-        {prFull ? null : fitsSplit || step === "source" ? (
-          <div className="code-room__viewer" {...stepPanel("source")}>
-            <CodeOpenFileTabs
-              paths={openFiles.paths}
-              active={openFiles.active}
-              status={tabStatus}
-              onSelect={selectTab}
-              onClose={closeTab}
-              idPrefix={fileTabPrefix}
-              panelId={viewerPanelId}
-              dirty={dirtyPaths}
-            />
-            {/* The open-file tabs' panel. Without tabs there is no tablist to
-                belong to, so it is a plain container then. */}
-            <div
-              className="code-room__viewer-panel"
-              id={viewerPanelId}
-              role={activeTabIndex >= 0 ? "tabpanel" : undefined}
-              aria-labelledby={activeTabIndex >= 0 ? codeOpenFileTabId(fileTabPrefix, activeTabIndex) : undefined}
-            >
-              <RailFilePreview
-                path={selectedPath}
+      <div className="code-room__work-area" ref={workAreaRef}>
+        <div
+          className="code-room__body"
+          ref={roomRef}
+          data-split={fitsSplit ? "true" : undefined}
+          onFocus={(event) => { lastBodyFocusRef.current = event.target; }}
+        >
+          {rootNotice ? (
+            <div className="code-room__root-notice">
+              <EmptyState
+                icon={rootNotice.icon}
+                headline={rootNotice.headline}
+                subtitle={rootNotice.subtitle}
+                actions={rootNotice.retry ? (
+                  <Button variant="secondary" size="xs" onClick={changes.refresh}>Check again</Button>
+                ) : undefined}
+              />
+              {rootNotice.retry && goneDrafts.length > 0 ? (
+                <section className="code-room__gone-drafts" aria-labelledby={`${deskId}-gone-drafts`} data-testid="code-gone-drafts">
+                  <p className="code-room__gone-drafts-title" id={`${deskId}-gone-drafts`}>
+                    {goneDrafts.length === 1
+                      ? "One unsaved edit in this folder is kept. Copy it before you discard it."
+                      : `${goneDrafts.length} unsaved edits in this folder are kept. Copy them before you discard them.`}
+                  </p>
+                  <ul className="code-room__gone-drafts-list">
+                    {goneDrafts.map((path, index) => {
+                      const label = goneDraftLabel(path);
+                      return (
+                        <li key={path} className="code-room__gone-draft">
+                          <span className="code-room__gone-draft-name" title={describeHiddenUnicode(path)}>
+                            <bdi className="[direction:ltr] [unicode-bidi:isolate]"><HiddenUnicodeText text={label} /></bdi>
+                          </span>
+                          {/* Named for their file, the visible word first. */}
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            aria-label={`${copiedDraft === path ? "Copied" : "Copy edit"}, ${describeHiddenUnicode(label)}`}
+                            onClick={() => copyGoneDraft(path)}
+                          >
+                            {copiedDraft === path ? "Copied" : "Copy edit"}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            aria-label={`Discard, ${describeHiddenUnicode(label)}`}
+                            onClick={() => discardGoneDraft(path, index)}
+                          >
+                            Discard
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ) : null}
+            </div>
+          ) : (
+          <>
+          {prFull ? (
+            <LazyPrReader repo={prFull.repo} number={prFull.number} onBack={closeFullPr} />
+          ) : null}
+          {prFull ? null : fitsSplit || step === "files" ? (
+            <div className="code-room__tree" {...stepPanel("files")}>
+              <CodeWorkbenchTree
                 projectRoot={workRoot}
                 familiarId={row.familiarId}
-                onOpenPath={openPath}
-                variant="workbench"
-                rangeLabel={rangeLabel}
-                initialLine={focusLine}
-                changeVersion={`${selectedChangeVersion ?? ""}|${viewerRefresh}`}
+                selectedPath={selectedPath}
+                onSelect={(path) => {
+                  openPath(path);
+                  // Picking a file on a narrow room is a request to READ it —
+                  // staying on the tree would look like the click did nothing.
+                  if (!fitsSplit) setStep("source");
+                }}
+                changes={changedFiles}
+                repoRoot={changes.repoRoot}
+                changedOnly={treeChangedOnly}
+                changesStatus={changes.loaded ? (changes.ok ? "ready" : "unavailable") : "loading"}
+                onChangedOnlyChange={setTreeChangedOnly}
               />
             </div>
-          </div>
-        ) : null}
-        {prFull ? null : fitsSplit || step === "review" ? (
-          <CodeReviewRail
-            row={row}
-            projectRoot={workRoot}
-            running={running}
-            tab={railTab}
-            onTabChange={setRailTab}
-            // A rail closed to its spine while the room was wide must not
-            // survive into the narrow step — the Review step would render a
-            // 28px sliver with no control to recover it. The state itself is
-            // left alone so returning to the split restores what you chose.
-            open={fitsSplit ? panels.reviewOpen : true}
-            onOpenChange={fitsSplit ? onReviewOpenChange : () => setStep("source")}
-            widthPx={fitsSplit ? railWidth : roomWidth}
-            onWidthChange={setRailWidth}
-            roomWidthPx={roomWidth}
-            // The narrow Review step fills the room: a grip and a widen
-            // control there would change nothing visible (#5729).
-            resizable={fitsSplit}
-            stepPanel={fitsSplit ? undefined : { id: stepPanelId("review"), labelledBy: stepTabId("review") }}
-            focusPath={reviewFocus?.path}
-            focusNonce={reviewFocus?.nonce}
-            onOpenFullPr={prRepo && prNumber != null ? () => openFullPr(prRepo, prNumber) : undefined}
-            files={changes.files}
-            viewed={viewed}
-            onToggleViewed={toggleViewed}
-            nextUnviewed={nextUnviewed}
-            onOpenNextUnviewed={openNextUnviewed}
-            onPanelFilesChange={setPanelFiles}
-          />
-        ) : null}
-        </>
-        )}
-      </div>
+          ) : null}
+          {prFull ? null : fitsSplit || step === "source" ? (
+            <div className="code-room__viewer" {...stepPanel("source")}>
+              <CodeOpenFileTabs
+                paths={openFiles.paths}
+                active={openFiles.active}
+                status={tabStatus}
+                onSelect={selectTab}
+                onClose={closeTab}
+                idPrefix={fileTabPrefix}
+                panelId={viewerPanelId}
+                dirty={dirtyPaths}
+              />
+              {/* The open-file tabs' panel. Without tabs there is no tablist to
+                  belong to, so it is a plain container then. */}
+              <div
+                className="code-room__viewer-panel"
+                id={viewerPanelId}
+                role={activeTabIndex >= 0 ? "tabpanel" : undefined}
+                aria-labelledby={activeTabIndex >= 0 ? codeOpenFileTabId(fileTabPrefix, activeTabIndex) : undefined}
+              >
+                <RailFilePreview
+                  path={selectedPath}
+                  projectRoot={workRoot}
+                  familiarId={row.familiarId}
+                  onOpenPath={openPath}
+                  variant="workbench"
+                  rangeLabel={rangeLabel}
+                  initialLine={focusLine}
+                  changeVersion={`${selectedChangeVersion ?? ""}|${viewerRefresh}`}
+                />
+              </div>
+            </div>
+          ) : null}
+          {prFull ? null : fitsSplit || step === "review" ? (
+            <CodeReviewRail
+              row={row}
+              projectRoot={workRoot}
+              running={running}
+              tab={railTab}
+              onTabChange={setRailTab}
+              // A rail closed to its spine while the room was wide must not
+              // survive into the narrow step — the Review step would render a
+              // 28px sliver with no control to recover it. The state itself is
+              // left alone so returning to the split restores what you chose.
+              open={fitsSplit ? panels.reviewOpen : true}
+              onOpenChange={fitsSplit ? onReviewOpenChange : () => setStep("source")}
+              widthPx={fitsSplit ? railWidth : roomWidth}
+              onWidthChange={setRailWidth}
+              roomWidthPx={roomWidth}
+              // The narrow Review step fills the room: a grip and a widen
+              // control there would change nothing visible (#5729).
+              resizable={fitsSplit}
+              stepPanel={fitsSplit ? undefined : { id: stepPanelId("review"), labelledBy: stepTabId("review") }}
+              focusPath={reviewFocus?.path}
+              focusNonce={reviewFocus?.nonce}
+              onOpenFullPr={prRepo && prNumber != null ? () => openFullPr(prRepo, prNumber) : undefined}
+              files={changes.files}
+              viewed={viewed}
+              onToggleViewed={toggleViewed}
+              nextUnviewed={nextUnviewed}
+              onOpenNextUnviewed={openNextUnviewed}
+              onPanelFilesChange={setPanelFiles}
+            />
+          ) : null}
+          </>
+          )}
+        </div>
 
-      <CodeTerminalDrawer
-        toggleHint={terminalHint}
-        releaseKey={terminalReleaseKey}
-        sessionId={row.id}
-        projectRoot={workRoot}
-        running={running}
-        open={panels.terminalOpen}
-        onOpenChange={onTerminalOpenChange}
-        bodyHeightPx={bodyHeight}
-      />
+        <CodeTerminalDrawer
+          toggleHint={terminalHint}
+          releaseKey={terminalReleaseKey}
+          sessionId={row.id}
+          projectRoot={workRoot}
+          running={running}
+          open={panels.terminalOpen}
+          onOpenChange={onTerminalOpenChange}
+          workAreaHeightPx={workAreaHeight}
+        />
+      </div>
 
       <CodeComposer
         key={row.id}

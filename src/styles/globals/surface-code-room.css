@@ -42,28 +42,10 @@
   align-items: center;
   gap: var(--space-1);
 }
-.code-terminal-workspace__action {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-2xs);
-  color: var(--text-secondary);
-  background: transparent;
-}
-.code-terminal-workspace__action:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 .code-terminal-workspace__action[aria-pressed="true"] {
   background: color-mix(in oklab, var(--accent-presence) 14%, transparent);
   border: 1px solid color-mix(in oklab, var(--accent-presence) 38%, transparent);
   color: var(--accent-presence);
-}
-.code-terminal-workspace__action:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 .code-terminal-workspace__body {
   position: relative;
@@ -125,21 +107,12 @@
   gap: var(--space-1);
   margin-left: auto;
 }
-.code-terminal-pane__action {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  background: transparent;
-}
-.code-terminal-pane__action:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-.code-terminal-pane__action:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+@media (pointer: coarse) {
+  .code-terminal-workspace__actions .ui-btn,
+  .code-terminal-pane__actions .ui-icon-btn {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
 }
 .code-terminal-pane__body {
   display: flex;
@@ -398,6 +371,21 @@
 }
 
 /* ── Body: three columns ── */
+.code-room__work-area {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: calc(12rem + var(--touch-target));
+}
+
+@media (pointer: coarse) {
+  /* Keep room for the wrapped toolbar and terminal while the outer desk scrolls. */
+  .code-room__work-area:has(.code-term[data-open="true"]) {
+    min-height: 20rem;
+  }
+}
+
 .code-room__body {
   display: flex;
   flex: 1;
