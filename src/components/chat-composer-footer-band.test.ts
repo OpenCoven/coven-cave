@@ -257,16 +257,9 @@ assert.match(
   /\.cave-composer-footer-band__cluster \{[\s\S]{0,200}?min-width: 0;[\s\S]{0,400}?flex: 1 1 0;/,
   "the band's chip cluster fills the row from a zero basis, so its chips scroll inside it instead of pushing the linked strip onto its own line (#6014)",
 );
-assert.match(
-  css,
-  /\.cave-context-chip \{[\s\S]{0,400}?height: 28px;[\s\S]{0,300}?border-radius: var\(--radius-control\);\s*\n\s*background: transparent;\s*\n\s*color: var\(--text-secondary\);\s*\n\s*font-size: var\(--text-sm\);/,
-  "the context chips are the quiet 28px control-radius family, defined in the shared composer sheet",
-);
-assert.match(
-  css,
-  /\.cave-context-chip\[aria-expanded="true"\] \{[\s\S]{0,200}?--accent-presence/,
-  "an open chip shows the accent open-state (pill parity)",
-);
+assert.match(pill, /import \{ Button \} from "@opencoven\/ui\/components\/ui\/button";/);
+assert.doesNotMatch(pill, /<button\b/, "context controls use the shared button for popup semantics, focus and states");
+assert.doesNotMatch(css, /\.cave-context-chip(?::hover|:disabled|\[aria-expanded)/, "context controls inherit the package button states");
 assert.doesNotMatch(css, /\.cave-context-pill/, "the combined pill's CSS is retired with it");
 
 // ── The reading measure stays on content while the composer uses the full dock

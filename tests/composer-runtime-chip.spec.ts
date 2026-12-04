@@ -199,6 +199,10 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
     state.sendBodies.push(route.request().postDataJSON() as Record<string, unknown>);
     return route.fulfill({ status: 403, json: { ok: false, error: "Synthetic send forbidden" } });
   });
+  await installCompletedFirstUse(page, {
+    familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true,
+    project: { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture" },
+  });
   return state;
 }
 
@@ -333,12 +337,56 @@ test.describe("composer runtime picker (context chips)", () => {
   });
 
   for (const surface of ["Home", "Chat"] as const) {
+    test(`${surface} context pickers preserve the draft and keyboard focus`, { tag: "@composer-options" }, async ({ page, isMobile }) => {
+      await seed(page);
+      if (surface === "Home") await page.goto("/?mode=home");
+      else await openModelChat(page, isMobile);
+      const main = surface === "Home" ? page.locator(".home-composer-root") : page.getByTestId("chat-main");
+      const draft = main.locator("textarea:visible").first();
+      await draft.fill("Keep this draft while inspecting context");
+      const runtime = main.getByRole("button", { name: /change runtime/ });
+      await expect(runtime).toBeVisible();
+      await expect(runtime).toHaveAttribute("data-slot", "button");
+      await expect(runtime).toHaveAttribute("data-variant", "ghost");
+      await expect(runtime).toHaveAttribute("data-density", "compact");
+      const project = main.getByRole("button", { name: /change project/ });
+      await expect(project).toContainText("Familiar workspace");
+      await project.click();
+      const filter = page.getByRole("textbox", { name: "Filter projects" });
+      await filter.fill("Cave");
+      await filter.press("Enter");
+      await expect(project).toContainText("Cave");
+      await expect(project).toBeFocused();
+      if (surface === "Chat") {
+        // Chat stores drafts per familiar and project. Moving to Cave loads
+        // its draft; returning to the familiar workspace restores the first.
+        await expect(draft).toHaveValue("");
+        await draft.fill("Project-specific draft");
+      }
+      await runtime.focus();
+      await runtime.press("Enter");
+      const menu = page.getByRole("menu", { name: "Runtime", exact: true });
+      await expect(menu.getByRole("menuitemradio", { checked: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+      await expect(runtime).toBeFocused();
+      if (isMobile) {
+        const target = await runtime.boundingBox();
+        expect(target).not.toBeNull();
+        expect(Math.round(target!.height * 1000) / 1000).toBeGreaterThanOrEqual(44);
+      }
+      if (surface === "Chat") {
+        await expect(draft).toHaveValue("Project-specific draft");
+        await project.click();
+        await page.getByRole("menuitemradio", { name: /Familiar workspace/ }).click();
+      }
+      await expect(draft).toHaveValue("Keep this draft while inspecting context");
+    });
+  }
+
+  for (const surface of ["Home", "Chat"] as const) {
     test(`${surface} response options wrap a saved model missing from inventory`, { tag: "@composer-options" }, async ({ page, isMobile }) => {
       const state = await seed(page, false);
-      await installCompletedFirstUse(page, {
-        familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true,
-        project: { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture" },
-      });
       const model = "provider/" + "uninterruptedmodelidentifier".repeat(5);
       state.effectiveModel = model;
       if (surface === "Home") {

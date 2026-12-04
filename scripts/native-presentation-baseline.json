@@ -87,9 +87,6 @@
     "src/components/command-palette.tsx": {
       "button  focus-ring hover:text-[var(--text-primary)] p-0.5 rounded-full text-[var(--text-muted)]": 2
     },
-    "src/components/composer-context-pill.tsx": {
-      "button  cave-context-chip focus-ring": 3
-    },
     "src/components/coven-roster-popover.tsx": {
       "button  coven-roster__move focus-ring": 2
     },
