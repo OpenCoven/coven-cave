@@ -147,8 +147,8 @@ assert.match(context, /export\s+function\s+useComposerContextActions/);
 assert.match(context, /export\s+function\s+ComposerContextChips/);
 assert.match(
   context,
-  /className="cave-context-chip focus-ring"/,
-  "the context controls are native chip buttons (the semantic-forwarding hub rows retired with the split, cave-g21f)",
+  /className="cave-context-chip text-muted-foreground"/,
+  "the context controls use the muted text treatment",
 );
 assert.match(context, /export\s+function\s+ComposerContextPickers/);
 assert.match(context, /\{context\.hasGit \? \(/);

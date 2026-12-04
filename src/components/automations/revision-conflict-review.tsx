@@ -25,7 +25,7 @@ function FullText({ entry }: { entry: RebaseFieldReview }) {
   // Long instructions are clipped above; both full texts stay one click away.
   if (entry.field !== "prompt") return null;
   return (
-    <Disclosure className="mt-1" summary="Show both full texts">
+    <Disclosure className="mt-1" summary="Show both full texts" preview="2 versions">
       <DisclosureSection>
         <p className="mt-1 font-medium">Yours</p>
         <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-control)] bg-[var(--bg-base)] p-2">{entry.mine}</pre>

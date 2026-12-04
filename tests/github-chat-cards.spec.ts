@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { measureThemeContrast } from "./fixtures/theme-contrast";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // GitHub chat cards end-to-end (cave-fpqx.9 / cave-076kh, design
 // docs/chat-github-integration.md §8 + "Final Card Components.dc.html" §01):
@@ -135,15 +137,125 @@ async function boot(
     await route.fulfill({ json: { ok: true, merged: true, sha: "deadbee" } });
   });
 
+  await installCompletedFirstUse(page, {
+    project: { id: "alpha", name: "Alpha", root: "/repo/alpha" },
+    familiarIds: ["nova"],
+    actingFamiliarId: "nova",
+  });
   await page.goto("/?mode=chat");
   await page.waitForSelector(".chat-surface", { timeout: 30_000 });
 }
+
+test("GitHub picker choices preserve selection, draft and focus @canonical-review-picker", async ({ page, isMobile }) => {
+  const writes: Record<string, unknown>[] = [];
+  const mergeCalls: unknown[] = [];
+  await boot(page, { mergedRef: { merged: false }, mergeCalls });
+  await page.route("**/api/github/issue", async route => {
+    expect(route.request().method()).toBe("PATCH");
+    writes.push(route.request().postDataJSON());
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/github/labels?**", route => route.fulfill({ json: { ok: true, labels: [{ name: "chat", color: "aa66ff" }] } }));
+  if (isMobile) await page.getByRole("button", { name: "Show chat list", exact: true }).click();
+  const threads = isMobile ? page.getByRole("dialog", { name: "Chat threads" }) : page.locator(".chat-sidebar");
+  await threads.getByText("Ship the thing").first().click();
+  const card = page.locator('[data-gh-kind="pr"]').first();
+  await card.getByRole("button", { name: "Reply to acme/rocket#7" }).click();
+  const draft = card.getByRole("textbox", { name: "Reply to acme/rocket#7" });
+  await draft.fill("/check");
+  const suggested = card.locator('button[data-suggested="true"]');
+  await expect(suggested).toHaveAttribute("data-slot", "button");
+  await suggested.press("Space");
+  await expect(draft).toHaveValue("/checks ");
+  await expect(draft).toBeFocused();
+
+  await draft.fill("Please review @");
+  await card.getByRole("button", { name: "buns author" }).press("Enter");
+  await expect(draft).toHaveValue("Please review @buns ");
+  await expect(draft).toBeFocused();
+  await card.getByRole("button", { name: "Assignees and labels" }).press("Space");
+  const addAssignee = card.getByRole("button", { name: "Add assignee" });
+  await addAssignee.press("Space");
+  const person = card.getByRole("button", { name: "buns author" });
+  await expect(person).toHaveAttribute("aria-pressed", "false");
+  await person.press("Space");
+  await expect(person).toHaveAttribute("aria-pressed", "true");
+  await expect(person).toBeFocused();
+  await card.getByRole("button", { name: "Unassign buns" }).press("Enter");
+  await expect(addAssignee).toBeFocused();
+  await expect(person).toHaveAttribute("aria-pressed", "false");
+
+  const addLabel = card.getByRole("button", { name: "Add label" });
+  await addLabel.click();
+  const label = card.getByRole("button", { name: "chat", exact: true });
+  await expect(label).toHaveAttribute("aria-pressed", "true");
+  const colors = await measureThemeContrast(label, { name: ".ghc-pal__name", state: ".ghc-pal__state" });
+  expect(colors.filter(sample => sample.ratio < 4.5)).toEqual([]);
+  await label.click();
+  await expect(label).toHaveAttribute("aria-pressed", "false");
+  await expect(draft).toHaveValue("Please review @buns ");
+  await expect.poll(() => writes).toEqual([
+    { repo: "acme/rocket", number: 7, assignees: ["buns"] },
+    { repo: "acme/rocket", number: 7, assignees: [] },
+    { repo: "acme/rocket", number: 7, labels: [] },
+  ]);
+  expect(mergeCalls).toHaveLength(0);
+});
 
 test.describe("github chat cards", () => {
   test.skip(({ isMobile }) => isMobile, "desktop transcript flow");
   // The composer's chunk compiles on demand under `next dev`; the suite's 60s
   // default was set before the card had a lazy boundary in its critical path.
   test.setTimeout(150_000);
+
+  test("review sections expose their summaries and one keyboard-controlled panel @canonical-review", async ({ page }) => {
+    const mergeCalls: unknown[] = [];
+    // This review has an empty inbox so its status summary stays visible.
+    await page.route(/\/api\/inbox\/daily-summary(?:\?.*)?$/, (route) => route.fulfill({ json: { ok: true, created: false, updated: false } }));
+    await page.route(/\/api\/milestones(?:\?.*)?$/, (route) => route.fulfill({ json: { ok: true, awarded: ["summon:first"] } }));
+    await page.route(/\/api\/inbox\/stream(?:\?.*)?$/, (route) => route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body: `data: ${JSON.stringify({ type: "snapshot", items: [] })}\n\n`,
+    }));
+    await boot(page, { mergedRef: { merged: false }, mergeCalls });
+    await page.locator(".chat-sidebar").getByText("Ship the thing", { exact: false }).first().click();
+    const card = page.locator('[data-gh-kind="pr"]').first();
+    await card.getByRole("button", { name: "Reply to acme/rocket#7" }).click();
+    const sections = [
+      card.getByRole("button", { name: "Gate — checks, reviews and threads" }),
+      card.getByRole("button", { name: "Merge — method, commit and branch" }),
+      card.getByRole("button", { name: "Assignees and labels" }),
+      card.getByRole("button", { name: /Draft with the .+ familiar/ }),
+    ];
+    for (const section of sections) {
+      await expect(section).toHaveAttribute("data-slot", "button");
+      await expect(section).toHaveAccessibleDescription(/\S/);
+      await expect(section.locator(".ui-disclosure__preview")).toHaveText(/\S/);
+      await section.press("Space");
+      await expect(section).toHaveAttribute("aria-expanded", "true");
+      await expect(section).toBeFocused();
+      const panel = await section.getAttribute("aria-controls");
+      expect(panel).toBeTruthy();
+      await expect(card.locator('[id="' + panel + '"]')).toBeVisible();
+      await expect(card.locator('.ui-disclosure__trigger[aria-expanded="true"]')).toHaveCount(1);
+    }
+    await page.setViewportSize({ width: 1080, height: 800 });
+    for (const section of sections) {
+      const title = await section.locator(".ui-disclosure__label").boundingBox();
+      const preview = await section.locator(".ui-disclosure__preview").boundingBox();
+      expect(title).toBeTruthy();
+      expect(preview).toBeTruthy();
+      expect(title!.x + title!.width).toBeLessThanOrEqual(preview!.x + 1);
+    }
+    await card.locator(".ghc-sheet").screenshot({ path: test.info().outputPath("review-sections.png"), animations: "disabled" });
+    await sections[3].press("Enter");
+    await expect(sections[3]).toHaveAttribute("aria-expanded", "false");
+    await sections[0].scrollIntoViewIfNeeded();
+    await card.locator(".ghc-sheet").screenshot({ path: test.info().outputPath("review-summaries.png"), animations: "disabled" });
+    expect(mergeCalls).toHaveLength(0);
+  });
 
   test("PR URL → hydrated card → armed merge → merged morph; proposals never auto-fire", async ({ page }) => {
     const mergedRef = { merged: false };

@@ -29,7 +29,7 @@ export type TableMode = "table" | "gantt" | "board";
 const COLUMNS: Array<{ key: ChartSortKey; label: string; width: string }> = [
   { key: "project", label: "Project", width: "150px" },
   { key: "stage", label: "Stage", width: "120px" },
-  { key: "title", label: "Step", width: "auto" },
+  { key: "title", label: "Step", width: "14rem" },
   { key: "state", label: "State", width: "120px" },
   { key: "needs", label: "Waits on", width: "200px" },
   { key: "owner", label: "Owner", width: "90px" },
@@ -80,163 +80,165 @@ export function ChartRoomTable({
 }) {
   if (mode === "table") {
     return (
-      <table className="cr-table">
-        <thead>
-          <tr>
-            {COLUMNS.map((column) => (
-              <th
-                key={column.key}
-                style={{ width: column.width }}
-                aria-sort={
-                  sortKey === column.key ? (sortDirection === 1 ? "ascending" : "descending") : undefined
-                }
-              >
-                <button
-                  type="button"
-                  className="cr-sort focus-ring"
-                  onClick={() => onSort(column.key)}
+      <div className="cr-table-scroll">
+        <table className="cr-table">
+          <thead>
+            <tr>
+              {COLUMNS.map((column) => (
+                <th
+                  key={column.key}
+                  style={{ width: column.width }}
+                  aria-sort={
+                    sortKey === column.key ? (sortDirection === 1 ? "ascending" : "descending") : undefined
+                  }
                 >
-                  {column.label}
-                  <Icon
-                    name={
-                      sortKey !== column.key
-                        ? "ph:caret-up-down"
-                        : sortDirection === 1
-                          ? "ph:caret-up"
-                          : "ph:caret-down"
-                    }
-                    width={10}
-                    height={10}
-                    aria-hidden
-                  />
-                </button>
-              </th>
-            ))}
-            <th className="cr-table__gutter" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((step) => (
-            <tr key={step.id} data-owed={step.needsHuman}>
-              <td>
-                <span className="cr-node__top">
-                  <ChartDot color={projectColor(step.project)} />
+                  <button
+                    type="button"
+                    className="cr-sort focus-ring"
+                    onClick={() => onSort(column.key)}
+                  >
+                    {column.label}
+                    <Icon
+                      name={
+                        sortKey !== column.key
+                          ? "ph:caret-up-down"
+                          : sortDirection === 1
+                            ? "ph:caret-up"
+                            : "ph:caret-down"
+                      }
+                      width={10}
+                      height={10}
+                      aria-hidden
+                    />
+                  </button>
+                </th>
+              ))}
+              <th className="cr-table__gutter" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((step) => (
+              <tr key={step.id} data-owed={step.needsHuman}>
+                <td>
+                  <span className="cr-node__top">
+                    <ChartDot color={projectColor(step.project)} />
+                    <ChartSelect
+                      value={step.project ?? ""}
+                      label={`Project for ${step.title}`}
+                      onChange={(next) => onProject(step.id, next)}
+                      options={[
+                        { value: "", label: "— none" },
+                        ...projects.map((project) => ({ value: project.id, label: project.name })),
+                      ]}
+                    />
+                  </span>
+                </td>
+                <td>
                   <ChartSelect
-                    value={step.project ?? ""}
-                    label={`Project for ${step.title}`}
-                    onChange={(next) => onProject(step.id, next)}
+                    value={step.stage}
+                    label={`Lane for ${step.title}`}
+                    onChange={(next) => onStage(step.id, next as ChartStageId)}
+                    options={CHART_STAGES.map((stage) => ({ value: stage.id, label: stage.name }))}
+                  />
+                </td>
+                <td>
+                  <span className="cr-node__top">
+                    <CovenButton
+                      variant="ghost"
+                      density="compact"
+                      size="icon"
+                      type="button"
+                      className="focus-ring"
+                      aria-label={`Open ${step.title}`}
+                      onClick={() => onOpen(step.id)}
+                    >
+                      <Icon name="ph:arrows-out-simple" width={11} height={11} aria-hidden />
+                    </CovenButton>
+                    <CovenInput
+                      className="cr-cell-input"
+                      value={step.title}
+                      aria-label="Step title"
+                      onChange={(event) => onTitle(step.id, event.target.value)}
+                      onDoubleClick={() => onOpen(step.id)}
+                    />
+                  </span>
+                </td>
+                <td>
+                  <StateTag state={step.state} />
+                </td>
+                <td>
+                  <span className="cr-node__top">
+                    {step.needs.map((parentId) => {
+                      const upstream = allSteps.find((other) => other.id === parentId);
+                      return (
+                        <span key={parentId} className="cr-chip">
+                          {upstream?.title ?? parentId}
+                          <CovenButton
+                            variant="destructive-ghost"
+                            density="compact"
+                            size="icon"
+                            type="button"
+                            className="focus-ring"
+                            aria-label={`Unlink ${upstream?.title ?? parentId} from ${step.title}`}
+                            onClick={() => onUnlink(step.id, parentId)}
+                          >
+                            <Icon name="ph:x" width={9} height={9} aria-hidden />
+                          </CovenButton>
+                        </span>
+                      );
+                    })}
+                    <ChartSelect
+                      value=""
+                      accent={step.needs.length > 0}
+                      label={`Add a dependency for ${step.title}`}
+                      onChange={(next) => {
+                        if (next !== "") onLink(step.id, next);
+                      }}
+                      options={[
+                        { value: "", label: step.needs.length > 0 ? "+ add" : "— nothing" },
+                        ...allSteps
+                          .filter(
+                            (other) =>
+                              other.id !== step.id &&
+                              !step.needs.includes(other.id) &&
+                              // A step whose ancestors include this one is downstream
+                              // of it — linking it upstream would close a loop.
+                              !ancestorsOf(allSteps, other.id).has(step.id),
+                          )
+                          .map((other) => ({ value: other.id, label: other.title })),
+                      ]}
+                    />
+                  </span>
+                </td>
+                <td>
+                  <ChartSelect
+                    value={step.owner ?? ""}
+                    label={`Owner of ${step.title}`}
+                    onChange={(next) => onOwner(step.id, next)}
                     options={[
-                      { value: "", label: "— none" },
-                      ...projects.map((project) => ({ value: project.id, label: project.name })),
+                      { value: "", label: "— unassigned" },
+                      ...familiars.map((familiar) => ({ value: familiar.id, label: familiar.name })),
                     ]}
                   />
-                </span>
-              </td>
-              <td>
-                <ChartSelect
-                  value={step.stage}
-                  label={`Lane for ${step.title}`}
-                  onChange={(next) => onStage(step.id, next as ChartStageId)}
-                  options={CHART_STAGES.map((stage) => ({ value: stage.id, label: stage.name }))}
-                />
-              </td>
-              <td>
-                <span className="cr-node__top">
+                </td>
+                <td>
                   <CovenButton
-                    variant="ghost"
+                    variant="destructive-ghost"
                     density="compact"
                     size="icon"
                     type="button"
                     className="focus-ring"
-                    aria-label={`Open ${step.title}`}
-                    onClick={() => onOpen(step.id)}
+                    aria-label={`Remove ${step.title}`}
+                    onClick={() => onRemove(step.id)}
                   >
-                    <Icon name="ph:arrows-out-simple" width={11} height={11} aria-hidden />
+                    <Icon name="ph:trash" width={11} height={11} aria-hidden />
                   </CovenButton>
-                  <CovenInput
-                    className="cr-cell-input"
-                    value={step.title}
-                    aria-label="Step title"
-                    onChange={(event) => onTitle(step.id, event.target.value)}
-                    onDoubleClick={() => onOpen(step.id)}
-                  />
-                </span>
-              </td>
-              <td>
-                <StateTag state={step.state} />
-              </td>
-              <td>
-                <span className="cr-node__top">
-                  {step.needs.map((parentId) => {
-                    const upstream = allSteps.find((other) => other.id === parentId);
-                    return (
-                      <span key={parentId} className="cr-chip">
-                        {upstream?.title ?? parentId}
-                        <CovenButton
-                          variant="destructive-ghost"
-                          density="compact"
-                          size="icon"
-                          type="button"
-                          className="focus-ring"
-                          aria-label={`Unlink ${upstream?.title ?? parentId} from ${step.title}`}
-                          onClick={() => onUnlink(step.id, parentId)}
-                        >
-                          <Icon name="ph:x" width={9} height={9} aria-hidden />
-                        </CovenButton>
-                      </span>
-                    );
-                  })}
-                  <ChartSelect
-                    value=""
-                    accent={step.needs.length > 0}
-                    label={`Add a dependency for ${step.title}`}
-                    onChange={(next) => {
-                      if (next !== "") onLink(step.id, next);
-                    }}
-                    options={[
-                      { value: "", label: step.needs.length > 0 ? "+ add" : "— nothing" },
-                      ...allSteps
-                        .filter(
-                          (other) =>
-                            other.id !== step.id &&
-                            !step.needs.includes(other.id) &&
-                            // A step whose ancestors include this one is downstream
-                            // of it — linking it upstream would close a loop.
-                            !ancestorsOf(allSteps, other.id).has(step.id),
-                        )
-                        .map((other) => ({ value: other.id, label: other.title })),
-                    ]}
-                  />
-                </span>
-              </td>
-              <td>
-                <ChartSelect
-                  value={step.owner ?? ""}
-                  label={`Owner of ${step.title}`}
-                  onChange={(next) => onOwner(step.id, next)}
-                  options={[
-                    { value: "", label: "— unassigned" },
-                    ...familiars.map((familiar) => ({ value: familiar.id, label: familiar.name })),
-                  ]}
-                />
-              </td>
-              <td>
-                <CovenButton
-                  variant="destructive-ghost"
-                  density="compact"
-                  size="icon"
-                  type="button"
-                  className="focus-ring"
-                  aria-label={`Remove ${step.title}`}
-                  onClick={() => onRemove(step.id)}
-                >
-                  <Icon name="ph:trash" width={11} height={11} aria-hidden />
-                </CovenButton>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     );
   }
 

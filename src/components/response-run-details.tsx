@@ -1,5 +1,5 @@
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import "@/styles/response-run-details.css";
-import { Icon } from "@/lib/icon";
 import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
 import { responseRunDetails, type RunDetailGroup, type RunDetailLine } from "@/lib/chat-run-details";
 
@@ -34,26 +34,8 @@ export function ResponseRunDetails({ metadata }: { metadata?: ChatResponseMetada
   const details = responseRunDetails(metadata);
   if (!details) return null;
   return (
-    <details
-      className="cave-run-details"
-      data-turn-run-details={true}
-      onKeyDown={(keyEvent) => {
-        if (keyEvent.key !== "Escape" || !keyEvent.currentTarget.open) return;
-        keyEvent.preventDefault();
-        keyEvent.stopPropagation();
-        keyEvent.currentTarget.open = false;
-        keyEvent.currentTarget.querySelector("summary")?.focus();
-      }}
-    >
-      <summary className="focus-ring">
-        <Icon name="ph:caret-right" width={12} className="cave-run-details__caret" aria-hidden />
-        <span className="cave-run-details__title">Run details</span>
-        {/* Real " · " separators, not CSS content: the summary's text is its
-            accessible name and what a copy or a test reads. */}
-        {details.facts.map((fact) => (
-          <span key={fact}>{" · "}{fact}</span>
-        ))}
-      </summary>
+    <DisclosurePanel className="cave-run-details" data-turn-run-details={true}
+      summary="Run details" preview={details.facts.join(" · ")}>
       <dl className="cave-run-details__list">
         {details.groups.map((group) => (
           <div key={group.id} className="cave-run-details__group" data-run-details-group={group.id} aria-label={group.label}>
@@ -68,6 +50,6 @@ export function ResponseRunDetails({ metadata }: { metadata?: ChatResponseMetada
           </div>
         ))}
       </dl>
-    </details>
+    </DisclosurePanel>
   );
 }

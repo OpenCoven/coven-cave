@@ -473,25 +473,6 @@
   color: var(--text-muted);
 }
 
-.notification-row__choice {
-  padding: 2px var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--bg-raised);
-  font-size: var(--text-2xs);
-  color: var(--text-primary);
-}
-
-.notification-row__choice:hover {
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, transparent);
-}
-
-.notification-row__choice--quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-secondary);
-}
-
 /* ── Footer ──────────────────────────────────────────────────────────── */
 
 .notification-bell__footer {

@@ -889,14 +889,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
           <span className="projects-access-card-meta" title={row.meta}>
             {row.meta}
           </span>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="projects-access-disclose focus-ring"
             aria-expanded={open}
             aria-label={`${open ? "Hide" : "Show"} details for ${row.name}`}
             onClick={() => toggleExpanded(row.id)}
           >
-            <Icon name="ph:caret-down" width={10} aria-hidden />
           </button>
           <button
             type="button"
@@ -1003,14 +1002,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                   <span className="projects-access-tr-path">{row.project.root}</span>
                   <span className="projects-access-tr-scope">{row.kindLabel}</span>
                   {renderPill(row)}
-                  <button
+                  <button data-disclosure-trigger="verb"
                     type="button"
                     className="projects-access-disclose focus-ring"
                     aria-expanded={open}
                     aria-label={`${open ? "Hide" : "Show"} details for ${row.name}`}
                     onClick={() => toggleExpanded(row.id)}
                   >
-                    <Icon name="ph:caret-down" width={10} aria-hidden />
                   </button>
                 </div>
                 {open ? renderDetail(row) : null}
@@ -1085,7 +1083,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
           return (
             <section key={organization.key} className="projects-access-section" aria-label={organization.label}>
               <header className="projects-access-section-head">
-                <button
+                <button data-disclosure-trigger="verb"
                   type="button"
                   className="projects-access-section-toggle focus-ring"
                   onClick={hasSearch ? undefined : () => toggleSection(organization.key)}
@@ -1093,12 +1091,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                   aria-expanded={organizationVisible}
                   aria-label={organizationLabel}
                 >
-                  <Icon
-                    className={`projects-access-caret${organizationVisible ? "" : " is-closed"}`}
-                    name="ph:caret-down"
-                    width={10}
-                    aria-hidden
-                  />
+
                   <span className="projects-access-section-title">{organization.label}</span>
                   <span className="projects-access-section-count">{rows.length}</span>
                   {/* Folding a section must never hide that something in it is granted. */}
@@ -1141,7 +1134,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                 </span>
               </header>
               {organizationVisible ? (
-                <ul className="projects-access-grid">{rows.map(renderCard)}</ul>
+                <ul data-disclosure-content="" className="projects-access-grid">{rows.map(renderCard)}</ul>
               ) : null}
             </section>
           );

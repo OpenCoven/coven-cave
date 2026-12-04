@@ -78,11 +78,11 @@ assert.match(
   "only Quick Chat's latest non-local assistant turn can announce lifecycle changes",
 );
 // #6034: Quick Chat renders the shared Run details disclosure, so the
-// response metadata is a native <details> with a focusable summary.
+// response metadata uses the shared button and visible summary.
 const responseMetadataComponent = readFileSync(new URL("./response-run-details.tsx", import.meta.url), "utf8");
 assert.match(
   responseMetadataComponent,
-  /<details[\s\S]*?data-turn-run-details=\{true\}[\s\S]*?<summary className="focus-ring">/,
+  /<DisclosurePanel[\s\S]*?data-turn-run-details=\{true\}[\s\S]*?summary="Run details" preview=\{details\.facts/,
   "response metadata is a native disclosure with a focusable summary",
 );
 assert.doesNotMatch(

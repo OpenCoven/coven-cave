@@ -1,5 +1,7 @@
 "use client";
 
+import { CodeRailToggle } from "@/components/code-rail-toggle";
+
 import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
@@ -668,21 +670,11 @@ export function ChatSurface({
                 as a right-edge slide-over sheet (below). Scoped to the
                 conversation tab so it doesn't hover over the Projects list. */}
             {mobileRail && scope === "conversation" && (
-              <button
-                type="button"
-                className="mobile-code-rail-toggle focus-ring"
-                aria-label={mobileRailOpen ? "Hide code rail" : "Show code rail"}
-                aria-haspopup="dialog"
-                aria-expanded={mobileRailOpen}
-                onClick={() => {
-                  setMobileRailOpen((v) => !v);
-                }}
-              >
-                <Icon name="ph:code" width={16} aria-hidden />
-                {(changeCount ?? 0) > 0 ? (
-                  <span className="mobile-code-rail-toggle__badge">{changeCount}</span>
-                ) : null}
-              </button>
+              <CodeRailToggle
+                open={mobileRailOpen}
+                changeCount={changeCount ?? 0}
+                onToggle={() => setMobileRailOpen((v) => !v)}
+              />
             )}
           </div>
         </div>

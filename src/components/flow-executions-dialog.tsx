@@ -182,8 +182,8 @@ export function FlowExecutionsDialog({
                 {group.runs.map((run) => {
                   const runSessions = sessionsByRun.get(run.id) ?? [];
                   return (
-                  <Disclosure key={run.id} open={selectedRunId === run.id || undefined} className="rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] p-3" summary={<>{run.iteration != null ? `Iteration ${run.iteration}` : run.flowName || run.flowId}
-                      {" · "}{run.status}{" · "}<time dateTime={run.startedAt}>{run.startedAt}</time></>}>
+                  <Disclosure key={`${run.id}-${selectedRunId === run.id}`} defaultOpen={selectedRunId === run.id || undefined} className="rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] p-3" summary={<>{run.iteration != null ? `Iteration ${run.iteration}` : run.flowName || run.flowId}
+                      </>} preview={<>{run.status} · <time dateTime={run.startedAt}>{run.startedAt}</time></>}>
                     <DisclosureSection>
                       <div className="mt-3 flex flex-col gap-2 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
                         <p className="break-words">Run {run.id}</p>

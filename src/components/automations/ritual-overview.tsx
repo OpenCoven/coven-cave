@@ -7,7 +7,7 @@ import { StatusIcon } from "@/components/automations/status-icon";
 import { InboxDailyReportRow } from "@/components/automations/inbox-daily-report-row";
 import type { InboxItem } from "@/lib/cave-inbox";
 import { repoFromGithubSubTag } from "@/lib/github-sub-tags";
-import { Icon, type IconName } from "@/lib/icon";
+import { type IconName } from "@/lib/icon";
 import { inboxKindLabel } from "@/lib/inbox-feed";
 import { relativeTimeSigned } from "@/lib/relative-time";
 
@@ -150,14 +150,14 @@ export function RitualFinishedGroup({ items, familiarLabel, busy = false, onSele
   return (
     <li className="rituals-overview__finished">
       <div className="rituals-overview__need-row">
-        <button
+        <button data-disclosure-trigger="verb"
           type="button"
           className="rituals-overview__need-main focus-ring-inset"
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setOpen((value) => !value)}
         >
-          <Icon name={open ? "ph:caret-down" : "ph:caret-right"} width={12} height={12} aria-hidden className="rituals-overview__finished-caret" />
+
           <span className="rituals-overview__finished-label">Finished · {count}</span>
           <span className="rituals-overview__row-title rituals-overview__finished-latest">{latest.title}</span>
           <span className="rituals-overview__meta">{relativeTime(latest.firedAt ?? latest.updatedAt)}</span>
@@ -172,7 +172,7 @@ export function RitualFinishedGroup({ items, familiarLabel, busy = false, onSele
         </RitualActions>
       </div>
       {open ? (
-        <ul id={listId} className="rituals-overview__finished-list" aria-label={`Finished ${noun}`}>
+        <ul data-disclosure-content="" id={listId} className="rituals-overview__finished-list" aria-label={`Finished ${noun}`}>
           {items.slice(0, shown).map((item) => {
             const familiar = familiarLabel(item.familiarId);
             return (

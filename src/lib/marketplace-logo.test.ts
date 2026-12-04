@@ -112,12 +112,16 @@ assert.match(
   /\{ \.\.\.bundled, \.\.\.logo, assetPath: logo\.assetPath \?\? bundled\.assetPath \}/,
 );
 
+for (const name of ["marketplace-card", "skill-explore-card"]) {
+  const source = await readFile(path.join(root, "src/components/marketplace", name + ".tsx"), "utf8");
+  assert.match(source, /<MarketplaceEntryButton\b/, `${name} opens details through the shared entry`);
+}
+
 for (const file of [
-  "src/components/marketplace/marketplace-card.tsx",
+  "src/components/marketplace/marketplace-entry-button.tsx",
   "src/components/marketplace/marketplace-detail.tsx",
   "src/components/marketplace/craft-detail.tsx",
   "src/components/marketplace/knowledge-pack-detail.tsx",
-  "src/components/marketplace/skill-explore-card.tsx",
   "src/components/marketplace/skill-explore-drawer.tsx",
 ]) {
   const source = await readFile(path.join(root, file), "utf8");

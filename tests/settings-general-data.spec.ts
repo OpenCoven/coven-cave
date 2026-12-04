@@ -102,6 +102,38 @@ test("a failed background refresh keeps the unsaved destination visible", async 
   await expect(page.getByText(error, { exact: true })).toBeVisible();
 });
 
+test("backup fields preserve draft values and commit the destination and retention separately", async ({ page }) => {
+  await setup(page);
+  const destination = page.getByRole("textbox", { name: "Backup destination folder" });
+  const retention = page.getByRole("spinbutton", { name: "Snapshots to keep" });
+  const password = page.getByLabel("Sync passphrase", { exact: true });
+  const workspace = page.getByRole("textbox", { name: "Workspace path", exact: true });
+  await expect(workspace).toHaveJSProperty("readOnly", true);
+  await expect(workspace).toHaveValue("/test/workspaces");
+  for (const field of [destination, retention, password, workspace]) {
+    await expect(field).toHaveAttribute("data-slot", "input");
+  }
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(retention).toHaveAttribute("min", "1");
+  await expect(retention).toHaveAttribute("max", "365");
+
+  const updates: unknown[] = [];
+  page.on("request", request => {
+    if (request.method() === "PUT" && new URL(request.url()).pathname === "/api/backup/sync") {
+      updates.push(request.postDataJSON());
+    }
+  });
+  await destination.fill(" /preview/snapshots ");
+  expect(updates).toEqual([]);
+  await destination.press("Enter");
+  await expect(destination).toHaveValue("/preview/snapshots");
+  await retention.fill("12");
+  expect(updates).toEqual([{ directory: "/preview/snapshots" }]);
+  await retention.press("Tab");
+  await expect.poll(() => updates).toEqual([{ directory: "/preview/snapshots" }, { retainCount: 12 }]);
+  await expect(retention).toHaveValue("12");
+});
+
 test("an older backup read cannot undo a successful toggle", async ({ page }) => {
   const controls = await setup(page);
   const initialSyncReads = controls.counts.sync;

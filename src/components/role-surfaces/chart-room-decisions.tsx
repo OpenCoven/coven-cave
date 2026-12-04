@@ -74,7 +74,7 @@ export function ChartRoomDecisions({
           const isOpen = openId === decision.stepId;
           return (
             <li key={decision.stepId} className="cr-decision" data-open={isOpen}>
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 className="cr-decision__toggle focus-ring-inset"
                 aria-expanded={isOpen}
@@ -89,13 +89,13 @@ export function ChartRoomDecisions({
                     <Icon name="ph:clock" width={9} height={9} aria-hidden />
                     waiting {relativeTime(decision.updatedAt)}
                   </span>
-                  <Icon name={isOpen ? "ph:caret-up" : "ph:caret-down"} width={11} height={11} aria-hidden />
+
                 </span>
                 <span className="cr-decision__question">{decision.question}</span>
               </button>
 
               {isOpen ? (
-                <div className="cr-decision__body">
+                <div data-disclosure-content="" className="cr-decision__body">
                   {decision.framing ? (
                     <p className="cr-decision__framing">
                       <Icon name="ph:note" width={11} height={11} aria-hidden />

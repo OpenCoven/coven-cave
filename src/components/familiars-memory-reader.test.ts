@@ -56,6 +56,6 @@ assert.doesNotMatch(source, />Loading memory…</, "reader no longer shows a bar
 assert.match(source, /fileError \?[\s\S]*?<ErrorState/, "file load failure uses the shared ErrorState");
 
 // Rendered/Raw toggle segments show a visible keyboard focus ring.
-assert.match(source, /focus-ring-inset px-2 py-1 transition-colors/, "rendered/raw toggle has a focus ring");
+assert.match(source, /<SegmentedControl\s+aria-label="Memory display"[\s\S]*?value=\{mode\}[\s\S]*?onValueChange=\{setMode\}/, "display selection uses the shared accessible segmented control");
 
 console.log("familiars-memory-reader: all assertions passed");

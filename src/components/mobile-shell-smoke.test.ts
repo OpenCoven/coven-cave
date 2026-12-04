@@ -60,7 +60,7 @@ assert.match(
 );
 assert.match(
   shell,
-  /const historyNav = historyNavigation \? \(/,
+  /<DesktopHistoryNav navigation=\{historyNavigation\} \/>/,
   "desktop history controls should stay in hydration-stable markup and defer viewport visibility to CSS",
 );
 assert.match(

@@ -1149,18 +1149,12 @@ describe("confidence from thread analysis + metric labeling", () => {
       /className="fa-board__summary-stat fa-board__summary-stat--crit"/,
       "critical work is visible before filtering",
     );
-    assert.match(contentSource, /className="fa-heal-card__evidence"/, "request cards separate evidence from action");
-    assert.match(contentSource, /className="fa-heal-card__next-label">Next step</, "the primary action is clearly named");
-    assert.match(
-      contentSource,
-      /request\.traceSessionId \? \([\s\S]*?Trace source thread[\s\S]*?\) : \([\s\S]*?No source thread/,
-      "board cards expose tracing only when backed by a real thread",
-    );
-    assert.match(
-      stageSource,
-      /request\.traceSessionId \? \([\s\S]*?Trace the thread behind this request[\s\S]*?\) : null/,
-      "the compact self-heal strip also hides untraceable controls",
-    );
+    const cardSource = readFileSync(new URL("./familiar-heal-card.tsx", import.meta.url), "utf8");
+    assert.match(cardSource, /className="fa-heal-card__evidence"/, "request cards separate evidence from action");
+    assert.match(cardSource, /className="fa-heal-card__next-label">Next step</, "the primary action is clearly named");
+    assert.match(contentSource, /presentation="board" onInspect=\{onAction\} onTrace=\{onTrace\}/);
+    assert.match(stageSource, /presentation="strip" onInspect=\{onInspect\} onTrace=\{onTrace\}/);
+    assert.match(cardSource, /request\.traceSessionId \? \([\s\S]*?Trace source thread[\s\S]*?\) : board \? \([\s\S]*?No source thread[\s\S]*?\) : null/, "both presentations distinguish requests with a source thread");
     const css = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
     assert.match(
       css,

@@ -9,6 +9,7 @@
  * dependency is a place something goes, and it should look like one.
  */
 
+import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useRef, type CSSProperties } from "react";
@@ -135,7 +136,7 @@ export function ChartRoomStepSheet({
 
   return (
     <div className="cr-modal">
-      <button type="button" className="cr-modal__scrim" aria-label="Close step" onClick={onClose} />
+      <DialogBackdrop aria-label="Close step" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
@@ -305,7 +306,7 @@ export function ChartRoomStepSheet({
                 <span className="cr-mono">{blocker.state}</span>
               </span>
             ))}
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-conn__trigger focus-ring"
               aria-expanded={upstreamOpen}
@@ -314,7 +315,6 @@ export function ChartRoomStepSheet({
               <Icon name="ph:link" width={11} height={11} aria-hidden />
               {upstreams.length > 0 ? "Add another dependency" : "Link a dependency"}
               <span className="cr-lens__spacer" />
-              <Icon name={upstreamOpen ? "ph:caret-up" : "ph:caret-down"} width={10} height={10} aria-hidden />
             </button>
             {upstreamOpen ? (
               <Picker
@@ -363,7 +363,7 @@ export function ChartRoomStepSheet({
                 </CovenButton>
               </span>
             ))}
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-conn__trigger focus-ring"
               aria-expanded={downstreamOpen}
@@ -372,7 +372,6 @@ export function ChartRoomStepSheet({
               <Icon name="ph:plus" width={11} height={11} aria-hidden />
               {downstream.length > 0 ? "Connect another step" : "Connect a step"}
               <span className="cr-lens__spacer" />
-              <Icon name={downstreamOpen ? "ph:caret-up" : "ph:caret-down"} width={10} height={10} aria-hidden />
             </button>
             {downstreamOpen ? (
               <Picker

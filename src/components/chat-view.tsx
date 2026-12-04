@@ -1,5 +1,8 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
+import { useShowThinking } from "@/lib/reasoning-visibility";
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { createProjectsRetryCarry, type ProjectsRetryRoute } from "@/lib/chat-projects-retry";
 import { runAutoReflectionIfMissing } from "@/lib/auto-thread-reflection";
 import { useFirstUse } from "@/components/first-use-provider";
@@ -208,6 +211,7 @@ import {
   MAX_FILE_MENTIONS,
 } from "@/lib/file-mention";
 import { Modal } from "@/components/ui/modal";
+import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
@@ -1077,8 +1081,8 @@ function ChatErrorStrip({
         {/* Six buttons are wider than a phone: they wrap, so Dismiss stays reachable. */}
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           {hasDetail ? (
-            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={btn}>
-              <Icon name={open ? "ph:caret-down-bold" : "ph:caret-right-bold"} width={11} aria-hidden />
+            <button data-disclosure-trigger="" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={btn}>
+
               {open ? "Hide" : "Details"}
             </button>
           ) : null}
@@ -2005,6 +2009,8 @@ function MobileChatContextMenu({
   projectRoot?: string;
   onOpenDebug?: () => void;
 }) {
+  const [showThinking, setShowThinking, preferenceReady] = useShowThinking();
+  const { announce } = useAnnouncer();
   const github = linkedContext?.github ?? [];
   const repo = repoName(session?.project_root ?? projectRoot);
   const runtime = [
@@ -2014,10 +2020,8 @@ function MobileChatContextMenu({
   ].filter(Boolean).join(" · ");
 
   return (
-    <details className="cave-mobile-context">
-      <summary className="cave-mobile-context-trigger" aria-label="Open chat context">
-        <Icon name="ph:dots-three-vertical" width={17} aria-hidden />
-      </summary>
+    <DisclosurePanel className="cave-mobile-context" summary="Context"
+      triggerProps={{ className: "cave-mobile-context-trigger", "aria-label": "Open chat context" }}>
       <div className="cave-mobile-context-panel">
         <div className="cave-mobile-context-card">
           <div className="cave-mobile-context-kicker">Familiar</div>
@@ -2034,6 +2038,18 @@ function MobileChatContextMenu({
             {session?.status ?? historyState}
           </span>
         </div>
+        {session && preferenceReady ? (
+          <Switch
+            checked={showThinking}
+            onCheckedChange={(checked) => {
+              setShowThinking(checked);
+              announce(checked ? "Thinking expanded" : "Thinking collapsed");
+            }}
+            className="w-full justify-start"
+          >
+            Show thinking
+          </Switch>
+        ) : null}
         {onOpenDebug ? (
           <button type="button" className="cave-mobile-context-link" onClick={onOpenDebug}>
             <Icon name="ph:bug-bold" width={13} aria-hidden />
@@ -2062,7 +2078,7 @@ function MobileChatContextMenu({
           </div>
         ) : null}
       </div>
-    </details>
+    </DisclosurePanel>
   );
 }
 
@@ -9179,14 +9195,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
             <span className="min-w-0 truncate">{reflectError}</span>
           </span>
-          <button
-            type="button"
+          <IconButton
+            icon="ph:x-bold"
+            size="xs"
             onClick={() => setReflectError(null)}
             aria-label="Dismiss reflection error"
-            className="focus-ring grid h-5 w-5 shrink-0 place-items-center rounded hover:bg-[var(--bg-raised)]"
-          >
-            <Icon name="ph:x-bold" width={10} aria-hidden />
-          </button>
+          />
         </div>
       ) : null}
 
@@ -9904,7 +9918,7 @@ const TranscriptRows = memo(function TranscriptRows({
   // the count remains available through its accessible name and title.
   return [
     fold.hiddenTurns > 0 ? <div key="__chat-fold" className="cave-chat-fold">
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="cave-chat-fold__trigger focus-ring"
         aria-expanded={foldOpen}
@@ -9912,10 +9926,7 @@ const TranscriptRows = memo(function TranscriptRows({
         title={chatFoldLabel(fold.hiddenTurns, foldOpen)}
         onClick={onToggleFold}
       >
-        {/* The caret's direction is driven off the button's own aria-expanded,
-            not a data-prop on the Icon: Icon only forwards aria-* / role, so a
-            data attribute here is silently dropped and the caret never turns. */}
-        <Icon name="ph:caret-up" width={9} className="cave-chat-fold__caret" aria-hidden />
+        {fold.hiddenTurns} earlier {fold.hiddenTurns === 1 ? "turn" : "turns"}
       </button>
     </div> : null,
     paged ? (
@@ -10740,23 +10751,15 @@ function ProgressRow({ event, pending }: { event: ProgressEvent; pending: boolea
       <Icon name={statusIcon} width={14} aria-hidden />
       <span className="cave-progress-label"><span className="sr-only">{statusLabel}: </span>{label}</span>
       <span className="cave-progress-meta"><DurationText durationMs={event.durationMs} /></span>
-      {detail ? <Icon name="ph:caret-down" width={12} className="cave-progress-caret" aria-hidden /> : null}
     </>
   );
   const rowClass = `cave-progress-row cave-progress-row--${event.status}`;
   return (
     <li className="cave-progress-step" data-running={pending && event.status === "running" || undefined}>
       {detail ? (
-        <details className="cave-progress-disclosure" onKeyDown={(keyEvent) => {
-          if (keyEvent.key !== "Escape" || !keyEvent.currentTarget.open) return;
-          keyEvent.preventDefault();
-          keyEvent.stopPropagation();
-          keyEvent.currentTarget.open = false;
-          keyEvent.currentTarget.querySelector("summary")?.focus();
-        }}>
-          <summary className={`${rowClass} focus-ring`}>{row}</summary>
+        <DisclosurePanel className="cave-progress-disclosure" triggerProps={{ className: rowClass }} summary={row}>
           <div className="cave-progress-detail">{detail}</div>
-        </details>
+        </DisclosurePanel>
       ) : <div className={rowClass}>{row}</div>}
     </li>
   );
@@ -10784,11 +10787,11 @@ function ToolGroup({ tools }: { tools: ToolEvent[] }) {
   // Chat-revamp 1b, compacted: agent work collapses to ONE quiet bordered
   // line — a call count plus the categories it touched ("6 calls · read,
   // shell") — expandable to the full per-tool detail. aria-expanded mirrors
-  // the native <details> disclosure state for AT that doesn't map summary
+  // the group disclosure state for assistive technology that reads button
   // semantics.
-  const [open, setOpen] = useState(false);
   // The per-tool rows mount on the group's first open (#5572): a collapsed
   // group otherwise builds every tool card of the turn up front.
+  const [open, setOpen] = useState(false);
   const [runsMounted, setRunsMounted] = useState(false);
   const { running, error: errors, requested, unknown, rejected, cancelled } = toolStatusCounts(tools.map((tool) => tool.status));
   // The turn's own compact activity summary — count + distinct categories,
@@ -10830,23 +10833,10 @@ function ToolGroup({ tools }: { tools: ToolEvent[] }) {
           ))}
         </div>
       ) : null}
-      <details
-        className="cave-tool-group cave-work-line mt-3"
-        data-default-collapsed="true"
-        onToggle={(e) => {
-          // Nested tool cards' own toggle events bubble here; only this
-          // group's disclosure counts.
-          if (e.target !== e.currentTarget) return;
-          const next = e.currentTarget.open;
-          setOpen(next);
-          if (next) setRunsMounted(true);
-        }}
-      >
-        <summary
-          className="cave-tool-summary focus-ring"
-          aria-expanded={open}
-          aria-label={toolGroupAriaLabel(summary, running, errors, requested, unknown, rejected, cancelled)}
-        >
+      <DisclosurePanel className="cave-tool-group cave-work-line mt-3" data-default-collapsed="true"
+        open={open} onOpenChange={next => { setOpen(next); if (next) setRunsMounted(true); }}
+        triggerProps={{ className: "cave-tool-summary", "aria-label": toolGroupAriaLabel(summary, running, errors, requested, unknown, rejected, cancelled) }}
+        summary={<>
           <Icon name="ph:wrench" width={12} className="cave-tool-icon shrink-0" aria-hidden />
           <span className="cave-work-line__label">{summary}</span>
           <span className="cave-tool-summary__meta cave-work-line__status">
@@ -10857,13 +10847,13 @@ function ToolGroup({ tools }: { tools: ToolEvent[] }) {
             {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
             {cancelled ? <span className="cave-tool-count">{cancelled} cancelled</span> : null}
           </span>
-        </summary>
+        </>}>
         {runsMounted ? (
           <div className="mt-2 space-y-2 border-t border-[var(--border-hairline)]/70 pt-2">
             <ToolRuns tools={tools} />
           </div>
         ) : null}
-      </details>
+      </DisclosurePanel>
     </>
   );
 }
@@ -11115,11 +11105,9 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
   // body stays mounted once opened so a re-open doesn't highlight again.
   const [bodyMounted, setBodyMounted] = useState(false);
   const [outputOpen, setOutputOpen] = useState(false);
-  const mountBodyOnOpen = (event: React.SyntheticEvent<HTMLDetailsElement>) => {
-    // Nested tool disclosures bubble toggle events. Only this card owns its read.
-    if (event.target !== event.currentTarget) return;
-    setOutputOpen(event.currentTarget.open);
-    if (event.currentTarget.open) setBodyMounted(true);
+  const mountBodyOnOpen = (open: boolean) => {
+    setOutputOpen(open);
+    if (open) setBodyMounted(true);
   };
   const outputOmitted = tool.output === undefined && (tool.outputChars ?? 0) > 0;
   const fetchedOutput = useToolOutput(tool, outputOpen && outputOmitted);
@@ -11140,7 +11128,9 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
       {fetchedOutput.status === "error" ? (
         <p role="alert" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
           {tool.outputSessionId ? <>Couldn&apos;t load this output.{" "}
-            <button type="button" onClick={fetchedOutput.retry} className="focus-ring underline">Retry</button>
+            <CovenButton variant="link" density="compact" onClick={fetchedOutput.retry}>
+              Retry
+            </CovenButton>
           </> : "Reload this chat to load its saved output."}
         </p>
       ) : (
@@ -11157,8 +11147,9 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
     const displayPath = targetPath ?? (argSummary || tool.name);
     const base = displayPath.split("/").pop() || displayPath;
     return (
-      <details className="cave-tool-block cave-edit-card" data-default-collapsed="true" data-tool-category={visual.category} onToggle={mountBodyOnOpen}>
-        <summary className="cave-edit-card__summary focus-ring">
+      <DisclosurePanel className="cave-tool-block cave-edit-card" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
+        actions={<EditCardActions targetFile={targetFile} diff={inputDiff ?? ""} displayPath={displayPath} />}
+        triggerProps={{ className: "cave-edit-card__summary" }} summary={<>
           <Icon name="ph:pencil-simple" width={16} className="cave-edit-card__icon" aria-hidden />
           <span className="cave-edit-card__body">
             <span className="cave-edit-card__title">Edit {base}</span>
@@ -11171,8 +11162,7 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
             {toolStatusLabel(tool.status)}
           </span>
           <DurationText durationMs={tool.durationMs} />
-          <EditCardActions targetFile={targetFile} diff={inputDiff ?? ""} displayPath={displayPath} />
-        </summary>
+        </>}>
         {bodyMounted ? (
           <>
             {provenance}
@@ -11188,17 +11178,13 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
             ) : omittedOutputState}
           </>
         ) : null}
-      </details>
+      </DisclosurePanel>
     );
   }
   return (
-    <details className="cave-tool-block" data-default-collapsed="true" data-tool-category={visual.category} onToggle={mountBodyOnOpen}>
-      <summary className="cave-tool-summary cave-tool-block__summary focus-ring">
-        <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
-        <span className="cave-tool-name min-w-0 truncate font-mono">{tool.name}</span>
-        {argSummary ? (
-          targetFile && railRoot ? (
-            <button
+    <DisclosurePanel className="cave-tool-block" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
+      actions={argSummary && targetFile && railRoot ? (
+        <button
               type="button"
               onClick={openTargetFile}
               title={isEditTool ? `View diff for ${targetFile}` : `Open ${targetFile} in the Code workspace`}
@@ -11207,17 +11193,18 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
               <span className="truncate">· {argSummary}</span>
               <Icon name={isEditTool ? "ph:git-diff" : "ph:arrow-square-out"} width={10} className="shrink-0 opacity-0 transition-opacity group-hover/openfile:opacity-100" aria-hidden />
             </button>
-          ) : (
-            <span className="min-w-0 max-w-[18rem] truncate font-mono text-[var(--text-muted)]">· {argSummary}</span>
-          )
-        ) : null}
+      ) : null}
+      triggerProps={{ className: "cave-tool-summary cave-tool-block__summary" }} summary={<>
+        <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
+        <span className="cave-tool-name min-w-0 truncate font-mono">{tool.name}</span>
+        {argSummary && !(targetFile && railRoot) ? <span className="min-w-0 truncate">· {argSummary}</span> : null}
         <span className="cave-tool-summary__meta">
           <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
             {toolStatusLabel(tool.status)}
           </span>
           <DurationText durationMs={tool.durationMs} />
         </span>
-      </summary>
+      </>}>
       {bodyMounted ? provenance : null}
       {bodyMounted && tool.input ? (
         <div className="cave-tool-io mt-2">
@@ -11235,7 +11222,7 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
           {output ? <SyntaxBlock text={prettyToolOutput(output)} /> : <p>No output was saved.</p>}
         </div>
       ) : bodyMounted ? omittedOutputState : null}
-    </details>
+    </DisclosurePanel>
   );
 }
 

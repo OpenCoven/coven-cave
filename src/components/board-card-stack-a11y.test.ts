@@ -30,12 +30,12 @@ assert.doesNotMatch(
 );
 assert.match(
   src,
-  /<button\s+type="button"\s+className="board-card-stack__row-action board-card-stack__row-action--chat"\s+aria-label=\{`Open linked session/,
+  /<Button\s+type="button"\s+size="xs"\s+variant="ghost"\s+leadingIcon="ph:arrow-square-out"\s+className="ms-auto"\s+aria-label=\{`Open linked session/,
   "the Open-session action is a real labelled button",
 );
 assert.match(
   src,
-  /<button\s+type="button"\s+className="board-card-stack__row-action board-card-stack__row-action--chat"\s+disabled=\{chatLinking\}[\s\S]*?aria-label=\{`Start work/,
+  /<Button\s+type="button"\s+size="xs"\s+variant="ghost"\s+leadingIcon="ph:chat-circle-dots"\s+className="ms-auto"\s+disabled=\{chatLinking\}[\s\S]*?aria-label=\{`Start work/,
   "the Start-work action is a real labelled button that disables while linking",
 );
 

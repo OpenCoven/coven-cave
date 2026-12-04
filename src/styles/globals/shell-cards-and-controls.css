@@ -548,27 +548,6 @@
 .cave-edit-card__summary::-webkit-details-marker {
   display: none;
 }
-.cave-edit-card__summary::before {
-  content: "";
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  flex: none;
-  background-color: var(--text-muted);
-  opacity: 0.55;
-  mask-image: url("/icons/ph-caret-right.svg");
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
-  -webkit-mask-image: url("/icons/ph-caret-right.svg");
-  -webkit-mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  transition: transform 0.15s ease;
-}
-details[open] > .cave-edit-card__summary::before {
-  transform: rotate(90deg);
-}
 .cave-edit-card__icon {
   flex: none;
   color: var(--text-muted);

@@ -55,6 +55,7 @@ export function ChatCanvasView({ familiarId }: { familiarId: string | null }) {
   // the only way a generated game or form is testable without the editor.
   // Reset per sketch, same as expand.
   const [previewPlaying, setPreviewPlaying] = useState(false);
+  const returnToSketch = useRef<string | null>(null);
   const [editorId, setEditorId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [activeComposerId, setActiveComposerId] = useState<string | null>(null);
@@ -225,7 +226,10 @@ export function ChatCanvasView({ familiarId }: { familiarId: string | null }) {
       <CanvasEditor
         artifact={editing}
         familiarId={familiarId}
-        onClose={() => setEditorId(null)}
+        onClose={() => {
+          returnToSketch.current = editing.id;
+          setEditorId(null);
+        }}
         onArtifactUpdated={handleArtifactUpdated}
       />
     );
@@ -296,6 +300,12 @@ export function ChatCanvasView({ familiarId }: { familiarId: string | null }) {
                 <button
                   type="button"
                   className="chat-canvas-card__open focus-ring"
+                  ref={(node) => {
+                    if (node && returnToSketch.current === artifact.id) {
+                      returnToSketch.current = null;
+                      node.focus();
+                    }
+                  }}
                   aria-label={`Open sketch: ${artifact.title}`}
                   onClick={() => setPreviewId(artifact.id)}
                 >
