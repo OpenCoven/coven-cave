@@ -111,10 +111,6 @@
     "src/components/desktop-history-nav.tsx": {
       "button  focus-ring shell-top-toggle": 2
     },
-    "src/components/detail-split-host.tsx": {
-      "button  conditional split-dropzone__half": 2,
-      "button  split-host__pane-btn split-host__pane-close": 2
-    },
     "src/components/document-reader-markdown.tsx": {
       "button  document-reader__code-action focus-ring": 2
     },

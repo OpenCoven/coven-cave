@@ -399,8 +399,9 @@ export function Workspace() {
   // The detached window exists in the desktop shell (a native window) and in
   // a browser (a popup). The Tauri mobile shells have neither, even on a wide
   // iPad, so the control is not offered there.
+  const isMobile = useIsMobile();
   const canPopOutChat =
-    !useIsMobile() && (tauriPlatform === "desktop" || tauriPlatform === "browser");
+    !isMobile && (tauriPlatform === "desktop" || tauriPlatform === "browser");
   // Popping out moves the conversation into the detached Chat window and
   // closes the docked panel. From then on the two are independent: nothing
   // this workspace does (familiar, chat, surface) is sent to that window.
@@ -4219,6 +4220,7 @@ export function Workspace() {
   };
   const sidebar = (
     <SidebarMinimal
+      onSplitPage={isMobile ? undefined : openSplitPage}
       mode={mode}
       splitPageModes={splitPageModes}
       // No chat-list wiring here any more: the full thread list is docked

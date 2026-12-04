@@ -25,6 +25,8 @@
  */
 
 import React from "react";
+import { ContextMenu } from "@/components/ui/context-menu";
+import { PopoverItem } from "@/components/ui/popover";
 import { SidebarRailHeader } from "@/components/sidebar-rail-header";
 import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
@@ -56,7 +58,10 @@ export type SidebarRoleSurfaceRow = {
   familiarId?: string;
 };
 
+type SplitMenuRequest = { id: string; label: string; trigger: HTMLButtonElement; x: number; y: number };
+
 export type SidebarMinimalProps = {
+  onSplitPage?: (id: string, side: "left" | "right") => void;
   mode: string;
   /** Page modes currently open as secondary split tiles (drag-to-split).
    *  Their rows get a lighter "open in split" wash instead of the active fill,
@@ -112,6 +117,7 @@ function FolderRow({
   quiet,
   quietLead,
   onClick,
+  onSplitMenu,
 }: {
   id: string;
   label: string;
@@ -125,6 +131,7 @@ function FolderRow({
    *  and the demoted cluster (surface step, no divider — §8). */
   quietLead?: boolean;
   onClick: () => void;
+  onSplitMenu?: (request: SplitMenuRequest) => void;
 }) {
   const keys = useKeySymbols();
   const active = state === "active";
@@ -135,7 +142,8 @@ function FolderRow({
   const draggable = isSplittablePage(id);
   // Native title doubles as a desktop hover tooltip and a touch long-press
   // hint, and is exposed to AT as the button's accessible description.
-  const dragHint = draggable ? " · drag into the page to split" : "";
+  const canSplit = draggable && Boolean(onSplitMenu);
+  const dragHint = canSplit ? " · drag or right-click to split (Shift+F10)" : "";
   const splitHint = split ? " · open in split" : "";
   const title = description
     ? kbd
@@ -148,6 +156,18 @@ function FolderRow({
       className={`sidebar-folder-row${active ? " sidebar-folder-row--active" : ""}${split ? " sidebar-folder-row--split" : ""}${quiet ? " sidebar-folder-row--quiet" : ""}${quietLead ? " sidebar-folder-row--quiet-lead" : ""}`}
       aria-current={active ? "page" : undefined}
       title={title}
+      aria-keyshortcuts={canSplit ? "Shift+F10" : undefined}
+      onContextMenu={canSplit ? (event) => {
+        event.preventDefault();
+        event.currentTarget.focus();
+        onSplitMenu?.({ id, label, trigger: event.currentTarget, x: event.clientX, y: event.clientY });
+      } : undefined}
+      onKeyDown={canSplit ? (event) => {
+        if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+        event.preventDefault();
+        const { left, bottom } = event.currentTarget.getBoundingClientRect();
+        onSplitMenu?.({ id, label, trigger: event.currentTarget, x: left, y: bottom });
+      } : undefined}
       draggable={draggable || undefined}
       onClick={onClick}
       onDragStart={
@@ -191,6 +211,10 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
 
   // Arrow-key navigation across the flat nav rows: one tab stop, Up/Down moves
   // focus, Home/End jumps. Uses the shared roving-tabindex hook.
+  const [splitMenu, setSplitMenu] = React.useState<SplitMenuRequest | null>(null);
+  React.useEffect(() => {
+    if (!props.onSplitPage) setSplitMenu(null);
+  }, [props.onSplitPage]);
   const navScrollRef = React.useRef<HTMLDivElement | null>(null);
   useRovingTabIndex({ containerRef: navScrollRef, itemSelector: ".sidebar-folder-row", orientation: "vertical" });
 
@@ -216,6 +240,7 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
   const renderDestination = (destination: (typeof allDestinations)[number]) => (
     <FolderRow
       key={destination.id}
+      onSplitMenu={props.onSplitPage ? setSplitMenu : undefined}
       id={destination.id}
       label={destination.title}
       iconName={destination.iconName}
@@ -297,6 +322,7 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
             {rooms.map((room) => (
               <FolderRow
                 key={room.mode}
+                onSplitMenu={props.onSplitPage ? setSplitMenu : undefined}
                 id={room.mode}
                 label={room.label}
                 iconName={room.iconName}
@@ -327,6 +353,19 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
           above it, and being rail-only it left the footer sitting at a
           different height than its own hover-peek form (#4351). */}
       <SidebarFooter onOpenSettings={onOpenSettings} />
+      {splitMenu && props.onSplitPage && (
+        <ContextMenu state={splitMenu} ariaLabel={`Split ${splitMenu.label}`} onClose={() => setSplitMenu(null)}>
+          {(["left", "right"] as const).map(side => (
+            <PopoverItem key={side} icon={side === "left" ? "ph:arrow-left" : "ph:arrow-right"} onSelect={() => {
+              props.onSplitPage?.(splitMenu.id, side);
+              setSplitMenu(null);
+              splitMenu.trigger.focus();
+            }}>
+              Open on the {side}
+            </PopoverItem>
+          ))}
+        </ContextMenu>
+      )}
     </nav>
   );
 }
