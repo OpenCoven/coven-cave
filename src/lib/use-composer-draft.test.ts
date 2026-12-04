@@ -35,8 +35,6 @@ assert.match(
   /useEffect\(\s*\(\) => \(\) => \{\s*if \(latestRef\.current\) writeComposerDraft\(latestRef\.current\.key, latestRef\.current\.value\);\s*\},\s*\[key\],\s*\);/,
   "unmount and scope changes flush the latest restored draft, never the empty SSR placeholder",
 );
-const home = readFileSync(new URL("../components/home-composer.tsx", import.meta.url), "utf8");
-assert.match(home, /useDraftPersistence\(HOME_DRAFT_KEY, text, HOME_DRAFT_WRITE_DELAY_MS, \{\s*enabled: draftRestored,/);
 // clearNow must update latestRef too, or a send that unmounts the composer in
 // the same tick would flush the PRE-send text — resurrecting the sent prompt.
 assert.match(

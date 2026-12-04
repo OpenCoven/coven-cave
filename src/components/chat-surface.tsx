@@ -371,11 +371,6 @@ export function ChatSurface({
   useEffect(() => {
     const onNewChat = (e: Event) => {
       const d = (e as CustomEvent<AgentsNewChatRequest>).detail;
-      if (onRequestNewChat) {
-        setScope("conversation");
-        onRequestNewChat(d ?? {});
-        return;
-      }
       if (d?.familiarId) onSetActiveFamiliar(d.familiarId);
       setScope("conversation");
       window.setTimeout(
@@ -411,7 +406,7 @@ export function ChatSurface({
     };
     // (cave-nwi8) "cave:agents-list" had zero dispatchers repo-wide — its
     // listener is gone so no future emitter half-works against it.
-    window.addEventListener("cave:agents-new-chat", onNewChat);
+    if (!onRequestNewChat) window.addEventListener("cave:agents-new-chat", onNewChat);
     window.addEventListener("cave:agents-open-session", onOpenSession);
     window.addEventListener("cave:familiar-select", onFamiliarSelect);
     return () => {

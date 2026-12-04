@@ -112,9 +112,7 @@ under `marketplace/plugins/`.
   from `GET /api/marketplace/pack-prompts?id=<pack>`. That route works
   **pre-install** (read-only; the id only selects a catalog entry via the shared
   `resolveCatalogName`, and the path is built from the entry's own name).
-- **Try it.** Each preview card has a ghost **Try it** that writes the template
-  body into the Home composer draft and navigates Home, where the placeholder
-  Tab flow picks up immediately — no install required.
+- **Try it.** Each preview card opens the template body in an editable Chat draft. The placeholder Tab flow works before installation, and sending requires an explicit action.
 - **After install.** Tracked-installed packs are merged by `/api/prompts`, so
   their templates appear in every composer's `/prompt` picker and the **Prompt
   snippets** manager alongside the built-ins and your own saved templates.

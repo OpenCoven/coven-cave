@@ -689,7 +689,7 @@ assert.match(
   );
   assert.match(
     source,
-    /import "@\/styles\/home-composer\.css";[\s\S]{0,400}import "@\/styles\/quick-chat\.css";/,
+    /import "@\/styles\/cave-composer\.css";[\s\S]{0,800}import "@\/styles\/quick-chat\.css";/,
     "Quick Chat's sheet is component-imported after the composer sheets it overrides",
   );
   assert.match(

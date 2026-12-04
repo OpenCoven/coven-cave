@@ -166,7 +166,6 @@ test("Schedules has no residue from its retired All, Flow, or Templates surfaces
 });
 
 test("live interface code has no inert plumbing for retired Home sections", () => {
-  const composer = readFileSync(new URL("./home-composer.tsx", import.meta.url), "utf8");
   const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
   const settings = readFileSync(new URL("./settings-shell.tsx", import.meta.url), "utf8");
   const themeBootstrap = readFileSync(
@@ -174,12 +173,7 @@ test("live interface code has no inert plumbing for retired Home sections", () =
     "utf8",
   );
 
-  for (const deadProp of ["needsYou", "onOpenInboxItem", "onOpenSchedules"]) {
-    assert.doesNotMatch(composer, new RegExp(`\\b${deadProp}\\b`));
-  }
-  assert.doesNotMatch(workspace, /<HomeComposer[^>]*\bneedsYou=/);
-  assert.doesNotMatch(workspace, /<HomeComposer[^>]*\bonOpenInboxItem=/);
-  assert.doesNotMatch(workspace, /<HomeComposer[^>]*\bonOpenSchedules=/);
+  assert.doesNotMatch(workspace, /<HomeComposer|<HomeOverview/);
   assert.doesNotMatch(settings, /HomeNewsToggle|useHomeNewsEnabled|writeHomeNewsEnabled/);
   assert.doesNotMatch(settings, /label="News headlines"/);
   assert.doesNotMatch(themeBootstrap, /home-news|newsHeadlines/);
@@ -187,11 +181,6 @@ test("live interface code has no inert plumbing for retired Home sections", () =
 
 test("retired route and style contracts are removed from live inventories", () => {
   const routes = readFileSync(new URL("../app/route-inventory.test.ts", import.meta.url), "utf8");
-  const homeCss = readFileSync(new URL("../styles/home-composer.css", import.meta.url), "utf8");
-  const hearthCss = readFileSync(
-    new URL("../styles/home-composer/hearth-continuations.css", import.meta.url),
-    "utf8",
-  );
   const primitives = readFileSync(new URL("../styles/globals/primitives.css", import.meta.url), "utf8");
   const shellResponsive = readFileSync(
     new URL("../styles/globals/shell-responsive.css", import.meta.url),
@@ -199,8 +188,6 @@ test("retired route and style contracts are removed from live inventories", () =
   );
 
   assert.doesNotMatch(routes, /"\/mockup|"\/preview\/fonts/);
-  assert.doesNotMatch(homeCss, /digest\.css/);
-  assert.doesNotMatch(hearthCss, /\.home-disclosure|\.home-work-row/);
   assert.doesNotMatch(primitives, /\.required-inputs-/);
   assert.doesNotMatch(shellResponsive, /\.familiar-studio-contract/);
 });

@@ -15,7 +15,6 @@ const read = (relativePath: string) => {
 
 const menu = read("./composer-add-menu.tsx");
 const plusMenu = read("./composer-plus-menu.tsx");
-const home = read("./home-composer.tsx");
 const events = read("../lib/chat-tab-events.ts");
 const styles = read("../styles/cave-composer.css");
 
@@ -115,7 +114,7 @@ assert.match(
 );
 assert.doesNotMatch(menu, /setView|"root" \| "enhance"/, "no in-place view swap remains");
 
-// ── Home wrapper: thin shell over the shared cascade ────────────────────────
+// ── Shared plus wrapper ────────────────────────
 assert.match(plusMenu, /<ComposerAddMenu/, "ComposerPlusMenu delegates to the shared cascade");
 assert.doesNotMatch(plusMenu, /ENHANCE_INTENTS/, "the wrapper carries no menu content of its own");
 assert.match(
@@ -123,29 +122,6 @@ assert.match(
   /triggerRef\?: RefObject<HTMLButtonElement \| null>/,
   "the wrapper keeps the shared anchor ref for the chained options popover",
 );
-const homePlusMenu = home.match(/<ComposerPlusMenu[\s\S]*?\/>/)?.[0] ?? "";
-assert.ok(homePlusMenu, "home renders the shared plus menu");
-assert.doesNotMatch(
-  homePlusMenu,
-  /projects=\{\{/,
-  "home does not duplicate shell-owned project selection in its plus menu",
-);
-assert.doesNotMatch(
-  home,
-  /plusMenuProjects|setSelectedProjectId|plusAddProject/,
-  "home no longer carries retired local project-selection state or add-project wiring",
-);
-assert.match(
-  home,
-  /onPickSkill: \(skill\) => \{[\s\S]*?const ins = skillComposerInsertion\(text, skill\);\s*\n\s*setText\(ins\.text\);\s*\n\s*textareaRef\.current\?\.focus\(\);/,
-  "home inserts `/skill <id> ` AFTER the existing draft (never over it) and refocuses the textarea on skill pick",
-);
-assert.doesNotMatch(
-  home,
-  /\{plusAddProject\.addProjectModal\}/,
-  "home leaves project creation on the shell-owned project selector",
-);
-
 // ── Styles ──────────────────────────────────────────────────────────────────
 assert.match(styles, /\.composer-add__note/, "flyout note styling exists");
 

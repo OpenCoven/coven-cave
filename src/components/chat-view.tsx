@@ -366,7 +366,7 @@ import { useAutogrowTextarea } from "@/lib/use-autogrow-textarea";
 import { handlePlaceholderTab } from "@/lib/prompt-placeholders";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
 import { SaveTemplateModal } from "@/components/save-template-modal";
-import { chatComposerDraftKey, initialComposerDraftDecision, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
+import { LEGACY_HOME_DRAFT_KEY, chatComposerDraftKey, initialComposerDraftDecision, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
 import { useAddProjectFlow } from "@/components/project-picker";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
 import { projectSetupCandidateRoot, projectSetupDismissKey } from "@/lib/project-setup-offer";
@@ -2614,6 +2614,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }, [composerDraftKey, familiar.id, transferDraft]);
   // Old drafts have no recorded recipient. Recover only on an explicit action.
   const [legacyDraft, setLegacyDraft] = useState(() => readComposerDraft(composerDraftKey));
+  const [legacyHomeDraft, setLegacyHomeDraft] = useState(() => readComposerDraft(LEGACY_HOME_DRAFT_KEY));
   const autoMissionActive = isAutoMissionArmed(autoMission);
   const autoModeSelected = autoMissionActive || isAutoModeDraft(input);
   // CHAT-D11-04: Input history navigation (↑↓) — shared hook (use-composer-history);
@@ -3564,6 +3565,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     runId: null,
     sessionId: null,
   });
+  const canRestoreHomeDraft = !sessionId && projectLaunchReady && Boolean(legacyHomeDraft);
+  const restoreHomeDraft = () => {
+    if (!canRestoreHomeDraft || input.trim() || currentDraftKeyRef.current !== scopedDraftKey) return;
+    const saved = readComposerDraft(LEGACY_HOME_DRAFT_KEY);
+    if (!saved.trim()) {
+      setLegacyHomeDraft("");
+      return;
+    }
+    setInput(saved);
+    writeComposerDraft(scopedDraftKey, saved);
+    if (readComposerDraft(scopedDraftKey) === saved) writeComposerDraft(LEGACY_HOME_DRAFT_KEY, "");
+    setLegacyHomeDraft("");
+    announce("Previous draft restored to this chat.");
+    inputRef.current?.focus();
+  };
   const initialPromptSentRef = useRef(false);
   const initialDraftConsumedRef = useRef(false);
   const [starterDraftConflict, setStarterDraftConflict] = useState<{ key: string; text: string } | null>(null);
@@ -8439,6 +8455,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   Restore previous draft
                 </Button>
               ) : null}
+              {canRestoreHomeDraft && !input && !legacyDraft ? (
+                <Button variant="ghost" size="sm" onClick={restoreHomeDraft}>
+                  Restore previous workspace draft
+                </Button>
+              ) : null}
               <div className="cave-composer-input-wrap" role="tabpanel" id={modePanelId} aria-labelledby={`${modeTabsId}-tab-${composerMode}`}>
               <ComposerMarkdownLayer
                 value={input}
@@ -8877,7 +8898,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onPrev={findPrev}
         onClose={closeFind}
       />
-      {currentStarterConflict ? <aside className="first-use-nudge workspace-notice-surface" aria-label="Starter request needs review"><span>Your existing draft is kept. Use the onboarding starter instead?</span><Button variant="ghost" size="xs" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button><Button variant="ghost" size="xs" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button></aside> : null}
+      {currentStarterConflict ? <aside className="first-use-nudge workspace-notice-surface" aria-label="Starter request needs review"><span>Your existing draft is kept. Use the incoming request instead?</span><Button variant="ghost" size="xs" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button><Button variant="ghost" size="xs" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button></aside> : null}
       <ToolProjectRootContext.Provider value={session?.project_root ?? projectRoot ?? null}>
       <FileLinkResolverContext.Provider value={fileLinkResolver}>
       <CodeReadingContext.Provider value={codeReading}>

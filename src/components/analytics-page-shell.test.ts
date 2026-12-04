@@ -110,7 +110,7 @@ assert.match(shell, /className="sidebar-minimal"/, "standalone sidebar uses the 
 assert.match(shell, /className=\{`sidebar-folder-row focus-ring/, "standalone links use canonical destination-row styling");
 assert.match(shell, /<SidebarFooter[\s\S]*activeDestination=/, "standalone sidebar reuses the shared Dashboard/Settings footer");
 assert.match(shell, /<MobileBottomTabs/, "mobile destinations use the same bottom navigation as the workspace");
-assert.match(navigation, /\{ id: "home", label: "Home"/, "canonical navigation registry includes Home");
+assert.match(navigation, /\{ id: "chat", label: "Chat"/, "canonical navigation registry includes Chat");
 assert.match(navigation, /\{ id: "chat", label: "Chat"/, "canonical navigation registry includes Chat");
 assert.match(navigation, /\{ id: "board", label: "Tasks"/, "canonical navigation registry includes Tasks");
 

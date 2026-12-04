@@ -150,6 +150,8 @@ function RightChatPanelFrame({
 type Props = {
   launchRequest?: RightChatLaunchRequest | null;
   onFollowMainChat?: () => void;
+  /** Keep the panel on its familiar's roster when the workspace browses all chats. */
+  fetchFamiliarSessions?: boolean;
   open: boolean;
   familiars: Familiar[];
   activeFamiliar: Familiar | null;
@@ -233,7 +235,8 @@ export function RightChatPanel(props: Props) {
     if (props.open) setHasOpened(true);
   }, [props.open]);
   const launch = props.launchRequest;
-  const familiarId = launch?.familiarId ?? null;
+  const familiarId = launch?.familiarId
+    ?? (props.fetchFamiliarSessions ? props.activeFamiliar?.id ?? null : null);
   const [roster, setRoster] = useState<{
     familiarId: string | null; sessions: SessionRow[]; loaded: boolean; error: boolean;
   }>({ familiarId: null, sessions: [], loaded: false, error: false });
@@ -296,9 +299,11 @@ export function RightChatPanel(props: Props) {
   // A fix's actor is independent of the main surface's familiar filter. In
   // particular ChatRouter.newChat calls onSetActiveFamiliar synchronously;
   // forwarding that callback here would replace an already-open main chat.
-  if (!launch) return <RightChatPanelContent {...props} hasOpened={hasOpened} consumedLaunchRef={consumedLaunchRef} />;
-  const launchFamiliar = props.familiars.find((familiar) => familiar.id === familiarId) ?? null;
-  if (props.familiarsLoaded && !props.familiarsError && !launchFamiliar) {
+  if (!familiarId) return <RightChatPanelContent {...props} hasOpened={hasOpened} consumedLaunchRef={consumedLaunchRef} />;
+  const panelFamiliar = launch
+    ? props.familiars.find((familiar) => familiar.id === familiarId) ?? null
+    : props.activeFamiliar;
+  if (props.familiarsLoaded && !props.familiarsError && !panelFamiliar) {
     return (
       <RightChatPanelFrame open={props.open} onClose={props.onClose}>
         <ErrorState compact headline="Familiar is unavailable" subtitle="Close the panel and choose an available familiar to try again." />
@@ -311,12 +316,12 @@ export function RightChatPanel(props: Props) {
       {...props}
       hasOpened={hasOpened}
       consumedLaunchRef={consumedLaunchRef}
-      activeFamiliar={launchFamiliar}
+      activeFamiliar={panelFamiliar}
       sessions={scoped ? roster.sessions : []}
       sessionsLoaded={scoped && roster.loaded}
       sessionsError={scoped && roster.error}
       sessionsScopeFamiliarId={familiarId}
-      onSetActiveFamiliar={() => {}}
+      onSetActiveFamiliar={launch ? () => {} : props.onSetActiveFamiliar}
       onRetrySessions={() => void refresh()}
       onSessionStarted={() => { void refresh({ fresh: true }); props.onSessionStarted(); }}
       onSessionsChanged={() => { void refresh({ fresh: true }); props.onSessionsChanged(); }}
