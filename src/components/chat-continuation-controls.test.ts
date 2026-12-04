@@ -20,7 +20,7 @@ assert.match(fold, /className="cave-chat-fold__trigger focus-ring"/);
 assert.match(fold, /aria-label=\{chatFoldAriaLabel\(fold\.hiddenTurns, foldOpen\)\}/);
 assert.match(fold, /title=\{chatFoldLabel\(fold\.hiddenTurns, foldOpen\)\}/);
 assert.match(fold, /data-disclosure-trigger="verb"/);
-assert.match(fold, /\{fold\.hiddenTurns\} earlier/);
+assert.match(fold, /foldOpen \? "Hide earlier turns" : chatFoldLabel\(fold\.hiddenTurns, false\)/);
 assert.doesNotMatch(fold, /ph:caret/);
 assert.match(styles, /\.cave-chat-fold__trigger \{[\s\S]*?width: 100%;/);
 assert.match(
