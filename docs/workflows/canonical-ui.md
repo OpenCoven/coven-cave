@@ -90,7 +90,7 @@ The Board tests open a task from the keyboard, edit and clear a date, toggle dia
 | Cards and rows | Card and ListRow | Navigation, secondary actions, permissions and data loading |
 | Empty and error states | EmptyState and ErrorState | Recovery actions, local context and duplicate-announcement suppression |
 
-Home and Chat share the primary composer button for Send, Draft plan and Queue. Stop uses the destructive button and keeps its Escape shortcut. Cave controls the destination, attachments, queued messages and cancellation. The product sets the touch target and uses the package for the radius, focus and button colors. The release checks exercise queue ordering, pending file reads and cancellation.
+Chat uses the primary composer button for Send, Draft plan and Queue. Stop uses the destructive button and keeps its Escape shortcut. Cave controls the destination, attachments, queued messages and cancellation. The product sets the touch target and uses the package for the radius, focus and button colors. The release checks exercise queue ordering, pending file reads and cancellation.
 
 In role rooms, use the public Button, Input and Textarea for standard actions and text entry. Use a selected treatment and a checkmark for the current audience, reserving the accent fill for the publish action. The UI consistency scan flags new raw text fields in these rooms. Chart Room’s overlaid native select preserves the platform picker. Hidden file inputs remain native to preserve file selection and accepted types.
 
@@ -102,7 +102,7 @@ The GitHub subscription preferences in the Rituals inbox and the Settings fleet 
 
 The Chart Room and Settings use the shared segmented control for mutually exclusive choices. Arrow keys move focus and Enter or Space selects a value. Decisions can be open with every chart lens unpressed. All six X communications groups use the upstream SegmentedRadioGroup. The radio group selects immediately on arrow movement and supports Home and End. On narrow panes, the Work queue control reveals the same queue used on desktop and returns focus after a draft is selected. Quick Chat uses the content-sized package textarea. Server-rendered controlled drafts become editable after hydration. Uncontrolled native forms remain editable during startup. The delayed-script Quick Chat test exercises that boundary and stages a file after the first edit.
 
-To verify a cold start, run the Home and Quick Chat cases in `tests/chat-entry-ux.spec.ts`. They hold client scripts while the server-rendered page is visible, then exercise the first available edit or attachment action. The Settings case in `tests/canonical-ui-consumer.spec.ts` delays the preference read until the corner control is on screen and checks both the selected option and its computed radius after the response arrives. The release sync includes this test, the shared switch, Chart Room and the Board inspector on desktop Chromium and iPhone WebKit.
+To verify a cold start, run the Chat landing and Quick Chat cases in `tests/chat-entry-ux.spec.ts`. The Chat cases cover the default landing and the first send. The Quick Chat case holds client scripts while the server-rendered page is visible and exercises the first edit and attachment action. The Settings case in `tests/canonical-ui-consumer.spec.ts` delays the preference read until the corner control is on screen and checks both the selected option and its computed radius after the response arrives. The release sync includes this test, the shared switch, Chart Room and the Board inspector on desktop Chromium and iPhone WebKit.
 
 ## Search fields
 
@@ -112,7 +112,7 @@ The Chats session filter and linked-task picker use the public SearchField. The 
 
 ## Radio choice inventory
 
-Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. Workspace setup uses an initially unanswered radio group for project access. Changing the familiar or project clears the answer. Marketplace uses the shared control for the seed destination. The remaining 13 JSX radio declarations span six files.
+Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. Chat composer options use the shared control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. Workspace setup uses an initially unanswered radio group for project access. Changing the familiar or project clears the answer. Marketplace uses the shared control for the seed destination. The remaining 13 JSX radio declarations span six files.
 
 | Sources under `src/components/` | Declarations | Behavior the migration must preserve |
 | --- | ---: | --- |
@@ -134,7 +134,6 @@ Use the public `FilePickerButton` for a labeled file chooser. The input owns nat
 
 | Surface owner | Hidden native input | Reason |
 | --- | --- | --- |
-| Home composer | `src/components/home-composer.tsx` | The portaled attachment menu and shortcut invoke the same file chooser. |
 | Chat composer | `src/components/chat-view.tsx` | The attachment action takes files from the menu and dispatches them into the current draft. |
 | Tasks | `src/components/board-inspector.tsx` | The shared attachment button and drag target use the same batch handler and attachment limit. |
 | Familiar Studio | `src/components/familiar-studio-inline.tsx` | The portrait itself is a keyboard-operable replace button and image drop target. |

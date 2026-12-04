@@ -59,7 +59,7 @@ assert.doesNotMatch(
   "mobile tabs must not hand-copy id/label rows — derive them from the shared registry",
 );
 
-// The primary cluster the tabs mirror stays the four daily destinations, and
+// The primary cluster the tabs mirror stays the three daily destinations, and
 // the drawer keeps the rest reachable: quiet rows exist in WORKSPACE_NAV_ITEMS.
 const primaryIds = [];
 const registryBlock = registry.match(/export const WORKSPACE_NAV_ITEMS[\s\S]*?\n\];/)[0];
@@ -72,8 +72,8 @@ for (const row of registryBlock.matchAll(/\{[\s\S]*?\}/g)) {
 }
 assert.deepEqual(
   primaryIds,
-  ["home", "chat", "board", "inbox"],
-  "sidebar primary cluster (→ mobile tabs) should be the four daily destinations",
+  ["chat", "board", "inbox"],
+  "sidebar primary cluster (→ mobile tabs) should be the three daily destinations",
 );
 
 // ── Page definitions agree with the navigation vocabulary ───────────────────

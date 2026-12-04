@@ -85,7 +85,7 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // project-folder-confirm joins too (#6560): Chat's Confirm folder action must
 // stay reachable in the wrapped error strip at phone width.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|canvas-viewport|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
+  /(?:mobile\/.*|canvas-viewport|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 

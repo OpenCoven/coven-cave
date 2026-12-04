@@ -171,7 +171,13 @@ test("desktop keeps the panel across surfaces and supports a second Chat convers
   await boot(page);
 
   const toggle = page.getByRole("button", { name: "Open Chat panel" });
-  await toggle.click();
+  await Promise.all([
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return url.pathname === "/api/sessions/list" && url.searchParams.get("familiarId") === "cody";
+    }),
+    toggle.click(),
+  ]);
   const panel = page.locator(".right-chat").first();
   const outerPanel = page.locator('[data-panel="true"]#right-chat');
   await expect(page.getByRole("button", { name: "Close Chat panel" }).first()).toBeVisible();
@@ -234,13 +240,14 @@ test("desktop keeps the panel across surfaces and supports a second Chat convers
     await page.keyboard.press("ControlOrMeta+b");
     await expect(sidebar).not.toHaveAttribute("aria-hidden", "true");
   }
+  const tasksDestination = sidebar.getByRole("button", { name: /^Tasks\b/ }).first();
+  await tasksDestination.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".chat-surface")).toHaveCount(0);
+  await expect(panel).toContainText("Newest Cody chat");
   const chatDestination = sidebar.getByRole("button", { name: /^Chat\b/ }).first();
-  // The keyboard resize above can leave the separator's expanded pointer
-  // target armed, so the first pointerdown here is swallowed as a zero-delta
-  // drag. A harmless first click clears that state so the real navigation
-  // click below lands normally.
-  await chatDestination.click();
-  await chatDestination.click();
+  await chatDestination.focus();
+  await page.keyboard.press("Enter");
   await expect(page.locator(".chat-surface")).toBeVisible();
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Newest Cody chat");

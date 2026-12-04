@@ -547,9 +547,9 @@ for (const control of ['<input ref={fileInputRef} type="file" hidden />', '<Cove
 }
 const backingFileInput = '<input ref={fileInputRef} type="file" hidden />';
 const fileFindings = (path, source) => scanSource({path, source: "const Picker = () => <>" + source + "</>"}).map(entry => entry.rule);
-assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput), []);
-assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput.repeat(2)), ["components/no-native-file-picker"]);
-assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput.replace(" hidden", "")), ["components/no-native-file-picker"]);
+assert.deepEqual(fileFindings("src/components/chat-view.tsx", backingFileInput), []);
+assert.deepEqual(fileFindings("src/components/chat-view.tsx", backingFileInput.repeat(2)), ["components/no-native-file-picker"]);
+assert.deepEqual(fileFindings("src/components/chat-view.tsx", backingFileInput.replace(" hidden", "")), ["components/no-native-file-picker"]);
 assert.deepEqual(fileFindings("src/components/example.tsx", backingFileInput), ["components/no-native-file-picker"]);
 
 for (const surface of ["canvas-editor", "chat-settings-view", "familiar-studio-brain-tab", "github-view", "group-chat-view", "settings-shell", "stitch-intake", "vault-panel", "voice-provider-settings"]) {

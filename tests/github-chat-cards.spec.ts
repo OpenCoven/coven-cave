@@ -143,8 +143,6 @@ async function boot(
     actingFamiliarId: "nova",
   });
   await page.goto("/?mode=chat");
-  await page.waitForTimeout(400);
-  await page.keyboard.press("Meta+2");
   await page.waitForSelector(".chat-surface", { timeout: 30_000 });
 }
 

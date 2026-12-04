@@ -117,9 +117,6 @@
     "src/components/group-chat-view.tsx": {
       "button  coven-run__banner-action focus-ring": 2
     },
-    "src/components/home/home-feed.tsx": {
-      "button  home-feed__row": 2
-    },
     "src/components/inspector-pane.tsx": {
       "button  border border-[var(--border-strong)] hover:bg-[var(--bg-raised)] px-2 py-0.5 rounded text-[var(--text-secondary)]": 2,
       "button  hover:bg-[var(--bg-raised)] hover:text-[var(--text-secondary)] p-1 rounded text-[var(--text-muted)] transition-colors": 3

@@ -52,7 +52,6 @@ for (const label of ["ENRICH_TASKS_TITLE"]) {
 
 // ── Brand string: user-visible chrome says "CovenCave" (the product name) ───
 for (const [file, label] of [
-  ["./home-composer.tsx", "Home hero accent"],
   ["./workspace.tsx", "Workspace sr-only title fallback"],
   ["./settings-shell.tsx", "Settings pairing hint"],
   ["../lib/gh-review-html.ts", "GH review export footer"],

@@ -130,7 +130,6 @@ const nativeControls = new Set(["button", "input", "textarea", "select", "detail
 // These host-owned actions also receive dropped files or open the chooser from
 // a portaled menu. Their single hidden backing input is outside the tab order.
 const nativeFileTriggers = new Map([
-  ["src/components/home-composer.tsx", "fileInputRef"],
   ["src/components/chat-view.tsx", "fileInputRef"],
   ["src/components/board-inspector.tsx", "fileInputRef"],
   ["src/components/familiar-studio-inline.tsx", "inputRef"],

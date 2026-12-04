@@ -13,7 +13,6 @@ const attachmentsLib = readFileSync(new URL("../lib/chat-attachments.ts", import
 // chat and home composers can't drift; the growth-behavior pins live against
 // the hook source, with call-site pins keeping both composers on it.
 const autogrowHook = readFileSync(new URL("../lib/use-autogrow-textarea.ts", import.meta.url), "utf8");
-const homeComposerSource = readFileSync(new URL("./home-composer.tsx", import.meta.url), "utf8");
 
 assert.match(
   autogrowHook,
@@ -45,11 +44,6 @@ assert.match(
   "Chat composer should resize through the shared auto-grow hook whenever input changes",
 );
 
-assert.match(
-  homeComposerSource,
-  /useAutogrowTextarea\(textareaRef, text, \{\s*fallbackMaxHeight: HOME_COMPOSER_MAX_HEIGHT,?\s*\}\)/,
-  "Home composer should share the same auto-grow hook (parity with chat)",
-);
 
 assert.match(
   source,

@@ -335,7 +335,8 @@ import { joinProjectPath } from "@/components/message-dom-wiring";
 import { ChatPreviewCard } from "@/components/chat-preview-card";
 import { UiBlockHostContext, UiBlockStateScope, splitSegmentsForUiBlocks, type UiBlockHost } from "@/components/chat-ui-block";
 import { GitHubActionCard } from "@/components/github-action-card";
-import { SkillRunSummary, SkillStageCard } from "@/components/skill-stage-card";
+import { SkillStageCard } from "@/components/skill-stage-card";
+import { SkillRunSummary } from "@/components/skill-run-activity";
 import { AutoStatusCard } from "@/components/auto-status-card";
 import { SessionStatusPill } from "@/components/ui/session-status-pill";
 import { chatSessionStateFromLifecycle } from "@/lib/chat-session-status";
@@ -369,7 +370,7 @@ import { useAutogrowTextarea } from "@/lib/use-autogrow-textarea";
 import { handlePlaceholderTab } from "@/lib/prompt-placeholders";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
 import { SaveTemplateModal } from "@/components/save-template-modal";
-import { chatComposerDraftKey, initialComposerDraftDecision, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
+import { LEGACY_HOME_DRAFT_KEY, chatComposerDraftKey, initialComposerDraftDecision, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
 import { useAddProjectFlow } from "@/components/project-picker";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
 import { projectSetupCandidateRoot, projectSetupDismissKey } from "@/lib/project-setup-offer";
@@ -2629,6 +2630,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }, [composerDraftKey, familiar.id, transferDraft]);
   // Old drafts have no recorded recipient. Recover only on an explicit action.
   const [legacyDraft, setLegacyDraft] = useState(() => readComposerDraft(composerDraftKey));
+  const [legacyHomeDraft, setLegacyHomeDraft] = useState(() => readComposerDraft(LEGACY_HOME_DRAFT_KEY));
   const autoMissionActive = isAutoMissionArmed(autoMission);
   const autoModeSelected = autoMissionActive || isAutoModeDraft(input);
   // CHAT-D11-04: Input history navigation (↑↓) — shared hook (use-composer-history);
@@ -3579,6 +3581,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     runId: null,
     sessionId: null,
   });
+  const canRestoreHomeDraft = !sessionId && projectLaunchReady && Boolean(legacyHomeDraft);
+  const restoreHomeDraft = () => {
+    if (!canRestoreHomeDraft || input.trim() || currentDraftKeyRef.current !== scopedDraftKey) return;
+    const saved = readComposerDraft(LEGACY_HOME_DRAFT_KEY);
+    if (!saved.trim()) {
+      setLegacyHomeDraft("");
+      return;
+    }
+    setInput(saved);
+    writeComposerDraft(scopedDraftKey, saved);
+    if (readComposerDraft(scopedDraftKey) === saved) writeComposerDraft(LEGACY_HOME_DRAFT_KEY, "");
+    setLegacyHomeDraft("");
+    announce("Previous draft restored to this chat.");
+    inputRef.current?.focus();
+  };
   const initialPromptSentRef = useRef(false);
   const initialDraftConsumedRef = useRef(false);
   const [starterDraftConflict, setStarterDraftConflict] = useState<{ key: string; text: string } | null>(null);
@@ -8454,6 +8471,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   Restore previous draft
                 </Button>
               ) : null}
+              {canRestoreHomeDraft && !input && !legacyDraft ? (
+                <Button variant="ghost" size="sm" onClick={restoreHomeDraft}>
+                  Restore previous workspace draft
+                </Button>
+              ) : null}
               <div className="cave-composer-input-wrap" role="tabpanel" id={modePanelId} aria-labelledby={`${modeTabsId}-tab-${composerMode}`}>
               <ComposerMarkdownLayer
                 value={input}
@@ -8892,7 +8914,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onPrev={findPrev}
         onClose={closeFind}
       />
-      {currentStarterConflict ? <aside className="first-use-nudge workspace-notice-surface" aria-label="Starter request needs review"><span>Your existing draft is kept. Use the onboarding starter instead?</span><Button variant="ghost" size="xs" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button><Button variant="ghost" size="xs" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button></aside> : null}
+      {currentStarterConflict ? <aside className="first-use-nudge workspace-notice-surface" aria-label="Starter request needs review"><span>Your existing draft is kept. Use the incoming request instead?</span><Button variant="ghost" size="xs" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button><Button variant="ghost" size="xs" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button></aside> : null}
       <ToolProjectRootContext.Provider value={session?.project_root ?? projectRoot ?? null}>
       <FileLinkResolverContext.Provider value={fileLinkResolver}>
       <CodeReadingContext.Provider value={codeReading}>
@@ -10133,7 +10155,7 @@ function TurnRowImpl({
                       // this prompt itself, so no marker is needed to know a
                       // skill was invoked. Live stage arrives via the
                       // assistant turn's own <coven:skill> cards.
-                      <SkillStageCard name={skillInvocation.name} stage="invoked" note={skillInvocation.args} />
+                      <SkillStageCard name={skillInvocation.name} note={skillInvocation.args} />
                     ) : null}
                     {ghRefs.map((d) => (
                       <GitHubCard key={descriptorUrl(d)} descriptor={d} onOpenUrl={onOpenUrl} familiar={ghFamiliar} />
@@ -10389,6 +10411,10 @@ function TurnRowImpl({
     hasAttentionRequest: durableAttentionRequest != null,
   });
 
+  const retryResponse = turn.error ? onRegenerate : undefined;
+  const retryFromSkillRun = skillUpdates.some(({ stage }) => stage === "error")
+    ? retryResponse
+    : undefined;
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
       <ResponseRunDetails metadata={turn.responseMetadata} />
@@ -10404,11 +10430,7 @@ function TurnRowImpl({
           ) : null}
         </>
       ) : null}
-      {/* Skill stage cards (design §5): one per skill name per turn,
-          updated in place by repeated <coven:skill> markers. */}
-      {skillUpdates.length ? (
-        <SkillRunSummary skills={skillUpdates} />
-      ) : null}
+      <SkillRunSummary skills={skillUpdates} live={pending} onRetryResponse={retryFromSkillRun} />
       {autoStatusUpdate ? (
         <div className="mt-2">
           <AutoStatusCard
@@ -10605,7 +10627,7 @@ function TurnRowImpl({
                       durationMs={turn.durationMs}
                       onStop={pending ? () => handlersRef.current.cancelSend?.() : undefined}
                       canContinue={false}
-                      onRetry={turn.error ? onRegenerate : undefined}
+                      onRetry={retryFromSkillRun ? undefined : retryResponse}
                       onCopyCompleted={
                         streamingModel.committedText
                           // coven:ui blocks copy as their readable lines (#6060).

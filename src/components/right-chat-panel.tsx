@@ -155,6 +155,8 @@ function RightChatPanelFrame({
 type Props = {
   launchRequest?: RightChatLaunchRequest | null;
   onFollowMainChat?: () => void;
+  /** Keep the panel on its familiar's roster when the workspace browses all chats. */
+  fetchFamiliarSessions?: boolean;
   open: boolean;
   familiars: Familiar[];
   activeFamiliar: Familiar | null;
@@ -176,8 +178,6 @@ type Props = {
    * it yet. See `isCurrentRightChatSessionsScope` in right-chat-session.ts.
    */
   sessionsScopeFamiliarId?: RightChatSessionsScope;
-  /** Main Chat lists every familiar; the panel needs a roster for its own familiar. */
-  workspaceSessionListIsAggregate?: boolean;
   familiarsLoaded: boolean;
   familiarsError: string | null;
   daemonRunning: boolean;
@@ -240,8 +240,8 @@ export function RightChatPanel(props: Props) {
     if (props.open) setHasOpened(true);
   }, [props.open]);
   const launch = props.launchRequest;
-  const workspaceFamiliarId = props.workspaceSessionListIsAggregate ? props.activeFamiliar?.id : null;
-  const familiarId = launch?.familiarId ?? workspaceFamiliarId ?? null;
+  const familiarId = launch?.familiarId
+    ?? (props.fetchFamiliarSessions ? props.activeFamiliar?.id ?? null : null);
   const [roster, setRoster] = useState<{
     familiarId: string | null; sessions: SessionRow[]; loaded: boolean; error: boolean;
   }>({ familiarId: null, sessions: [], loaded: false, error: false });
@@ -305,7 +305,9 @@ export function RightChatPanel(props: Props) {
   // particular ChatRouter.newChat calls onSetActiveFamiliar synchronously;
   // forwarding that callback here would replace an already-open main chat.
   if (!familiarId) return <RightChatPanelContent {...props} hasOpened={hasOpened} consumedLaunchRef={consumedLaunchRef} />;
-  const panelFamiliar = props.familiars.find((familiar) => familiar.id === familiarId) ?? null;
+  const panelFamiliar = launch
+    ? props.familiars.find((familiar) => familiar.id === familiarId) ?? null
+    : props.activeFamiliar;
   if (props.familiarsLoaded && !props.familiarsError && !panelFamiliar) {
     return (
       <RightChatPanelFrame open={props.open} onClose={props.onClose}>

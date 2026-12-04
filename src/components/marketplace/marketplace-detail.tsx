@@ -1,5 +1,7 @@
 "use client";
 
+import { requestAgentsNewChat } from "@/lib/agents-new-chat";
+
 import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
 import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { Disclosure, DisclosureList } from "@/components/ui/disclosure";
@@ -12,7 +14,6 @@ import { useAnnouncer } from "@/components/ui/live-region";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { pluginBadgeState, type MarketplacePlugin } from "@/lib/marketplace-catalog";
 import { openExternalUrl } from "@/lib/open-external";
-import { HOME_DRAFT_KEY, writeComposerDraft } from "@/lib/use-composer-draft";
 import { promptIconName } from "@/components/prompt-snippets-modal";
 import type { PromptOption } from "@/lib/slash-prompt";
 import {
@@ -484,16 +485,10 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
   }, [plugin.id]);
   useFocusTrap(true, ref, { onEscape: onClose });
 
-  // "Try it" hands the template body to the Home composer: write its draft
-  // slot, close the detail, and navigate Home. Race-free — Home reads the
-  // draft at mount and it is unmounted while the marketplace shows, so there
-  // is no live composer to clobber; Tab-cycling picks up any placeholders on
-  // arrival (cave-1f9h).
   const handleTryPrompt = useCallback(
     (body: string) => {
-      writeComposerDraft(HOME_DRAFT_KEY, body);
+      requestAgentsNewChat({ initialDraft: body });
       onClose();
-      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "home" } }));
     },
     [onClose],
   );

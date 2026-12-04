@@ -23,7 +23,6 @@ const files = [
   // stylesheet split — keep scanning them in their new homes.
   ["cave-composer.css", new URL("../styles/cave-composer.css", import.meta.url)],
   ["cave-md.css", new URL("../styles/cave-md.css", import.meta.url)],
-  ["home-composer.css", new URL("../styles/home-composer.css", import.meta.url)],
 ];
 
 const INPUT_SELECTORS = [

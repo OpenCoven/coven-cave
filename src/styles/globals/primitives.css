@@ -68,6 +68,15 @@
   color: var(--muted-foreground);
 }
 
+.ui-modal-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
 .ui-modal-header-breadcrumb {
   display: inline-flex;
   align-items: center;
