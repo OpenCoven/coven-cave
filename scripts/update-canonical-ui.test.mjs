@@ -235,9 +235,13 @@ test("linked styles publish final compiled bytes and retire removed chunks", asy
   const root = await mkdtemp(path.join(os.tmpdir(), "cave-linked-styles-"));
   const directory = path.join(root, "chunks");
   const manifest = path.join(root, "revisions.json");
+  const filename = path.join(directory, "theme one.css");
+  const url = "/_next/static/chunks/theme%20one.css";
+  await mkdir(directory);
+  await writeFile(filename, "body{color:green}");
   const watcher = await watchCompiledStyles(directory, manifest);
   t.after(async () => {
-    watcher.close();
+    await watcher.close();
     await rm(root, { recursive: true, force: true });
   });
   async function waitFor(expected) {
@@ -249,8 +253,7 @@ test("linked styles publish final compiled bytes and retire removed chunks", asy
     } while (Date.now() < deadline);
     assert.deepEqual(JSON.parse(await readFile(manifest, "utf8")), expected);
   }
-  const filename = path.join(directory, "theme one.css");
-  const url = "/_next/static/chunks/theme%20one.css";
+  await waitFor({ [url]: checksum("body{color:green}") });
   await writeFile(path.join(directory, "runtime.js"), "unrelated");
   for (const css of ["body{color:red}", "body{color:blue}", "body{color:red}"]) {
     await writeFile(filename, css);

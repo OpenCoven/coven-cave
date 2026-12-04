@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { watch } from "node:fs";
+import { createSourceReconciler } from "./reconcile-linked-source.mjs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -9,7 +9,7 @@ export async function watchCompiledStyles(directory, manifest) {
   await mkdir(directory, { recursive: true });
   await writeFile(manifest, "{}\n");
   let revisions = {};
-  let pending = Promise.resolve();
+
 
   async function publish(file) {
     const url = "/_next/static/chunks/" + file.split(path.sep).map(encodeURIComponent).join("/");
@@ -31,10 +31,31 @@ export async function watchCompiledStyles(directory, manifest) {
     revisions = next;
   }
 
-  return watch(directory, { recursive: true }, (_, file) => {
-    if (!file?.endsWith(".css")) return;
-    pending = pending.then(() => publish(file)).catch(error => {
-      console.error("Linked stylesheet refresh failed", error);
-    });
+  // Compiler writes can precede watcher registration or coalesce into one
+  // directory event. Track the output files themselves, including at startup.
+  const reconcile = await createSourceReconciler(directory, publish, {
+    include: (file, entry) => entry.isFile() && file.endsWith(".css"),
+    syncExisting: true,
   });
+  await reconcile();
+  let closed = false;
+  let pending = Promise.resolve();
+  let timer;
+  function schedule() {
+    if (closed) return;
+    timer = setTimeout(() => {
+      pending = reconcile().catch(error => {
+        console.error("Linked stylesheet refresh failed", error);
+      }).finally(schedule);
+    }, 500);
+    timer.unref();
+  }
+  schedule();
+  return {
+    close() {
+      closed = true;
+      clearTimeout(timer);
+      return pending;
+    },
+  };
 }
