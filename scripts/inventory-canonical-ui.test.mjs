@@ -59,6 +59,30 @@ test("the UI inventory tracks repeated native styles within a file and across fi
   ]);
 });
 
+test("conditional control classes are reported only when complete literal tokens repeat", t => {
+  const root = mkdtempSync(join(tmpdir(), "cave-conditional-ui-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "src"));
+  mkdirSync(join(root, "scripts"));
+  writeFileSync(join(root, "scripts/native-presentation-baseline.json"), '{"version":1,"files":{}}');
+  const buttons = [
+    '<button className={`toolbar__view toolbar__view--small active-${mode}`} />',
+    '<button className={`${prefix} toolbar__view ${suffix}`} />',
+    '<button className={`toolbar__view${modifier}`} />',
+    '<button className={`${prefix}toolbar__view`} />',
+    '<button className={`toolbar__view--small ${suffix}`} />',
+  ];
+  writeFileSync(join(root, "src/toolbar.tsx"), ["export const Toolbar = () => <>", ...buttons, "</>;"].join("\n"));
+  const report = join(root, "inventory.json");
+  execFileSync(process.execPath, [fileURLToPath(new URL("./inventory-canonical-ui.mjs", import.meta.url)), report], { cwd: root });
+  const { conditionalPresentation, repeatedPresentation } = JSON.parse(readFileSync(report, "utf8"));
+  assert.equal(repeatedPresentation.length, 0);
+  assert.deepEqual(conditionalPresentation, [{ signature: "button  conditional toolbar__view", locations: [
+    { path: "src/toolbar.tsx", line: 2 }, { path: "src/toolbar.tsx", line: 3 },
+  ] }]);
+  assert.deepEqual(checkPresentations(root).increases.map(item => item.lines), [[2, 3]]);
+});
+
 test("the presentation baseline retires removed copies without admitting new ones", t => {
   const root = mkdtempSync(join(tmpdir(), "cave-ui-budget-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));

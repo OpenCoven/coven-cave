@@ -8,6 +8,8 @@
 // familiar generation path as the inline artifact viewer and persists accepted
 // revisions to /api/canvas.
 
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@opencoven/ui/components/ui/input";
 import "@/styles/canvas-editor.css";
 
@@ -936,18 +938,6 @@ export function CanvasEditor(props: {
         : "Selection";
   const panelTarget = mode === "interact" ? "Live sketch" : selectionLabel;
 
-  const modeButton = (id: EditorMode, label: string, title: string) => (
-    <button
-      type="button"
-      className={`canvas-editor__mode focus-ring-inset${mode === id ? " is-active" : ""}`}
-      title={title}
-      aria-pressed={mode === id}
-      onClick={() => setMode(id)}
-    >
-      {label}
-    </button>
-  );
-
   const swatchRow = (
     label: string,
     swatches: { value: string; name: string }[],
@@ -976,60 +966,59 @@ export function CanvasEditor(props: {
       <span className="sr-only" aria-live="polite">{announcement}</span>
 
       <div className="canvas-editor__head">
-        <button type="button" className="canvas-editor__back focus-ring" onClick={onClose}>
-          <Icon name="ph:caret-left" width={11} aria-hidden /> Gallery
-        </button>
-        <span className="canvas-editor__title" title={artifact.title}>{artifact.title}</span>
-        <span className="canvas-editor__view-controls" role="group" aria-label="Viewport size">
-          {CANVAS_VIEWPORT_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={`canvas-editor__view focus-ring-inset${viewportId === preset.id ? " is-active" : ""}`}
-              title={preset.width && preset.height ? `${preset.label} — ${preset.width}×${preset.height}` : `${preset.label} the stage`}
-              aria-label={preset.width && preset.height ? `${preset.label} viewport — ${preset.width}×${preset.height}` : "Fill the stage"}
-              aria-pressed={viewportId === preset.id}
-              onClick={() => selectViewport(preset.id)}
-            >
-              <Icon name={preset.icon} width={15} aria-hidden />
-            </button>
-          ))}
-        </span>
-        {viewportCaption ? (
-          <span className="canvas-editor__viewport-size" aria-hidden>{viewportCaption}</span>
-        ) : null}
-        <span className="canvas-editor__view-controls" role="group" aria-label="Sketch view">
-          <button
-            type="button"
-            className={`canvas-editor__view focus-ring-inset${expanded ? " is-active" : ""}`}
+        <div className="canvas-editor__identity">
+          <Button size="sm" variant="ghost" leadingIcon="ph:caret-left" onClick={onClose} className="pointer-coarse:min-h-[var(--touch-target)]">
+            Gallery
+          </Button>
+          <span className="canvas-editor__title" title={artifact.title}>{artifact.title}</span>
+        </div>
+        <div className="canvas-editor__viewport-tools">
+          <SegmentedControl<CanvasViewportPresetId>
+            aria-label="Viewport size"
+            density="compact"
+            value={viewportId}
+            onValueChange={selectViewport}
+            options={CANVAS_VIEWPORT_PRESETS.map((preset) => ({
+              value: preset.id,
+              label: <Icon name={preset.icon} aria-hidden />,
+              title: preset.width && preset.height ? `${preset.label} — ${preset.width}×${preset.height}` : "Fill the stage",
+              accessibleLabel: preset.width && preset.height ? `${preset.label} viewport — ${preset.width}×${preset.height}` : "Fill the stage",
+            }))}
+          />
+          {viewportCaption && <span className="canvas-editor__viewport-size" aria-hidden>{viewportCaption}</span>}
+        </div>
+        <div className="canvas-editor__window-actions" role="group" aria-label="Sketch view">
+          <IconButton
+            icon={expanded ? "ph:arrows-in-simple" : "ph:arrows-out-simple"}
+            size="lg"
             title="Expand sketch"
             aria-label="Expand sketch"
             aria-pressed={expanded}
+            active={expanded}
             onClick={toggleExpanded}
-          >
-            <Icon name={expanded ? "ph:arrows-in-simple" : "ph:arrows-out-simple"} width={15} aria-hidden />
-          </button>
+          />
           {fullscreenAvailable ? (
-            <button
-              type="button"
-              className="canvas-editor__view focus-ring-inset"
+            <IconButton
+              icon="ph:frame-corners"
+              size="lg"
               title={nativeFullscreen ? "Exit full screen" : "Enter full screen"}
               aria-label={nativeFullscreen ? "Exit full screen" : "Enter full screen"}
               onClick={toggleNativeFullscreen}
-            >
-              <Icon name="ph:frame-corners" width={15} aria-hidden />
-            </button>
+            />
           ) : null}
-        </span>
-        <span className="canvas-editor__modes" role="group" aria-label="Editor mode">
-          {modeButton("interact", "Interact", "Use the sketch")}
-          {modeButton("select", "Select", "Select components")}
-          {modeButton("comment", "Comment", "Pin comments to components")}
-          {modeButton("edit", "Edit", "Edit fonts, borders, padding")}
-        </span>
-        <button type="button" className="canvas-editor__done focus-ring" onClick={onClose}>
-          Done
-        </button>
+        </div>
+        <SegmentedControl<EditorMode>
+          aria-label="Editor mode"
+          density="compact"
+          value={mode}
+          onValueChange={setMode}
+          options={[
+            { value: "interact", label: "Interact", title: "Use the sketch" },
+            { value: "select", label: "Select", title: "Select components" },
+            { value: "comment", label: "Comment", title: "Pin comments to components" },
+            { value: "edit", label: "Edit", title: "Edit fonts, borders, padding" },
+          ]}
+        />
       </div>
 
       <div className="canvas-editor__body">

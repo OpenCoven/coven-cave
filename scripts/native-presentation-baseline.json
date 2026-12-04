@@ -112,6 +112,7 @@
       "button  focus-ring shell-top-toggle": 2
     },
     "src/components/detail-split-host.tsx": {
+      "button  conditional split-dropzone__half": 2,
       "button  split-host__pane-btn split-host__pane-close": 2
     },
     "src/components/document-reader-markdown.tsx": {
@@ -155,6 +156,9 @@
     "src/components/familiars-memory-view.tsx": {
       "button  border-[var(--border-hairline)] border-t flex focus-ring gap-1.5 hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] items-center justify-center px-3 py-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] w-full": 1
     },
+    "src/components/github-card-composer.tsx": {
+      "button  conditional ghc-pal__row": 2
+    },
     "src/components/github-card/familiar-section.tsx": {
       "button  focus-ring ghc-sec": 1
     },
@@ -165,6 +169,7 @@
       "button  focus-ring ghc-sec": 1
     },
     "src/components/github-card/meta-section.tsx": {
+      "button  conditional ghc-pal__row": 2,
       "button  focus-ring ghc-chip__x": 2,
       "button  focus-ring ghc-sec": 1
     },

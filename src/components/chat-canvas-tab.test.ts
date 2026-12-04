@@ -175,7 +175,7 @@ assert.match(
 // The editor is a full-surface takeover with the agreed prop contract.
 assert.match(
   view,
-  /<CanvasEditor\s+artifact=\{editing\}\s+familiarId=\{familiarId\}\s+onClose=\{\(\) => setEditorId\(null\)\}\s+onArtifactUpdated=\{handleArtifactUpdated\}/,
+  /<CanvasEditor\s+artifact=\{editing\}\s+familiarId=\{familiarId\}\s+onClose=\{\(\) => \{\s*returnToSketch\.current = editing\.id;\s*setEditorId\(null\);\s*\}\}\s+onArtifactUpdated=\{handleArtifactUpdated\}/,
   "the editor takeover receives the artifact, familiar, close, and update contract",
 );
 assert.doesNotMatch(view, /<ChatArtifactViewer/, "the old viewer-in-Modal path is fully replaced");

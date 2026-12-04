@@ -10,128 +10,42 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  container: sketch-editor / inline-size;
 }
 
 /* ── Header ──────────────────────────────────────────────────────────────── */
-/* One slim band of chrome: where you came from, what you're editing, and the
-   three groups of controls that change how you're looking at it. */
 .canvas-editor__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  height: 44px;
-  padding: 0 var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
   border-bottom: 1px solid var(--border-hairline);
   background: var(--bg-panel);
   flex: none;
 }
-.canvas-editor__back {
-  display: inline-flex;
+.canvas-editor__identity,
+.canvas-editor__viewport-tools,
+.canvas-editor__window-actions {
+  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  height: 28px;
-  padding: 0 var(--space-3);
-  flex: none;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-  border-radius: var(--radius-control);
+  min-width: 0;
+  gap: var(--space-1);
 }
-.canvas-editor__back:hover {
-  color: var(--text-primary);
-  background: color-mix(in oklch, var(--text-primary) 7%, transparent);
+.canvas-editor__identity {
+  flex: 1;
+}
+.canvas-editor__viewport-tools {
+  flex-wrap: wrap;
 }
 .canvas-editor__title {
   font-size: var(--text-base);
   font-weight: 500;
   color: var(--text-primary);
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 420px;
-  margin-right: auto;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-/* Padded segment tracks, not flush strips: the rider is a lozenge inside the
-   group so adjacent groups never read as one long control bar. */
-.canvas-editor__modes,
-.canvas-editor__view-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  flex: none;
-}
-.canvas-editor__modes {
-  background: var(--bg-base);
-}
-.canvas-editor__mode {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  background: transparent;
-  transition: color 0.12s ease, background 0.12s ease;
-}
-.canvas-editor__mode:hover {
-  color: var(--text-primary);
-}
-.canvas-editor__mode.is-active {
-  font-weight: 500;
-  color: var(--accent-presence);
-  background: color-mix(in oklch, var(--accent-presence) 12%, transparent);
-  box-shadow: inset 0 0 0 1px var(--accent-presence);
-}
-.canvas-editor__done {
-  border: 0;
-  cursor: pointer;
-  flex: none;
-  height: 28px;
-  padding: 0 var(--space-4);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border-radius: var(--radius-control);
-  color: var(--accent-presence-foreground);
-  background: var(--accent-presence);
-}
-.canvas-editor__done:hover {
-  background: color-mix(in oklch, var(--accent-presence) 88%, var(--text-primary));
-}
-
-/* View controls: viewport presets, in-app expand toggle, native full screen. */
-.canvas-editor__view {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 26px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  color: var(--text-muted);
-  background: transparent;
-  transition: color 0.12s ease, background 0.12s ease;
-}
-.canvas-editor__view:hover {
-  color: var(--text-primary);
-}
-.canvas-editor__view.is-active {
-  color: var(--accent-presence);
-  background: color-mix(in oklch, var(--accent-presence) 12%, transparent);
-  box-shadow: inset 0 0 0 1px var(--accent-presence);
 }
 
 /* ── Body ────────────────────────────────────────────────────────────────── */
@@ -794,9 +708,26 @@
   cursor: default;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .canvas-editor__mode,
-  .canvas-editor__view {
-    transition: none;
+@container sketch-editor (max-width: 48rem) {
+  .canvas-editor__identity {
+    flex: 1 0 100%;
+  }
+  .canvas-editor__body {
+    display: block;
+    overflow: auto;
+  }
+  .canvas-editor__stage {
+    height: clamp(12rem, 40dvh, 24rem);
+  }
+  .canvas-editor__frame-shell {
+    min-height: 0;
+  }
+  .canvas-editor__aside {
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--border-hairline);
+  }
+  .canvas-editor--expanded .canvas-editor__stage {
+    height: 100%;
   }
 }

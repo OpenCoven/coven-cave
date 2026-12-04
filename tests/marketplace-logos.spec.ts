@@ -73,6 +73,26 @@ async function setTheme(page: Page, theme: string, mode: "dark" | "light") {
   await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
 }
 
+test("collection layout follows keyboard selection and survives a new visit", async ({ page }) => {
+  await page.route("**/api/skills/directory**", route => route.fulfill({ json: { ok: true, entries: [] } }));
+  await openMarketplace(page);
+  const group = page.getByRole("group", { name: "Card layout" });
+  const grid = group.getByRole("button", { name: "Grid view" });
+  const list = group.getByRole("button", { name: "List view" });
+  await expect(group).toHaveAttribute("data-slot", "segmented-control");
+  await grid.focus();
+  await grid.press("ArrowRight");
+  await expect(list).toBeFocused();
+  await list.press("Space");
+  await expect(list).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".marketplace-category-grid--rows").first()).toBeVisible();
+  await page.goto("/?mode=marketplace");
+  await expect(list).toHaveAttribute("aria-pressed", "true");
+  await grid.click();
+  await expect(grid).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".marketplace-category-grid--rows")).toHaveCount(0);
+});
+
 test("marketplace cards and details show brand marks with resilient monograms", async ({ page }) => {
   await openMarketplace(page);
 

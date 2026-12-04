@@ -116,6 +116,26 @@ function staticJsxText(attribute) {
   return literal && ts.isStringLiteralLike(literal) ? literal.text : undefined;
 }
 
+// Only tokens bounded on both sides by literal whitespace or the edge of
+// the template are certain. An interpolation can complete a partial name.
+function conditionalComponentClasses(attribute) {
+  const value = attribute?.initializer;
+  if (!value || !ts.isJsxExpression(value) || !value.expression || !ts.isTemplateExpression(value.expression)) return [];
+  const { head, templateSpans } = value.expression;
+  const parts = [head, ...templateSpans.map(span => span.literal)];
+  const names = new Set();
+  for (const [index, part] of parts.entries()) {
+    let literal = part.text;
+    if (index > 0) literal = literal.replace(/^\S+/, "");
+    if (index < parts.length - 1) literal = literal.replace(/\S+$/, "");
+    for (const token of literal.split(/\s+/)) {
+      if (/^[a-z][\w-]*__[a-z][\w-]*$/.test(token) && !token.includes("--")) names.add(token);
+    }
+  }
+  return names;
+}
+
+const conditionalControls = new Map();
 const factoryControls = [];
 const sites = [];
 const components = [];
@@ -168,6 +188,12 @@ const scan = (dir) => {
         // count: a shared CSS rule alone doesn't prove duplicated behavior.
         if (controlTags.has(tag)) {
           const classAttribute = node.attributes.properties.find(a => ts.isJsxAttribute(a) && a.name.getText(source) === "className");
+          for (const token of conditionalComponentClasses(classAttribute)) {
+            const signature = [tag, roleName, "conditional", token].join(" ");
+            const locations = conditionalControls.get(signature) ?? [];
+            locations.push({ path, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 });
+            conditionalControls.set(signature, locations);
+          }
           const className = staticJsxText(classAttribute);
           if (className) {
             const classes = className.trim().split(/\s+/).filter(Boolean).sort();
@@ -214,7 +240,16 @@ for (const [signature, locations] of repeatedControls) {
 }
 repeatedPresentation.sort((a, b) => b.locations.length - a.locations.length || a.signature.localeCompare(b.signature));
 fileLocalPresentation.sort((a, b) => b.lines.length - a.lines.length || a.signature.localeCompare(b.signature) || a.path.localeCompare(b.path));
-const report = { totals, sites, factoryControls, components, selectors, repeatedPresentation, fileLocalPresentation };
+const conditionalPresentation = [];
+for (const [signature, locations] of conditionalControls) {
+  if (locations.length < 2) continue;
+  conditionalPresentation.push({ signature, locations });
+  for (const [path, uses] of Map.groupBy(locations, location => location.path)) {
+    presentationCounts.push({ signature, path: path.split(sep).join("/"), lines: uses.map(use => use.line) });
+  }
+}
+conditionalPresentation.sort((a, b) => a.signature.localeCompare(b.signature));
+const report = { conditionalPresentation, totals, sites, factoryControls, components, selectors, repeatedPresentation, fileLocalPresentation };
 if (process.argv[2] === "--presentation-counts") {
   console.log(JSON.stringify(presentationCounts));
 } else {

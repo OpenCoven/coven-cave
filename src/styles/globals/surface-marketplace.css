@@ -45,36 +45,6 @@
 }
 
 /* ── Explore toolbar: grid/list view toggle ── */
-.mk-viewtoggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: var(--bg-base);
-  padding: 2px;
-}
-.mk-viewtoggle__btn {
-  display: grid;
-  min-width: 0;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background var(--duration-fast), color var(--duration-fast);
-}
-.mk-viewtoggle__btn:hover {
-  color: var(--text-secondary);
-}
-.mk-viewtoggle__btn.is-active {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-}
-
 /* ── Marketplace browse toolbar: result context · view toggle · sort ── */
 .marketplace-browse-summary {
   display: flex;
