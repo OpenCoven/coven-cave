@@ -244,3 +244,48 @@ test("a narrow desktop pane keeps the editor usable and restores the queue when 
   await expect(queue).toBeVisible();
   expect(fixture.actions).toEqual([]);
 });
+
+test("dispatch and approval cards describe their state and keep draft actions separate @canonical-dispatch", async ({ page }) => {
+  const fixture = await openRoom(page);
+  const dispatch = page.getByRole("complementary", { name: "Dispatch", exact: true });
+  const rail = page.getByRole("navigation", { name: "Dispatch tabs" });
+  const editor = page.getByRole("textbox", { name: "Post text", exact: true });
+  await editor.fill("Keep this draft while reading dispatch.");
+  for (const [tab, title] of [["Approval", "Approval"], ["Control", "Human in control"], ["Trends", "Trends & timing"], ["Analytics", "Analytics"]]) {
+    if (!(await dispatch.isVisible())) {
+      await rail.getByRole("button", { name: tab, exact: true }).click();
+    } else {
+      await dispatch.getByRole("tab", { name: new RegExp("^" + tab) }).click();
+    }
+    const card = dispatch.getByRole("region", { name: title, exact: true });
+    const collapse = card.getByRole("button", { name: "Collapse " + title, exact: true });
+    await expect(collapse).toHaveAttribute("data-slot", "button");
+    await expect(collapse).toHaveAccessibleDescription(/\S/);
+    const panelId = await collapse.getAttribute("aria-controls");
+    expect(panelId).toBeTruthy();
+    const panel = card.locator('[id="' + panelId + '"]');
+    await expect(panel).toBeVisible();
+    await collapse.press("Enter");
+    const expand = card.getByRole("button", { name: "Expand " + title, exact: true });
+    await expect(expand).toBeFocused();
+    await expect(panel).toHaveCount(0);
+    await expand.click();
+    await expect(panel).toBeVisible();
+    if (tab === "Control") {
+      const why = card.getByRole("button", { name: "why" });
+      await why.click();
+      await expect(why).toHaveAttribute("aria-expanded", "true");
+      await expect(collapse).toHaveAttribute("aria-expanded", "true");
+      await card.screenshot({ path: test.info().outputPath("dispatch-control.png"), animations: "disabled" });
+    }
+    await expect.poll(() => card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await page.getByTitle("Connected X account · click for API budget").click();
+  const budget = page.getByRole("dialog", { name: "API budget" });
+  await expect(budget).toBeVisible();
+  await expect(page.locator(".x-comms-scrim")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(budget).toBeHidden();
+  await expect(editor).toHaveValue("Keep this draft while reading dispatch.");
+  expect(fixture.actions).toEqual([]);
+});

@@ -72,7 +72,7 @@ The Board tests open a task from the keyboard, edit and clear a date, toggle dia
 | Buttons and icon buttons | Button and buttonVariants | Keyboard shortcuts, loading indicators, navigation targets and accessible action names |
 | Binary preferences and grants | Switch | Controlled values, read-only and busy states, persistence, descriptions and review-grid focus |
 | Text inputs and search | Input, Textarea and SearchField | Field descriptions, validation associations, clear actions and draft persistence |
-| Menus and disclosures | MenuSurface, Disclosure and Card | Positioned submenus, pointer intent, Escape ordering and focus return |
+| Menus and disclosures | MenuSurface, Disclosure, Button and Card | Positioned submenus, pointer intent, Escape ordering and focus return. GitHub review and X dispatch use the controlled disclosure adapter so their hosts retain expansion state and actions. |
 | Exclusive choices | SegmentedControl | Chart lens, filter, chain view and Settings values retain manual keyboard activation |
 | Tabs and composer modes | Tabs, TabsList and TabsTrigger | Selected destination, external panel IDs, project context and read-only Plan requests |
 | Dialogs and drawers | DialogSurface | Overlay stacking, focus trapping, focus restoration and dismissal policy |

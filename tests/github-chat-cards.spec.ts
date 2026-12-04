@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // GitHub chat cards end-to-end (cave-fpqx.9 / cave-076kh, design
 // docs/chat-github-integration.md §8 + "Final Card Components.dc.html" §01):
@@ -135,6 +136,11 @@ async function boot(
     await route.fulfill({ json: { ok: true, merged: true, sha: "deadbee" } });
   });
 
+  await installCompletedFirstUse(page, {
+    project: { id: "alpha", name: "Alpha", root: "/repo/alpha" },
+    familiarIds: ["nova"],
+    actingFamiliarId: "nova",
+  });
   await page.goto("/?mode=chat");
   await page.waitForTimeout(400);
   await page.keyboard.press("Meta+2");
@@ -146,6 +152,55 @@ test.describe("github chat cards", () => {
   // The composer's chunk compiles on demand under `next dev`; the suite's 60s
   // default was set before the card had a lazy boundary in its critical path.
   test.setTimeout(150_000);
+
+  test("review sections expose their summaries and one keyboard-controlled panel @canonical-review", async ({ page }) => {
+    const mergeCalls: unknown[] = [];
+    // This review has an empty inbox so its status summary stays visible.
+    await page.route(/\/api\/inbox\/daily-summary(?:\?.*)?$/, (route) => route.fulfill({ json: { ok: true, created: false, updated: false } }));
+    await page.route(/\/api\/milestones(?:\?.*)?$/, (route) => route.fulfill({ json: { ok: true, awarded: ["summon:first"] } }));
+    await page.route(/\/api\/inbox\/stream(?:\?.*)?$/, (route) => route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      headers: { "cache-control": "no-cache" },
+      body: `data: ${JSON.stringify({ type: "snapshot", items: [] })}\n\n`,
+    }));
+    await boot(page, { mergedRef: { merged: false }, mergeCalls });
+    await page.locator(".chat-sidebar").getByText("Ship the thing", { exact: false }).first().click();
+    const card = page.locator('[data-gh-kind="pr"]').first();
+    await card.getByRole("button", { name: "Reply to acme/rocket#7" }).click();
+    const sections = [
+      card.getByRole("button", { name: "Gate — checks, reviews and threads" }),
+      card.getByRole("button", { name: "Merge — method, commit and branch" }),
+      card.getByRole("button", { name: "Assignees and labels" }),
+      card.getByRole("button", { name: /Draft with the .+ familiar/ }),
+    ];
+    for (const section of sections) {
+      await expect(section).toHaveAttribute("data-slot", "button");
+      await expect(section).toHaveAccessibleDescription(/\S/);
+      await expect(section.locator(".ui-disclosure__preview")).toHaveText(/\S/);
+      await section.press("Space");
+      await expect(section).toHaveAttribute("aria-expanded", "true");
+      await expect(section).toBeFocused();
+      const panel = await section.getAttribute("aria-controls");
+      expect(panel).toBeTruthy();
+      await expect(card.locator('[id="' + panel + '"]')).toBeVisible();
+      await expect(card.locator('.ui-disclosure__trigger[aria-expanded="true"]')).toHaveCount(1);
+    }
+    await page.setViewportSize({ width: 1080, height: 800 });
+    for (const section of sections) {
+      const title = await section.locator(".ui-disclosure__label").boundingBox();
+      const preview = await section.locator(".ui-disclosure__preview").boundingBox();
+      expect(title).toBeTruthy();
+      expect(preview).toBeTruthy();
+      expect(title!.x + title!.width).toBeLessThanOrEqual(preview!.x + 1);
+    }
+    await card.locator(".ghc-sheet").screenshot({ path: test.info().outputPath("review-sections.png"), animations: "disabled" });
+    await sections[3].press("Enter");
+    await expect(sections[3]).toHaveAttribute("aria-expanded", "false");
+    await sections[0].scrollIntoViewIfNeeded();
+    await card.locator(".ghc-sheet").screenshot({ path: test.info().outputPath("review-summaries.png"), animations: "disabled" });
+    expect(mergeCalls).toHaveLength(0);
+  });
 
   test("PR URL → hydrated card → armed merge → merged morph; proposals never auto-fire", async ({ page }) => {
     const mergedRef = { merged: false };

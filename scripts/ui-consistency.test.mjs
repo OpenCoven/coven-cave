@@ -451,6 +451,9 @@ assert.deepEqual(
   "Active rules have a deterministic order",
 );
 
+for (const path of ["src/components/github-card/review-section.tsx", "src/components/role-surfaces/x-comms/dispatch-card.tsx"]) {
+  assert.deepEqual(scanSource({ path, source: "const Trigger = () => <button aria-expanded={open} />" }).map(item => item.rule), ["components/no-native-adapter-control"]);
+}
 assert.deepEqual(
   scanSource({ path: "src/components/ui/button.tsx", source: 'import Button from "@opencoven/ui/dist/button"; export const Duplicate = () => <button />' }).map(item => item.rule),
   ["components/no-native-adapter-control", "components/no-private-ui-import"],
