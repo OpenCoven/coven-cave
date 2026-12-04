@@ -120,6 +120,9 @@ migratedAdapters.add("src/components/role-surfaces/x-comms/dispatch-card.tsx");
 for (const name of ["marketplace-card", "skill-explore-card", "marketplace-entry-button"]) {
   migratedAdapters.add(`src/components/marketplace/${name}.tsx`);
 }
+for (const name of ["article-editor", "post-editor"]) {
+  migratedAdapters.add(`src/components/role-surfaces/x-comms/${name}.tsx`);
+}
 const nativeControls = new Set(["button", "input", "textarea", "select", "details", "summary"]);
 
 // These host-owned actions also receive dropped files or open the chooser from

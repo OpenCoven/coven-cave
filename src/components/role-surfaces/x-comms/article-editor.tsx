@@ -121,9 +121,11 @@ export function ArticleEditor({
               </div>
             </>
           ) : (
-            <button
-              type="button"
-              className="x-comms-add-post focus-ring"
+            <Button
+              variant="secondary"
+              size="sm"
+              leadingIcon="ph:sparkle"
+              className="self-start pointer-coarse:min-h-[var(--touch-target)]"
               disabled={!editable}
               onClick={() =>
                 actions.openGenerate({
@@ -134,9 +136,8 @@ export function ArticleEditor({
                 })
               }
             >
-              <Icon name="ph:sparkle" width={11} height={11} aria-hidden />
-              generate cover · 1200×675
-            </button>
+              Generate cover · 1200×675
+            </Button>
           )}
         </div>
 

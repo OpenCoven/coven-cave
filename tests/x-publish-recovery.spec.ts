@@ -289,3 +289,46 @@ test("dispatch and approval cards describe their state and keep draft actions se
   await expect(editor).toHaveValue("Keep this draft while reading dispatch.");
   expect(fixture.actions).toEqual([]);
 });
+
+test("draft actions add poll choices and thread posts and open a cover prompt", async ({ page }, info) => {
+  const fixture = await openRoom(page);
+  const queue = page.getByRole("complementary", { name: "Work queue" });
+  const showQueue = async () => {
+    const toggle = page.getByRole("button", { name: "Work queue", exact: true });
+    await expect(queue.or(toggle).filter({ visible: true }).first()).toBeVisible();
+    if (!await queue.isVisible()) await toggle.click();
+  };
+  const editor = page.getByRole("region", { name: "Composer" });
+  const activate = async (name: RegExp, key: string) => {
+    const action = editor.getByRole("button", { name });
+    await expect(action).toHaveAttribute("data-slot", "button");
+    if (info.project.use.isMobile) expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await action.press(key);
+  };
+  await showQueue();
+  await queue.getByRole("button", { name: "New post", exact: true }).click();
+  await editor.getByTitle("Add poll (2–4 options)").click();
+  await activate(/^Add option$/, "Space");
+  await expect(editor.getByRole("textbox", { name: "Option 3" })).toBeVisible();
+  await activate(/^Add option$/, "Enter");
+  await expect(editor.getByRole("textbox", { name: "Option 4" })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Add option" })).toHaveCount(0);
+  await editor.getByRole("radio", { name: "thread", exact: true }).click();
+  const posts = editor.getByRole("textbox", { name: /^Post \d+ of \d+$/ });
+  const count = await posts.count();
+  expect(count).toBeGreaterThan(0);
+  await activate(/^Add post \d+$/, "Enter");
+  await expect(posts).toHaveCount(count + 1);
+  await showQueue();
+  await queue.getByRole("button", { name: "Article", exact: true }).click();
+  const title = editor.getByRole("textbox", { name: "Article title" });
+  await title.fill("Cover draft");
+  await activate(/^Generate cover/, "Space");
+  const prompt = editor.getByRole("region", { name: "Generate image" });
+  await expect(prompt.getByRole("textbox", { name: "Prompt" })).toBeVisible();
+  await prompt.getByRole("button", { name: "Cancel" }).click();
+  await expect(prompt).toHaveCount(0);
+  await expect(title).toHaveValue("Cover draft");
+  expect(fixture.actions).toEqual([]);
+  expect(fixture.oauthStarts).toEqual([]);
+});
