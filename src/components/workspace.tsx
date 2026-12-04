@@ -4220,9 +4220,9 @@ export function Workspace() {
   };
   const sidebar = (
     <SidebarMinimal
-      onSplitPage={isMobile ? undefined : openSplitPage}
       mode={mode}
       splitPageModes={splitPageModes}
+      onSplitPage={isMobile ? undefined : openSplitPage}
       // No chat-list wiring here any more: the full thread list is docked
       // inside the chat screen (chat-list.tsx), which owns those mutations.
       // The sidebar keeps only the read-only recent rollup.

@@ -82,7 +82,7 @@ test("DetailSplitHost can pin one pane and hover-preview the rest from a right c
   );
   assert.match(
     css,
-    /\.split-host__group\[data-focus-mode="true"\] \.split-host__tile-panel:not\(\[data-focus-visible="true"\]\) \{[\s\S]*?visibility: hidden;/,
+    /\.split-host__group\[data-focus-mode="true"\] > \[data-panel\]:not\(\[data-focus-visible="true"\]\) \{[\s\S]*?visibility: hidden;/,
     "unfocused panes stay mounted but hidden",
   );
   assert.match(

@@ -345,14 +345,6 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
             screen at once, and the sidebar's job is navigation. */}
       </div>
 
-      {/* Bottom: Dashboard + Settings, then the version line — shared with the
-          WorkspaceSidebar that replaces this host during Chat, and the last
-          thing in the rail as well as in the panel. The rail-only account
-          avatar that used to close the column is gone: its onClick was
-          onOpenSettings, i.e. the same action as the Settings button directly
-          above it, and being rail-only it left the footer sitting at a
-          different height than its own hover-peek form (#4351). */}
-      <SidebarFooter onOpenSettings={onOpenSettings} />
       {splitMenu && props.onSplitPage && (
         <ContextMenu state={splitMenu} ariaLabel={`Split ${splitMenu.label}`} onClose={() => setSplitMenu(null)}>
           {(["left", "right"] as const).map(side => (
@@ -366,6 +358,15 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
           ))}
         </ContextMenu>
       )}
+
+      {/* Bottom: Dashboard + Settings, then the version line — shared with the
+          WorkspaceSidebar that replaces this host during Chat, and the last
+          thing in the rail as well as in the panel. The rail-only account
+          avatar that used to close the column is gone: its onClick was
+          onOpenSettings, i.e. the same action as the Settings button directly
+          above it, and being rail-only it left the footer sitting at a
+          different height than its own hover-peek form (#4351). */}
+      <SidebarFooter onOpenSettings={onOpenSettings} />
     </nav>
   );
 }
