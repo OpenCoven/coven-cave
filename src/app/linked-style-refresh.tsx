@@ -6,6 +6,7 @@ import revisions from "@/app/linked-style-revisions.json";
 export function LinkedStyleRefresh() {
   const assets: Record<string, string> = revisions;
   useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
     function refresh() {
       for (const link of document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
         const url = new URL(link.href);

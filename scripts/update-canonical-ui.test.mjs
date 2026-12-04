@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { setTimeout as delay } from "node:timers/promises";
 
+import { createSourceReconciler } from "./reconcile-linked-source.mjs";
 import { watchCompiledStyles } from "./watch-compiled-styles.mjs";
 import { parse } from "yaml";
 import { BRANCH_CAP } from "./enforce-branch-cap.mjs";
@@ -159,6 +160,75 @@ esac
   assert.equal(state(), "existing");
   assert.equal(await readFile(path.join(root, "proposed"), "utf8"), "proposed\n");
   assert.equal(git(root, "--git-dir", origin, "rev-parse", ref), pushed);
+});
+
+test("linked source recovers missed edit, add and removal events", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cave-linked-source-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const filename = path.join(root, "button.tsx");
+  await writeFile(filename, "first");
+  const changes = [];
+  const reconcile = await createSourceReconciler(root, async file => { changes.push(file); });
+  await writeFile(filename, "other");
+  await mkdir(path.join(root, "styles"));
+  await writeFile(path.join(root, "styles", "coven.css"), "body{}");
+  await reconcile();
+  assert.deepEqual(changes.sort(), ["button.tsx", "styles", path.join("styles", "coven.css")].sort());
+  changes.length = 0;
+  await reconcile();
+  assert.deepEqual(changes, []);
+  await rm(filename);
+  await reconcile();
+  assert.deepEqual(changes, ["button.tsx"]);
+});
+
+test("the linked mirror handles a file becoming a directory and back again", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cave-linked-paths-"));
+  const upstream = path.join(root, "upstream");
+  const producer = path.join(upstream, "packages/ui");
+  const source = path.join(producer, "src");
+  const cave = path.join(root, "cave");
+  const installed = path.join(cave, "node_modules/@opencoven/ui");
+  await mkdir(source, { recursive: true });
+  await mkdir(installed, { recursive: true });
+  for (const directory of [producer, installed]) {
+    await writeFile(path.join(directory, "package.json"), JSON.stringify({ name: "@opencoven/ui" }));
+  }
+  const input = path.join(source, "sample");
+  const output = path.join(cave, ".coven-ui-dev/src/sample");
+  await writeFile(input, "original");
+  await writeFile(path.join(cave, "server.ts"), "setInterval(() => {}, 1000);\n");
+  const runner = fileURLToPath(new URL("./dev-canonical-ui.mjs", import.meta.url));
+  const child = spawn(process.execPath, [runner, upstream], { cwd: cave, stdio: ["ignore", "ignore", "pipe"] });
+  let diagnostics = "";
+  child.stderr.on("data", chunk => { diagnostics += chunk; });
+  const exited = new Promise(resolve => child.once("exit", resolve));
+  t.after(async () => {
+    child.kill();
+    await exited;
+    await rm(root, { recursive: true, force: true });
+  });
+  async function expectFile(file, expected) {
+    const deadline = Date.now() + 8000;
+    do {
+      assert.equal(child.exitCode, null, diagnostics);
+      try {
+        if (await readFile(file, "utf8") === expected) return;
+      } catch (error) {
+        if (!["ENOENT", "ENOTDIR", "EISDIR"].includes(error.code)) throw error;
+      }
+      await delay(20);
+    } while (Date.now() < deadline);
+    assert.fail("Mirror did not publish " + file + ". " + diagnostics);
+  }
+  await expectFile(output, "original");
+  await rm(input);
+  await mkdir(path.join(input, "nested"), { recursive: true });
+  await writeFile(path.join(input, "nested/button.tsx"), "nested");
+  await expectFile(path.join(output, "nested/button.tsx"), "nested");
+  await rm(input, { recursive: true });
+  await writeFile(input, "restored");
+  await expectFile(output, "restored");
 });
 
 test("linked styles publish final compiled bytes and retire removed chunks", async t => {

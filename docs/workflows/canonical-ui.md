@@ -46,7 +46,7 @@ Start the specimen and linked Cave preview in two terminals using the commands a
 node scripts/verify-linked-ui.mjs "$UI_WORKTREE" "$SPECIMEN_ORIGIN" "$CAVE_ORIGIN" "$EVIDENCE_DIR"
 ```
 
-The linked launcher watches the compiled Next.js stylesheet chunks. When their bytes change, the preview refreshes the corresponding stylesheet URL with its content digest. Open menus and the current document keep their state through the update. Production builds load the pinned package through Cave’s regular CSS imports.
+The launcher also checks upstream file metadata periodically to recover editor saves missed by the operating system’s file watcher. The linked launcher watches the compiled Next.js stylesheet chunks. When their bytes change, the preview refreshes the corresponding stylesheet URL with its content digest. Open menus and the current document keep their state through the update. Production builds load the pinned package through Cave’s regular CSS imports.
 
 The verifier first changes an invisible button attribute and exercises the menu token with the menu closed to establish that both development servers are delivering component and stylesheet updates. A cold Cave tab can absorb the first edit while initializing Fast Refresh. The verifier tries a second marker on the same tab, then reconnects once if needed. It records those attempts in `live-update.json` and restores both sources before opening the composer menu. The measured edit updates the button first, then changes the token while the menu is open. Restoration follows the same order. Each change must reach both original documents before the verifier continues. A stalled update fails the proof and restores the source files.
 
