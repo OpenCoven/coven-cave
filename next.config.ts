@@ -34,6 +34,7 @@ const submissionsBuild = submissionsBuildConfig();
 const uiPreviewAliases: Record<string, string> = process.env.COVEN_UI_PREVIEW === "1" && process.env.NODE_ENV !== "production" ? {
   "@/app/globals.css": "./src/app/linked-ui.css",
   "@opencoven/ui": "./.coven-ui-dev/src/index.ts",
+  "@opencoven/ui/globals.css": "./.coven-ui-dev/src/styles/globals.css",
   "@opencoven/ui/coven.css": "./.coven-ui-dev/src/styles/coven.css",
   "@opencoven/ui/components/*": "./.coven-ui-dev/src/components/*",
   "@opencoven/ui/blocks/*": "./.coven-ui-dev/src/blocks/*",

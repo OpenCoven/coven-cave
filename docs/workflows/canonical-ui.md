@@ -4,7 +4,7 @@ OpenCoven/ui owns the package, registry and specimen. Cave pins a release tarbal
 
 ## Local development
 
-Install each worktree’s locked dependencies. Start the specimen in OpenCoven/ui with `pnpm dev`. From Cave run `pnpm dev:ui /absolute/path/to/the/ui/worktree`. Set `COVEN_CAVE_PORT` to choose a free local port and use an isolated `COVEN_HOME` for qualification. The development command watches upstream TypeScript and CSS and stages them inside the consumer’s Turbopack root. Dependencies resolve from Cave’s own install. Changes to package dependencies require a new pack and install before restarting the preview.
+Install each worktree’s locked dependencies. Start the specimen in OpenCoven/ui with `pnpm dev`. From Cave run `pnpm dev:ui /absolute/path/to/the/ui/worktree`. Set `COVEN_CAVE_PORT` to choose a free local port and use an isolated `COVEN_HOME` for qualification. The development command watches upstream TypeScript and CSS and stages them inside the consumer’s Turbopack root. Dependencies resolve from Cave’s own install. After changing package dependencies, pack and install the new pin, then restart the preview. Startup refreshes generated dependency links that still point at an older pnpm store entry.
 
 ## Versioned consumer
 

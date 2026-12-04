@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -139,6 +139,36 @@ esac
   }
   assert.equal(await readFile(path.join(root, "proposed"), "utf8"), "proposed\n");
   assert.equal(git(root, "--git-dir", origin, "rev-parse", ref), pushed);
+});
+
+test("linked UI development restarts after a locked dependency changes or disappears", { skip: process.platform === "win32" }, async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cave-linked-ui-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const upstream = path.join(root, "upstream");
+  const producer = path.join(upstream, "packages/ui");
+  const cave = path.join(root, "cave");
+  const installed = path.join(cave, "node_modules/@opencoven/ui");
+  const current = path.join(installed, "node_modules/fixture-peer");
+  const previous = path.join(root, "old-peer");
+  const link = path.join(cave, ".coven-ui-dev/node_modules/fixture-peer");
+  for (const dir of [path.join(producer, "src"), current, previous, path.dirname(link)]) await mkdir(dir, { recursive: true });
+  const manifest = JSON.stringify({ name: "@opencoven/ui", peerDependencies: { "fixture-peer": "*" } });
+  await writeFile(path.join(producer, "package.json"), manifest);
+  await writeFile(path.join(installed, "package.json"), manifest);
+  await writeFile(path.join(producer, "src/index.ts"), "export {};\n");
+  await writeFile(path.join(cave, "server.ts"), "process.exitCode = process.env.COVEN_UI_PREVIEW === '1' ? 0 : 1;\n");
+  const runner = fileURLToPath(new URL("./dev-canonical-ui.mjs", import.meta.url));
+  const start = () => spawnSync(process.execPath, [runner, upstream], { cwd: cave, encoding: "utf8" });
+  for (const old of [previous, path.join(root, "removed-peer")]) {
+    await symlink(old, link, "dir");
+    const result = start();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(await realpath(link), await realpath(current));
+    await rm(link);
+  }
+  await writeFile(link, "local file");
+  assert.notEqual(start().status, 0);
+  assert.equal(await readFile(link, "utf8"), "local file");
 });
 
 test("stable release selection handles pagination, promotion and newer Cave candidates", () => {

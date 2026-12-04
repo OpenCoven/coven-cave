@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { cp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readlink, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { watch } from "node:fs";
 import path from "node:path";
 
@@ -23,8 +23,21 @@ for (const name of Object.keys({ ...manifest.dependencies, ...manifest.peerDepen
   if (!target) throw new Error("Install the matching dependency in Cave first: " + name);
   const link = path.join(local, "node_modules", name);
   await mkdir(path.dirname(link), { recursive: true });
-  try { await symlink(target, link, "dir"); } catch (error) {
-    if (error.code !== "EEXIST" || await realpath(link) !== target) throw error;
+  try {
+    await symlink(target, link, "dir");
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    // A frozen reinstall can move a peer to a different pnpm store path.
+    // Read the link itself so a dangling predecessor can also be replaced.
+    if (await readlink(link) === target) continue;
+    const temporary = await mkdtemp(path.join(path.dirname(link), ".ui-link-"));
+    try {
+      const replacement = path.join(temporary, "next");
+      await symlink(target, replacement, "dir");
+      await rename(replacement, link);
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
   }
 }
 const mirror = path.join(local, "src");
