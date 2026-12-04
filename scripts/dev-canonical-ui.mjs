@@ -103,7 +103,10 @@ function enqueue(operation) {
     child.kill();
   });
 }
-const watcher = watch(source, { recursive: true }, (_, file) => {
+// Linux implements recursive watch in JavaScript and can throw internally
+// when a watched directory becomes a file. Reconcile nested edits there.
+const recursiveWatch = process.platform !== "linux";
+const watcher = watch(source, { recursive: recursiveWatch }, (_, file) => {
   enqueue(file ? () => sync(file) : reconcile);
 });
 // Schedule the next scan after the previous one finishes, so a slow compiler
@@ -117,7 +120,7 @@ function scheduleScan() {
       await reconcile();
       scheduleScan();
     });
-  }, 1250);
+  }, recursiveWatch ? 1250 : 500);
   scanTimer.unref();
 }
 const child = spawn(process.execPath, ["--experimental-strip-types", "server.ts"], {

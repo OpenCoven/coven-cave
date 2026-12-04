@@ -197,7 +197,8 @@ test("the linked mirror handles a file becoming a directory and back again", asy
   const input = path.join(source, "sample");
   const output = path.join(cave, ".coven-ui-dev/src/sample");
   await writeFile(input, "original");
-  await writeFile(path.join(cave, "server.ts"), "setInterval(() => {}, 1000);\n");
+  // Bound the fake server lifetime so a supervisor crash cannot hold the test runner open.
+  await writeFile(path.join(cave, "server.ts"), "setTimeout(() => {}, 30000);\n");
   const runner = fileURLToPath(new URL("./dev-canonical-ui.mjs", import.meta.url));
   const child = spawn(process.execPath, [runner, upstream], { cwd: cave, stdio: ["ignore", "ignore", "pipe"] });
   let diagnostics = "";
