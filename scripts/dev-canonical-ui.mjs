@@ -28,6 +28,9 @@ for (const name of Object.keys({ ...manifest.dependencies, ...manifest.peerDepen
   }
 }
 const mirror = path.join(local, "src");
+// sync() runs serially. Publish whole files so the compiler cannot read an
+// empty module between truncation and the final write.
+const pendingFile = path.join(local, `pending-${process.pid}`);
 async function sync(relative) {
   const from = path.join(source, relative);
   const to = path.join(mirror, relative);
@@ -37,8 +40,14 @@ async function sync(relative) {
     if (error.code === "EISDIR") { await cp(from, to, { recursive: true }); return; }
     throw error;
   }
+  try {
+    if ((await readFile(to)).equals(content)) return;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   await mkdir(path.dirname(to), { recursive: true });
-  await writeFile(to, content);
+  await writeFile(pendingFile, content);
+  await rename(pendingFile, to);
 }
 await rm(mirror, { recursive: true, force: true });
 await cp(source, mirror, { recursive: true });

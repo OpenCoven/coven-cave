@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { chromium, expect } from "@playwright/test";
 
@@ -9,19 +9,34 @@ const stylesheet = path.resolve(upstream, "packages/ui/src/styles/coven.css");
 const beforeButton = await readFile(button, "utf8");
 const beforeCss = await readFile(stylesheet, "utf8");
 const afterButton = beforeButton.replace('data-slot="button"', 'data-slot="button" data-contract-proof="true" style={{ outline: "3px dashed magenta" }}');
-const afterCss = beforeCss.replace(/(:root\[data-theme="coven"\]\[data-mode="dark"\]\s*\{[^}]*?--popover:\s*)[^;]+/, "$1#30485b");
+const popoverDeclaration = /(:root\[data-theme="coven"\]\[data-mode="dark"\]\s*\{[^}]*?--popover:\s*)([^;]+)/;
+const originalToken = beforeCss.match(popoverDeclaration)?.[2].trim();
+if (!originalToken) throw new Error("Missing dark Coven popover token");
+const setPopover = value => beforeCss.replace(popoverDeclaration, (_, prefix) => prefix + value);
+const afterCss = setPopover("#30485b");
 if (beforeButton === afterButton || beforeCss === afterCss) throw new Error("The probe needs a distinct button and dark surface value");
-const readinessLabels = ["first", "second", "reconnected"];
-const readinessStyles = readinessLabels.map(label => beforeCss + `\n:root { --coven-link-readiness: ${label}; }\n`);
+const readinessTokens = ["#30485a", "#30485c", "#30485d", "#30485e"];
+const readinessStyles = readinessTokens.map(setPopover);
+const readinessLabels = ["first", "second", "reconnected", "settled"];
+// Exercise the same token while the menu is closed. The open-menu
+// demonstration starts only after both pages have restored the baseline.
 const readinessSources = readinessLabels.map(label =>
   beforeButton.replace('data-slot="button"', `data-slot="button" data-link-readiness="${label}"`),
 );
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch();
+const staging = await mkdtemp(path.join(path.resolve(upstream), ".linked-proof-"));
+
+async function writeSource(filename, value) {
+  const pending = path.join(staging, path.basename(filename));
+  const { mode } = await stat(filename);
+  await writeFile(pending, value, { mode });
+  await rename(pending, filename);
+}
 
 async function restore(filename, before, ...ownedValues) {
   const current = await readFile(filename, "utf8");
-  if (ownedValues.includes(current)) await writeFile(filename, before);
+  if (ownedValues.includes(current)) await writeSource(filename, before);
   else if (current !== before) throw new Error("Concurrent source edit preserved in " + filename);
 }
 
@@ -43,34 +58,41 @@ try {
   // version. Prove that the tabs are receiving updates before measuring one.
   const attempts = [];
   const controls = [specimenButton, caveButton];
-  const cssReadiness = control => control.evaluate(el => getComputedStyle(el).getPropertyValue("--coven-link-readiness").trim());
-  let previousSource = beforeButton;
-  let previousStyles = beforeCss;
+  const popoverToken = control => control.evaluate(el => getComputedStyle(el).getPropertyValue("--popover").trim());
   for (const [index, label] of readinessLabels.entries()) {
-    if (label === "reconnected") await cave.reload();
-    if (await readFile(button, "utf8") !== previousSource || await readFile(stylesheet, "utf8") !== previousStyles) {
+    if (label === "reconnected") await Promise.all([specimen.reload(), cave.reload()]);
+    await Promise.all(controls.map(control => expect(control).toBeEnabled({ timeout: 30_000 })));
+    if (await readFile(button, "utf8") !== beforeButton || await readFile(stylesheet, "utf8") !== beforeCss) {
       throw new Error("Concurrent source edit preserved during preview initialization");
     }
-    previousSource = readinessSources[index];
-    previousStyles = readinessStyles[index];
-    await Promise.all([writeFile(button, previousSource), writeFile(stylesheet, previousStyles)]);
+    let phase = "stylesheet update";
+    const verifyToken = value => Promise.all(controls.map(control =>
+      expect.poll(() => popoverToken(control), { timeout: 10_000 }).toBe(value),
+    ));
     try {
-      await Promise.all(controls.flatMap(control => [
+      await writeSource(stylesheet, readinessStyles[index]);
+      await verifyToken(readinessTokens[index]);
+      phase = "component update";
+      await writeSource(button, readinessSources[index]);
+      await Promise.all(controls.map(control =>
         expect(control).toHaveAttribute("data-link-readiness", label, { timeout: 10_000 }),
-        expect.poll(() => cssReadiness(control), { timeout: 10_000 }).toBe(label),
-      ]));
+      ));
+      phase = "stylesheet restoration";
+      await restore(stylesheet, beforeCss, readinessStyles[index]);
+      await verifyToken(originalToken);
+      phase = "component restoration";
+      await restore(button, beforeButton, readinessSources[index]);
+      await Promise.all(controls.map(control =>
+        expect(control).not.toHaveAttribute("data-link-readiness", /.+/, { timeout: 10_000 }),
+      ));
       attempts.push({ label, observed: true });
       break;
     } catch (error) {
-      attempts.push({ label, observed: false });
-      console.warn(`Linked preview readiness marker "${label}" did not reach both pages.`);
-      if (index === readinessSources.length - 1) throw error;
+      attempts.push({ label, observed: false, phase });
+      console.warn(`Linked preview readiness ${phase} missed on attempt "${label}".`);
+      await Promise.all([restore(button, beforeButton, readinessSources[index]), restore(stylesheet, beforeCss, readinessStyles[index])]);
+      if (index === readinessLabels.length - 1) throw error;
     }
-  }
-  await Promise.all([restore(button, beforeButton, previousSource), restore(stylesheet, beforeCss, previousStyles)]);
-  for (const control of controls) {
-    await expect.poll(() => cssReadiness(control), { timeout: 30_000 }).toBe("");
-    await expect(control).not.toHaveAttribute("data-link-readiness", /.+/, { timeout: 30_000 });
   }
   const pages = [specimen, cave];
   const documentIds = () => Promise.all(pages.map(page => page.evaluate(() => window.__covenPreviewDocument)));
@@ -100,25 +122,32 @@ try {
   if (await readFile(button, "utf8") !== beforeButton || await readFile(stylesheet, "utf8") !== beforeCss) {
     throw new Error("Concurrent source edit preserved before the measured change");
   }
-  await writeFile(button, afterButton);
-  await writeFile(stylesheet, afterCss);
+  await writeSource(button, afterButton);
   for (const control of [specimenButton, caveButton]) {
     await expect(control).toHaveAttribute("data-contract-proof", "true", { timeout: 30_000 });
     await expect(control).toHaveCSS("outline-style", "dashed");
   }
+  await writeSource(stylesheet, afterCss);
+  await Promise.all(controls.map(control =>
+    expect.poll(() => popoverToken(control), { timeout: 30_000 }).toBe("#30485b"),
+  ));
   await expect(portal).toHaveCSS("background-color", "rgb(48, 72, 91)", { timeout: 30_000 });
   const candidate = await capture("candidate");
   expect(candidate.specimen.token).toBe("#30485b");
   expect(candidate.cave.token).toBe("#30485b");
   await restore(button, beforeButton, afterButton);
-  await restore(stylesheet, beforeCss, afterCss);
   await expect(caveButton).not.toHaveAttribute("data-contract-proof", "true");
   await expect(specimenButton).not.toHaveAttribute("data-contract-proof", "true");
+  await restore(stylesheet, beforeCss, afterCss);
+  await Promise.all(controls.map(control =>
+    expect.poll(() => popoverToken(control), { timeout: 30_000 }).toBe(originalToken),
+  ));
   await expect(portal).toHaveCSS("background-color", baseline.fill, { timeout: 30_000 });
   const restored = await capture("restored");
   expect(restored).toEqual(baseline);
   await writeFile(path.join(output, "live-update.json"), JSON.stringify({ readiness: attempts, baseline, candidate, restored }, null, 2) + "\n");
 } finally {
   const results = await Promise.allSettled([restore(button, beforeButton, afterButton, ...readinessSources), restore(stylesheet, beforeCss, afterCss, ...readinessStyles), browser.close()]);
+  await rm(staging, { recursive: true, force: true });
   for (const result of results) if (result.status === "rejected") throw result.reason;
 }
