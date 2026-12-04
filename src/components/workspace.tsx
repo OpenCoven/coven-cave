@@ -4796,6 +4796,7 @@ export function Workspace() {
       sessions={sessions}
       sessionsLoaded={sessionsLoaded}
       sessionsError={sessionsError}
+      workspaceSessionListIsAggregate={mode === "chat"}
       sessionsScopeFamiliarId={sessionsScopeFamiliarId}
       familiarsLoaded={familiarsLoaded}
       familiarsError={familiarsError}

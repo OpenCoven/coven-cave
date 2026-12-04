@@ -603,6 +603,12 @@ test("fix-thread bridge retains the requested actor when main Chat belongs to an
   await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
   await expect(page).toHaveURL(/#chat-cody-new$/);
   await expect(page.getByRole("button", { name: /Switch familiar.*Cody/ })).toBeVisible();
+  const follow = panel.getByRole("button", { name: "Follow main chat" });
+  await expect(follow).toHaveAttribute("data-slot", "button");
+  await follow.click();
+  await expect(follow).toHaveCount(0);
+  await expect(panel).toHaveAttribute("data-session-id", "cody-new");
+  await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
   expect(fixture.sends).toHaveLength(1);
 });
 
