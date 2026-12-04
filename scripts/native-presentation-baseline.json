@@ -156,9 +156,6 @@
     "src/components/familiars-memory-view.tsx": {
       "button  border-[var(--border-hairline)] border-t flex focus-ring gap-1.5 hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] items-center justify-center px-3 py-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] w-full": 1
     },
-    "src/components/github-card-composer.tsx": {
-      "button  conditional ghc-pal__row": 2
-    },
     "src/components/github-card/familiar-section.tsx": {
       "button  focus-ring ghc-sec": 1
     },
@@ -169,8 +166,6 @@
       "button  focus-ring ghc-sec": 1
     },
     "src/components/github-card/meta-section.tsx": {
-      "button  conditional ghc-pal__row": 2,
-      "button  focus-ring ghc-chip__x": 2,
       "button  focus-ring ghc-sec": 1
     },
     "src/components/github-pr-reader.tsx": {

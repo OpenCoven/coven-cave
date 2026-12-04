@@ -12,3 +12,6 @@ export const METHOD_LABEL: Record<Method, string> = { squash: "squash", merge: "
 export const seg = (on: boolean) => `ghc-seg__item focus-ring${on ? " ghc-seg__item--on" : ""}`;
 export const segTight = (on: boolean) =>
   `ghc-seg__item ghc-seg__item--tight focus-ring${on ? " ghc-seg__item--on" : ""}`;
+
+/** Full-width actions in the composer’s inline suggestion and metadata pickers. */
+export const pickerRowClass = "min-w-0 w-full justify-start text-left aria-pressed:bg-accent data-[suggested=true]:bg-accent pointer-coarse:min-h-[var(--touch-target)]";

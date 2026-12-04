@@ -141,6 +141,60 @@ async function boot(
   await page.waitForSelector(".chat-surface", { timeout: 30_000 });
 }
 
+test("GitHub picker choices preserve selection, draft and focus @canonical-review-picker", async ({ page, isMobile }) => {
+  const writes: Record<string, unknown>[] = [];
+  const mergeCalls: unknown[] = [];
+  await boot(page, { mergedRef: { merged: false }, mergeCalls });
+  await page.route("**/api/github/issue", async route => {
+    expect(route.request().method()).toBe("PATCH");
+    writes.push(route.request().postDataJSON());
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/github/labels?**", route => route.fulfill({ json: { ok: true, labels: [{ name: "chat", color: "aa66ff" }] } }));
+  if (isMobile) await page.getByRole("button", { name: "Show chat list", exact: true }).click();
+  const threads = isMobile ? page.getByRole("dialog", { name: "Chat threads" }) : page.locator(".chat-sidebar");
+  await threads.getByText("Ship the thing").first().click();
+  const card = page.locator('[data-gh-kind="pr"]').first();
+  await card.getByRole("button", { name: "Reply to acme/rocket#7" }).click();
+  const draft = card.getByRole("textbox", { name: "Reply to acme/rocket#7" });
+  await draft.fill("/check");
+  const suggested = card.locator('button[data-suggested="true"]');
+  await expect(suggested).toHaveAttribute("data-slot", "button");
+  await suggested.press("Space");
+  await expect(draft).toHaveValue("/checks ");
+  await expect(draft).toBeFocused();
+
+  await draft.fill("Please review @");
+  await card.getByRole("button", { name: "buns author" }).press("Enter");
+  await expect(draft).toHaveValue("Please review @buns ");
+  await expect(draft).toBeFocused();
+  await card.getByRole("button", { name: "Assignees and labels" }).press("Space");
+  const addAssignee = card.getByRole("button", { name: "Add assignee" });
+  await addAssignee.press("Space");
+  const person = card.getByRole("button", { name: "buns author" });
+  await expect(person).toHaveAttribute("aria-pressed", "false");
+  await person.press("Space");
+  await expect(person).toHaveAttribute("aria-pressed", "true");
+  await expect(person).toBeFocused();
+  await card.getByRole("button", { name: "Unassign buns" }).press("Enter");
+  await expect(addAssignee).toBeFocused();
+  await expect(person).toHaveAttribute("aria-pressed", "false");
+
+  const addLabel = card.getByRole("button", { name: "Add label" });
+  await addLabel.click();
+  const label = card.getByRole("button", { name: "chat", exact: true });
+  await expect(label).toHaveAttribute("aria-pressed", "true");
+  await label.click();
+  await expect(label).toHaveAttribute("aria-pressed", "false");
+  await expect(draft).toHaveValue("Please review @buns ");
+  await expect.poll(() => writes).toEqual([
+    { repo: "acme/rocket", number: 7, assignees: ["buns"] },
+    { repo: "acme/rocket", number: 7, assignees: [] },
+    { repo: "acme/rocket", number: 7, labels: [] },
+  ]);
+  expect(mergeCalls).toHaveLength(0);
+});
+
 test.describe("github chat cards", () => {
   test.skip(({ isMobile }) => isMobile, "desktop transcript flow");
   // The composer's chunk compiles on demand under `next dev`; the suite's 60s
