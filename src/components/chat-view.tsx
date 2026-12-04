@@ -331,7 +331,8 @@ import { joinProjectPath } from "@/components/message-dom-wiring";
 import { ChatPreviewCard } from "@/components/chat-preview-card";
 import { UiBlockHostContext, UiBlockStateScope, splitSegmentsForUiBlocks, type UiBlockHost } from "@/components/chat-ui-block";
 import { GitHubActionCard } from "@/components/github-action-card";
-import { SkillRunSummary, SkillStageCard } from "@/components/skill-stage-card";
+import { SkillStageCard } from "@/components/skill-stage-card";
+import { SkillRunSummary } from "@/components/skill-run-activity";
 import { AutoStatusCard } from "@/components/auto-status-card";
 import { SessionStatusPill } from "@/components/ui/session-status-pill";
 import { chatSessionStateFromLifecycle } from "@/lib/chat-session-status";
@@ -10122,7 +10123,7 @@ function TurnRowImpl({
                       // this prompt itself, so no marker is needed to know a
                       // skill was invoked. Live stage arrives via the
                       // assistant turn's own <coven:skill> cards.
-                      <SkillStageCard name={skillInvocation.name} stage="invoked" note={skillInvocation.args} />
+                      <SkillStageCard name={skillInvocation.name} note={skillInvocation.args} />
                     ) : null}
                     {ghRefs.map((d) => (
                       <GitHubCard key={descriptorUrl(d)} descriptor={d} onOpenUrl={onOpenUrl} familiar={ghFamiliar} />
@@ -10378,6 +10379,10 @@ function TurnRowImpl({
     hasAttentionRequest: durableAttentionRequest != null,
   });
 
+  const retryResponse = turn.error ? onRegenerate : undefined;
+  const retryFromSkillRun = skillUpdates.some(({ stage }) => stage === "error")
+    ? retryResponse
+    : undefined;
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
       <ResponseRunDetails metadata={turn.responseMetadata} />
@@ -10393,11 +10398,7 @@ function TurnRowImpl({
           ) : null}
         </>
       ) : null}
-      {/* Skill stage cards (design §5): one per skill name per turn,
-          updated in place by repeated <coven:skill> markers. */}
-      {skillUpdates.length ? (
-        <SkillRunSummary skills={skillUpdates} />
-      ) : null}
+      <SkillRunSummary skills={skillUpdates} live={pending} onRetryResponse={retryFromSkillRun} />
       {autoStatusUpdate ? (
         <div className="mt-2">
           <AutoStatusCard
@@ -10594,7 +10595,7 @@ function TurnRowImpl({
                       durationMs={turn.durationMs}
                       onStop={pending ? () => handlersRef.current.cancelSend?.() : undefined}
                       canContinue={false}
-                      onRetry={turn.error ? onRegenerate : undefined}
+                      onRetry={retryFromSkillRun ? undefined : retryResponse}
                       onCopyCompleted={
                         streamingModel.committedText
                           // coven:ui blocks copy as their readable lines (#6060).

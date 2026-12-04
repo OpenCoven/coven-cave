@@ -353,18 +353,20 @@ export function useFocusTrap(
     let tabFocusPending = false;
     let tabResetTimer: ReturnType<typeof setTimeout> | undefined;
     function getFocusables() {
+      const nativeDisclosure = "details > summary:first-child:not([tabindex])";
+      const selector = cycleTabFocus ? `${FOCUSABLE},${nativeDisclosure}` : FOCUSABLE;
       return Array.from(
         new Set([
-          ...container!.querySelectorAll<HTMLElement>(FOCUSABLE),
+          ...container!.querySelectorAll<HTMLElement>(selector),
           ...(portalLayers?.elements() ?? []).flatMap((layer) =>
-            Array.from(layer.querySelectorAll<HTMLElement>(FOCUSABLE)),
+            Array.from(layer.querySelectorAll<HTMLElement>(selector)),
           ),
         ]),
       ).filter(
         (el) =>
           !el.hasAttribute("disabled") &&
           // Roving rows and controls hidden by a dialog mode are not Tab stops.
-          !(el.tabIndex < 0) &&
+          (!(el.tabIndex < 0) || (cycleTabFocus && el.matches(nativeDisclosure))) &&
           (typeof el.getClientRects !== "function" || el.getClientRects().length > 0),
       );
     }

@@ -1,0 +1,78 @@
+.cave-skill-run {
+  margin-block-start: var(--space-2);
+}
+
+.cave-skill-run__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cave-skill-run__list--inline {
+  margin-block-end: var(--space-2);
+}
+
+.cave-skill-run__list .cave-skill-run__row {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.cave-skill-run__list .cave-skill-run__row + .cave-skill-run__row {
+  border-block-start: 1px solid var(--border-hairline);
+}
+
+.cave-skill-run__row > button {
+  justify-self: start;
+}
+
+.cave-skill-run__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cave-skill-run__heading > :last-child {
+  flex-shrink: 0;
+}
+
+.cave-skill-run__name {
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cave-skill-run__note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.cave-skill-run__counts {
+  margin: 0 0 var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.ui-disclosure.cave-skill-run__disclosure,
+.cave-skill-run__disclosure .ui-disclosure__body,
+.cave-skill-run__disclosure .ui-disclosure__section {
+  border: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+
+.cave-skill-run__disclosure > summary.ui-disclosure__trigger {
+  background: transparent;
+  padding-inline: 0;
+}
