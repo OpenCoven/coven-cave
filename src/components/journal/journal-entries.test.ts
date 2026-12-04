@@ -266,7 +266,7 @@ assert.match(entries, /JOURNAL_PROMPT_OPEN_KEY = "cave:journal:prompt-open:v1"/,
 assert.match(entries, /const \[promptOpen, setPromptOpen\] = useState\(false\)/, "the prompt editor starts collapsed");
 assert.match(entries, /window\.localStorage\.setItem\(JOURNAL_PROMPT_OPEN_KEY, String\(next\)\)/, "the disclosure state persists locally");
 assert.match(entries, /aria-expanded=\{promptOpen\}\s*\n\s*aria-controls="journal-prompt-panel"/, "the disclosure exposes its state and target");
-assert.match(entries, />\s*\n?\s*<Icon name=\{promptOpen \? "ph:caret-down" : "ph:caret-right"\}[^>]*\/>\s*\n\s*Customize the prompt/, "the disclosure is named for what it does");
+assert.match(entries, /<button data-disclosure-trigger="verb"[^>]*aria-controls="journal-prompt-panel"[\s\S]*?>\s*Customize the prompt\s*<\/button>/, "the disclosure exposes a labeled button for customizing the prompt");
 assert.match(entries, /id="journal-prompt-panel" className="journal-prompt__panel" hidden=\{!promptOpen\}/, "the editor is hidden while collapsed");
 assert.match(entries, /aria-label="Generation prompt template"/, "the template textarea is labelled");
 assert.match(entries, /splitPromptSegments\(journalPrompt\)/, "the highlight overlay marks {placeholder} runs");
