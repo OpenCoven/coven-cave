@@ -85,8 +85,8 @@ importers:
         specifier: file:vendor/opencoven-sdk/opencoven-sdk-core-0.0.1.tgz
         version: file:vendor/opencoven-sdk/opencoven-sdk-core-0.0.1.tgz
       '@opencoven/ui':
-        specifier: file:vendor/opencoven-ui/opencoven-ui-0.1.4.tgz
-        version: file:vendor/opencoven-ui/opencoven-ui-0.1.4.tgz(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: file:vendor/opencoven-ui/opencoven-ui-0.1.5.tgz
+        version: file:vendor/opencoven-ui/opencoven-ui-0.1.5.tgz(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@tailwindcss/browser':
         specifier: 4.3.3
         version: 4.3.3
@@ -1274,9 +1274,9 @@ packages:
     version: 0.0.1
     engines: {node: '>=24.18.0 <25'}
 
-  '@opencoven/ui@file:vendor/opencoven-ui/opencoven-ui-0.1.4.tgz':
-    resolution: {integrity: sha512-91YvhCbq0s6MgxfBqNItHa5pglHyQImBvS6NUwfXd28S2WZ64/CL+LuVDh6AA+oYreAjc88xlh6tpDPDQ/Xy0g==, tarball: file:vendor/opencoven-ui/opencoven-ui-0.1.4.tgz}
-    version: 0.1.4
+  '@opencoven/ui@file:vendor/opencoven-ui/opencoven-ui-0.1.5.tgz':
+    resolution: {integrity: sha512-U0KGXmXv1lUY7vRby1nlS50nEFhGTIbjRTd9N6sKfptN0Zh1FhAHJYnjsGP0nLcv0zByO9vAtrdeZ1wJhq1eWQ==, tarball: file:vendor/opencoven-ui/opencoven-ui-0.1.5.tgz}
+    version: 0.1.5
     peerDependencies:
       react: ^19.2.0
       react-dom: ^19.2.0
@@ -5028,7 +5028,7 @@ snapshots:
 
   '@opencoven/sdk-core@file:vendor/opencoven-sdk/opencoven-sdk-core-0.0.1.tgz': {}
 
-  '@opencoven/ui@file:vendor/opencoven-ui/opencoven-ui-0.1.4.tgz(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@opencoven/ui@file:vendor/opencoven-ui/opencoven-ui-0.1.5.tgz(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
       '@base-ui/react': 1.9.0(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       class-variance-authority: 0.7.1
