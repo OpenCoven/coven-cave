@@ -347,9 +347,9 @@ assert.doesNotMatch(
 );
 
 assert.match(
-  styles,
-  /\.cave-tool-group\.cave-work-line > \.cave-tool-summary\s*\{[^}]*min-height:\s*var\(--space-8\)/,
-  "compact work-line summary must have min-height: var(--space-8) for 32px touch target",
+  readFileSync(new URL("../styles/globals/primitives.css", import.meta.url), "utf8"),
+  /button\.ui-disclosure__trigger\s*\{[^}]*min-height:\s*var\(--touch-target\)/,
+  "Work summaries inherit the shared disclosure touch target",
 );
 
 // Base standalone framing: ToolRunGroup outside .cave-work-line keeps card framing.

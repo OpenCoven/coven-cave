@@ -303,17 +303,6 @@
   padding: var(--space-2) var(--space-3);
 }
 
-/* Open, the chip becomes the panel's header row and takes the shared
-   summary grammar back: no border, the bleed margin, the hover fill. */
-.cave-tool-group.cave-work-line[data-expanded="true"] > .cave-tool-summary {
-  min-height: var(--space-6);
-  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
-  border: 0;
-  border-radius: var(--radius-control);
-  padding: var(--space-1) var(--space-2);
-  color: var(--text-secondary);
-}
-
 .cave-work-line__label {
   min-width: 0;
   overflow: hidden;

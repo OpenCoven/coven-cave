@@ -34,7 +34,7 @@ async function openActivity(page: Page, failed = false) {
   const main = page.getByTestId("chat-main");
   await expect(main.getByText("The activity is ready to inspect.")).toBeVisible({ timeout: 45_000 });
   const activity = main.locator(".streaming-turn-activity").first();
-  await activity.locator(":scope > .ui-disclosure__header > button").focus();
+  await activity.locator(":scope > .ui-disclosure__header > button[aria-expanded]").focus();
   await page.keyboard.press("Enter");
   const group = activity.locator(".cave-progress-group");
   await expect(group).toBeVisible();
@@ -74,8 +74,8 @@ test("activity diagnostics fit narrow panes and retain keyboard disclosure acros
   await expect(notice).toBeFocused();
   await expect(group.locator(".cave-progress-detail").filter({ hasText: NOTICE })).not.toBeVisible();
   // Reopening the outer disclosure retains user-opened rows and keyboard focus.
-  await activity.locator(":scope > .ui-disclosure__header > button").click();
-  await activity.locator(":scope > .ui-disclosure__header > button").click();
+  await activity.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
+  await activity.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await expect(group.getByText(PATH, { exact: true })).toBeVisible();
 });
 

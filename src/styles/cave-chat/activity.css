@@ -225,7 +225,7 @@
   background: color-mix(in oklch, var(--accent-presence) 7%, var(--bg-panel));
 }
 
-.cave-reasoning-block[data-streaming] > .cave-tool-summary {
+.cave-reasoning-block[data-streaming] > .ui-disclosure__header > .cave-tool-summary {
   color: var(--accent-presence);
 }
 

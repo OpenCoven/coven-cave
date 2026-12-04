@@ -62,7 +62,7 @@ async function openChat(page: Page) {
     },
   }));
   await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("[data-turn-run-details] > .ui-disclosure__header > button")).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator("[data-turn-run-details] > .ui-disclosure__header > button[aria-expanded]")).toBeVisible({ timeout: 45_000 });
   await expect(page.locator(".shell-frame")).toHaveAttribute("data-settled", "");
 }
 

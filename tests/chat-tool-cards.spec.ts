@@ -84,7 +84,7 @@ test("turn activity, tool groups and tool cards mount only once opened (#5572)",
   const activity = main.locator(".streaming-turn-activity").first();
   await expect(activity).toBeVisible();
   await expect(main.locator(".cave-tool-group")).toHaveCount(0);
-  await activity.locator(":scope > .ui-disclosure__header > button").click();
+  await activity.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
 
   // The turn's collapsed tool group mounts no tool cards until it is opened.
   const group = main.locator(".cave-tool-group").first();
@@ -92,7 +92,7 @@ test("turn activity, tool groups and tool cards mount only once opened (#5572)",
   // (Edit cards render inline outside the group by design; they stay compact
   // summaries until opened, checked below.)
   await expect(main.locator(".cave-tool-block:not(.cave-edit-card)")).toHaveCount(0);
-  await group.locator(":scope > .ui-disclosure__header > button").click();
+  await group.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
 
   const bash = main.locator(".cave-tool-block").filter({ has: page.locator("button.ui-disclosure__trigger", { hasText: "Bash" }) }).first();
   const edit = main.locator(".cave-tool-block.cave-edit-card").first();
@@ -179,8 +179,8 @@ test("an omitted tool output loads when its card opens, with Retry on failure (#
   expect(conversationUrls.some((search) => search.includes("toolOutputs=recent"))).toBe(true);
   expect(outputRequests).toBe(0);
 
-  await main.locator(".streaming-turn-activity").first().locator(":scope > .ui-disclosure__header > button").click();
-  await main.locator(".cave-tool-group").first().locator(":scope > .ui-disclosure__header > button").click();
+  await main.locator(".streaming-turn-activity").first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
+  await main.locator(".cave-tool-group").first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   const card = main.locator(".cave-tool-block").filter({ has: page.locator("button.ui-disclosure__trigger", { hasText: "Bash" }) }).first();
   await card.locator("button.ui-disclosure__trigger").click();
 

@@ -413,7 +413,7 @@ test("active observations close the innermost disclosure first", async ({ page }
   state.rows.push(...["more-a", "more-b", "more-c"].map(id => session(id, { status: "running" })));
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
   const more = overview.locator(".home-overview__more");
-  await more.locator(":scope > .ui-disclosure__header > button").press("Enter");
+  await more.locator(":scope > .ui-disclosure__header > button[aria-expanded]").press("Enter");
   const row = more.locator("[data-home-session]").first();
   await row.press("Enter");
   await row.press("Escape");
@@ -422,7 +422,7 @@ test("active observations close the innermost disclosure first", async ({ page }
   await expect(more).toHaveAttribute("data-expanded", "true");
   await row.press("Escape");
   await expect(more).toHaveAttribute("data-expanded", "false");
-  await expect(more.locator(":scope > .ui-disclosure__header > button")).toBeFocused();
+  await expect(more.locator(":scope > .ui-disclosure__header > button[aria-expanded]")).toBeFocused();
   expect(errors).toEqual([]);
 });
 

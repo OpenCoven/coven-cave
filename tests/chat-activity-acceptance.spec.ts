@@ -131,8 +131,8 @@ for (const summaries of [true, false]) {
     const live = main.locator(".cave-bubble-assistant").last();
     await expect(live.locator(".cave-tool-block")).toHaveCount(2);
     const first = live.locator(".cave-tool-block").first();
-    await first.locator(":scope > .ui-disclosure__header > button").click();
-    await first.locator(":scope > .ui-disclosure__header > button").focus();
+    await first.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
+    await first.locator(":scope > .ui-disclosure__header > button[aria-expanded]").focus();
     await first.evaluate((node) => Object.assign(window, { activityFirstNode: node }));
     for (const tool of tools.slice(0, 2)) await emit(page, { kind: "tool_use", ...tool });
     await emit(page, { kind: "tool_use", ...tools[2], status: "running", activity: activity(tools[2].id, "running", 3), output: undefined });
@@ -144,9 +144,9 @@ for (const summaries of [true, false]) {
     await expect(live.getByText(ANSWER, { exact: true })).toBeVisible();
     expect(await first.evaluate((node) => node === (window as unknown as { activityFirstNode: Element }).activityFirstNode)).toBe(true);
     await expect(first).toHaveAttribute("data-expanded", "true");
-    await expect(first.locator(":scope > .ui-disclosure__header > button")).toBeFocused();
+    await expect(first.locator(":scope > .ui-disclosure__header > button[aria-expanded]")).toBeFocused();
     for (const card of await live.locator(".cave-tool-block").all()) {
-      if (!await card.evaluate((node) => node.getAttribute("data-expanded") === "true")) await card.locator(":scope > .ui-disclosure__header > button").click();
+      if (!await card.evaluate((node) => node.getAttribute("data-expanded") === "true")) await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
     }
     await expect(live.getByText("File unavailable", { exact: true })).toBeVisible();
     await expect(live.getByText("First file after retry", { exact: true })).toBeVisible();
@@ -157,7 +157,7 @@ for (const summaries of [true, false]) {
     const kinds = await main.locator("[data-timeline-kind]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-timeline-kind")));
     expect(kinds).toEqual([...(summaries ? ["reasoning"] : []), "tool", "tool", "tool", "text"]);
     if (!summaries) {
-      await main.locator(".cave-run-details > .ui-disclosure__header > button").click();
+      await main.locator(".cave-run-details > .ui-disclosure__header > button[aria-expanded]").click();
       await expect(main.locator(".cave-run-details__row").filter({ hasText: "Reasoning summaries" })).toContainText("not available on this path");
     }
   });
@@ -194,7 +194,7 @@ for (const [width, theme, mode, reducedMotion] of [[1440, "coven", "dark", "no-p
     await expect.poll(gap).toBeGreaterThan(600);
     await expect(main.getByRole("button", { name: "Latest", exact: true })).toBeVisible();
     const details = main.locator('[data-turn-id="answer"] [data-turn-run-details]');
-    const detailsSummary = details.locator(":scope > .ui-disclosure__header > button");
+    const detailsSummary = details.locator(":scope > .ui-disclosure__header > button[aria-expanded]");
     await detailsSummary.scrollIntoViewIfNeeded();
     const originalSummary = await detailsSummary.elementHandle();
     const position = () => detailsSummary.evaluate((node) => ({ top: node.getBoundingClientRect().top, scrollTop: node.closest(".cave-chat-transcript")!.scrollTop }));
@@ -217,7 +217,7 @@ for (const [width, theme, mode, reducedMotion] of [[1440, "coven", "dark", "no-p
     // Existing summary semantics include the failed tool and its failed
     // application-progress step. Replaying its frame still leaves one call.
     await expect(trigger).toHaveAccessibleDescription(/2 issues/);
-    await expect(panel.locator(".cave-tool-group > .ui-disclosure__header > button")).toHaveAccessibleName(/1 call.*1 error/);
+    await expect(panel.locator(".cave-tool-group > .ui-disclosure__header > button[aria-expanded]")).toHaveAccessibleName(/1 call.*1 error/);
     await expect(main.getByRole("button", { name: "New response content", exact: true })).toBeVisible();
     await transcript.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const afterUpdate = await position();
@@ -260,7 +260,7 @@ test("large trace production measurements", async ({ page }, info) => {
     const reloadMs = performance.now() - started;
     await expect(main.locator(".cave-tool-io")).toHaveCount(0);
     const opened = performance.now();
-    await cards.first().locator(":scope > .ui-disclosure__header > button").click();
+    await cards.first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
     await expect(cards.first().locator(".cave-tool-io").first()).toBeVisible();
     const openMs = performance.now() - opened;
     const scroll = await main.locator(".cave-chat-transcript").evaluate(async (element) => {
@@ -318,7 +318,7 @@ for (const refusal of [401, 403, 404, 409, "oversized"] as const) {
     complete();
     await page.reload();
     const card = main.locator(".cave-tool-block").first();
-    const toggle = card.locator(":scope > .ui-disclosure__header > button");
+    const toggle = card.locator(":scope > .ui-disclosure__header > button[aria-expanded]");
     await expect(card).toBeVisible();
     expect(requests).toEqual([]);
     await toggle.click();
@@ -370,7 +370,7 @@ test("hostile prose, reasoning and tool results never become execution authority
     if (reload) await page.reload();
     const bubble = main.locator(".cave-bubble-assistant").last();
     await expect(bubble.getByText("Hostile fixture ends.", { exact: true }).last()).toBeVisible();
-    for (const card of await bubble.locator(".cave-tool-block").all()) await card.locator(":scope > .ui-disclosure__header > button").click();
+    for (const card of await bubble.locator(".cave-tool-block").all()) await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
     await expect(bubble.locator("script, iframe, object, [onerror], [onclick]")).toHaveCount(0);
     await expect(bubble.locator('a[href^="javascript:"], a[href^="data:"], a[href*="guessed-receipt-5765"]')).toHaveCount(0);
     await expect(bubble.getByRole("button", { name: /^(Approve|Deny|Execute|Commit)$/i })).toHaveCount(0);
@@ -395,10 +395,10 @@ test("denied approval stays rejected when stale frames are replayed, live and af
   await emit(page, { kind: "tool_use", ...call, status: "approval-requested", activity: pending("approval-requested") });
   const live = main.locator(".cave-bubble-assistant").last();
   await expect(live.locator(".cave-tool-block")).toHaveCount(1);
-  await expect(live.locator(".cave-tool-block > .ui-disclosure__header > button")).toContainText("Approval requested");
+  await expect(live.locator(".cave-tool-block > .ui-disclosure__header > button[aria-expanded]")).toContainText("Approval requested");
   await expect(live.getByRole("button", { name: /^(Approve|Deny|Allow|Reject|Execute|Commit)$/i })).toHaveCount(0);
   await emit(page, { kind: "tool_use", ...denied });
-  await expect(live.locator(".cave-tool-block > .ui-disclosure__header > button")).toContainText("Rejected by user");
+  await expect(live.locator(".cave-tool-block > .ui-disclosure__header > button[aria-expanded]")).toContainText("Rejected by user");
   await emit(page, { kind: "tool_use", ...call, status: "approval-requested", activity: pending("approval-requested") });
   await emit(page, { kind: "tool_use", ...call, status: "running", activity: activity("write-a", "running", 1) });
   await emit(page, { kind: "tool_use", ...call, status: "ok", output: "Second effect", activity: activity("write-a", "ok", 1) });
@@ -408,7 +408,7 @@ test("denied approval stays rejected when stale frames are replayed, live and af
     if (reload) await page.reload();
     const bubble = main.locator(".cave-bubble-assistant").last();
     await expect(bubble.locator(".cave-tool-block")).toHaveCount(1);
-    const summary = bubble.locator(".cave-tool-block > .ui-disclosure__header > button");
+    const summary = bubble.locator(".cave-tool-block > .ui-disclosure__header > button[aria-expanded]");
     await expect(summary).toContainText("Rejected by user");
     await expect(summary).not.toContainText(/Succeeded|Running|Approval requested/);
     await summary.click();
@@ -531,15 +531,15 @@ for (const transcript of ["typed", "legacy"] as const) {
 test("output access revocation clears history and a live owner without replaying a send", async ({ page }) => {
   const { main, denyOutputs } = await setup(page, false, false, false, undefined, undefined, undefined, true);
   const card = main.locator(".cave-tool-block").first();
-  await card.locator(":scope > .ui-disclosure__header > button").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await expect(card.getByText("Authorized lazy output", { exact: true })).toBeVisible();
-  await card.locator(":scope > .ui-disclosure__header > button").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await main.getByRole("textbox", { name: "Message", exact: true }).fill("Continue the comparison");
   await main.getByRole("button", { name: "Send message", exact: true }).click();
   await emit(page, { kind: "assistant_chunk", text: "Visible before revocation" });
   await expect(main.getByText("Visible before revocation", { exact: true })).toBeVisible();
   denyOutputs();
-  await card.locator(":scope > .ui-disclosure__header > button").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await expect(main.getByText("Chat access changed. Reload history to check current access.", { exact: true })).toBeVisible();
   await expect(main.getByText(ANSWER, { exact: true })).toHaveCount(0);
   await expect(main.getByText("Authorized lazy output", { exact: true })).toHaveCount(0);
@@ -571,7 +571,7 @@ test("tool payload sentinels stay inside the authorized card and leave on revoca
   });
   const surfaces = () => page.evaluate(() => [document.documentElement.outerHTML, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })].join("\n"));
   const card = main.locator(".cave-tool-block").first();
-  await card.locator(":scope > .ui-disclosure__header > button").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await expect(card).toContainText(TOOL_PAYLOAD_SENTINELS.result);
   await expect(card).toContainText(TOOL_PAYLOAD_SENTINELS.argument);
   expect(await surfaces()).not.toContain(TOOL_PAYLOAD_SENTINELS.payloadSignature);
@@ -598,8 +598,8 @@ test("tool payload sentinels stay inside the authorized card and leave on revoca
 
   revoked = true;
   denyOutputs();
-  await card.locator(":scope > .ui-disclosure__header > button").click();
-  await card.locator(":scope > .ui-disclosure__header > button").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await expect(main.getByText("Chat access changed. Reload history to check current access.", { exact: true })).toBeVisible();
   expect(toolSentinelsIn(await surfaces())).toEqual([]);
 });
@@ -631,10 +631,10 @@ for (const [capability, capabilityLabel] of [["unknown", "not verified on this p
       await expect(blocks.nth(0)).toContainText("Provider withheld this summary.");
       await expect(blocks.nth(1)).toContainText("Summary unavailable.");
       for (const block of await blocks.all()) {
-        await expect(block.locator(":scope > .ui-disclosure__header > button")).toContainText("Reasoning summary");
-        await expect(block.locator(":scope > .ui-disclosure__header > button")).not.toContainText(/\d+ words?/);
+        await expect(block.locator(":scope > .ui-disclosure__header > button[aria-expanded]")).toContainText("Reasoning summary");
+        await expect(block.locator(":scope > .ui-disclosure__header > button[aria-expanded]")).not.toContainText(/\d+ words?/);
       }
-      await main.locator(".cave-run-details > .ui-disclosure__header > button").last().click();
+      await main.locator(".cave-run-details > .ui-disclosure__header > button[aria-expanded]").last().click();
       await expect(main.locator(".cave-run-details__row").filter({ hasText: "Reasoning summaries" }).last()).toContainText(capabilityLabel);
       const answer = main.locator(".cave-bubble-assistant").last();
       await expect(answer.getByText(ANSWER, { exact: true })).toBeVisible();

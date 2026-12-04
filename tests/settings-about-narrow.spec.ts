@@ -96,7 +96,7 @@ test("About shows pending release files without workflow instructions", async ({
   await expect(row.getByRole("button", { name: "Retry update" })).toBeEnabled();
   await expect(row.getByRole("button", { name: "View release" })).toBeEnabled();
   await expect(row).not.toContainText("Partial updater coverage");
-  await expect(row.locator("summary")).toHaveCount(0);
+  await expect(row.getByRole("button", { name: /Release notes/ })).toHaveCount(0);
   for (const width of [320, 1100]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await row.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -121,8 +121,8 @@ test("release notes stay readable and blocked browser handoff is actionable", as
   } }));
   await page.goto("/settings#about");
   const row = page.locator(".settings-about-update-row");
-  const disclosure = row.locator("summary");
-  await expect(disclosure).toHaveText("Release notes");
+  const disclosure = row.getByRole("button", { name: /Release notes/ });
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
   await disclosure.focus();
   await page.keyboard.press("Enter");
   const content = row.getByRole("region", { name: "Release notes" });
