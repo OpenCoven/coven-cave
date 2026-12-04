@@ -161,3 +161,9 @@ Chat pricing, Memories graph forces, appearance preferences and profile tuning u
 Use Cave’s upstream-backed Button for the named toolbar actions and IconButton for each pane’s split and close actions. The drawer header controls the mounted terminal session. The focus-mode pane carousel retains its native listbox options and roving focus. The terminal owns its split limits, session routing and persisted height. The release check exercises keyboard selection, touch targets and landscape dismissal.
 
 Three native inputs in `ui/beautiful/ApprovalCard.tsx`, `ui/beautiful/SearchList.tsx` and `ui/beautiful/SidebarNav.tsx` render exclusively in the vendored compatibility gallery at `/aesthetic/beautiful`. Preserve them when comparing the vendor snapshot across Cave palettes. Production approval forms, navigation and search should use the public input or search component. Cave tracks the gallery exception in #6613.
+
+### Backdrops and transcript disclosures
+
+Use the public DialogBackdrop from `@opencoven/ui/components/ui/dialog-surface` behind the Chat threads sheet, code rail, broadcast composer and Chart Room dialogs. Supply a descriptive accessible name and keep closing, focus return and pending-request guards in Cave. The broadcast backdrop remains disabled while its request is pending. The chart table scrolls horizontally within its own region so each step action stays reachable at phone widths.
+
+Use the public Disclosure for typed reasoning and grouped tool activity. Its summary props carry the spoken progress label and expanded state. Cave owns the transcript, individual expansion state and the saved Show thinking preference. On desktop that preference lives in Session options. On phones it is available in Open chat context. The release workflow exercises both paths with typed and legacy streams before and after reloading the saved history.

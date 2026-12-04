@@ -1,5 +1,8 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
+import { useShowThinking } from "@/lib/reasoning-visibility";
+import { Disclosure as CovenDisclosure } from "@opencoven/ui/components/ui/disclosure";
 import { createProjectsRetryCarry, type ProjectsRetryRoute } from "@/lib/chat-projects-retry";
 import { runAutoReflectionIfMissing } from "@/lib/auto-thread-reflection";
 import { useFirstUse } from "@/components/first-use-provider";
@@ -2005,6 +2008,8 @@ function MobileChatContextMenu({
   projectRoot?: string;
   onOpenDebug?: () => void;
 }) {
+  const [showThinking, setShowThinking, preferenceReady] = useShowThinking();
+  const { announce } = useAnnouncer();
   const github = linkedContext?.github ?? [];
   const repo = repoName(session?.project_root ?? projectRoot);
   const runtime = [
@@ -2034,6 +2039,18 @@ function MobileChatContextMenu({
             {session?.status ?? historyState}
           </span>
         </div>
+        {session && preferenceReady ? (
+          <Switch
+            checked={showThinking}
+            onCheckedChange={(checked) => {
+              setShowThinking(checked);
+              announce(checked ? "Thinking expanded" : "Thinking collapsed");
+            }}
+            className="w-full justify-start"
+          >
+            Show thinking
+          </Switch>
+        ) : null}
         {onOpenDebug ? (
           <button type="button" className="cave-mobile-context-link" onClick={onOpenDebug}>
             <Icon name="ph:bug-bold" width={13} aria-hidden />
@@ -10763,9 +10780,9 @@ function ToolGroup({ tools }: { tools: ToolEvent[] }) {
   // shell") — expandable to the full per-tool detail. aria-expanded mirrors
   // the native <details> disclosure state for AT that doesn't map summary
   // semantics.
-  const [open, setOpen] = useState(false);
   // The per-tool rows mount on the group's first open (#5572): a collapsed
   // group otherwise builds every tool card of the turn up front.
+  const [open, setOpen] = useState(false);
   const [runsMounted, setRunsMounted] = useState(false);
   const { running, error: errors, requested, unknown, rejected, cancelled } = toolStatusCounts(tools.map((tool) => tool.status));
   // The turn's own compact activity summary — count + distinct categories,
@@ -10807,9 +10824,29 @@ function ToolGroup({ tools }: { tools: ToolEvent[] }) {
           ))}
         </div>
       ) : null}
-      <details
+      <CovenDisclosure
         className="cave-tool-group cave-work-line mt-3"
         data-default-collapsed="true"
+        summaryClassName="cave-tool-summary focus-ring"
+        bodyClassName="p-0"
+        summaryProps={{
+          "aria-expanded": open,
+          "aria-label": toolGroupAriaLabel(summary, running, errors, requested, unknown, rejected, cancelled),
+        }}
+        summary={(
+          <>
+            <Icon name="ph:wrench" width={12} className="cave-tool-icon shrink-0" aria-hidden />
+            <span className="cave-work-line__label">{summary}</span>
+            <span className="cave-tool-summary__meta cave-work-line__status">
+              {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
+              {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
+              {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
+              {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
+              {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
+              {cancelled ? <span className="cave-tool-count">{cancelled} cancelled</span> : null}
+            </span>
+          </>
+        )}
         onToggle={(e) => {
           // Nested tool cards' own toggle events bubble here; only this
           // group's disclosure counts.
@@ -10819,28 +10856,12 @@ function ToolGroup({ tools }: { tools: ToolEvent[] }) {
           if (next) setRunsMounted(true);
         }}
       >
-        <summary
-          className="cave-tool-summary focus-ring"
-          aria-expanded={open}
-          aria-label={toolGroupAriaLabel(summary, running, errors, requested, unknown, rejected, cancelled)}
-        >
-          <Icon name="ph:wrench" width={12} className="cave-tool-icon shrink-0" aria-hidden />
-          <span className="cave-work-line__label">{summary}</span>
-          <span className="cave-tool-summary__meta cave-work-line__status">
-            {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
-            {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
-            {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
-            {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
-            {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
-            {cancelled ? <span className="cave-tool-count">{cancelled} cancelled</span> : null}
-          </span>
-        </summary>
         {runsMounted ? (
           <div className="mt-2 space-y-2 border-t border-[var(--border-hairline)]/70 pt-2">
             <ToolRuns tools={tools} />
           </div>
         ) : null}
-      </details>
+      </CovenDisclosure>
     </>
   );
 }

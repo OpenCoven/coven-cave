@@ -85,6 +85,25 @@ test("the Chart Room keeps its table search when expanded and restored", async (
   await expect(search).toHaveValue("Next release");
 });
 
+test("the project stats backdrop returns to the chart briefing", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [] } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  const briefing = page.getByRole("button", { name: /Briefing/ });
+  await expect(briefing).toBeVisible();
+  if (await briefing.getAttribute("aria-expanded") === "false") await briefing.click();
+  const stats = page.getByRole("button", { name: "Show all project stats" });
+  if (!await stats.isVisible()) await page.getByRole("button", { name: "Open project stats", exact: true }).click();
+  await stats.click();
+  const dialog = page.getByRole("dialog", { name: "Project stats", exact: true });
+  await expect(dialog).toBeVisible();
+  const backdrop = page.getByRole("button", { name: "Close project stats" });
+  await expect(backdrop).toHaveAttribute("data-slot", "dialog-backdrop");
+  await backdrop.click({ position: { x: 4, y: 8 } });
+  await expect(dialog).toHaveCount(0);
+  await expect(stats).toBeVisible();
+});
+
 test("Chart Room choices retain a single selection across lenses, filters and chain views", async ({ page }, info) => {
   await prepareRoom(page, "navigator");
   const createdAt = "2026-11-01T10:00:00.000Z";
@@ -125,6 +144,13 @@ test("Chart Room choices retain a single selection across lenses, filters and ch
   const titles = chart.getByRole("table").getByRole("textbox", { name: "Step title" });
   await expect(titles).toHaveCount(1);
   await expect(titles).toHaveValue("Review notes");
+  await chart.getByRole("button", { name: "Open Review notes" }).click();
+  const step = page.getByRole("dialog", { name: /Step.*Review notes/ });
+  await expect(step).toBeVisible();
+  const backdrop = page.getByRole("button", { name: "Close step", exact: true });
+  await expect(backdrop).toHaveAttribute("data-slot", "dialog-backdrop");
+  await page.keyboard.press("Escape");
+  await expect(step).toHaveCount(0);
   const shapes = chart.getByRole("group", { name: "Table shape" });
   const board = shapes.getByRole("button", { name: "Board", exact: true });
   await board.click();

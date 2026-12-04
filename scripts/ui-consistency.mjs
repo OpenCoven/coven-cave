@@ -134,6 +134,14 @@ const nativeFileTriggers = new Map([
   ["src/components/familiar-studio-inline.tsx", "inputRef"],
 ]);
 
+const backdropLabels = new Map([
+  ["src/components/chat-broadcast-composer.tsx", "Cancel broadcast"],
+  ["src/components/chat-threads-sheet.tsx", "Close chat list"],
+  ["src/components/workspace-rail-sheet.tsx", "Close code rail"],
+  ["src/components/role-surfaces/chart-room-step-sheet.tsx", "Close step"],
+  ["src/components/role-surfaces/navigator-surface.tsx", "Close project stats"],
+]);
+
 const checkboxSurfaces = new Set([
   "src/components/marketplace/craft-detail.tsx",
   "src/components/marketplace/craft-create-drawer.tsx",
@@ -229,8 +237,18 @@ function scanTsxSource(sourcePath, source) {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const path = toPosix(sourcePath);
       const tag = node.tagName.getText(sourceFile);
+      const attribute = name => node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === name);
+      if (tag === "button" && backdropLabels.has(path)) {
+        const classes = tsxStringValues(attribute("className")?.initializer).flatMap(value => value.split(/\s+/));
+        if (classes.includes("inset-0") || classes.includes("cr-modal__scrim") || tsxStringValues(attribute("aria-label")?.initializer).includes(backdropLabels.get(path))) {
+          addFinding("components/no-native-migrated-control", node);
+        }
+      }
+      if (tag === "details" && (path === "src/components/chat-reasoning-disclosure.tsx" ||
+        (path === "src/components/chat-view.tsx" && tsxStringValues(attribute("className")?.initializer).some(value => value.split(/\s+/).includes("cave-tool-group"))))) {
+        addFinding("components/no-native-migrated-control", node);
+      }
       if (tag === "input") {
-        const attribute = name => node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === name);
         const types = tsxStringValues(attribute("type")?.initializer).map(value => value.toLowerCase());
         if (types.includes("search")) addFinding("components/no-native-search", node);
         if (types.includes("range")) addFinding("components/no-native-range", node);

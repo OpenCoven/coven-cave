@@ -109,7 +109,7 @@ assert.match(
 
 assert.match(
   source,
-  /function toolGroupAriaLabel[\s\S]*?rejected \? `\$\{rejected\} rejected` : ""[\s\S]*?cancelled \? `\$\{cancelled\} cancelled` : ""[\s\S]*?aria-label=\{toolGroupAriaLabel\(summary, running, errors, requested, unknown, rejected, cancelled\)\}/,
+  /function toolGroupAriaLabel[\s\S]*?rejected \? `\$\{rejected\} rejected` : ""[\s\S]*?cancelled \? `\$\{cancelled\} cancelled` : ""[\s\S]*?"aria-label": toolGroupAriaLabel\(summary, running, errors, requested, unknown, rejected, cancelled\)/,
   "the group's accessible name speaks the rejected and cancelled counts its chips show",
 );
 
@@ -121,7 +121,7 @@ assert.match(
 
 assert.match(
   source,
-  /function ToolGroup[\s\S]*<details[\s\S]*data-default-collapsed="true"[\s\S]*aria-label=\{toolGroupAriaLabel\(summary, running, errors, requested, unknown, rejected, cancelled\)\}[\s\S]*<ToolRuns tools=\{tools\}/,
+  /function ToolGroup[\s\S]*<CovenDisclosure[\s\S]*data-default-collapsed="true"[\s\S]*"aria-label": toolGroupAriaLabel\(summary, running, errors, requested, unknown, rejected, cancelled\)[\s\S]*<ToolRuns tools=\{tools\}/,
   "ToolGroup wraps ONE collapsed disclosure — named by toolGroupAriaLabel — around ToolRuns per assistant turn",
 );
 const toolGroup = source.match(/function ToolGroup[\s\S]*?function ToolRuns/)?.[0] ?? "";
@@ -167,14 +167,12 @@ assert.match(
   "a repeated run's accessible name includes requested, rejected, cancelled, unknown, running, and error counts",
 );
 
-// Task 3 cont.: Status spans are scoped to their <summary> and wrap the chip markup.
-// Narrow to just the <summary> block so neither assertion can cross </summary>
-// or reach into ToolRuns / ToolRunGroup.
-const toolGroupSummary = toolGroup.match(/<summary[\s\S]*?<\/summary>/)?.[0] ?? "";
+// Keep the status counters in the accessible summary, before the lazy body.
+const toolGroupSummary = toolGroup.split("summary={(")[1]?.split("onToggle=")[0] ?? "";
 assert.match(
   toolGroupSummary,
-  /cave-work-line__status">[^]*?cave-tool-count--running[^]*?cave-tool-count--error[^]*?<\/span>\s*<\/summary>/,
-  "ToolGroup summary: cave-work-line__status span contains the running/error chips before the span closes",
+  /cave-work-line__status">[^]*?cave-tool-count--running[^]*?cave-tool-count--error[^]*?<\/span>/,
+  "ToolGroup includes its running and error counters in the summary",
 );
 
 const toolRunGroupSrc = source.match(/function ToolRunGroup[\s\S]*?const ToolProjectRootContext/)?.[0] ?? "";

@@ -248,6 +248,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
+      name: "shared-overlay-iphone",
+      dependencies: ["preferences-iphone-13"],
+      testMatch: /(?:chat-activity-acceptance|chat-sidebar-nav|code-rail-sheet)\.spec\.ts/,
+      grep: /reasoning toggle during streaming|sheet closes from its own header|backdrop closes it|pending broadcast/,
+      use: { ...devices["iPhone 13"] },
+    },
+    {
       name: "canonical-terminal-iphone",
       dependencies: ["preferences-iphone-13"],
       testMatch: /code-desk\.spec\.ts/,

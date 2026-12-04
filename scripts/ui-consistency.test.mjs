@@ -114,7 +114,6 @@ const nativeSummaryFiles = new Set([
   "src/components/ui/disclosure.tsx",
   "src/components/home/home-overview.tsx",
   "src/components/chat-view.tsx",
-  "src/components/chat-reasoning-disclosure.tsx",
   "src/components/response-run-details.tsx",
   "src/components/streaming-turn-response.tsx",
 ]);
@@ -128,10 +127,24 @@ for (const entry of readdirSync(componentRoot, { recursive: true })) {
     assert.doesNotMatch(source, /from\s+["'](?:@iconify\/react|lucide-react|react-icons(?:\/[^"']+)?|@(?:heroicons|fortawesome|tabler|phosphor-icons)\/[^"']+|@radix-ui\/react-icons)["']/, `Use the offline Phosphor registry in ${name}`);
   }
   if (!nativeSummaryFiles.has(name)) assert.doesNotMatch(source, /<summary\b/, `Use Disclosure for inline summaries in ${name}`);
-  if (!/<Disclosure[\s>]/.test(source)) continue;
+  // Card-part composition belongs to Cave's section adapter. The public
+  // disclosure also hosts streamed transcript content with its own structure.
+  if (!source.includes("/ui/disclosure")) continue;
   const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const sectionTags = new Set();
+  for (const statement of tree.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const specifier = statement.moduleSpecifier.text;
+    if (specifier.startsWith("@opencoven/") || !specifier.endsWith("/ui/disclosure")) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const binding of bindings.elements) {
+      if ((binding.propertyName ?? binding.name).text === "Disclosure") sectionTags.add(binding.name.text);
+    }
+  }
+  if (!sectionTags.size) continue;
   function check(node) {
-    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === "Disclosure") {
+    if (ts.isJsxElement(node) && sectionTags.has(node.openingElement.tagName.getText(tree))) {
       for (const child of node.children) {
         if (ts.isJsxText(child) && !child.getText(tree).trim()) continue;
         const tag = ts.isJsxElement(child) ? child.openingElement.tagName : ts.isJsxSelfClosingElement(child) ? child.tagName : undefined;
@@ -486,6 +499,13 @@ for (const type of ['"search"', '{"search"}']) {
 }
 assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Field = () => <Input type="search" />' }), []);
 for (const [path, native, shared] of [
+  ["src/components/chat-broadcast-composer.tsx", '<button aria-label="Cancel broadcast" />', '<DialogBackdrop aria-label="Cancel broadcast" />'],
+  ["src/components/chat-threads-sheet.tsx", '<button className="absolute inset-0" />', "<DialogBackdrop />"],
+  ["src/components/workspace-rail-sheet.tsx", '<button aria-label="Close code rail" />', '<button aria-label="Open file" />'],
+  ["src/components/role-surfaces/chart-room-step-sheet.tsx", '<button className="cr-modal__scrim" />', "<DialogBackdrop />"],
+  ["src/components/role-surfaces/navigator-surface.tsx", '<button aria-label="Close project stats" />', "<DialogBackdrop />"],
+  ["src/components/chat-reasoning-disclosure.tsx", "<details />", "<Disclosure />"],
+  ["src/components/chat-view.tsx", '<details className="cave-tool-group cave-work-line" />', '<details className="cave-mobile-context" />'],
   ["src/components/composer-host-chip.tsx", '<input type="text" />', "<Input />"],
   ["src/components/settings-github.tsx", '<input type="checkbox" />', "<Checkbox />"],
   ["src/components/code-new-session.tsx", '<input type="checkbox" />', "<Checkbox />"],

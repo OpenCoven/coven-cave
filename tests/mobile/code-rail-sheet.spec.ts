@@ -135,7 +135,9 @@ test.describe("mobile code-rail slide-over sheet", () => {
     // The backdrop button spans the full viewport but the sheet panel overlays
     // its right portion, so click the exposed top-left strip (center would land
     // on the panel and be intercepted).
-    await page.getByRole("button", { name: "Close code rail" }).click({ position: { x: 8, y: 8 } });
+    const backdrop = page.getByRole("button", { name: "Close code rail" });
+    await expect(backdrop).toHaveAttribute("data-slot", "dialog-backdrop");
+    await backdrop.click({ position: { x: 8, y: 8 } });
     await expect(page.getByRole("dialog", { name: "Code rail" })).toHaveCount(0);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
   });

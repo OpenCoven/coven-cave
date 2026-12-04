@@ -17,6 +17,7 @@
  * Panels with no backing data say so. The room never renders an example.
  */
 
+import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
@@ -1867,7 +1868,7 @@ function StatsModal({
 
   return (
     <div className="cr-modal">
-      <button type="button" className="cr-modal__scrim" aria-label="Close project stats" onClick={onClose} />
+      <DialogBackdrop aria-label="Close project stats" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"

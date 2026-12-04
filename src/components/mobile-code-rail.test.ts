@@ -30,7 +30,7 @@ assert.match(chat, /setMobileRailOpen\(\(v\) => !v\)/);
 assert.match(task, /setMobileOpen\(\(open\) => !open\)/);
 
 assert.match(sheet, /mobile-code-rail-sheet fixed inset-0 z-\[200\] flex justify-end/);
-assert.match(sheet, /bg-\[var\(--backdrop-scrim\)\]/);
+assert.match(sheet, /<DialogBackdrop\s+aria-label="Close code rail"/);
 assert.match(sheet, /w-\[min\(92vw,420px\)\]/);
 assert.match(sheet, /role="dialog"/);
 assert.match(sheet, /aria-modal="true"/);

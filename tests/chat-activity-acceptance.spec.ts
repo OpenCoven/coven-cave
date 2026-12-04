@@ -508,9 +508,20 @@ for (const transcript of ["typed", "legacy"] as const) {
     if (transcript === "typed") await emit(page, { kind: "reasoning", block: summary });
     else await emit(page, { kind: "assistant_chunk", text: `<thinking>${SUMMARY}</thinking>\n` });
     const disclosure = main.locator(".cave-reasoning-block").last();
+    await expect(disclosure).toHaveAttribute("data-slot", "disclosure");
     await expect(disclosure).toHaveAttribute("open", "");
-    await main.getByRole("button", { name: "Session options", exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: "Hide thinking", exact: true }).click();
+    const context = main.locator('summary[aria-label="Open chat context"]');
+    if (await context.isVisible()) {
+      await context.click();
+      const thinking = main.getByRole("switch", { name: "Show thinking" });
+      await expect(thinking).toBeChecked();
+      await thinking.click();
+      await expect(thinking).not.toBeChecked();
+      await context.click();
+    } else {
+      await main.getByRole("button", { name: "Session options", exact: true }).click();
+      await page.getByRole("menuitemcheckbox", { name: "Hide thinking", exact: true }).click();
+    }
     await expect(disclosure).not.toHaveAttribute("open");
     expect(await page.evaluate(() => localStorage.getItem("cave:chat:show-thinking"))).toBe("0");
     await emit(page, { kind: "tool_use", ...tools[0] });

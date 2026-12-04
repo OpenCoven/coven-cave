@@ -9,6 +9,7 @@
  * dependency is a place something goes, and it should look like one.
  */
 
+import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useRef, type CSSProperties } from "react";
@@ -135,7 +136,7 @@ export function ChartRoomStepSheet({
 
   return (
     <div className="cr-modal">
-      <button type="button" className="cr-modal__scrim" aria-label="Close step" onClick={onClose} />
+      <DialogBackdrop aria-label="Close step" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
