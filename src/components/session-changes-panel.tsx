@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/lib/icon";
 import { arrayContentEqual } from "@/lib/array-content-equal";
@@ -879,13 +880,9 @@ export function SessionChangesInner({
                 Couldn&apos;t load changes: {error}
               </span>
             </span>
-            <button
-              type="button"
-              className="focus-ring shrink-0 underline"
-              onClick={() => void refreshNow()}
-            >
+            <CovenButton variant="link" density="compact" onClick={() => void refreshNow()}>
               Retry
-            </button>
+            </CovenButton>
           </div>
         )}
 

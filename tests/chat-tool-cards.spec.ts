@@ -1,4 +1,14 @@
 import { expect, test } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
+
+test.beforeEach(async ({ page }) => {
+  await installCompletedFirstUse(page, {
+    project: { id: "project-repo", name: "repo", root: "/repo" },
+    familiarIds: ["nova"],
+    actingFamiliarId: "nova",
+    harness: "claude",
+  });
+});
 
 // #5572: a closed turn-activity disclosure mounts no tool groups, a collapsed
 // tool group mounts no tool cards, and a collapsed tool card mounts no body. Each SyntaxBlock detects a
@@ -186,7 +196,10 @@ test("an omitted tool output loads when its card opens, with Retry on failure (#
 
   // The first fetch fails: the card says so and offers Retry.
   await expect(card.getByRole("alert")).toContainText("Couldn't load this output.");
-  await card.getByRole("button", { name: "Retry" }).click();
+  const retry = card.getByRole("button", { name: "Retry" });
+  await retry.focus();
+  await expect(retry).toBeFocused();
+  await retry.press("Enter");
   await expect(card.getByText(FULL)).toBeVisible();
   expect(outputRequests).toBe(2);
 });
