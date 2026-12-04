@@ -11,7 +11,7 @@ assert.match(source, /card\.kind === "aggregate"/, "TranscriptCard should branch
 assert.match(source, /card\.path/, "TranscriptCard should render the single-file edit path");
 assert.match(mockSource, /kind:\s*"single"/, "Mock data should define a single-file edit shape");
 assert.match(mockSource, /kind:\s*"aggregate"/, "Mock data should define an aggregate edit shape");
-assert.match(source, /Show \{hiddenCount\} more files/, "Aggregate cards should include the disclosure copy");
+assert.match(source, /Show \{hiddenCount\} more \{hiddenCount === 1 \? "file" : "files"\}/, "Aggregate cards should include the disclosure copy");
 assert.match(source, /Open in/, "Cards should expose the Open in action");
 assert.match(source, /Undo/, "Cards should expose the Undo action");
 assert.match(source, /Review/, "Cards should expose the Review action");
