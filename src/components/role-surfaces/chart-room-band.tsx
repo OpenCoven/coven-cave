@@ -151,8 +151,7 @@ export function ChartRoomBand({
           if (!(event.target as HTMLElement).closest("button")) onToggleOpen();
         }}
       >
-        <button type="button" className="cr-brief__lead focus-ring" aria-expanded={open} onClick={onToggleOpen}>
-          <Icon name={open ? "ph:caret-down" : "ph:caret-right"} width={12} height={12} aria-hidden />
+        <button data-disclosure-trigger="verb" type="button" className="cr-brief__lead focus-ring" aria-expanded={open} onClick={onToggleOpen}>
           <span className="cr-node__top">
             <Icon name="ph:compass-rose" width={13} height={13} aria-hidden />
             <span className="cr-eyebrow cr-eyebrow--accent">Briefing</span>
@@ -187,7 +186,7 @@ export function ChartRoomBand({
       </div>
 
       {open ? (
-        <section className="cr-overlay" aria-label="Current position">
+        <section data-disclosure-content="" className="cr-overlay" aria-label="Current position">
           <div className="cr-band">
             {/* ── Decision owed ─────────────────────────────────────────── */}
             <Panel

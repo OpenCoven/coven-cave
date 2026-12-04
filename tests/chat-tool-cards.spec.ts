@@ -91,10 +91,10 @@ test("turn activity, tool groups and tool cards mount only once opened (#5572)",
   await expect(main.getByText("The checks ran.")).toBeVisible({ timeout: 45_000 });
 
   // A finished turn's activity disclosure starts closed and mounts nothing.
-  const activity = main.locator("details.streaming-turn-activity").first();
+  const activity = main.locator(".streaming-turn-activity").first();
   await expect(activity).toBeVisible();
   await expect(main.locator(".cave-tool-group")).toHaveCount(0);
-  await activity.locator(":scope > summary").click();
+  await activity.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
 
   // The turn's collapsed tool group mounts no tool cards until it is opened.
   const group = main.locator(".cave-tool-group").first();
@@ -102,9 +102,9 @@ test("turn activity, tool groups and tool cards mount only once opened (#5572)",
   // (Edit cards render inline outside the group by design; they stay compact
   // summaries until opened, checked below.)
   await expect(main.locator(".cave-tool-block:not(.cave-edit-card)")).toHaveCount(0);
-  await group.locator(":scope > summary").click();
+  await group.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
 
-  const bash = main.locator(".cave-tool-block").filter({ has: page.locator("summary", { hasText: "Bash" }) }).first();
+  const bash = main.locator(".cave-tool-block").filter({ has: page.locator("button.ui-disclosure__trigger", { hasText: "Bash" }) }).first();
   const edit = main.locator(".cave-tool-block.cave-edit-card").first();
   await expect(bash).toBeVisible();
   await expect(edit).toBeVisible();
@@ -113,14 +113,14 @@ test("turn activity, tool groups and tool cards mount only once opened (#5572)",
   await expect(edit.locator(".cave-tool-io")).toHaveCount(0);
   await expect(main.getByText(OUTPUT_MARKER)).toHaveCount(0);
 
-  await bash.locator("summary").click();
+  await bash.locator("button.ui-disclosure__trigger").click();
   await expect(bash.getByText(OUTPUT_MARKER)).toBeVisible();
 
   // Closing keeps the body mounted, so re-opening doesn't highlight again.
-  await bash.locator("summary").click();
+  await bash.locator("button.ui-disclosure__trigger").click();
   await expect(bash.locator(".cave-tool-io")).not.toHaveCount(0);
 
-  await edit.locator("summary").click();
+  await edit.locator("button.ui-disclosure__trigger").click();
   await expect(edit.locator(".cave-tool-io").first()).toBeVisible();
   await expect(edit.getByText(DIFF_MARKER).first()).toBeVisible();
 });
@@ -189,10 +189,10 @@ test("an omitted tool output loads when its card opens, with Retry on failure (#
   expect(conversationUrls.some((search) => search.includes("toolOutputs=recent"))).toBe(true);
   expect(outputRequests).toBe(0);
 
-  await main.locator("details.streaming-turn-activity").first().locator(":scope > summary").click();
-  await main.locator(".cave-tool-group").first().locator(":scope > summary").click();
-  const card = main.locator(".cave-tool-block").filter({ has: page.locator("summary", { hasText: "Bash" }) }).first();
-  await card.locator("summary").click();
+  await main.locator(".streaming-turn-activity").first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
+  await main.locator(".cave-tool-group").first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
+  const card = main.locator(".cave-tool-block").filter({ has: page.locator("button.ui-disclosure__trigger", { hasText: "Bash" }) }).first();
+  await card.locator("button.ui-disclosure__trigger").click();
 
   // The first fetch fails: the card says so and offers Retry.
   await expect(card.getByRole("alert")).toContainText("Couldn't load this output.");

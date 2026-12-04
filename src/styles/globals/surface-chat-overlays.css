@@ -1172,19 +1172,6 @@
   font-size: var(--text-xs);
 }
 
-.streaming-turn-activity > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--space-8);
-  cursor: pointer;
-  list-style: none;
-}
-
-.streaming-turn-activity > summary::-webkit-details-marker {
-  display: none;
-}
-
 .streaming-turn-prose:empty {
   display: none;
 }

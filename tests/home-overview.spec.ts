@@ -38,14 +38,14 @@ test("overview answers from canonical observations without inventing receipts an
   await expect(overview.locator('[data-home-session="unknown"]')).toContainText("State unavailable");
   await expect(overview.locator('[data-home-session="complete"]')).toHaveCount(0);
   await expect(overview.getByRole("button", { name: /Approve|Retry|Revoke/ })).toHaveCount(0);
-  const references = overview.locator("li", { has: page.locator('[data-home-session="approval"]') }).locator("details");
-  await references.locator("summary").press("Enter");
+  const references = overview.locator("li", { has: page.locator('[data-home-session="approval"]') }).locator(".ui-disclosure");
+  await references.locator("button.ui-disclosure__trigger").press("Enter");
   await expect(references).toContainText("nova");
   await expect(references).toContainText("/repo");
   await expect(references).toContainText("Not supplied by this session list");
-  await references.locator("summary").press("Escape");
-  await expect(references.locator("summary")).toBeFocused();
-  await expect(references).not.toHaveAttribute("open", "");
+  await references.locator("button.ui-disclosure__trigger").press("Escape");
+  await expect(references.locator("button.ui-disclosure__trigger")).toBeFocused();
+  await expect(references).toHaveAttribute("data-expanded", "false");
   for (const [width, theme, mode] of [[1440, "coven", "dark"], [1440, "coven", "light"], [1100, "tide", "dark"], [390, "coven", "dark"]] as const) {
     await page.setViewportSize({ width, height: 1000 });
     await page.evaluate(([theme, mode]) => { document.documentElement.dataset.theme = theme; document.documentElement.dataset.mode = mode; }, [theme, mode]);
@@ -342,16 +342,16 @@ test("active observations close the innermost disclosure first", async ({ page }
   state.rows.push(...["more-a", "more-b", "more-c"].map(id => session(id, { status: "running" })));
   await overview.getByRole("button", { name: "Refresh observations", exact: true }).click();
   const more = overview.locator(".home-overview__more");
-  await more.locator(":scope > summary").press("Enter");
+  await more.locator(":scope > .ui-disclosure__header > button[aria-expanded]").press("Enter");
   const row = more.locator("[data-home-session]").first();
   await row.press("Enter");
   await row.press("Escape");
   await expect(row).toBeFocused();
-  await expect(row.locator("..")).not.toHaveAttribute("open", "");
-  await expect(more).toHaveAttribute("open", "");
+  await expect(row.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' ui-disclosure ')][1]")).toHaveAttribute("data-expanded", "false");
+  await expect(more).toHaveAttribute("data-expanded", "true");
   await row.press("Escape");
-  await expect(more).not.toHaveAttribute("open", "");
-  await expect(more.locator(":scope > summary")).toBeFocused();
+  await expect(more).toHaveAttribute("data-expanded", "false");
+  await expect(more.locator(":scope > .ui-disclosure__header > button[aria-expanded]")).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -448,9 +448,9 @@ test("overview keeps expanded exact-reference action focus when an observation c
   state.rows = state.rows.map((item) => item.id === "work" ? { ...item, status: "future-status" } : item);
   await expect(row).toContainText("State unavailable", { timeout: 20_000 });
   await expect(action).toBeFocused();
-  await expect(row.locator("..")).toHaveAttribute("open", "");
-  await expect(row.locator("..")).toContainText("nova");
-  await expect(row.locator("..")).toContainText("/repo");
+  await expect(row.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' ui-disclosure ')][1]")).toHaveAttribute("data-expanded", "true");
+  await expect(row.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' ui-disclosure ')][1]")).toContainText("nova");
+  await expect(row.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' ui-disclosure ')][1]")).toContainText("/repo");
   expect(errors).toEqual([]);
 });
 

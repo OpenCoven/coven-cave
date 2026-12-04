@@ -164,13 +164,13 @@ function Section({
   return (
     <section className="border-b border-[var(--border-hairline)]">
       <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <button
+        <button data-disclosure-trigger="verb"
           type="button"
           className="focus-ring flex items-center gap-1.5 rounded text-[length:var(--text-2xs)] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
         >
-          <Icon name={open ? "ph:caret-down" : "ph:caret-right"} width={10} aria-hidden />
+
           {title}
           {typeof count === "number" ? (
             <span className="font-mono font-normal normal-case text-[var(--text-muted)]">{count}</span>

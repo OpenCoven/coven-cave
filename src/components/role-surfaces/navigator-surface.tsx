@@ -1328,18 +1328,13 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       drawer={
         <div className="cr-log">
           <section className="cr-log__section" data-open={logSection === "done"}>
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-log__head focus-ring"
               aria-expanded={logSection === "done"}
               onClick={() => setLogSection((current) => (current === "done" ? null : "done"))}
             >
-              <Icon
-                name={logSection === "done" ? "ph:caret-down" : "ph:caret-right"}
-                width={11}
-                height={11}
-                aria-hidden
-              />
+
               <Icon name="ph:flag-checkered" width={13} height={13} aria-hidden />
               <span className="cr-eyebrow">Recently completed</span>
               <span className="cr-mono">{recentlyDone.length}</span>
@@ -1366,7 +1361,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                     const unblocked = allSteps.filter((step) => step.needs.includes(card.id));
                     return (
                       <li key={card.id} className="cr-done__item" data-open={open}>
-                        <button
+                        <button data-disclosure-trigger="verb"
                           type="button"
                           className="cr-done__row focus-ring"
                           aria-expanded={open}
@@ -1375,15 +1370,9 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                           <ChartDot color={projectColor(card.projectId ?? null)} />
                           <span className="cr-chain__title">{card.title}</span>
                           <span className="cr-chip">{relativeTime(card.updatedAt)}</span>
-                          <Icon
-                            name={open ? "ph:caret-up" : "ph:caret-down"}
-                            width={11}
-                            height={11}
-                            aria-hidden
-                          />
                         </button>
                         {open ? (
-                          <div className="cr-done__detail">
+                          <div data-disclosure-content="" className="cr-done__detail">
                             <span className="cr-done__facts">
                               <span>
                                 <Icon name="ph:user-circle" width={10} height={10} aria-hidden />
@@ -1439,18 +1428,13 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
           </section>
 
           <section className="cr-log__section" data-open={logSection === "edits"}>
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-log__head focus-ring"
               aria-expanded={logSection === "edits"}
               onClick={() => setLogSection((current) => (current === "edits" ? null : "edits"))}
             >
-              <Icon
-                name={logSection === "edits" ? "ph:caret-down" : "ph:caret-right"}
-                width={11}
-                height={11}
-                aria-hidden
-              />
+
               <Icon name="ph:arrow-u-up-left" width={13} height={13} aria-hidden />
               <span className="cr-eyebrow">Chart edits this session</span>
               <span className="cr-mono">{audit.length}</span>
@@ -1473,18 +1457,13 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
           </section>
 
           <section className="cr-log__section" data-open={logSection === "answered"}>
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-log__head focus-ring"
               aria-expanded={logSection === "answered"}
               onClick={() => setLogSection((current) => (current === "answered" ? null : "answered"))}
             >
-              <Icon
-                name={logSection === "answered" ? "ph:caret-down" : "ph:caret-right"}
-                width={11}
-                height={11}
-                aria-hidden
-              />
+
               <Icon name="ph:path" width={13} height={13} aria-hidden />
               <span className="cr-eyebrow">Decisions answered</span>
               <span className="cr-mono">{answered.length}</span>
@@ -1526,18 +1505,13 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
 
           {!focusMode ? (
             <div className="cr-disclosure">
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 className="cr-disclosure__toggle focus-ring"
                 aria-expanded={state.helpOpen}
                 onClick={() => patch({ helpOpen: !state.helpOpen })}
               >
-                <Icon
-                  name={state.helpOpen ? "ph:caret-down" : "ph:caret-right"}
-                  width={11}
-                  height={11}
-                  aria-hidden
-                />
+
                 <span className="cr-eyebrow">How to work this room</span>
                 <span className="cr-disclosure__fill" />
                 <span className="cr-mono">
@@ -1553,7 +1527,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 </span>
               </button>
               {state.helpOpen ? (
-                <div className="cr-overlay">
+                <div data-disclosure-content="" className="cr-overlay">
                   <div className="cr-help__grid" style={{ "--cr-help-cols": String(helpColumns) } as CSSProperties}>
                     {helpTips.map(([iconName, title, body]) => (
                       <span key={title} className="cr-help__tip">

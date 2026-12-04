@@ -2416,7 +2416,7 @@ export function FamiliarAnalyticsContent({
             </span>
             Deep dives
           </span>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className={`fa-foot__btn${deepDive === "signals" ? " is-open" : ""} focus-ring`}
             aria-expanded={deepDive === "signals"}
@@ -2427,9 +2427,8 @@ export function FamiliarAnalyticsContent({
             <span className="fa-band-count">
               {windowReports.length} · {reviewQueue.length} queued
             </span>
-            <Icon name="ph:caret-up" className="fa-foot__caret" width={11} aria-hidden />
           </button>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className={`fa-foot__btn${deepDive === "model" ? " is-open" : ""} focus-ring`}
             aria-expanded={deepDive === "model"}
@@ -2440,7 +2439,6 @@ export function FamiliarAnalyticsContent({
             <span className="fa-band-count">
               {model.executionAnalytics?.windows[windowId].attempts ?? 0} {COUNT_LABELS.runtimeAttempts.toLowerCase()}
             </span>
-            <Icon name="ph:caret-up" className="fa-foot__caret" width={11} aria-hidden />
           </button>
           <span className="fa-foot__meta">
             {updatedAt ? <>Updated <RelativeTime iso={updatedAt} /></> : "Not loaded yet"}
@@ -2476,13 +2474,14 @@ export function FamiliarAnalyticsContent({
               <CovenButton
                 variant="ghost"
                 density="compact"
-                size="icon"
                 type="button"
-                className="fa-icon-btn focus-ring"
+                className="focus-ring"
+                data-disclosure-trigger=""
+                aria-expanded={true}
                 aria-label="Collapse summary"
                 onClick={() => setDeepDive(null)}
               >
-                <Icon name="ph:caret-down" width={12} aria-hidden />
+                Hide
               </CovenButton>
             </div>
             {threadSignalsAggregate ? (
@@ -2529,13 +2528,14 @@ export function FamiliarAnalyticsContent({
               <CovenButton
                 variant="ghost"
                 density="compact"
-                size="icon"
                 type="button"
-                className="fa-icon-btn focus-ring"
+                className="focus-ring"
+                data-disclosure-trigger=""
+                aria-expanded={true}
                 aria-label="Collapse summary"
                 onClick={() => setDeepDive(null)}
               >
-                <Icon name="ph:caret-down" width={12} aria-hidden />
+                Hide
               </CovenButton>
             </div>
             <RuntimePerformanceSection

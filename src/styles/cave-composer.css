@@ -745,9 +745,8 @@
   list-style: none;
 }
 
-.cave-mobile-context-trigger::-webkit-details-marker {
-  display: none;
-}
+.cave-mobile-context .ui-disclosure__body { display: contents; }
+.cave-mobile-context .ui-disclosure__body[hidden] { display: none; }
 
 .cave-mobile-context-panel {
   position: absolute;
@@ -769,7 +768,7 @@
   transition: max-height var(--duration-base) var(--ease-decelerate), opacity var(--duration-fast) var(--ease-standard);
 }
 
-.cave-mobile-context[open] .cave-mobile-context-panel {
+.cave-mobile-context[data-expanded="true"] .cave-mobile-context-panel {
   max-height: min(52vh, 360px);
   overflow-y: auto;
   overscroll-behavior: contain;

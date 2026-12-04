@@ -16,7 +16,7 @@ const styles = [
 
 assert.match(
   source,
-  /function MobileChatContextMenu[\s\S]*<details className="cave-mobile-context"/,
+  /function MobileChatContextMenu[\s\S]*<DisclosurePanel className="cave-mobile-context"/,
   "Mobile chat should expose session/task/runtime context in a compact disclosure",
 );
 
@@ -88,7 +88,7 @@ assert.match(
 
 assert.match(
   styles,
-  /\.cave-mobile-context\[open\] \.cave-mobile-context-panel[\s\S]*max-height\s*:\s*min\(52vh, 360px\)/,
+  /\.cave-mobile-context\[data-expanded="true"\] \.cave-mobile-context-panel[\s\S]*max-height\s*:\s*min\(52vh, 360px\)/,
   "Mobile context drawer should expand to a bounded, scrollable panel",
 );
 

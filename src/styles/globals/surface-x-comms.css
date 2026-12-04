@@ -2122,7 +2122,7 @@
   max-width: none;
   text-align: start;
 }
-.x-comms-card-head .ui-disclosure__caret {
+.x-comms-card-head .ui-disclosure__action {
   grid-column: 2;
   grid-row: 1;
 }

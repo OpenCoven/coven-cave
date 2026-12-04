@@ -292,63 +292,15 @@
   padding: var(--space-2) var(--space-3);
 }
 
-/* ── Agent-work line (chat-revamp 1b) ───────────────────────────────────────
-   Settled tool activity collapses to ONE bordered inline row above the answer:
-   chevron + "Worked for <duration> · <N> steps · ran <cmd>". Collapsed, the
-   <details> shrinks to a fit-content chip (the border rides the summary);
-   open, it widens back into the familiar full-width activity panel. These
-   rules sit AFTER the .cave-chat-linear .cave-tool-group override above so
-   the compound class wins at equal specificity. */
-.cave-tool-group.cave-work-line {
-  width: fit-content;
-  max-width: 100%;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  padding: 0;
-}
+/* The tool group shares the same full-width disclosure as other transcript details. */
+.cave-tool-group.cave-work-line { width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; }
 
-.cave-tool-group.cave-work-line > .cave-tool-summary {
-  display: inline-flex;
-  min-height: var(--space-8);
-  max-width: 100%;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  padding: 0 var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-.cave-tool-group.cave-work-line > .cave-tool-summary:hover {
-  border-color: color-mix(in oklch, var(--border-strong) 70%, var(--border-hairline));
-  color: var(--text-secondary);
-}
-
-.cave-tool-group.cave-work-line[open] {
+.cave-tool-group.cave-work-line[data-expanded="true"] {
   width: 100%;
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control);
   background: color-mix(in oklch, var(--bg-panel) 26%, transparent);
   padding: var(--space-2) var(--space-3);
-}
-
-/* Open, the chip becomes the panel's header row and takes the shared
-   summary grammar back: no border, the bleed margin, the hover fill. */
-.cave-tool-group.cave-work-line[open] > .cave-tool-summary {
-  min-height: var(--space-6);
-  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
-  border: 0;
-  border-radius: var(--radius-control);
-  padding: var(--space-1) var(--space-2);
-  color: var(--text-secondary);
 }
 
 .cave-work-line__label {

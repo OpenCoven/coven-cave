@@ -258,17 +258,6 @@
   font-size: var(--text-sm);
 }
 
-.chat-spec-reader__metadata summary {
-  width: fit-content;
-  padding: var(--space-2) 0;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-}
-
-.chat-spec-reader__metadata summary:hover {
-  color: var(--text-primary);
-}
-
 .chat-spec-reader__metadata pre {
   margin: var(--space-2) 0 0;
   padding: var(--space-4);

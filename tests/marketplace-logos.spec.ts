@@ -206,9 +206,9 @@ test("unavailable inventory recovers each source and preserves partial results",
   await expect(recovery.getByRole("heading", { name: "Couldn’t load your collection" })).toBeVisible();
   await expect(panel.getByRole("group", { name: "Card layout" })).toHaveCount(0);
   await expect(panel.getByText("Build your first skill")).toHaveCount(0);
-  await recovery.locator("summary").click();
+  await recovery.locator("button.ui-disclosure__trigger").click();
   await expect(recovery.getByText(diagnostic, { exact: false }).first()).toBeVisible();
-  await recovery.locator("summary").click();
+  await recovery.locator("button.ui-disclosure__trigger").click();
   await panel.screenshot({ path: info.outputPath("marketplace-recovery.png"), animations: "disabled" });
   toolsAvailable = true;
   await recovery.getByRole("button", { name: "Retry" }).click();

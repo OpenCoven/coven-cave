@@ -1,7 +1,7 @@
 "use client";
 
-import { Disclosure, DisclosureList } from "@/components/ui/disclosure";
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { DisclosurePanel, Disclosure, DisclosureList } from "@/components/ui/disclosure";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Icon } from "@/lib/icon";
@@ -33,15 +33,6 @@ const OBSERVATION_COPY = {
   stale: "Last-known session list. Refresh is delayed or failed.",
   unavailable: "Session list unavailable. Attention and work cannot be confirmed.",
 };
-
-function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
-  if (event.key !== "Escape" || !event.currentTarget.open) return false;
-  event.preventDefault();
-  event.stopPropagation();
-  event.currentTarget.open = false;
-  event.currentTarget.querySelector("summary")?.focus();
-  return true;
-}
 
 export function HomeOverview(props: Props) {
   const id = useId();
@@ -79,7 +70,11 @@ export function HomeOverview(props: Props) {
       }
       // The row may have moved into an overflow disclosure.
       for (let parent = button.parentElement; parent; parent = parent.parentElement) {
-        if (parent instanceof HTMLDetailsElement && parent.querySelector(":scope > summary") !== button) parent.open = true;
+        if (parent.classList.contains("ui-disclosure__body") && parent.hidden) {
+          parent.parentElement?.querySelector<HTMLButtonElement>(":scope > .ui-disclosure__header > button")?.click();
+          requestAnimationFrame(() => button.focus({ preventScroll: true }));
+          return;
+        }
       }
       button.focus({ preventScroll: true });
     }
@@ -90,29 +85,25 @@ export function HomeOverview(props: Props) {
     const summaryKey = JSON.stringify([row.id, "summary"]);
     const openKey = JSON.stringify([row.id, "open"]);
     return <li key={row.id} className="home-overview__item">
-      <details open={expanded.has(row.id)} onToggle={(event) => {
-        const open = event.currentTarget.open;
+      <DisclosurePanel open={expanded.has(row.id)} onOpenChange={(open) => {
         setExpanded((previous) => {
           if (previous.has(row.id) === open) return previous;
           const next = new Set(previous);
           if (open) next.add(row.id); else next.delete(row.id);
           return next;
         });
-      }} onKeyDown={(event) => {
-        if (!closeOnEscape(event)) return;
-        setExpanded((previous) => { const next = new Set(previous); next.delete(row.id); return next; });
-      }}>
-      <summary className="home-overview__row focus-ring" data-home-session={row.id}
-        ref={(node) => { if (node) buttons.current.set(summaryKey, node); else buttons.current.delete(summaryKey); }}
-        onFocus={(event) => { focused.current = { key: summaryKey, node: event.currentTarget }; }}
-        onBlur={(event) => { if (event.relatedTarget || event.currentTarget.isConnected) focused.current = null; }}>
+      }} triggerProps={{
+        className: "home-overview__row",
+        "data-home-session": row.id,
+        ref: (node) => { if (node) buttons.current.set(summaryKey, node); else buttons.current.delete(summaryKey); },
+        onFocus: event => { focused.current = { key: summaryKey, node: event.currentTarget }; },
+        onBlur: event => { if (event.relatedTarget || event.currentTarget.isConnected) focused.current = null; },
+      }} summary={<>
         <Icon name={state.icon} width={16} aria-hidden />
         <span className="home-overview__body"><span className="home-overview__title">{row.title || "Untitled session"}</span>
           <span className="home-overview__meta">{row.familiarId ? names.get(row.familiarId) ?? row.familiarId : "Familiar not recorded"} · {state.label} · <RelativeTime iso={row.updated_at} now={now} fallback="Update time not reported" /></span>
         </span>
-        <span className="home-overview__hint">Details</span>
-        <Icon name="ph:caret-right" width={12} aria-hidden />
-      </summary>
+      </>}>
       <div className="home-overview__references">
         <dl><dt>Session</dt><dd><code>{row.id}</code></dd><dt>Familiar reference</dt><dd><code>{row.familiarId || "Not recorded"}</code></dd><dt>Project root</dt><dd><code>{row.project_root || "Not recorded"}</code></dd><dt>Governed identity revision</dt><dd>Not supplied by this session list</dd></dl>
         <Button variant="ghost" aria-label={`Open conversation: ${row.title || "Untitled session"}`}
@@ -120,7 +111,7 @@ export function HomeOverview(props: Props) {
           onFocus={(event) => { focused.current = { key: openKey, node: event.currentTarget }; }} onBlur={(event) => { if (event.relatedTarget || event.currentTarget.isConnected) focused.current = null; }}
           onClick={() => props.onOpenSession(row.id, row.familiarId ?? null)}>Open conversation</Button>
       </div>
-      </details>
+      </DisclosurePanel>
     </li>;
   }
 

@@ -739,7 +739,6 @@
 .mk-recovery h3 { font-size: var(--text-base); font-weight: 600; color: var(--text-primary); }
 .mk-recovery p { color: var(--text-secondary); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .mk-recovery .ui-disclosure { margin-top: var(--space-3); background: transparent; border: 0; }
-.mk-recovery .ui-disclosure__trigger { width: fit-content; padding-inline: 0; min-height: var(--space-8); }
 @container marketplace (min-width: 840px) { .mk-mobile-filters { display: none; } }
 @container marketplace (max-width: 32rem) {
   .mk-recovery { grid-template-columns: auto 1fr; padding: var(--space-4); }
@@ -748,4 +747,3 @@
 }
 
 .mk-inventory[data-sparse] { max-width: 52rem; padding-block-start: clamp(var(--space-5), 6cqi, calc(2 * var(--space-8))); }
-.mk-recovery .ui-disclosure > summary.ui-disclosure__trigger { width: fit-content; background: transparent; }

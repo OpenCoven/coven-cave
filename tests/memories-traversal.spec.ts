@@ -106,7 +106,7 @@ test("a stitch keeps its format, captures a source and opens the manually sewn e
   await page.getByRole("menuitem", { name: "New stitch", exact: true }).click();
   const intake = page.getByTestId("stitch-intake");
   await expect(intake.getByRole("button", { name: "Add pin" })).toBeDisabled();
-  const format = intake.locator("summary").filter({ hasText: "Format and collection" });
+  const format = intake.getByRole("button", { name: /Format and collection/ });
   await format.click();
   await intake.getByRole("button", { name: "Decision record" }).click();
   await format.click();

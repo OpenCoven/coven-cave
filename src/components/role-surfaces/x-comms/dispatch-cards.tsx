@@ -60,10 +60,10 @@ export function ControlCard({
       open={open}
       onToggle={onToggle}
       headAction={
-        <Button
+        <Button data-disclosure-trigger="verb"
           variant="ghost"
           size="xs"
-          trailingIcon={whyOpen ? "ph:caret-up" : "ph:caret-down"}
+
           aria-expanded={whyOpen}
           onClick={onToggleWhy}
         >
@@ -212,7 +212,7 @@ export function TrendsCard({
         })}
       </ul>
 
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="x-comms-timing focus-ring"
         aria-expanded={timingOpen}
@@ -221,12 +221,7 @@ export function TrendsCard({
         <span className="x-comms-timing-head">
           <span>best time to post</span>
           <span>
-            <Icon
-              name={timingOpen ? "ph:caret-up" : "ph:caret-down"}
-              width={11}
-              height={11}
-              aria-hidden
-            />
+
           </span>
         </span>
         <span className="x-comms-timing-value">

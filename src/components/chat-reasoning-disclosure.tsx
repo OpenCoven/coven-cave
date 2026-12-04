@@ -1,6 +1,6 @@
 "use client";
 
-import { Disclosure } from "@opencoven/ui/components/ui/disclosure";
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { useState, type ReactNode } from "react";
 import { useShowThinking } from "@/lib/reasoning-visibility";
 
@@ -20,19 +20,10 @@ export function ChatReasoningDisclosure({ pending, summary, children }: {
   // preference is known, rather than paint the opposite saved state first.
   if (!ready) return null;
   return (
-    <Disclosure
-      className="cave-reasoning-block mt-3"
-      summary={summary}
-      summaryClassName="cave-tool-summary focus-ring"
-      bodyClassName="p-0"
-      data-default-collapsed="true"
-      data-streaming={pending || undefined}
-      open={open || undefined}
-      onToggle={(event) => {
-        if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
-      }}
-    >
+    <DisclosurePanel className="cave-reasoning-block mt-3" data-default-collapsed="true"
+      data-streaming={pending || undefined} open={open} onOpenChange={setOpen}
+      triggerProps={{ className: "cave-tool-summary" }} summary={summary}>
       {children}
-    </Disclosure>
+    </DisclosurePanel>
   );
 }

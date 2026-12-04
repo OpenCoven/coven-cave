@@ -120,7 +120,7 @@ test("New task preserves editable fields when optional details collapse", async 
   await form.getByRole("textbox", { name: "Title" }).fill("Review the Board");
   await form.getByRole("textbox", { name: "Notes" }).fill("Verify shared controls");
   await expect(create).toBeEnabled();
-  const more = form.locator("summary").filter({ hasText: "More options" });
+  const more = form.getByRole("button", { name: /More options/ });
   await more.press("Enter");
   const start = form.getByLabel("Start date", { exact: true });
   await start.fill("2026-12-04");
