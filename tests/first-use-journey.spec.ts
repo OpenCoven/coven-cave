@@ -125,6 +125,8 @@ test("conversation setup keeps the draft and footer available during timeout rec
   await help.press("Enter");
   await expect(help).toHaveAttribute("aria-expanded", "true");
   const steps = guide.getByRole("list", { name: "Working with familiars" });
+  const guidanceCard = guide.locator('[data-slot="card"]').filter({ has: help });
+  await expect(guidanceCard.locator('[data-slot="card-content"]')).toContainText("Before sending");
   await expect(steps.getByRole("listitem")).toHaveCount(3);
   await expect(steps.locator('[data-slot="list-row"]')).toHaveCount(3);
   await expect(help.locator('[data-slot="badge"]')).toHaveText("3 steps");

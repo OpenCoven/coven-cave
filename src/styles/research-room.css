@@ -310,9 +310,6 @@
 .research-source-attach { display: grid; gap: 5px; margin-bottom: 8px; }
 .research-source-attach__error { margin: 0; font-size: 9.5px; color: var(--destructive, oklch(0.68 0.18 25)); }
 .research-source-attach input[aria-invalid="true"] { border-color: var(--destructive, oklch(0.68 0.18 25)); }
-.research-source-attach-disclosure { margin-bottom: 8px; font-size: 10px; color: var(--text-muted); }
-.research-source-attach-disclosure summary { width: fit-content; cursor: pointer; }
-.research-source-attach-disclosure[open] summary { margin-bottom: 7px; }
 .research-source-filters { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .research-source-filters button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; font-family: var(--font-mono); font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); border: 1px solid var(--border); border-radius: var(--radius-pill); background: transparent; cursor: pointer; }
 .research-source-filters button span { color: var(--text-secondary); }

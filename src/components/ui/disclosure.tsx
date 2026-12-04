@@ -1,7 +1,7 @@
 "use client";
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { Card } from "@opencoven/ui/components/ui/card";
+import { Card, CardContent } from "@opencoven/ui/components/ui/card";
 import { useId, useRef, useState, type ComponentPropsWithRef, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Icon, type IconName } from "@/lib/icon";
@@ -33,7 +33,7 @@ export function DisclosureButton({ expanded, children, preview, className = "", 
   );
 }
 
-export function DisclosurePanel({ summary, preview, children, className = "", open, defaultOpen = false, onOpenChange, triggerProps, actions, onKeyDown, ...props }: PanelProps) {
+export function DisclosurePanel({ summary, preview, children, className = "", open, defaultOpen = false, onOpenChange, triggerProps, actions, onKeyDown, framed = false, ...props }: PanelProps & { framed?: boolean }) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const [localOpen, setLocalOpen] = useState(defaultOpen);
@@ -44,7 +44,9 @@ export function DisclosurePanel({ summary, preview, children, className = "", op
     onOpenChange?.(value);
   }
 
-  return <div {...props} ref={root} className={`ui-disclosure ${className}`} data-expanded={expanded} onKeyDown={event => {
+  const Surface = framed ? Card : "div";
+  const Body = framed ? CardContent : "div";
+  return <Surface {...props} ref={root} className={`ui-disclosure${framed ? " ui-disclosure--card" : ""} ${className}`} data-expanded={expanded} onKeyDown={event => {
     onKeyDown?.(event);
     if (event.defaultPrevented || event.key !== "Escape" || !expanded) return;
     event.preventDefault();
@@ -59,12 +61,12 @@ export function DisclosurePanel({ summary, preview, children, className = "", op
       }}>{summary}</DisclosureButton>
       {actions}
     </div>
-    <div className="ui-disclosure__body" id={id} hidden={!expanded}>{children}</div>
-  </div>;
+    <Body className="ui-disclosure__body" id={id} hidden={!expanded}>{children}</Body>
+  </Surface>;
 }
 
 export function Disclosure(props: Omit<PanelProps, "children"> & { children: ReactElement | ReactElement[] }) {
-  return <DisclosurePanel {...props} />;
+  return <DisclosurePanel {...props} framed />;
 }
 
 /** A single card containing prose, form fields, or a domain-specific view. */

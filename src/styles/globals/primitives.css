@@ -1697,6 +1697,28 @@ button.ui-disclosure__trigger {
   overflow-wrap: anywhere;
   container: disclosure-body / inline-size;
 }
+/* Form and settings disclosures share one card. Transcript rows keep their own surface. */
+.ui-disclosure--card > .ui-disclosure__header { border-radius: inherit; }
+.ui-disclosure--card > .ui-disclosure__header > .ui-disclosure__trigger {
+  border: 0;
+  border-radius: inherit;
+  padding-inline: var(--space-4);
+  background: transparent;
+}
+.ui-disclosure--card > .ui-disclosure__header .ui-disclosure__action {
+  background: transparent;
+  padding: 0;
+}
+.ui-disclosure--card > .ui-disclosure__body {
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border-hairline);
+  border-radius: 0;
+  background: transparent;
+}
+@media (hover: hover) {
+  .ui-disclosure--card > .ui-disclosure__header > .ui-disclosure__trigger:hover { background: var(--bg-hover); }
+}
 .ui-disclosure__body[hidden] { display: none; }
 .ui-disclosure__body > * { min-width: 0; }
 .ui-disclosure__body > :is(.ui-disclosure__list, .ui-disclosure__section):only-child { padding: 0; border: 0; background: transparent; box-shadow: none; }

@@ -1,7 +1,6 @@
 "use client";
 
 import { Badge } from "@opencoven/ui/components/ui/badge";
-import { Card } from "@opencoven/ui/components/ui/card";
 import { ListRow } from "@opencoven/ui/components/ui/list-row";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
@@ -351,21 +350,20 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
             {project ? <FirstUseProjectPreview key={project.id} name={project.name} root={project.root} /> : <div className="first-use-project-preview"><Icon name="ph:folder-open" aria-hidden /><h2>Choose your starting point</h2><p>Bring a project you already have, or create a dedicated local starter folder.</p><p className="first-use-fine">The starter folder is created at {payload.starterRoot ?? "your configured workspace’s cave-starter folder"}.</p></div>}<div className="first-use-preview-note"><Icon name="ph:seal-check" aria-hidden /><p>{accessChoice === "full" ? `Review Full access for ${actor?.display_name ?? "your familiar"} to this folder before continuing.` : accessChoice === "read" ? "Read mode lets you explore and get suggestions without file modifications." : "You choose how your familiar can work in this folder."}</p></div>
           </aside> : null}
         </div>
-        <Card className="first-use-method">
-          <Disclosure
-            summary={<><Icon name="ph:book-open" width={16} aria-hidden /><span>Working with familiars</span></>}
-            preview={<Badge variant="neutral">{familiarGuidance.length} steps</Badge>}
-          >
-            <DisclosureList className="first-use-help" aria-label="Working with familiars" role="list">
-              {familiarGuidance.map(({ label, icon, description }) => (
-                <ListRow key={label} className="items-start gap-3 rounded-none hover:bg-transparent">
-                  <span className="first-use-help-icon"><Icon name={icon} width={16} aria-hidden /></span>
-                  <div><strong>{label}</strong><p>{description}</p></div>
-                </ListRow>
-              ))}
-            </DisclosureList>
-          </Disclosure>
-        </Card>
+        <Disclosure
+          className="first-use-method"
+          summary={<><Icon name="ph:book-open" width={16} aria-hidden /><span>Working with familiars</span></>}
+          preview={<Badge variant="neutral">{familiarGuidance.length} steps</Badge>}
+        >
+          <DisclosureList className="first-use-help" aria-label="Working with familiars" role="list">
+            {familiarGuidance.map(({ label, icon, description }) => (
+              <ListRow key={label} className="items-start gap-3 rounded-none hover:bg-transparent">
+                <span className="first-use-help-icon"><Icon name={icon} width={16} aria-hidden /></span>
+                <div><strong>{label}</strong><p>{description}</p></div>
+              </ListRow>
+            ))}
+          </DisclosureList>
+        </Disclosure>
       </>}
       </div>
       {payload && (view !== "assistant" || actor) && <footer className="first-use-footer">

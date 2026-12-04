@@ -55,7 +55,7 @@ Run `pnpm dev:ui /path/to/OpenCoven/ui` from the consumer worktree to watch upst
 
 ### Inline disclosure inventory
 
-Use `Disclosure` for a button-shaped summary that reveals content in place. Pass a concise label and, when the caller has one, a meaningful status or count in `preview`. The native summary exposes its open state and supports Enter and Space. Escape closes the innermost open disclosure and returns focus. The expanded panel uses the same radius, surface, spacing, and focus tokens across appearances.
+Use `Disclosure` for a button-shaped summary that reveals content in place. Pass a concise label and, when the caller has one, a meaningful status or count in `preview`. The shared button exposes its expanded state and supports Enter and Space. Standard disclosures render one public OpenCoven Card with a CardContent panel. Transcript and streaming rows use DisclosurePanel when their surrounding conversation already provides a surface. Escape closes the innermost open disclosure and returns focus. The expanded panel uses the same radius, surface, spacing, and focus tokens across appearances.
 
 Compose each disclosure body from shared parts. Use `DisclosureStatusCards` for current state and timestamps, `DisclosureFacts` for labelled values, `DisclosureList` for rows, and `DisclosureSection` for narrative, forms, or technical output. Use `DisclosureNote` for interpretation and `DisclosureActions` for footer buttons. Inline form actions use Cave’s `Button` variants. The UI consistency check enforces these boundaries in production JSX. Status cards stack on narrow containers and long values wrap inside the card.
 

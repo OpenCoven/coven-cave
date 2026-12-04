@@ -168,22 +168,7 @@
 }
 
 .first-use-context-summary > .ui-btn { color: var(--text-secondary); }
-.first-use-method button.ui-disclosure__trigger {
-  border: 0;
-  border-radius: inherit;
-  padding-inline: var(--space-4);
-  background: transparent;
-}
-.first-use-method :is(.ui-disclosure, .ui-disclosure__header) { border-radius: inherit; }
-.first-use-method .ui-disclosure__action { padding: 0; background: transparent; }
-.first-use-method .ui-disclosure__body {
-  margin: 0;
-  padding: var(--space-1) var(--space-4);
-  border: 0;
-  border-block-start: 1px solid var(--border-hairline);
-  border-radius: 0;
-  background: transparent;
-}
+.first-use-method .ui-disclosure__body { padding-block: var(--space-1); }
 .first-use-help { list-style: none; margin: 0; }
 .first-use-help > li { padding-block: var(--space-3); }
 .first-use-help-icon {
@@ -201,9 +186,6 @@
 @container first-use (max-width: 21rem) {
   .first-use-method button.ui-disclosure__trigger { gap: var(--space-2); padding-inline: var(--space-3); }
   .first-use-method .ui-disclosure__label > svg { display: none; }
-}
-@media (hover: hover) {
-  .first-use-method button.ui-disclosure__trigger:hover { background: var(--bg-hover); }
 }
 @media (pointer: coarse) {
   .first-use-secondary-actions .ui-btn { min-height: var(--touch-target); }

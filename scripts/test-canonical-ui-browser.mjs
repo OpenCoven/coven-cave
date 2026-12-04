@@ -45,7 +45,7 @@ const groups = [
       "tests/marketplace-logos.spec.ts",
       "tests/canonical-ui-consumer.spec.ts",
       "tests/marketplace-skill-builder.spec.ts",
-      "tests/home-continue-carousel.spec.ts",
+      "tests/chat-first-workspace.spec.ts",
       "tests/canonical-role-controls.spec.ts",
       "tests/canonical-switch.spec.ts",
       "tests/canonical-file-picker.spec.ts",
