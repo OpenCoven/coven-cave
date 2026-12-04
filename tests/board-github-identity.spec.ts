@@ -114,13 +114,20 @@ test("New task preserves editable fields when optional details collapse", async 
   const empty = page.getByText("Queue your first task", { exact: true });
   await expect(empty).toBeVisible();
   await empty.locator("..").getByRole("button", { name: "New task" }).click();
-  const form = page.getByRole("dialog");
-  const create = form.getByRole("button", { name: "Create", exact: true });
+  const form = page.getByRole("dialog", { name: "New task" });
+  const create = form.getByRole("button", { name: "Create task", exact: true });
   await expect(create).toBeDisabled();
+  const properties = form.getByRole("group", { name: "Task properties" });
+  for (const name of ["Status", "Priority", "Project", "Familiar"]) {
+    await expect(properties.getByRole("button", { name: new RegExp("^" + name + ":") })).toBeVisible();
+  }
+  const more = form.getByRole("button", { name: /More options/ });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await form.screenshot({ path: info.outputPath("new-task-closed.png"), animations: "disabled" });
   await form.getByRole("textbox", { name: "Title" }).fill("Review the Board");
   await form.getByRole("textbox", { name: "Notes" }).fill("Verify shared controls");
   await expect(create).toBeEnabled();
-  const more = form.getByRole("button", { name: /More options/ });
   await more.press("Enter");
   const start = form.getByLabel("Start date", { exact: true });
   await start.fill("2026-12-04");
@@ -128,6 +135,7 @@ test("New task preserves editable fields when optional details collapse", async 
   await start.press("Tab");
   await more.click();
   await expect(start).toBeHidden();
+  await expect(more).toContainText("1 of 5 set");
   await more.click();
   await expect(form.getByRole("textbox", { name: "Notes" })).toHaveValue("Verify shared controls");
   await expect(start).toHaveValue("2026-12-04");
