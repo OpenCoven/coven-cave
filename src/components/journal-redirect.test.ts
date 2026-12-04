@@ -118,7 +118,7 @@ assert.match(artifactViewer, /Saved to Canvas/, "save-to-canvas confirms inline 
 // setMode, which owns the Grimoire Journal remap (cave-nwi8).
 assert.match(
   ws,
-  /const \[mode, setModeRaw\] = useState<CaveMode>\("home"\)/,
+  /const \[mode, setModeRaw\] = useState<CaveMode>\("chat"\)/,
   "fresh launches do not restore a familiar-owned journal surface",
 );
 assert.match(

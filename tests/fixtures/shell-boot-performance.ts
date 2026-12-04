@@ -4,12 +4,12 @@ import { PERFORMANCE_BUDGETS } from "../../src/lib/performance-budgets.ts";
  * The fixed workload behind `shell.warm-boot.p95-ms` and
  * `shell.offline-boot.p95-ms` (#6333, under #6119).
  *
- * "Interactive" is the Home composer accepting a keystroke, not the server
+ * "Interactive" is the Chat composer accepting a keystroke, not the server
  * answering: the textarea exists, hydration effects have run (`readOnly` has
  * flipped to false), it is not disabled, and a real key lands in its value.
  *
  * Warm: the production server and the browser process have already served and
- * run Home once, then each measured trial opens a fresh page in that primed
+ * run Chat once, then each measured trial opens a fresh page in that primed
  * context with the daemon poll reporting a running local daemon. Offline: the
  * same priming, but the daemon poll says the local daemon is offline. In both
  * modes every request outside the local server origin is aborted, and because
@@ -20,8 +20,8 @@ export const SHELL_BOOT_PERFORMANCE_PROFILE = Object.freeze({
   trials: 100,
   modes: Object.freeze(["warm", "offline"] as const),
   viewport: Object.freeze({ width: 1440, height: 900 }),
-  route: "/?mode=home",
-  composerName: "Chat message",
+  route: "/",
+  composerName: "Message",
   keystroke: "k",
   // Positive control: six stalled trials per mode move the nearest-rank p95
   // (sorted sample 95 of 100) past the ceiling while 94 clean trials remain.

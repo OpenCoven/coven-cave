@@ -67,11 +67,11 @@ assert.doesNotMatch(
   "the embedded chat list carries no duplicate Home control",
 );
 
-// ── Home-first boot: the app opens on Home; chat is one step away. ──
+// ── Chat-first boot. ──
 assert.match(
   workspace,
-  /const \[mode, setModeRaw\] = useState<CaveMode>\("home"\)/,
-  "workspace should boot into home mode",
+  /const \[mode, setModeRaw\] = useState<CaveMode>\("chat"\)/,
+  "workspace should boot into Chat",
 );
 assert.doesNotMatch(workspace, /const exitChatMode = useCallback/, "workspace should not keep the unused prior-surface exit helper");
 assert.doesNotMatch(workspace, /lastNonChatMode/, "workspace should not track a stale prior-surface contract");

@@ -318,24 +318,37 @@ test("revoked defaults require repair and preserve their stable identities", asy
   expect(f.sends).toEqual([]);
 });
 
-test("opening the guide at Home send preserves the draft and attachments", async ({ page }) => {
+async function openChatBeforeIntroduction(page: Page) {
+  const mobile = (page.viewportSize()?.width ?? 0) < 768;
+  if (mobile) {
+    const session = { id: "intro-chat", title: "Setup context", familiarId: "nova", project_root: PROJECT.root, harness: "codex", status: "completed", hasLocalConversation: true, created_at: "2026-11-11T00:00:00.000Z", updated_at: "2026-11-11T00:00:00.000Z" };
+    await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [session] } }));
+    await page.route("**/api/chat/conversation/intro-chat", route => route.fulfill({ json: {
+      ok: true,
+      conversation: { sessionId: session.id, familiarId: "nova", harness: "codex", title: session.title, turns: [], createdAt: session.created_at, updatedAt: session.updated_at },
+      context: null,
+    } }));
+  }
+  await page.goto(mobile ? "/#chat-intro-chat" : "/");
+  return page.getByTestId("chat-main");
+}
+
+test("opening the guide at Chat send preserves the draft and attachments", async ({ page }) => {
   const f = await fixture(page, advanceFirstUse(createFirstUseState(), { kind: "outcome", outcome: "plan" }));
   await page.addInitScript(() => {
     localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("first-project"));
     localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "first-project": ["nova"] }));
   });
-  await page.goto("/?mode=home");
-  const home = page.locator(".home-composer-root");
-  await home.getByRole("textbox", { name: "Chat message" }).fill("Keep this outcome and its evidence");
-  await home.locator('input[type="file"]').setInputFiles({ name: "evidence.txt", mimeType: "text/plain", buffer: Buffer.from("Acceptance evidence") });
-  await expect(home).toContainText("evidence.txt");
-  await home.getByRole("button", { name: "Send message", exact: true }).click();
+  const chat = await openChatBeforeIntroduction(page);  await chat.getByRole("textbox", { name: "Message" }).fill("Keep this outcome and its evidence");
+  await chat.locator('input[type="file"]').first().setInputFiles({ name: "evidence.txt", mimeType: "text/plain", buffer: Buffer.from("Acceptance evidence") });
+  await expect(chat).toContainText("evidence.txt");
+  await chat.getByRole("button", { name: "Send message", exact: true }).click();
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await expect(guide).toBeVisible();
   expect(f.sends).toEqual([]);
   await guide.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(home.getByRole("textbox", { name: "Chat message" })).toHaveValue("Keep this outcome and its evidence");
-  await expect(home).toContainText("evidence.txt");
+  await expect(chat.getByRole("textbox", { name: "Message" })).toHaveValue("Keep this outcome and its evidence");
+  await expect(chat).toContainText("evidence.txt");
 });
 
 test("an unavailable runtime has a repair action and cannot finish default configuration", async ({ page }) => {
@@ -548,11 +561,9 @@ test("Enhance prompt and Enhance tasks open the introduction without calling a m
     localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("first-project"));
     localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "first-project": ["nova"] }));
   });
-  await page.goto("/?mode=home");
-  const home = page.locator(".home-composer-root");
-  const input = home.getByRole("textbox", { name: "Chat message", exact: true });
+  const chat = await openChatBeforeIntroduction(page);  const input = chat.getByRole("textbox", { name: "Message", exact: true });
   await input.fill("Keep my original outcome");
-  await home.getByRole("button", { name: "Composer actions", exact: true }).click();
+  await chat.getByRole("button", { name: "Tools", exact: true }).click();
   await page.getByRole("menuitem", { name: "Enhance prompt", exact: true }).click();
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await expect(guide).toBeVisible();
@@ -560,6 +571,7 @@ test("Enhance prompt and Enhance tasks open the introduction without calling a m
   await expect(input).toHaveValue("Keep my original outcome");
   expect(f.sends).toEqual([]);
   if ((page.viewportSize()?.width ?? 0) >= 768) {
+    await page.goto("/?mode=board");
     await page.getByRole("button", { name: /Enhance every open task/ }).click();
     await expect(guide).toBeVisible();
   }
@@ -714,28 +726,6 @@ test(`a compact skill invocation preserves the ${outcome === "failed" ? "origina
 }
 
 
-test("Home retains its draft and files when a non-acting default-scope member loses access", async ({ page }) => {
-  const initial: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova", "sage"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
-  const f = await fixture(page, initial);
-  await page.addInitScript(projectId => localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId })), PROJECT.id);
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [...FAMILIARS.map((f) => ({ ...f, projectAccess: "read" })), { ...FAMILIARS[0], id: "sage", display_name: "Sage", projectAccess: "read" }] } }));
-  await page.goto("/?mode=home");
-  await expect(page.getByRole("button", { name: "Continue setup", exact: true })).toBeVisible();
-  const home = page.locator(".home-composer-root");
-  const input = home.getByRole("textbox", { name: "Chat message" });
-  await input.fill("Keep the entire saved scope before starting");
-  await home.locator('input[type="file"]').setInputFiles({ name: "scope-evidence.txt", mimeType: "text/plain", buffer: Buffer.from("Scope evidence") });
-  await expect(home).toContainText("scope-evidence.txt");
-  f.revokeMember("sage"); // Registry/roster remain cached; Nova retains Read access.
-  await home.getByRole("button", { name: "Send message", exact: true }).click();
-  await page.getByRole("dialog", { name: "Choose a familiar", exact: true }).getByRole("button", { name: "Nova", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Get started with Cave" })).toBeVisible();
-  await page.getByRole("dialog", { name: "Get started with Cave" }).getByRole("button", { name: "Close", exact: true }).click();
-  await expect(input).toHaveValue("Keep the entire saved scope before starting");
-  await expect(home).toContainText("scope-evidence.txt");
-  expect(f.sends).toEqual([]);
-});
-
 test("an explicit All projects overview survives hydration with configured defaults", async ({ page }) => {
   const initial: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
   const f = await fixture(page, initial);
@@ -784,61 +774,6 @@ test("host Explore restores after a bound-chat deep link writes automatic compos
   expect(f.sends[1]).toMatchObject({ permissionMode: "read", noProject: true, prompt: "New work uses reviewed Explore", sessionId: null });
 });
 
-for (const leave of [false, true]) {
-  test(`automatic voice ${leave ? "stays closed after leaving its target" : "waits for project access before opening once"}`, async ({ page }) => {
-    const initial: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
-    const f = await fixture(page, initial);
-    await page.addInitScript((projectId) => {
-      localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId }));
-      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => new MediaStream() } });
-      Object.assign(window, { SpeechRecognition: class { start() {} stop() {} } });
-    }, PROJECT.id);
-    await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS.map((f) => ({ ...f, projectAccess: "read", voiceProvider: "elevenlabs" })) } }));
-    const session = { id: "voice-race", title: "Voice context", familiarId: "nova", project_root: PROJECT.root, harness: "codex", status: "completed", hasLocalConversation: true, created_at: "2026-11-11T00:00:00.000Z", updated_at: "2026-11-11T00:00:00.000Z" };
-    let minted = false;
-    let held = 0;
-    let calls = 0;
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => { release = resolve; });
-    await page.route("**/api/projects**", async (route) => {
-      if (minted && new URL(route.request().url()).searchParams.get("familiarId") === "nova") { held++; await gate; }
-      return route.fulfill({ json: { ok: true, projects: [{ ...PROJECT, access: "read" }] } });
-    });
-    await page.route("**/api/chat/conversation", async (route) => {
-      minted = true;
-      // Model a slow mint beyond the 2.5s actor-project cache lifetime.
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-      return route.fulfill({ json: { ok: true, sessionId: session.id } });
-    });
-    await page.route("**/api/chat/conversation/voice-race**", (route) => route.fulfill({ json: { ok: true, conversation: { sessionId: session.id, familiarId: "nova", harness: "codex", turns: [], createdAt: session.created_at, updatedAt: session.updated_at }, context: null } }));
-    await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: minted ? [session] : [] } }));
-    await page.route("**/api/voice/session", (route) => { calls++; return route.fulfill({ status: 503, json: { ok: false, error: "provider_error", hint: "Synthetic voice service" } }); });
-    await page.goto("/?mode=home");
-    const home = page.locator(".home-composer-root");
-    await expect(home.getByRole("button", { name: `Project: ${PROJECT.name}`, exact: false })).toBeVisible();
-    await home.getByRole("button", { name: "Composer actions", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Voice call", exact: true }).click();
-    await expect(page.getByTestId("chat-main")).toBeVisible();
-    await expect.poll(() => held).toBeGreaterThan(0);
-    await expect(page.getByRole("dialog", { name: "Nova", exact: true })).toHaveCount(0);
-    if (leave) {
-      await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", { detail: {} })));
-      await expect(page.getByTestId("chat-main").getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
-    }
-    release();
-    if (leave) {
-      await expect(page.getByTestId("chat-main").getByRole("textbox", { name: "Message", exact: true })).toBeEnabled();
-      await expect(page.getByRole("dialog", { name: "Nova", exact: true })).toHaveCount(0);
-      expect(calls).toBe(0);
-    } else {
-      await expect(page.getByRole("dialog", { name: "Nova", exact: true })).toBeVisible();
-      await expect.poll(() => calls).toBe(1);
-    }
-    expect(f.sends).toEqual([]);
-  });
-}
-
-
 test("a completed bound chat keeps its transcript space and opens guidance from Session options", async ({ page }) => {
   const initial: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
   const f = await fixture(page, initial);
@@ -866,7 +801,7 @@ test("a completed bound chat keeps its transcript space and opens guidance from 
   expect(f.sends).toEqual([]);
 });
 
-test("completed setup leaves Home after conversation use and stays available in Settings", async ({ page }) => {
+test("completed setup hides the Chat nudge after conversation use and stays available in Settings", async ({ page }) => {
   const selected = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
   const state = advanceFirstUse(selected, { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" });
   await fixture(page, state);
@@ -876,7 +811,7 @@ test("completed setup leaves Home after conversation use and stays available in 
   await page.evaluate(() => window.dispatchEvent(new Event("cave:chat-reply-completed")));
   await expect(nudge).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Chat message" })).toBeVisible();
+  await expect(page.locator(".chat-surface")).toBeVisible();
   await expect(nudge).toHaveCount(0);
   await page.goto("/settings");
   await page.locator(".settings-shell__sidebar").getByRole("button", { name: "General", exact: true }).click();

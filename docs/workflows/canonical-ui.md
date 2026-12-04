@@ -124,7 +124,6 @@ Use the public `FilePickerButton` for a labeled file chooser. The input owns nat
 
 | Surface owner | Hidden native input | Reason |
 | --- | --- | --- |
-| Home composer | `src/components/home-composer.tsx` | The portaled attachment menu and shortcut invoke the same file chooser. |
 | Chat composer | `src/components/chat-view.tsx` | The attachment action takes files from the menu and dispatches them into the current draft. |
 | Tasks | `src/components/board-inspector.tsx` | The shared attachment button and drag target use the same batch handler and attachment limit. |
 | Familiar Studio | `src/components/familiar-studio-inline.tsx` | The portrait itself is a keyboard-operable replace button and image drop target. |

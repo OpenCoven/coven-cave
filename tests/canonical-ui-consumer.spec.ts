@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { THEME_IDS } from "../src/lib/theme-palettes";
+import { installCompletedFirstUse } from "./fixtures/first-use";
+
+test.use({ serviceWorkers: "block" });
 
 test("the packed composer retains named palettes, local fonts and body portal focus", async ({ page }, info) => {
   const renderingErrors: string[] = [];
@@ -11,10 +14,21 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
-    localStorage.setItem("cave:first-use:suppressed", "1");
+    localStorage.setItem("cave:active-familiar", "nova");
   });
-  await page.goto("/?mode=home&demo=1");
-  const trigger = page.locator(".home-composer-card:visible").getByRole("button", { name: "Composer actions" });
+  const project = { id: "palette-project", name: "Palette test", root: "/tmp/palette-project", access: "write" };
+  await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true });
+  await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [
+    { id: "nova", display_name: "Nova", status: "active", harness: "codex" },
+  ] } }));
+  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [project] } }));
+  await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
+  await page.goto("/");
+  const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
+  const newSession = page.getByRole("button", { name: "New session", exact: true });
+  await expect(composer.or(newSession).first()).toBeVisible({ timeout: 45_000 });
+  if (!(await composer.isVisible())) await newSession.click();
+  const trigger = composer.getByRole("button", { name: "Tools", exact: true });
   // This class comes from the installed TabsTrigger. Read its name from the
   // rendered control so the test source cannot seed the Tailwind scanner.
   const activeTab = page.getByRole("tablist", { name: "Composer mode" }).getByRole("tab", { selected: true });
@@ -29,7 +43,7 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   });
   expect(hasPackedUtilities, "the installed tabs component contributes its active elevation utility").toBe(true);
   await trigger.click();
-  const menu = page.locator('[data-slot="menu-surface"].composer-plus__panel:visible');
+  const menu = page.locator('[data-slot="menu-surface"].composer-actions__panel:visible');
   await expect(menu).toBeVisible();
   const samples: Array<{ theme?: string; mode?: string; fill: string }> = [];
   for (const theme of THEME_IDS) {
@@ -113,7 +127,7 @@ test("corner radius follows a saved preference that arrives after Settings opens
   });
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
-    localStorage.setItem("cave:first-use:suppressed", "1");
+    localStorage.setItem("cave:active-familiar", "nova");
   });
   const group = page.getByRole("group", { name: "Corner radius", exact: true });
   try {
@@ -148,7 +162,7 @@ test("Backdrop saves slider edits and profile axes wait for Save changes", async
   });
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
-    localStorage.setItem("cave:first-use:suppressed", "1");
+    localStorage.setItem("cave:active-familiar", "nova");
   });
   await page.goto("/settings#appearance");
   const intensity = page.getByRole("slider", { name: "Backdrop intensity" });

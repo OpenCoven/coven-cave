@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 const FILES = [
   "../app/globals.css",
-  "../styles/home-composer.css",
+  "../styles/composer-slash-menu.css",
   "../styles/board.css",
   "../styles/cave-chat.css",
   // #3264 split sheets — keep the font-alias fence covering the moved rules.

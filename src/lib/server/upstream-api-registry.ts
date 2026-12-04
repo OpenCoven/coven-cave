@@ -161,14 +161,6 @@ export const UPSTREAM_APIS: readonly UpstreamApiEntry[] = [
     ],
   },
   {
-    id: "x-rss-bridge",
-    name: "rss.app timeline bridge",
-    purpose: "The Home Tweets feed, bridged from the OpenCoven X account.",
-    hosts: ["rss.app"],
-    auth: "none",
-    callers: ["src/app/api/home-tweets/route.ts"],
-  },
-  {
     id: "rss-feeds",
     name: "Default RSS feeds",
     purpose: "The Home news feed sources. Hosts also owned by another entry are declared there.",

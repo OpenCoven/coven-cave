@@ -1,3 +1,5 @@
+import { WORKSPACE_SHORTCUT_ITEMS } from "./workspace-navigation.ts";
+
 /**
  * Keyboard shortcut catalog — the single source of truth for the Shortcuts
  * sheet (⌘/ or `?`) and the Keyboard section of `/help`.
@@ -57,7 +59,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: "⌘B", description: "Toggle the left sidebar" },
       { keys: "⌘\\", description: "Toggle the list panel" },
       { keys: "⇧⌘B", description: "Toggle the right Chat panel" },
-      { keys: "⌘1–⌘5", description: "Jump to a surface (Home, Chat, Tasks, Rituals, Browser)" },
+      ...WORKSPACE_SHORTCUT_ITEMS.map(({ kbd, label }) => ({ keys: kbd, description: `Open ${label}` })),
       { keys: "⌘9", description: "Jump to Projects (Chat surface)" },
       { keys: "⌘[ / ⌘]", description: "Previous / next surface" },
       { keys: "⌥1–⌥9", description: "Select the Nth familiar" },
@@ -98,7 +100,6 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: "↵", description: "Send the message" },
       { keys: "⇧↵", description: "Insert a newline" },
       { keys: "Esc", description: "Dismiss the slash menu, then cancel a streaming reply" },
-      { keys: "↑ / ↓", description: "Recall prompt history (home composer, empty input)" },
     ],
   },
   {

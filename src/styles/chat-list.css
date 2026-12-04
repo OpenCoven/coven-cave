@@ -378,6 +378,12 @@
 }
 
 @media (max-width: 767px) {
+  .chat-list-heading { flex-wrap: wrap; gap: var(--space-2); }
+  .chat-list-heading > .chat-list-group-tabs { flex: 1 1 auto; }
+  .chat-list-group-tabs > button { flex: 1; }
+}
+
+@media (max-width: 767px) {
   .chat-list-layout { container: phone-chat-list / size; }
 
   /* When banners or a short window leave little room for rows, let the
