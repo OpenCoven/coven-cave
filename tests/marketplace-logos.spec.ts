@@ -86,9 +86,10 @@ test("marketplace cards and details show brand marks with resilient monograms", 
     '[data-marketplace-logo-id="gmail"][data-marketplace-logo-kind="brand"] img',
   ).first();
   await expect(gmailLogoImage).toBeVisible();
-  const hasColoredPixel = await gmailLogoImage.evaluate(async (element) => {
+  await gmailLogoImage.scrollIntoViewIfNeeded();
+  await expect.poll(() => gmailLogoImage.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const hasColoredPixel = await gmailLogoImage.evaluate((element) => {
     const image = element as HTMLImageElement;
-    await image.decode();
     const canvas = document.createElement("canvas");
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
@@ -141,6 +142,35 @@ test("marketplace cards and details show brand marks with resilient monograms", 
       '[data-marketplace-logo-id="github"][data-marketplace-logo-kind="brand"] img[src="/marketplace-logos/github.png"]',
     ),
   ).toBeVisible();
+});
+
+test("catalog entry buttons open details, return focus and keep item actions separate", async ({ page }) => {
+  const writes: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/api\/(marketplace|skills)(?:\/|$)/.test(path) && request.method() !== "GET") writes.push(path);
+  });
+  await page.route("**/api/skills/directory**", route => route.fulfill({ json: { ok: true, entries: [{
+    id: "fixture-notes", name: "Field Notes", description: "Organize a research note.", source: "local",
+    local: { installed: true, scope: "coven" },
+  }] } }));
+  await openMarketplace(page);
+  await page.getByTitle("Grid view").click();
+  for (const [name, key] of [["GitHub", "Enter"], ["Field Notes", "Space"]] as const) {
+    const card = page.locator(".marketplace-card").filter({ has: page.getByRole("button", { name: new RegExp(name) }) });
+    const entry = card.getByRole("button", { name: new RegExp(name) }).first();
+    await expect(entry).toHaveAttribute("data-slot", "button");
+    await expect(entry.locator("button, a")).toHaveCount(0);
+    if (name === "GitHub") expect(await card.getByRole("button").count()).toBeGreaterThan(1);
+    expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await entry.press(key);
+    const detail = page.getByRole("dialog", { name: name + " details" });
+    await expect(detail).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(detail).toHaveCount(0);
+    await expect(entry).toBeFocused();
+  }
+  expect(writes).toEqual([]);
 });
 
 test("unavailable inventory recovers each source and preserves partial results", async ({ page }, info) => {

@@ -458,6 +458,11 @@ assert.deepEqual(
   scanSource({ path: "src/components/ui/button.tsx", source: 'import Button from "@opencoven/ui/dist/button"; export const Duplicate = () => <button />' }).map(item => item.rule),
   ["components/no-native-adapter-control", "components/no-private-ui-import"],
 );
+for (const component of ["marketplace-card", "skill-explore-card", "marketplace-entry-button"]) {
+  const path = `src/components/marketplace/${component}.tsx`;
+  assert.deepEqual(scanSource({ path, source: "const Control = () => <button />" }).map(item => item.rule), ["components/no-native-adapter-control"]);
+  assert.deepEqual(scanSource({ path, source: "const Control = () => <Button />" }), []);
+}
 assert.deepEqual(
   scanSource({ path: "src/components/example.tsx", source: 'const Setting = () => <button role={"switch"} aria-checked={false} />' }).map(item => item.rule),
   ["components/no-native-switch"],

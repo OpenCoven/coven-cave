@@ -117,6 +117,9 @@ migratedAdapters.add("src/components/composer-submit-button.tsx");
 migratedAdapters.add("src/components/familiar-heal-card.tsx");
 migratedAdapters.add("src/components/github-card/review-section.tsx");
 migratedAdapters.add("src/components/role-surfaces/x-comms/dispatch-card.tsx");
+for (const name of ["marketplace-card", "skill-explore-card", "marketplace-entry-button"]) {
+  migratedAdapters.add(`src/components/marketplace/${name}.tsx`);
+}
 const nativeControls = new Set(["button", "input", "textarea", "select", "details", "summary"]);
 
 // These host-owned actions also receive dropped files or open the chooser from
