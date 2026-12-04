@@ -466,7 +466,7 @@ test(`${surface}: Run activity keeps the execution record compact and keyboard r
   await expect(dialog.getByText(shortNote, { exact: true })).toBeVisible();
   await expect(dialog.getByText(/No execution detail reported/)).toBeVisible();
   await expect(dialog.getByText(longName, { exact: true })).toBeVisible();
-  const detail = dialog.locator("summary").filter({ hasText: "Execution detail" });
+  const detail = dialog.getByRole("button", { name: `Execution detail for ${longName}` });
   await expect(detail).toBeVisible();
   await expect(dialog.getByText(longNote, { exact: true })).toBeHidden();
   await page.keyboard.press("Tab");

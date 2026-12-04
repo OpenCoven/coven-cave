@@ -131,7 +131,7 @@ import {
   chatFoldLabel,
   chatTranscriptFold,
 } from "@/lib/chat-transcript-fold";
-import { CHAT_COMPOSER_PREFS_CHANGED_EVENT, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
+import { chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import { shouldShowDockedComposer } from "@/lib/chat-composer-visibility";
 import { isFlowSession, useFlowDiscussion } from "@/lib/flow-discussion";
 import { newSessionDefaultsMatch } from "@/lib/chat-new-session-defaults";
@@ -2542,14 +2542,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [responseSpeed, setResponseSpeed] = useState<ComposerResponseSpeed>(() => readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).responseSpeed);
   const [permissionMode, setPermissionMode] = useState<CommandPermissionMode>(() => {
     const reviewed = !sessionId ? initialControls?.permissionMode : undefined;
-    return reviewed === "read" || reviewed === "full" ? reviewed : readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).permissionMode;
+    return reviewed === "read" || reviewed === "full" ? reviewed : readChatAccess(typeof window === "undefined" ? null : window.localStorage, sessionId);
   });
   useEffect(() => {
-    if (sessionId) return;
-    const updateUnsentChoice = () => setPermissionMode(readChatComposerPrefs(window.localStorage).permissionMode);
-    window.addEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, updateUnsentChoice);
-    return () => window.removeEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, updateUnsentChoice);
-  }, [sessionId]);
+    if (sessionId || !initialControls?.permissionMode) setPermissionMode(readChatAccess(window.localStorage, sessionId));
+    return subscribeChatAccess(sessionId, () => setPermissionMode(readChatAccess(window.localStorage, sessionId)));
+  }, [sessionId, initialControls?.permissionMode]);
   // Composer Host chip: null = auto — the conversation's recorded host, else
   // the familiar's own runtime binding. Only an explicit pick rides the send
   // body (deliberately per-session, not a sticky global pref: a forgotten
@@ -4188,7 +4186,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       ],
       onChange: (value: string) => {
         if (value === "read" || value === "full") {
-          writeChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage, { thinkingEffort, responseSpeed, permissionMode: value });
+          chooseChatAccess(sessionId, value);
           setPermissionMode(value);
         }
       },
@@ -9926,7 +9924,7 @@ const TranscriptRows = memo(function TranscriptRows({
         title={chatFoldLabel(fold.hiddenTurns, foldOpen)}
         onClick={onToggleFold}
       >
-        {fold.hiddenTurns} earlier {fold.hiddenTurns === 1 ? "turn" : "turns"}
+        {foldOpen ? "Hide earlier turns" : chatFoldLabel(fold.hiddenTurns, false)}
       </button>
     </div> : null,
     paged ? (

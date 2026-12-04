@@ -20,7 +20,8 @@ export async function checkDialogClose(opener: Locator, dialog: Locator, name: s
   await expect(opener).toBeFocused();
   await opener.press("Enter");
   await expect(dialog).toBeVisible();
-  await dialog.press("Escape");
+  await expect(close).toBeFocused();
+  await dialog.page().keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
 }

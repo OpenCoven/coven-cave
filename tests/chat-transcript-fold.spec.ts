@@ -119,7 +119,7 @@ test.describe("earlier-turns fold", () => {
     expect(foldedCount, "a closed fold mounts only the kept tail").toBeLessThan(TURNS.length);
     await expect(foldTrigger(page)).toHaveAttribute("aria-expanded", "false");
     await expect(foldTrigger(page)).toHaveAttribute("title", `${TURNS.length - foldedCount} earlier turns`);
-    await expect(foldTrigger(page)).toHaveText("");
+    await expect(foldTrigger(page)).toHaveText(`${TURNS.length - foldedCount} earlier turns`);
 
     // The accessible name is a sentence, not the terse mono chrome.
     await expect(foldTrigger(page)).toHaveAttribute("aria-label", /^Browse \d+ earlier turns?$/);
@@ -138,34 +138,15 @@ test.describe("earlier-turns fold", () => {
     await expect(turns(page)).toHaveCount(foldedCount);
   });
 
-  test("the caret inverts with the fold rather than pointing one way forever", async ({ page }) => {
+  test("the visible fold button names the next action and works from the keyboard", async ({ page }) => {
     await openFoldedThread(page);
-    const caret = page.locator(".cave-chat-fold__caret");
-
-    // Closed the caret points DOWN (press to reveal); open it points UP (press
-    // to fold away). This shipped broken once: the rotation was driven by a
-    // data-prop on <Icon>, which forwards only aria-*/role, so the attribute
-    // was dropped and the open pill read "hide earlier turns" beside a caret
-    // still pointing down — the control contradicting its own label.
-    // Poll rather than read once: the caret has a transform TRANSITION, so the
-    // computed style still reports the previous value for a frame after
-    // aria-expanded flips. Reading immediately caught the old matrix and made
-    // a working caret look frozen.
-    const transform = () => caret.evaluate((el) => getComputedStyle(el).transform);
-    const ROTATED_180 = "matrix(-1, 0, 0, -1, 0, 0)";
-
-    await expect
-      .poll(transform, { message: "closed, the caret points down (press to reveal)" })
-      .toBe(ROTATED_180);
-
-    await foldTrigger(page).click();
-    await expect(foldTrigger(page)).toHaveAttribute("aria-expanded", "true");
-
-    // Open, the rotation is dropped entirely — the caret points up, at what the
-    // press now does.
-    await expect
-      .poll(transform, { message: "open, the caret points up (press to fold away)" })
-      .not.toBe(ROTATED_180);
+    const trigger = foldTrigger(page);
+    await expect(trigger).toHaveText(/earlier turns/);
+    await trigger.press("Enter");
+    await expect(trigger).toHaveText("Hide earlier turns");
+    await trigger.press("Space");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(trigger).toBeFocused();
   });
 
   test("opening find clears the fold so a hit in a hidden turn is reachable", async ({ page }) => {

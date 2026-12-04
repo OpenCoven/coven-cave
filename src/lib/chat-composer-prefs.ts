@@ -70,3 +70,39 @@ export function restoreReviewedPermissionMode(storage: Pick<Storage, "getItem" |
     return true;
   } catch { return false; }
 }
+
+/** A live thread keeps its own explicit choice when another thread changes
+ * the default. The dock and its pop-out share the same thread key. */
+function sessionAccessKey(sessionId: string) {
+  return `cave:chat-access:${sessionId}`;
+}
+
+export function readChatAccess(storage: Pick<Storage, "getItem"> | null, sessionId: string | null): CommandPermissionMode {
+  try {
+    const bound = sessionId && storage?.getItem(sessionAccessKey(sessionId));
+    if (bound === "read" || bound === "full") return bound;
+  } catch { /* Fall back to the ordinary composer preference. */ }
+  return readChatComposerPrefs(storage).permissionMode;
+}
+
+export function chooseChatAccess(sessionId: string | null, mode: CommandPermissionMode) {
+  try {
+    const storage = window.localStorage;
+    if (sessionId) storage.setItem(sessionAccessKey(sessionId), mode);
+    writeChatComposerPrefs(storage, { ...readChatComposerPrefs(storage), permissionMode: mode });
+  } catch { /* The caller keeps the current window's choice when storage is unavailable. */ }
+  window.dispatchEvent(new Event(CHAT_COMPOSER_PREFS_CHANGED_EVENT));
+}
+
+export function subscribeChatAccess(sessionId: string | null, update: () => void) {
+  const onLocalChange = () => update();
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === CHAT_COMPOSER_PREFS_KEY || (sessionId && event.key === sessionAccessKey(sessionId))) update();
+  };
+  window.addEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, onLocalChange);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, onLocalChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}

@@ -528,25 +528,19 @@
   display: block;
   font-size: var(--text-sm);
 }
-.cave-edit-card__summary {
-  display: grid !important;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+.cave-edit-card > .ui-disclosure__header {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cave-edit-card .cave-edit-card__summary {
+  flex: 1 1 12rem;
+  width: auto;
+}
+.cave-edit-card .ui-disclosure__label {
+  display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  min-width: 0;
-  min-height: calc(var(--space-6) + var(--space-1));
-  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  list-style: none;
-  transition: background var(--duration-fast) var(--ease-standard);
-}
-.cave-edit-card__summary:hover {
-  background: color-mix(in oklch, var(--foreground) 5%, transparent);
-}
-.cave-edit-card__summary::-webkit-details-marker {
-  display: none;
 }
 .cave-edit-card__icon {
   flex: none;

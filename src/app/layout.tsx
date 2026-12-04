@@ -1,3 +1,4 @@
+import { FirstFamiliarAccess } from "@/components/first-familiar-access";
 import type { Metadata, Viewport } from "next";
 import { THEME_META } from "@/lib/theme-palettes";
 import { fontFamilyStyle, fontVariables } from "./fonts";
@@ -124,7 +125,7 @@ export default function RootLayout({
             <FileEditDraftGuard />
             <WebVitalsReporter />
             <PerfOverlay />
-            {children}
+            <FirstFamiliarAccess>{children}</FirstFamiliarAccess>
             <SettingsSaveToast />
             </ConfirmProvider>
           </LiveRegionProvider>

@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/first-use-guide.css";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@opencoven/ui/components/ui/input";
@@ -26,7 +27,7 @@ export function FirstUseAssistantPicker({ familiars, selectedId, busy, onSelect,
   onSelect: (id: string) => void;
   onCreated: (familiar: Familiar) => void;
   onRefresh: () => void | Promise<Familiar[] | null>;
-  onAdvanced: () => void;
+  onAdvanced?: () => void;
 }) {
   const creatingRef = useRef(false);
   const createdToFocus = useRef<string | null>(null);
@@ -63,7 +64,7 @@ export function FirstUseAssistantPicker({ familiars, selectedId, busy, onSelect,
         body: JSON.stringify({ familiar: { id, displayName: name.trim(), description: "A collaborator for exploring projects and making progress.", role: "Project assistant", glyph: "ph:sparkle", harness: runtimeId, runtime: { kind: "local" } } }),
       });
       const data = await response.json();
-      if (!response.ok || !data.ok || typeof data.id !== "string") {
+      if (!response.ok || !data.ok || typeof data.id !== "string" || !data.id.trim()) {
         refused = !response.ok && response.status < 500;
         throw new Error(data.error ?? "Couldn't create this familiar. Refresh the list before trying again.");
       }
@@ -140,7 +141,7 @@ export function FirstUseAssistantPicker({ familiars, selectedId, busy, onSelect,
           }
         });
       }}>Refresh familiars</Button>
-      <Button variant="ghost" size="sm" leadingIcon="ph:plugs" onClick={onAdvanced} disabled={disabled}>More ways to connect</Button>
+      {onAdvanced && <Button variant="ghost" size="sm" leadingIcon="ph:plugs" onClick={onAdvanced} disabled={disabled}>More ways to connect</Button>}
     </div>
   </div>;
 }
