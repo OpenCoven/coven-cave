@@ -128,7 +128,7 @@ export function ApprovalCard({
       aria-label="Approval"
     >
       <header className="x-comms-card-head">
-        <button
+        <button data-disclosure-trigger="verb"
           type="button"
           className="x-comms-card-toggle focus-ring"
           aria-expanded={open}
@@ -136,12 +136,6 @@ export function ApprovalCard({
           title={open ? "Collapse" : "Expand"}
           onClick={onToggle}
         >
-          <Icon
-            name={open ? "ph:caret-down" : "ph:caret-right"}
-            width={12}
-            height={12}
-            aria-hidden
-          />
         </button>
         <span className="x-comms-card-icon" data-tone="state">
           <Icon name={status.icon as IconName} width={13} height={13} aria-hidden />

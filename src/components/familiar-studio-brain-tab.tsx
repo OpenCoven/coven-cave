@@ -1555,7 +1555,7 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
             <Disclosure
               className="familiar-studio-brain__capabilities"
               open={capsOpen}
-              onToggle={(event) => setCapsOpen(event.currentTarget.open)}
+              onOpenChange={setCapsOpen}
               summary="Capabilities"
               preview={manifestState === "loading" ? "Scanning…" : manifestState === "error" ? "Daemon offline" : manifest ? `${capabilityCount} item${capabilityCount === 1 ? "" : "s"}` : undefined}
             >

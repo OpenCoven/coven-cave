@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 import { SearchInput } from "@/components/ui/search-input";
 import { SurfaceToolbar } from "@/components/ui/surface-toolbar";
-import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { SkeletonRows } from "@/components/ui/skeleton";
@@ -786,7 +786,7 @@ export function MarketplaceViewSurface({
                 <div>
                   <h3>{hasInventory ? "Some items are unavailable" : "Couldn’t load your collection"}</h3>
                   <p>{trustedConnectionRequired ? "Open Cave using its trusted local or verified remote connection, then retry." : "Cave couldn’t retrieve every source. Retry to refresh the collection."}</p>
-                  <Disclosure summary="Connection details"><DisclosureSection>
+                  <Disclosure summary="Connection details" preview={disclosureCount(new Set([catalogError, skillsError].filter(Boolean)).size, "error")}><DisclosureSection>
                     {catalogError && <p><strong>{skillsError === catalogError ? "Tools and skills" : "Tools and connectors"}</strong> · {catalogError}</p>}
                     {skillsError && skillsError !== catalogError && <p><strong>Local skills</strong> · {skillsError}</p>}
                   </DisclosureSection></Disclosure>

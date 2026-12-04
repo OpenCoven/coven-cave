@@ -166,7 +166,7 @@ export const FileRow = memo(function FileRow({
         data-grid-row={file.path}
       >
         <td className="min-w-0 overflow-hidden px-2 py-1.5">
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="focus-ring flex w-full min-w-0 items-center gap-2 rounded text-left text-[length:var(--text-xs)]"
             data-grid-col={0}
@@ -175,7 +175,7 @@ export const FileRow = memo(function FileRow({
             aria-expanded={expanded}
             title={describeHiddenUnicode(file.renamedFrom ? `${file.renamedFrom} → ${file.path}` : file.path)}
           >
-            <Icon name={expanded ? "ph:caret-down" : "ph:caret-right"} width={10} aria-hidden className="shrink-0" />
+
             <StatusChip status={file.status} />
             <span className="min-w-0 flex-1">
               {/* Truncated from the START (#5729): sibling files with long
@@ -392,18 +392,17 @@ export function CheckpointSection({
 }) {
   return (
     <div className="mt-3 border-t border-[var(--border-hairline)] pt-2">
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         onClick={onToggleOpen}
         aria-expanded={open}
         className="focus-ring flex w-full items-center gap-1.5 text-left text-[length:var(--text-2xs)] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
       >
-        <Icon name={open ? "ph:caret-down" : "ph:caret-right"} width={10} aria-hidden />
         Checkpoints
         <span className="font-mono font-normal normal-case text-[var(--text-muted)]">{checkpoints.length}</span>
       </button>
       {open ? (
-        <div className="mt-1.5 flex flex-col gap-1">
+        <div data-disclosure-content="" className="mt-1.5 flex flex-col gap-1">
           {checkpoints.map((cp) => (
             <CheckpointRow
               key={cp.name}

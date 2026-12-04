@@ -56,16 +56,13 @@ export function MergeSection({
 }: MergeSectionProps) {
   return (
     <>
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="ghc-sec focus-ring"
         aria-expanded={expanded}
         aria-label="Merge — method, commit and branch"
         onClick={onToggle}
       >
-        <span aria-hidden className={`ghc-sec__caret${expanded ? " ghc-sec__caret--open" : ""}`}>
-          <Icon name="ph:caret-right" width={11} />
-        </span>
         <span aria-hidden className="ghc-sec__icon">
           <Icon name="ph:git-merge" width={13} />
         </span>

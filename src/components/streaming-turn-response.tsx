@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -99,18 +100,13 @@ function TurnActivityDisclosure({
   const [detailsMounted, setDetailsMounted] = useState(activityOpen);
   if (activityOpen && !detailsMounted) setDetailsMounted(true);
   return (
-    <details
-      className="streaming-turn-activity"
-      data-turn-activity={true}
-      open={activityOpen || undefined}
-      onToggle={(event) => onOpenChange(event.currentTarget.open)}
+    <DisclosurePanel className="streaming-turn-activity" data-turn-activity={true}
+      open={activityOpen} onOpenChange={onOpenChange}
+      triggerProps={{ onClick: onUserToggle }}
+      summary={`${activityCount} activity ${activityCount === 1 ? "update" : "updates"}`}
     >
-      <summary className="focus-ring" onClick={onUserToggle}>
-        <Icon name={activityOpen ? "ph:caret-down" : "ph:caret-right"} width={12} aria-hidden />
-        {`${activityCount} activity ${activityCount === 1 ? "update" : "updates"}`}
-      </summary>
       {detailsMounted ? activityDetails : null}
-    </details>
+    </DisclosurePanel>
   );
 }
 

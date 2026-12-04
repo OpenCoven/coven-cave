@@ -2,6 +2,7 @@
 
 import {
   createElement,
+  useId,
   type ReactNode,
 } from "react";
 
@@ -27,25 +28,36 @@ export function ChatToolRunDisclosure({
   summary,
   children,
 }: ChatToolRunDisclosureProps) {
+  const panelId = useId();
   const disclosure = useToolRunDisclosure(statuses, repeated);
 
   return createElement(
-    "details",
+    "div",
     {
       ref: disclosure.detailsRef,
       className: repeated ? "cave-tool-run" : undefined,
       "data-one-off": !repeated ? "true" : undefined,
       "data-default-collapsed": repeated ? "true" : undefined,
       "data-tool-category": repeated ? category : undefined,
-      open: disclosure.open,
-      onToggle: (event) => disclosure.onToggle(event.currentTarget.open),
+      "data-expanded": disclosure.open,
       onBlurCapture: disclosure.onBlurCapture,
     },
     createElement(
-      "summary",
+      "button",
       {
         className: "cave-tool-summary focus-ring",
+        type: "button",
         hidden: !repeated,
+        "data-disclosure-trigger": "verb",
+        "aria-controls": panelId,
+        onClick: () => disclosure.onToggle(!disclosure.open),
+        onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => {
+          if (event.key === "Escape" && disclosure.open && !statuses.some(status => status === "running" || status === "requested")) {
+            event.preventDefault();
+            event.stopPropagation();
+            disclosure.onToggle(false);
+          }
+        },
         "aria-expanded": repeated ? disclosure.open : undefined,
         "aria-label": repeated ? ariaLabel : undefined,
       },
@@ -53,7 +65,7 @@ export function ChatToolRunDisclosure({
     ),
     createElement(
       "div",
-      { className: repeated ? "cave-tool-run__list" : undefined },
+      { id: panelId, hidden: !disclosure.open, "data-disclosure-content": repeated ? "" : undefined, className: repeated ? "cave-tool-run__list" : undefined },
       children,
     ),
   );

@@ -873,7 +873,7 @@ export function MessageReader({
               </div>
             ) : null}
 
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cave-reader-foot__toggle focus-ring"
               onClick={() => setFootOpen((v) => !v)}
@@ -909,7 +909,7 @@ export function MessageReader({
                     {errorCount} error{errorCount === 1 ? "" : "s"}
                   </span>
                 ) : null}
-                <Icon name="ph:caret-up" width={11} className="cave-reader-foot__chev" aria-hidden />
+
               </span>
             </button>
           </div>

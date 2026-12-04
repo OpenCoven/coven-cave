@@ -360,7 +360,7 @@ export function AutomationOccurrences({
               const label = `${occurrenceKindLabel(occurrence.kind)}: ${occurrenceStateLabel(occurrence.state)}`;
               return (
                 <li key={occurrence.id} className="space-y-2">
-                  <Button
+                  <Button data-disclosure-trigger="verb"
                     variant="ghost"
                     size="xs"
                     onClick={() => toggle(occurrence.id)}
@@ -371,7 +371,7 @@ export function AutomationOccurrences({
                     <span className="font-medium text-[var(--text-primary)]">{label}</span>
                     <span className="truncate text-[var(--text-muted)]"><When iso={occurrence.scheduledFor} /> · rev {occurrence.automationRevision}</span>
                     <span aria-hidden className="ml-auto shrink-0 text-[var(--text-muted)] [line-height:0]!">
-                      <Icon name={expanded ? "ph:caret-down" : "ph:caret-right"} width={11} />
+
                     </span>
                   </Button>
                   {expanded ? (

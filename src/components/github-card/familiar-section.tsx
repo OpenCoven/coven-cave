@@ -50,16 +50,13 @@ export function FamiliarSection({
 }: FamiliarSectionProps) {
   return (
     <>
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="ghc-sec focus-ring"
         aria-expanded={expanded}
         aria-label={`Draft with the ${familiarName} familiar`}
         onClick={onToggle}
       >
-        <span aria-hidden className={`ghc-sec__caret${expanded ? " ghc-sec__caret--open" : ""}`}>
-          <Icon name="ph:caret-right" width={11} />
-        </span>
         <span aria-hidden className="ghc-sec__icon ghc-sec__accent">
           <Icon name="ph:brain" width={13} />
         </span>

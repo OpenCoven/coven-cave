@@ -1,6 +1,6 @@
 "use client";
 
-import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -235,7 +235,7 @@ export function SessionTraceOverlay({
                     </div>
                     {summary ? <p className="trace-item__summary">{summary}</p> : null}
                     {raw && raw !== summary ? (
-                      <Disclosure className="trace-item__raw" summary="Payload">
+                      <Disclosure className="trace-item__raw" summary="Payload" preview={disclosureCount(raw.length, "character")}>
                         <DisclosureSection>
                           <pre>{raw}</pre>
                         </DisclosureSection>

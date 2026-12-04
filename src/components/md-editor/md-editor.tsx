@@ -379,7 +379,7 @@ export function MdEditor({
               ))}
             </div>
             {showHeader && mode === "visual" ? (
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 aria-expanded={metadataOpen}
                 onClick={() => setMetadataOpen((open) => !open)}
@@ -387,7 +387,6 @@ export function MdEditor({
               >
                 <Icon name="ph:tag" width={11} aria-hidden />
                 Metadata
-                <Icon name={metadataOpen ? "ph:caret-up" : "ph:caret-down"} width={9} aria-hidden />
               </button>
             ) : null}
           </div>

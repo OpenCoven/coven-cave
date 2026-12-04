@@ -108,26 +108,25 @@ const agentsNotes = readFileSync(new URL("AGENTS.md", repoRoot), "utf8");
 assert.match(caveReadme, /versioned `@opencoven\/ui` package/, "README identifies the production dependency");
 assert.match(caveReadme, /docs\/workflows\/canonical-ui\.md/, "README links the reproducible update workflow");
 
-// Plain expandable sections use Disclosure. These identity, live-transcript,
-// and compact context controls own specialized native summary layouts.
-const nativeSummaryFiles = new Set([
-  "src/components/ui/disclosure.tsx",
-  "src/components/home/home-overview.tsx",
-  "src/components/chat-view.tsx",
-  "src/components/chat-reasoning-disclosure.tsx",
-  "src/components/response-run-details.tsx",
-  "src/components/streaming-turn-response.tsx",
-]);
 const componentRoot = new URL("src/", repoRoot);
 const disclosureParts = new Set(["DisclosureSection", "DisclosureStatusCards", "DisclosureFacts", "DisclosureList", "DisclosureNote", "DisclosureActions"]);
 for (const entry of readdirSync(componentRoot, { recursive: true })) {
-  if (!/\.[jt]sx$/.test(entry) || entry.includes(".test.")) continue;
+  if (!/\.[jt]sx?$/.test(entry) || entry.includes(".test.")) continue;
   const name = `src/${entry.split(path.sep).join("/")}`;
   const source = readFileSync(new URL(name, repoRoot), "utf8");
   if (!["src/lib/icon.tsx", "src/components/familiar-glyph.tsx"].includes(name)) {
     assert.doesNotMatch(source, /from\s+["'](?:@iconify\/react|lucide-react|react-icons(?:\/[^"']+)?|@(?:heroicons|fortawesome|tabler|phosphor-icons)\/[^"']+|@radix-ui\/react-icons)["']/, `Use the offline Phosphor registry in ${name}`);
   }
-  if (!nativeSummaryFiles.has(name)) assert.doesNotMatch(source, /<summary\b/, `Use Disclosure for inline summaries in ${name}`);
+  if (/<(?:details|summary)\b|createElement\(\s*["'](?:details|summary)["']/.test(source)) {
+    const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, entry.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    function checkNative(node) {
+      const tag = ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node) ? node.tagName.getText(tree)
+        : ts.isCallExpression(node) && /(?:^|\.)createElement$/.test(node.expression.getText(tree)) && ts.isStringLiteral(node.arguments[0]) ? node.arguments[0].text : undefined;
+      assert.ok(tag !== "summary" && tag !== "details", `Use a button disclosure in ${name}`);
+      ts.forEachChild(node, checkNative);
+    }
+    checkNative(tree);
+  }
   if (!/<Disclosure[\s>]/.test(source)) continue;
   const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   function check(node) {

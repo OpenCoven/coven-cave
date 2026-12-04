@@ -56,16 +56,13 @@ export function GateSection({
 }: GateSectionProps) {
   return (
     <>
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="ghc-sec focus-ring"
         aria-expanded={expanded}
         aria-label="Gate — checks, reviews and threads"
         onClick={onToggle}
       >
-        <span aria-hidden className={`ghc-sec__caret${expanded ? " ghc-sec__caret--open" : ""}`}>
-          <Icon name="ph:caret-right" width={11} />
-        </span>
         <span aria-hidden className={`ghc-sec__icon ${gateOk ? "ghc-sec__ok" : "ghc-sec__warn"}`}>
           <Icon name={gateOk ? "ph:check-circle" : "ph:warning-circle"} width={13} />
         </span>

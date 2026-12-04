@@ -272,37 +272,16 @@
 /* One-off wrappers (data-one-off) render their summary hidden/inert — the
    shared display:flex above would override [hidden]{display:none}, so this
    scoped rule wins on specificity to keep the one-off summary truly invisible. */
-details[data-one-off] > .cave-tool-summary {
+[data-one-off] > button.cave-tool-summary {
   display: none;
 }
 
-.cave-tool-summary::-webkit-details-marker {
+button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   display: none;
 }
 
 /* chevron via pseudo */
-.cave-tool-summary::before {
-  content: '';
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  flex-shrink: 0;
-  background-color: currentColor;
-  opacity: 0.55;
-  mask-image: url("/icons/ph-caret-right.svg");
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
-  -webkit-mask-image: url("/icons/ph-caret-right.svg");
-  -webkit-mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  transition: transform var(--duration-fast) var(--ease-standard);
-}
 
-details[open] > .cave-tool-summary::before {
-  transform: rotate(90deg);
-}
 
 .cave-run-activity-context {
   max-height: min(28vh, 180px);
@@ -425,10 +404,6 @@ details[open] > .cave-tool-summary::before {
 .cave-progress-row::-webkit-details-marker { display: none; }
 .cave-progress-label { min-width: 0; overflow-wrap: anywhere; }
 .cave-progress-meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cave-progress-caret { color: var(--text-muted); transition: transform var(--duration-fast) var(--ease-standard); }
-.cave-progress-disclosure[open] .cave-progress-caret { transform: rotate(180deg); }
-.cave-progress-disclosure > summary { cursor: pointer; transition: background var(--duration-fast) var(--ease-standard); }
-.cave-progress-disclosure > summary:hover { background: var(--bg-hover); }
 
 .cave-progress-detail {
   min-width: 0;
@@ -451,17 +426,9 @@ details[open] > .cave-tool-summary::before {
 
 @keyframes cave-progress-spin { to { transform: rotate(360deg); } }
 
-@media (pointer: coarse) {
-  .cave-progress-disclosure > summary { min-height: var(--touch-target); align-items: center; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .cave-progress-step[data-running] .cave-progress-row > svg:first-child { animation: none; }
-  .cave-progress-caret,
-  .cave-progress-disclosure > summary,
-  .cave-tool-summary,
-  .cave-tool-block,
-  .cave-tool-summary::before { transition: none; }
+  .cave-tool-summary, .cave-tool-block { transition: none; }
 }
 
 /* A tool card. Standalone (the turn timeline, the edit-card strip under a
@@ -479,7 +446,7 @@ details[open] > .cave-tool-summary::before {
   transition: background var(--duration-fast) var(--ease-standard);
 }
 
-.cave-tool-block[open] {
+.cave-tool-block[data-expanded="true"] {
   padding-bottom: var(--space-2);
 }
 
@@ -488,7 +455,7 @@ details[open] > .cave-tool-summary::before {
   background: transparent;
 }
 
-.cave-work-line .cave-tool-block[open] {
+.cave-work-line .cave-tool-block[data-expanded="true"] {
   background: color-mix(in oklch, var(--bg-raised) 55%, transparent);
 }
 

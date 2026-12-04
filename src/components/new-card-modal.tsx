@@ -325,7 +325,7 @@ export function NewCardModal({
       {/* Optional metadata lives behind a disclosure so the default modal
           stays a short title/notes/pickers form. Open it when a caller
           prefilled links or labels so they aren't hidden. */}
-      <Disclosure className="mb-4" open={Boolean(defaultLinks?.length || defaultLabels?.length)} summary="More options">
+      <Disclosure className="mb-4" defaultOpen={Boolean(defaultLinks?.length || defaultLabels?.length)} summary="More options" preview={`${[sessionId, startDate, endDate, links.trim(), labels.trim()].filter(Boolean).length} of 5 set`}>
         <DisclosureSection>
           <Field label="Session (optional)">
             <Select

@@ -305,7 +305,7 @@ export function ChartRoomStepSheet({
                 <span className="cr-mono">{blocker.state}</span>
               </span>
             ))}
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-conn__trigger focus-ring"
               aria-expanded={upstreamOpen}
@@ -314,7 +314,6 @@ export function ChartRoomStepSheet({
               <Icon name="ph:link" width={11} height={11} aria-hidden />
               {upstreams.length > 0 ? "Add another dependency" : "Link a dependency"}
               <span className="cr-lens__spacer" />
-              <Icon name={upstreamOpen ? "ph:caret-up" : "ph:caret-down"} width={10} height={10} aria-hidden />
             </button>
             {upstreamOpen ? (
               <Picker
@@ -363,7 +362,7 @@ export function ChartRoomStepSheet({
                 </CovenButton>
               </span>
             ))}
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-conn__trigger focus-ring"
               aria-expanded={downstreamOpen}
@@ -372,7 +371,6 @@ export function ChartRoomStepSheet({
               <Icon name="ph:plus" width={11} height={11} aria-hidden />
               {downstream.length > 0 ? "Connect another step" : "Connect a step"}
               <span className="cr-lens__spacer" />
-              <Icon name={downstreamOpen ? "ph:caret-up" : "ph:caret-down"} width={10} height={10} aria-hidden />
             </button>
             {downstreamOpen ? (
               <Picker

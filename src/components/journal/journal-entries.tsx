@@ -651,7 +651,7 @@ export function JournalEntries({
             subtitle={
               <>
                 <span className="journal-gen-error__hint">{genErrorCopy.hint}</span>
-                <Disclosure className="journal-details" summary="Details">
+                <Disclosure className="journal-details" summary="Details" preview="Generation error">
                   <DisclosureSection>
                     <code>{genErrorCopy.detail}</code>
                   </DisclosureSection>
@@ -879,14 +879,13 @@ export function JournalEntries({
               <div className="journal-prompt">
                 <div className="journal-prompt__head">
                   <h4 className="journal-entry__sec journal-entry__sec-heading">
-                    <button
+                    <button data-disclosure-trigger="verb"
                       type="button"
                       className="journal-prompt__toggle focus-ring"
                       aria-expanded={promptOpen}
                       aria-controls="journal-prompt-panel"
                       onClick={togglePrompt}
                     >
-                      <Icon name={promptOpen ? "ph:caret-down" : "ph:caret-right"} width={11} aria-hidden />
                       Customize the prompt
                     </button>
                   </h4>
@@ -896,7 +895,7 @@ export function JournalEntries({
                     </button>
                   ) : null}
                 </div>
-                <div id="journal-prompt-panel" className="journal-prompt__panel" hidden={!promptOpen}>
+                <div data-disclosure-content="" id="journal-prompt-panel" className="journal-prompt__panel" hidden={!promptOpen}>
                   <div className="journal-prompt__editor">
                     <div ref={promptHlRef} className="journal-prompt__hl" aria-hidden>
                       {splitPromptSegments(journalPrompt).map((seg, i) =>

@@ -110,14 +110,14 @@ export function ThreadPane({
           const staged = stagedThreadIds.has(thread.id);
           return (
             <li key={thread.id} className={`wv-thread${open ? " wv-thread--open" : ""}`}>
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 className="wv-thread__btn focus-ring-inset"
                 aria-expanded={open}
                 onClick={() => onToggleThread(thread.id)}
               >
                 <span className="wv-thread__line">
-                  <Icon name="ph:caret-right" className="wv-thread__caret" aria-hidden />
+
                   <span className="wv-thread__ident">
                     <span className="wv-thread__surface">{thread.surface}</span>
                     <span className="wv-thread__arrow" aria-label="written by">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Disclosure } from "@/components/ui/disclosure";
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@opencoven/ui/components/ui/input";
 import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
@@ -126,7 +126,7 @@ export function FirstUseAssistantPicker({ familiars, selectedId, busy, onSelect,
           );
         })}
       </div>
-      <Disclosure className="first-use-disclosure" summary="Create a familiar">{createFields}</Disclosure>
+      <Disclosure className="first-use-disclosure" summary="Create a familiar" preview={`${STARTERS.length} assistants`}><DisclosureSection>{createFields}</DisclosureSection></Disclosure>
     </> : createFields}
     {error ? <p role="alert" className="first-use-error">{error}{uncertainId ? ` Check whether “${uncertainId}” was created before trying again.` : ""}</p> : null}
     <div className="first-use-secondary-actions"><Button variant="ghost" size="xs" disabled={disabled} onClick={() => { setError(null); setEpoch((value) => value + 1); void Promise.resolve(onRefresh()).then((current) => { if (Array.isArray(current) && uncertainId && !current.some((entry) => entry.id === uncertainId)) { setUncertainId(null); setError("The familiar was not created. You can retry or choose another name."); } }); }}>Refresh familiars</Button><Button variant="ghost" size="xs" onClick={onAdvanced} disabled={disabled}>More ways to connect</Button></div>

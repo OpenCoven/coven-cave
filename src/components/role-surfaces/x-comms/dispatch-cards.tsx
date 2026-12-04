@@ -49,7 +49,7 @@ export function CardShell({
   return (
     <section className="x-comms-card" id={`x-comms-card-${id}`} aria-label={title}>
       <header className="x-comms-card-head">
-        <button
+        <button data-disclosure-trigger="verb"
           type="button"
           className="x-comms-card-toggle focus-ring"
           aria-expanded={open}
@@ -57,12 +57,6 @@ export function CardShell({
           title={open ? "Collapse" : "Expand"}
           onClick={onToggle}
         >
-          <Icon
-            name={open ? "ph:caret-down" : "ph:caret-right"}
-            width={12}
-            height={12}
-            aria-hidden
-          />
         </button>
         <span className="x-comms-card-icon">
           <Icon name={iconName} width={13} height={13} aria-hidden />
@@ -110,10 +104,10 @@ export function ControlCard({
       open={open}
       onToggle={onToggle}
       headAction={
-        <Button
+        <Button data-disclosure-trigger="verb"
           variant="ghost"
           size="xs"
-          trailingIcon={whyOpen ? "ph:caret-up" : "ph:caret-down"}
+
           aria-expanded={whyOpen}
           onClick={onToggleWhy}
         >
@@ -262,7 +256,7 @@ export function TrendsCard({
         })}
       </ul>
 
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="x-comms-timing focus-ring"
         aria-expanded={timingOpen}
@@ -271,12 +265,7 @@ export function TrendsCard({
         <span className="x-comms-timing-head">
           <span>best time to post</span>
           <span>
-            <Icon
-              name={timingOpen ? "ph:caret-up" : "ph:caret-down"}
-              width={11}
-              height={11}
-              aria-hidden
-            />
+
           </span>
         </span>
         <span className="x-comms-timing-value">

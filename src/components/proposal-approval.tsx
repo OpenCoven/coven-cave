@@ -124,18 +124,19 @@ function AuthorityEnvelope({ proposal }: { proposal: ProposalView }) {
             {authority.approvalPath.vetoDeadline}
           </span>
         ) : null}
-        <button
+        <button data-disclosure-trigger="verb"
           type="button"
           className="wv-disclose focus-ring"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          <Icon name="ph:caret-right" className="wv-disclose__caret" aria-hidden />
+
           Authority details
+          <span className="ui-disclosure__preview">{authority.lifecycle}</span>
         </button>
       </div>
       {open ? (
-        <dl aria-label="Daemon authority trace" className="wv-authority">
+        <dl data-disclosure-content="" aria-label="Daemon authority trace" className="wv-authority">
           <dt>approval path</dt>
           <dd>{authority.approvalPath.label}</dd>
           <dt>lifecycle</dt>
@@ -188,7 +189,7 @@ function StagedContents({ proposal }: { proposal: ProposalView }) {
           const lines = edit.preview.split("\n").length;
           return (
             <div key={edit.surface} className="wv-edit">
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 className="wv-edit__btn focus-ring-inset"
                 aria-expanded={open}
@@ -196,7 +197,7 @@ function StagedContents({ proposal }: { proposal: ProposalView }) {
                   setOpenSurfaces((current) => ({ ...current, [edit.surface]: !open }))
                 }
               >
-                <Icon name="ph:caret-right" className="wv-edit__caret" aria-hidden />
+
                 <span className="wv-edit__surface">{edit.surface}</span>
                 <span className="wv-edit__meta">
                   full desired contents ({edit.encoding}) · {lines} line{lines === 1 ? "" : "s"}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/cave-composer.css";
 import "@/styles/composer-enhance.css";
 
@@ -400,7 +400,7 @@ export function EnhanceStrip({
         <div className="composer-enhance-strip__preview" aria-hidden="true">{state.preview}</div>
       ) : null}
       {recommendation ? (
-        <Disclosure className="composer-enhance-strip__details" key={recommendation.id} summary="Why this?">
+        <Disclosure className="composer-enhance-strip__details" key={recommendation.id} summary="Why this?" preview={disclosureCount(recommendation.evidenceRefs.length, "reference")}>
           <DisclosureSection>
             <p>{recommendation.rationale}</p>
             {recommendation.evidenceRefs.length > 0 ? (
