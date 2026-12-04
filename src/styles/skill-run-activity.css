@@ -63,3 +63,16 @@
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
+
+.ui-disclosure.cave-skill-run__disclosure,
+.cave-skill-run__disclosure .ui-disclosure__body,
+.cave-skill-run__disclosure .ui-disclosure__section {
+  border: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+
+.cave-skill-run__disclosure > summary.ui-disclosure__trigger {
+  background: transparent;
+  padding-inline: 0;
+}

@@ -3,10 +3,10 @@
 import "@/styles/skill-run-activity.css";
 import { Badge } from "@opencoven/ui/components/ui/badge";
 import { Button } from "@opencoven/ui/components/ui/button";
-import { Disclosure } from "@opencoven/ui/components/ui/disclosure";
 import { ListRow } from "@opencoven/ui/components/ui/list-row";
 import { StatusIndicator } from "@opencoven/ui/components/status-indicator";
 import { useEffect, useRef, useState } from "react";
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { Modal } from "@/components/ui/modal";
 import { Icon } from "@/lib/icon";
 import type { SkillStage, SkillStageUpdate } from "@/lib/skill-blocks";
@@ -40,12 +40,10 @@ function SkillOutcome({ name, note }: Pick<SkillStageUpdate, "name" | "note">) {
   return (
     <Disclosure
       summary="Execution detail"
-      className="cave-skill-run__disclosure border-0 bg-transparent"
-      summaryClassName="px-0"
-      bodyClassName="px-0"
+      className="cave-skill-run__disclosure"
       aria-label={`Execution detail for ${name}`}
     >
-      <p className="cave-skill-run__note">{note}</p>
+      <DisclosureSection><p className="cave-skill-run__note">{note}</p></DisclosureSection>
     </Disclosure>
   );
 }
