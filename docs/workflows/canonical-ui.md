@@ -46,6 +46,8 @@ Start the specimen and linked Cave preview in two terminals using the commands a
 node scripts/verify-linked-ui.mjs "$UI_WORKTREE" "$SPECIMEN_ORIGIN" "$CAVE_ORIGIN" "$EVIDENCE_DIR"
 ```
 
+The verifier first changes an invisible button attribute and a CSS custom property to establish that both development servers are delivering component and stylesheet updates. A cold Cave tab can absorb the first edit while initializing Fast Refresh. The verifier tries a second marker on the same tab, then reconnects once if needed. It records those attempts in `live-update.json` and restores both sources before opening the composer menu. The measured button and menu changes and their rollback must all reach the original documents without reloading either page.
+
 The release watcher requires GitHub’s immutable-release flag before proposing a stable update. It verifies the tarball digest and commits those exact bytes and the lockfile into Cave. The release flag is visible on the OpenCoven/ui release page and in the releases API.
 
 ## Checking a packed consumer
