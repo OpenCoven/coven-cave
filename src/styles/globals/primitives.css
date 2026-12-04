@@ -665,6 +665,12 @@
 .ui-icon-btn--xs { width: 22px; height: 22px; border-radius: var(--radius-control); }
 .ui-icon-btn--sm { width: 24px; height: 24px; }
 .ui-icon-btn--lg { width: 32px; height: 32px; border-radius: var(--radius-control); }
+@media (pointer: coarse) {
+  .ui-icon-btn--lg {
+    min-inline-size: var(--touch-target);
+    min-block-size: var(--touch-target);
+  }
+}
 .ui-icon-btn--active {
   color: var(--text-primary);
   background: color-mix(in oklch, var(--accent-presence) 18%, transparent);

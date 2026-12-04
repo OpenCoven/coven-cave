@@ -288,6 +288,13 @@ export default defineConfig({
       use: { ...devices["iPhone 13"] },
     },
     {
+      name: "canonical-dialog-iphone",
+      dependencies: ["preferences-iphone-13"],
+      testMatch: /(?:image-carousel-fill|marketplace-crafts)\.spec\.ts/,
+      grep: /@canonical-dialog/,
+      use: { ...devices["iPhone 13"] },
+    },
+    {
       name: "composer-prefill-webkit",
       dependencies: ["preferences-iphone-13"],
       testMatch: /chat-ui-block\.spec\.ts/,

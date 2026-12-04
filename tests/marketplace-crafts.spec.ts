@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import { checkDialogClose } from "./fixtures/dialog-close";
+
 test.use({ serviceWorkers: "block" });
 
 const CRAFT_ID = "seekers-lens";
@@ -78,7 +80,7 @@ function craftPlugin(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function openCrafts(page: Page, plugin = craftPlugin()) {
+async function openCatalog(page: Page, plugin = craftPlugin()) {
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [] } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
   // The Craft dialog probes for the Codex CLI and shows an alert when it is
@@ -96,8 +98,30 @@ async function openCrafts(page: Page, plugin = craftPlugin()) {
   });
   await page.goto("/?mode=marketplace");
   await expect(page.getByRole("heading", { name: "Marketplace" }).first()).toBeVisible({ timeout: 30_000 });
+}
+
+async function openCrafts(page: Page, plugin = craftPlugin()) {
+  await openCatalog(page, plugin);
   await page.locator("#marketplace-tab-crafts").click();
   await expect(page.locator("#marketplace-panel-crafts")).toBeVisible();
+}
+
+for (const kind of ["craft", "knowledge-pack"] as const) {
+  test(`the ${kind} preview closes back to its card @canonical-dialog`, async ({ page }) => {
+    const pack = { id: "worldbuilding", displayName: "Worldbuilding", version: "1.0.0", description: "Build a world." };
+    if (kind === "craft") {
+      await openCrafts(page);
+    } else {
+      await page.route("**/api/knowledge/packs", route => route.fulfill({ json: {
+        ok: true, packs: [{ ...pack, templates: [], folders: [], skills: [], workflows: [], prompts: [], defaultRoot: "world" }],
+      } }));
+      await openCatalog(page, craftPlugin({ ...pack, category: "Knowledge", kind }));
+    }
+    const label = kind === "craft" ? "Craft details" : "Knowledge pack details";
+    const name = kind === "craft" ? "Seeker's Lens" : pack.displayName;
+    const dialog = page.getByRole("dialog", { name: `${name} ${label}` });
+    await checkDialogClose(page.getByRole("button", { name: "Preview", exact: true }), dialog, `Close ${label}`);
+  });
 }
 
 test.describe("Craft Marketplace transactions", () => {
