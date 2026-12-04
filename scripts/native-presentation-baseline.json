@@ -253,9 +253,6 @@
     "src/components/rail-file-preview.tsx": {
       "button  focus-ring workspace-rail__preview-action": 7
     },
-    "src/components/right-chat-panel.tsx": {
-      "button  focus-ring right-chat__icon-button": 6
-    },
     "src/components/role-surfaces/chart-room-band.tsx": {
       "button  cr-owed__nav focus-ring": 2
     },

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import type { ChatRouterHandle } from "@/components/chat-router";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { Button } from "@/components/ui/button";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { StandardSelect } from "@/components/ui/select";
@@ -119,25 +120,29 @@ function RightChatPanelFrame({
           <Icon name="ph:chats" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
         </span>
         {onPopOut ? (
-          <button
+          <CovenButton
             type="button"
-            className="focus-ring right-chat__icon-button"
+            variant="ghost"
+            size="icon"
+            className="right-chat__icon-button"
             aria-label="Open Chat in its own window"
             title="Open in its own window"
             onClick={onPopOut}
           >
             <Icon name="ph:arrow-square-out" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-          </button>
+          </CovenButton>
         ) : null}
         <span className="right-chat__rail-spacer" aria-hidden />
-        <button
+        <CovenButton
           type="button"
-          className="focus-ring right-chat__icon-button"
+          variant="ghost"
+          size="icon"
+          className="right-chat__icon-button"
           aria-label="Close Chat panel"
           onClick={onClose}
         >
           <Icon name="ph:x" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-        </button>
+        </CovenButton>
       </div>
       <div className="right-chat__body">
         <h2 className="sr-only">{title}</h2>
@@ -912,46 +917,54 @@ function RightChatPanelContent(props: Props & { hasOpened: boolean; consumedLaun
             })),
           ]}
         />
-        <button
+        <CovenButton
           type="button"
-          className="focus-ring right-chat__icon-button"
+          variant="ghost"
+          size="icon"
+          className="right-chat__icon-button"
           aria-label="New Chat panel chat"
           disabled={!routerReady}
           onClick={startNewChat}
         >
           <Icon name="ph:plus" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-        </button>
+        </CovenButton>
         {props.onPopOut ? (
-          <button
+          <CovenButton
             type="button"
-            className="focus-ring right-chat__icon-button"
+            variant="ghost"
+            size="icon"
+            className="right-chat__icon-button"
             aria-label="Open Chat in its own window"
             title="Open in its own window"
             onClick={() => props.onPopOut?.({ familiarId: activeFamiliar.id, sessionId: selectedSessionId })}
           >
             <Icon name="ph:arrow-square-out" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-          </button>
+          </CovenButton>
         ) : null}
         {props.launchRequest && props.onFollowMainChat ? (
-          <button
+          <CovenButton
             type="button"
-            className="focus-ring right-chat__icon-button"
+            variant="ghost"
+            size="icon"
+            className="right-chat__icon-button"
             aria-label="Follow main chat"
             title="Follow main chat"
             onClick={() => { props.onFollowMainChat?.(); announce("Chat panel follows the main familiar"); }}
           >
             <Icon name="ph:arrow-left" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-          </button>
+          </CovenButton>
         ) : null}
         <span className="right-chat__rail-spacer" aria-hidden />
-        <button
+        <CovenButton
           type="button"
-          className="focus-ring right-chat__icon-button"
+          variant="ghost"
+          size="icon"
+          className="right-chat__icon-button"
           aria-label="Close Chat panel"
           onClick={props.onClose}
         >
           <Icon name="ph:x" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-        </button>
+        </CovenButton>
       </div>
       {/*
         FocusTrapOwnerHiddenContext.Provider value={!open} (cave-rl980 Task 5
