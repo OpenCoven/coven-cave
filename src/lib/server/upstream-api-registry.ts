@@ -22,7 +22,6 @@ export const UPSTREAM_API_IDS = [
   "openai",
   "gemini",
   "elevenlabs",
-  "x-rss-bridge",
   "rss-feeds",
   "skills-directory",
   "huggingface",
@@ -159,14 +158,6 @@ export const UPSTREAM_APIS: readonly UpstreamApiEntry[] = [
       "src/app/api/voice/elevenlabs/tts/route.ts",
       "src/lib/voice/elevenlabs.ts",
     ],
-  },
-  {
-    id: "x-rss-bridge",
-    name: "rss.app timeline bridge",
-    purpose: "The Home Tweets feed, bridged from the OpenCoven X account.",
-    hosts: ["rss.app"],
-    auth: "none",
-    callers: ["src/app/api/home-tweets/route.ts"],
   },
   {
     id: "rss-feeds",

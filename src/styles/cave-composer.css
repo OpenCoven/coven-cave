@@ -1,7 +1,7 @@
 /* cave-composer.css — composer chrome shared by the home intent
  * surface and chat (panel, options, enhance control, model control,
  * drop overlay, mobile action strip). Split out of cave-chat.css
- * (#3264). Import alongside home-composer.css / cave-chat.css. */
+ * (#3264). Import alongside cave-chat.css. */
 
 .cave-composer-dock {
   border-top: 1px solid color-mix(in oklch, var(--foreground) 8%, transparent);
@@ -48,8 +48,7 @@
   scrollbar-color: color-mix(in oklch, var(--accent-presence) 22%, transparent) transparent;
 }
 
-/* Reserve writing space through the first draft, including switches of Home mode. */
-.home-composer-card .hc-textarea,
+/* Reserve writing space through the first draft. */
 .cave-chat-linear[data-new-chat] .cave-composer-input {
   min-height: clamp(calc(var(--touch-target) * 2), 14dvh, calc(var(--touch-target) * 3));
 }
@@ -513,13 +512,6 @@
   font-size: var(--text-base);
   color: var(--text-primary);
   box-shadow: 0 8px 24px color-mix(in oklch, var(--bg-base) 60%, transparent);
-}
-
-.cave-mobile-header-identity,
-.cave-mobile-header-task,
-.cave-mobile-action-strip,
-.cave-mobile-context {
-  display: none;
 }
 
 .cave-chat-model-wrap {

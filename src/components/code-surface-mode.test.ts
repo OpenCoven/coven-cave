@@ -218,7 +218,7 @@ assert.match(
 // a ⌘1-5 surface.
 assert.match(
   workspace,
-  /const SURFACE_ORDER: WorkspaceMode\[\] = \[\s*"home", "chat", "board", "inbox", "browser",\s*\]/,
+  /const surfaceOrder = WORKSPACE_SHORTCUT_ITEMS\.map\(/,
   "keyboard surface order keeps the primary cluster without Code",
 );
 
@@ -244,7 +244,7 @@ assert.doesNotMatch(
 );
 assert.doesNotMatch(
   workspace,
-  /visibleSurfaces\.some\(\(s\) => s\.id === surfaceId\)\) setMode\("home"\)/,
+  /visibleSurfaces\.some\(\(s\) => s\.id === surfaceId\)\) setMode\("chat"\)/,
   "Workspace lets RoleSurfaceHost render the explicit wrong-role closed-room state",
 );
 assert.match(

@@ -13,7 +13,6 @@ const context = read("./composer-context-pill.tsx");
 const linkedWork = read("./composer-linked-work-actions.tsx");
 const options = read("./composer-options-menu.tsx");
 const popover = read("./ui/popover.tsx");
-const home = read("./home-composer.tsx");
 const styles = read("../styles/cave-composer.css");
 
 assert.match(actions, /export\s+function\s+ComposerActionsMenu/);
@@ -211,9 +210,5 @@ assert.match(
   /composer-options__action composer-actions__inline-action focus-ring disabled:opacity-40/,
 );
 
-assert.match(home, /<ComposerPlusMenu/);
-assert.match(home, /<ComposerContextChips/);
-assert.match(home, /<ComposerOptionsMenu/);
-assert.doesNotMatch(home, /<ComposerActionsMenu/);
 
 console.log("composer-actions-menu.test.ts: ok");

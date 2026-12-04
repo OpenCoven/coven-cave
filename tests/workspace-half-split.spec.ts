@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { BUILT_IN_WORKSPACE_PAGE_IDS } from "../src/lib/workspace-page-registry";
+import { BUILT_IN_WORKSPACE_PAGE_IDS, workspacePageDefinition } from "../src/lib/workspace-page-registry";
 
 const PAGES = [...BUILT_IN_WORKSPACE_PAGE_IDS, "surface:researcher-desk"] as const;
 
 function referencePage(pageId: string): string {
-  return pageId === "home" ? "board" : "home";
+  return workspacePageDefinition(pageId)?.canonicalId === "board" ? "inbox" : "board";
 }
 
 async function openSplit(

@@ -701,6 +701,13 @@
   }
 }
 
+.cave-mobile-header-identity,
+.cave-mobile-header-task,
+.cave-mobile-action-strip,
+.cave-mobile-context {
+  display: none;
+}
+
 /* Mobile composer dock — keep the textarea visible above the on-screen
    keyboard. position:sticky pins it to the bottom of the chat surface,
    safe-area-inset-bottom respects the iPhone home indicator. The

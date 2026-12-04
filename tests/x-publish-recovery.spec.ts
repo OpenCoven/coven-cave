@@ -174,7 +174,11 @@ test("X planning radio choices keep the active draft and require explicit public
     const rect = await radio.boundingBox();
     expect(rect!.x).toBeGreaterThanOrEqual(0);
     expect(rect!.x + rect!.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth + 1));
-    if (info.project.use.isMobile) expect(Math.min(rect!.width, rect!.height)).toBeGreaterThanOrEqual(44);
+    if (info.project.use.isMobile) {
+      // Chromium can report a 44 CSS-pixel target as 43.99997 after scaling.
+      const touchTarget = Math.round(Math.min(rect!.width, rect!.height) * 1000) / 1000;
+      expect(touchTarget).toBeGreaterThanOrEqual(44);
+    }
   }
   await choose("Density", "End", "compact");
   await choose("Density", "ArrowRight", "comfortable");

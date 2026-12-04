@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
 const chat = read("./chat-view.tsx");
-const home = read("./home-composer.tsx");
 const sessionHeader = read("./chat-session-header.tsx");
 const emptyState = read("./chat-empty-state.tsx");
 
@@ -124,34 +123,6 @@ assert.match(
   "the voice control should be disabled without a launchable project",
 );
 
-assert.match(
-  home,
-  /project: CaveProject \| null;[\s\S]*actingFamiliarId: string \| null;[\s\S]*onRequestActingFamiliar:[\s\S]*onValidateActingFamiliar:/,
-  "Home should consume shell-owned project and acting-familiar authority",
-);
-assert.doesNotMatch(
-  home,
-  /projectsLoading|projectsError|projectsLoadedSuccessfully|projectLaunchReady/,
-  "Home should not recreate shell-owned project loading or eligibility state",
-);
-assert.match(home, /\ballowNoProject\b/, "Home can send an untagged draft");
-assert.doesNotMatch(
-  home,
-  /noProjectId:\s*NO_PROJECT_ID/,
-  "Home's alternate project menu should not offer No project",
-);
-assert.match(
-  home,
-  /const actionFamiliar = await resolveActionFamiliar\(actionLabel, !isOmnigentRun\);\s*if \(!actionFamiliar\) return;/,
-  "Home submits preserve the draft until the shell authorizes its actor and project",
-);
-assert.match(
-  home,
-  // The no-project block also asks the shell for a project (#5982), so the
-  // window before `return` allows for that one extra call.
-  /if \(!project\) \{[\s\S]{0,220}?return;\s*\}[\s\S]{0,260}?resolveActionFamiliar\("Start voice call"\)[\s\S]{0,300}?onValidateActingFamiliar[\s\S]{0,180}?setVoiceCallPending\(true\)/,
-  "Home voice should require the shell project and validated actor before setting mint state",
-);
 
 
 console.log("chat-project-launch-gate.test.ts: ok");

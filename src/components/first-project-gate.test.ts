@@ -130,8 +130,8 @@ test("workspace wires the first-project gate through pending-aware policy and re
   );
   assert.match(
     src,
-    /const firstProjectGateOpen = Boolean\(requestedGateFamiliarId \|\| reconciledPendingFirstProjectGrant\) && legacyFirstProjectGateOpen && firstUse.loaded/,
-    "only an explicit project operation or pending grant opens the project gate",
+    /const firstProjectGateOpen = Boolean\(reconciledPendingFirstProjectGrant\) && legacyFirstProjectGateOpen && firstUse.loaded/,
+    "an existing pending grant still opens the repair gate",
   );
   assert.match(
     src,
@@ -145,7 +145,7 @@ test("workspace wires the first-project gate through pending-aware policy and re
   );
   assert.match(src, /mode === "chat" \? \(\s*<ChatSurface/, "Chat stays a direct render branch");
   assert.match(src, /mode === "browser" \? \(\s*<BrowserPane/, "Browser stays a direct render branch");
-  assert.match(src, /\) : \(\s*<HomeComposer/, "Home stays the fallback direct render branch");
+  assert.doesNotMatch(src, /<HomeComposer/, "the legacy gate does not mount Home");
   assert.doesNotMatch(
     src,
     /\{\(onboardingOpen \|\| onboardingMounted\) && \([\s\S]*<OnboardingOverlay[\s\S]*\)\}\s*\n\s*<FirstProjectGate/,

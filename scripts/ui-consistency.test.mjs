@@ -112,7 +112,6 @@ assert.match(caveReadme, /docs\/workflows\/canonical-ui\.md/, "README links the 
 // and compact context controls own specialized native summary layouts.
 const nativeSummaryFiles = new Set([
   "src/components/ui/disclosure.tsx",
-  "src/components/home/home-overview.tsx",
   "src/components/chat-view.tsx",
   "src/components/chat-reasoning-disclosure.tsx",
   "src/components/response-run-details.tsx",
@@ -510,9 +509,9 @@ for (const control of ['<input ref={fileInputRef} type="file" hidden />', '<Cove
 }
 const backingFileInput = '<input ref={fileInputRef} type="file" hidden />';
 const fileFindings = (path, source) => scanSource({path, source: "const Picker = () => <>" + source + "</>"}).map(entry => entry.rule);
-assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput), []);
-assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput.repeat(2)), ["components/no-native-file-picker"]);
-assert.deepEqual(fileFindings("src/components/home-composer.tsx", backingFileInput.replace(" hidden", "")), ["components/no-native-file-picker"]);
+assert.deepEqual(fileFindings("src/components/chat-view.tsx", backingFileInput), []);
+assert.deepEqual(fileFindings("src/components/chat-view.tsx", backingFileInput.repeat(2)), ["components/no-native-file-picker"]);
+assert.deepEqual(fileFindings("src/components/chat-view.tsx", backingFileInput.replace(" hidden", "")), ["components/no-native-file-picker"]);
 assert.deepEqual(fileFindings("src/components/example.tsx", backingFileInput), ["components/no-native-file-picker"]);
 
 const roomPath = "src/components/role-surfaces/example.tsx";
