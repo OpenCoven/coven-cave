@@ -211,9 +211,6 @@
     "src/components/marketplace/marketplace-card.tsx": {
       "button  flex focus-ring gap-3 items-center min-w-0 rounded-md text-left": 1
     },
-    "src/components/marketplace/marketplace-detail.tsx": {
-      "button  focus-ring hover:text-[var(--text-primary)] p-1 rounded-md text-[var(--text-muted)]": 2
-    },
     "src/components/marketplace/skill-explore-card.tsx": {
       "button  flex focus-ring gap-3 items-center min-w-0 rounded-md text-left": 1
     },

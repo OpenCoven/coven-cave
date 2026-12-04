@@ -169,7 +169,7 @@ export function SkillExploreDrawer({
               Local skill · {skill.local?.scope ?? "local"}
             </p>
           </div>
-          <IconButton icon="ph:x-bold" size="sm" aria-label="Close" onClick={onClose} />
+          <IconButton icon="ph:x" size="lg" aria-label="Close skill details" onClick={onClose} />
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">

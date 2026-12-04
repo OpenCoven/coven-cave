@@ -555,14 +555,6 @@
   font-size: var(--text-sm);
   line-height: 1.4;
 }
-.craft-create-drawer__close {
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-muted);
-  padding: var(--space-1);
-}
-.craft-create-drawer__close:hover { color: var(--text-primary); }
 .craft-create-drawer__alert {
   margin: 0;
   border: 1px solid var(--danger-border);

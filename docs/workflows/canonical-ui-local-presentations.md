@@ -96,7 +96,7 @@ After removing repetitions, run `node scripts/ui-consistency.mjs --ratchet-prese
 | [inspector-pane.tsx](../../src/components/inspector-pane.tsx) · 138, 210 | Button | Return to the preceding inspector level in each detail view. |
 | [inspector-pane.tsx](../../src/components/inspector-pane.tsx) · 145, 153, 232 | IconButton | Preserve reader fullscreen state and the Open in Memories destination. |
 | [journal/journal-entries.tsx](../../src/components/journal/journal-entries.tsx) · 694, 704, 740, 752 | IconButton | Keep previous and next journal entries separate from edit and cancel. |
-| [marketplace/marketplace-detail.tsx](../../src/components/marketplace/marketplace-detail.tsx) · 351, 528 | IconButton | Restore focus to the product that opened either Marketplace detail view. |
+| [marketplace/marketplace-detail.tsx](../../src/components/marketplace/marketplace-detail.tsx) · 351, 528 | IconButton (adopted) | Listing and Craft draft details return focus to their opener. Skill details and Craft creation use the same Close control. |
 | [md-editor/md-editor.tsx](../../src/components/md-editor/md-editor.tsx) · 383, 397 | Button | Keep toolbar metadata and cancellation actions tied to the local draft. |
 | [message-bubble.tsx](../../src/components/message-bubble.tsx) · 1497, 1509 | Button with visible label and icon (adopted) | Keep retry availability and expandable response state independent. |
 | [message-bubble.tsx](../../src/components/message-bubble.tsx) · 1526, 1538 | IconButton | Move between response branches without changing the underlying conversation. |
