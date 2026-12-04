@@ -148,11 +148,6 @@ export function NotificationBell({
     [announce],
   );
 
-  // Trap focus while the popover is open: Escape closes, Tab cycles inside,
-  // and closing restores focus to whatever opened it (the bell trigger for
-  // keyboard users). Same pattern as github-action-popover.
-  useFocusTrap(open, popoverRef, { onEscape: () => setOpen(false) });
-
   const familiarName = useCallback(
     (id: string | null | undefined) =>
       id ? familiars.find((f) => f.id === id)?.display_name ?? id : null,
@@ -522,6 +517,14 @@ export function NotificationBell({
     },
     [focusShown],
   );
+
+  useFocusTrap(open, popoverRef, {
+    onEscape: () => {
+      if (snoozingRowId) closeSnooze(snoozingRowId);
+      else if (actionsRowId) closeActions(actionsRowId);
+      else setOpen(false);
+    },
+  });
 
   // The first choice takes focus when a row's choices open.
   useEffect(() => {
