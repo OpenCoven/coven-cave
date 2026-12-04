@@ -64,6 +64,11 @@ export async function installChatContext(page: Page, betaFamiliar = "cody", pend
       await route.fulfill({ status: 403, json: { ok: false, error: "Fixture forbids live mutations" } });
       return;
     }
+    // A 204 tells EventSource the synthetic inbox has no stream to reconnect to.
+    if (url.pathname === "/api/inbox/stream") {
+      await route.fulfill({ status: 204 });
+      return;
+    }
     let payload: object = { ok: true };
     if (url.pathname === "/api/onboarding/bootstrap") {
       payload = { ok: true, ...completedBootstrap, boundaries: ONBOARDING_BOOTSTRAP_BOUNDARIES };
