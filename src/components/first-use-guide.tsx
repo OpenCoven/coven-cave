@@ -1,5 +1,8 @@
 "use client";
 
+import { Badge } from "@opencoven/ui/components/ui/badge";
+import { Card } from "@opencoven/ui/components/ui/card";
+import { ListRow } from "@opencoven/ui/components/ui/list-row";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
@@ -31,10 +34,10 @@ import "@/styles/first-use-guide.css";
 type Permissions = { grants: DirectGrantShape[]; accessGroups: AccessGroupShape[]; supremeFamiliarId: string | null };
 type AccessChoice = "read" | "full";
 const familiarGuidance = [
-  { label: "Before sending", description: "Describe the result you want and review the project access." },
-  { label: "While it runs", description: "Review approval requests. Stop ends further work and keeps changes already made." },
-  { label: "When it finishes", description: "Check the result before accepting it." },
-];
+  { label: "Before sending", icon: "ph:pencil-simple", description: "Describe the result you want and check the familiar’s project access." },
+  { label: "While it runs", icon: "ph:hand-palm", description: "Review approval requests as they arrive. Stop ends the run and keeps changes already made." },
+  { label: "When it finishes", icon: "ph:check-square", description: "Check the result before accepting it." },
+] as const;
 
 export function FirstUseNudge() {
   const firstUse = useFirstUse();
@@ -348,13 +351,21 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
             {project ? <FirstUseProjectPreview key={project.id} name={project.name} root={project.root} /> : <div className="first-use-project-preview"><Icon name="ph:folder-open" aria-hidden /><h2>Choose your starting point</h2><p>Bring a project you already have, or create a dedicated local starter folder.</p><p className="first-use-fine">The starter folder is created at {payload.starterRoot ?? "your configured workspace’s cave-starter folder"}.</p></div>}<div className="first-use-preview-note"><Icon name="ph:seal-check" aria-hidden /><p>{accessChoice === "full" ? `Review Full access for ${actor?.display_name ?? "your familiar"} to this folder before continuing.` : accessChoice === "read" ? "Read mode lets you explore and get suggestions without file modifications." : "You choose how your familiar can work in this folder."}</p></div>
           </aside> : null}
         </div>
-        <Disclosure className="first-use-method" summary="Working with familiars" preview={`${familiarGuidance.length} steps`}>
-          <DisclosureList className="first-use-help">
-            {familiarGuidance.map(({ label, description }) => (
-              <li key={label}><strong>{label}</strong><span>{description}</span></li>
-            ))}
-          </DisclosureList>
-        </Disclosure>
+        <Card className="first-use-method">
+          <Disclosure
+            summary={<><Icon name="ph:book-open" width={16} aria-hidden /><span>Working with familiars</span></>}
+            preview={<Badge variant="neutral">{familiarGuidance.length} steps</Badge>}
+          >
+            <DisclosureList className="first-use-help" aria-label="Working with familiars" role="list">
+              {familiarGuidance.map(({ label, icon, description }) => (
+                <ListRow key={label} className="items-start gap-3 rounded-none hover:bg-transparent">
+                  <span className="first-use-help-icon"><Icon name={icon} width={16} aria-hidden /></span>
+                  <div><strong>{label}</strong><p>{description}</p></div>
+                </ListRow>
+              ))}
+            </DisclosureList>
+          </Disclosure>
+        </Card>
       </>}
       </div>
       {payload && (view !== "assistant" || actor) && <footer className="first-use-footer">

@@ -129,6 +129,18 @@ export function FirstUseAssistantPicker({ familiars, selectedId, busy, onSelect,
       <Disclosure className="first-use-disclosure" summary="Create a familiar" preview={`${STARTERS.length} assistants`}><DisclosureSection>{createFields}</DisclosureSection></Disclosure>
     </> : createFields}
     {error ? <p role="alert" className="first-use-error">{error}{uncertainId ? ` Check whether “${uncertainId}” was created before trying again.` : ""}</p> : null}
-    <div className="first-use-secondary-actions"><Button variant="ghost" size="xs" disabled={disabled} onClick={() => { setError(null); setEpoch((value) => value + 1); void Promise.resolve(onRefresh()).then((current) => { if (Array.isArray(current) && uncertainId && !current.some((entry) => entry.id === uncertainId)) { setUncertainId(null); setError("The familiar was not created. You can retry or choose another name."); } }); }}>Refresh familiars</Button><Button variant="ghost" size="xs" onClick={onAdvanced} disabled={disabled}>More ways to connect</Button></div>
+    <div className="first-use-secondary-actions" role="group" aria-label="Familiar connections">
+      <Button variant="secondary" size="sm" leadingIcon="ph:arrows-clockwise" disabled={disabled} onClick={() => {
+        setError(null);
+        setEpoch((value) => value + 1);
+        void Promise.resolve(onRefresh()).then((current) => {
+          if (Array.isArray(current) && uncertainId && !current.some((entry) => entry.id === uncertainId)) {
+            setUncertainId(null);
+            setError("The familiar was not created. You can retry or choose another name.");
+          }
+        });
+      }}>Refresh familiars</Button>
+      <Button variant="ghost" size="sm" leadingIcon="ph:plugs" onClick={onAdvanced} disabled={disabled}>More ways to connect</Button>
+    </div>
   </div>;
 }
