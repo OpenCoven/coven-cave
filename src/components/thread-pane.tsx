@@ -8,6 +8,7 @@
 // verdict and its consequence, the open row carries the evidence (strands,
 // diff, ward.audit lineage) directly underneath, so a fray is never explained
 // somewhere other than where it is named.
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import { StatusPill } from "@/components/weave-rail";
 import { StrandInspector } from "@/components/strand-inspector";
@@ -146,14 +147,9 @@ export function ThreadPane({
               {staged ? (
                 <div className="wv-thread__cta">
                   <p>A write to this surface is staged and waiting on your decision.</p>
-                  <button
-                    type="button"
-                    className="wv-cta wv-cta--sm focus-ring"
-                    onClick={() => onOpenProposal(thread.id)}
-                  >
+                  <Button variant="primary" size="sm" trailingIcon="ph:caret-right" onClick={() => onOpenProposal(thread.id)}>
                     Review it
-                    <Icon name="ph:caret-right" aria-hidden />
-                  </button>
+                  </Button>
                 </div>
               ) : null}
 
