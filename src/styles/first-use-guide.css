@@ -198,6 +198,10 @@
 }
 .first-use-help strong { font-size: var(--text-base); font-weight: 600; }
 .first-use-help p { margin-block-start: var(--space-1); color: var(--text-secondary); font-size: var(--text-sm); }
+@container first-use (max-width: 21rem) {
+  .first-use-method button.ui-disclosure__trigger { gap: var(--space-2); padding-inline: var(--space-3); }
+  .first-use-method .ui-disclosure__label > svg { display: none; }
+}
 @media (hover: hover) {
   .first-use-method button.ui-disclosure__trigger:hover { background: var(--bg-hover); }
 }
