@@ -471,6 +471,23 @@ button:active > .edge-rail-chip {
    (Phase 4, shell-ia-redesign)
    ──────────────────────────────────────────────── */
 
+.shell-connection-trigger {
+  flex: none;
+  color: var(--color-warning);
+}
+.shell-connection-popover {
+  container: banner-strip / inline-size;
+  inline-size: min(26rem, calc(100vw - var(--space-4)));
+}
+@media (max-width: 1023px) {
+  .shell-connection-trigger {
+    min-inline-size: var(--touch-target);
+    min-block-size: var(--touch-target);
+    padding-inline: 0;
+  }
+  .shell-connection-trigger > span { display: none; }
+}
+
 .shell-notice-overlay {
   position: absolute;
   inset: auto 0 calc(var(--space-10) + env(safe-area-inset-bottom));

@@ -866,9 +866,10 @@ for (const scenario of ["foreground", "background", "unavailable"] as const) {
       familiarReads += 1;
       return route.fulfill({ json: { ok: true, familiars: [] } });
     });
-    const offlineBanner = page.locator(".shell-banner").filter({ hasText: "Daemon offline — open setup to get connected." });
+    const offlineBanner = page.getByRole("button", { name: "Connection status — Daemon offline — open setup to get connected.", includeHidden: true });
     await expect(offlineBanner).toBeVisible({ timeout: 15_000 });
-    await offlineBanner.getByRole("button", { name: "Open setup", exact: true }).click();
+    await offlineBanner.click();
+    await page.getByRole("dialog", { name: "Connection status" }).getByRole("button", { name: "Open setup", exact: true }).click();
     await setup(page).getByRole("button", { name: "Set up Cave", exact: true }).click();
     await expect(setup(page).getByRole("button", { name: "Run in background" })).toBeVisible();
     expect(freshReads).toBe(0);

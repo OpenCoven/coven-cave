@@ -1,3 +1,4 @@
+import { installOfflineDaemon } from "../fixtures/daemon-connection";
 import { expect, test, type Locator } from "@playwright/test";
 import { openFirstProjectGate } from "../fixtures/first-project-gate";
 import { installCompletedFirstUse } from "../fixtures/first-use";
@@ -59,7 +60,9 @@ for (const height of [undefined, 844] as const) {
   test(`the gate's title and Retry access stay reachable${height ? ` at ${height}px` : ""}`, async ({ page }) => {
     test.setTimeout(120_000);
     if (height) await page.setViewportSize({ width: 390, height });
+    await installOfflineDaemon(page);
     const gate = await openFirstProjectGate(page);
+    await expect(page.getByRole("button", { name: /^Connection status — Daemon offline/ })).toBeVisible();
 
     // The gate scrolls when it's taller than the space left between the shell
     // chrome (and any banner) and the bottom tabs, so the title is checked as

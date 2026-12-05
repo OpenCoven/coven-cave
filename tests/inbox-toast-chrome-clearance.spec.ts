@@ -251,7 +251,7 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
   await page.route("**/api/milestones**", (route) => route.fulfill({ json: { ok: true, awarded: [], keys: [] } }));
   const releaseMilestone = await holdMilestoneToast(page);
   await page.goto("/?mode=grimoire");
-  await expect(page.getByText("Daemon offline — open setup to get connected.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Connection status — Daemon offline/ })).toBeVisible();
   await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
   if (testInfo.project.use.isMobile) {
     const tabs = page.locator(".mobile-bottom-tabs");

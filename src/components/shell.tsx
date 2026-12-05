@@ -2,6 +2,7 @@
 
 import { DisclosureButton, DisclosureSection } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
+import { Popover, usePopoverEscapeLayer, usePopoverInitialFocus } from "@/components/ui/popover";
 import "@/styles/desktop-titlebar.css";
 
 import { ReleaseNotesText } from "@/components/update-release-notes";
@@ -18,7 +19,7 @@ import {
 } from "react-resizable-panels";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
-import { useShellBanners, type ShellBanner } from "@/lib/shell-banners";
+import { DAEMON_SHELL_BANNER_IDS, useShellBanners, type ShellBanner } from "@/lib/shell-banners";
 import { SidecarRecoveryTrigger } from "@/components/sidecar-recovery";
 import { UpdateBannerTrigger } from "@/components/update-available";
 import { OpenCovenToolsBannerTrigger } from "@/components/open-coven-tools-update";
@@ -1600,6 +1601,7 @@ function ShellInner({
         {navToggle}
         <DesktopHistoryNav navigation={historyNavigation} />
         <div className="shell-top__bar" data-tauri-drag-region="deep">{renderedTopBar}</div>
+        <ConnectionStatusMenu />
         {rightChatToggle}
       </div>
       <div className="shell-body flex flex-1 min-h-0">
@@ -1646,11 +1648,48 @@ function ShellInner({
 
 export const Shell = forwardRef<ShellHandle, Parameters<typeof ShellInner>[0]>(ShellInner);
 
-function ShellBannerStrip() {
+function ConnectionStatusMenu() {
   const { banners, dismissBanner } = useShellBanners();
+  const connection = banners.find(banner => DAEMON_SHELL_BANNER_IDS.includes(banner.id));
+  return connection ? <ConnectionStatusControl key={connection.id} banner={connection} onDismiss={() => {
+    connection.onDismiss?.();
+    dismissBanner(connection.id);
+  }} /> : null;
+}
+
+function ConnectionStatusControl({ banner, onDismiss }: { banner: ShellBanner; onDismiss: () => void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  usePopoverInitialFocus(open, ".shell-connection-popover");
+  const action = banner.cta;
+  const displayed = action && banner.id === "daemon-offline" ? {
+    ...banner, cta: { ...action, onClick: () => { setOpen(false); action.onClick(); } },
+  } : banner;
+  return (
+    <>
+      <span role="status" className="sr-only">{banner.title}</span>
+      <CovenButton ref={trigger} type="button" variant="ghost" className="shell-connection-trigger"
+        aria-label={`Connection status — ${banner.title}`} title={banner.title}
+        aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="ph:plugs" width={16} aria-hidden /><span>Connection</span>
+      </CovenButton>
+      <Popover open={open} onOpenChange={setOpen} anchorRef={trigger} placement="bottom-end"
+        className="shell-connection-popover" ariaLabel="Connection status">
+        <ShellBannerRow banner={displayed} onDismiss={() => {
+          trigger.current?.closest(".shell-top")?.querySelector<HTMLElement>(".shell-top__bar input, .shell-top__bar button")?.focus();
+          onDismiss();
+        }} />
+      </Popover>
+    </>
+  );
+}
+
+function ShellBannerStrip() {
+  const { banners: allBanners, dismissBanner } = useShellBanners();
+  const banners = allBanners.filter(banner => !DAEMON_SHELL_BANNER_IDS.includes(banner.id));
   useEffect(() => {
     window.dispatchEvent(new Event("cave:native-webview-layout"));
-  }, [banners]);
+  }, [allBanners]);
   if (banners.length === 0) return null;
   return (
     <section className="shell-banner-strip" aria-label="Notifications">
@@ -1667,6 +1706,11 @@ function ShellBannerRow({ banner, onDismiss }: { banner: ShellBanner; onDismiss:
   const [expanded, setExpanded] = useState(false);
   const detailId = useId();
   const detailTrigger = useRef<HTMLButtonElement>(null);
+  const closeDetails = () => {
+    setExpanded(false);
+    detailTrigger.current?.focus();
+  };
+  usePopoverEscapeLayer(expanded, closeDetails);
   const { severity, title, detail, cta } = banner;
   const notes = banner.releaseNotes?.trim() ? banner.releaseNotes : undefined;
   const hasDetails = Boolean(detail || notes);
@@ -1678,8 +1722,7 @@ function ShellBannerRow({ banner, onDismiss }: { banner: ShellBanner; onDismiss:
     <div className={`shell-banner shell-banner--${severity}`} onKeyDown={(event) => {
       if (expanded && event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault();
-        setExpanded(false);
-        detailTrigger.current?.focus();
+        closeDetails();
       }
     }}>
       <div className="shell-banner__inner">

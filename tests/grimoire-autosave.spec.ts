@@ -1,3 +1,4 @@
+import { installOfflineDaemon } from "./fixtures/daemon-connection";
 import { expect, test, type Page } from "@playwright/test";
 
 // Grimoire MdEditor autosave — behavioral e2e (cave-78l, follow-up to cave-b2v).
@@ -445,7 +446,9 @@ test.describe("grimoire autosave (desktop)", () => {
 
   for (const choice of ["Keep my draft", "Take disk version", "Merge both", "Back to editing"]) {
     test(`memory conflict: ${choice}`, async ({ page }) => {
+      await installOfflineDaemon(page);
       await gotoGrimoire(page);
+      await expect(page.getByRole("button", { name: /^Connection status — Daemon offline/ })).toBeVisible();
       const disk = "A concurrent disk revision.";
       await page.route("**/api/memory/file", async route => {
         if (route.request().method() !== "PUT") return route.fallback();

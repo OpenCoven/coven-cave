@@ -1,3 +1,4 @@
+import { installOfflineDaemon } from "./fixtures/daemon-connection";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
@@ -381,6 +382,7 @@ test.describe("chat threads rail", () => {
   });
 
   test("rail titles retain their start while session-list titles retain their tail", async ({ page }) => {
+    await installOfflineDaemon(page);
     const title = "Investigate a shared deployment prefix and keep the distinguishing release suffix";
     const pinnedTitle = "Review a second shared deployment prefix and preserve the production suffix";
     await page.addInitScript(() => {

@@ -164,9 +164,9 @@ test.describe("mobile command center pages", () => {
     await keyboard(false);
     await expect(auto).toBeHidden();
 
-    // The open daemon notice must leave the new chat's inline Tools menu reachable.
+    // The daemon status control must leave the new chat's inline Tools menu reachable.
     // Unreachable status is announced only after consecutive failed health checks.
-    await expect(page.locator(".shell-banner").filter({ hasText: "Can’t reach the Coven daemon" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Connection status — Can’t reach the Coven daemon" })).toBeVisible({ timeout: 30_000 });
     await expect(chat).toHaveAttribute("data-new-chat", "true");
     await chat.locator(".cave-composer-tools-tab").first().click();
     const autoItem = page.getByRole("menu", { name: "Tools" }).getByRole("menuitemcheckbox", { name: "Select Auto mode" });
