@@ -1803,7 +1803,8 @@ test.describe("research desk tabs", () => {
       for (const row of layout) {
         expect(row.labelLeft).toBeCloseTo(layout[0].labelLeft, 0);
         expect(row.detailLeft).toBeCloseTo(layout[0].detailLeft, 0);
-        expect(row.height).toBeGreaterThanOrEqual(44);
+        // Client rectangles can differ by a few floating-point units after a transform.
+        expect(row.height).toBeGreaterThanOrEqual(44 - 0.0001);
         expect(row.clipped).toBe(false);
         expect(row.right).toBeLessThanOrEqual(width);
       }
