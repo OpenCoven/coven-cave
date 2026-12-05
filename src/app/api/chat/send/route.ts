@@ -2642,7 +2642,7 @@ async function postAdmittedChat(
     (!sshRuntime && !body.projectRoot && existingConversation?.runtime == null
       ? await daemonSessionCwd(body.sessionId)
       : undefined);
-  const freshWorkspaceChat = !body.projectRoot && !body.sessionId && !existingConversation && !sshRuntime && !surfaceOrigin && !taskCard;
+  const freshWorkspaceChat = body.noProject !== true && !body.projectRoot && !body.sessionId && !existingConversation && !sshRuntime && !surfaceOrigin && !taskCard;
   const projects = freshWorkspaceChat ? await projectsIncludingFamiliarWorkspace(body.familiarId) : await loadProjects();
   const projectRootForLaunch = body.projectRoot ?? resumeCwd ?? (freshWorkspaceChat
     ? projects.find(project => project.workspaceFamiliarIds?.includes(body.familiarId))?.root : undefined);
@@ -2675,7 +2675,7 @@ async function postAdmittedChat(
         resolvedCwd: resumeCwdResolved ?? resumeCwd,
       })
     : false;
-  const untaggedChat = body.noProject === true && surfaceOrigin === undefined && !freshWorkspaceChat;
+  const untaggedChat = body.noProject === true && surfaceOrigin === undefined;
   if (untaggedChat && (body.projectRoot != null || sshRuntime || (taskCard?.cwd && taskCard.cwd !== resolvedFamiliarWorkspace) || taskCard?.projectId ||
       !resolvedFamiliarWorkspace || resolvedFamiliarWorkspace === homedir() || overlapsCavePrivateState(resolvedFamiliarWorkspace) ||
       (body.sessionId && (!existingConversation || resumeCwdResolved !== resolvedFamiliarWorkspace)))) {
