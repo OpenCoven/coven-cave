@@ -245,8 +245,9 @@ assert.match(preview, /skill\.path/, "preview shows the skill path");
 assert.match(preview, /skill\.familiar/, "preview shows the skill scope");
 assert.match(preview, /skill\.argumentHint/, "preview shows the argument hint when present");
 
-const homeComposer = await readFile(new URL("../components/home-composer.tsx", import.meta.url), "utf8");
-for (const [label, src] of [["chat-view", chatView], ["home-composer", homeComposer]]) {
+{
+  const label = "chat-view";
+  const src = chatView;
   assert.match(
     src,
     /<SkillDetailPreview skill=\{skillOptions\[slashIdx\] \?\? skillOptions\[0\] \?\? null\}/,
@@ -258,7 +259,6 @@ for (const [label, src] of [["chat-view", chatView], ["home-composer", homeCompo
 // it, and none of them wipes the composer on an unresolved skill name.
 const quickChat = await readFile(new URL("../components/quick-chat-controls.tsx", import.meta.url), "utf8");
 for (const [label, src, draftExpr] of [
-  ["home-composer", homeComposer, "text"],
   ["quick-chat-controls", quickChat, "draft"],
 ]) {
   assert.match(
@@ -284,7 +284,6 @@ for (const [label, src, draftExpr] of [
 }
 for (const [label, src, clearExpr] of [
   ["chat-view", chatView, 'setInput("")'],
-  ["home-composer", homeComposer, 'setText("")'],
   ["quick-chat-controls", quickChat, 'onDraftChange("")'],
 ]) {
   const unknownBranch = src.slice(src.indexOf("if (!invocation)"));

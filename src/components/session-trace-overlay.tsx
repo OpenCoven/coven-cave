@@ -1,12 +1,13 @@
 "use client";
 
-import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Modal } from "@/components/ui/modal";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import {
   TRACE_PAGE_SIZE,
@@ -173,16 +174,16 @@ export function SessionTraceOverlay({
           <p className="trace__lede">
             Daemon event timeline — what ran, when, and how it ended.
           </p>
-          <button
-            type="button"
-            className="retro-icon-btn"
+          <IconButton
+            icon="ph:arrows-clockwise-bold"
+            size="lg"
+            variant="secondary"
             aria-label="Refresh session trace"
             title="Refresh session trace"
+            aria-busy={loading || loadingMore}
             disabled={loading || loadingMore}
             onClick={() => void load({ afterSeq: lastSeq, append: true })}
-          >
-            <Icon name="ph:arrows-clockwise-bold" aria-hidden />
-          </button>
+          />
         </div>
 
         {error && !noEventLog ? (
@@ -235,7 +236,7 @@ export function SessionTraceOverlay({
                     </div>
                     {summary ? <p className="trace-item__summary">{summary}</p> : null}
                     {raw && raw !== summary ? (
-                      <Disclosure className="trace-item__raw" summary="Payload">
+                      <Disclosure className="trace-item__raw" summary="Payload" preview={disclosureCount(raw.length, "character")}>
                         <DisclosureSection>
                           <pre>{raw}</pre>
                         </DisclosureSection>

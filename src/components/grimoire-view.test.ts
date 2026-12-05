@@ -146,7 +146,7 @@ assert.match(
 // the sidebar no visible name of its own.
 assert.match(
   view,
-  /navigatorCollapsed \? null : \(\s*<h2[\s\S]{0,240}>\s*Navigator\s*<\/h2>\s*\)\}\s*<button[\s\S]{0,200}onClick=\{toggleNavigator\}/,
+  /navigatorCollapsed \? null : \(\s*<h2[\s\S]{0,240}>\s*Navigator\s*<\/h2>\s*\)\}\s*<IconButton[\s\S]{0,200}onClick=\{toggleNavigator\}/,
   "the expanded navigator's toggle row shows a Navigator title to the left of the collapse toggle",
 );
 assert.match(
@@ -374,7 +374,7 @@ assert.match(view, /aria-label="Exit focus reading"/, "the focus bar has an expl
 assert.match(view, /const readerTitle =[\s\S]{0,500}knowledgeDrafts/, "focus reading derives its label from the live knowledge draft");
 assert.match(view, /<h1[^>]*>[\s\S]{0,120}\{readerTitle\}[\s\S]{0,40}<\/h1>/, "focus reading retains a live level-one document heading");
 assert.match(view, /if \(focusMode && selectedKey\) requestReaderFocus\(selectedKey\)/, "focus reading hands the keyboard to the document, including after link navigation");
-assert.match(view, /<Icon name="ph:pencil-simple"[\s\S]{0,80}Edit/, "the edit action is visibly labelled Edit");
+assert.match(view, /<Button\s+size="sm"\s+leadingIcon="ph:pencil-simple"[\s\S]{0,200}>\s*Edit\s*<\/Button>/, "the edit action is visibly labelled Edit");
 assert.match(view, /visualLifecycleQueuesRef[\s\S]{0,900}visualLifecycleQueueFor/, "each persistent Grimoire tab owns a stable visual lifecycle queue");
 assert.match(view, /visualLifecycleQueuesRef\.current\.set\(nextKey, queue\)/, "draft-to-saved tab replacement preserves its lifecycle queue");
 assert.match(view, /openTabKeysRef\.current\.has\(key\)[\s\S]{0,500}visualLifecycleQueuesRef\.current\.delete\(key\)/, "closed and evicted tabs release settled visual lifecycle queues");
@@ -487,7 +487,7 @@ assert.match(view, /if \(firstLoadDoneRef\.current\) refreshGraph\(\)/, "saves/d
 assert.match(view, /aria-label="Memories view"/, "the Docs|Journal|Graph switch is a labelled control group");
 assert.match(
   view,
-  /aria-pressed=\{view === "docs"\}[\s\S]{0,900}aria-pressed=\{view === "journal"\}[\s\S]{0,900}aria-pressed=\{view === "graph"\}/,
+  /<SegmentedControl<GrimoireViewKind>[\s\S]*?value=\{view\}[\s\S]*?onValueChange=\{setView\}/,
   "the three-way segmented control exposes pressed state for docs, journal, and graph",
 );
 assert.match(

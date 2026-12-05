@@ -47,16 +47,6 @@
   line-height: var(--leading-normal);
 }
 
-.vault-storage-options > summary {
-  cursor: pointer;
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-}
-
-.vault-storage-options[open] > :not(summary) {
-  margin-top: var(--space-3);
-}
-
 .vault-paste-field {
   position: relative;
 }

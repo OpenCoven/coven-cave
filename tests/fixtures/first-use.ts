@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { FirstUsePayload } from "../../src/components/first-use-provider";
-import { parseFirstUseState, resolveFirstUseContext } from "../../src/lib/first-use";
+import { parseFirstUseState, resolveFirstUseContext } from "../../src/lib/first-use.ts";
 import type { CaveProject } from "../../src/lib/cave-projects-types";
 
 type CompletedFirstUseOptions = {

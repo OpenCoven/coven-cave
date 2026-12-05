@@ -63,7 +63,7 @@ export function BoardInspectorDebug({ card }: { card: Card }) {
           <Icon name="ph:bug-bold" width={11} />
           Debug
         </span>
-        <CovenButton
+        <CovenButton data-disclosure-trigger=""
           variant="outline"
           density="compact"
           type="button"
@@ -71,12 +71,12 @@ export function BoardInspectorDebug({ card }: { card: Card }) {
           aria-expanded={open}
           title={open ? "Hide debug details" : "Show debug details"}
         >
-          <Icon name={open ? "ph:caret-up" : "ph:caret-down"} width={11} />
+
           {open ? "Hide" : "Show"}
         </CovenButton>
       </div>
       {open ? (
-        <div className="[display:flex]! [flex-direction:column]! [gap:var(--space-2)]!">
+        <div data-disclosure-content="" className="[display:flex]! [flex-direction:column]! [gap:var(--space-2)]!">
           <div className="[padding:var(--space-2)_10px]! [border-radius:10px]! [border:1px_solid_var(--border-hairline)]! [background:var(--bg-base)]!">
             {rows.map(([k, v]) => (
               <DebugKVRow key={k} k={k} v={v} />

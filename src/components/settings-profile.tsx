@@ -1118,14 +1118,14 @@ export function ProfileSection() {
                 <strong>Type</strong>
                 <span>Shapes tone, not content</span>
               </div>
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 className="settings-profile__picker-toggle focus-ring"
                 aria-expanded={pickerOpen}
                 onClick={() => setPickerOpen((open) => !open)}
                 disabled={disabled || saving}
               >
-                <Icon name="ph:caret-down" aria-hidden />
+
                 {form.personality ? "Change type" : "Choose your type"}
               </button>
               {form.personality ? (
@@ -1204,7 +1204,7 @@ export function ProfileSection() {
             </div>
 
             {pickerOpen ? (
-              <div className="settings-profile__type-picker">
+              <div data-disclosure-content="" className="settings-profile__type-picker">
                 {PROFILE_TYPE_GROUPS.map((group) => (
                   <div key={group.name}>
                     <span>{group.name.toUpperCase()}</span>
@@ -1233,14 +1233,13 @@ export function ProfileSection() {
                 <div className="settings-profile__type-summary">
                   <strong>{PROFILE_TYPE_NAMES[effectiveType as MbtiType]} · {effectiveType}</strong>
                   <span>{mbtiAdaptation(effectiveType)}</span>
-                  <button
+                  <button data-disclosure-trigger=""
                     type="button"
                     className="focus-ring"
                     aria-expanded={tuningOpen}
                     disabled={disabled || saving}
                     onClick={toggleTuning}
                   >
-                    <Icon name="ph:caret-down" aria-hidden />
                     {form.personality.tuned ? "Hide axes" : "Fine-tune axes"}
                   </button>
                 </div>

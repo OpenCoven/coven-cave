@@ -51,8 +51,8 @@ export function TranscriptCard({ card }: Props) {
             </div>
           ))}
           {!expanded && hiddenCount > 0 ? (
-            <button type="button" className={styles.disclosureButton} onClick={() => setExpanded(true)}>
-              Show {hiddenCount} more files<Icon name="ph:caret-down" />
+            <button type="button" className={styles.disclosureButton} data-disclosure-trigger="" aria-expanded={expanded} onClick={() => setExpanded(true)}>
+              Show {hiddenCount} more {hiddenCount === 1 ? "file" : "files"}
             </button>
           ) : null}
         </div>

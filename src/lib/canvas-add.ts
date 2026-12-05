@@ -45,6 +45,10 @@ export type AddTileState = {
   errorKind: "format" | "generation" | "discard" | null;
 };
 
+export function sameCodeDraft(a: AddTileState, b: AddTileState): boolean {
+  return a.mode === b.mode && a.pastedTitle === b.pastedTitle && a.pastedCode === b.pastedCode;
+}
+
 export type AddTileEvent =
   | { type: "expand" }
   | { type: "collapse" }
@@ -69,7 +73,7 @@ export type AddTileEvent =
   | { type: "edit-description" }
   | { type: "discard-local" }
   | { type: "discard-failed"; message: string }
-  | { type: "code-saved" };
+  | { type: "code-saved"; draft: AddTileState };
 
 export const INITIAL_ADD_TILE_STATE: AddTileState = {
   phase: "collapsed",
@@ -243,7 +247,7 @@ export function addTileReducer(state: AddTileState, event: AddTileEvent): AddTil
     case "discard-failed":
       return { ...state, error: event.message, errorKind: "discard" };
     case "code-saved":
-      return INITIAL_ADD_TILE_STATE;
+      return sameCodeDraft(state, event.draft) && state.prompt === event.draft.prompt ? INITIAL_ADD_TILE_STATE : state;
     default:
       return state;
   }

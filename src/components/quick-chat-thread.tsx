@@ -7,7 +7,7 @@ import {
 } from "@/components/message-bubble";
 import { ResearchRunInlineCard } from "@/components/research-run-surface";
 import { ResponseRunDetails } from "@/components/response-run-details";
-import { SkillRunSummary } from "@/components/skill-stage-card";
+import { SkillRunSummary } from "@/components/skill-run-activity";
 import { StreamingTurnResponse } from "@/components/streaming-turn-response";
 import { UiBlockReadable } from "@/components/ui-block-readable";
 import { Button } from "@/components/ui/button";
@@ -127,6 +127,10 @@ function QuickChatBubble({
         })}
       </div>
     ) : undefined;
+  const retryResponse = message.error && isLastAssistant ? onRegenerate : undefined;
+  const retryFromSkillRun = skillUpdates.some(({ stage }) => stage === "error")
+    ? retryResponse
+    : undefined;
   const quickChatSupplementaryContent = (
     <div data-quick-chat-supplementary-content={true}>
       {researchRuns.length ? (
@@ -137,9 +141,7 @@ function QuickChatBubble({
         </div>
       ) : null}
 
-      {skillUpdates.length ? (
-        <SkillRunSummary skills={skillUpdates} />
-      ) : null}
+      <SkillRunSummary skills={skillUpdates} live={streaming} onRetryResponse={retryFromSkillRun} />
 
       {message.error ? <p className="quick-chat-turn__error">{message.error}</p> : null}
 
@@ -201,7 +203,7 @@ function QuickChatBubble({
               durationMs={message.durationMs}
               proseContent={orderedProseContent}
               onStop={streaming ? onStop : undefined}
-              onRetry={message.error && isLastAssistant ? onRegenerate : undefined}
+              onRetry={retryFromSkillRun ? undefined : retryResponse}
               canContinue={false}
               onCopyCompleted={
                 streamingModel.committedText

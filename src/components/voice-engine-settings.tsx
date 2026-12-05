@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { SettingsGroup } from "@/components/ui/settings-group";
 import { useAnnouncer } from "@/components/ui/live-region";
-import { Icon } from "@/lib/icon";
 
 type VoiceModel = { id: string; name: string; engine: string; ready: boolean; verified: boolean; diskSizeBytes: number };
 type DownloadJob = { id: string; modelId: string; status: "running" | "done" | "failed" | "cancelled"; receivedBytes: number; totalBytes: number; error?: string };
@@ -218,7 +217,7 @@ export function VoiceEngineSettings() {
         );
       })}
       {models.length > COLLAPSED_MODEL_COUNT ? (
-        <button
+        <button data-disclosure-trigger=""
           type="button"
           className="settings-voice-catalog__toggle focus-ring"
           aria-expanded={expanded}
@@ -227,7 +226,7 @@ export function VoiceEngineSettings() {
             announce(expanded ? "Showing fewer local voices." : "Showing all local voices.");
           }}
         >
-          <Icon name={expanded ? "ph:caret-up" : "ph:caret-down"} width={12} />
+
           {expanded ? "Show fewer voices" : `Show all ${models.length} voices`}
         </button>
       ) : null}

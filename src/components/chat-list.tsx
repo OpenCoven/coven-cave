@@ -1152,14 +1152,12 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
             <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
             <span className="min-w-0 truncate">{error}</span>
           </span>
-          <button
-            type="button"
+          <IconButton
+            icon="ph:x-bold"
+            size="xs"
             onClick={() => setError(null)}
             aria-label="Dismiss error"
-            className="focus-ring grid h-5 w-5 shrink-0 place-items-center rounded hover:bg-[var(--bg-raised)]"
-          >
-            <Icon name="ph:x-bold" width={10} aria-hidden />
-          </button>
+          />
         </div>
       )}
 

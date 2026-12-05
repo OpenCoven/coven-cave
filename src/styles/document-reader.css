@@ -230,7 +230,7 @@
 }
 
 .document-reader__preference-option {
-  min-height: var(--space-7);
+  min-height: var(--space-8);
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-xs);
 }
@@ -528,7 +528,7 @@ h6.document-reader__heading {
 }
 
 .document-reader__code-action {
-  min-height: var(--space-7);
+  min-height: var(--space-8);
   padding: var(--space-1) var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-control);

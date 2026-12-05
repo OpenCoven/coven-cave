@@ -8,7 +8,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // The slash menu popover reuses the home composer's .hc-slash-* affordance —
 // this stylesheet is global-scoped, so importing it here makes the menu render
 // identically in the tray window (which never mounts the home composer).
-import "@/styles/home-composer.css";
 // Quick Chat's own composer details (send-blocked reason, project attention,
 // fine-pointer Enhance sizing). Imported after cave-composer.css so its
 // overrides land later in the cascade; only /quick-chat loads it.

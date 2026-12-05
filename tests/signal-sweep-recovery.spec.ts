@@ -226,9 +226,10 @@ test("partial signal selection preserves a pending row and retries a failed task
   const addOne = page.getByRole("button", { name: "Add 1 task", exact: true });
   await expect(blocker).toHaveAttribute("data-slot", "checkbox");
   if (isMobile) {
-    const target = await blocker.boundingBox();
-    expect(target?.height).toBeGreaterThanOrEqual(44);
-    expect(target?.width).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => {
+      const target = await blocker.boundingBox();
+      return target ? Math.min(target.height, target.width) : 0;
+    }).toBeGreaterThanOrEqual(44);
   }
   await blocker.focus();
   await blocker.press("Space");

@@ -1,6 +1,6 @@
 "use client";
 
-import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Button } from "@/components/ui/button";
@@ -714,7 +714,7 @@ export function OpenCovenToolsUpdate({
                 </p>
               ) : null}
               {!busy && !result?.ok && result?.tail ? (
-                <Disclosure summary="Installation details">
+                <Disclosure summary="Installation details" preview={disclosureCount(result.tail.trimEnd().split("\n").length, "line")}>
                   <DisclosureSection>
                     <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-xs)] leading-4 text-[var(--text-muted)]">
                       {result.tail}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -243,7 +243,7 @@ export function OnboardingSetupDiagnosticsModal({
         </dl>
 
         {installer?.outputTail.length ? (
-          <Disclosure className="rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]" summary="Sanitized installer output">
+          <Disclosure className="rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]" summary="Sanitized installer output" preview={disclosureCount(installer.outputTail.length, "line")}>
             <DisclosureSection>
               <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words border-t border-[var(--border-hairline)] p-3 font-mono text-[length:var(--text-2xs)] leading-4 text-[var(--text-secondary)] select-text">
                 {installer.outputTail.join("\n")}

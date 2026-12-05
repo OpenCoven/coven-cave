@@ -9,6 +9,7 @@ import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { StandardSelect } from "@/components/ui/select";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { useFocusTrap } from "@/lib/use-focus-trap";
@@ -412,9 +413,7 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
                 : "Describe the Craft — a familiar builds and verifies the draft for you."}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="focus-ring craft-create-drawer__close">
-            <Icon name="ph:x" width={16} />
-          </button>
+          <IconButton icon="ph:x" size="lg" aria-label="Close Craft creation" onClick={onClose} />
         </div>
 
         <Tabs

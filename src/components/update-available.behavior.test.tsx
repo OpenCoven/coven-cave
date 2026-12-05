@@ -67,7 +67,7 @@ test("fallback notes render as text in a labelled disclosure", async () => {
   expect(text()).toContain("Release notes");
   expect(text()).toContain("Résumé <script>text only</script>");
   expect(tree.root.findAllByType("script")).toHaveLength(0);
-  expect(tree.root.findAllByType("details")).toHaveLength(1);
+  expect(tree.root.findAllByType("button").filter(node => "aria-expanded" in node.props && node.props["aria-controls"])).toHaveLength(1);
 });
 
 test("About replaces release workflow bookkeeping with a short pending note", async () => {
@@ -76,14 +76,14 @@ test("About replaces release workflow bookkeeping with a short pending note", as
   expect(text()).toContain("Release files are still being prepared.");
   expect(text()).not.toContain("Partial updater coverage");
   expect(text()).not.toContain("gh run rerun");
-  expect(tree.root.findAllByType("details")).toHaveLength(0);
+  expect(tree.root.findAllByType("button").filter(node => "aria-expanded" in node.props && node.props["aria-controls"])).toHaveLength(0);
   expect(button("Open installer in system browser")).toBeDefined();
 });
 
 test("missing notes do not create an empty disclosure", async () => {
   delete release.notes;
   await mount(<UpdateSettingsRow />);
-  expect(tree.root.findAllByType("details")).toHaveLength(0);
+  expect(tree.root.findAllByType("button").filter(node => "aria-expanded" in node.props && node.props["aria-controls"])).toHaveLength(0);
   expect(button("Open installer in system browser")).toBeDefined();
 });
 
@@ -295,7 +295,7 @@ test("a successful recheck replaces notes with the newly reported version", asyn
   release = { ...release, available: false, current: "10.0.0" };
   await act(async () => actionRef.current.check());
   expect(text()).toContain("Up to date");
-  expect(tree.root.findAllByType("details")).toHaveLength(0);
+  expect(tree.root.findAllByType("button").filter(node => "aria-expanded" in node.props && node.props["aria-controls"])).toHaveLength(0);
 });
 
 test("leaving About removes its handoff warning while the shell stays mounted", async () => {

@@ -65,7 +65,7 @@ const directChatHistory = createWorkspaceNavigationHistory<string | null>("share
 assert.equal(canMoveWorkspaceNavigation(directChatHistory, -1), false, "a direct chat deep link has no browser-backed Back destination");
 
 const workspace = readFileSync(new URL("../components/workspace.tsx", import.meta.url), "utf8");
-const shell = readFileSync(new URL("../components/shell.tsx", import.meta.url), "utf8");
+const historyNav = readFileSync(new URL("../components/desktop-history-nav.tsx", import.meta.url), "utf8");
 const chatRouter = readFileSync(new URL("../components/chat-router.tsx", import.meta.url), "utf8");
 const chatSurface = readFileSync(new URL("../components/chat-surface.tsx", import.meta.url), "utf8");
 assert.match(workspace, /navigateWorkspaceHistory\(-1\)/, "workspace Back uses the app-owned stack");
@@ -80,5 +80,5 @@ assert.match(workspace, /suppressInitialChatHistoryPushRef/, "a direct chat deep
 assert.match(workspace, /cave:chat-history-replace/, "workspace tracks a list replace without leaving stale chat controls");
 assert.match(chatRouter, /cave:chat-history-push/, "opening a chat records browser-backed chat history");
 assert.match(chatRouter, /cave:chat-history-replace/, "returning to the chat list updates browser-backed chat history");
-assert.match(shell, /disabled=\{!historyNavigation\?\.canGoBack\}/, "Back disables at the app-history boundary");
-assert.match(shell, /disabled=\{!historyNavigation\?\.canGoForward\}/, "Forward disables at the app-history boundary");
+assert.match(historyNav, /backDisabled = navigation\?\.canGoBack === false[\s\S]+disabled=\{backDisabled\}/, "Back disables at the app-history boundary");
+assert.match(historyNav, /forwardDisabled = navigation\?\.canGoForward === false[\s\S]+disabled=\{forwardDisabled\}/, "Forward disables at the app-history boundary");

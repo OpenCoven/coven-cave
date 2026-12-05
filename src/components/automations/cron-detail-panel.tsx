@@ -488,7 +488,7 @@ export function CodexDetailPanel({
       <ul className="mt-1 space-y-1">
         {runs.slice(0, 10).map((r) => (
           <li key={r.id}>
-            <Button
+            <Button data-disclosure-trigger="verb"
               variant="ghost"
               size="xs"
               onClick={() => void toggleRunLog(r.id)}
@@ -506,7 +506,7 @@ export function CodexDetailPanel({
               <span className="[color:var(--text-secondary)]!" title={r.startedAt ? formatTimestamp(r.startedAt, readDateTimePrefs()) : undefined}>{relTime(r.startedAt)}</span>
               {r.summary && <span className="truncate [color:var(--text-muted)]!">{r.summary}</span>}
               <span aria-hidden className="ml-auto shrink-0 [color:var(--text-muted)]! [line-height:0]!">
-                <Icon name={openRunId === r.id ? "ph:caret-down" : "ph:caret-right"} width={11} />
+
               </span>
             </Button>
             {openRunId === r.id && (

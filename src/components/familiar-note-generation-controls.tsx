@@ -115,7 +115,7 @@ export function FamiliarNoteGenerationControls({ familiarId, date, exists, disab
       </span>
       {activityError && !busy ? <Button size="sm" variant="ghost" onClick={() => setRetry((value) => value + 1)}>Retry activity</Button> : null}
     </div>
-    <Disclosure summary="Backfill previous days">
+    <Disclosure summary="Backfill previous days" preview="Up to 31 days">
       <DisclosureSection>
         <div className="flex flex-col gap-2 pt-2">
           <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Choose up to 31 days. Only missing notes with timestamped chat activity or memory changes are generated, oldest first.</p>

@@ -1083,7 +1083,7 @@ export function DaemonSection({
           ) : null}
 
           <div className="settings-daemon-executor-disclosure">
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="settings-daemon-disclosure-trigger focus-ring"
               aria-expanded={executorsOpen}
@@ -1092,14 +1092,14 @@ export function DaemonSection({
               onClick={() => setExecutorsOpen((open) => !open)}
             >
               <span className="settings-daemon-disclosure-icon" aria-hidden="true">
-                <Icon name={executorsOpen ? "ph:caret-up" : "ph:caret-down"} width={11} />
+
               </span>
               <strong>Executor addresses</strong>
               <code>{normalizedExecutorCount ? `${normalizedExecutorCount} ${normalizedExecutorCount === 1 ? "address" : "addresses"}` : "none"}</code>
               <span>optional · multi-machine setups</span>
             </button>
             {executorsOpen ? (
-              <div id="settings-daemon-executor-fields">
+              <div data-disclosure-content="" id="settings-daemon-executor-fields">
                 <TextArea
                   value={executorText}
                   onChange={(event) => {

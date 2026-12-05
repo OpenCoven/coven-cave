@@ -396,7 +396,7 @@ function DesktopReachabilityCard() {
             </div>
             {renderSwitch("preventSleep", "Stay awake while paired")}
           </div>
-          <Disclosure className="settings-phone-details" summary="Availability options">
+          <Disclosure className="settings-phone-details" summary="Availability options" preview="2 settings">
             <DisclosureSection>
               <div className="settings-phone-details__body">
                 <div className="settings-phone-option-row">
@@ -1272,7 +1272,7 @@ export function PhoneSection({ onUseAsHub }: { onUseAsHub: (url: string) => void
               </Disclosure>
 
               {error ? (
-                <Disclosure className="settings-phone-technical" summary="Technical details">
+                <Disclosure className="settings-phone-technical" summary="Technical details" preview="Connection error">
                   <DisclosureSection>
                     <code>{error}</code>
                   </DisclosureSection>

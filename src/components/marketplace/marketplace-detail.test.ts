@@ -46,12 +46,12 @@ assert.match(
 // ── Try it → Home composer draft + navigate ──────────────────────────────────
 assert.match(
   source,
-  /writeComposerDraft\(HOME_DRAFT_KEY, body\)/,
-  "Try it writes the template body into the Home composer draft slot",
+  /requestAgentsNewChat\(\{ initialDraft: body \}\)/,
+  "Try it opens Chat with an editable template draft",
 );
 assert.match(
   source,
-  /new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "home" \} \}\)/,
+  /initialDraft: body/,
   "Try it navigates Home so the placeholder Tab flow picks up on arrival",
 );
 assert.match(

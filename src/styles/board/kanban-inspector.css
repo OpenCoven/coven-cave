@@ -300,7 +300,6 @@
 .board-agentic-enhance__diff-value ul { color:var(--text-primary); }
 .board-agentic-enhance__diff-delta { margin:0; color:var(--text-secondary); font-size:var(--text-2xs); }
 .board-agentic-enhance__details { color:var(--text-secondary); font-size:var(--text-xs); line-height:1.4; }
-.board-agentic-enhance__details summary { color:var(--text-secondary); cursor:pointer; }
 .board-agentic-enhance__details p { margin:var(--space-2) 0; }
 .board-agentic-enhance__evidence { display:flex; flex-direction:column; gap:var(--space-1); }
 .board-agentic-enhance__evidence > span { color:var(--text-secondary); font-size:var(--text-2xs); font-weight:600; letter-spacing:0.06em; text-transform:uppercase; }
