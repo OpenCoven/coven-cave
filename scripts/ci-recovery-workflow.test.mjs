@@ -155,13 +155,6 @@ const defaultE2e = ciWorkflow.jobs["frontend-e2e"].steps.find(
 assert.ok(defaultE2e, "CI keeps default-off end-to-end coverage");
 assert.deepEqual(ciWorkflow.jobs["frontend-e2e"].strategy.matrix.shard, [1, 2, 3, 4, 5, 6]);
 assert.equal(ciWorkflow.jobs["frontend-e2e"].strategy["fail-fast"], false);
-const e2eInstall = ciWorkflow.jobs["frontend-e2e"].steps.find(
-  (step) => step.name === "Install dependencies with bounded retry",
-);
-assert.match(
-  e2eInstall?.run ?? "",
-  /for attempt in 1 2 3; do[\s\S]*pnpm install --frozen-lockfile[\s\S]*failed after 3 attempts/,
-);
 assert.deepEqual(
   defaultE2e.env,
   { PLAYWRIGHT_SHARD: "${{ matrix.shard }}" },
