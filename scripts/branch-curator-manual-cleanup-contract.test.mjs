@@ -408,7 +408,7 @@ test("operator entrypoints use the canonical GitHub creation and budget contract
     assert.doesNotMatch(source, /\bpnpm\s+beads:worktrees/);
     assert.doesNotMatch(source, /\bbd\s+(?:prime|ready|create|update|close|sync)\b/);
   }
-  assert.match(workflow, /28 registered worktrees/);
+  assert.match(workflow, /50 registered worktrees/);
   assert.match(workflow, /including its primary worktree/);
   assert.match(workflow, /obtain an attributed, scoped exception on the issue before creating another/);
   assert.match(workflow, /git worktree add --no-track -b <branch> \.worktrees\/<slug> origin\/main/);
@@ -747,7 +747,7 @@ test("evals cover every new authorization and race boundary", () => {
   );
   assert.match(eval39.expected_output, /never mutates the remote/i);
 
-  assert.match(byId.get(43).expected_output, /28-worktree budget/i);
+  assert.match(byId.get(43).expected_output, /50-worktree budget/i);
   assert.match(byId.get(43).expected_output, /issue-recorded owner\/reason\/expiry\/path exception/i);
   assert.match(byId.get(43).expected_output, /git worktree add --no-track/i);
   assert.match(byId.get(43).expected_output, /raw Git does not enforce the budget/i);

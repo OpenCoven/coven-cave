@@ -9,7 +9,7 @@ Cave is a Next.js app served by a custom Node server (`server.ts` → bundled `s
 
 ## 0. Use an owned worktree, never the primary checkout
 
-The primary checkout often has another live session's uncommitted work and concurrent Git operations. Reuse an explicitly authorized owned verification unit, or create a fresh throwaway worktree on a unique port. A throwaway run needs no issue record, but still counts toward the 28-worktree budget; inspect [GitHub work tracking](../../../docs/workflows/github-work-tracking.md#worktrees) before allocation.
+The primary checkout often has another live session's uncommitted work and concurrent Git operations. Reuse an explicitly authorized owned verification unit, or create a fresh throwaway worktree on a unique port. A throwaway run needs no issue record, but still counts toward the 50-worktree budget; inspect [GitHub work tracking](../../../docs/workflows/github-work-tracking.md#worktrees) before allocation.
 
 Use a session-unique name and make creation fail-fast. A failed add must never fall through into a directory belonging to another session. Inspect capacity immediately before creation; raw Git does not enforce the budget, and missing paths or old registrations do not authorize pruning.
 
@@ -18,7 +18,7 @@ set -euo pipefail
 CAVE_PRIMARY=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 git -C "$CAVE_PRIMARY" fetch --no-prune origin main
 CAVE_RUN_COUNT=$(git -C "$CAVE_PRIMARY" worktree list --porcelain | awk '/^worktree / { n++ } END { print n+0 }')
-[ "$CAVE_RUN_COUNT" -lt 28 ] || { echo "worktree budget reached; preserve units and resolve capacity"; exit 1; }
+[ "$CAVE_RUN_COUNT" -lt 50 ] || { echo "worktree budget reached; preserve units and resolve capacity"; exit 1; }
 CAVE_RUN_BASE=$(git -C "$CAVE_PRIMARY" rev-parse refs/remotes/origin/main)
 WT=""; for _ in 1 2 3 4 5; do
   cand="run-$RANDOM$RANDOM"
