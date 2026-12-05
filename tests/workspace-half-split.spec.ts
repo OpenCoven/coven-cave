@@ -81,6 +81,8 @@ test.describe("Workspace split controls", () => {
     await installCompletedFirstUse(page, { project: { id: "demo", name: "Demo", root: "/demo" }, familiarIds: ["nova"], actingFamiliarId: "nova" });
     await page.goto("/?mode=home&demo=1");
     await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
+    await expect(page.locator(".shell-frame")).toHaveAttribute("data-settled", "");
+    await expect(page.locator(".sidebar-minimal").getByRole("button", { name: "Canvas", exact: true })).toBeVisible();
   });
 
   test("focus the Tasks or Memories half and restore the same split", async ({ page }) => {
@@ -187,6 +189,7 @@ test.describe("Workspace split controls", () => {
     const row = page.locator(".sidebar-minimal").getByRole("button", { name: "Canvas", exact: true });
     const overlay = page.locator(".split-dropzone");
     for (const side of ["cancel", "left", "right"] as const) {
+      await expect(row).toBeVisible();
       const source = await row.boundingBox();
       expect(source).toBeTruthy();
       const x = source!.x + source!.width / 2, y = source!.y + source!.height / 2;
