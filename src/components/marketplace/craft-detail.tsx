@@ -1,10 +1,13 @@
 "use client";
 
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+
 import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
 import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import { MarketplaceLogo } from "@/components/marketplace/marketplace-logo";
 import { isCraftInstallationVerified, type MarketplacePlugin } from "@/lib/marketplace-catalog";
@@ -251,9 +254,7 @@ export function CraftDetail({
             <h2>{plugin.displayName}</h2>
             <p>{plugin.description}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close Craft details" className="focus-ring craft-dossier__close">
-            <Icon name="ph:x" width={16} />
-          </button>
+          <IconButton icon="ph:x" size="lg" aria-label="Close Craft details" onClick={onClose} />
         </header>
 
         <div className="craft-dossier__body">
@@ -371,16 +372,16 @@ export function CraftDetail({
                     const installFirst = !canAttach ? " (install the Craft first)" : "";
                     return (
                       <div key={key} className="craft-role-row" data-selected={selectedRoleKey === key || undefined}>
-                        <input
-                          type="checkbox"
+                        <Checkbox
+                          density="compact"
                           checked={checked}
                           disabled={roleBusy === key || !canAttach}
                           title={!canAttach ? "Install the Craft first to equip Roles" : undefined}
                           aria-label={`${checked ? "Detach" : "Equip"} ${plugin.displayName} ${checked ? "from" : "on"} ${role.name}${installFirst}`}
                           onFocus={() => setSelectedRoleKey(key)}
-                          onChange={(event) => void attachRole(role, event.target.checked)}
+                          onCheckedChange={(attach) => void attachRole(role, attach)}
                         />
-                        <button type="button" onClick={() => setSelectedRoleKey(key)} className="focus-ring">
+                        <button type="button" onClick={() => setSelectedRoleKey(key)} className="craft-role-row__inspect focus-ring">
                           <strong>{role.name}</strong><span>{role.familiar}</span>
                         </button>
                         {checked ? <small>Equipped</small> : null}

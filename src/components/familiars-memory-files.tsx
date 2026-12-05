@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { useMemo, useRef, useState, type MouseEvent } from "react";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { Icon } from "@/lib/icon";
 import { useDateTimePrefs } from "@/lib/datetime-format";
@@ -62,14 +65,13 @@ export function MemoryReaderModal({ path, title, onClose }: MemoryReaderModalPro
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--backdrop-scrim)] backdrop-blur-sm"
       onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Memory reader: ${heading}`}
+      role="presentation"
     >
-      <div
+      <DialogSurface
+        aria-label={`Memory reader: ${heading}`}
         ref={panelRef}
         tabIndex={-1}
-        className="relative flex h-[92vh] w-[94vw] max-w-[1100px] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-panel)] shadow-2xl focus:outline-none"
+        className="relative flex h-[92vh] w-[94vw] max-w-[1100px] flex-col overflow-hidden focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border-hairline)] px-4 py-2.5">
@@ -77,14 +79,12 @@ export function MemoryReaderModal({ path, title, onClose }: MemoryReaderModalPro
           <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-secondary)]" title={path}>
             {heading}
           </span>
-          <button
-            type="button"
+          <IconButton
+            icon="ph:x-bold"
+            size="md"
             onClick={onClose}
-            className="focus-ring ml-1 flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
             aria-label="Close memory reader"
-          >
-            <Icon name="ph:x-bold" width={11} aria-hidden />
-          </button>
+          />
         </div>
         <div className="min-h-0 flex-1">
           {error ? (
@@ -106,7 +106,7 @@ export function MemoryReaderModal({ path, title, onClose }: MemoryReaderModalPro
             />
           )}
         </div>
-      </div>
+      </DialogSurface>
     </div>
   );
 }
@@ -121,23 +121,22 @@ export function ExpandMemoryButton({
   variant?: "default" | "compact";
 }) {
   const [open, setOpen] = useState(false);
-  const compact = variant === "compact";
+  const openReader = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    setOpen(true);
+  };
+  const triggerProps = {
+    onClick: openReader,
+    "aria-label": "Expand memory to reader view",
+    title: "Expand to reader view",
+  };
   return (
     <>
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); setOpen(true); }}
-        aria-label="Expand memory to reader view"
-        title="Expand to reader view"
-        className={
-          compact
-            ? "focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            : "focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-        }
-      >
-        <Icon name="ph:arrows-out-simple" width={compact ? 12 : 11} />
-        {compact ? null : "Expand"}
-      </button>
+      {variant === "compact" ? (
+        <IconButton {...triggerProps} icon="ph:arrows-out-simple" size="md" variant="secondary" />
+      ) : (
+        <Button {...triggerProps} leadingIcon="ph:arrows-out-simple" size="sm">Expand</Button>
+      )}
       {open ? <MemoryReaderModal path={path} title={title} onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -231,14 +230,15 @@ export function MemoryFilesList({
         </ul>
       )}
       {onShowMore && hidden > 0 ? (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
+          fullWidth
+          leadingIcon="ph:caret-down"
           onClick={onShowMore}
-          className="focus-ring flex w-full items-center justify-center gap-1.5 border-t border-[var(--border-hairline)] px-3 py-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
         >
-          <Icon name="ph:caret-down" width={11} />
           Show {Math.min(hidden, 80)} more · {sliced.length} of {entries.length}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

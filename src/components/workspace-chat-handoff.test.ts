@@ -71,14 +71,10 @@ assert.match(
 assert.match(
   workspace,
   /CustomEvent<AgentsNewChatRequest>[\s\S]*?startWorkspaceChat\(d \?\? \{\}\)/,
-  "Workspace non-chat bridge should carry the complete cave:agents-new-chat request through actor validation",
+  "Workspace should carry the complete cave:agents-new-chat request through actor validation on every surface",
 );
 
-assert.match(
-  workspace,
-  /<HomeComposer[\s\S]*?onStartChat=\{\(prompt, fid, projectRoot, opts\) => \{\s*const started = startFamiliarChat\(\s*fid,\s*projectRoot,\s*prompt,\s*\{ \.\.\.opts\?\.initialControls, noProject: !projectRoot \},\s*opts\?\.initialAttachments \?\? null,\s*undefined,\s*true,\s*\);\s*if \(started\)/,
-  "Workspace HomeComposer handoff should forward controls, attachments, and shell-verified actor access into startFamiliarChat",
-);
+assert.match(workspace, /request\.initialDraft/, "Workspace forwards an editable draft into the Chat launcher");
 
 assert.match(
   workspace,
@@ -344,7 +340,7 @@ assert.match(sideBridge, /event\.preventDefault\(\);\s*startWorkspaceChat\(detai
 assert.doesNotMatch(sideBridge, /modeRef/, "the side-panel listener remains available while main Chat is mounted");
 assert.match(workspace, /<RightChatPanel\s*launchRequest=\{rightChatLaunchRequest\}/);
 const independentStart = workspace.indexOf("const startIndependentRightChat =");
-const independentEnd = workspace.indexOf("const requestActingFamiliar =", independentStart);
+const independentEnd = workspace.indexOf("const startWorkspaceChat =", independentStart);
 const independentLaunch = workspace.slice(independentStart, independentEnd);
 assert.match(independentLaunch, /resolveRightChatProjectRoot\(request\)/);
 assert.match(independentLaunch, /resolveActorProjectAccess\(familiarId, projectId, projectRoot\)/, "a target outside the main scope gets fresh actor-specific grant proof");

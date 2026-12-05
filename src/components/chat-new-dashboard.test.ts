@@ -15,14 +15,11 @@
 //       and offers the trimmed All/Needs-you filter tabs;
 //   (5) self-contained navigation: the component reaches other surfaces
 //       through the established window-event bridges, not prop drilling;
-//   (6) Home is the hearth again — home-composer neither renders the
-//       dashboard nor imports its sheet.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const dash = await readFile(new URL("./chat-new-dashboard.tsx", import.meta.url), "utf8");
 const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
-const homeComposer = await readFile(new URL("./home-composer.tsx", import.meta.url), "utf8");
 const boardHook = await readFile(new URL("./home/use-dashboard-board.ts", import.meta.url), "utf8");
 const bands = await readFile(new URL("./chat-start-from-bands.tsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../styles/home-dashboard.css", import.meta.url), "utf8");
@@ -265,13 +262,4 @@ assert.match(
   dash,
   /action: "read", ids: \[id\]/,
   "opening a needs-you item read-stamps it like the workspace bell",
-);
-
-// ── (6) Home is the hearth again ─────────────────────────────────────────
-assert.match(homeComposer, /home-hearth-card/, "Home renders the centered hearth card");
-assert.doesNotMatch(homeComposer, /home-dash/, "Home no longer renders the dashboard shell");
-assert.doesNotMatch(
-  homeComposer,
-  /home-dashboard\.css/,
-  "Home no longer imports the dashboard sheet (it ships with the new-chat view)",
 );

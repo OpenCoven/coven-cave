@@ -14,7 +14,7 @@ assert.match(source, /useFamiliarImageUpload/, "Look tab uploads via the shared 
 assert.match(source, /setFamiliarOverride/);
 assert.match(source, /color/);
 assert.match(source, /input.*type="color"/);
-assert.match(source, /input.*type="file"/);
+assert.equal(source.match(/<FilePickerButton\b/g)?.length, 2, "Avatar and backdrop use the keyboard-accessible file picker");
 assert.match(source, /onDrop|onDragOver/, "Drag-drop wired for image upload");
 // Image selection above icons: the "Avatar image" section must render before "Icon".
 assert.match(

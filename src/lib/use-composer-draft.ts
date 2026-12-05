@@ -6,12 +6,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SetStat
  * Persist a composer's in-progress text so a page reload doesn't eat a
  * half-written message.
  *
- * Why this exists: the chat composer (chat-view.tsx) and the home composer
- * (home-composer.tsx) each hand-rolled the identical draft plumbing — a lazy
- * read for the initial state, a debounced write so mobile typing doesn't hit
- * localStorage per keystroke, and remove-on-empty so sent prompts don't
- * reappear on reload. Only the storage key differs; one implementation keeps
- * the semantics from drifting.
+ * A lazy read, debounced writes and remove-on-empty keep the draft available
+ * during navigation without persisting each keystroke.
  *
  * `clearNow` writes the empty draft synchronously. The send paths need it
  * because a send can unmount the composer (mode switch / navigation), which
@@ -19,16 +15,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SetStat
  * otherwise the sent prompt resurrects as an unsent draft on return.
  */
 
-/** Home composer's draft key. Shared so surfaces that hand a prompt off to
- *  Home (marketplace "Try it") write to the exact slot Home reads at mount. */
-export const HOME_DRAFT_KEY = "cave:home-composer-draft:v1";
+/** Recover drafts saved under the retired Home composer's unscoped key. */
+export const LEGACY_HOME_DRAFT_KEY = "cave:home-composer-draft:v1";
 
 /** A draft handoff is never an instruction to send or replace existing work. */
 export function initialComposerDraftDecision(args: {
   incoming: string; current: string; sessionId: string | null;
   expectedProject: string | undefined; project: string; ready: boolean;
 }): "wait" | "apply" | "review" | "keep" {
-  if (!args.incoming.trim() || args.sessionId || !args.ready || !args.expectedProject || args.expectedProject !== args.project) return "wait";
+  if (!args.incoming.trim() || args.sessionId || !args.ready || (args.expectedProject !== undefined && args.expectedProject !== args.project)) return "wait";
   if (args.current === args.incoming) return "keep";
   return args.current.trim() ? "review" : "apply";
 }

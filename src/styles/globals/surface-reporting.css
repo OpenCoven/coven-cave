@@ -106,8 +106,7 @@
   gap: var(--space-2);
   flex-shrink: 0;
 }
-.retro-btn,
-.retro-icon-btn {
+.retro-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -115,8 +114,6 @@
   background: var(--bg-raised);
   color: var(--text-primary);
   transition: border-color 0.14s ease, background 0.14s ease, transform 0.06s ease;
-}
-.retro-btn {
   gap: var(--space-2);
   height: 38px;
   padding: 0 14px;
@@ -124,20 +121,12 @@
   font-size: var(--text-base);
   font-weight: 620;
 }
-.retro-icon-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-control);
-}
-.retro-btn:hover,
-.retro-icon-btn:hover {
+.retro-btn:hover {
   border-color: var(--border-strong);
   background: color-mix(in oklch, var(--accent-presence) 7%, var(--bg-raised));
 }
-.retro-btn:active,
-.retro-icon-btn:active { transform: translateY(1px); }
-.retro-btn:disabled,
-.retro-icon-btn:disabled { cursor: not-allowed; opacity: 0.55; }
+.retro-btn:active { transform: translateY(1px); }
+.retro-btn:disabled { cursor: not-allowed; opacity: 0.55; }
 .retro-callout {
   display: flex;
   align-items: center;

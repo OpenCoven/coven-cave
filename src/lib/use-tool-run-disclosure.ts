@@ -15,18 +15,18 @@ export type ToolRunStatus = ToolStatus;
 
 export type ToolRunDisclosure = {
   open: boolean;
-  detailsRef: RefObject<HTMLDetailsElement | null>;
+  detailsRef: RefObject<HTMLDivElement | null>;
   onToggle: (nextOpen: boolean) => void;
-  onBlurCapture: (event: FocusEvent<HTMLDetailsElement>) => void;
+  onBlurCapture: (event: FocusEvent<HTMLDivElement>) => void;
 };
 
 /**
- * Controls the open/closed state of a <details> element that wraps a repeated
+ * Controls the open/closed state of the panel that wraps a repeated
  * tool run group.  Rules:
  *
  *  • Initialises open when any status is running.
  *  • Forces open while running; manual collapse attempts are ignored and the
- *    DOM `open` attribute is restored when a details ref is provided.
+ *    button reports the effective expanded state.
  *  • On transition from running → settled, collapses unless focus currently
  *    lives inside the referenced details element.
  *  • If focus is inside at settlement, defers the collapse until focus leaves
@@ -41,7 +41,7 @@ export function useToolRunDisclosure(
 ): ToolRunDisclosure {
   const isRunning = statuses.some((s) => s === "running" || s === "requested");
   const [open, setOpen] = useState(!collapsible || isRunning);
-  const detailsRef = useRef<HTMLDetailsElement | null>(null);
+  const detailsRef = useRef<HTMLDivElement | null>(null);
   const prevRunning = useRef(isRunning);
   const prevCollapsible = useRef(collapsible);
   const pendingCollapse = useRef(false);
@@ -50,9 +50,6 @@ export function useToolRunDisclosure(
     if (!collapsible || isRunning) {
       pendingCollapse.current = false;
       setOpen(true);
-      if (detailsRef.current) {
-        detailsRef.current.open = true;
-      }
     } else if (!prevCollapsible.current || prevRunning.current) {
       const activeEl = globalThis.document?.activeElement ?? null;
       const details = detailsRef.current;
@@ -70,15 +67,9 @@ export function useToolRunDisclosure(
 
   const onToggle = (nextOpen: boolean) => {
     if ((!collapsible || isRunning) && !nextOpen) {
-      if (detailsRef.current) {
-        detailsRef.current.open = true;
-      }
       return;
     }
-    // Ignore redundant/programmatic events: native <details> emits toggle
-    // events for programmatic `open` attribute writes, so a delayed forced-open
-    // echo can arrive after settlement carrying the same value that is already
-    // controlled.  Only a real state change clears pendingCollapse.
+    // Redundant changes leave any deferred focus-based collapse intact.
     if (nextOpen === effectiveOpen) return;
     // A settled manual toggle resolves any deferred collapse: the user has
     // explicitly stated where they want the group, so pending blur-collapse
@@ -87,7 +78,7 @@ export function useToolRunDisclosure(
     setOpen(nextOpen);
   };
 
-  const onBlurCapture = (event: FocusEvent<HTMLDetailsElement>) => {
+  const onBlurCapture = (event: FocusEvent<HTMLDivElement>) => {
     if (!pendingCollapse.current) return;
     const details = detailsRef.current;
     const relatedTarget = event.relatedTarget as Node | null;

@@ -1303,7 +1303,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                 ) : (
                   <>
                     <section className="rituals-overview__events" aria-labelledby="rituals-events-heading">
-                      <button
+                      <button data-disclosure-trigger="verb"
                         type="button"
                         className="rituals-overview__section-toggle focus-ring"
                         aria-label="Toggle events ribbon"
@@ -1311,7 +1311,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                         onClick={() => setEventsOpen((open) => !open)}
                       >
                         <span id="rituals-events-heading">Events</span>
-                        <Icon name={eventsOpen ? "ph:caret-down" : "ph:caret-right"} width={11} aria-hidden />
+
                         <span aria-hidden className="rituals-overview__fade-rule" />
                       </button>
                       {eventsOpen && ritualWeek.length > 0 ? (

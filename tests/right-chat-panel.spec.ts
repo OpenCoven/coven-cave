@@ -121,12 +121,63 @@ async function boot(page: Page) {
   await page.waitForSelector(".shell-frame", { timeout: 30_000 });
 }
 
+test("Chat rail actions share visible focus and touch-sized controls @canonical-chat-rail", async ({ page }, testInfo) => {
+  await boot(page);
+  const toggle = page.getByRole("button", { name: "Open Chat panel" });
+  await toggle.click();
+  const panel = page.getByRole("complementary", { name: "Chat panel" });
+  const toolbar = panel.getByRole("toolbar", { name: "Chat panel controls" });
+  const close = toolbar.getByRole("button", { name: "Close Chat panel" });
+  const newChat = toolbar.getByRole("button", { name: "New Chat panel chat" });
+  await expect(newChat).toBeEnabled();
+  const actions = toolbar.locator(".right-chat__icon-button");
+  const count = await actions.count();
+  expect(count).toBeGreaterThanOrEqual(2);
+  for (const action of await actions.all()) {
+    await expect(action).toHaveAttribute("data-slot", "button");
+    await expect(action).toHaveAttribute("data-variant", "ghost");
+    const box = await action.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(panel).toHaveAttribute("data-session-id", "cody-new");
+  const popOut = toolbar.getByRole("button", { name: "Open Chat in its own window" });
+  if (testInfo.project.use.isMobile) {
+    await expect(popOut).toHaveCount(0);
+  } else {
+    const [popup] = await Promise.all([page.waitForEvent("popup"), popOut.click()]);
+    await expect(popup).toHaveURL(url => url.pathname === "/quick-chat"
+      && url.searchParams.get("familiar") === "cody" && url.searchParams.get("session") === "cody-new");
+    await expect(toolbar).toBeHidden();
+    await popup.close();
+    await toggle.click();
+  }
+  await newChat.focus();
+  await page.keyboard.press("Space");
+  await expect(panel).toHaveAttribute("data-session-id", "new");
+  await close.focus();
+  await expect(close).toBeFocused();
+  expect(await close.evaluate(el => {
+    const style = getComputedStyle(el);
+    return el.matches(":focus-visible") && (style.outlineStyle !== "none" || style.boxShadow !== "none");
+  })).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(toolbar).toBeHidden();
+  await expect(toggle).toBeVisible();
+});
+
 test("desktop keeps the panel across surfaces and supports a second Chat conversation", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop");
   await boot(page);
 
   const toggle = page.getByRole("button", { name: "Open Chat panel" });
-  await toggle.click();
+  await Promise.all([
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return url.pathname === "/api/sessions/list" && url.searchParams.get("familiarId") === "cody";
+    }),
+    toggle.click(),
+  ]);
   const panel = page.locator(".right-chat").first();
   const outerPanel = page.locator('[data-panel="true"]#right-chat');
   await expect(page.getByRole("button", { name: "Close Chat panel" }).first()).toBeVisible();
@@ -189,13 +240,14 @@ test("desktop keeps the panel across surfaces and supports a second Chat convers
     await page.keyboard.press("ControlOrMeta+b");
     await expect(sidebar).not.toHaveAttribute("aria-hidden", "true");
   }
+  const tasksDestination = sidebar.getByRole("button", { name: /^Tasks\b/ }).first();
+  await tasksDestination.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".chat-surface")).toHaveCount(0);
+  await expect(panel).toContainText("Newest Cody chat");
   const chatDestination = sidebar.getByRole("button", { name: /^Chat\b/ }).first();
-  // The keyboard resize above can leave the separator's expanded pointer
-  // target armed, so the first pointerdown here is swallowed as a zero-delta
-  // drag. A harmless first click clears that state so the real navigation
-  // click below lands normally.
-  await chatDestination.click();
-  await chatDestination.click();
+  await chatDestination.focus();
+  await page.keyboard.press("Enter");
   await expect(page.locator(".chat-surface")).toBeVisible();
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Newest Cody chat");
@@ -558,6 +610,12 @@ test("fix-thread bridge retains the requested actor when main Chat belongs to an
   await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
   await expect(page).toHaveURL(/#chat-cody-new$/);
   await expect(page.getByRole("button", { name: /Switch familiar.*Cody/ })).toBeVisible();
+  const follow = panel.getByRole("button", { name: "Follow main chat" });
+  await expect(follow).toHaveAttribute("data-slot", "button");
+  await follow.click();
+  await expect(follow).toHaveCount(0);
+  await expect(panel).toHaveAttribute("data-session-id", "cody-new");
+  await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
   expect(fixture.sends).toHaveLength(1);
 });
 

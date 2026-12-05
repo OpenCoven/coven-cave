@@ -122,19 +122,6 @@
   cursor: text;
 }
 
-.coven-tab__title-input {
-  flex: none;
-  width: 14rem;
-  min-height: 32px;
-  padding: 0 var(--space-2);
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 55%, transparent);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--text-md);
-  font-weight: 500;
-  outline: none;
-}
 
 .coven-tab__members {
   display: flex;
@@ -220,23 +207,7 @@
   color: var(--text-muted);
 }
 
-.coven-tab__brief-input {
-  width: 100%;
-  min-height: 32px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-raised) 70%, transparent);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--text-base);
-  outline: none;
-  box-sizing: border-box;
-}
 
-.coven-tab__brief-input::placeholder {
-  color: var(--text-muted);
-}
 
 /* ── Details strip ───────────────────────────────────────────────────────── */
 

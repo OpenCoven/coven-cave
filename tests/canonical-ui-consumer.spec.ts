@@ -1,20 +1,25 @@
 import { expect, test } from "@playwright/test";
+import { openMemoriesFixture } from "./fixtures/memories";
+import { installChatContext } from "./chat-context-fixture";
 import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { THEME_IDS } from "../src/lib/theme-palettes";
 
-test("the packed composer retains named palettes, local fonts and body portal focus", async ({ page }, info) => {
+test.use({ serviceWorkers: "block" });
+
+test("the packed composer retains named palettes, local fonts and body portal focus", async ({ page, isMobile }, info) => {
   const renderingErrors: string[] = [];
   page.on("pageerror", error => renderingErrors.push(error.message));
   page.on("console", event => {
     if (event.type() === "error" && /hydration|server rendered HTML|invalid hook call|encountered a script tag/i.test(event.text())) renderingErrors.push(event.text());
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript(() => {
-    localStorage.setItem("cave:onboarding:dismissed", "1");
-    localStorage.setItem("cave:first-use:suppressed", "1");
-  });
-  await page.goto("/?mode=home&demo=1");
-  const trigger = page.locator(".home-composer-card:visible").getByRole("button", { name: "Composer actions" });
+  await installChatContext(page);
+  await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
+  await page.goto("/");
+  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
+  await expect(composer).toBeVisible({ timeout: 45_000 });
+  const trigger = composer.getByRole("button", { name: "Tools", exact: true });
   // This class comes from the installed TabsTrigger. Read its name from the
   // rendered control so the test source cannot seed the Tailwind scanner.
   const activeTab = page.getByRole("tablist", { name: "Composer mode" }).getByRole("tab", { selected: true });
@@ -29,7 +34,7 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   });
   expect(hasPackedUtilities, "the installed tabs component contributes its active elevation utility").toBe(true);
   await trigger.click();
-  const menu = page.locator('[data-slot="menu-surface"].composer-plus__panel:visible');
+  const menu = page.locator('[data-slot="menu-surface"].composer-actions__panel:visible');
   await expect(menu).toBeVisible();
   const samples: Array<{ theme?: string; mode?: string; fill: string }> = [];
   for (const theme of THEME_IDS) {
@@ -44,6 +49,11 @@ test("the packed composer retains named palettes, local fonts and body portal fo
           await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
           await document.fonts.ready;
           const style = getComputedStyle(el);
+          const surface = document.createElement("span");
+          surface.style.backgroundColor = "var(--popover)";
+          el.append(surface);
+          const expectedFill = getComputedStyle(surface).backgroundColor;
+          surface.remove();
           const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
           const luminance = (token: string) => {
             const paint = style.getPropertyValue(token).trim();
@@ -69,6 +79,7 @@ test("the packed composer retains named palettes, local fonts and body portal fo
             primaryHoverContrast: (Math.max(ink, hover) + 0.05) / (Math.min(ink, hover) + 0.05),
             portal: el.parentElement?.parentElement === document.body,
             fill: style.backgroundColor,
+            expectedFill,
             ink: style.color,
             radius: style.borderRadius,
             fonts: bodyStyle.fontFamily,
@@ -79,6 +90,7 @@ test("the packed composer retains named palettes, local fonts and body portal fo
         expect([sample.theme, sample.mode]).toEqual([theme, mode]);
         expect(sample.primaryHoverContrast, `${theme} ${mode} primary hover`).toBeGreaterThanOrEqual(4.5);
         expect(sample.portal).toBe(true);
+        expect(sample.fill, `${theme} ${mode} menu surface`).toBe(sample.expectedFill);
         expect(sample.fill).not.toBe("rgba(0, 0, 0, 0)");
         expect(sample.fill).not.toBe(sample.ink);
         expect(sample.textAvailable).toBe(true);
@@ -96,6 +108,210 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   await info.attach("theme-samples", { body: JSON.stringify(samples, null, 2), contentType: "application/json" });
 });
 
+test("Chat task pages preserve keyboard focus at both ends @canonical-chat-pager", async ({ page, isMobile }, info) => {
+  await installChatContext(page);
+  const now = new Date().toISOString();
+  const cards = Array.from({ length: 5 }, (_, index) => ({
+    id: `pager-${index}`, title: `Review task ${index + 1}`, status: "inbox",
+    priority: "medium", familiarId: "cody", projectId: null, cwd: null, createdAt: now, updatedAt: now,
+  }));
+  await page.route("**/api/board**", route => route.fulfill({ json: { ok: true, cards } }));
+  await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
+  await page.goto("/?mode=chat");
+  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+
+  const dashboard = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
+  const pager = dashboard.getByRole("group", { name: "Tasks pages" });
+  const next = pager.getByRole("button", { name: "Next start-from page" });
+  const previous = pager.getByRole("button", { name: "Previous start-from page" });
+  const deck = dashboard.getByRole("tabpanel", { name: /Tasks/ });
+  await expect(previous).toBeDisabled();
+  await expect(next).toHaveAttribute("data-slot", "button");
+  const first = await deck.innerText();
+
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(pager).toContainText("2 / 2");
+  await expect(deck).not.toHaveText(first, { useInnerText: true });
+  await expect(next).toBeDisabled();
+  await expect(previous).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeFocused();
+  await expect(deck).toHaveText(first, { useInnerText: true });
+  await pager.screenshot({ path: info.outputPath("start-from-pager.png") });
+});
+
+test("transcript search keeps its filters, hit navigation and composer draft @canonical-transcript-find", async ({ page }, info) => {
+  await installChatContext(page);
+  await page.goto("/?mode=chat");
+  await expect(page.locator(".chat-surface")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-open-session", {
+    detail: { sessionId: "context-a", familiarId: "cody" },
+  })));
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.locator('[data-turn-id="context-a-999"]')).toBeAttached();
+  const composer = chat.getByRole("textbox", { name: "Message", exact: true });
+  await composer.fill("Keep this draft");
+  await composer.press("ControlOrMeta+f");
+  const search = chat.getByRole("search", { name: "Find in conversation" });
+  const query = search.getByRole("searchbox", { name: "Find in conversation" });
+  await expect(query).toBeFocused();
+  await expect(query.locator("..")).toHaveAttribute("data-slot", "search-field");
+  await query.fill("context-a message");
+  const next = search.getByRole("button", { name: "Next match" });
+  await expect(search.getByRole("list", { name: "Search results" }).getByRole("button").first()).toHaveAttribute("data-slot", "button");
+  await next.click();
+  await expect(search.locator("[aria-live=polite]")).toHaveText("2/1000");
+  await query.press("Shift+Enter");
+  await expect(search.locator("[aria-live=polite]")).toHaveText("1/1000");
+
+  const options = search.getByRole("group", { name: "Match options" });
+  const matchCase = options.getByRole("button", { name: "Match case" });
+  await matchCase.click();
+  await expect(matchCase).toHaveAttribute("aria-pressed", "true");
+  await query.fill("CONTEXT-A MESSAGE");
+  await expect(next).toBeDisabled();
+  await search.getByRole("status").getByRole("button", { name: "Match case" }).click();
+  await expect(next).toBeEnabled();
+  const word = options.getByRole("button", { name: "Whole word" });
+  await word.click();
+  await expect(word).toHaveAttribute("aria-pressed", "true");
+  const controls = search.getByRole("group", { name: /^Match (options|navigation)$/ }).getByRole("button");
+  const sizes = await controls.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()));
+  expect(sizes).toHaveLength(5);
+  const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+  for (const rect of sizes) {
+    expect(rect.x).toBeGreaterThanOrEqual(0);
+    expect(rect.right).toBeLessThanOrEqual(page.viewportSize()!.width);
+    if (coarse) {
+      expect(Math.min(rect.height, rect.width)).toBeGreaterThanOrEqual(44);
+    }
+  }
+  for (const control of [query, search.getByRole("button", { name: "Later matches" })]) {
+    await expect.poll(() => control.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+  }
+  await search.screenshot({ path: info.outputPath("transcript-search.png"), animations: "disabled" });
+  await word.press("Escape");
+  await expect(search).toHaveCount(0);
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveValue("Keep this draft");
+});
+
+test.describe("Canvas sketch composer", () => {
+  // WebKit must send intercepted saves through Playwright for this offline fixture.
+  test.use({ serviceWorkers: "block" });
+
+  test("Canvas suggestions, code drafts and save recovery survive shared controls @canonical-canvas-draft", async ({ page }, info) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("cave:active-familiar", "nova");
+      localStorage.setItem("cave:onboarding:dismissed", "1");
+      localStorage.setItem("cave:first-use:suppressed", "1");
+    });
+    await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", status: "active", harness: "codex" }] } }));
+    await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
+    const writes: { id: string; title: string; code: string; createdAt: string }[] = [];
+    let confirm!: () => void;
+    const held = new Promise<void>(resolve => { confirm = resolve; });
+    await page.route("**/api/canvas", async route => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { ok: true, artifacts: [], positions: {} } });
+      const { artifact, expectedAbsent } = route.request().postDataJSON();
+      expect(expectedAbsent).toBe(true);
+      writes.push(artifact);
+      if (writes.length === 1) return route.fulfill({ status: 503, json: { ok: false } });
+      if (writes.length === 2) await held;
+      return route.fulfill({ json: { ok: true, artifacts: [artifact], savedId: artifact.id } });
+    });
+    await page.goto("/?mode=canvas");
+    await page.getByRole("button", { name: "New sketch", exact: true }).first().click();
+    const tile = page.locator(".chat-canvas-add--expanded");
+    const suggestion = tile.getByRole("button", { name: "Use starting suggestion: A pricing page with three plans" });
+    const create = tile.getByRole("button", { name: "Create preview", exact: true });
+    await expect(create).toBeDisabled();
+    await suggestion.press("Enter");
+    const description = tile.locator("textarea");
+    await expect(description).toHaveValue("A pricing page with three plans");
+    await expect(description).toBeFocused();
+    await expect(suggestion).toHaveAttribute("data-slot", "button");
+    await expect(create).toHaveAttribute("data-variant", "primary");
+    const bounds = await tile.boundingBox();
+    const primaryBounds = await create.boundingBox();
+    const suggestionBounds = await suggestion.boundingBox();
+    expect(primaryBounds!.x + primaryBounds!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width + 1);
+    const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+    expect(suggestionBounds!.height).toBeGreaterThanOrEqual(touch ? 44 : 24);
+    await tile.screenshot({ path: info.outputPath("sketch-composer.png"), animations: "disabled" });
+    const source = tile.getByRole("button", { name: "Start from code" });
+    await source.press("Enter");
+    await expect(page.getByRole("menu", { name: "Start from code" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(source).toBeFocused();
+    await source.click();
+    await page.getByRole("menuitem", { name: /Paste code/ }).click();
+    const code = tile.getByRole("textbox", { name: "Paste sketch code" });
+    const title = tile.getByRole("textbox", { name: "Sketch title" });
+    const save = tile.getByRole("button", { name: "Add to Canvas" });
+    await expect(save).toBeDisabled();
+    await code.fill("<main>Sketch</main>");
+    await title.fill("First sketch");
+    await tile.getByRole("button", { name: "Back to description" }).click();
+    await expect(description).toHaveValue("A pricing page with three plans");
+    await source.click();
+    await page.getByRole("menuitem", { name: /Paste code/ }).click();
+    await expect(code).toHaveValue("<main>Sketch</main>");
+    await save.click();
+    await expect(tile.getByRole("alert")).toHaveText("Couldn’t save this code to Canvas. Try again.");
+    await save.press("Enter");
+    try {
+      await expect(tile.getByRole("button", { name: "Saving…" })).toBeDisabled();
+      await title.fill("Edited during save");
+    } finally {
+      confirm();
+    }
+    await expect(save).toBeEnabled();
+    await expect(title).toHaveValue("Edited during save");
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toEqual(writes[0]);
+    await save.click();
+    await expect(tile).toHaveCount(0);
+    expect(writes).toHaveLength(3);
+    expect(writes[2].id).not.toBe(writes[0].id);
+    expect(writes[2].title).toBe("Edited during save");
+  });
+});
+
+test("familiar analytics keeps session paging labelled and bounded @canonical-labelled-action", async ({ page }, info) => {
+  const now = Date.now();
+  const sessions = Array.from({ length: 7 }, (_, index) => ({
+    id: `audit-${index}`, title: `Audit conversation ${index}`, familiarId: "sage",
+    harness: "codex", status: "completed", origin: "chat", exit_code: 0,
+    created_at: new Date(now - (index + 1) * 60_000).toISOString(),
+    updated_at: new Date(now - index * 60_000).toISOString(),
+  }));
+  await page.route("**/api/familiars", route => route.fulfill({ json: { ok: true, familiars: [
+    { id: "sage", display_name: "Sage", role: "Scribe", status: "active", icon: "ph:sparkle" },
+  ] } }));
+  await page.route("**/api/sessions/list?**", route => route.fulfill({ json: { ok: true, sessions } }));
+  await page.goto("/dashboard/familiars/sage/analytics");
+  const previous = page.getByRole("button", { name: "Previous page of sessions" });
+  const next = page.getByRole("button", { name: "Next page of sessions" });
+  await expect(previous).toHaveAttribute("data-slot", "button");
+  await expect(previous).toHaveText("Prev");
+  await expect(previous).toBeDisabled();
+  await expect(next).toHaveText("Next");
+  await next.press("Enter");
+  await expect(next).toBeDisabled();
+  await expect(previous).toBeEnabled();
+  await expect(page.locator(".fa-pager__label")).toHaveText("2 / 2");
+  await previous.click();
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeEnabled();
+  await page.locator(".fa-pager").screenshot({ path: info.outputPath("session-pager.png"), animations: "disabled" });
+});
+
 test("corner radius follows a saved preference that arrives after Settings opens", async ({ page }) => {
   const saved = createDefaultPreferences(true);
   saved.appearance.cornerRadius = "sharp";
@@ -106,7 +322,7 @@ test("corner radius follows a saved preference that arrives after Settings opens
   });
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
-    localStorage.setItem("cave:first-use:suppressed", "1");
+    localStorage.setItem("cave:active-familiar", "nova");
   });
   const group = page.getByRole("group", { name: "Corner radius", exact: true });
   try {
@@ -118,4 +334,167 @@ test("corner radius follows a saved preference that arrives after Settings opens
   }
   await expect(group.getByRole("button", { name: "Corner radius: Sharp" })).toHaveAttribute("aria-pressed", "true");
   await expect(group).toHaveCSS("border-top-left-radius", "2px");
+});
+
+test("Backdrop saves slider edits and profile axes wait for Save changes", async ({ page }) => {
+  const preferences = createDefaultPreferences(true);
+  Object.assign(preferences.appearance.theme, { id: "tide", modePreference: "light", resolvedMode: "light" });
+  Object.assign(preferences.appearance.backdrop, { enabled: true, style: "blaze", intensity: 40 });
+  await page.route("**/api/preferences", async route => {
+    if (route.request().method() === "PATCH") {
+      Object.assign(preferences.appearance.backdrop, route.request().postDataJSON().appearance?.backdrop);
+    }
+    await route.fulfill({ json: { ok: true, preferences } });
+  });
+  const profile = { firstName: "Nova", links: [], personality: { type: "INTJ", tuned: false, axes: { ei: 75, sn: 25, tf: 25, jp: 25 } } };
+  let profileWrites = 0;
+  await page.route("**/api/profile", async route => {
+    if (route.request().method() === "PATCH") {
+      profileWrites++;
+      Object.assign(profile, route.request().postDataJSON());
+    }
+    await route.fulfill({ json: { ok: true, profile, avatar: { present: false } } });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:active-familiar", "nova");
+  });
+  await page.goto("/settings#appearance");
+  const intensity = page.getByRole("slider", { name: "Backdrop intensity" });
+  await expect(intensity).toHaveAttribute("data-slot", "range-input");
+  await expect(intensity).toHaveValue("40");
+  await intensity.focus();
+  await intensity.press("ArrowRight");
+  await expect.poll(() => preferences.appearance.backdrop.intensity).toBe(41);
+  await page.reload();
+  await expect(intensity).toHaveValue("41");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "tide");
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+  const accent = await intensity.evaluate(el => {
+    const reference = document.createElement("span");
+    reference.style.color = "var(--presence)";
+    el.after(reference);
+    const color = getComputedStyle(reference).color;
+    reference.remove();
+    return color;
+  });
+  await expect(intensity).toHaveCSS("accent-color", accent);
+
+  await page.goto("/settings#profile");
+  await page.getByRole("button", { name: "Fine-tune axes" }).click();
+  const axis = page.getByRole("slider", { name: "Extraversion to Introversion" });
+  await expect(axis).toHaveAttribute("data-slot", "range-input");
+  const before = Number(await axis.inputValue());
+  await axis.focus();
+  await axis.press("ArrowLeft");
+  await expect(axis).toHaveValue(String(before - 1));
+  expect(profileWrites).toBe(0);
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect.poll(() => profileWrites).toBe(1);
+  expect(profile.personality.axes.ei).toBe(before - 1);
+});
+
+test("notification actions share the canonical button and restore row focus @canonical-notification-actions", async ({ page, isMobile }, info) => {
+  const now = new Date().toISOString();
+  const title = "Review the new workspace";
+  const items = [{ id: "review", title, kind: "agent", status: "fired", source: "system", createdAt: now, updatedAt: now, firedAt: now, readAt: null, recurrence: { type: "none" } }];
+  await installChatContext(page);
+  await page.route("**/api/inbox", route => route.fulfill({ json: { ok: true, items } }));
+  await page.route("**/api/inbox/stream", route => route.fulfill({
+    contentType: "text/event-stream",
+    body: `data: ${JSON.stringify({ type: "snapshot", items })}\n\n`,
+  }));
+  await page.goto("/");
+  await page.locator(".notification-bell__trigger:visible").click();
+  const panel = page.getByRole("dialog", { name: "Notifications", exact: true });
+  const row = panel.getByRole("listitem").filter({ hasText: title });
+  const more = row.getByRole("button", { name: `More actions: ${title}` });
+  const snooze = row.getByRole("button", { name: `Snooze: ${title}` });
+  if (isMobile) {
+    await more.click();
+    const actions = row.getByRole("group", { name: `Actions for ${title}` });
+    for (const action of await actions.getByRole("button").all()) {
+      await expect(action).toHaveAttribute("data-slot", "button");
+      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    const read = row.getByRole("button", { name: "Mark read", exact: true });
+    await expect(read).toBeFocused();
+    const [request] = await Promise.all([
+      page.waitForRequest(req => req.method() === "POST" && new URL(req.url()).pathname === "/api/inbox/bulk"),
+      read.press("Enter"),
+    ]);
+    expect(request.postDataJSON()).toMatchObject({ action: "read", ids: ["review"] });
+    await expect(more).toBeFocused();
+    await more.press("Enter");
+    await row.getByRole("button", { name: "Snooze…" }).click();
+  } else {
+    await snooze.click();
+  }
+  const choices = row.getByRole("group", { name: `Snooze ${title} for` });
+  const buttons = choices.getByRole("button");
+  await expect(buttons.first()).toBeFocused();
+  for (const choice of await buttons.all()) {
+    await expect(choice).toHaveAttribute("data-slot", "button");
+    if (isMobile) expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  const summary = await row.locator(".notification-row__main").boundingBox();
+  const tray = await choices.boundingBox();
+  expect(tray!.y).toBeGreaterThanOrEqual(summary!.y + summary!.height - 1);
+  await panel.screenshot({ path: info.outputPath("notification-snooze.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(choices).toHaveCount(0);
+  await expect(isMobile ? more : snooze).toBeFocused();
+});
+
+test("Memories views share keyboard selection and fit the header @canonical-memories-navigation", async ({ page, isMobile }, info) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
+  });
+  await page.goto("/?mode=grimoire&demo=1");
+  const views = page.getByRole("group", { name: "Memories view" });
+  await expect(views).toHaveAttribute("data-slot", "segmented-control");
+  const library = views.getByRole("button", { name: "Library", exact: true });
+  const journal = views.getByRole("button", { name: "Journal", exact: true });
+  const relations = views.getByRole("button", { name: "Relations", exact: true });
+  await library.click();
+  await library.press("ArrowRight");
+  await expect(journal).toBeFocused();
+  await expect(library).toHaveAttribute("aria-pressed", "true");
+  await journal.press("Space");
+  await expect(journal).toHaveAttribute("aria-pressed", "true");
+  await journal.press("ArrowRight");
+  await relations.press("Enter");
+  await expect(relations).toHaveAttribute("aria-pressed", "true");
+  await library.click();
+  await expect(views.getByRole("button", { pressed: true })).toHaveText("Library");
+  await expect(page.getByRole("button", { name: "More Memories actions" })).toBeVisible();
+
+  const box = await views.boundingBox();
+  expect(box).not.toBeNull();
+  for (const button of [library, journal, relations]) {
+    const item = await button.boundingBox();
+    expect(item).not.toBeNull();
+    expect(item!.x).toBeGreaterThanOrEqual(box!.x);
+    expect(item!.x + item!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+    if (isMobile) expect(Number(item!.height.toFixed(3))).toBeGreaterThanOrEqual(44);
+  }
+  await views.screenshot({ path: info.outputPath("memories-views.png") });
+});
+
+test("opening a collapsed Memories section moves keyboard focus to its heading", async ({ page }) => {
+  await openMemoriesFixture(page);
+  for (const section of ["Stitches", "Memory files"]) {
+    const collapse = page.getByRole("button", { name: "Collapse Memories sidebar" });
+    await collapse.click();
+    const shortcut = page.getByRole("button", { name: `Open ${section} navigator` });
+    await shortcut.focus();
+    await shortcut.press("Enter");
+    const heading = page.getByRole("region", { name: section, exact: true }).getByRole("heading").first().getByRole("button");
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(heading).toBeFocused();
+    await heading.press("ArrowDown");
+    const sectionRows = page.getByRole("region", { name: section, exact: true }).locator("[data-rail-item]");
+    await expect(sectionRows.nth(1)).toBeFocused();
+  }
 });

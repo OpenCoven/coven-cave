@@ -45,36 +45,6 @@
 }
 
 /* ── Explore toolbar: grid/list view toggle ── */
-.mk-viewtoggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: var(--bg-base);
-  padding: 2px;
-}
-.mk-viewtoggle__btn {
-  display: grid;
-  min-width: 0;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background var(--duration-fast), color var(--duration-fast);
-}
-.mk-viewtoggle__btn:hover {
-  color: var(--text-secondary);
-}
-.mk-viewtoggle__btn.is-active {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-}
-
 /* ── Marketplace browse toolbar: result context · view toggle · sort ── */
 .marketplace-browse-summary {
   display: flex;
@@ -456,7 +426,6 @@
 }
 .craft-dossier__header h2 { margin: 2px 0 3px; color: var(--text-primary); font-size: 18px; font-weight: 730; letter-spacing: -0.02em; }
 .craft-dossier__header p { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.45; }
-.craft-dossier__close { border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); padding: 6px; }
 .craft-dossier__body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 22px; }
 .craft-dossier__runtime { display: flex; gap: 10px; margin-bottom: 14px; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-panel); padding: 11px 12px; }
 .craft-dossier__runtime > span { display: flex; width: 28px; height: 28px; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 7px; background: var(--bg-elevated); color: var(--text-secondary); }
@@ -498,13 +467,12 @@
 .craft-dossier__section-head > span { color: var(--text-muted); font-size: 10.5px; }
 .craft-role-grid { display: grid; grid-template-columns: minmax(170px, 0.72fr) minmax(0, 1.4fr); min-height: 230px; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-panel); }
 .craft-role-list { overflow-y: auto; border-right: 1px solid var(--border-hairline); padding: 6px; }
-.craft-role-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 7px; border-radius: 6px; padding: 7px; }
+.craft-role-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); border-radius: var(--radius-control); padding: var(--space-2); }
 .craft-role-row[data-selected],
 .craft-role-row:hover { background: var(--bg-raised); }
-.craft-role-row:focus-within { outline: var(--ring-width) solid var(--ring-focus); outline-offset: -2px; }
-.craft-role-row > button { display: flex; min-width: 0; flex-direction: column; border: 0; background: transparent; text-align: left; }
+.craft-role-row__inspect { display: flex; min-width: 0; flex-direction: column; border: 0; background: transparent; text-align: left; }
 .craft-role-row strong { overflow: hidden; color: var(--text-primary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.craft-role-row span,
+.craft-role-row__inspect span,
 .craft-role-row small { color: var(--text-muted); font-size: 9.5px; }
 .craft-role-effective { overflow-y: auto; padding: 11px 12px; }
 .craft-role-effective h4 { margin: 0 0 10px; color: var(--text-primary); font-size: 12px; }
@@ -556,14 +524,6 @@
   font-size: var(--text-sm);
   line-height: 1.4;
 }
-.craft-create-drawer__close {
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-muted);
-  padding: var(--space-1);
-}
-.craft-create-drawer__close:hover { color: var(--text-primary); }
 .craft-create-drawer__alert {
   margin: 0;
   border: 1px solid var(--danger-border);
@@ -582,27 +542,6 @@
 .craft-create-drawer__modes {
   align-self: flex-start;
 }
-.craft-create-drawer__goal {
-  resize: vertical;
-  min-height: 84px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control, 8px);
-  background: var(--bg-panel);
-  color: var(--text-primary);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  padding: var(--space-2) 10px;
-}
-.craft-create-drawer__goal::placeholder { color: var(--text-muted); }
-.craft-create-drawer__name {
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control, 8px);
-  background: var(--bg-panel);
-  color: var(--text-primary);
-  font-size: var(--text-base);
-  padding: var(--space-2) 10px;
-}
-.craft-create-drawer__name::placeholder { color: var(--text-muted); }
 .craft-create-drawer__hint {
   color: var(--text-muted);
   font-size: var(--text-xs);
@@ -697,22 +636,16 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
-.craft-create-drawer__role-list { display: grid; gap: 8px; }
+.craft-create-drawer__role-list { display: grid; gap: var(--space-1); }
 .craft-create-drawer__role {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 9px;
-  border: 1px solid var(--border-hairline);
+  justify-content: flex-start;
+  gap: var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--bg-panel);
-  padding: 10px;
+  padding: var(--space-2) var(--space-3);
 }
-.craft-create-drawer__role:focus-within {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 1px;
+.craft-create-drawer__role:hover, .craft-create-drawer__role[data-checked] {
+  background: var(--bg-raised);
 }
-.craft-create-drawer__role input { margin-top: 2px; }
 .craft-create-drawer__role strong {
   display: block;
   color: var(--text-primary);
@@ -806,7 +739,6 @@
 .mk-recovery h3 { font-size: var(--text-base); font-weight: 600; color: var(--text-primary); }
 .mk-recovery p { color: var(--text-secondary); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .mk-recovery .ui-disclosure { margin-top: var(--space-3); background: transparent; border: 0; }
-.mk-recovery .ui-disclosure__trigger { width: fit-content; padding-inline: 0; min-height: var(--space-8); }
 @container marketplace (min-width: 840px) { .mk-mobile-filters { display: none; } }
 @container marketplace (max-width: 32rem) {
   .mk-recovery { grid-template-columns: auto 1fr; padding: var(--space-4); }
@@ -815,4 +747,3 @@
 }
 
 .mk-inventory[data-sparse] { max-width: 52rem; padding-block-start: clamp(var(--space-5), 6cqi, calc(2 * var(--space-8))); }
-.mk-recovery .ui-disclosure > summary.ui-disclosure__trigger { width: fit-content; background: transparent; }

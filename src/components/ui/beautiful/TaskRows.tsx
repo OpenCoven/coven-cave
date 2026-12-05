@@ -155,7 +155,7 @@ export function TaskRows({ variant = "Capsules" }: { variant?: string }) {
               animation: `bui-fade-up 450ms cubic-bezier(0.23,1,0.32,1) ${i * 80}ms both`,
             }}
           >
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               aria-expanded={open}
               onClick={() => setManualOpen((current) => ({ ...current, [row.key]: !open }))}
@@ -173,7 +173,7 @@ export function TaskRows({ variant = "Capsules" }: { variant?: string }) {
                 aria-hidden="true"
                 className="-ml-2 flex size-7 shrink-0 items-center justify-center rounded-full text-bui-ink-3"
               >
-                <Icon name="ph:caret-down" width={15} height={15} className="transition-transform duration-300" style={{ transform: open ? "rotate(180deg)" : "rotate(0)" }} />
+
               </span>
             </button>
 

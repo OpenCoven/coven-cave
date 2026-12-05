@@ -116,7 +116,9 @@ export const ACTIVE_RULES = Object.freeze([
   { id: "components/no-native-room-text-field", matches: jsxOnly },
   { id: "components/no-native-board-field", matches: jsxOnly },
   { id: "components/no-native-migrated-control", matches: jsxOnly },
+  { id: "components/no-native-file-picker", matches: jsxOnly },
   { id: "components/no-native-search", matches: jsxOnly },
+  { id: "components/no-native-range", matches: jsxOnly },
   { id: "components/no-native-switch", matches: jsxOnly },
   {
     id: "copy/no-ascii-ellipsis",
@@ -135,6 +137,12 @@ export const FUTURE_RULE_IDS = Object.freeze([
 ]);
 
 export const SEMANTIC_EXCEPTIONS = Object.freeze([
+  {
+    rule: "components/no-native-migrated-control",
+    path: "src/components/settings-shell.tsx",
+    excerpt: 'aria-label="Add stop phrase"',
+    reason: "The stop-phrase editor embeds a borderless entry beside its removable chips. The group owns the field outline and preserves comma, Enter and Backspace editing.",
+  },
   {
     rule: "components/no-native-select",
     path: "src/components/familiar-tab-settings.tsx",

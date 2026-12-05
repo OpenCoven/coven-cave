@@ -7,9 +7,12 @@
 // so they share a header rather than each inventing a topbar. The header names
 // where you are, offers exactly one way onward, and puts the number of writes
 // waiting on you inside that action instead of in a separate counter.
-import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "@/lib/icon";
-import type { SurfaceBanner, SurfaceState } from "@/lib/weave-rail";
+import type { StatusTrace, SurfaceBanner, SurfaceState } from "@/lib/weave-rail";
 // Imported here rather than from globals.css so the sheet code-splits with the
 // two routes that use it (#3264 pattern) — it is ~22 KB the root layout would
 // otherwise carry on every page, and it pushed the root CSS over budget.
@@ -37,16 +40,13 @@ export function ThreadsHeader({
   return (
     <header className={`wv-head${actions ? " wv-head--actions" : ""}`}>
       <div className="wv-head__lead">
-        <button
-          type="button"
-          className="wv-toggle focus-ring"
+        <IconButton
+          icon="ph:sidebar-simple" size="md"
           onClick={onToggleList}
           aria-expanded={!listCollapsed}
           aria-label={toggleLabel}
           title={toggleLabel}
-        >
-          <Icon name="ph:sidebar-simple" aria-hidden />
-        </button>
+        />
         <nav className="wv-crumbs" aria-label="Breadcrumb">
           <a className="wv-crumb focus-ring" href={MEMORIES_HREF}>
             <Icon name="ph:arrow-left" aria-hidden />
@@ -78,14 +78,14 @@ export function ThreadsHeader({
       </div>
       {actions}
       {surface === "weaves" ? (
-        <a className="wv-cta focus-ring" href="/proposals">
+        <a className={buttonVariants({ variant: "primary", density: "compact", className: "focus-ring" })} href="/proposals">
           Review proposals
           {pendingCount !== null && pendingCount > 0 ? (
             <span className="wv-cta__badge">{pendingCount}</span>
           ) : null}
         </a>
       ) : (
-        <a className="wv-ghost focus-ring" href="/weaves">
+        <a className={buttonVariants({ variant: "outline", density: "compact", className: "focus-ring" })} href="/weaves">
           <Icon name="ph:arrow-left" aria-hidden />
           Back to weaves
         </a>
@@ -135,10 +135,9 @@ export function BlockedSurface({
         <p className="wv-blocked__body">{state.message}</p>
         <p className="wv-blocked__rule">{rule}</p>
         <div className="wv-blocked__actions">
-          <button type="button" className="wv-cta focus-ring" onClick={onRetry}>
-            <Icon name="ph:arrows-clockwise" aria-hidden />
+          <Button size="sm" variant="primary" leadingIcon="ph:arrows-clockwise" onClick={onRetry}>
             Retry
-          </button>
+          </Button>
           {children}
         </div>
         {state.meta ? (
@@ -181,5 +180,45 @@ export function SurfaceSkeleton({ split, label }: { split: boolean; label: strin
         )}
       </div>
     </div>
+  );
+}
+
+export function TraceDrawer({ trace, onClose }: { trace: StatusTrace; onClose: () => void }) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== closeButton.current) {
+      opener.current = document.activeElement;
+    }
+    closeButton.current?.focus();
+  }, []);
+  return (
+    <aside aria-label="Trace to source" className="wv-trace">
+      <div className="wv-trace__head">
+        <span className="wv-trace__title">
+          <Icon name="ph:path" aria-hidden />
+          Trace to source
+        </span>
+        <IconButton
+          ref={closeButton}
+          icon="ph:x"
+          size="md"
+          onClick={() => {
+            onClose();
+            opener.current?.focus({ preventScroll: true });
+          }}
+          aria-label="Close trace"
+        />
+      </div>
+      <ul className="wv-trace__list">
+        {trace.evidence.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p className="wv-trace__src">
+        cursor {trace.source.cursor} · observed {trace.source.observedAt} · adapter{" "}
+        {trace.source.adapter}
+      </p>
+    </aside>
   );
 }

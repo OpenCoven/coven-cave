@@ -504,13 +504,13 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
           <div key={key} className={isMultiSwimlane ? "board-swimlane" : ""} style={isMultiSwimlane ? {} : { display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
             {showSwimlanes && (
               <div className="board-swimlane-header">
-                <button
+                <button data-disclosure-trigger="verb"
                   type="button"
                   className="board-swimlane-toggle focus-ring"
                   onClick={() => toggleGroup(key)}
                   aria-expanded={!isCollapsed}
                 >
-                  <Icon name={isCollapsed ? "ph:caret-right" : "ph:caret-down"} width={10} />
+
                   {laneProject ? (
                     <ProjectAvatar
                       name={laneProject.name}

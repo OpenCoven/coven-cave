@@ -1,5 +1,6 @@
 "use client";
 
+import { FamiliarHealCard } from "@/components/familiar-heal-card";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -510,20 +511,6 @@ export const StatBand = memo(function StatBand({
 
 // ─── Self-heal strip ────────────────────────────────────────────────────────
 
-const HEAL_ACTION_ICON: Record<SelfHealRequest["actionKind"], Parameters<typeof Icon>[0]["name"]> = {
-  "fix-contract": "ph:file-text",
-  "write-memory": "ph:brain",
-  "request-skill": "ph:lock-simple",
-  manual: "ph:wrench-bold",
-};
-
-const HEAL_ACTION_LABEL: Record<SelfHealRequest["actionKind"], string> = {
-  "fix-contract": "Fix contract",
-  "write-memory": "Capture memory",
-  "request-skill": "Request skill",
-  manual: "Review",
-};
-
 /** Cards per viewport page — the dot pager and the arrows both step by one
  *  full track width, so this is only used to size the dot count. */
 const HEAL_PAGE_SIZE = 5;
@@ -550,6 +537,7 @@ export const SelfHealStrip = memo(function SelfHealStrip({
   onViewAll: () => void;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const dragged = useRef(false);
   const [page, setPage] = useState(0);
   const pageCount = Math.max(1, Math.ceil(requests.length / HEAL_PAGE_SIZE));
 
@@ -559,6 +547,7 @@ export const SelfHealStrip = memo(function SelfHealStrip({
   const onPointerDown = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     const el = trackRef.current;
     if (!el || event.button !== 0) return;
+    dragged.current = false;
     const startX = event.clientX;
     const startLeft = el.scrollLeft;
     let moved = 0;
@@ -573,15 +562,12 @@ export const SelfHealStrip = memo(function SelfHealStrip({
         ev.preventDefault();
       }
     };
-    const up = (ev: MouseEvent) => {
+    const up = () => {
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up, true);
       el.classList.remove("is-grabbing");
       el.style.scrollBehavior = previousBehavior;
-      if (moved > 4) {
-        ev.stopPropagation();
-        ev.preventDefault();
-      }
+      dragged.current = moved > 4;
     };
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up, true);
@@ -695,55 +681,20 @@ export const SelfHealStrip = memo(function SelfHealStrip({
         ref={trackRef}
         className="fa-heal-track"
         onMouseDown={onPointerDown}
+        onClickCapture={(event) => {
+          if (event.detail && dragged.current) {
+            dragged.current = false;
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
         onScroll={onScroll}
         tabIndex={0}
         role="list"
         aria-label={`${requests.length} open self-heal requests`}
       >
-        {requests.map((request, index) => (
-          <article
-            key={request.id}
-            className={`fa-heal-card fa-heal-card--${request.severity}`}
-            role="listitem"
-          >
-            <span className="fa-heal-card__ghost" aria-hidden>{index + 1}</span>
-            <span className="fa-heal-card__wash" aria-hidden />
-            <button
-              type="button"
-              className="fa-heal-card__open focus-ring"
-              onClick={() => onInspect(request)}
-              title="Open request details"
-            >
-              <span className="fa-heal-card__crest" aria-hidden>
-                <Icon name={HEAL_ACTION_ICON[request.actionKind]} width={12} />
-              </span>
-              <span className="fa-heal-card__ident">
-                <b className="fa-heal-card__title">{request.title}</b>
-                <span className="fa-heal-card__source">{request.source}</span>
-              </span>
-            </button>
-            <p className="fa-heal-card__detail">{request.detail}</p>
-            <div className="fa-heal-card__foot">
-              <button
-                type="button"
-                className="fa-heal-card__btn focus-ring"
-                onClick={() => onInspect(request)}
-              >
-                {request.suggestedAction || HEAL_ACTION_LABEL[request.actionKind]}
-              </button>
-              {request.traceSessionId ? (
-                <button
-                  type="button"
-                  className="fa-heal-card__trace focus-ring"
-                  title="Trace the thread behind this request"
-                  aria-label={`Trace ${request.title}`}
-                  onClick={() => onTrace(request)}
-                >
-                  <Icon name="ph:tree-structure" width={11} aria-hidden />
-                </button>
-              ) : null}
-            </div>
-          </article>
+        {requests.map((request) => (
+          <FamiliarHealCard key={request.id} request={request} presentation="strip" onInspect={onInspect} onTrace={onTrace} />
         ))}
       </div>
     </section>

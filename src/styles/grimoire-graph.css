@@ -69,9 +69,6 @@
   border-radius: var(--radius-control);
   padding: var(--space-2);
 }
-.grimoire-graph-check {
-  min-height: var(--space-8);
-}
 .grimoire-graph-explorer {
   grid-area: explorer;
   display: flex;
@@ -209,7 +206,6 @@
 }
 @media (pointer: coarse) {
   .grimoire-graph button,
-  .grimoire-graph-check,
   .grimoire-graph-settings .standard-select-trigger,
   .grimoire-graph .standard-select-trigger { min-height: var(--touch-target); }
   .grimoire-graph button { min-width: var(--touch-target); }

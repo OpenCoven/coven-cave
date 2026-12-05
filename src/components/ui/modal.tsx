@@ -17,6 +17,8 @@ import {
 type ModalProps = {
   open: boolean;
   onClose: () => void;
+  /** Standalone visible title for a dialog without a breadcrumb. */
+  title?: string;
   /** Breadcrumb-style header. Final segment renders bold. */
   breadcrumb?: ReactNode[];
   /** Footer pills row (left side). Use PropertyPill instances. */
@@ -47,6 +49,7 @@ type ModalProps = {
 export function Modal({
   open,
   onClose,
+  title,
   breadcrumb,
   footerPills,
   footerActions,
@@ -65,6 +68,7 @@ export function Modal({
   const ownerLayerDepth = useContext(PortalLayerDepthContext);
   const portalLayerRootId = usePortalLayerRootId();
   const headingId = useId();
+  const hasHeading = Boolean(title || breadcrumb);
   const setLayerElement = useCallback(
     (el: HTMLDivElement | null) => {
       onLayerElement?.(el);
@@ -119,32 +123,32 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        // Prefer naming the dialog from its breadcrumb header (the common case —
-        // most call sites pass a breadcrumb and no ariaLabel). Without this the
-        // dialog announces with no accessible name. Fall back to ariaLabel only
-        // when there's no breadcrumb to point at.
-        aria-labelledby={breadcrumb ? headingId : undefined}
-        aria-label={breadcrumb ? undefined : ariaLabel}
+        aria-labelledby={hasHeading ? headingId : undefined}
+        aria-label={hasHeading ? undefined : ariaLabel}
         aria-describedby={ariaDescribedBy}
         tabIndex={-1}
       >
         <FocusTrapPortalLayersContext.Provider value={portalLayers}>
           <PortalLayerRootContext.Provider value={portalLayerRootId}>
             <PortalLayerDepthContext.Provider value={ownerLayerDepth + 1}>
-              {breadcrumb ? (
+              {hasHeading ? (
                 <header className="ui-modal-header">
-                  <div className="ui-modal-header-breadcrumb" id={headingId}>
-                    {breadcrumb.map((segment, i) => (
-                      <span key={i} className="contents">
-                        {i > 0 ? (
-                          <span className="ui-modal-header-breadcrumb-sep" aria-hidden>
-                            ›
-                          </span>
-                        ) : null}
-                        {i === breadcrumb.length - 1 ? <strong>{segment}</strong> : <span>{segment}</span>}
-                      </span>
-                    ))}
-                  </div>
+                  {title ? (
+                    <h2 className="ui-modal-title" id={headingId}>{title}</h2>
+                  ) : (
+                    <div className="ui-modal-header-breadcrumb" id={headingId}>
+                      {breadcrumb?.map((segment, i) => (
+                        <span key={i} className="contents">
+                          {i > 0 ? (
+                            <span className="ui-modal-header-breadcrumb-sep" aria-hidden>
+                              ›
+                            </span>
+                          ) : null}
+                          {i === breadcrumb.length - 1 ? <strong>{segment}</strong> : <span>{segment}</span>}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <CovenButton variant="ghost"
                     type="button"
                     className="ui-modal-close focus-ring"

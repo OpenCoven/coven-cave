@@ -1,5 +1,6 @@
 "use client";
 
+import { FirstFamiliarJustCreated } from "./first-familiar-context";
 import { getOnboardingBootstrapStatusSnapshot } from "@/lib/onboarding-bootstrap-status";
 import { CHAT_REPLY_COMPLETED_EVENT, SETUP_BACKGROUNDED_EVENT } from "@/lib/setup-events";
 import { FIRST_REPLY_AT_KEY } from "@/lib/first-run-stamps";
@@ -49,7 +50,8 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
   const payloadRef = useRef(payload);
   payloadRef.current = payload;
   const requestId = useRef(0);
-  const firstLoad = useRef(true);
+  const justCreated = useContext(FirstFamiliarJustCreated);
+  const firstLoad = useRef(!justCreated);
   const { announce } = useAnnouncer();
 
   useEffect(() => {
@@ -75,7 +77,7 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
       if (generation !== requestId.current || next.state.revision < (payloadRef.current?.state.revision ?? -1)) return null;
       payloadRef.current = next;
       publishFirstUseExecutionState(next.state);
-      try { if (restoreReviewedPermissionMode(window.localStorage, next.state.permissionMode ?? "read")) window.dispatchEvent(new Event(CHAT_COMPOSER_PREFS_CHANGED_EVENT)); } catch { /* The guide reports unavailable persistence before access review. */ }
+      try { if (next.state.defaults && restoreReviewedPermissionMode(window.localStorage, next.state.permissionMode ?? "read")) window.dispatchEvent(new Event(CHAT_COMPOSER_PREFS_CHANGED_EVENT)); } catch { /* The guide reports unavailable persistence before access review. */ }
       setPayload(next);
       setError(null);
       setLoaded(true);

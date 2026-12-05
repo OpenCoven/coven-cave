@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { githubApiFailure } from "@/lib/github-activity";
 import { resolveGitHubToken } from "@/lib/github-token";
 import { upstreamFetch } from "@/lib/server/upstream-fetch";
-import type { RepoItem } from "@/lib/home-feed";
+import type { RepoItem } from "@/lib/github-repo-item";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

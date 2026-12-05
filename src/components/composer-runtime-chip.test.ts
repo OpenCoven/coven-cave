@@ -15,27 +15,10 @@ import { readFileSync } from "node:fs";
 const chip = readFileSync(new URL("./composer-runtime-chip.tsx", import.meta.url), "utf8");
 const logo = readFileSync(new URL("./runtime-logo.tsx", import.meta.url), "utf8");
 const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
-const homeComposer = readFileSync(new URL("./home-composer.tsx", import.meta.url), "utf8");
-const homeModelState = readFileSync(new URL("./home/use-home-model-state.ts", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles/composer-runtime-chip.css", import.meta.url), "utf8");
 const contextPill = readFileSync(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
 const actionsMenu = readFileSync(new URL("./composer-actions-menu.tsx", import.meta.url), "utf8");
-
-// ── Parity: the home composer carries the same picker (cave-v25g) ───────────
-// The runtime/model pickers open from the composer context chips (chat
-// revamp 1d) — same ComposerRuntimePopover / ComposerModelPopover, same live
-// model state.
-assert.match(
-  homeComposer,
-  /<ComposerContextChips[\s\S]*?runtime=\{selectedRuntime\}[\s\S]*?modelValue=\{selectedModelId\}[\s\S]*?modelOptions=\{runtimeModelOptions\}[\s\S]*?onPickRuntime=\{handleSelectRuntime\}[\s\S]*?onPickModel=\{handleSelectModel\}/,
-  "the home composer's context chips host the runtime and model pickers from its own model state",
-);
-assert.match(
-  homeComposer,
-  /className="cave-composer-footer-band[^"]*"[^>]*>[\s\S]*?<ComposerContextChips/,
-  "the chips anchor the composer footer band",
-);
 
 // ── Split grammar (#5896): Runtime and Model are separate chips ─────────────
 assert.match(
@@ -71,9 +54,9 @@ assert.match(
 );
 // One home per scope item: in Chat the composer owns project and model, so the
 // status bar no longer repeats them.
-assert.match(
+assert.doesNotMatch(
   workspace,
-  /const statusModel =\s*mode === "home"\s*\? statusSession\?\.model \?\? active\?\.model \?\? null\s*: null;/,
+  /model=\{statusModel\}/,
   "the status bar shows no model in Chat",
 );
 assert.match(
@@ -156,27 +139,6 @@ assert.match(
   /const handleModelControlChange = useCallback\(\s*\n\s*\(family: ModelControlFamily, value: string \| null\) => \{\s*\n\s*setModelControls\(\(current\) => \{[\s\S]*?else delete next\[family\];/,
   "Auto removes the family from the typed controls instead of sending an empty value",
 );
-// ── Home parity (#5902): the same chips before the first send ───────────────
-assert.match(
-  homeModelState,
-  /controls\?: ModelControlCapability\[\];[\s\S]*?setModelCapabilities\(responseCapabilities\(json\)\);[\s\S]*?setModelCapabilities\(responseCapabilities\(json\)\);/,
-  "the home model-state hook keeps the controls from both the initial GET and every refetch",
-);
-assert.match(
-  homeModelState,
-  /if \(json\.ok && json\.state\) setModelState\(json\.state\);\s*\n[\s\S]{0,200}?refetchModelState\(selectionRevision, familiarId\);/,
-  "a Home model pick re-reads the state so the controls follow the newly saved model",
-);
-assert.match(
-  homeComposer,
-  /<ComposerContextChips[\s\S]*?modelCapabilities=\{modelCapabilities\}\s*\n\s*modelControls=\{modelControls\}\s*\n\s*onModelControlChange=\{handleModelControlChange\}/,
-  "home threads the capability report and typed controls into the chips",
-);
-assert.match(
-  homeComposer,
-  /runtimeHost \|\| initialModelOverride !== undefined \|\| hasModelControls[\s\S]*?\.\.\.\(hasModelControls \? \{ modelControls \} : \{\}\)/,
-  "a Home Thinking · Speed pick rides the new-chat handoff",
-);
 assert.match(
   chatView,
   /const handoffModelControls = cleanModelControlValues\(initialControls\?\.modelControls\);\s*\n\s*if \(Object\.keys\(handoffModelControls\)\.length > 0\) setModelControls\(handoffModelControls\);[\s\S]*?\? \{ modelControls: handoffModelControls \}/,
@@ -195,11 +157,6 @@ assert.match(
   chatView,
   /if \(res\.ok\) window\.dispatchEvent\(new Event\("cave:familiars-refresh"\)\);/,
   "a chat runtime switch fires the roster refresh (only on a successful PATCH)",
-);
-assert.match(
-  homeModelState,
-  /if \(\n\s*!ok\n\s*\|\| familiarId !== selectedFamiliarIdRef\.current[\s\S]{0,500}?window\.dispatchEvent\(new Event\("cave:familiars-refresh"\)\);/,
-  "a home runtime switch fires the roster refresh (only on a successful PATCH)",
 );
 
 // ── The pickers are always reachable from the composer Tools edge ───────────

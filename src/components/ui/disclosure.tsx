@@ -1,50 +1,73 @@
 "use client";
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { Card } from "@opencoven/ui/components/ui/card";
-import { Disclosure as CovenDisclosure } from "@opencoven/ui/components/ui/disclosure";
-import { useId, type ComponentPropsWithRef, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
+import { Card, CardContent } from "@opencoven/ui/components/ui/card";
+import { useId, useRef, useState, type ComponentPropsWithRef, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Icon, type IconName } from "@/lib/icon";
 
-type Props = Omit<ComponentPropsWithoutRef<"details">, "children"> & {
-  summary: ReactNode;
-  preview?: ReactNode;
-  children: ReactElement | ReactElement[];
-};
-
-function DisclosureCaption({ summary, preview }: Pick<Props, "summary" | "preview">) {
-  return (
-    <>
-      <span className="ui-disclosure__label">{summary}</span>
-      {preview != null && <span className="ui-disclosure__preview">{preview}</span>}
-      <Icon className="ui-disclosure__caret" name="ph:caret-down" width={16} aria-hidden />
-    </>
-  );
+export function disclosureCount(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** For expandable sections whose parent owns the open state and adjacent controls. */
-export function DisclosureButton({ expanded, children, preview, className = "", ...props }: ComponentPropsWithRef<"button"> & { expanded: boolean; preview?: ReactNode }) {
+type TriggerProps = ComponentPropsWithRef<"button"> & { [key: `data-${string}`]: string | undefined };
+type PanelProps = Omit<ComponentPropsWithoutRef<"div">, "children"> & {
+  summary: ReactNode;
+  preview?: ReactNode;
+  children: ReactNode;
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (expanded: boolean) => void;
+  triggerProps?: TriggerProps;
+  actions?: ReactNode;
+};
+
+/** Adjacent actions stay outside the button so each has its own tab stop. */
+export function DisclosureButton({ expanded, children, preview, className = "", ...props }: TriggerProps & { expanded: boolean; preview?: ReactNode }) {
   return (
-    <CovenButton variant="ghost" {...props} type="button" className={`ui-disclosure__trigger focus-ring ${className}`} aria-expanded={expanded}>
-      <DisclosureCaption summary={children} preview={preview} />
+    <CovenButton variant="outline" {...props} type="button" className={`ui-disclosure__trigger focus-ring ${className}`} aria-expanded={expanded}>
+      <span className="ui-disclosure__label">{children}</span>
+      {preview != null && <span className="ui-disclosure__preview">{preview}</span>}
+      <span className="ui-disclosure__action" aria-hidden="true">{expanded ? "Hide" : "Show"}</span>
     </CovenButton>
   );
 }
 
-export function Disclosure({ summary, preview, children, className = "", onKeyDown, ...props }: Props) {
-  return (
-    <CovenDisclosure {...props} onKeyDown={onKeyDown}
-      className={`ui-disclosure ${className}`}
-      summaryClassName="ui-disclosure__trigger focus-ring"
-      bodyClassName="ui-disclosure__body"
-      summary={<DisclosureCaption summary={summary} preview={preview} />}
-    >
-      {children}
-    </CovenDisclosure>
-  );
+export function DisclosurePanel({ summary, preview, children, className = "", open, defaultOpen = false, onOpenChange, triggerProps, actions, onKeyDown, framed = false, ...props }: PanelProps & { framed?: boolean }) {
+  const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const [localOpen, setLocalOpen] = useState(defaultOpen);
+  const expanded = open ?? localOpen;
+
+  function toggle(value: boolean) {
+    if (open === undefined) setLocalOpen(value);
+    onOpenChange?.(value);
+  }
+
+  const Surface = framed ? Card : "div";
+  const Body = framed ? CardContent : "div";
+  return <Surface {...props} ref={root} className={`ui-disclosure${framed ? " ui-disclosure--card" : ""} ${className}`} data-expanded={expanded} onKeyDown={event => {
+    onKeyDown?.(event);
+    if (event.defaultPrevented || event.key !== "Escape" || !expanded) return;
+    event.preventDefault();
+    event.stopPropagation();
+    toggle(false);
+    root.current?.querySelector<HTMLButtonElement>(".ui-disclosure__trigger")?.focus();
+  }}>
+    <div className="ui-disclosure__header">
+      <DisclosureButton {...triggerProps} expanded={expanded} aria-controls={id} preview={preview} onClick={event => {
+        triggerProps?.onClick?.(event);
+        if (!event.defaultPrevented) toggle(!expanded);
+      }}>{summary}</DisclosureButton>
+      {actions}
+    </div>
+    <Body className="ui-disclosure__body" id={id} hidden={!expanded}>{children}</Body>
+  </Surface>;
 }
 
+export function Disclosure(props: Omit<PanelProps, "children"> & { children: ReactElement | ReactElement[] }) {
+  return <DisclosurePanel {...props} framed />;
+}
 
 /** A single card containing prose, form fields, or a domain-specific view. */
 export function DisclosureSection({ title, id, children }: { title?: string; id?: string; children: ReactNode }) {
