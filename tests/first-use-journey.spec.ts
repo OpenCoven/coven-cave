@@ -918,7 +918,7 @@ test("palette keeps the task and its named familiar through required setup", asy
   await expect(palette.getByRole("option").first()).toContainText("Assign “Review deployment notes” to Nova");
   await palette.getByRole("combobox").press("Enter");
   await guide.getByRole("button", { name: /^Nova/ }).click();
-  await guide.getByRole("button", { name: "Project", exact: true }).click();
+  await guide.getByRole("button", { name: "Saved projects", exact: true }).click();
   await page.getByRole("menuitemradio", { name: `${PROJECT.name} ${PROJECT.root}`, exact: true }).click();
   await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
   await guide.getByRole("button", { name: "Continue with Read", exact: true }).click();
