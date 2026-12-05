@@ -692,15 +692,15 @@ test.describe("Coding Desk terminal focus and long-session listeners (#5795)", (
     expect(await focusIn(page, ".xterm")).toBe(false);
   });
 
-  test("35c. the chat rail's Terminal tab, clicked once, opens the shell with focus in it", async ({ page }) => {
+  test("35c. opening Terminal from the Chat footer starts the session shell and focuses it", async ({ page }) => {
     test.setTimeout(120_000);
-    const rail = await openRepoChat(page);
+    await openRepoChat(page);
     await standInNativeShell(page);
-    const terminalTab = rail.getByRole("button", { name: "Terminal" });
+    const terminalTab = page.getByRole("button", { name: "Terminal", exact: true });
     await terminalTab.click();
     await expect.poll(() => shellStarted(page, "cave.rail.s-repo"), { timeout: 30_000 }).toBe(true);
     await expect
-      .poll(() => focusIn(page, ".workspace-rail__terminal .xterm"), { message: "the first click's shell has focus, not the tab" })
+      .poll(() => focusIn(page, ".chat-terminal-footer__panel .xterm"), { message: "the first click's shell has focus, not the tab" })
       .toBe(true);
   });
 

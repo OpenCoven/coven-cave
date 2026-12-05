@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 test.use({ serviceWorkers: "block" });
 test.describe.configure({ mode: "serial" });
@@ -12,7 +13,7 @@ const FAMILIARS = Array.from({ length: 60 }, (_, index) => ({
   status: "active",
 }));
 
-async function gotoChatFamiliarSettings(page: Page) {
+async function gotoFamiliarSettings(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["familiar-01"]));
@@ -28,33 +29,12 @@ async function gotoChatFamiliarSettings(page: Page) {
   await page.route("**/api/sessions/list**", (route) =>
     route.fulfill({ json: { ok: true, sessions: [] } }),
   );
+  await installCompletedFirstUse(page, { project: { id: "alpha", root: "/repo/alpha", name: "Alpha" }, familiarIds: [FAMILIARS[0].id], actingFamiliarId: FAMILIARS[0].id });
   await page.goto("/?mode=chat");
-  await page.waitForSelector(".shell-frame", { timeout: 30_000 });
-  const surface = page.locator(".chat-surface");
-  try {
-    await surface.waitFor({ state: "visible", timeout: 10_000 });
-  } catch {
-    const nav = page.locator('aside[aria-label="Sidebar"]');
-    const chatDestination = nav.getByRole("button", { name: /^Chat\b/ }).first();
-    if (!(await chatDestination.isVisible().catch(() => false))) {
-      const openNav = page.getByRole("button", { name: /^Open navigation \((?:⌘|Ctrl\+)B\)$/ });
-      if (await openNav.isVisible().catch(() => false)) await openNav.click();
-    }
-    // The Chat row lives in the rail's second section (cave-24d2r); when the
-    // Home section is open, that section's tab is the way in. Its LABEL is
-    // "Chat" while its id stays "code" (NAV_SECTIONS) — flipped from "Code" by
-    // fix/cave-vqh94-home-chat-tabs. Same copy of this helper as the one in
-    // chat-sidebar-nav.spec.ts; both were waiting for a name that is gone.
-    if (await chatDestination.isVisible().catch(() => false)) {
-      await chatDestination.click();
-    } else {
-      await nav.getByRole("tab", { name: "Chat", exact: true }).first().click();
-    }
-    await surface.waitFor({ state: "visible", timeout: 30_000 });
-  }
-  const chatSections = page.getByRole("tablist", { name: "Chat sections" });
-  await expect(chatSections).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: /^Familiar\b/ }).first().click();
+  const primary = page.getByRole("navigation", { name: "Primary", exact: true });
+  await expect(page.locator(".shell-frame")).toBeVisible();
+  if (page.viewportSize()!.width < 1024) await page.getByRole("button", { name: /^Open navigation/ }).click();
+  await primary.getByRole("button", { name: "Familiar", exact: true }).click();
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
   const settingsTab = familiarSections.getByRole("tab", { name: "Settings", exact: true });
@@ -86,10 +66,10 @@ async function emulateVisualViewport(page: Page, width: number, height: number) 
   );
 }
 
-test("Chat Familiar Settings remains reachable in a keyboard-shrunk viewport", async ({ page }) => {
+test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 720 });
   await emulateVisualViewport(page, 390, 270);
-  await gotoChatFamiliarSettings(page);
+  await gotoFamiliarSettings(page);
 
   const settings = page.getByRole("region", { name: "Settings for Familiar 01" });
   const panel = page.locator(".familiar-tab__main");
@@ -156,7 +136,7 @@ test("Chat Familiar Settings remains reachable in a keyboard-shrunk viewport", a
 
 test("the migrated Familiar Settings surface keeps its nested controls", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await gotoChatFamiliarSettings(page);
+  await gotoFamiliarSettings(page);
 
   const settings = page.getByRole("region", { name: "Settings for Familiar 01" });
   await expect(settings.getByRole("tab", { name: "Chat", exact: true })).toBeVisible();

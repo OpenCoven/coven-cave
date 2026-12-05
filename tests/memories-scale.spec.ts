@@ -110,7 +110,7 @@ test("large Memories corpus remains searchable and traversable without query res
     graphDiagnostics.startTime = await page.evaluate(() => performance.now());
     await measure("relations.initial-load.all", async () => {
       await measure("relations.initial-load.relations-click", async () => {
-        await page.getByRole("button", { name: "Relations", exact: true }).click();
+        await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
       });
       await measure("relations.initial-load.explore-visible", async () => {
         await expect(page.getByRole("button", { name: "Explore", exact: true })).toBeVisible({ timeout: 20_000 });
@@ -217,7 +217,7 @@ test("large Memories corpus remains searchable and traversable without query res
       await measure(`relations.open-and-return.${entry.familiarId}`, async () => {
         await explorer.getByRole("button", { name: "Open", exact: true }).click();
         await expect(page.locator(".grimoire-reader")).toContainText(`Scale fixture body for ${entry.fullPath}.`);
-        await page.getByRole("button", { name: "Relations", exact: true }).click();
+        await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
         await expect(page.getByRole("region", { name: `Selected: ${entry.relPath}`, exact: true })).toBeVisible();
       });
       expect(requests.graphInventory).toBe(beforeSearch.graphInventory);

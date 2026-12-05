@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
+import { holdMilestoneToast } from "./fixtures/inbox-toast";
 
 test.beforeEach(async ({ page }) => {
   // This suite starts after installation. The server and client both restore this preference.
@@ -177,6 +178,7 @@ test("project rail preserves drafts across twelve panes and uses the carousel ab
     permissionMode: "full",
     seedWorkspaceScope: true,
   });
+  const showMilestone = await holdMilestoneToast(page);
   await page.goto("/?mode=chat");
   await page.getByRole("tab", { name: "CMUX", exact: true }).click();
   const workspace = page.getByRole("region", { name: "CMUX", exact: true });
@@ -201,7 +203,11 @@ test("project rail preserves drafts across twelve panes and uses the carousel ab
   await composer(0).fill("Sage draft");
   await pick("Add chat pane", "Nova");
   await composer(1).fill("Nova draft");
+  showMilestone();
+  const toast = page.getByRole("status").filter({ hasText: "Mission complete" }).first();
+  await expect(toast).toBeVisible();
   await pick("Pane layout", "Wide right");
+  await toast.getByRole("button", { name: /^Dismiss:/ }).click();
   const rects = () =>
     panes.evaluateAll((nodes) =>
       nodes.map((el) => {
