@@ -89,6 +89,9 @@ test.describe("mobile command center pages", () => {
     // not project selection.
     await page.route("**/api/projects**", (route) =>
       route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Queue", root: "/repo/queue", access: "write" }] } }));
+    await page.route("**/api/daemon/connection**", route => route.fulfill({
+      json: { running: false, availability: "unreachable", reason: "ECONNREFUSED", target: { mode: "local" } },
+    }));
     await page.goto("/");
     await page.waitForSelector(".mobile-bottom-tabs");
   });
@@ -161,7 +164,10 @@ test.describe("mobile command center pages", () => {
     await keyboard(false);
     await expect(auto).toBeHidden();
 
-    // At rest Auto is in the Tools menu.
+    // The open daemon notice must leave the new chat's inline Tools menu reachable.
+    // Unreachable status is announced only after consecutive failed health checks.
+    await expect(page.locator(".shell-banner").filter({ hasText: "Can’t reach the Coven daemon" })).toBeVisible({ timeout: 30_000 });
+    await expect(chat).toHaveAttribute("data-new-chat", "true");
     await chat.locator(".cave-composer-tools-tab").first().click();
     const autoItem = page.getByRole("menu", { name: "Tools" }).getByRole("menuitemcheckbox", { name: "Select Auto mode" });
     await expect(autoItem).toHaveAttribute("aria-checked", "false");

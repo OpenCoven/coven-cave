@@ -484,21 +484,19 @@ button:active > .edge-rail-chip {
   overflow-y: auto;
   pointer-events: none;
 }
-/* Let chat notices float above the current draft, including its attachments. */
-.shell-detail:has(.cave-composer-shell) > .shell-notice-overlay {
+/* In an existing conversation the transcript sits between the navigation and
+   the composer, including attachment and retry controls. A new chat uses an
+   inline composer inside that region, so its notices keep the footer position. */
+.shell-detail:has(.cave-chat-linear:not([data-new-chat]) .cave-chat-transcript) > .shell-notice-overlay {
   inset-block: calc(var(--space-12) + var(--space-6)) auto;
 }
 
-@supports (bottom: anchor(--chat-composer top)) {
-  .shell-detail { anchor-scope: --chat-composer, --chat-transcript; }
-  .shell-detail .cave-composer-shell { anchor-name: --chat-composer; }
-  .shell-detail .cave-chat-transcript { anchor-name: --chat-transcript; }
-  .shell-detail:has(.cave-composer-shell) > .shell-notice-overlay {
-    inset-block: auto max(var(--space-10), calc(anchor(--chat-composer top, var(--space-10)) + var(--space-2)));
-  }
-  .shell-detail:has(.cave-chat-transcript) > .shell-notice-overlay {
-    /* The transcript begins below navigation and ends above any recovery actions. */
-    inset-block: calc(anchor(--chat-transcript top, var(--space-12)) + var(--space-2)) auto;
+@supports (top: anchor(--chat-transcript top)) {
+  .shell-detail { anchor-scope: --chat-transcript; }
+  .shell-detail .cave-chat-linear:not([data-new-chat]) .cave-chat-transcript { anchor-name: --chat-transcript; }
+  .shell-detail:has(.cave-chat-linear:not([data-new-chat]) .cave-chat-transcript) > .shell-notice-overlay {
+    inset-block-start: calc(anchor(--chat-transcript top, var(--space-12)) + var(--space-2));
+    max-block-size: min(50%, calc(anchor-size(--chat-transcript block, 50%) - var(--space-2)));
   }
 }
 
