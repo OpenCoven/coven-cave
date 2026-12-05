@@ -53,7 +53,7 @@ assert.match(
 
 assert.match(
   source,
-  /const chatFamiliar = boundFamiliarId\s*\? sessionFamiliar \?\? selectedViewFamiliar[\s\S]*?retainedFamiliarRef\.current\?\.id === boundFamiliarId/,
+  /const chatFamiliar = boundFamiliarId\s*\? familiars\.find\(\(entry\) => entry\.id === boundFamiliarId\)[\s\S]*?retainedFamiliarRef\.current\?\.id === boundFamiliarId/,
   "An opened session keeps its own familiar even if the current browse roster temporarily omits it",
 );
 

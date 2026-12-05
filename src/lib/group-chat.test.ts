@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   applyGroupEvent,
+  closeGroupReplyStream,
   replaceGroupReplyText,
   parseSseBuffer,
   defaultGroupName,
@@ -13,12 +14,14 @@ import {
   setGroupParticipants,
   setGroupParticipantIncluded,
   includedGroupParticipants,
+  defaultGroupRecipients,
   moveGroupParticipant,
   setGroupResponseMode,
   setGroupDetails,
   setGroupTopicGoal,
   orderRoundRobinFamiliarIds,
   parseMentions,
+  draftMentionRecipients,
   extractCovenDelegations,
   isCovenDelegationTaskVisible,
   resolveGroupMessageTargets,
@@ -1327,4 +1330,47 @@ test("moveGroupParticipant: reorders the reply sequence, and no-ops at the ends"
   assert.equal(moveGroupParticipant(g, "a", -1, "2026-08-09T00:01:00.000Z"), g);
   assert.equal(moveGroupParticipant(g, "c", 1, "2026-08-09T00:01:00.000Z"), g);
   assert.equal(moveGroupParticipant(g, "ghost", 1, "2026-08-09T00:01:00.000Z"), g);
+});
+
+test("EOF preserves partial output and requires terminal evidence for completion", () => {
+  for (const status of ["queued", "streaming"] as const) {
+    const partial = baseReply({ status, text: "Partial", sessionId: "session", activity: "Reading" });
+    const closed = closeGroupReplyStream(partial);
+    assert.equal(closed.outcome, "unknown");
+    assert.equal(closed.status, "error");
+    assert.equal(closed.text, partial.text);
+    assert.equal(closed.sessionId, partial.sessionId);
+    assert.equal(closed.activity, undefined);
+  }
+  for (const status of ["done", "error"] as const) {
+    const terminal = baseReply({ status });
+    assert.equal(closeGroupReplyStream(terminal), terminal);
+  }
+});
+
+test("first responder defaults stay narrow across roster changes and legacy rooms keep fan-out", () => {
+  const empty = makeGroup("Room", [], "now", "group");
+  const room = setGroupParticipants(empty, ["iris", "rowan"], "later");
+  assert.deepEqual(defaultGroupRecipients(room), ["iris"]);
+  assert.deepEqual(defaultGroupRecipients({ ...room, firstResponderId: "rowan" }), ["rowan"]);
+  assert.deepEqual(defaultGroupRecipients(setGroupParticipants(room, ["rowan"], "later")), []);
+  assert.deepEqual(defaultGroupRecipients({ ...room, excludedFamiliarIds: ["iris"] }), []);
+  assert.deepEqual(defaultGroupRecipients({ ...room, firstResponderId: undefined }), ["iris", "rowan"]);
+});
+
+test("draft mentions preserve identities through removal and display-name reuse", () => {
+  const iris = { id: "iris", name: "Iris" };
+  const rowan = { id: "rowan", name: "Rowan" };
+  const replacement = { id: "new-rowan", name: "Rowan" };
+  const draft = "@Iris @Rowan review this";
+  const initial = draftMentionRecipients(draft, [iris, rowan], []);
+  assert.deepEqual(draftMentionRecipients(draft, [iris, replacement], initial), [iris, rowan]);
+  assert.deepEqual(draftMentionRecipients("@Iris review this", [iris], initial), [iris]);
+  assert.deepEqual(draftMentionRecipients("@Rowan review this", [iris], initial), [rowan]);
+});
+
+test("terminal cancellation distinguishes a stopped run from a completed sibling", () => {
+  const requested = baseReply({ status: "streaming", text: "partial", stopRequested: true });
+  assert.equal(applyGroupEvent(requested, { kind: "done" }).status, "done");
+  assert.equal(closeGroupReplyStream(requested).outcome, "unknown");
 });

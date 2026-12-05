@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -14,6 +15,8 @@ import { Button } from "@/components/ui/button";
 export type ConfirmOptions = {
   /** Bold heading — the question, e.g. "Delete secret?" */
   title: string;
+  /** Dismiss this request when its owning operation ends. */
+  signal?: AbortSignal;
   /** Supporting detail beneath the title (consequences, scope). */
   body?: ReactNode;
   /** Primary action label (default "Confirm"). */
@@ -36,21 +39,29 @@ const ConfirmContext = createContext<((opts: ConfirmOptions) => Promise<boolean>
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const pendingRef = useRef<Pending | null>(null);
-  pendingRef.current = pending;
-
   const confirm = useCallback((opts: ConfirmOptions) => {
-    // Only one dialog at a time — resolve any in-flight request as cancelled.
-    if (pendingRef.current) pendingRef.current.resolve(false);
-    return new Promise<boolean>((resolve) => setPending({ ...opts, resolve }));
-  }, []);
-
-  // Resolve the promise and close. Backdrop/Escape settle as cancelled.
-  const settle = useCallback((value: boolean) => {
-    setPending((p) => {
-      p?.resolve(value);
-      return null;
+    if (opts.signal?.aborted) return Promise.resolve(false);
+    pendingRef.current?.resolve(false);
+    return new Promise<boolean>((resolve) => {
+      const abort = () => request.resolve(false);
+      const request: Pending = {
+        ...opts,
+        resolve(value) {
+          if (pendingRef.current !== request) return;
+          opts.signal?.removeEventListener("abort", abort);
+          pendingRef.current = null;
+          setPending(null);
+          resolve(value);
+        },
+      };
+      pendingRef.current = request;
+      opts.signal?.addEventListener("abort", abort, { once: true });
+      setPending(request);
     });
   }, []);
+
+  useEffect(() => () => pendingRef.current?.resolve(false), []);
+  const settle = (value: boolean) => pending?.resolve(value);
 
   return (
     <ConfirmContext.Provider value={confirm}>

@@ -16,8 +16,8 @@ assert.doesNotMatch(workspace, /projectCrew: resolvedProjectCrew/,
   "Global chat browsing is independent of project access");
 assert.doesNotMatch(workspace, /setChatFilterProjectId|setChatFilterFamiliarIds/,
   "Chat does not retain a second unsynchronized selection");
-assert.match(workspace, /preserveSurface: modeRef\.current === "chat"/,
-  "shared Chat browsing preserves the open conversation");
+assert.match(workspace, /onSelectFamiliar: selectFamiliarScope/,
+  "the shared familiar control routes explicit picks to Chat");
 assert.match(workspace, /<ChatSurface[\s\S]*?browseScope=\{chatBrowseScope\}/);
 assert.doesNotMatch(workspace, /composeProjectRoot=\{selectedWorkspaceProject\?\.root \?\? null\}/);
 assert.match(surface, /<SidebarChatsSection[\s\S]*?sessions=\{browseSessions\}/);
@@ -42,7 +42,8 @@ assert.match(router, /key=\{`chat-compose-\$\{viewComposerDraftKey\}-\$\{compose
 const paletteSwitch = workspace.slice(workspace.indexOf('if (intent.kind === "switch-familiar")'), workspace.indexOf('if (intent.kind === "open-session")'));
 assert.match(paletteSwitch, /selectFamiliarScope\(intent\.familiarId\)/);
 assert.doesNotMatch(paletteSwitch, /showFamiliarChatList|goToList/);
-assert.doesNotMatch(workspace, /!opts\?\.multi && !opts\?\.preserveSurface[\s\S]*?routerRef\.current\?\.newChat\(undefined, undefined, id\)/);
+assert.match(workspace, /!opts\?\.multi && !opts\?\.preserveSurface[\s\S]*?router\.goToList\(\);[\s\S]*?quickChatLaunchRef\.current\(\{ familiarId: id \}\)/,
+  "a single explicit switch withdraws the previous composer and launches the chosen actor through the workspace gate");
 assert.doesNotMatch(surface, /onSelectFamiliar=/,
   "Chat has no familiar picker of its own; the top-of-page switcher and the command palette share selectFamiliarScope (#5565)");
 assert.match(surface, /const onFamiliarSelect =[\s\S]*?routerRef\.current\?\.newChat\(undefined, undefined, d\.familiarId\)/,
