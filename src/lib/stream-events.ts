@@ -40,6 +40,7 @@ export type StreamEvent =
     }
   | {
       kind: "done";
+      cancelled?: boolean;
       durationMs?: number;
       isError?: boolean;
       sessionId?: string;

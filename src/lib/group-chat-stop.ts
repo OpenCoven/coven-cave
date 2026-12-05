@@ -69,6 +69,7 @@ function isAcceptableStopResult(result: GroupChatStopResult): boolean {
 
 export async function stopActiveGroupReplyRuns(args: {
   entries: readonly ActiveGroupReplyRun[];
+  observeTerminalEvent?: boolean;
   stopRun: (request: GroupChatStopRequest) => Promise<Omit<GroupChatStopResult, "runId">>;
   onError?: (result: GroupChatStopResult, entry: ActiveGroupReplyRun) => void;
 }): Promise<GroupChatStopResult[]> {
@@ -89,9 +90,8 @@ export async function stopActiveGroupReplyRuns(args: {
           status: null,
           error: error instanceof Error ? error.message : "stop failed",
         };
-      } finally {
-        entry.controller.abort();
       }
+      if (!args.observeTerminalEvent || !result.ok) entry.controller.abort();
       if (!isAcceptableStopResult(result)) {
         args.onError?.(
           { ...result, error: stopFailureMessage(result) },

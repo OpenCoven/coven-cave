@@ -50,6 +50,7 @@ import {
   MAX_COVEN_DELEGATION_DEPTH,
   MAX_COVEN_DELEGATIONS_PER_TURN,
   applyGroupEvent,
+  closeGroupReplyStream,
   replaceGroupReplyText,
   parseSseBuffer,
   defaultGroupName,
@@ -60,6 +61,7 @@ import {
   setGroupProject,
   setGroupParticipants,
   parseMentions,
+  draftMentionRecipients,
   extractCovenDelegations,
   isCovenDelegationTaskVisible,
   resolveGroupMessageTargets,
@@ -70,6 +72,7 @@ import {
   setGroupParticipantIncluded,
   moveGroupParticipant,
   includedGroupParticipants,
+  defaultGroupRecipients,
   orderRoundRobinFamiliarIds,
   renderCovenRoundtablePrompt,
   renderCovenRoundRobinPrompt,
@@ -126,6 +129,7 @@ import { useGroupProjects } from "@/lib/use-group-projects";
 
 type Props = {
   familiars: ResolvedFamiliar[];
+  selectedFamiliarId?: string | null;
   /** Called whenever a participant's session is (re)created, so the host can
    *  refresh its session list and surface the new threads elsewhere. */
   onSessionStarted?: (sessionId: string) => void;
@@ -169,7 +173,7 @@ function CovenMentionPills({
 
 const EMPTY_FAMILIAR_IDS: readonly string[] = [];
 
-export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugSession }: Props) {
+export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted, onOpenUrl, onDebugSession }: Props) {
   const profileSnapshot = useUserProfile();
   const operatorDisplayName = userDisplayName(profileSnapshot?.profile);
   const [groups, setGroups] = useState<CovenGroup[]>([]);
@@ -189,7 +193,15 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
   const [paused, setPaused] = useState(false);
   const [pausePending, setPausePending] = useState(false);
   // A draft typed during a run: Enter queues rather than interrupting.
-  const [queuedDraft, setQueuedDraft] = useState<string | null>(null);
+  const [queuedDraft, setQueuedDraft] = useState<{
+    text: string;
+    groupId: string;
+    projectRoot: string;
+    mode: CovenResponseMode;
+    recipientIds: string[];
+    targeted: boolean;
+    needsReview?: boolean;
+  } | null>(null);
   // Finished runs the reader has folded away to one summary line.
   const [collapsedRuns, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set());
   // @mention autocomplete in the composer.
@@ -205,6 +217,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
   const mentionGuidanceId = useId();
 
   const rosterBtnRef = useRef<HTMLButtonElement | null>(null);
+  const handoffDecisionRef = useRef<{ scopeId: number; controller: AbortController } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   // Pause plumbing for the round-robin turn gate. Refs, not state: the gate is
   // awaited inside a running schedule and must read the CURRENT decision, not
@@ -231,6 +244,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
   // Picker-confirmed token spans stay complete while the user continues
   // ordinary prose. This is autocomplete state only; visible text remains
   // authoritative.
+  const draftTargetsByRoom = useRef(new Map<string, MentionableFamiliar[]>());
   const completedMentionsRef = useRef<MentionCompletion[]>([]);
   const groupsRef = useRef<CovenGroup[]>(groups);
   groupsRef.current = groups;
@@ -300,6 +314,10 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
           : "Choose a project every familiar in this coven can access.";
   const activeGroupRef = useRef<CovenGroup | null>(activeGroup);
   activeGroupRef.current = activeGroup;
+  const currentFamiliarsRef = useRef(byId);
+  currentFamiliarsRef.current = byId;
+  const currentProjectRef = useRef(selectedGroupProject);
+  currentProjectRef.current = projectLaunchReady ? selectedGroupProject : null;
 
   // --- load persisted groups once -----------------------------------------
   useEffect(() => {
@@ -391,6 +409,10 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
       }, 400);
     }
   }, [activeId, transcript, flushPendingSave]);
+  useEffect(() => {
+    window.addEventListener("pagehide", flushPendingSave);
+    return () => window.removeEventListener("pagehide", flushPendingSave);
+  }, [flushPendingSave]);
   useEffect(() => () => {
     flushPendingSave();
     const retiringScopeId = runScopeRef.current;
@@ -510,11 +532,12 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
 
   // --- group CRUD ----------------------------------------------------------
   const createGroup = useCallback(() => {
-    const group = makeGroup("New coven", [], nowIso(), newId());
+    const members = selectedFamiliarId && byId.has(selectedFamiliarId) ? [selectedFamiliarId] : [];
+    const group = makeGroup("New coven", members, nowIso(), newId());
     persistGroups(upsertGroup(groupsRef.current, group));
     setActiveId(group.id);
     setPickerOpen(true);
-  }, [persistGroups]);
+  }, [byId, persistGroups, selectedFamiliarId]);
 
   const deleteGroup = useCallback(
     (id: string) => {
@@ -531,6 +554,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
       }
       draftsByGroupRef.current.delete(id);
       completedMentionsByGroupRef.current.delete(id);
+      draftTargetsByRoom.current.delete(id);
       if (draftOwnerRef.current === id) {
         draftOwnerRef.current = null;
         completedMentionsRef.current = [];
@@ -682,11 +706,17 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
     scopeId: number,
     { quiet }: { quiet: boolean } = { quiet: false },
   ) {
+    if (handoffDecisionRef.current?.scopeId === scopeId) handoffDecisionRef.current.controller.abort();
     const entries = listActiveGroupReplyRuns(activeRunsRef.current, scopeId);
     if (entries.length === 0) return [];
+    const observeTerminalEvent = scopeId === runScopeRef.current;
+    if (observeTerminalEvent) {
+      for (const entry of entries) updateReply(entry.replyId, reply => ({ ...reply, stopRequested: true }));
+    }
     let announced = false;
     return stopActiveGroupReplyRuns({
       entries,
+      observeTerminalEvent,
       stopRun: stopServerRun,
       onError: (result, entry) => {
         console.warn("[group-chat] stop failed", {
@@ -715,15 +745,10 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
       (entry) => entry.replyId === replyId,
     );
     if (entries.length === 0) return;
-    updateReply(replyId, (reply) => ({
-      ...reply,
-      status: "done",
-      outcome: "stopped",
-      activity: undefined,
-      activityKind: undefined,
-    }));
+    updateReply(replyId, reply => ({ ...reply, stopRequested: true }));
     await stopActiveGroupReplyRuns({
       entries,
+      observeTerminalEvent: true,
       stopRun: stopServerRun,
       onError: (result, entry) => {
         console.warn("[group-chat] stop failed", {
@@ -799,6 +824,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
       // reply state without waiting for React to render. Apply every update to both.
       let settled = reply;
       const replyRunId = newGroupReplyRunId();
+      let readingReply = false;
       const responseText = createCanonicalResponseBuffer(reply.text);
       const attentionText = createAttentionSafeTextAccumulator();
       const apply = (fn: (r: GroupReply) => GroupReply) => {
@@ -806,6 +832,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
         if (scopeId !== runScopeRef.current) return;
         updateReply(reply.id, fn);
       };
+      const replyController = new AbortController();
       registerActiveGroupReplyRun(activeRunsRef.current, {
         runId: replyRunId,
         replyId: reply.id,
@@ -813,7 +840,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
         familiarId: reply.familiarId,
         sessionId: reply.sessionId,
         scopeId,
-        controller: abortRef.current ?? new AbortController(),
+        controller: replyController,
       });
       if (!projectRoot) {
         apply((current) =>
@@ -825,6 +852,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
         return settled;
       }
       try {
+        apply(current => ({ ...current, runId: replyRunId }));
         const res = await fetch("/api/chat/send", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -835,12 +863,13 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
             projectRoot,
             runId: replyRunId,
           }),
-          signal,
+          signal: AbortSignal.any([signal, replyController.signal]),
         });
         if (!res.ok || !res.body) {
           apply((r) => applyGroupEvent(r, { kind: "error", message: `request failed (${res.status})` }));
           return settled;
         }
+        readingReply = true;
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
@@ -875,17 +904,13 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
           }
         }
         apply((r) => replaceGroupReplyText(r, attentionText.terminal()));
-        // Stream closed without an explicit `done` — settle anything still live.
-        apply((r) =>
-          r.status === "streaming" || r.status === "queued" ? { ...r, status: "done", activity: undefined } : r,
-        );
+        apply(closeGroupReplyStream);
       } catch (err) {
         const aborted = (err as Error)?.name === "AbortError";
         apply((r) => replaceGroupReplyText(r, attentionText.terminal()));
         apply((r) =>
-          aborted
-            ? { ...r, status: "error", error: "cancelled", activity: undefined }
-            : applyGroupEvent(r, { kind: "error", message: (err as Error)?.message ?? "send failed" }),
+          aborted || readingReply ? closeGroupReplyStream(r)
+              : applyGroupEvent(r, { kind: "error", message: (err as Error)?.message ?? "send failed" }),
         );
       } finally {
         unregisterActiveGroupReplyRun(activeRunsRef.current, replyRunId);
@@ -896,7 +921,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
   );
 
   const broadcast = useCallback(
-    async (rawText: string, explicitTargetFamiliarIds?: string[]) => {
+    async (rawText: string, explicitTargetFamiliarIds?: string[], queued = false) => {
       const group = activeGroupRef.current;
       const text = rawText.trim();
       if (!group || group.familiarIds.length === 0 || !text || busy || abortRef.current) return;
@@ -921,13 +946,13 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
         group.familiarIds,
         mentionable,
         explicitTargetFamiliarIds,
-        includedGroupParticipants(group),
+        defaultGroupRecipients(group).filter(id => byId.has(id)),
       );
       // Historical replies remain in the transcript after roster edits. If their
       // author has left this coven, do not create a stranded user turn or unlock a
       // fallback broadcast by mistake.
       if (targetIds.length === 0) {
-        announce("That familiar is no longer in this coven.", "assertive");
+        announce(targeted ? "That familiar is no longer in this coven." : "Choose an available default recipient or mention a familiar.", "assertive");
         return;
       }
       const orderedTargetIds = group.responseMode === "round-robin"
@@ -950,7 +975,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
         id: newId(),
         role: "user",
         text,
-        targetFamiliarIds: targeted ? targetIds : undefined,
+        targetFamiliarIds: targeted || group.firstResponderId !== undefined ? targetIds : undefined,
         responseMode: group.responseMode,
         createdAt: at,
       };
@@ -973,10 +998,13 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
       stickToBottomRef.current = true;
       setShowJump(false);
       setTranscript((prev) => [...prev, userTurn, ...replies]);
-      draftRef.current = "";
-      setDraft("");
-      setMention(null);
-      completedMentionsRef.current = [];
+      if (!queued) {
+        draftTargetsByRoom.current.delete(group.id);
+        draftRef.current = "";
+        setDraft("");
+        setMention(null);
+        completedMentionsRef.current = [];
+      }
       setBusy(true);
       // A new run starts unpaused and unstopped: decisions belong to the run
       // they were made in, and a stale flag here would silently kill the next.
@@ -1035,6 +1063,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
           .map((turn) => `${turn.delegationSourceReplyId}:${turn.targetFamiliarIds?.[0] ?? ""}`),
       );
       let delegationCount = 0;
+      let handoffsDeclined = false;
       const runDelegations = async (
         sourceReplies: GroupReply[],
         depth: number,
@@ -1042,13 +1071,13 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
       ): Promise<void> => {
         if (depth >= MAX_COVEN_DELEGATION_DEPTH || controller.signal.aborted) return;
         for (const source of sourceReplies) {
-          if (controller.signal.aborted || delegationCount >= MAX_COVEN_DELEGATIONS_PER_TURN) return;
+          if (handoffsDeclined || stopAllRef.current || scopeId !== runScopeRef.current || controller.signal.aborted || delegationCount >= MAX_COVEN_DELEGATIONS_PER_TURN) return;
           if (source.status !== "done") continue;
           const withoutNextPaths = extractNextPaths(source.text).visible;
           const { visible, delegations } = extractCovenDelegations(withoutNextPaths);
           const visibleTargets = new Set(parseMentions(visible, mentionable));
           for (const delegation of delegations) {
-            if (controller.signal.aborted || delegationCount >= MAX_COVEN_DELEGATIONS_PER_TURN) return;
+            if (handoffsDeclined || stopAllRef.current || scopeId !== runScopeRef.current || controller.signal.aborted || delegationCount >= MAX_COVEN_DELEGATIONS_PER_TURN) return;
             const targetId = delegation.targetFamiliarId;
             const dedupeKey = `${source.id}:${targetId}`;
             if (
@@ -1069,25 +1098,53 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
             // grants, in another familiar's session — that the human never
             // asked for. Race the decision against Stop so aborting mid-prompt
             // does not leave the dialog waiting on a run that is already over.
-            const abortPromise = new Promise<false>((resolve) => {
-              if (controller.signal.aborted) { resolve(false); return; }
-              controller.signal.addEventListener("abort", () => resolve(false), { once: true });
+            const targetSessionId = activeGroupRef.current?.sessions[targetId] ?? null;
+            const handoffPrompt = renderCovenRoundtablePrompt({
+              participants: rosterParticipants,
+              receivingFamiliarId: targetId,
+              userText: `Delegated by @${delegatedBy}:\n${delegation.task}`,
+              targeted: true,
+              topic: group.topic,
+              goal: group.goal,
             });
-            const approved = await Promise.race([
-              confirm({
-                title: `Approve handoff to ${target.display_name}?`,
-                body: (
-                  <div className="[white-space:pre-wrap]!">
-                    {`${delegatedBy} proposed this task:\n\n${delegation.task}`}
-                  </div>
-                ),
-                confirmLabel: "Approve handoff",
-              }),
-              abortPromise,
-            ]);
+            const decision = new AbortController();
+            handoffDecisionRef.current = { scopeId, controller: decision };
+            const approved = await confirm({
+              signal: decision.signal,
+              title: `Approve handoff to ${target.display_name}?`,
+              body: (
+                <>
+                  <p>{delegatedBy} proposed this task for {target.display_name} in {selectedGroupProject.name}.</p>
+                  <p className="[white-space:pre-wrap]!">{delegation.task}</p>
+                  <details>
+                    <summary>Review the message and destination</summary>
+                    <p>{projectRoot}</p>
+                    <p>{targetSessionId ? `Existing session ${targetSessionId}` : "New session"}</p>
+                    <pre className="whitespace-pre-wrap">{handoffPrompt}</pre>
+                  </details>
+                </>
+              ),
+              confirmLabel: "Approve handoff",
+              cancelLabel: "Decline handoffs for this turn",
+            });
+            if (handoffDecisionRef.current?.controller === decision) handoffDecisionRef.current = null;
             // Declining stops the whole delegation tree rather than walking on
             // to more prompts emitted by the same untrusted reply.
-            if (!approved || controller.signal.aborted) return;
+            if (!approved || stopAllRef.current || controller.signal.aborted) {
+              handoffsDeclined = true;
+              return;
+            }
+            const currentRoom = activeGroupRef.current;
+            if (scopeId !== runScopeRef.current || currentRoom?.id !== group.id ||
+                currentRoom.projectId !== selectedGroupProject.id ||
+                !currentRoom.familiarIds.includes(source.familiarId) ||
+                !currentRoom.familiarIds.includes(targetId) ||
+                !currentFamiliarsRef.current.has(targetId) ||
+                (currentRoom.sessions[targetId] ?? null) !== targetSessionId ||
+                currentProjectRef.current?.root !== projectRoot) {
+              announce("The handoff destination changed. Request a new handoff.", "assertive");
+              return;
+            }
             const at = nowIso();
             const delegatedTurn: GroupUserTurn = {
               id: newId(),
@@ -1104,7 +1161,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
               role: "assistant",
               familiarId: targetId,
               replyTo: delegatedTurn.id,
-              sessionId: groupsRef.current.find((item) => item.id === group.id)?.sessions[targetId] ?? null,
+              sessionId: targetSessionId,
               text: "",
               status: "queued",
               createdAt: at,
@@ -1115,14 +1172,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
             const child = await streamOne(
               group,
               delegatedReply,
-              renderCovenRoundtablePrompt({
-                participants: rosterParticipants,
-                receivingFamiliarId: targetId,
-                userText: `Delegated by @${delegatedBy}:\n${delegation.task}`,
-                targeted: true,
-                topic: group.topic,
-                goal: group.goal,
-              }),
+              handoffPrompt,
               projectRoot,
               scopeId,
               controller.signal,
@@ -1147,14 +1197,11 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
         pauseReleaseRef.current = null;
       }
       // The streaming bubbles are visual-only — announce the outcome for AT.
-      const failed = settled.filter((r) => r.status === "error").length;
-      const total = settled.length;
-      if (failed === 0) {
-        announce(`All ${total} familiar${total === 1 ? "" : "s"} replied.`);
-      } else if (failed === total) {
-        announce(`All ${total} ${total === 1 ? "reply" : "replies"} failed.`, "assertive");
-      } else {
-        announce(`${total - failed} of ${total} familiars replied; ${failed} failed.`, "assertive");
+      const { summary, counts } = buildCovenRunFromThread(
+        { user: userTurn, replies: settled }, { fallbackMode: group.responseMode },
+      );
+      if (summary && scopeId === runScopeRef.current) {
+        announce(`${summary.title}. ${summary.meta}`, counts.unknown || counts.failed ? "assertive" : "polite");
       }
     },
     [
@@ -1176,11 +1223,41 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
    * explicit, via Stop (design proposal §7). The held draft sends itself once
    * the run settles, so the message the user pressed Enter on is never lost.
    */
-  const send = useCallback(() => {
+  const mentionable = useMemo<MentionableFamiliar[]>(() => {
+    if (!activeGroup) return [];
+    return activeGroup.familiarIds
+      .map((id) => byId.get(id))
+      .filter((f): f is ResolvedFamiliar => Boolean(f))
+      .map((f) => ({ id: f.id, name: f.display_name }));
+  }, [activeGroup, byId]);
+  const addressed = draftMentionRecipients(draft, mentionable, draftTargetsByRoom.current.get(activeId ?? "") ?? []);
+  const unavailable = addressed.filter(member => !mentionable.some(current => current.id === member.id));
+  const available = addressed.filter(member => mentionable.some(current => current.id === member.id));
+  const send = (confirmRemaining = false) => {
     const text = draft.trim();
     if (!text) return;
+    if (unavailable.length && (!confirmRemaining || !available.length)) {
+      announce("Review the unavailable recipients before sending.", "assertive");
+      return;
+    }
+    const explicitIds = addressed.length ? available.map(member => member.id) : undefined;
     if (busy) {
-      setQueuedDraft(text);
+      if (queuedDraft) {
+        announce("A message is already queued. Discard it before queuing another.", "assertive");
+        return;
+      }
+      const group = activeGroupRef.current;
+      if (!group || !projectLaunchReady || !selectedGroupProject) return;
+      const recipients = resolveGroupMessageTargets(text, group.familiarIds,
+        group.familiarIds.map(id => ({ id, name: byId.get(id)?.display_name ?? "" })),
+        explicitIds, defaultGroupRecipients(group).filter(id => byId.has(id)));
+      if (!recipients.targetIds.length || recipients.targetIds.some(id => !byId.has(id))) {
+        announce("Choose an available recipient before queuing this message.", "assertive");
+        return;
+      }
+      setQueuedDraft({ text, groupId: group.id, mode: group.responseMode, projectRoot: selectedGroupProject.root,
+        recipientIds: recipients.targetIds, targeted: recipients.targeted });
+      draftTargetsByRoom.current.delete(group.id);
       draftRef.current = "";
       setDraft("");
       setMention(null);
@@ -1188,16 +1265,24 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
       announce("Queued — sends when this run finishes.");
       return;
     }
-    void broadcast(text);
-  }, [announce, broadcast, busy, draft]);
+    void broadcast(text, explicitIds);
+  };
 
   // Release the queued draft the moment the run that held it finishes.
   useEffect(() => {
-    if (busy || !queuedDraft) return;
-    const pending = queuedDraft;
+    const group = activeGroupRef.current;
+    if (busy || !queuedDraft || queuedDraft.needsReview || group?.id !== queuedDraft.groupId) return;
+    const eligible = queuedDraft.targeted ? group.familiarIds : includedGroupParticipants(group);
+    if (!projectLaunchReady || selectedGroupProject?.root !== queuedDraft.projectRoot ||
+        group.responseMode !== queuedDraft.mode ||
+        queuedDraft.recipientIds.some(id => !eligible.includes(id) || !byId.has(id))) {
+      setQueuedDraft({ ...queuedDraft, needsReview: true });
+      announce("The queued message needs review because its recipients, project, or response mode changed.", "assertive");
+      return;
+    }
     setQueuedDraft(null);
-    void broadcast(pending);
-  }, [broadcast, busy, queuedDraft]);
+    void broadcast(queuedDraft.text, queuedDraft.recipientIds, true);
+  }, [announce, broadcast, busy, byId, projectLaunchReady, queuedDraft, selectedGroupProject]);
 
   // Composer sends and suggestion chips share the stream path, but a suggestion
   // is an explicitly targeted follow-up to the familiar that authored it.
@@ -1236,6 +1321,9 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
         sessionId: group.sessions[reply.familiarId] ?? reply.sessionId ?? null,
         text: "",
         status: "queued",
+        stopRequested: undefined,
+        outcome: undefined,
+        runId: undefined,
         error: undefined,
         activity: undefined,
       };
@@ -1289,7 +1377,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
       }
       const name = byId.get(fresh.familiarId)?.display_name ?? "Familiar";
       announce(
-        settled.status === "error" ? `${name} failed again.` : `${name} replied.`,
+        settled.outcome === "unknown" ? `Outcome unknown for ${name}.` : settled.status === "error" ? `${name} failed again.` : `${name} replied.`,
         settled.status === "error" ? "assertive" : "polite",
       );
     },
@@ -1345,24 +1433,11 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
   );
 
   // --- @mention autocomplete ----------------------------------------------
-  const mentionable = useMemo<MentionableFamiliar[]>(() => {
-    if (!activeGroup) return [];
-    return activeGroup.familiarIds
-      .map((id) => byId.get(id))
-      .filter((f): f is ResolvedFamiliar => Boolean(f))
-      .map((f) => ({ id: f.id, name: f.display_name }));
-  }, [activeGroup, byId]);
   const mentionMatches = useMemo(
     () => (mention ? matchMentions(mention.query, mentionable) : []),
     [mention, mentionable],
   );
-  const composerTargets = useMemo(
-    () =>
-      parseMentions(draft, mentionable)
-        .map((id) => byId.get(id))
-        .filter((f): f is ResolvedFamiliar => Boolean(f)),
-    [draft, mentionable, byId],
-  );
+  const composerTargets = available.map(member => byId.get(member.id)!);
   // Open whenever an @token is being typed (a no-match query shows the
   // "No matching familiar in this coven" empty state instead of vanishing);
   // key navigation below only engages while there are matches.
@@ -1400,12 +1475,13 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
         completion,
       ].sort((a, b) => a.start - b.start);
       draftRef.current = text;
+      if (activeId) draftTargetsByRoom.current.set(activeId, draftMentionRecipients(text, [f, ...mentionable], draftTargetsByRoom.current.get(activeId) ?? []));
       pendingCaretRef.current = caret;
       setDraft(text);
       setMention(null);
       announce(`Tagged ${f.name}.`);
     },
-    [mention, draft, announce],
+    [mention, draft, announce, activeId, mentionable],
   );
 
   // --- roster edits (design proposal §9) -----------------------------------
@@ -1513,7 +1589,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
     ? activeGroup.familiarIds.map((id) => byId.get(id)).filter(Boolean as unknown as (f: ResolvedFamiliar | undefined) => f is ResolvedFamiliar)
     : [];
   const includedIds = activeGroup ? includedGroupParticipants(activeGroup) : [];
-  const includedParticipants = includedIds
+  const defaultRecipients = (activeGroup ? defaultGroupRecipients(activeGroup) : [])
     .map((id) => byId.get(id))
     .filter((f): f is ResolvedFamiliar => Boolean(f));
   const availableFamiliars = activeGroup
@@ -1529,7 +1605,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
   // inputs the send path uses so the two cannot disagree.
   const routing = covenComposerRouting({
     mode: activeGroup?.responseMode ?? "broadcast",
-    members: includedParticipants.map((f) => ({ id: f.id, name: f.display_name })),
+    members: defaultRecipients.map((f) => ({ id: f.id, name: f.display_name })),
     mentioned: composerTargets.map((f) => ({ id: f.id, name: f.display_name })),
     running: busy,
   });
@@ -1834,7 +1910,9 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
                               ? "A coven is a group chat — pick who's in it. Response modes appear once two or more familiars join."
                               : !projectLaunchReady
                                 ? projectLaunchMessage
-                                : activeGroup.responseMode === "broadcast"
+                                : activeGroup.firstResponderId && defaultRecipients.length
+                                  ? `${defaultRecipients[0].display_name} answers by default. Mention another familiar to address them.`
+                                  : activeGroup.responseMode === "broadcast"
                                   ? "Every familiar answers at once, independently, in its own thread."
                                   : "Familiars respond in the selected order and see earlier replies. @name routes to one without changing that order."
                           }
@@ -2029,7 +2107,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
                                           timestamp={formatChatRecency(agent.reply.createdAt, dtPrefs)}
                                           hidden={focusId !== null && focusId !== agent.familiarId}
                                           clampable={someoneLive && run.active}
-                                          showStop={COVEN_RUN_STATUS[agent.status].live}
+                                          showStop={COVEN_RUN_STATUS[agent.status].live && agent.status !== "stopping"}
                                           onStop={() => void stopReplyRun(agent.reply.id)}
                                           onRetry={() => void retryReply(agent.reply)}
                                           onSkip={null}
@@ -2095,16 +2173,55 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
                       </p>
                     ) : null}
 
+                    {participants.length > 0 && (
+                      <label className="coven-composer__note">
+                        Default recipient
+                        <select
+                          className="focus-ring"
+                          value={activeGroup.firstResponderId ?? ""}
+                          onChange={(event) => {
+                            const firstResponderId = event.target.value || undefined;
+                            persistGroups(upsertGroup(groupsRef.current, { ...activeGroup, firstResponderId, updatedAt: nowIso() }));
+                            announce(firstResponderId ? `${byId.get(firstResponderId)?.display_name ?? firstResponderId} answers by default.` : "Messages go to every included familiar.");
+                          }}
+                        >
+                          <option value="">Ask everyone</option>
+                          {activeGroup.firstResponderId && !defaultRecipients.length && (
+                            <option value={activeGroup.firstResponderId} disabled>First responder unavailable</option>
+                          )}
+                          {participants.filter(f => includedIds.includes(f.id)).map(f => (
+                            <option key={f.id} value={f.id}>{f.display_name} answers by default</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     <CovenComposerBar
                       routing={routing}
                       mode={activeGroup.responseMode}
                       onModeChange={changeResponseMode}
                       modeLocked={busy}
                       byId={byId}
-                      queued={queuedDraft}
+                      queued={queuedDraft?.text ?? null}
+                      needsReview={queuedDraft?.needsReview}
+                      onReviewQueued={draft || !queuedDraft ? undefined : () => {
+                        draftRef.current = queuedDraft.text;
+                        setDraft(queuedDraft.text);
+                        setQueuedDraft(null);
+                        textareaRef.current?.focus();
+                      }}
                       onDiscardQueued={() => setQueuedDraft(null)}
                     />
 
+                    {unavailable.length > 0 && (
+                      <div className="coven-composer__gate" role="status">
+                        Unavailable in this room: {unavailable.map(member => member.name).join(", ")}.
+                        {available.length > 0 && (
+                          <Button size="xs" variant="secondary" onClick={() => send(true)} disabled={!projectLaunchReady}>
+                            {busy ? "Queue for" : "Send to"} {available.map(member => member.name).join(", ")} only
+                          </Button>
+                        )}
+                      </div>
+                    )}
                     <div ref={composerRef} className="coven-composer__row">
                       <textarea
                         ref={textareaRef}
@@ -2116,6 +2233,7 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
                             nextDraft,
                             completedMentionsRef.current,
                           );
+                          draftTargetsByRoom.current.set(activeGroup.id, draftMentionRecipients(nextDraft, mentionable, draftTargetsByRoom.current.get(activeGroup.id) ?? []));
                           draftRef.current = nextDraft;
                           setDraft(nextDraft);
                           syncMention();
@@ -2173,10 +2291,10 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
                         variant="primary"
                         leadingIcon={routing.queues ? "ph:clock" : "ph:arrow-up-bold"}
                         disabled={
-                          participants.length === 0 || !draft.trim() || !projectLaunchReady
+                          participants.length === 0 || !draft.trim() || !projectLaunchReady || unavailable.length > 0
                         }
                         title={routing.sendTitle}
-                        onClick={send}
+                        onClick={() => send()}
                       >
                         {routing.sendLabel}
                       </Button>

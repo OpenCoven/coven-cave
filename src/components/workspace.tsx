@@ -421,7 +421,7 @@ export function Workspace() {
   // ⌘J quick-chat launcher (cave-xsq.6): a ref so the global keydown effect
   // (declared above startFamiliarChat) can call it without a TDZ, and without
   // workspace self-dispatching a chat-nav event. Assigned in an effect below.
-  const quickChatLaunchRef = useRef<() => void>(() => {});
+  const quickChatLaunchRef = useRef<(request?: AgentsNewChatRequest) => void>(() => {});
   // Multiselect familiar scope. Empty set = "All familiars". `activeId` is the
   // derived single "primary" — the lone scoped id, or null when 0 or ≥2 are
   // selected — so all the existing single-familiar chrome/per-familiar state
@@ -1797,6 +1797,13 @@ export function Workspace() {
         : null;
     }
     setScopeIds((prev) => (id == null ? new Set<string>() : toggleFamiliarSelection(prev, id, opts?.multi ?? false)));
+    const router = routerRef.current;
+    if (modeRef.current === "chat" && router && id && !opts?.multi && !opts?.preserveSurface
+      && (router.currentFamiliarId() !== id || workspaceChatLaunchOwnerRef.current)) {
+      // Retire the old composer while the launch checks roster and project access.
+      router.goToList();
+      quickChatLaunchRef.current({ familiarId: id });
+    }
   }, []);
 
   const selectFamiliar = useCallback((id: string) => {
@@ -3971,12 +3978,12 @@ export function Workspace() {
   const [, setNavOpen] = useState(true);
 
   // One context across pages and both responsive placements. A Chat scope
-  // change filters the list while the open conversation keeps its identity.
+  // click on one familiar opens their chat. Multi-select only filters the list.
   const workspaceContextProps: WorkspaceContextSwitcherProps = {
     allFamiliars: resolvedFamiliars,
     activeFamiliarId: activeId,
     selectedFamiliarIds: scopeIds,
-    onSelectFamiliar: (id, opts) => selectFamiliarScope(id, { ...opts, preserveSurface: modeRef.current === "chat" }),
+    onSelectFamiliar: selectFamiliarScope,
     sessions,
     responseNeeded,
   };

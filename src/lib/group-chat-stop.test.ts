@@ -137,3 +137,19 @@ test("idempotent stop outcomes are accepted while endpoint failures still abort 
 });
 
 console.log("group-chat-stop.test.ts: ok");
+
+test("observing a Stop leaves the reply stream open for its terminal event", async () => {
+  const confirmed = makeEntry("rowan", 1);
+  const unresolved = makeEntry("sage", 1);
+  const sibling = makeEntry("iris", 1);
+  await stopActiveGroupReplyRuns({
+    entries: [confirmed, unresolved],
+    observeTerminalEvent: true,
+    stopRun: async ({ runId }) => runId === "rowan"
+      ? { ok: true, stopped: true, status: 200 }
+      : { ok: false, stopped: false, status: 503 },
+  });
+  assert.equal(confirmed.controller.signal.aborted, false);
+  assert.equal(unresolved.controller.signal.aborted, true);
+  assert.equal(sibling.controller.signal.aborted, false);
+});

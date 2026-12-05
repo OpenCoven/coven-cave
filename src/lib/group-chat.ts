@@ -34,6 +34,8 @@ export type CovenGroup = {
   id: string;
   name: string;
   familiarIds: string[];
+  /** Undefined asks all included members. Null awaits the room’s first member. */
+  firstResponderId?: string | null;
   /**
    * Members sitting out the next run. They keep membership, order and pinned
    * session; they just do not receive the next message. Absent means everyone
@@ -95,6 +97,9 @@ export type GroupReply = {
   familiarId: string;
   /** Id of the {@link GroupUserTurn} this answers. */
   replyTo: string;
+  /** Identifier sent to the chat transport for this dispatch attempt. */
+  runId?: string;
+  stopRequested?: boolean;
   /** Resolved once the stream emits its `session` event. */
   sessionId: string | null;
   text: string;
@@ -120,7 +125,7 @@ export type GroupReply = {
    * difference between "something broke" and "you ended it", and the run
    * summary must not report the second as the first.
    */
-  outcome?: "stopped" | "skipped";
+  outcome?: "stopped" | "skipped" | "unknown";
   error?: string;
   durationMs?: number;
   costUsd?: number;
@@ -140,7 +145,7 @@ export type GroupStreamEvent =
   | { kind: "assistant_replace"; text: string }
   | { kind: "progress"; label?: string; status?: "running" | "done" | "notice" | "error" }
   | { kind: "tool_use"; id?: string; name?: string; status?: ToolStatus }
-  | { kind: "done"; durationMs?: number; isError?: boolean; sessionId?: string; costUsd?: number }
+  | { kind: "done"; cancelled?: boolean; durationMs?: number; isError?: boolean; sessionId?: string; costUsd?: number }
   | { kind: "error"; message: string; code?: string };
 
 // ---------------------------------------------------------------------------
@@ -150,6 +155,19 @@ export type GroupStreamEvent =
 /** Replace rendered text without changing terminal status, errors, or activity. */
 export function replaceGroupReplyText(reply: GroupReply, text: string): GroupReply {
   return { ...reply, text };
+}
+
+/** EOF alone cannot establish whether the familiar finished its work. */
+export function closeGroupReplyStream(reply: GroupReply): GroupReply {
+  if (reply.status !== "queued" && reply.status !== "streaming") return reply;
+  return {
+    ...reply,
+    status: "error",
+    outcome: "unknown",
+    activity: undefined,
+    activityKind: undefined,
+    error: "The connection closed before the familiar confirmed the outcome.",
+  };
 }
 
 /** Apply one stream event to a reply, returning the next immutable state. */
@@ -202,7 +220,8 @@ export function applyGroupEvent(reply: GroupReply, ev: GroupStreamEvent): GroupR
     case "done":
       return {
         ...reply,
-        status: ev.isError ? "error" : "done",
+        status: ev.cancelled || ev.isError ? "error" : "done",
+        outcome: ev.cancelled ? "stopped" : undefined,
         sessionId: ev.sessionId ?? reply.sessionId,
         durationMs: ev.durationMs ?? reply.durationMs,
         costUsd: ev.costUsd ?? reply.costUsd,
@@ -395,12 +414,16 @@ function isMentionBoundary(before: string): boolean {
  * should broadcast to the whole coven.
  */
 export function parseMentions(text: string, participants: MentionableFamiliar[]): string[] {
+  return matchingMentionRecipients(text, participants).map(member => member.id);
+}
+
+function matchingMentionRecipients(text: string, participants: MentionableFamiliar[]): MentionableFamiliar[] {
   const byLongest = [...participants]
     .filter((p) => p.name.trim())
     .sort((a, b) => b.name.length - a.name.length);
   if (byLongest.length === 0) return [];
   const lower = text.toLowerCase();
-  const ids: string[] = [];
+  const matched = new Map<string, MentionableFamiliar>();
   for (let i = 0; i < text.length; i++) {
     if (text[i] !== "@") continue;
     if (!isMentionBoundary(i === 0 ? "" : text[i - 1])) continue;
@@ -409,11 +432,20 @@ export function parseMentions(text: string, participants: MentionableFamiliar[])
       const name = p.name.toLowerCase();
       if (!rest.startsWith(name)) continue;
       if (isWordChar(rest[name.length])) continue; // `@Alpine` ≠ `@Alpha`
-      if (!ids.includes(p.id)) ids.push(p.id);
+      if (!matched.has(p.id)) matched.set(p.id, p);
       break;
     }
   }
-  return ids;
+  return [...matched.values()];
+}
+
+/** Keep the identity of an addressed familiar while their mention remains in a draft. */
+export function draftMentionRecipients(
+  text: string,
+  roster: MentionableFamiliar[],
+  previous: MentionableFamiliar[],
+): MentionableFamiliar[] {
+  return matchingMentionRecipients(text, [...previous, ...roster]);
 }
 
 /**
@@ -604,6 +636,7 @@ export function makeGroup(
     id,
     name: name.trim() || "New coven",
     familiarIds: dedupe(familiarIds),
+    firstResponderId: familiarIds[0] ?? null,
     sessions: {},
     responseMode: "broadcast",
     createdAt: now,
@@ -671,6 +704,7 @@ export function setGroupParticipants(
   return {
     ...group,
     familiarIds: ids,
+    firstResponderId: group.firstResponderId === null ? ids[0] ?? null : group.firstResponderId,
     sessions,
     ...(excludedFamiliarIds.length > 0 ? { excludedFamiliarIds } : { excludedFamiliarIds: undefined }),
     updatedAt: now,
@@ -687,6 +721,14 @@ export function setGroupParticipants(
 export function includedGroupParticipants(group: CovenGroup): string[] {
   const excluded = new Set(group.excludedFamiliarIds ?? []);
   return group.familiarIds.filter((id) => !excluded.has(id));
+}
+
+/** The default audience is narrowed by attendance and the room’s responder choice. */
+export function defaultGroupRecipients(group: CovenGroup): string[] {
+  const included = includedGroupParticipants(group);
+  return group.firstResponderId === undefined
+    ? included
+    : included.filter(id => id === group.firstResponderId);
 }
 
 /** Toggle one familiar's "in the next run" switch. */
@@ -1125,7 +1167,10 @@ export function loadTranscript(groupId: string): GroupTurn[] {
     const parsed = JSON.parse(raw) as unknown;
     // Cap on load too so a legacy oversized transcript shrinks the first time
     // it is opened instead of being re-serialized whole on every save.
-    return Array.isArray(parsed) ? capTranscript(parsed as GroupTurn[], TRANSCRIPT_CAP) : [];
+    if (!Array.isArray(parsed)) return [];
+    return capTranscript(parsed as GroupTurn[], TRANSCRIPT_CAP).map(turn =>
+      turn.role === "assistant" ? closeGroupReplyStream(turn) : turn,
+    );
   } catch {
     return [];
   }
@@ -1147,14 +1192,9 @@ export function capTranscript(turns: GroupTurn[], max: number): GroupTurn[] {
 export function saveTranscript(groupId: string, turns: GroupTurn[]): void {
   if (typeof localStorage === "undefined") return;
   try {
-    // Drop in-flight replies — a reload can't resume a half-finished stream, so
-    // persisting "streaming" state would strand a permanent spinner.
-    const settled = turns.filter(
-      (t) => t.role === "user" || (t as GroupReply).status === "done" || (t as GroupReply).status === "error",
-    );
     localStorage.setItem(
       TRANSCRIPTS_KEY_PREFIX + groupId,
-      JSON.stringify(capTranscript(settled, TRANSCRIPT_CAP)),
+      JSON.stringify(capTranscript(turns, TRANSCRIPT_CAP)),
     );
   } catch {
     /* ignore */
