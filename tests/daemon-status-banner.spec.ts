@@ -41,7 +41,7 @@ async function openRoutines(page: Page, daemon: "unreachable" | "online") {
   await page.getByRole("searchbox").first().waitFor({ state: "visible", timeout: 30_000 });
   await expect(async () => {
     await page.evaluate(() =>
-      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "calendar" } })),
+      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "inbox" } })),
     );
     await expect(page.getByRole("region", { name: /^Routines/ })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 60_000 });
@@ -59,6 +59,8 @@ test.describe("daemon status banner", () => {
   test("status reads timing out after a healthy answer wait, then name Cave's server", async ({ page }) => {
     test.setTimeout(240_000);
     await openRoutines(page, "online");
+    const navigation = page.getByRole("tablist", { name: "Routines sections" });
+    const initialTop = await navigation.evaluate(el => el.getBoundingClientRect().top);
     const banner = page.locator(".shell-banner").filter({ hasText: "Cave’s server is taking too long to answer" });
     await page.route("**/api/daemon/connection**", () => {
       // Never answered, so each read runs out its 10 s deadline.
@@ -68,6 +70,9 @@ test.describe("daemon status banner", () => {
     await expect(page.locator(".shell-banner").filter({ hasText: "daemon" })).toHaveCount(0);
     await expect(banner).toHaveCount(0);
     await expect(banner).toHaveCount(1, { timeout: 70_000 });
+    expect(await navigation.evaluate(el => el.getBoundingClientRect().top)).toBe(initialTop);
+    const activeTab = navigation.getByRole("tab", { selected: true });
+    await activeTab.click({ trial: true });
   });
 
   test("an unreachable daemon gets one plain banner with the raw error behind Details", async ({ page }) => {

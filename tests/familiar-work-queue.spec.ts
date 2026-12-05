@@ -257,8 +257,7 @@ test.describe("familiar work queue (PR control tower)", () => {
     await expect(fwq.getByRole("button", { name: "Generate" })).toHaveCount(0);
   });
 
-  test("a Queue project selection broadcasts to another mounted Cave window", async ({ browser }) => {
-    const context = await browser.newContext();
+  test("a Queue project selection broadcasts to another mounted Cave window", async ({ context }) => {
     const pageA = await context.newPage();
     const pageB = await context.newPage();
     let selectedProject = QUEUE_PROJECT;
@@ -301,7 +300,7 @@ test.describe("familiar work queue (PR control tower)", () => {
       releaseBReadiness();
       await expect(queueB.getByText("Only project B")).toBeVisible();
     } finally {
-      await context.close();
+      await Promise.all([pageA.close(), pageB.close()]);
     }
   });
 

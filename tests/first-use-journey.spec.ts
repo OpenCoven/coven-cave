@@ -198,8 +198,8 @@ test("conversation setup keeps the draft and footer available during timeout rec
   expect(f.sends).toEqual([]);
 });
 
-test("an empty workspace offers one keyboard-accessible familiar form and focuses its result", async ({ page }, info) => {
-  await fixture(page);
+test("workspace setup offers one keyboard-accessible familiar form and focuses its result", async ({ page }, info) => {
+  const f = await fixture(page);
   let created = false;
   await page.route("**/api/familiars**", (route) => {
     if (route.request().method() === "POST") {
@@ -210,7 +210,7 @@ test("an empty workspace offers one keyboard-accessible familiar form and focuse
     return route.fulfill({ json: { ok: true, familiars: created ? FAMILIARS : [] } });
   });
   await page.goto("/");
-  const guide = page.getByRole("dialog", { name: "Workspace setup" });
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await expect(guide.getByRole("heading", { name: "Create your first familiar" })).toBeVisible();
   await expect(guide.getByRole("button", { name: "Choose a project" })).toHaveCount(0);
   const codex = guide.getByRole("radio", { name: "Codex", exact: true });
@@ -231,10 +231,11 @@ test("an empty workspace offers one keyboard-accessible familiar form and focuse
   await name.fill("Nova");
   await expect(guide.locator(".setup-id-preview")).toContainText("Nova");
   await name.press("Enter");
-  const open = guide.getByRole("button", { name: "Open workspace" });
-  await expect(open).toBeFocused();
-  await open.click();
-  await expect(page.getByTestId("chat-main")).toBeVisible();
+  const createdFamiliar = guide.getByRole("button", { name: /^Nova/ });
+  await expect(createdFamiliar).toBeFocused();
+  await expect(createdFamiliar).toHaveAttribute("aria-pressed", "true");
+  await createdFamiliar.press("Enter");
+  await expect.poll(() => f.getState().step).toBe("project");
 });
 
 test("a missing runtime installs in the assistant chooser only after explicit action", async ({ page }) => {
@@ -251,7 +252,7 @@ test("a missing runtime installs in the assistant chooser only after explicit ac
     return route.fulfill({ json: { status: "idle" } });
   });
   await page.goto("/?mode=home");
-  const guide = page.getByRole("dialog", { name: "Workspace setup" });
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await expect(guide.getByRole("button", { name: "Install Codex", exact: true })).toBeEnabled();
   expect(installs).toEqual([]);
   await guide.getByRole("button", { name: "Install Codex", exact: true }).click();
