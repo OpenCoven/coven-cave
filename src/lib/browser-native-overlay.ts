@@ -52,6 +52,12 @@ export function surfaceIsCovered(surface: HTMLElement, rect: DOMRect, documentRe
   for (const overlay of overlays) {
     if (overlay.getClientRects().length > 0) return true;
   }
+  // Floating shell notices can cross the top middle of a native viewport
+  // without touching any of the sampled points. Only yield the panes they cover.
+  for (const notice of documentRef.querySelectorAll(".shell-notice-overlay .workspace-notice-surface")) {
+    const box = notice.getBoundingClientRect();
+    if (box.width && box.height && box.left < rect.right && box.right > rect.left && box.top < rect.bottom && box.bottom > rect.top) return true;
+  }
   const inset = 12;
   const points: Array<[number, number]> = [
     [rect.left + rect.width / 2, rect.top + rect.height / 2],

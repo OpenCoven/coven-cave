@@ -1,0 +1,20 @@
+.cave-page-tabs[role="tablist"] {
+  display: flex; align-items: stretch; flex-wrap: nowrap; min-width: 0;
+  max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  padding: 0; gap: var(--space-1); border: 0; border-radius: 0; background: transparent;
+}
+.cave-page-tabs[role="tablist"] > [role="tab"] {
+  position: relative; flex: 0 0 auto; min-height: var(--space-8); height: auto;
+  padding: var(--space-1) var(--space-2); border: 0; border-radius: 0;
+  font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  background: transparent; color: var(--text-secondary); box-shadow: none;
+}
+.cave-page-tabs[role="tablist"] > [role="tab"][aria-selected="true"] {
+  color: var(--text-primary); box-shadow: inset 0 -2px var(--accent-presence);
+}
+.cave-page-tabs[role="tablist"] > [role="tab"]::after { display: none; }
+.cave-page-tabs[role="tablist"] > [role="tab"]:focus-visible { outline: var(--ring-width) solid var(--ring-focus); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .cave-page-tabs[role="tablist"] > [role="tab"] { min-height: var(--touch-target); }
+}

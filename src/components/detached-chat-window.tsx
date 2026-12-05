@@ -133,7 +133,7 @@ function openFamiliarSettingsInMainWindow(tab?: FamiliarStudioTab, familiarId?: 
       }
     }
     stageFamiliarStudioSettings(tab, familiarId);
-    window.open("/?mode=chat", "_blank");
+    window.open("/?mode=familiar", "_blank");
   })();
 }
 
@@ -520,7 +520,7 @@ function DetachedChatWindowSurface() {
           onClick={startNewChat}
         />
         <IconButton
-          icon="ph:arrows-in-simple"
+          icon="ph:arrows-in"
           size="md"
           aria-label="Open this chat in the main window"
           title={

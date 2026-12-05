@@ -94,7 +94,7 @@ export function NeedsYouPopover({
 
   /**
    * The footer's running count, across every source — chats, Board tasks,
-   * ritual runs, Flow and Workflow runs.
+   * routine runs, Flow and Workflow runs.
    *
    * This inbox derives its ROWS from sessions, because attention evidence is
    * server-authored per session and nothing else carries it. But the running

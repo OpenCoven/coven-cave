@@ -31,20 +31,8 @@ assert.match(
 );
 assert.match(
   chatView,
-  /className="cave-chat-meta-line__action focus-ring"/,
-  "The inline action is keyboard-focusable with the shared focus ring",
-);
-
-const chatCss = read("../styles/cave-chat/activity.css");
-assert.match(
-  chatCss,
-  /\.cave-chat-meta-line__action:hover \{\s*color: var\(--accent-presence\);/,
-  "Hover feedback uses the accent token",
-);
-assert.match(
-  chatCss,
-  /\.cave-chat-meta-line__action:disabled \{[\s\S]{0,120}cursor: default;/,
-  "The disabled (starting…) state drops the affordance",
+  /function MetaLineStartDaemon\(\)[\s\S]{0,300}<Button\s+variant="secondary"\s+size="xs"/,
+  "Offline recovery uses the shared keyboard-accessible button",
 );
 
 // ── Marketplace: one loading language (skeleton), no mixed text cue ─────────

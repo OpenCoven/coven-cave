@@ -84,7 +84,7 @@ export function ChartRoomChain({
           onValueChange={onShape}
         />
         <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onOpenStep}>
-          <Icon name="ph:arrows-out-simple" width={10} height={10} aria-hidden /> Open step
+          <Icon name="ph:arrows-out" width={10} height={10} aria-hidden /> Open step
         </CovenButton>
         <CovenButton
           variant="ghost"

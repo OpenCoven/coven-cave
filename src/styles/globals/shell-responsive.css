@@ -91,8 +91,8 @@
 
 .familiars-view__role {
   align-self: center;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: var(--text-xs);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
   line-height: var(--leading-normal);
   color: var(--text-secondary);
   overflow-wrap: anywhere;
@@ -118,11 +118,15 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-1);
-  min-height: var(--space-8);
   padding: 0 var(--space-3) var(--space-2);
 }
 
-/* Detail-panel nameplate — the share card's halftone strip, theme-aware. */
+.familiars-view__card-status:empty { display: none; }
+.familiars-view__card .familiars-view__stat-value { text-shadow: none; font-variant-numeric: tabular-nums; }
+.familiars-view__tagline { font-family: var(--font-sans); letter-spacing: normal; text-transform: none; }
+.familiars-view__card-footer a { min-height: var(--touch-target); display: inline-flex; align-items: center; }
+
+ /* Detail-panel nameplate — the share card's halftone strip, theme-aware. */
 .familiars-view__nameplate {
   padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
   font-family: var(--font-mono), ui-monospace, monospace;

@@ -9,7 +9,7 @@ import { SidebarFooter, type SidebarFooterDestination } from "@/components/sideb
 import { SidebarSection } from "@/components/sidebar-section";
 import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
-import { VISIBLE_WORKSPACE_NAV_ITEMS } from "@/lib/workspace-navigation";
+import { VISIBLE_WORKSPACE_NAV_ITEMS, sidebarSectionFor } from "@/lib/workspace-navigation";
 import "@/styles/analytics-page-shell.css";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 
@@ -63,8 +63,9 @@ function DestinationSidebar({ pathname }: { pathname: string }) {
   // These client links keep document-owned drafts alive between standalone
   // routes and the workspace, while retaining ordinary anchor semantics and
   // the shared navigation registry.
-  const primaryRows = VISIBLE_WORKSPACE_NAV_ITEMS.filter((item) => !item.quiet);
-  const exploreRows = VISIBLE_WORKSPACE_NAV_ITEMS.filter((item) => item.quiet);
+  const primaryRows = VISIBLE_WORKSPACE_NAV_ITEMS.filter(item => sidebarSectionFor(item.id, Boolean(item.quiet)) === "workspace");
+  const planningRows = VISIBLE_WORKSPACE_NAV_ITEMS.filter(item => sidebarSectionFor(item.id, Boolean(item.quiet)) === "planning");
+  const exploreRows = VISIBLE_WORKSPACE_NAV_ITEMS.filter(item => sidebarSectionFor(item.id, Boolean(item.quiet)) === "explore");
 
   const renderRow = (item: (typeof VISIBLE_WORKSPACE_NAV_ITEMS)[number]) => (
     <Link
@@ -112,8 +113,11 @@ function DestinationSidebar({ pathname }: { pathname: string }) {
         </Link>
       </div>
       <div className="sidebar-nav-scroll" ref={navScrollRef}>
-        <SidebarSection id="navigation" label="Navigation" labelHidden>
+        <SidebarSection id="navigation" label="Workspace">
           {primaryRows.map(renderRow)}
+        </SidebarSection>
+        <SidebarSection id="planning" label="Planning">
+          {planningRows.map(renderRow)}
         </SidebarSection>
         <SidebarSection
           id="explore"

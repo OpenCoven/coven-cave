@@ -1,0 +1,16 @@
+.chat-terminal-footer__panel {
+  display: flex;
+  flex: 0 1 clamp(8rem, 30vh, 24rem);
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-block-start: 1px solid var(--border-hairline);
+  background: var(--bg-base);
+}
+.chat-terminal-footer__panel[hidden] { display: none; }
+.chat-terminal-footer__tab { flex: none; font-weight: 500; }
+.chat-terminal-footer__tab[aria-expanded=true] { background: var(--bg-elevated); color: var(--text-primary); }
+@media (max-width: 1023px) {
+  .status-bar:has(.chat-terminal-footer__tab) { display: flex; }
+  .chat-terminal-footer__tab { min-height: var(--touch-target); }
+}

@@ -570,6 +570,35 @@
   min-height: var(--space-8);
 }
 
+/* Size the outer tracks and standalone actions from the same control height. */
+.cave-chat-linear .cave-composer-panel { --composer-action-height: var(--space-8); }
+@media (max-width: 767px), (pointer: coarse) {
+  .cave-chat-linear .cave-composer-panel { --composer-action-height: var(--touch-target); }
+}
+.cave-chat-linear[data-first-use="true"] .cave-composer-panel { --composer-action-height: var(--touch-target); }
+
+.cave-composer-panel :is(.cave-composer-tools-tab, .hc-modes, .composer-enhance-control, .cave-composer-stop),
+.cave-composer-panel .cave-composer-submit-row > button,
+.cave-composer-panel .cave-composer-plus {
+  box-sizing: border-box;
+  height: var(--composer-action-height);
+  min-height: var(--composer-action-height);
+}
+.cave-composer-panel .hc-modes {
+  padding-block: 0;
+  border-block-width: 0;
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+.cave-composer-panel .hc-modes > [role="tab"],
+.cave-composer-panel .composer-enhance-control__segment {
+  height: 100%;
+  min-height: 0;
+}
+.cave-composer-panel .composer-enhance-control {
+  border-block-width: 0;
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+
 @container chat-controls (max-width: 34rem) {
   .cave-chat-linear .cave-composer-control-row {
     display: flex;
@@ -720,7 +749,8 @@
   }
 
   .cave-chat-header-row > .cave-chat-meta-line > :not(.cave-chat-meta-line__details),
-  .cave-chat-header-row .cave-chat-meta-line__meta {
+  .cave-chat-header-row .cave-chat-meta-line__meta,
+  .cave-chat-meta-line__details > .cave-chat-meta-setup {
     display: none;
   }
 

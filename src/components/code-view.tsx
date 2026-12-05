@@ -30,8 +30,10 @@
  * record.
  */
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { PageTabs } from "@/components/ui/tabs";
+import { useCallback, useEffect, useContext, useLayoutEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
 import { replaceHistoryUrl } from "@/lib/history-url";
 import { Icon } from "@/lib/icon";
 import {
@@ -41,8 +43,8 @@ import {
 } from "@/lib/code-review-queue";
 import {
   CODE_GITHUB_TABS,
-  CODE_ROOM_RAIL_WIDTH_PX,
-  codeRoomFitsRail,
+  CODE_TRACKER_DETAIL_MIN_WIDTH_PX,
+  codeRoomFits,
   codeSessionWorkRoot,
   isCodeGithubTab,
   parseCodeDeepLink,
@@ -53,12 +55,15 @@ import {
 import { codeComboFromEvent, isCodeShortcutTarget } from "@/lib/code-shortcuts";
 import type { Filter as GitHubFilter } from "@/components/github-view-data";
 import { CodeSessionPicker } from "@/components/code-session-picker";
-import { CodeSessionRail } from "@/components/code-session-rail";
+import { RoleSurfaceHeaderElement } from "@/components/role-surface-host";
+import { CodeTracker } from "@/components/code-tracker";
+import { Button } from "@/components/ui/button";
+import { SurfaceFocusButton, useSurfaceExpanded } from "@/components/ui/surface-focus";
 import { CodeWorkbench } from "@/components/code-workbench";
 import { CodeNewSession } from "@/components/code-new-session";
 import { CodeSourceContext } from "@/components/code-source-context";
 import { GithubOrganizationSettings } from "@/components/settings-github";
-import { SurfaceRail } from "@/components/ui/surface-rail";
+
 import type { GitHubItemTarget } from "@/lib/github-item-url";
 import type { PendingCodeOpen } from "@/lib/pending-code-open";
 import { codeTopTabForGitHubTarget, type PendingCodeNavigation } from "@/lib/pending-code-navigation";
@@ -112,6 +117,9 @@ function githubTabFromTopTab(topTab: CodeTopTab | null | undefined): CodeGithubT
 
 export type CodeViewProps = {
   sessions: SessionRow[];
+  familiar?: { id: string; display_name: string };
+  sessionsLoading?: boolean;
+  sessionsFailed?: boolean;
   onJumpToSession: (sessionId: string, familiarId?: string | null) => void;
   onFocusCard: (cardId: string) => void;
   navigationRequest?: PendingCodeNavigation | null;
@@ -127,7 +135,7 @@ export type CodeViewProps = {
 };
 
 export function CodeView({
-  sessions,
+  sessions, familiar, sessionsLoading, sessionsFailed,
   onJumpToSession,
   onFocusCard,
   navigationRequest,
@@ -253,6 +261,7 @@ export function CodeView({
   const [selectedId, setSelectedId] = useState<string | null | undefined>(
     deepLink?.sessionId ?? undefined,
   );
+  const [workbenchOpen, setWorkbenchOpen] = useState(Boolean(deepLink?.sessionId || pendingOpen));
   const [queueMode, setQueueMode] = useState<CodeQueueMode>("reviewable");
   const reviewRailOpenBySessionRef = useRef(new Map<string, boolean>());
   const terminalOpenBySessionRef = useRef(new Map<string, boolean>());
@@ -276,9 +285,28 @@ export function CodeView({
   // surface renders inside the role-surface host and can sit in a split, so a
   // viewport query answers a question nobody asked (cave-k3a9u).
   const roomRef = useRef<HTMLDivElement | null>(null);
+  const headerSlot = useContext(RoleSurfaceHeaderElement);
+  const expanded = useSurfaceExpanded();
+  const lastFocusMode = useRef(expanded);
+  const restoreFocusToggle = useRef(false);
+  useLayoutEffect(() => {
+    if (expanded !== lastFocusMode.current) {
+      lastFocusMode.current = expanded;
+      restoreFocusToggle.current = true;
+    }
+    if (!restoreFocusToggle.current || !headerSlot?.isConnected) return;
+    const frame = requestAnimationFrame(() => {
+      const toggle = headerSlot.querySelector<HTMLButtonElement>("[data-surface-focus-toggle]");
+      if (toggle?.isConnected) {
+        toggle.focus({ preventScroll: true });
+        restoreFocusToggle.current = false;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [expanded, headerSlot]);
   const roomWidth = useMeasuredWidth(roomRef);
   const isMobile = useIsMobile();
-  const fitsRail = codeRoomFitsRail(roomWidth, isMobile);
+  const fitsRail = codeRoomFits(roomWidth, CODE_TRACKER_DETAIL_MIN_WIDTH_PX, isMobile);
   const narrowLandingRef = useRef<boolean | null>(null);
   const [narrowLanding, setNarrowLanding] = useState<boolean | null>(null);
   useEffect(() => {
@@ -287,9 +315,9 @@ export function CodeView({
     // ResizeObserver none ever arrives, so take the viewport fallback rather
     // than never deciding — that would strand auto-pick permanently.
     if (roomWidth === null && typeof ResizeObserver !== "undefined") return;
-    narrowLandingRef.current = !codeRoomFitsRail(roomWidth, isMobile);
+    narrowLandingRef.current = !fitsRail;
     setNarrowLanding(narrowLandingRef.current);
-  }, [roomWidth, isMobile]);
+  }, [roomWidth, fitsRail]);
 
   const pendingQueueSelectedId = useMemo(
     () => resolvePendingCodeOpenSessionId(sessions, pendingOpen),
@@ -320,16 +348,16 @@ export function CodeView({
   const queueTargetBelongsToRoom = useCallback((target: EventTarget | null) => {
     const node = target instanceof Node ? target : null;
     if (!node) return false;
-    if (roomRef.current?.contains(node)) return true;
+    if (roomRef.current?.contains(node) || headerSlot?.contains(node)) return true;
     return Boolean(document.querySelector("[data-code-picker-panel]")?.contains(node));
-  }, []);
+  }, [headerSlot]);
   const activeQueuePickerTrigger = useCallback(() => {
     if (!roomRef.current) return null;
-    return [...roomRef.current.querySelectorAll<HTMLElement>(".code-picker__trigger")].find((trigger) => {
+    return [...(headerSlot?.querySelectorAll<HTMLElement>(".code-picker__trigger") ?? []), ...roomRef.current.querySelectorAll<HTMLElement>(".code-picker__trigger")].find((trigger) => {
       const style = window.getComputedStyle(trigger);
       return style.display !== "none" && style.visibility !== "hidden" && trigger.getClientRects().length > 0;
     }) ?? null;
-  }, []);
+  }, [headerSlot]);
   const visibleQueueRows = useCallback((target: EventTarget | null) => {
     const node = target instanceof Node ? target : null;
     const pickerPanel = document.querySelector<HTMLElement>("[data-code-picker-panel]");
@@ -428,7 +456,7 @@ export function CodeView({
     const target = byId ?? byRoot;
     setTopTab("sessions");
     setInitialGithubTarget(null);
-    if (target) setSelectedId(target.id);
+    if (target) { setSelectedId(target.id); setWorkbenchOpen(true); }
     if (target && pendingOpen.kind === "changes") setSessionReviewRailOpen(target.id, true);
     // Root browse with no matching session: there is no workbench to focus —
     // land on the surface and leave the rail/selection as-is.
@@ -487,62 +515,31 @@ export function CodeView({
     setSelectedId(first.id);
   }, [announce, narrowLanding, queue.sessions, selected, selectedId]);
 
-  return (
-    <div ref={roomRef} className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 border-b border-[var(--border-hairline)] px-3 py-1.5">
-        <div className="flex items-center gap-1">
-          <div
-            role="tablist"
-            aria-label="Code surface"
-            className="flex min-w-0 items-center gap-1 overflow-x-auto"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={topTab === "sessions"}
-              onClick={() => setTopTab("sessions")}
-              className={`focus-ring-inset inline-flex items-center gap-1.5 rounded px-2 py-1 text-[length:var(--text-xs)] ${
-                topTab === "sessions"
-                  ? "bg-[var(--bg-hover)] text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Icon name="ph:code" width={14} height={14} />
-              Review
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={topTab === "work"}
-              onClick={() => setTopTab("work")}
-              className={`focus-ring-inset inline-flex items-center gap-1.5 rounded px-2 py-1 text-[length:var(--text-xs)] ${
-                topTab === "work"
-                  ? "bg-[var(--bg-hover)] text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Icon name="ph:list-checks" width={14} height={14} />
-              Work
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={githubTab !== null}
-              onClick={() => setTopTab(lastGithubTabRef.current)}
-              className={`focus-ring-inset inline-flex items-center gap-1.5 rounded px-2 py-1 text-[length:var(--text-xs)] ${
-                githubTab !== null
-                  ? "bg-[var(--bg-hover)] text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Icon name="ph:github-logo" width={14} height={14} />
-              GitHub
-            </button>
-          </div>
-          <div className="ml-auto shrink-0">
+  const navigation = (
+        <div className="code-desk-nav">
+          <span className="code-desk-crumb" title={familiar?.display_name}>{familiar?.display_name}</span>
+          <Icon name="ph:caret-right" width={11} aria-hidden />
+          <PageTabs<"sessions" | "work" | "github">
+            ariaLabel="Code surface"
+            value={githubTab !== null ? "github" : topTab === "work" ? "work" : "sessions"}
+            onChange={tab => setTopTab(tab === "github" ? lastGithubTabRef.current : tab)}
+            items={[
+              { id: "sessions", label: "Review", icon: "ph:code" },
+              { id: "work", label: "Work", icon: "ph:list-checks" },
+              { id: "github", label: "GitHub", icon: "ph:github-logo" },
+            ]}
+          />
+          <div className="code-desk-nav__actions">
+            {topTab === "sessions" && !workbenchOpen && <CodeSessionPicker queue={queue} mode={queueMode} selected={null} onModeChange={setQueueMode} onSelect={selectSession} onCreate={(seed) => { setNewSessionSeed(seed); setNewSessionOpen(true); }} />}
             <GithubOrganizationSettings />
+            <SurfaceFocusButton />
           </div>
         </div>
+  );
+  return (
+    <div ref={roomRef} className="code-desk-page">
+      {headerSlot ? createPortal(navigation, headerSlot) : navigation}
+      <div className="code-desk-navigation">
         {githubTab ? (
           <div
             role="tablist"
@@ -551,7 +548,7 @@ export function CodeView({
             className="mt-1 flex min-w-0 items-center gap-1 overflow-x-auto"
           >
             {CODE_GITHUB_TABS.map((id) => (
-              <button
+              <Button variant="ghost" size="sm"
                 key={id}
                 ref={(node) => {
                   githubFilterRefs.current[id] = node;
@@ -572,7 +569,7 @@ export function CodeView({
               >
                 <Icon name={GITHUB_TAB_META[id].icon} width={14} height={14} />
                 {GITHUB_TAB_META[id].label}
-              </button>
+              </Button>
             ))}
           </div>
         ) : null}
@@ -599,95 +596,28 @@ export function CodeView({
           />
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1">
-          {/* Narrow drill-in: when the Room itself is too narrow to hold the
-              rail beside the workbench, the rail is the landing screen and the
-              workbench replaces it once a session is picked (Back returns).
-              Driven by the Room's measured width, not the viewport — this
-              surface can sit in a split beside another page (cave-k3a9u). */}
-          {fitsRail ? (
-            <SurfaceRail
-              storageKey="cave:code:sessions-rail"
-              title="Sessions"
-              ariaLabel="Coding sessions"
-              defaultWidth={CODE_ROOM_RAIL_WIDTH_PX}
-              actions={
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNewSessionSeed("");
-                    setNewSessionOpen(true);
-                  }}
-                  title="New session"
-                  aria-label="New session"
-                  className="focus-ring text-[var(--accent-presence)]"
-                >
-                  <Icon name="ph:plus-bold" width={14} aria-hidden />
-                </button>
-              }
-            >
-              {(open, setOpen) => (
-                <CodeSessionRail
-                  queue={queue}
-                  mode={queueMode}
-                  onModeChange={setQueueMode}
-                  selectedId={selectedId ?? null}
-                  onSelect={selectSession}
-                  open={open}
-                  onExpand={() => setOpen(true)}
-                />
-              )}
-            </SurfaceRail>
-          ) : (
-            <div
-              className={`${selected ? "hidden" : "block w-full"} shrink-0 border-[var(--border-hairline)]`}
-            >
-              {!selected ? (
-                <div className="px-2 pt-2">
-                  <CodeSessionPicker
-                    queue={queue}
-                    mode={queueMode}
-                    selected={null}
-                    onModeChange={setQueueMode}
-                    onSelect={selectSession}
-                    onCreate={(seed) => {
-                      setNewSessionSeed(seed);
-                      setNewSessionOpen(true);
-                    }}
-                  />
-                </div>
-              ) : null}
-              <CodeSessionRail
-                queue={queue}
-                mode={queueMode}
-                onModeChange={setQueueMode}
-                selectedId={selectedId ?? null}
-                onSelect={selectSession}
-                onNewSession={() => {
-                  setNewSessionSeed("");
-                  setNewSessionOpen(true);
-                }}
-              />
-            </div>
-          )}
-          <div
-            className={`${selected || fitsRail ? "flex" : "hidden"} min-w-0 flex-1 flex-col`}
-          >
-            {selected ? (
-              <>
-                {fitsRail ? null : (
-                  <div className="shrink-0 border-b border-[var(--border-hairline)] px-2 py-1">
-                    <button
-                      type="button"
-                      aria-label="Back to sessions"
-                      onClick={() => setSelectedId(null)}
-                      className="focus-ring inline-flex items-center gap-1 rounded px-1.5 py-1 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    >
-                      <Icon name="ph:caret-left" width={12} height={12} />
-                      Sessions
-                    </button>
-                  </div>
-                )}
+        <>
+          <div className="code-desk-stage" hidden={workbenchOpen && !!selected}>
+            <CodeTracker
+              queue={queue} mode={queueMode} setMode={setQueueMode} selected={selected} onSelect={(id) => { setWorkbenchTarget(null); setSelectedId(id); }}
+              familiar={familiar} loading={sessionsLoading} failed={sessionsFailed} onRetry={onSessionsRefresh}
+              onNew={() => { setNewSessionSeed(""); setNewSessionOpen(true); }} onChat={onJumpToSession}
+              onOpen={(row, tab, path) => {
+                setSelectedId(row.id);
+                setWorkbenchTarget(path ? { open: { kind: "changes", path, sessionId: row.id, nonce: Date.now() }, sessionId: row.id } : null);
+                setInitialWorkbenchTab({ sessionId: row.id, tab });
+                if (tab === "diff" || tab === "pr") setSessionReviewRailOpen(row.id, true);
+                setWorkbenchOpen(true);
+              }}
+            />
+          </div>
+          {workbenchOpen && selected && (
+            <div className="code-desk-workbench">
+              <div><Button size="xs" variant="ghost" leadingIcon="ph:arrow-left" onClick={() => {
+                setWorkbenchOpen(false);
+                if (!fitsRail) setSelectedId(null);
+                requestAnimationFrame(() => roomRef.current?.querySelector<HTMLButtonElement>(`[data-code-session-id="${CSS.escape(selected.id)}"]`)?.focus());
+              }}>Back to review</Button></div>
                 {activeOrigin ? (
                   <CodeSourceContext
                     origin={activeOrigin}
@@ -741,14 +671,9 @@ export function CodeView({
                     }}
                   />
                 </div>
-              </>
-            ) : (
-              <div className="flex h-full items-center justify-center p-6 text-[length:var(--text-xs)] text-[var(--text-muted)]">
-                Select a session to see its branch, diff, and PR context.
-              </div>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </>
       )}
       <CodeNewSession
         open={newSessionOpen}
@@ -756,6 +681,7 @@ export function CodeView({
         onClose={() => setNewSessionOpen(false)}
         onCreated={(sessionId) => {
           pendingNewIdRef.current = sessionId;
+          setWorkbenchOpen(true);
           setSelectedId(sessionId);
           setNewSessionOpen(false);
         }}

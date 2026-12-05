@@ -33,7 +33,7 @@ async function seed(page: Page, active = true) {
     }
   }, active);
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
-  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT] } }));
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT, { id: "home", name: "Nova workspace", access: "write", root: "/tmp/nova", workspaceFamiliarIds: ["nova"] }] } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: SESSIONS } }));
   await page.route("**/api/board**", (route) => route.fulfill({ json: { ok: true, cards: [] } }));
   await page.route("**/api/inbox**", (route) => route.fulfill({ json: { ok: true, items: [] } }));
@@ -177,6 +177,7 @@ test("new chat keeps the composer, project default and existing work reachable i
   if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
   const dash = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
   await expect(dash).toBeVisible();
+  await expect(page.getByTestId("chat-main").locator(".cave-chat-linear-header")).toHaveCount(0);
   await expect(dash.locator(".cave-sf")).toBeVisible();
   await page.setViewportSize({ width: 600, height: 540 });
   const input = dash.locator("textarea").first();
@@ -189,7 +190,7 @@ test("new chat keeps the composer, project default and existing work reachable i
   expect(workBox).not.toBeNull();
   expect(workBox!.y).toBeGreaterThanOrEqual(composerBox!.y + composerBox!.height);
   await dash.getByRole("button", { name: /^Project: Cave/ }).click();
-  await page.getByRole("menuitemradio", { name: "Familiar workspace", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: /Nova workspace/ }).click();
   const defaults = dash.getByRole("button", { name: "Use project by default" });
   await defaults.scrollIntoViewIfNeeded();
   await expect(defaults).toBeInViewport();

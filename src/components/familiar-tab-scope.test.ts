@@ -22,9 +22,9 @@ test("Workspace threads the explicit scope and canonical mutation path to the Fa
   );
   assert.match(selectFamiliarScopeSlice, /setScopeIds\(/, "selectFamiliarScope still mutates the explicit scope set");
   assert.doesNotMatch(selectFamiliarScopeSlice, /getLastSurface|setMode/, "Task6 scope changes no longer restore or switch surfaces");
-  assert.match(surface, /selectedFamiliarIds=\{selectedFamiliarIds\}/, "scope reaches ChatFamiliarView");
+  assert.match(workspace, /<ChatFamiliarView[\s\S]*?selectedFamiliarIds=\{scopeIds\}/, "scope reaches ChatFamiliarView");
   assert.match(surface, /familiarsLoaded=\{familiarsLoaded\}[\s\S]*?familiarsError=\{familiarsError\}/, "roster lifecycle reaches the tab");
-  assert.match(surface, /onFamiliarScopeChange=\{onFamiliarScopeChange\}/, "canonical callback reaches the tab");
+  assert.match(workspace, /onFamiliarScopeChange=\{selectFamiliarScope\}/, "canonical callback reaches the tab");
 });
 
 test("the view renders explicit lifecycle, scope, and unavailable states", () => {

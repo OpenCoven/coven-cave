@@ -56,7 +56,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { StandardSelect } from "@/components/ui/select";
-import { Tabs } from "@/components/ui/tabs";
+import { PageTabs } from "@/components/ui/tabs";
 import { AccessGroupsSection } from "@/components/access-groups-section";
 import { FamiliarStudioProjectsTab } from "@/components/familiar-studio-projects-tab";
 import { ProjectSettingsModal } from "@/components/project-settings-modal";
@@ -1190,7 +1190,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
         </header>
 
         <div className="projects-access-panes">
-          <Tabs<ProjectsPane>
+          <PageTabs<ProjectsPane>
             idPrefix="projects-pane"
             ariaLabel="Project access panes"
             value={pane}

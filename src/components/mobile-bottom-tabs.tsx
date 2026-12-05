@@ -3,7 +3,7 @@
 /**
  * MobileBottomTabs — fixed/sticky bottom navigation strip for mobile/tablet
  * viewports. Surfaces the shared primary workspace cluster (Home, Chat, Tasks,
- * Rituals) as a tablist
+ * Routines) as a tablist
  * with icon + label and an active highlight. Tabs are DERIVED from
  * PRIMARY_WORKSPACE_NAV_ITEMS rather than hand-copied so desktop and mobile
  * present the same conceptual hierarchy by construction (issue #3283 — one

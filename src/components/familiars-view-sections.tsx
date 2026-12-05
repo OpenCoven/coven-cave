@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { COUNT_DEFINITIONS, COUNT_LABELS, memoryCountDisplay } from "@/lib/familiar-counts";
 import { useFocusTrap } from "@/lib/use-focus-trap";
-import { Tabs } from "@/components/ui/tabs";
+import { PageTabs } from "@/components/ui/tabs";
 // Shared relative-time formatter, imported as `age` so the call sites read the
 // same — standardizes this surface on the app-wide "2m ago / 3h ago / Jun 12" style.
 import { relativeTime as age } from "@/lib/relative-time";
@@ -130,7 +130,7 @@ export function FamiliarRosterCard({
         <button
           type="button"
           onClick={onSelect}
-          className="familiars-view__card-open focus-ring min-w-0 flex-1 text-left font-mono text-[length:var(--text-base)] font-semibold tracking-wide text-[var(--text-primary)]"
+          className="familiars-view__card-open focus-ring min-w-0 flex-1 text-left text-[length:var(--text-md)] font-semibold text-[var(--text-primary)]"
           aria-label={`Open ${familiar.display_name}`}
         >
           <span className="block truncate">{familiar.display_name}</span>
@@ -150,7 +150,7 @@ export function FamiliarRosterCard({
           {roleClipped || showFullRole ? (
             <IconButton
               ref={roleTriggerRef}
-              icon="ph:corners-out"
+              icon="ph:arrows-out"
               size="sm"
               aria-label={`Read full role for ${familiar.display_name}`}
               aria-haspopup="dialog"
@@ -214,7 +214,7 @@ export function FamiliarRosterCard({
         </span>
       </div>
 
-      <div className="px-3 pt-2">
+      {stripTotal > 0 && <div className="px-3 pt-2">
         <div className="familiars-view__microlabel">
           {ACTIVITY_DAYS}-day activity · {stripTotal} session{stripTotal === 1 ? "" : "s"}
         </div>
@@ -223,19 +223,19 @@ export function FamiliarRosterCard({
             <i key={index} data-level={activityLevel(count, stats.activity)} />
           ))}
         </div>
-      </div>
+      </div>}
 
       <p className="familiars-view__microlabel mt-auto px-3 pb-2.5 pt-2">
         {lastSessionLabel}
       </p>
 
-      <div className="familiars-view__card-footer relative flex items-center justify-end gap-2 border-t border-[var(--border-hairline)]/60 px-3 py-2 font-mono text-[length:var(--text-2xs)]">
+      <div className="familiars-view__card-footer relative flex items-center justify-end gap-2 border-t border-[var(--border-hairline)]/60 px-3 py-2 text-[length:var(--text-xs)]">
         <Link
           href={`/dashboard/familiars/${encodeURIComponent(familiar.id)}/profile`}
           aria-label={`Open profile for ${familiar.display_name}`}
-          className="focus-ring shrink-0 rounded-[var(--radius-sm)] lowercase text-[var(--text-muted)] transition-colors hover:text-[var(--accent-presence)]"
+          className="focus-ring shrink-0 rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors hover:text-[var(--accent-presence)]"
         >
-          Profile →
+          Profile
         </Link>
         <Link
           href={`/dashboard/familiars/${encodeURIComponent(familiar.id)}/analytics`}
@@ -579,7 +579,7 @@ export function FamiliarDetailPanel({
         </div>
       </header>
 
-      <Tabs
+      <PageTabs
         items={DETAIL_TABS}
         value={tab}
         onChange={selectTab}

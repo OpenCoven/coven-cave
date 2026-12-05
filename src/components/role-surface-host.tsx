@@ -16,7 +16,10 @@
  */
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Component, createContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useSurfaceExpanded } from "@/components/ui/surface-focus";
+
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
 import { PopoverItem, PopoverSeparator } from "@/components/ui/popover";
@@ -29,6 +32,8 @@ import {
 } from "@/lib/role-surfaces";
 import { roomEnabledInBuild } from "@/lib/room-flags";
 import { useRoleSurfaceStateSnapshot } from "@/lib/role-surface-state";
+
+export const RoleSurfaceHeaderElement = createContext<HTMLElement | null>(null);
 
 /** A broken surface must never take the shell down with it. */
 class SurfaceErrorBoundary extends Component<
@@ -64,10 +69,12 @@ export function RoleSurfaceHost({
   context,
   visibleSurfaces,
   rolesLoaded,
+  headerTarget,
   contextPending = false,
   onLeave,
 }: {
   surfaceId: string;
+  headerTarget?: HTMLElement | null;
   context: RoleSurfaceContext | null;
   visibleSurfaces: readonly RoleSurface[];
   rolesLoaded: boolean;
@@ -77,6 +84,8 @@ export function RoleSurfaceHost({
   onLeave: () => void;
 }) {
   const surface = getRoleSurface(surfaceId);
+  const expanded = useSurfaceExpanded();
+  const [headerElement, setHeaderElement] = useState<HTMLElement | null>(null);
   // A room this build doesn't ship is registered and role-matchable but never
   // reaches `visibleSurfaces`. Distinguish it so the closed door tells the
   // truth — "under construction" rather than "you lack the role".
@@ -183,9 +192,8 @@ export function RoleSurfaceHost({
   const directActions = toolbarActions.slice(0, 2);
   const overflowActions = toolbarActions.slice(2);
 
-  return (
-    <div className="role-surface-host">
-      <header className="role-surface-header">
+  const header = (
+      <header ref={setHeaderElement} className="role-surface-header">
         <span
           className="role-surface-header-title"
           role="group"
@@ -254,6 +262,10 @@ export function RoleSurfaceHost({
           )}
         </span>
       </header>
+  );
+  return (
+    <div className="role-surface-host" data-surface-id={surface.id}>
+      {headerTarget && !expanded ? createPortal(header, headerTarget) : header}
       {notifications.length > 0 && (
         <div className="role-surface-notices">
           {notifications.map((notice) => (
@@ -269,7 +281,7 @@ export function RoleSurfaceHost({
           surfaceTitle={surface.title}
           onLeave={onLeave}
         >
-          {surface.render(context)}
+          <RoleSurfaceHeaderElement.Provider value={headerElement}>{surface.render(context)}</RoleSurfaceHeaderElement.Provider>
         </SurfaceErrorBoundary>
       </div>
     </div>

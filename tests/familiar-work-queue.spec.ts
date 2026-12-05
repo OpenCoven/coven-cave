@@ -338,7 +338,7 @@ test.describe("familiar work queue (PR control tower)", () => {
     await gotoWorkQueue(page, undefined, [QUEUE_PROJECT, QUEUE_PROJECT_B]);
 
     const fwq = page.locator(".fwq");
-    await expect(fwq.getByText("Queue needs a project")).toBeVisible();
+    await expect(fwq.getByRole("heading", { name: "Connect a project to Queue" })).toBeVisible();
 
     // The picker is inline — selection must not bounce through the wizard.
     await fwq.getByRole("button", { name: "Choose Queue project" }).click();
@@ -352,7 +352,54 @@ test.describe("familiar work queue (PR control tower)", () => {
     // The published selection reloads the view for the chosen repository.
     await expect(fwq.getByText(/5 actionable/)).toBeVisible();
     await expect(fwq.getByRole("region", { name: "Checks failing" })).toBeVisible();
-    await expect(fwq.getByText("Queue needs a project")).toHaveCount(0);
+    await expect(fwq.getByRole("heading", { name: "Connect a project to Queue" })).toHaveCount(0);
+  });
+
+  test("creates a task from an unconfigured Queue and starts it with the saved workspace project", async ({ page }) => {
+    await page.route("**/api/queue/readiness", route => route.fulfill({
+      json: { ok: true, readiness: { ok: false, code: "no-project", message: "Choose a repository.", project: null } },
+    }));
+    const cards: Record<string, unknown>[] = [];
+    let posts = 0;
+    await page.route("**/api/board", route => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { ok: true, cards } });
+      const draft = route.request().postDataJSON();
+      posts++;
+      if (posts === 1) return route.fulfill({ status: 503, json: { ok: false, error: "Task storage unavailable" } });
+      const card = { ...draft, id: "from-queue", lifecycle: "todo", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), dependencies: [], steps: [], github: [], asana: [] };
+      cards.push(card);
+      return route.fulfill({ json: { ok: true, card } });
+    });
+    let startBody: unknown;
+    await page.route("**/api/board/from-queue/chat", route => {
+      startBody = route.request().postDataJSON();
+      return route.fulfill({ json: { ok: true, sessionId: "queue-task-session", familiarId: "kitty" } });
+    });
+    await gotoWorkQueue(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const heading = page.getByRole("heading", { name: "Connect a project to Queue" });
+    await expect(heading).toBeVisible();
+    await expect(page.locator(".fwq").getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+    const open = page.getByRole("button", { name: "New task", exact: true });
+    await open.click();
+    const form = page.getByRole("dialog", { name: "New task" });
+    await form.getByRole("button", { name: "Cancel" }).click();
+    await expect(heading).toBeVisible();
+    expect(posts).toBe(0);
+    await open.click();
+    const title = form.getByRole("textbox", { name: "Title", exact: true });
+    await title.fill("Review task initiation");
+    await title.press("Enter");
+    await expect(form.getByRole("alert")).toHaveText("Task storage unavailable");
+    await expect(title).toHaveValue("Review task initiation");
+    await form.getByRole("button", { name: "Create task" }).click();
+    await expect(form).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Tasks", exact: true })).toHaveAttribute("aria-selected", "true");
+    expect(cards).toHaveLength(1);
+    expect(cards[0].projectId).toBeNull();
+    await page.getByRole("button", { name: "Start work for Review task initiation", exact: true }).click();
+    await expect.poll(() => startBody).toMatchObject({ familiarId: "kitty", projectRoot: QUEUE_PROJECT.root });
+    await expect.poll(() => new URL(page.url()).hash).toBe("#chat-queue-task-session");
   });
 
   test("claiming for a familiar posts the selected assignee", async ({ page }) => {

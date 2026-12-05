@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Rituals → Overview → Needs you gathers session-finished notifications into
+// Routines → Overview → Needs you gathers session-finished notifications into
 // one Finished row with a one-click Dismiss all (#5873). The asks keep their
 // own rows, and the heading counts only them.
 //
@@ -67,12 +67,12 @@ async function openRituals(page: Page) {
     route.request().method() === "GET" ? route.fulfill({ json: { ok: true, automations: [] } }) : route.fallback());
   await page.goto("/?mode=inbox", { waitUntil: "domcontentloaded" });
   const needs = page.locator(".rituals-overview__needs");
-  // The lazy Rituals chunk compiles on first visit under `next dev`.
+  // The lazy Routines chunk compiles on first visit under `next dev`.
   await expect(needs).toBeVisible({ timeout: 90_000 });
   return { needs, dismissals, singleWrites };
 }
 
-test.describe("Rituals · Needs you · Finished group (#5873)", () => {
+test.describe("Routines · Needs you · Finished group (#5873)", () => {
   test.setTimeout(150_000);
   test("finished notifications collapse into one row after the asks", async ({ page }) => {
     const { needs } = await openRituals(page);

@@ -1,0 +1,53 @@
+.browser-pane { display: flex; flex-direction: column; container: browser-page / inline-size; height: 100%; min-height: 0; background: var(--bg-base); }
+.browser-toolbar { flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border-hairline); }
+.browser-opencoven-crown {
+  width: var(--space-4); height: var(--space-4); background: currentColor;
+  mask: url("/marketplace-logos/opencoven.png") center / 155% no-repeat;
+  mask-mode: luminance;
+}
+.browser-shortcuts { display: flex; align-items: center; gap: var(--space-1); }
+.browser-toolbar .browser-address-external { flex: none; color: var(--text-secondary); }
+.browser-address-form, .browser-address-input { min-inline-size: 0; }
+.browser-address-form { min-height: var(--space-8); }
+.browser-page-body { display: flex; flex: 1; min-height: 0; }
+.browser-sites { position: relative; isolation: isolate; display: flex; flex-direction: column; flex: 0 0 clamp(10rem, 17cqi, 15.3rem); min-height: 0; min-width: 0; background: var(--bg-panel); border-inline-end: 1px solid var(--border-hairline); }
+.browser-sites[data-open=false] { flex-basis: var(--space-12); }
+.browser-sites .browser-sites-toggle {
+  position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; padding: 0;
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  color: var(--text-secondary); border: 0; border-radius: 0;
+}
+.browser-sites .browser-sites-toggle:is(:hover,:focus-visible) { background: var(--bg-hover); color: var(--text-primary); }
+.browser-sites .browser-sites-toggle:focus-visible { outline-offset: -2px; }
+.browser-sites-heading {
+  display: flex; align-items: center; justify-content: space-between; flex: none;
+  min-height: var(--space-10); padding-inline: var(--space-3); font-size: var(--text-sm); font-weight: 600;
+}
+.browser-sites[data-open=true] .browser-sites-heading { border-bottom: 1px solid var(--border-hairline); }
+.browser-sites[data-open=false] .browser-sites-heading { justify-content: center; padding: 0; }
+.browser-sites-list {
+  position: relative; flex: 0 1 auto; margin-top: var(--space-10); min-height: 0; overflow-y: auto;
+  padding: var(--space-2); pointer-events: none;
+}
+.browser-sites-list:has(.browser-site) { pointer-events: auto; }
+.browser-sites[data-open=true] .browser-sites-list { margin-inline-end: var(--space-2); }
+.browser-site { display: flex; align-items: center; width: 100%; margin-bottom: var(--space-1); padding-inline-end: var(--space-1); background: var(--bg-raised); border: 1px solid var(--border-hairline); border-radius: var(--radius-control); }
+.browser-site[data-active=true] { border-color: var(--border-strong); box-shadow: inset 2px 0 var(--accent-presence); }
+.browser-site > button:first-child { min-width: 0; min-height: var(--space-10); flex: 1; justify-content: start; gap: var(--space-2); }
+.browser-site > button > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.browser-sites-footer { position: relative; flex: none; margin-top: auto; border-top: 1px solid var(--border-hairline); padding: var(--space-1); }
+.browser-sites .browser-sites-new { width: 100%; min-height: var(--space-10); gap: var(--space-2); justify-content: flex-start; padding-inline: var(--space-3); }
+.browser-sites[data-open=false] .browser-sites-new { justify-content: center; padding: 0; }
+.browser-page-viewport { position: relative; flex: 1; min-inline-size: 0; overflow: hidden; }
+.browser-site-handoff { height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; gap: var(--space-2); padding: var(--space-4); }
+.browser-site-handoff > svg, .browser-site-handoff p { color: var(--text-secondary); }
+.browser-site-handoff h2 { font-family: var(--font-serif); font-size: var(--text-xl); }
+.browser-site-handoff p { font-size: var(--text-sm); }
+.browser-site-handoff button { margin-top: var(--space-2); }
+@container browser-page (max-width: 32rem) {
+  .browser-toolbar { display: grid; grid-template-columns: repeat(3, auto) minmax(0, 1fr); gap: 0; padding-inline: var(--space-1); }
+  .browser-shortcuts { grid-column: 1 / -1; justify-self: end; gap: 0; }
+  .browser-toolbar button, .browser-sites button { min-height: var(--touch-target); min-width: var(--touch-target); }
+  .browser-sites-footer { padding-inline: 0; }
+  .browser-address-input { min-height: var(--touch-target); font-size: var(--text-base); }
+}

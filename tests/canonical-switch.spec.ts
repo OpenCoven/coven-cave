@@ -87,7 +87,7 @@ test.describe("immediately saved switches", () => {
     });
     await page.goto("/?mode=inbox");
     const open = async () => {
-      await page.getByRole("button", { name: "More Rituals options" }).click();
+      await page.getByRole("button", { name: "More Routines options" }).click();
       await page.getByRole("menuitem", { name: "Subscriptions", exact: true }).click();
     };
     await open();
@@ -120,7 +120,7 @@ test.describe("immediately saved switches", () => {
     await page.screenshot({ path: info.outputPath("subscription-switches.png"), animations: "disabled" });
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "More Rituals options" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "More Routines options" })).toBeFocused();
     await open();
     await expect(master).toBeChecked();
     await expect(ci).toBeChecked();

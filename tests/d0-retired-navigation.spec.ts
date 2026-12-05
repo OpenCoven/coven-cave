@@ -100,7 +100,7 @@ test("D0 command palette offers no retired assistant answering or destination", 
   // A generic Create task row may quote the query; it is not an assistant.
   await expect(palette.getByRole("option").filter({ hasText: /^Ask Salem/i })).toHaveCount(0);
   await expect(palette.getByRole("button", { name: /^Ask Salem/i })).toHaveCount(0);
-  await expect(palette.getByRole("button", { name: /^Create task: Ask Salem/ })).toBeVisible();
+  await expect(palette.getByRole("button", { name: /^Assign “Ask Salem/ })).toBeVisible();
   expect(salemRequests).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -94,8 +94,8 @@ assert.doesNotMatch(shell, /<a\b[^>]*\bhref="\/\?mode=chat"/, "New chat is not a
 assert.match(shell, /import \{ SidebarSection \}/, "the standalone rail uses the shared section primitive");
 assert.match(
   shell,
-  /<SidebarSection id="navigation" label="Navigation" labelHidden>/,
-  "…with the same Navigation group as the workspace rail, its heading visually hidden (#5888)",
+  /<SidebarSection id="navigation" label="Workspace">/,
+  "with the same Workspace heading as the workspace rail",
 );
 assert.match(
   shell,
@@ -126,3 +126,5 @@ assert.match(desktopChrome, /\.shell-frame \.dr-topbar/, "dashboard breadcrumbs 
 assert.doesNotMatch(analyticsView, /<main className="fa-page"/, "familiar analytics does not nest a second main landmark inside Shell");
 
 console.log("analytics-page-shell guard passed");
+
+assert.match(shell, /<SidebarSection id="planning" label="Planning">/, "scheduling destinations share a Planning heading");

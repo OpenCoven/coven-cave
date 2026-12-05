@@ -81,7 +81,7 @@ assert.match(
 );
 assert.match(
   css,
-  /\.home-dash__board-inner \{[\s\S]{0,180}?width: 100%;[\s\S]{0,140}?max-width: min\(calc\(var\(--space-10\) \* 24\), 100%\);[\s\S]{0,100}?margin: 0 auto;/,
+  /\.home-dash__board-inner \{[\s\S]{0,180}?width: 100%;[\s\S]{0,140}?max-width: 56rem;[\s\S]{0,100}?margin: 0 auto;/,
   "the new-session heading, composer, and launcher share one readable measure",
 );
 assert.doesNotMatch(css, /home-dash__chrome/, "the retired chrome styles are gone");
@@ -143,7 +143,7 @@ assert.match(dash, /note=""/);
 assert.doesNotMatch(dash, /No open work — start something below/, "empty-state direction must match composer placement");
 assert.match(
   css,
-  /\.home-dash__board-inner \{[\s\S]{0,220}?padding: var\(--space-5\) 0/,
+  /\.home-dash__board-inner \{[\s\S]{0,220}?padding: clamp\(var\(--space-5\), 6cqh, var\(--space-12\)\) 0/,
   "vertical board padding lives on the inner wrapper so tiers can shrink it",
 );
 
@@ -183,7 +183,7 @@ assert.match(
 );
 assert.match(
   dash,
-  /scopedNeedsYou\.length > 0 \? "All in Rituals" : "All in Tasks"/,
+  /scopedNeedsYou\.length > 0 \? "All in Routines" : "All in Tasks"/,
   "the Tasks band's overflow tile must use the familiar-scoped needs-you count",
 );
 assert.match(
@@ -241,17 +241,13 @@ assert.ok(
   order.every((at) => at > 0) && order.every((at, i) => i === 0 || at > order[i - 1]),
   "bands are pushed in the design's source order: Chats, Tasks, Queue, Reviews",
 );
-assert.match(
-  dash,
-  /modelId && <p className="home-dash__meta">\{modelId\}/,
-  "the header shows a reported model when available",
-);
+assert.doesNotMatch(dash, /home-dash__meta/, "the composer owns the model selection on a new chat");
 
 // ── (5) Self-contained navigation — window-event bridges ─────────────────
 assert.match(
   dash,
   /new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode \} \}\)/,
-  "surface jumps (Tasks, Rituals) go through the navigate-mode bridge",
+  "surface jumps (Tasks, Routines) go through the navigate-mode bridge",
 );
 assert.match(
   dash,

@@ -146,6 +146,7 @@ export const SUITES = {
     "src/lib/room-flags.test.ts",
     "src/lib/use-role-surfaces-loader.test.ts",
     "src/lib/familiar-types.test.ts",
+    "src/lib/chat-visible-plan.test.ts",
     "src/lib/research-missions.test.ts",
     "src/lib/research-chat-command.test.ts",
     "src/lib/research-mission-client.test.ts",
@@ -2065,6 +2066,8 @@ export const SUITES = {
     "src/app/api/daemon/start/route.test.ts",
     "src/lib/github-token.test.ts",
     "src/app/api/github/activity/route.test.ts",
+    "src/lib/server/familiar-workspace-projects.test.ts",
+    "src/lib/server/github-device-login.test.ts",
     "src/app/api/github/pat/route.test.ts",
     "src/app/api/connectors/route.test.ts",
     "src/app/api/github/assigned/route.test.ts",
@@ -2369,6 +2372,7 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+  "src/lib/server/familiar-workspace-projects.test.ts",
   "src/lib/chat-loading-recovery.test.ts",
   "src/lib/signal-sweep-identity.test.ts",
   "src/app/api/chat/signal-sweeps/route.integration.test.ts",
@@ -2882,6 +2886,7 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/lib/server/github-device-login.test.ts",
   "src/components/ui/surface-toolbar.test.ts",
   "src/components/document-boot-scripts.test.tsx",
   "src/lib/signal-sweep-launch.test.ts",

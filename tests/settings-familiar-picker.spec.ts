@@ -54,7 +54,7 @@ async function gotoChatFamiliarSettings(page: Page) {
   }
   const chatSections = page.getByRole("tablist", { name: "Chat sections" });
   await expect(chatSections).toBeVisible({ timeout: 60_000 });
-  await chatSections.getByRole("tab", { name: "Familiar", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: /^Familiar\b/ }).first().click();
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
   const settingsTab = familiarSections.getByRole("tab", { name: "Settings", exact: true });

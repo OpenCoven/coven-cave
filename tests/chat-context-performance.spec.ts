@@ -263,7 +263,7 @@ test("late session recency cannot assign a project to an untagged send or its pr
   await expect(page.locator(".workspace-titlebar-context").getByRole("button", { name: /Switch familiar.*Cody/ })).toBeVisible();
   await page.route("**/api/chat/send", async (route) => {
     const body = route.request().postDataJSON();
-    sent.push(body.noProject === true && body.projectRoot === undefined);
+    sent.push(!body.noProject && body.projectRoot === "/context/cody");
     await pendingSend;
     await route.fulfill({
       contentType: "text/event-stream",
@@ -276,7 +276,7 @@ test("late session recency cannot assign a project to an untagged send or its pr
   try {
     const main = page.getByTestId("chat-main");
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
-    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Familiar workspace");
+    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Cody workspace");
     await composer.fill("Send from an untagged draft");
     await composer.press("Enter");
     await expect.poll(() => sent).toEqual([true]);
@@ -284,7 +284,7 @@ test("late session recency cannot assign a project to an untagged send or its pr
     releaseSessions();
     await expect(page.locator(".cnav__thread-main").filter({ hasText: "Context thread B" }).first()).toBeVisible();
     await expect(composer).toHaveValue("Untagged follow-up");
-    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Familiar workspace");
+    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Cody workspace");
     releaseSend();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe("#chat-untagged");
     await expect(composer).toHaveValue("Untagged follow-up");
@@ -303,7 +303,7 @@ test("first send can choose an authorized project after the familiar workspace i
   await page.route("**/api/chat/send", (route) => {
     const request = route.request().postDataJSON();
     sends.push(request);
-    if (request.noProject === true) {
+    if (request.projectRoot === "/context/cody") {
       return route.fulfill({ status: 403, json: { ok: false, code: "project_access_denied", error: message } });
     }
     return route.fulfill({
@@ -314,7 +314,7 @@ test("first send can choose an authorized project after the familiar workspace i
 
   try {
     const chat = page.getByTestId("chat-main");
-    await expect(chat.getByRole("button", { name: /^Project:/ })).toContainText("Familiar workspace");
+    await expect(chat.getByRole("button", { name: /^Project:/ })).toContainText("Cody workspace");
     const composer = chat.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Keep my first message");
     await composer.press("Enter");
@@ -324,7 +324,7 @@ test("first send can choose an authorized project after the familiar workspace i
     await expect(picker).toBeEnabled();
     await expect(chat.getByText("Couldn't load chat history", { exact: true })).toHaveCount(0);
     expect(sends).toHaveLength(1);
-    expect(sends[0]).toMatchObject({ sessionId: null, noProject: true });
+    expect(sends[0]).toMatchObject({ sessionId: null, projectRoot: "/context/cody" });
 
     await picker.selectOption("alpha");
     await expect(chat.getByText("The project answer arrived.", { exact: true })).toBeVisible();

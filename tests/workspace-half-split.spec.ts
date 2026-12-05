@@ -83,6 +83,21 @@ test.describe("Workspace split controls", () => {
     await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
   });
 
+  test("focus the Tasks or Memories half and restore the same split", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSplit(page, "board", "grimoire", "right");
+    for (const label of ["Tasks", "Memories"]) {
+      const expand = page.getByRole("button", { name: `Focus ${label}`, exact: true });
+      await expand.click();
+      const pane = page.locator(".workspace-pane-page:has(.workspace-surface-focus[data-expanded])");
+      await expect.poll(() => pane.boundingBox()).toEqual({ x: 0, y: 0, width: 1440, height: 900 });
+      await expect(page.locator(".shell-top")).toBeHidden();
+      await pane.getByRole("button", { name: `Exit ${label} focus`, exact: true }).press("Escape");
+      await expect(expand).toBeFocused();
+      await expectWasteFreeHalves(page);
+    }
+  });
+
   test("a sidebar page can open on either side with a context menu @canonical-split", async ({ page }) => {
     const row = page.locator(".sidebar-minimal").getByRole("button", { name: "Canvas", exact: true });
     const menu = page.getByRole("menu", { name: "Split Canvas" });

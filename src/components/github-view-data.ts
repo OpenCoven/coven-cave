@@ -23,9 +23,6 @@ export type SortKey = "kind" | "repo" | "title" | "tasks" | "updatedAt";
 export type SortDir = "asc" | "desc";
 export type GroupBy = "none" | "org" | "repo";
 
-export const GITHUB_PAT_URL =
-  "https://github.com/settings/tokens/new?scopes=read:user,read:org,repo,notifications&description=Cave+local";
-
 export function orgOf(repo: string): string {
   const i = repo.indexOf("/");
   return i === -1 ? repo : repo.slice(0, i);

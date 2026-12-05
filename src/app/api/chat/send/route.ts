@@ -217,7 +217,9 @@ import {
   projectlessGenerationLaunch,
   projectRootPinIn,
   assertUntaggedWorkspace,
+  exactFamiliarWorkspaceProject,
 } from "@/lib/server/chat-project-launch";
+import { projectsIncludingFamiliarWorkspace } from "@/lib/server/familiar-workspace-projects";
 import { overlapsCavePrivateState } from "@/lib/cave-private-state";
 import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
@@ -2640,8 +2642,10 @@ async function postAdmittedChat(
     (!sshRuntime && !body.projectRoot && existingConversation?.runtime == null
       ? await daemonSessionCwd(body.sessionId)
       : undefined);
-  const projectRootForLaunch = body.projectRoot ?? resumeCwd;
-  const projects = await loadProjects();
+  const freshWorkspaceChat = !body.projectRoot && !body.sessionId && !existingConversation && !sshRuntime && !surfaceOrigin && !taskCard;
+  const projects = freshWorkspaceChat ? await projectsIncludingFamiliarWorkspace(body.familiarId) : await loadProjects();
+  const projectRootForLaunch = body.projectRoot ?? resumeCwd ?? (freshWorkspaceChat
+    ? projects.find(project => project.workspaceFamiliarIds?.includes(body.familiarId))?.root : undefined);
   const resolvedFamiliarWorkspace = !sshRuntime
     ? await resolveFamiliarWorkspace(body.familiarId)
     : undefined;
@@ -2671,17 +2675,19 @@ async function postAdmittedChat(
         resolvedCwd: resumeCwdResolved ?? resumeCwd,
       })
     : false;
-  const untaggedChat = body.noProject === true && surfaceOrigin === undefined;
+  const untaggedChat = body.noProject === true && surfaceOrigin === undefined && !freshWorkspaceChat;
   if (untaggedChat && (body.projectRoot != null || sshRuntime || (taskCard?.cwd && taskCard.cwd !== resolvedFamiliarWorkspace) || taskCard?.projectId ||
       !resolvedFamiliarWorkspace || resolvedFamiliarWorkspace === homedir() || overlapsCavePrivateState(resolvedFamiliarWorkspace) ||
       (body.sessionId && (!existingConversation || resumeCwdResolved !== resolvedFamiliarWorkspace)))) {
     return Response.json({ ok: false, code: "project_root_required", error: "Use the conversation’s original project or choose a local familiar workspace." }, { status: 400 });
   }
-  const projectlessLaunch = untaggedChat && resolvedFamiliarWorkspace
+  const workspaceProject = untaggedChat && resolvedFamiliarWorkspace
+    ? exactFamiliarWorkspaceProject(resolvedFamiliarWorkspace, projects) : undefined;
+  const projectlessLaunch = untaggedChat && resolvedFamiliarWorkspace && !workspaceProject
     ? { kind: "workspace" as const, root: resolvedFamiliarWorkspace }
     : projectlessGenerationLaunch({
         origin: generationOrigin,
-        hasRequestedProjectRoot: Boolean(body.projectRoot),
+        hasRequestedProjectRoot: Boolean(body.projectRoot || workspaceProject),
         sshRuntime: Boolean(sshRuntime),
         sshHome: homedir(),
         resumeCwd,
@@ -2743,7 +2749,7 @@ async function postAdmittedChat(
         },
         {
           familiarId: body.familiarId,
-          projectRoot: projectRootForLaunch,
+          projectRoot: workspaceProject?.root ?? projectRootForLaunch,
           surface: "chat",
         },
       );
@@ -2779,7 +2785,14 @@ async function postAdmittedChat(
     if (sshRuntime) return;
     if (untaggedChat) {
       if (cwd !== authorizedProjectRoot) throw new ChatProjectLaunchError("project_root_moved", 409, "The familiar workspace moved. Retry this chat.");
-      assertUntaggedWorkspace(cwd, currentProjects);
+      if (workspaceProject && (
+        cwd !== resolvedFamiliarWorkspace ||
+        authorizedProjectId !== workspaceProject.id ||
+        exactFamiliarWorkspaceProject(cwd, currentProjects)?.id !== workspaceProject.id
+      )) {
+        throw new ChatProjectLaunchError("project_root_moved", 409, "The workspace registration changed. Retry this chat.");
+      }
+      assertUntaggedWorkspace(cwd, currentProjects, workspaceProject?.id);
     }
     if (authorizedProjectId) {
       const primary = currentProjects.find((project) => project.id === authorizedProjectId);

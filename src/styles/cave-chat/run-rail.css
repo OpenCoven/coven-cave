@@ -177,3 +177,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .cave-runrail__now--live { transition: border-color var(--duration-fast); }
 }
+
+.cave-runrail--plan-compact { flex: none; padding: var(--space-1); }
+.chat-plan-body { min-inline-size: 0; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: var(--leading-normal); }
+.chat-plan-body h2 { font-size: var(--text-base); margin-block-end: var(--space-3); }
+.chat-plan-steps { list-style: decimal; padding-inline-start: var(--space-5); }
+.chat-plan-steps li + li { margin-block-start: var(--space-2); }
+.chat-plan-steps small { display: block; color: var(--text-secondary); }
