@@ -24,6 +24,7 @@ import type { ChatRouterHandle } from "@/components/chat-router";
 import type { ChatBrowseScope } from "@/lib/chat-browse-scope";
 import {
   isWorkspaceMode,
+  MODE_ALIASES,
   type WorkspaceMode as WorkspaceModeFromDaemon,
 } from "@/lib/workspace-mode";
 import { workspacePageDefinition, type WorkspacePageVariant } from "@/lib/workspace-page-registry";
@@ -102,10 +103,8 @@ import {
   familiarScopeFromIds,
   resolveActingFamiliar,
 } from "@/lib/workspace-context";
-import {
-  resolveHomeTaskHandoff,
-  type HomeTaskOrigin,
-} from "@/lib/home-task-handoff";
+import { parseHomeTaskOrigin } from "@/lib/home-task-handoff";
+import { WORKSPACE_SHORTCUT_ITEMS } from "@/lib/workspace-navigation";
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { useMilestoneWatch } from "@/lib/use-milestone-watch";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
@@ -187,9 +186,6 @@ import {
   RailTerminalPanel,
 } from "@/components/lazy-surfaces";
 import { CHAT_OPEN_PROJECTS_EVENT, CHAT_FOCUS_PROJECT_EVENT, CHAT_OPEN_CONVERSATION_EVENT, CHAT_OPEN_COVEN_EVENT, hasFamiliarSettingsPending, markCovenTabPending, markProjectFocusPending, markProjectsTabPending } from "@/lib/chat-tab-events";
-import { HomeComposer } from "@/components/home-composer";
-import { HomeOverview } from "@/components/home/home-overview";
-import { homeOverviewConnection, type HomeConnectionObservation, type HomeOverviewObservation } from "@/lib/home-overview";
 import { AutoMissionSupervisor } from "@/components/auto-mission-supervisor";
 import { RightChatPanel, type RightChatLaunchRequest, type RightChatPopOutTarget } from "@/components/right-chat-panel";
 import { CHAT_WINDOW_MAIN_REQUEST_EVENT, CHAT_WINDOW_NEW_CHAT, openChatWindow } from "@/lib/chat-window";
@@ -244,13 +240,10 @@ import {
   subscribeCovenRunPill,
 } from "@/lib/coven-run-signal";
 import { sessionPrStatus } from "@/lib/session-pr-status";
-import { familiarDefaultProject, useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
-import { NO_PROJECT_ID } from "@/lib/chat-projects";
 import { normalizeProjectRoot, type CaveProject } from "@/lib/cave-projects-types";
 import { fetchProjectsFromCache } from "@/lib/use-projects-cache";
 import { FirstProjectGate } from "@/components/first-project-gate";
 import { resolveFirstProjectGatePolicy } from "@/lib/first-project-gate-policy";
-import { preferredFirstProjectGateFamiliarId } from "@/lib/first-project-gate-policy";
 import { readSetupOpenOrigin, registerSetupHost, type SetupOpenOrigin } from "@/lib/setup-events";
 import {
   clearPendingFirstProjectAccessSnapshot,
@@ -279,7 +272,6 @@ import {
   enqueuePendingCodeNavigation,
 } from "@/lib/pending-code-navigation";
 import type { ChatAttachment } from "@/lib/chat-attachments";
-import { startVoiceConversation, voiceChatStartErrorMessage } from "@/lib/voice/start-voice-chat";
 import {
   OPEN_IN_APP_BROWSER_EVENT,
   PENDING_IN_APP_BROWSER_URL_KEY,
@@ -399,8 +391,9 @@ export function Workspace() {
   // The detached window exists in the desktop shell (a native window) and in
   // a browser (a popup). The Tauri mobile shells have neither, even on a wide
   // iPad, so the control is not offered there.
+  const isMobile = useIsMobile();
   const canPopOutChat =
-    !useIsMobile() && (tauriPlatform === "desktop" || tauriPlatform === "browser");
+    !isMobile && (tauriPlatform === "desktop" || tauriPlatform === "browser");
   // Popping out moves the conversation into the detached Chat window and
   // closes the docked panel. From then on the two are independent: nothing
   // this workspace does (familiar, chat, surface) is sent to that window.
@@ -428,7 +421,7 @@ export function Workspace() {
   // ⌘J quick-chat launcher (cave-xsq.6): a ref so the global keydown effect
   // (declared above startFamiliarChat) can call it without a TDZ, and without
   // workspace self-dispatching a chat-nav event. Assigned in an effect below.
-  const quickChatLaunchRef = useRef<() => void>(() => {});
+  const quickChatLaunchRef = useRef<(request?: AgentsNewChatRequest) => void>(() => {});
   // Multiselect familiar scope. Empty set = "All familiars". `activeId` is the
   // derived single "primary" — the lone scoped id, or null when 0 or ≥2 are
   // selected — so all the existing single-familiar chrome/per-familiar state
@@ -442,8 +435,6 @@ export function Workspace() {
     setScopeIds(id == null ? new Set<string>() : new Set([id]));
   }, []);
   const [activeFamiliarHydrated, setActiveFamiliarHydrated] = useState(false);
-  const [homeDraftProjectId, setHomeDraftProjectId] = useState<string | null>(null);
-  const [homeDraftActorId, setHomeDraftActorId] = useState<string | null>(null);
   const [workspaceContextHydrated, setWorkspaceContextHydrated] = useState(false);
   const [actingFamiliarRequestLabel, setActingFamiliarRequestLabel] =
     useState<string | null>(null);
@@ -516,14 +507,9 @@ export function Workspace() {
   const unavailableSelectedFamiliar = [...scopeIds].some((id) => !eligibleFamiliarIds.includes(id));
   const resolvedActor = resolveActingFamiliar(workspaceFamiliarScope, eligibleFamiliarIds);
   const actingFamiliar = unavailableSelectedFamiliar ? { kind: "required" as const } : resolvedActor;
-  const homeActorId = homeDraftActorId ?? (actingFamiliar.kind === "resolved" ? actingFamiliar.familiarId : null);
-  const homeProjects = useProjects({ familiarId: homeActorId, enabled: Boolean(homeActorId) });
-  const { defaultId: homeDefaultId } = useFamiliarProjectPreferences(homeActorId);
-  const preferredHomeProjectId = homeDraftProjectId ?? homeDefaultId;
-  const homeProject = homeProjects.projects.find(project => project.id === preferredHomeProjectId && project.access !== undefined) ?? null;
   const actingFamiliarContextKey = JSON.stringify([workspaceContextHydrated, workspaceFamiliarScope, familiarRosterLoading,
     familiarRosterLoadedSuccessfully, projectsLoading, projectsLoadedSuccessfully, projectsError,
-    registeredProjects.map(project => [project.id, project.root]), eligibleFamiliarIds, homeActorId, homeDraftProjectId, homeDefaultId]);
+    registeredProjects.map(project => [project.id, project.root]), eligibleFamiliarIds]);
   const authority = { contextKey: actingFamiliarContextKey, workspaceContextHydrated, registeredProjects,
     familiarRosterLoading, familiarRosterLoadedSuccessfully, projectsLoading, projectsLoadedSuccessfully, projectsError };
   const actingFamiliarAuthorityRef = useRef(authority);
@@ -602,14 +588,6 @@ export function Workspace() {
     all: 0,
     byProject: new Map<string, number>(),
   });
-  const homeActionAuthorityRef = useRef<{
-    authorityId: string;
-    familiarId: string;
-    projectId: string | null;
-    contextKey: string;
-    accessGeneration: number;
-  } | null>(null);
-  const homeActionRequestGenerationRef = useRef(0);
 
   const finishActingFamiliarRequest = useCallback((familiarId: string | null) => {
     const pending = actingFamiliarRequestRef.current;
@@ -651,8 +629,6 @@ export function Workspace() {
       workspaceChatRequestGenerationRef.current += 1;
       publishRightChatFailure(workspaceChatLaunchOwnerRef.current?.request, "The workspace closed before opening the chat. Try again.");
       workspaceChatLaunchOwnerRef.current = null;
-      homeActionAuthorityRef.current = null;
-      homeActionRequestGenerationRef.current += 1;
       actingFamiliarRequestRef.current?.resolve({ familiarId: null, outcome: "unmounted" });
       actingFamiliarRequestRef.current = null;
       for (const waiter of actingFamiliarContextWaitersRef.current) waiter.resolve();
@@ -673,10 +649,6 @@ export function Workspace() {
   const [familiarsError, setFamiliarsError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [sessionsScopeFamiliarId, setSessionsScopeFamiliarId] = useState<string | null | undefined>(undefined);
-  const [homeObservation, setHomeObservation] = useState<HomeOverviewObservation>({ loaded: false, error: false, complete: false, scopeFamiliarId: undefined, checkedAt: null });
-  const [homeConnection, setHomeConnection] = useState<HomeConnectionObservation | null>(null);
-  const homeObservationRef = useRef(homeObservation);
-  const homeConnectionRef = useRef<HomeConnectionObservation | null>(null);
   // false until the first /api/sessions/list fetch settles — lets the chat
   // list show a skeleton instead of flashing its empty state on boot.
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
@@ -741,37 +713,14 @@ export function Workspace() {
   // resubscribe per render, so it reads the ref rather than a stale capture.
   const shortcutsOpenRef = useRef(shortcutsOpen);
   shortcutsOpenRef.current = shortcutsOpen;
-  // Home-first boot: every fresh launch (desktop app window or web tab)
-  // opens on the Home surface — the daily overview with the universal
-  // composer — per operator direction (this reverses cave-hsa6's chat-first
-  // boot). Chat stays one step away (⌘2 / nav / the composer submit), and
-  // deep links (?mode=, #chat-…) and cave:navigate-mode override this as
-  // before, so restored sessions and share links still land where they point.
-  const [mode, setModeRaw] = useState<CaveMode>("home");
-  const [homeTaskOrigin, setHomeTaskOrigin] = useState<HomeTaskOrigin | null>(null);
-  useEffect(() => {
-    if (mode !== "home") setHomeTaskOrigin(null);
-  }, [mode]);
+  const [mode, setModeRaw] = useState<CaveMode>("chat");
   const [primaryPaneRequest, setPrimaryPaneRequest] = useState<WorkspacePaneRequest | null>(null);
   const primaryPaneRequestRef = useRef(primaryPaneRequest);
   primaryPaneRequestRef.current = primaryPaneRequest;
-  const modeRef = useRef<CaveMode>("home");
-  // Observe existing reads without making an unchanged Chat rerender every
-  // poll just to update a Home-only checked-at label.
-  const publishHomeObservation = useCallback((update: HomeOverviewObservation | ((previous: HomeOverviewObservation) => HomeOverviewObservation)) => {
-    const next = typeof update === "function" ? update(homeObservationRef.current) : update;
-    homeObservationRef.current = next;
-    if (modeRef.current === "home") setHomeObservation(next);
-  }, []);
-  useEffect(() => {
-    if (mode === "home") {
-      setHomeObservation(homeObservationRef.current);
-      setHomeConnection(homeConnectionRef.current);
-    }
-  }, [mode]);
+  const modeRef = useRef<CaveMode>("chat");
   const navigationRestoreRef = useRef(false);
   const suppressInitialChatHistoryPushRef = useRef(false);
-  const navigationHistoryRef = useRef(createWorkspaceNavigationHistory<CaveMode>("home"));
+  const navigationHistoryRef = useRef(createWorkspaceNavigationHistory<CaveMode>("chat"));
   const [navigationHistory, setNavigationHistory] = useState(navigationHistoryRef.current);
   // Chat hashes retain browser-addressable URLs, but the workspace only asks
   // the browser to traverse entries that it recorded. A direct `#chat-…`
@@ -813,7 +762,8 @@ export function Workspace() {
   // canonical surface on the matching tab, keyed by the alias so deep links
   // remount onto it. workspace-alias-modes.test.ts pins these branches to
   // the table.
-  const setMode = useCallback((next: CaveMode) => {
+  const setMode = useCallback((requested: CaveMode) => {
+    const next = requested === "home" ? MODE_ALIASES.home : requested;
     // Native child WebViews render above React. Deactivate the primary pane
     // before committing a non-Browser surface so there is no paint where the
     // old WebView can intercept the new surface's first clicks.
@@ -1203,11 +1153,6 @@ export function Workspace() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   // Who opened the setup dialog (#5982); decides whether closing it redirects.
   const onboardingOriginRef = useRef<SetupOpenOrigin>("surface");
-  // Home asked for a project while its candidate familiar has none (#5982):
-  // the explicit request lets the gate open without an active familiar.
-  const [requestedGateFamiliarId, setRequestedGateFamiliarId] = useState<string | null>(null);
-  // Monotonic counter: each increment asks the titlebar ProjectPicker to open.
-  const [projectPickerOpenRequest, setProjectPickerOpenRequest] = useState(0);
   const onboardingResolved = true;
   // Lazy-load onboarding on first use, then keep its host mounted while closed.
   // Server-owned bootstrap progress persists independently; keeping the host
@@ -1364,9 +1309,6 @@ export function Workspace() {
       daemonTravelReconcileRequesterRef.current?.observeHubState("inactive");
     }
     const result = classifyDaemonStatusPoll(poll);
-    const observation = homeOverviewConnection(result, new Date().toISOString());
-    homeConnectionRef.current = observation;
-    if (modeRef.current === "home") setHomeConnection(observation);
     // The coordinator pins this first accepted decision. Later polls may update
     // live UI state, but can never turn into a delayed automatic restart.
     daemonAutoStartCoordinatorRef.current!.observeStatus(result);
@@ -1657,22 +1599,25 @@ export function Workspace() {
     const primary = target
       ? normalizeWorkspacePaneRequest("workspace-primary-link", target)
       : null;
+    const secondary = splitTarget
+      ? normalizeWorkspacePaneRequest("workspace-secondary-link", splitTarget)
+      : null;
     if (primary && target && !executionOwnerLink) {
-      if (isWorkspaceMode(target) || isRoleSurfaceMode(target)) setMode(target);
+      if (target === "groupchat" && secondary?.pageId === "chat" && secondary.variant === "default") {
+        // Keep the Group variant in the primary pane when the other pane is
+        // ordinary Chat, including when a legacy Home pane resolves to it.
+        commitMode("chat", "groupchat");
+        primaryPaneRequestRef.current = primary;
+        setPrimaryPaneRequest(primary);
+      } else if (isWorkspaceMode(target) || isRoleSurfaceMode(target)) setMode(target);
       else {
         primaryPaneRequestRef.current = primary;
         setPrimaryPaneRequest(primary);
       }
     }
 
-    if (splitTarget) {
-      const secondary = normalizeWorkspacePaneRequest("workspace-secondary-link", splitTarget);
-      if (
-        secondary &&
-        (!primary || workspacePaneRequestKey(primary) !== workspacePaneRequestKey(secondary))
-      ) {
-        addSplitTarget(secondary, readSplitSideParam());
-      }
+    if (secondary && (!primary || workspacePaneRequestKey(primary) !== workspacePaneRequestKey(secondary))) {
+      addSplitTarget(secondary, readSplitSideParam());
     }
     clearModeParam();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1852,12 +1797,14 @@ export function Workspace() {
         : null;
     }
     setScopeIds((prev) => (id == null ? new Set<string>() : toggleFamiliarSelection(prev, id, opts?.multi ?? false)));
-    setHomeDraftActorId(null);
-    if (homeDraftProjectId && (id === null || opts?.multi)) {
-      setHomeDraftProjectId(null);
-      announce("Project cleared. Choose a familiar when adding a project to this draft.");
+    const router = routerRef.current;
+    if (modeRef.current === "chat" && router && id && !opts?.multi && !opts?.preserveSurface
+      && (router.currentFamiliarId() !== id || workspaceChatLaunchOwnerRef.current)) {
+      // Retire the old composer while the launch checks roster and project access.
+      router.goToList();
+      quickChatLaunchRef.current({ familiarId: id });
     }
-  }, [announce, homeDraftProjectId]);
+  }, []);
 
   const selectFamiliar = useCallback((id: string) => {
     selectFamiliarScope(id);
@@ -1938,7 +1885,6 @@ export function Workspace() {
       currentScopeKey: chatAttentionProjectionScopeKey(modeRef.current === "chat" ? null : activeIdRef.current),
     });
 
-    publishHomeObservation((previous) => previous.scopeFamiliarId === capturedActiveId ? previous : { loaded: false, error: false, complete: false, scopeFamiliarId: capturedActiveId, checkedAt: null });
 
     return (async () => {
       let baseSessionsApplied = false;
@@ -1972,7 +1918,6 @@ export function Workspace() {
             sessionsListEtagRef.current = null;
             setSessions([]);
             setSessionsScopeFamiliarId(capturedActiveId);
-            publishHomeObservation({ loaded: true, error: true, complete: false, scopeFamiliarId: capturedActiveId, checkedAt: null, accessDenied: true });
           }
           throw new Error("Session list read failed");
         }
@@ -1990,7 +1935,6 @@ export function Workspace() {
           // render a truthful can't-load state instead of the first-run
           // empty state (cave-x6k5). The poll retries, backing off.
           setSessionsError(true);
-          publishHomeObservation((previous) => ({ ...previous, loaded: true, error: true, complete: false }));
           setSessionsAuthoritative(false);
           setSessionsFailureStreak((streak) => streak + 1);
           return;
@@ -2033,7 +1977,6 @@ export function Workspace() {
         // every sessions consumer (chat list, rails, badges) for nothing.
         setSessions((prev) => (sameSessionList(prev, visibleSessions) ? prev : visibleSessions));
         setSessionsScopeFamiliarId(capturedActiveId);
-        publishHomeObservation({ loaded: true, error: false, complete: !degraded, scopeFamiliarId: capturedActiveId, checkedAt: new Date().toISOString() });
         setSessionsLoaded(true);
         baseSessionsApplied = true;
         if (!degraded) {
@@ -2050,7 +1993,6 @@ export function Workspace() {
         if (isCurrent()) {
           // Transient — the poll retries, backing off.
           setSessionsError(true);
-          publishHomeObservation((previous) => ({ ...previous, loaded: true, error: true, complete: false }));
           setSessionsAuthoritative(false);
           setSessionsFailureStreak((streak) => streak + 1);
         }
@@ -2058,7 +2000,7 @@ export function Workspace() {
         if (!baseSessionsApplied && isCurrent()) setSessionsLoaded(true);
       }
     })();
-  }, [publishHomeObservation]);
+  }, []);
 
   const handleSessionsDeleted = useCallback((sessionIds: readonly string[]) => {
     const confirmedIds = recordDeletedSessionIds(locallyDeletedSessionIdsRef.current, sessionIds);
@@ -2443,53 +2385,6 @@ export function Workspace() {
     if (!projectsLoading) setProjectsInitiallyResolved(true);
   }, [projectsLoading]);
 
-  // Home's "Choose a project…" toast now also acts (#5982): when the familiar
-  // that would run the chat has no accessible project, open the first-project
-  // gate for it; otherwise open the composer project picker. Never auto-select.
-  // The decision waits for the roster and the candidate's access read to
-  // settle — a send during a cold boot must not fall through to the picker
-  // just because the familiar-scoped projects fetch is still in flight.
-  const [projectRequestPending, setProjectRequestPending] = useState(false);
-  const requestProjectForHome = useCallback(() => {
-    setProjectRequestPending(true);
-  }, []);
-  useEffect(() => {
-    if (!projectRequestPending) return;
-    if (!familiarsLoaded || accessibleGateProjectsLoading) return;
-    // "Not loading" is not "settled": when the roster lands the candidate
-    // flips from none to a familiar, and for one render the scoped read has
-    // neither started nor finished for it. Deciding then sent a first-run send
-    // to the picker instead of the gate (#5890 CI). Wait for this familiar's
-    // read to succeed or fail.
-    if (!accessibleGateProjectsLoadedSuccessfully && !accessibleGateProjectsError) return;
-    setProjectRequestPending(false);
-    const candidate = preferredFirstProjectGateFamiliarId(activeId, visibleFamiliars);
-    const accessKnownEmpty =
-      !accessibleGateProjectsError && accessibleGateProjectsLoadedSuccessfully && accessibleGateProjects.length === 0;
-    if (candidate && accessKnownEmpty) {
-      setRequestedGateFamiliarId(candidate);
-      return;
-    }
-    setProjectPickerOpenRequest((count) => count + 1);
-  }, [
-    accessibleGateProjects.length,
-    accessibleGateProjectsError,
-    accessibleGateProjectsLoadedSuccessfully,
-    accessibleGateProjectsLoading,
-    activeId,
-    familiarsLoaded,
-    projectRequestPending,
-    visibleFamiliars,
-  ]);
-  useEffect(() => {
-    if (!requestedGateFamiliarId) return;
-    const stillCandidate = preferredFirstProjectGateFamiliarId(activeId, visibleFamiliars) === requestedGateFamiliarId;
-    const offHomeOrChat = mode !== "home" && mode !== "chat";
-    if (offHomeOrChat || !stillCandidate || accessibleGateProjects.length > 0) {
-      setRequestedGateFamiliarId(null);
-    }
-  }, [accessibleGateProjects.length, activeId, mode, requestedGateFamiliarId, visibleFamiliars]);
-
   const canReconcilePendingFirstProjectGrant = familiarsLoaded && familiarRosterLoadedSuccessfully && projectsLoadedSuccessfully;
   const reconciledPendingFirstProjectGrant = resolvePendingFirstProjectAccessSnapshot({
     snapshot: pendingFirstProjectGrant,
@@ -2525,8 +2420,7 @@ export function Workspace() {
         // ⌘J (Ctrl+J off-Mac) → jump straight into a fresh chat with the active
         // familiar, from anywhere. cave-xsq.6 retired the parallel quick-chat
         // overlay in favor of the real (now ChatGPT-clean) chat surface; this
-        // reuses the tested new-chat plumbing (workspace handles it off-chat,
-        // ChatSurface handles it in-chat — see the cave:agents-new-chat wiring).
+        // uses the workspace's shared actor and project launch gate.
         if (k === "j") {
           e.preventDefault();
           quickChatLaunchRef.current();
@@ -2849,43 +2743,7 @@ export function Workspace() {
     setMode("chat");
   }, []);
 
-  // Cross-surface navigation bridge: surfaces that don't own setMode (e.g. the
-  // chat rail's nav block) announce a target mode and the Workspace switches to
-  // it. Keeps those surfaces decoupled from the mode state owner.
-  useEffect(() => {
-    const onNavigate = (e: Event) => {
-      const targetMode = (e as CustomEvent<{ mode?: string }>).detail?.mode;
-      if (!targetMode) return;
-      const task = (e as CustomEvent<{ task?: unknown }>).detail?.task;
-      if (targetMode === "home" && task !== undefined) {
-        const handoff = resolveHomeTaskHandoff(task, {
-          projects: registeredProjects,
-          currentProjectId: null,
-          familiars,
-          currentFamiliarId: activeId,
-        });
-        if (handoff) {
-          setHomeTaskOrigin(handoff.origin);
-          setHomeDraftActorId(handoff.familiarId);
-          setHomeDraftProjectId(handoff.projectId);
-        } else {
-          setHomeTaskOrigin(null);
-        }
-      } else if (targetMode === "home") {
-        setHomeTaskOrigin(null);
-      }
-      // Alias modes (flow, journal, groupchat, github, …) need no
-      // special-casing: setMode's alias funnel routes them via MODE_ALIASES.
-      setMode(targetMode as WorkspaceMode);
-    };
-    window.addEventListener("cave:navigate-mode", onNavigate as EventListener);
-    return () => window.removeEventListener("cave:navigate-mode", onNavigate as EventListener);
-  }, [
-    activeId,
-    familiars,
-    registeredProjects,
-    setMode,
-  ]);
+
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -3130,86 +2988,6 @@ export function Workspace() {
     return false;
   }, [announce, pushToast, resolveActorProjectAccess, startFamiliarChat, waitForActingFamiliarContextChange]);
 
-  const requestActingFamiliar = useCallback(async (
-    actionLabel: string,
-    authorityId: string,
-    requiresProjectAccess: boolean,
-  ) => {
-    const requestGeneration = ++homeActionRequestGenerationRef.current;
-    homeActionAuthorityRef.current = null;
-    const result = await requestActingFamiliarResult(actionLabel, homeActorId);
-    if (
-      requestGeneration !== homeActionRequestGenerationRef.current
-      || !result.familiarId
-      || !workspaceMountedRef.current
-    ) return null;
-
-    const authority = actingFamiliarAuthorityRef.current;
-    const accessGeneration = projectAccessGenerationRef.current.all;
-    const requestedId = homeDraftProjectId ?? familiarDefaultProject(result.familiarId);
-    let project: CaveProject | null = null;
-    if (requiresProjectAccess && requestedId && requestedId !== NO_PROJECT_ID) {
-      try {
-        const scoped = await fetchProjectsFromCache(result.familiarId, { force: true });
-        if (scoped.ok === false || !Array.isArray(scoped.projects)) throw new Error();
-        project = scoped.projects.find(entry => entry.id === requestedId && entry.access !== undefined) ?? null;
-      } catch {
-        announce("Project access is unavailable. Try again.", "assertive");
-        return null;
-      }
-    }
-    if (
-      requestGeneration !== homeActionRequestGenerationRef.current
-      || !workspaceMountedRef.current
-    ) return null;
-    if (actingFamiliarAuthorityRef.current.contextKey !== authority.contextKey) return null;
-    if (projectAccessGenerationRef.current.all !== accessGeneration) return null;
-    if (requiresProjectAccess && homeDraftProjectId && homeDraftProjectId !== NO_PROJECT_ID && !project) {
-      announce("Choose an accessible project or clear the project in the composer.", "assertive");
-      return null;
-    }
-    homeActionAuthorityRef.current = {
-      authorityId,
-      familiarId: result.familiarId,
-      projectId: project?.id ?? null,
-      contextKey: authority.contextKey,
-      accessGeneration,
-    };
-    return { familiarId: result.familiarId, project };
-  }, [announce, homeActorId, homeDraftProjectId, requestActingFamiliarResult]);
-
-  const validateActingFamiliar = useCallback(async (
-    familiarId: string,
-    authorityId: string,
-  ) => {
-    if (!firstUse.ensureIntroduction()) return false;
-    const authority = homeActionAuthorityRef.current;
-    if (
-      !authority
-      || authority.authorityId !== authorityId
-      || authority.familiarId !== familiarId
-      || !workspaceMountedRef.current
-    ) {
-      return false;
-    }
-    homeActionAuthorityRef.current = null;
-    const current = actingFamiliarAuthorityRef.current;
-    if (current.contextKey !== authority.contextKey || projectAccessGenerationRef.current.all !== authority.accessGeneration) return false;
-    const saved = firstUse.payload?.state.defaults;
-    if (saved && saved.projectId === authority.projectId && saved.familiarIds.length === scopeIds.size && saved.familiarIds.every(id => scopeIds.has(id))) {
-      const generation = homeActionRequestGenerationRef.current;
-      const latest = await firstUse.refresh();
-      if (!workspaceMountedRef.current || generation !== homeActionRequestGenerationRef.current ||
-        actingFamiliarAuthorityRef.current.contextKey !== current.contextKey || projectAccessGenerationRef.current.all !== authority.accessGeneration) return false;
-      if (!latest || latest.resolution.kind !== "ready" || JSON.stringify(latest.state.defaults) !== JSON.stringify(saved)) {
-        firstUse.openGuide();
-        announce(latest?.resolution.kind === "repair" ? latest.resolution.message : "Couldn't verify the saved default context. Your draft is kept.", "assertive");
-        return false;
-      }
-    }
-    return true;
-  }, [announce, firstUse, scopeIds]);
-
   const startWorkspaceChat = useCallback((request: AgentsNewChatRequest = {}) => {
     shellRef.current?.dismissNavMobile();
     setPendingChatProblem(null);
@@ -3282,6 +3060,11 @@ export function Workspace() {
           reportProblem("Familiar roster is unavailable. Try again.");
           return;
         }
+        if (request.origin === "board" && request.initialDraft && request.familiarId
+          && !visibleFamiliarsRef.current.some((familiar) => familiar.id === request.familiarId)) {
+          reportProblem("The task's familiar is unavailable. Update the task before opening its draft.");
+          return;
+        }
         const result = await requestActingFamiliarResultRef.current(
           "New chat",
           request.familiarId,
@@ -3317,6 +3100,7 @@ export function Workspace() {
           request.origin,
           actorHasProjectAccess,
           request.destination,
+          request.initialDraft,
         );
         if (launched) { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
         else reportProblem("Review the requested actor and project before continuing this pending chat.");
@@ -3343,26 +3127,28 @@ export function Workspace() {
     firstUse.refresh,
   ]);
 
-  // Voice new-chat: create the empty conversation the call will attach to,
-  // then route to chat with autoVoice so the overlay opens on arrival. On
-  // failure stay on Home — no navigation, no orphan state. The mint is an
-  // awaited round-trip, so re-check modeRef before navigating: if the user
-  // already left Home while it was in flight, don't yank them back into a
-  // chat they didn't ask for.
-  const startVoiceChat = useCallback(async (familiarId: string, projectRoot: string | null) => {
-    if (!firstUse.ensureIntroduction()) return;
-    const result = await startVoiceConversation(familiarId, projectRoot);
-    if (!result.ok) {
-      pushToast(voiceChatStartErrorMessage(result.error));
-      return;
-    }
-    if (modeRef.current !== "home") return;
-    setActiveId(familiarId);
-    setPendingProjectChatRoot(projectRoot ?? null);
-    setActiveChatSessionId(result.sessionId);
-    setPendingChatAction({ kind: "open", sessionId: result.sessionId, familiarId, autoVoice: true, nonce: Date.now() });
-    setMode("chat");
-  }, [pushToast, firstUse.ensureIntroduction]);
+  // Keep legacy navigation events working through the main Chat launch gate.
+  useEffect(() => {
+    const onNavigate = (event: Event) => {
+      const detail = (event as CustomEvent<{ mode?: string; task?: unknown }>).detail;
+      const target = detail?.mode;
+      if (!target) return;
+      if ((target === "home" || target === "chat") && detail.task !== undefined) {
+        const task = parseHomeTaskOrigin(detail.task);
+        if (!task) return;
+        startWorkspaceChat({
+          familiarId: task.familiarId,
+          projectRoot: task.projectRoot,
+          initialDraft: task.title,
+          origin: "board",
+        });
+        return;
+      }
+      if (isWorkspaceMode(target) || isRoleSurfaceMode(target)) setMode(target);
+    };
+    window.addEventListener("cave:navigate-mode", onNavigate);
+    return () => window.removeEventListener("cave:navigate-mode", onNavigate);
+  }, [setMode, startWorkspaceChat]);
 
   // Keep the global quick-chat shortcut on the same project/actor gate as every
   // visible blank-chat action.
@@ -3370,15 +3156,9 @@ export function Workspace() {
     quickChatLaunchRef.current = startWorkspaceChat;
   }, [startWorkspaceChat]);
 
-  // Bridge `cave:agents-new-chat` from surfaces that aren't the chat view.
-  // ChatSurface owns this event, but it only mounts when mode === "chat", so a
-  // dispatch from the Familiar Studio drawer (e.g. the Contract tab's
-  // rehabilitation button) or other non-chat surfaces would otherwise be lost.
-  // When already in chat, ChatSurface handles it directly — skip here to avoid
-  // opening the new chat twice.
+  // The shell owns new-chat events even while the first Chat surface loads.
   useEffect(() => {
     const onAgentsNewChat = (e: Event) => {
-      if (modeRef.current === "chat") return;
       const d = (e as CustomEvent<AgentsNewChatRequest>).detail;
       startWorkspaceChat(d ?? {});
     };
@@ -3449,12 +3229,7 @@ export function Workspace() {
     firstUse.loaded, firstUse.payload?.state.step, firstUse.ensureIntroduction]);
 
   useEffect(() => {
-    // ⌘1..⌘5 in the order surfaces appear top-to-bottom in the left sidebar
-    // (Work group, then Tools group). ⌘9 is Projects; Journal/Roles/Workflows
-    // are unshortcut.
-    const SURFACE_ORDER: WorkspaceMode[] = [
-      "home", "chat", "board", "inbox", "browser",
-    ];
+    const surfaceOrder = WORKSPACE_SHORTCUT_ITEMS.map(({ id }) => id);
 
     const onKey = (e: KeyboardEvent) => {
       const meta = e.metaKey || e.ctrlKey;
@@ -3462,7 +3237,7 @@ export function Workspace() {
 
       // ⌘1..⌘9 -> sidebar surface
       if (meta && !alt && /^[1-9]$/.test(e.key)) {
-        // ⌘9 -> Projects tab inside chat surface (no SURFACE_ORDER lookup needed)
+        // ⌘9 -> Projects tab inside chat surface (no surfaceOrder lookup needed)
         if (e.key === "9") {
           e.preventDefault();
           markProjectsTabPending(); // latch beats the fresh-mount race (cave-c2zf)
@@ -3470,8 +3245,7 @@ export function Workspace() {
           window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT)), 0);
           return;
         }
-        const idx = parseInt(e.key, 10) - 1;
-        const target = SURFACE_ORDER[idx];
+        const target = WORKSPACE_SHORTCUT_ITEMS.find(({ kbd }) => kbd === `⌘${e.key}`)?.id;
         if (target) {
           e.preventDefault();
           setMode(target);
@@ -3479,17 +3253,17 @@ export function Workspace() {
         return;
       }
 
-      // ⌘[ / ⌘] -> previous / next surface, cycling through SURFACE_ORDER in the
-      // same top-to-bottom order as ⌘1..⌘5 (wraps at the ends). From an off-list
+      // ⌘[ / ⌘] cycles through the same destinations as the numbered keys.
+      // From an off-list
       // surface (Journal/Roles/Workflows), ⌘] lands on the first surface and ⌘[
       // on the last.
       if (meta && !alt && (e.key === "[" || e.key === "]")) {
         e.preventDefault();
         const step = e.key === "]" ? 1 : -1;
-        const cur = SURFACE_ORDER.indexOf(mode as WorkspaceMode);
+        const cur = surfaceOrder.indexOf(mode as WorkspaceMode);
         const base = cur === -1 ? (step === 1 ? -1 : 0) : cur;
-        const next = (base + step + SURFACE_ORDER.length) % SURFACE_ORDER.length;
-        setMode(SURFACE_ORDER[next]);
+        const next = (base + step + surfaceOrder.length) % surfaceOrder.length;
+        setMode(surfaceOrder[next]);
         return;
       }
 
@@ -3960,7 +3734,6 @@ export function Workspace() {
     registeredProjects,
     accessibleProjects: accessibleGateProjects,
     pendingGrant: reconciledPendingFirstProjectGrant,
-    requestedFamiliarId: requestedGateFamiliarId,
     onboardingResolved,
     onboardingOpen,
     mode,
@@ -3970,7 +3743,7 @@ export function Workspace() {
     accessibleProjectsInitiallyResolved:
       !accessibleGateProjectsLoading && !accessibleGateProjectsError && accessibleGateProjectsLoadedSuccessfully,
   });
-  const firstProjectGateOpen = Boolean(requestedGateFamiliarId || reconciledPendingFirstProjectGrant) && legacyFirstProjectGateOpen && firstUse.loaded
+  const firstProjectGateOpen = Boolean(reconciledPendingFirstProjectGrant) && legacyFirstProjectGateOpen && firstUse.loaded
     && firstUse.payload?.state.step === "complete";
   // Tasks badge count: scoped to the active familiar's open cards, or the grand
   // total of all open cards when "All familiars" (activeId === null) is selected.
@@ -4205,15 +3978,12 @@ export function Workspace() {
   const [, setNavOpen] = useState(true);
 
   // One context across pages and both responsive placements. A Chat scope
-  // change filters the list while the open conversation keeps its identity.
-  const familiarSessions = useMemo(() => scopeIds.size
-    ? sessions.filter(session => session.familiarId && scopeIds.has(session.familiarId))
-    : sessions, [sessions, scopeIds]);
+  // click on one familiar opens their chat. Multi-select only filters the list.
   const workspaceContextProps: WorkspaceContextSwitcherProps = {
     allFamiliars: resolvedFamiliars,
     activeFamiliarId: activeId,
     selectedFamiliarIds: scopeIds,
-    onSelectFamiliar: (id, opts) => selectFamiliarScope(id, { ...opts, preserveSurface: modeRef.current === "chat" }),
+    onSelectFamiliar: selectFamiliarScope,
     sessions,
     responseNeeded,
   };
@@ -4221,6 +3991,7 @@ export function Workspace() {
     <SidebarMinimal
       mode={mode}
       splitPageModes={splitPageModes}
+      onSplitPage={isMobile ? undefined : openSplitPage}
       // No chat-list wiring here any more: the full thread list is docked
       // inside the chat screen (chat-list.tsx), which owns those mutations.
       // The sidebar keeps only the read-only recent rollup.
@@ -4312,7 +4083,7 @@ export function Workspace() {
         visibleSurfaces={roleSurfaceSession.visibleSurfaces}
         rolesLoaded={roleSurfaceSession.rolesLoaded}
         contextPending={!familiarsLoaded}
-        onLeave={() => setMode("home")}
+        onLeave={() => setMode("chat")}
       />
     ) : mode === "agents" ? (
       <FamiliarsView
@@ -4500,76 +4271,7 @@ export function Workspace() {
       <OpenCovenSubmissionPage />
     ) : mode === "salem" ? (
       <AskSalemView />
-    ) : (
-      <HomeComposer
-        familiars={resolvedFamiliars}
-        rosterReady={familiarsLoaded && familiarRosterLoadedSuccessfully}
-        project={homeProject}
-        projects={homeProjects.projects.filter(project => project.access !== undefined)}
-        projectValue={homeDraftProjectId ?? homeProject?.id ?? NO_PROJECT_ID}
-        onProjectChange={(id) => {
-          setHomeDraftProjectId(id);
-          if (id && homeActorId) setHomeDraftActorId(homeActorId);
-        }}
-        projectOpenRequest={projectPickerOpenRequest}
-        createProjectOrThrow={homeProjects.createProjectOrThrow}
-        onRequestProject={requestProjectForHome}
-        overview={workspaceContextHydrated && <Suspense fallback={<p>Loading overview…</p>}><HomeOverview
-          key={JSON.stringify([activeId, [...scopeIds].sort()])}
-          sessions={homeObservation.loaded && homeObservation.scopeFamiliarId === activeId && sessionsScopeFamiliarId === activeId ? sessions : []}
-          observation={homeObservation}
-          connection={homeConnection}
-          scopeFamiliarId={activeId}
-          dataScopeFamiliarId={sessionsScopeFamiliarId}
-          familiarIds={scopeIds.size ? [...scopeIds] : activeId ? [activeId] : []}
-          familiars={resolvedFamiliars}
-          project={null}
-          onOpenSession={openFamiliarSession}
-          onOpenSessions={() => setMode("chat")}
-          onOpenSettings={() => nextRouter.push("/settings")}
-          onRefresh={() => { void loadSessions(); void refreshDaemonStatus({ fresh: true }); }}
-        /></Suspense>}
-        taskOrigin={homeTaskOrigin}
-        actingFamiliarId={homeActorId}
-        onRequestProjectActor={async () => {
-          const { familiarId } = await requestActingFamiliarResult("Choose a project");
-          if (familiarId) {
-            setHomeDraftActorId(familiarId);
-            setProjectPickerOpenRequest(count => count + 1);
-          }
-        }}
-        onRequestActingFamiliar={requestActingFamiliar}
-        onValidateActingFamiliar={validateActingFamiliar}
-        sessions={workspaceContextHydrated && homeObservation.loaded && !homeObservation.accessDenied
-          && homeObservation.scopeFamiliarId === activeId
-          && sessionsScopeFamiliarId === activeId ? familiarSessions : []}
-        onStartChat={(prompt, fid, projectRoot, opts) => {
-          const started = startFamiliarChat(
-            fid,
-            projectRoot,
-            prompt,
-            { ...opts?.initialControls, noProject: !projectRoot },
-            opts?.initialAttachments ?? null,
-            undefined,
-            true,
-          );
-          if (started) {
-            setHomeDraftProjectId(null);
-            setHomeDraftActorId(null);
-          }
-          return started;
-        }}
-        onStartVoiceCall={(fid, projectRoot) => startVoiceChat(fid, projectRoot)}
-        onNavigateToBoard={() => {
-          setHomeDraftProjectId(null);
-          setHomeDraftActorId(null);
-          setMode("board");
-        }}
-        onToast={pushToast}
-        onSlash={handleSlashIntent}
-        onOpenSession={(sessionId, familiarId) => openFamiliarSession(sessionId, familiarId)}
-      />
-    );
+    ) : null;
 
   // ── Bottom status bar (chat-revamp phase D) ────────────────────────────────
   // Quiet context strip under the Home/Chat detail column. Chat feeds it the
@@ -4592,15 +4294,8 @@ export function Workspace() {
   const statusPr = sessionPrStatus(statusSession?.pullRequest);
   const primaryStatusPageId = primaryPaneRequest?.requestedPageId ?? mode;
   const statusBarVisibility = statusContextPolicy(primaryStatusPageId);
-  // One home per scope item (#5954): in Chat the composer owns the selected
-  // model and the project, so the status bar keeps branch, PR and Tasks.
-  const statusModel =
-    mode === "home"
-      ? statusSession?.model ?? active?.model ?? null
-      : null;
   const statusBarHasContext = Boolean(
     statusProject?.name
-    || statusModel
     || (statusSession ? statusSession.workBranch ?? statusSession.git?.branch ?? null : null)
     || statusSession?.project_root
     || statusPr
@@ -4613,7 +4308,6 @@ export function Workspace() {
       : statusBarVisibility === "persistent" || (statusBarVisibility === "contextual" && statusBarHasContext) ? (
       <StatusBar
         projectName={mode === "chat" ? null : statusProject?.name ?? null}
-        model={statusModel}
         branch={statusSession ? statusSession.workBranch ?? statusSession.git?.branch ?? null : null}
         cwd={statusSession?.project_root ?? null}
         pr={statusPr}
@@ -4680,7 +4374,7 @@ export function Workspace() {
             setPendingAgentsNewChat(revised);
             setPendingChatProblem(null);
           }}>Use saved default context for this brief</Button><Button variant="ghost" size="xs" onClick={() => { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard pending chat</Button></section> : null}
-          {mode === "home" || (mode === "chat" && !activeChatSessionId) ? <FirstUseNudge /> : null}
+          {mode === "chat" && !activeChatSessionId ? <FirstUseNudge /> : null}
           {detailContent}
         </div>
       </div>
@@ -4790,6 +4484,7 @@ export function Workspace() {
     <RightChatPanel
       launchRequest={rightChatLaunchRequest}
       onFollowMainChat={() => setRightChatLaunchRequest(null)}
+      fetchFamiliarSessions
       open={rightChatOpen}
       familiars={familiars}
       activeFamiliar={active}
@@ -4836,7 +4531,7 @@ export function Workspace() {
           store (cave-backdrop.ts). In chat, a single-familiar scope with its
           own backdrop overrides the app-wide image (generic = fallback). */}
       <CaveBackdropLayer
-        active={mode === "home" || mode === "chat"}
+        active={mode === "chat"}
         familiarId={mode === "chat" ? activeId : null}
         // Same resolved color the rail ring uses, so a familiar with no
         // uploaded image still tints the room recognisably. Scoped to the

@@ -1,7 +1,9 @@
+import { FirstFamiliarAccess } from "@/components/first-familiar-access";
 import type { Metadata, Viewport } from "next";
 import { THEME_META } from "@/lib/theme-palettes";
 import { fontFamilyStyle, fontVariables } from "./fonts";
 import "@/app/globals.css";
+import { LinkedStyleRefresh } from "./linked-style-refresh";
 import "@opencoven/ui/coven.css";
 import { DocumentBootScripts } from "@/components/document-boot-scripts";
 import { SidecarAuthBridge } from "@/components/security/sidecar-auth-bridge";
@@ -33,7 +35,6 @@ import { PreferencesBootstrapController } from "@/components/preferences-bootstr
 import { DaemonReleaseAlignmentTrigger } from "@/components/update-available";
 import { createDefaultPreferences } from "@/lib/preferences-schema";
 import { SettingsSaveToast } from "@/components/ui/settings-save-toast";
-import { HomeAttachmentDraftProvider } from "@/components/home/home-attachment-draft";
 
 export const metadata: Metadata = {
   title: "CovenCave",
@@ -97,6 +98,9 @@ export default function RootLayout({
         </DocumentBootScripts>
       </head>
       <body className="h-full flex flex-col">
+        {process.env.NODE_ENV === "development" && process.env.COVEN_UI_PREVIEW === "1" && (
+          <LinkedStyleRefresh />
+        )}
         <DevShellRecovery />
         <CaveIcons>
         <ShellBannersProvider>
@@ -121,7 +125,7 @@ export default function RootLayout({
             <FileEditDraftGuard />
             <WebVitalsReporter />
             <PerfOverlay />
-            <HomeAttachmentDraftProvider>{children}</HomeAttachmentDraftProvider>
+            <FirstFamiliarAccess>{children}</FirstFamiliarAccess>
             <SettingsSaveToast />
             </ConfirmProvider>
           </LiveRegionProvider>

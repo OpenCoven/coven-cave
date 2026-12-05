@@ -621,8 +621,12 @@ assert.doesNotMatch(
 assert.doesNotMatch(
   source,
   /w-full rounded-lg border border-\[var\(--border-hairline\)\] bg-\[var\(--bg-base\)\]/,
-  "PAT modal inputs use .gh-input class, not inline Tailwind",
+  "PAT modal fields inherit the shared input presentation",
 );
+
+for (const id of ["gh-pat-username", "gh-pat-token"]) {
+  assert.match(source, new RegExp(`<Input\\s+id="${id}"`), `GitHub connection field ${id} uses the public Input`);
+}
 
 // ── Workspace split: resizable + collapsible + measured-width responsive ──────
 // The detail sidepanel is a react-resizable-panels Panel behind a drag

@@ -4,6 +4,7 @@ import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
 import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import { MarketplaceLogo } from "@/components/marketplace/marketplace-logo";
 import type { KnowledgePackManifest, KnowledgePackTemplateMeta } from "@/lib/knowledge-pack-types";
@@ -122,9 +123,7 @@ export function KnowledgePackDetail({ plugin, busy, onClose }: Props) {
               <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2 py-0.5"><Icon name="ph:seal-check" width={11} aria-hidden /> {TRUST_LABEL[plugin.trust] ?? plugin.trust}</span>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close Knowledge pack details" className="focus-ring craft-dossier__close">
-            <Icon name="ph:x" width={16} />
-          </button>
+          <IconButton icon="ph:x" size="lg" aria-label="Close Knowledge pack details" onClick={onClose} />
         </header>
 
         <div className="craft-dossier__body">

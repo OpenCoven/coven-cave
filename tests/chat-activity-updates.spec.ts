@@ -33,8 +33,8 @@ async function openActivity(page: Page, failed = false) {
   await page.goto("/#chat-activity-5934", { waitUntil: "domcontentloaded" });
   const main = page.getByTestId("chat-main");
   await expect(main.getByText("The activity is ready to inspect.")).toBeVisible({ timeout: 45_000 });
-  const activity = main.locator("details.streaming-turn-activity").first();
-  await activity.locator(":scope > summary").focus();
+  const activity = main.locator(".streaming-turn-activity").first();
+  await activity.locator(":scope > .ui-disclosure__header > button[aria-expanded]").focus();
   await page.keyboard.press("Enter");
   const group = activity.locator(".cave-progress-group");
   await expect(group).toBeVisible();
@@ -50,13 +50,13 @@ test("activity diagnostics fit narrow panes and retain keyboard disclosure acros
   await expect(group.locator(".cave-progress-bar")).toHaveCount(0);
   await group.evaluate((el) => { el.style.width = "640px"; });
   await group.screenshot({ path: info.outputPath("activity-overview.png") });
-  const notice = group.locator("summary").filter({ hasText: "Runtime compatibility notice" });
+  const notice = group.locator("button.ui-disclosure__trigger").filter({ hasText: "Runtime compatibility notice" });
   await expect(notice).toBeVisible();
   await expect(group.locator(".cave-progress-detail").filter({ hasText: NOTICE })).not.toBeVisible();
   await notice.focus();
   await page.keyboard.press("Enter");
   await expect(group.locator(".cave-progress-detail").filter({ hasText: NOTICE })).toBeVisible();
-  const path = group.locator("summary").filter({ hasText: "Filesystem access refreshed" });
+  const path = group.locator("button.ui-disclosure__trigger").filter({ hasText: "Filesystem access refreshed" });
   await path.focus();
   await page.keyboard.press("Space");
   await expect(group.getByText(PATH, { exact: true })).toBeVisible();
@@ -74,8 +74,8 @@ test("activity diagnostics fit narrow panes and retain keyboard disclosure acros
   await expect(notice).toBeFocused();
   await expect(group.locator(".cave-progress-detail").filter({ hasText: NOTICE })).not.toBeVisible();
   // Reopening the outer disclosure retains user-opened rows and keyboard focus.
-  await activity.locator(":scope > summary").click();
-  await activity.locator(":scope > summary").click();
+  await activity.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
+  await activity.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await expect(group.getByText(PATH, { exact: true })).toBeVisible();
 });
 
@@ -96,7 +96,7 @@ test.describe("touch activity", () => {
 
   test("touch disclosures keep generous targets and readable diagnostics", async ({ page }, info) => {
     const { group } = await openActivity(page);
-    const notice = group.locator("summary").filter({ hasText: "Runtime compatibility notice" });
+    const notice = group.locator("button.ui-disclosure__trigger").filter({ hasText: "Runtime compatibility notice" });
     const bounds = await notice.boundingBox();
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
     await notice.tap();

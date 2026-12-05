@@ -8,6 +8,7 @@ import "@/styles/composer-context-controls.css";
 // labelled pickers, values and focus-return anchors on every composer.
 
 import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Button } from "@opencoven/ui/components/ui/button";
 import { Icon } from "@/lib/icon";
 import { chatProjectName, NO_PROJECT_ID } from "@/lib/chat-projects";
 import { ProjectAvatar } from "@/components/project-avatar";
@@ -354,10 +355,12 @@ export function ComposerContextChips(props: ComposerContextProps) {
       }}
     >
       {showProject ? (
-        <button
+        <Button
+          variant="ghost"
+          density="compact"
           ref={projectRef}
           type="button"
-          className="cave-context-chip focus-ring"
+          className="cave-context-chip text-muted-foreground"
           disabled={props.disabled && !props.onRequestProjectActor}
           aria-haspopup="dialog"
           aria-expanded={menu === "project"}
@@ -387,12 +390,14 @@ export function ComposerContextChips(props: ComposerContextProps) {
           </span>
           <span className="cave-context-chip__text">{projectLabel}</span>
           <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-        </button>
+        </Button>
       ) : null}
-      <button
+      <Button
+        variant="ghost"
+        density="compact"
         ref={runtimeRef}
         type="button"
-        className="cave-context-chip cave-context-chip--runtime focus-ring"
+        className="cave-context-chip cave-context-chip--runtime text-muted-foreground"
         disabled={props.disabled || context.config.modelDisabled}
         aria-haspopup="menu"
         aria-expanded={menu === "runtime"}
@@ -405,11 +410,13 @@ export function ComposerContextChips(props: ComposerContextProps) {
         </span>
         <span className="cave-context-chip__text">{context.runtimeName}</span>
         <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="ghost"
+        density="compact"
         ref={modelRef}
         type="button"
-        className="cave-context-chip cave-context-chip--model focus-ring"
+        className="cave-context-chip cave-context-chip--model text-muted-foreground"
         disabled={props.disabled || context.config.modelDisabled}
         aria-haspopup="menu"
         aria-expanded={menu === "model"}
@@ -422,12 +429,14 @@ export function ComposerContextChips(props: ComposerContextProps) {
         </span>
         <span className="cave-context-chip__text">{modelLabel}</span>
         <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-      </button>
+      </Button>
       {(context.hasGit || context.controlChips.length > 0) ? (
-        <button
+        <Button
+          variant="ghost"
+          density="compact"
           ref={optionsRef}
           type="button"
-          className="cave-context-chip cave-context-chip--options focus-ring"
+          className="cave-context-chip cave-context-chip--options text-muted-foreground"
           aria-label="More composer options"
           title="Branch, thinking and speed"
           aria-expanded={optionsOpen}
@@ -435,14 +444,16 @@ export function ComposerContextChips(props: ComposerContextProps) {
           onClick={(event) => { event.currentTarget.focus(); setMenu(null); setOptionsOpen((open) => !open); }}
         >
           <Icon name="ph:sliders-horizontal" width={14} aria-hidden />
-        </button>
+        </Button>
       ) : null}
       <div id={optionsId} className="cave-context-controls__secondary" hidden={!optionsOpen}>
       {context.hasGit && context.worktree ? (
-        <button
+        <Button
+          variant="ghost"
+          density="compact"
           ref={worktreeRef}
           type="button"
-          className="cave-context-chip focus-ring"
+          className="cave-context-chip text-muted-foreground"
           disabled={props.disabled}
           aria-haspopup="menu"
           aria-expanded={menu === "worktree"}
@@ -455,13 +466,15 @@ export function ComposerContextChips(props: ComposerContextProps) {
           </span>
           <span className="cave-context-chip__text">{context.worktree}</span>
           <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-        </button>
+        </Button>
       ) : null}
       {context.hasGit ? (
-        <button
+        <Button
+          variant="ghost"
+          density="compact"
           ref={branchRef}
           type="button"
-          className="cave-context-chip focus-ring"
+          className="cave-context-chip text-muted-foreground"
           disabled={props.disabled}
           aria-haspopup="dialog"
           aria-expanded={menu === "branch"}
@@ -481,7 +494,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
             {context.count > 0 ? ` · +${context.count}` : ""}
           </span>
           <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-        </button>
+        </Button>
       ) : null}
       {/* Thinking · Speed: one chip per control the runtime reports for the
           selected model (#5896). They come and go with the capability report,
@@ -491,11 +504,13 @@ export function ComposerContextChips(props: ComposerContextProps) {
         const label = controlChipLabel(capability);
         const valueLabel = controlValueLabel(capability, props.modelControls?.[capability.family]);
         return (
-          <button
+          <Button
+            variant="ghost"
+            density="compact"
             key={capability.family}
             ref={controlAnchorRef(capability.family)}
             type="button"
-            className="cave-context-chip cave-context-chip--control focus-ring"
+            className="cave-context-chip cave-context-chip--control text-muted-foreground"
             data-control={capability.family}
             disabled={props.disabled || context.config.modelDisabled}
             aria-haspopup="menu"
@@ -509,7 +524,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
             </span>
             <span className="cave-context-chip__text">{label} · {valueLabel}</span>
             <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-          </button>
+          </Button>
         );
       })}
 

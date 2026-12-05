@@ -25,8 +25,8 @@ assert.match(
 
 assert.match(
   workspace,
-  /onStartChat=\{/,
-  "Workspace should wire HomeComposer.onStartChat to open a new chat with the prompt",
+  /startWorkspaceChat\(\{[\s\S]*?initialDraft: task\.title,[\s\S]*?origin: "board"/,
+  "The legacy task handoff opens Chat with an editable draft",
 );
 
 assert.match(

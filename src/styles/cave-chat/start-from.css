@@ -279,29 +279,6 @@
   font-size: var(--text-2xs);
 }
 
-.cave-sf__page-button {
-  display: grid;
-  width: var(--space-7);
-  height: var(--space-7);
-  place-items: center;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.cave-sf__page-button:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.cave-sf__page-button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
 @media (max-width: 760px) {
   .cave-sf__head-note {
     display: none;

@@ -37,6 +37,15 @@ test("Backup accepts a file from the keyboard before a separate restore", async 
   expect(restoreCalls).toBe(0);
   await label.scrollIntoViewIfNeeded();
   await label.screenshot({ path: info.outputPath("choose-backup.png") });
+
+  const passphrase = page.getByLabel("Backup passphrase");
+  await expect(passphrase).toHaveAttribute("data-slot", "input");
+  await expect(passphrase).toHaveAttribute("type", "password");
+  await passphrase.fill("preview-only-phrase");
+  await expect(page.getByRole("button", { name: "Restore", exact: true })).toBeEnabled();
+  await passphrase.clear();
+  await expect(page.getByRole("button", { name: "Restore", exact: true })).toBeDisabled();
+  expect(restoreCalls).toBe(0);
 });
 
 test("Profile previews a chosen portrait and enables Save changes", async ({ page }) => {

@@ -386,7 +386,7 @@ export function JournalAutomationCard({
             The Coven daemon&apos;s Automations service isn&apos;t reachable, so {familiarName}&apos;s daily
             reflection can&apos;t be scheduled or run from here. Start or update the daemon, then retry.
           </p>
-          <Disclosure className="journal-details" summary="Details">
+          <Disclosure className="journal-details" summary="Details" preview="Error message">
             <DisclosureSection>
               <code>{state.error}</code>
             </DisclosureSection>
@@ -401,7 +401,7 @@ export function JournalAutomationCard({
             <Icon name="ph:warning" width={12} aria-hidden />
             Couldn&apos;t load the daily reflection schedule.
           </p>
-          <Disclosure className="journal-details" summary="Details">
+          <Disclosure className="journal-details" summary="Details" preview="Error message">
             <DisclosureSection>
               <code>{state.error}</code>
             </DisclosureSection>
@@ -501,7 +501,7 @@ export function JournalAutomationCard({
                 need signing in — check it with <code>coven doctor</code>, or pick another harness above.
               </p>
               {lastRun?.sessionId ? (
-                <Disclosure className="journal-details" summary="Details">
+                <Disclosure className="journal-details" summary="Details" preview="Session command">
                   <DisclosureSection>
                     <code>coven attach {lastRun.sessionId}</code>
                   </DisclosureSection>
@@ -539,7 +539,7 @@ export function JournalAutomationCard({
                 {lastRunFailure?.hint ?? "Open the session for the full log, or Run now to try again."}
               </p>
               {lastRun?.sessionId ? (
-                <Disclosure className="journal-details" summary="Details">
+                <Disclosure className="journal-details" summary="Details" preview="Session command">
                   <DisclosureSection>
                     <code>coven attach {lastRun.sessionId}</code>
                   </DisclosureSection>

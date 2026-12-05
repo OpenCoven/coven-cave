@@ -69,7 +69,8 @@ test("empty setup offers manual entry without connecting or reading the clipboar
   expect(input().props.value).toBe("");
   expect(value().props.value).toBe("");
   expect(value().props.autoComplete).toBe("off");
-  expect(renderer.root.findByType("details").props.open).toBeFalsy();
+  const storageOptions = renderer.root.find(node => node.type === "button" && nodeText(node).includes("Storage and other options"));
+  expect(storageOptions.props["aria-expanded"]).toBe(false);
   expect(clipboardRead).not.toHaveBeenCalled();
   expect(requests).toEqual([{ url: "/api/vault", method: "GET", body: undefined }]);
   await act(async () => buttons("Cancel")[0].props.onClick());

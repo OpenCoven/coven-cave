@@ -36,6 +36,8 @@ import {
   type TerminalWriterHandle,
 } from "@/components/bottom-terminal";
 import { SeparatorHandle } from "@/components/ui/separator-handle";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import { useAnnouncer } from "@/components/ui/live-region";
 import {
@@ -337,36 +339,30 @@ export function CodeTerminalWorkspace({
             <span className="code-terminal-pane__name">{label}</span>
             {isFocused ? <span className="code-terminal-pane__badge">Focused</span> : null}
             <span className="code-terminal-pane__actions">
-              <button
-                type="button"
-                className="focus-ring code-terminal-pane__action"
+              <IconButton
+                icon="ph:columns"
+                size="sm"
                 aria-label={`Split ${label} right`}
                 title={paneCanSplitRight ? "Split right" : splitBlockedTitle}
                 disabled={!paneCanSplitRight}
                 onClick={() => handleSplit(paneId, "horizontal")}
-              >
-                <Icon name="ph:columns" width={12} height={12} />
-              </button>
-              <button
-                type="button"
-                className="focus-ring code-terminal-pane__action"
+              />
+              <IconButton
+                icon="ph:rows"
+                size="sm"
                 aria-label={`Split ${label} down`}
                 title={paneCanSplitDown ? "Split down" : splitBlockedTitle}
                 disabled={!paneCanSplitDown}
                 onClick={() => handleSplit(paneId, "vertical")}
-              >
-                <Icon name="ph:rows" width={12} height={12} />
-              </button>
+              />
               {isPrimary ? null : (
-                <button
-                  type="button"
-                  className="focus-ring code-terminal-pane__action"
+                <IconButton
+                  icon="ph:x"
+                  size="sm"
                   aria-label={`Close ${label}`}
                   title={`Close terminal (${platformizeHint(CODE_ROOM_SHORTCUT_HINTS["close-terminal"], keys)})`}
                   onClick={() => handleClose(paneId)}
-                >
-                  <Icon name="ph:x" width={12} height={12} />
-                </button>
+                />
               )}
             </span>
           </header>
@@ -434,9 +430,11 @@ export function CodeTerminalWorkspace({
           {paneCount === 1 ? "1 terminal" : `${paneCount} terminals`}
         </span>
         <div className="code-terminal-workspace__actions">
-          <button
-            type="button"
-            className="focus-ring code-terminal-workspace__action"
+          <Button
+            variant="ghost"
+            size="sm"
+            leadingIcon={focusMode ? "ph:arrows-in-simple" : "ph:corners-out"}
+            className="code-terminal-workspace__action"
             aria-pressed={focusMode}
             // A toggle keeps one name; aria-pressed says whether it is on. A
             // name that flipped with the state read "Exit focused terminal,
@@ -446,15 +444,16 @@ export function CodeTerminalWorkspace({
             disabled={paneCount < 2}
             onClick={toggleFocusMode}
           >
-            <Icon name={focusMode ? "ph:arrows-in-simple" : "ph:corners-out"} width={12} height={12} />
             {/* One visible word too: the name must contain what is shown, and
                 "All panes" was not in it (#5729). The icon and pressed state
                 say which way it is set. */}
             Focus
-          </button>
-          <button
-            type="button"
-            className="focus-ring code-terminal-workspace__action"
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            leadingIcon="ph:columns"
+            className="code-terminal-workspace__action"
             aria-label="Split terminal right"
             title={
               canSplitRight
@@ -464,12 +463,13 @@ export function CodeTerminalWorkspace({
             disabled={!canSplitRight}
             onClick={() => handleSplit(focusedPaneId, "horizontal")}
           >
-            <Icon name="ph:columns" width={12} height={12} />
             Split right
-          </button>
-          <button
-            type="button"
-            className="focus-ring code-terminal-workspace__action"
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            leadingIcon="ph:rows"
+            className="code-terminal-workspace__action"
             aria-label="Split terminal down"
             title={
               canSplitDown
@@ -479,12 +479,13 @@ export function CodeTerminalWorkspace({
             disabled={!canSplitDown}
             onClick={() => handleSplit(focusedPaneId, "vertical")}
           >
-            <Icon name="ph:rows" width={12} height={12} />
             Split down
-          </button>
-          <button
-            type="button"
-            className="focus-ring code-terminal-workspace__action"
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            leadingIcon="ph:broadcast"
+            className="code-terminal-workspace__action"
             aria-pressed={broadcast}
             // Broadcast is meaningless with one pane, and enabling it there
             // would leave a pressed toggle that does nothing.
@@ -493,9 +494,8 @@ export function CodeTerminalWorkspace({
             title={`Type once, send to every terminal (${platformizeHint(CODE_ROOM_SHORTCUT_HINTS["toggle-broadcast"], keys)})`}
             onClick={handleToggleBroadcast}
           >
-            <Icon name="ph:broadcast" width={12} height={12} />
             Broadcast
-          </button>
+          </Button>
           {trailingActions}
         </div>
       </div>

@@ -204,7 +204,10 @@ test("completed assistant responses render editorial Markdown and accessible con
     bubble.getByRole("button", { name: "Copy completed response" }),
   ).toBeVisible();
   await expect(bubble.getByRole("button", { name: "Retry response" })).toBeVisible();
-  await bubble.getByRole("button", { name: "Collapse", exact: true }).click();
+  await expect(bubble.getByRole("button", { name: "Retry response" })).toHaveText("Retry");
+  const collapse = bubble.getByRole("button", { name: "Collapse", exact: true });
+  await expect(collapse).toHaveAttribute("data-slot", "button");
+  await collapse.click();
   await expect(bubble.getByText("Response collapsed")).toBeVisible();
   await bubble.getByRole("button", { name: "Expand", exact: true }).click();
 
@@ -215,6 +218,59 @@ test("completed assistant responses render editorial Markdown and accessible con
     "aria-checked",
     "false",
   );
+});
+
+test("reply and edit keep the transcript actions reachable and preserve an existing draft", async ({ page, isMobile }) => {
+  await setup(page);
+  await page.goto("/?mode=chat#chat-s-response-complete", { waitUntil: "domcontentloaded" });
+
+  const main = page.getByTestId("chat-main");
+  const reply = main.getByRole("button", { name: "Reply to message", exact: true });
+  const edit = main.getByRole("button", { name: "Edit message", exact: true });
+  const composer = main.getByRole("textbox", { name: "Message", exact: true });
+  await expect(reply).toBeEnabled({ timeout: 30_000 });
+  if (isMobile) {
+    const minSize = await edit.evaluate((button) => parseFloat(getComputedStyle(button).getPropertyValue("--touch-target")));
+    const box = await edit.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(minSize);
+    expect(box?.height).toBeGreaterThanOrEqual(minSize);
+    await reply.tap();
+  } else {
+    await reply.focus();
+    await expect(reply).toBeFocused();
+    await reply.press("Enter");
+  }
+  await expect(main.getByRole("button", { name: "Cancel reply" })).toBeVisible();
+  await main.getByRole("button", { name: "Cancel reply" }).click();
+  await edit.focus();
+  await edit.press("Enter");
+  await expect(composer).toHaveValue("Show response output");
+  await composer.fill("Keep my draft");
+  await edit.click();
+  await expect(composer).toHaveValue("Keep my draft");
+  await expect(main.getByRole("button", { name: "Read response aloud", includeHidden: true })).toHaveCount(0);
+});
+
+test("dismissing a reflection error leaves the active conversation and draft intact", async ({ page, isMobile }) => {
+  // Reflection starts in the wide header. Its error can outlive a viewport resize.
+  const originalViewport = page.viewportSize();
+  if (isMobile) await page.setViewportSize({ width: 1100, height: 800 });
+  await setup(page);
+  await page.route("**/api/chat/generate/enhance", (route) => route.fulfill({ status: 503, body: "" }));
+  await page.goto("/?mode=chat#chat-s-response-complete", { waitUntil: "domcontentloaded" });
+  const main = page.getByTestId("chat-main");
+  await expect(main.getByText("Show response output", { exact: true })).toBeVisible({ timeout: 30_000 });
+  const composer = main.getByRole("textbox", { name: "Message", exact: true });
+  await composer.fill("Keep this draft");
+  await main.getByRole("button", { name: "Session options" }).click();
+  await page.getByRole("menuitem", { name: "Reflect on this thread" }).click();
+  const alert = main.getByRole("alert").filter({ hasText: "chat bridge 503" });
+  await expect(alert).toBeVisible();
+  if (isMobile && originalViewport) await page.setViewportSize(originalViewport);
+  await alert.getByRole("button", { name: "Dismiss reflection error" }).press("Enter");
+  await expect(alert).toHaveCount(0);
+  await expect(composer).toHaveValue("Keep this draft");
+  await expect(main.getByText("Show response output", { exact: true })).toBeVisible();
 });
 
 test("wide code, tables and URLs scroll inside the reply instead of widening it", async ({ page }) => {
@@ -251,29 +307,20 @@ test("interrupted responses preserve partial text and keep Retry visible", async
   await expect(bubble.getByRole("button", { name: "Retry response" })).toBeVisible();
 });
 
-test("run skills open one complete ledger and return focus after closing", async ({
-  page,
-}) => {
+test("settled run activity opens the complete skill record and restores focus", async ({ page }) => {
   await setup(page);
   await page.goto("/?mode=chat#chat-s-response-complete", { waitUntil: "domcontentloaded" });
-
-  const verificationCard = page.getByRole("button", {
-    name: /Open details for skill verification-before-completion/,
-  });
-  await expect(verificationCard).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("textbox", { name: "Message", exact: true }).focus();
-  await verificationCard.click();
-
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Skills used in this run" })).toBeVisible();
-  await expect(dialog.getByText("brainstorming", { exact: true })).toBeVisible();
+  const activity = page.getByRole("button", { name: "Run activity", exact: true });
+  await expect(activity).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Mapped the response structure")).toHaveCount(0);
+  await activity.click();
+  const dialog = page.getByRole("dialog", { name: "Run skills" });
+  await expect(dialog.getByRole("heading", { name: "Run skills" })).toBeVisible();
+  await expect(dialog.getByText("Mapped the response structure", { exact: true })).toBeVisible();
   await expect(dialog.getByText("verification-before-completion", { exact: true })).toBeVisible();
-  await expect(dialog.locator('[data-selected="true"]')).toContainText(
-    "verification-before-completion",
-  );
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(verificationCard).toBeFocused();
+  await expect(activity).toBeFocused();
 });
 
 test("reading older output retains the same visible composer", async ({ page }) => {
@@ -384,6 +431,88 @@ async function openControlledStream(page: Page, surface: "main" | "quick") {
 }
 
 for (const surface of ["main", "quick"] as const) {
+test(`${surface}: Run activity keeps the execution record compact and keyboard reachable at 320 px`, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const { main, emit } = await openControlledStream(page, surface);
+  const response = main.locator(".streaming-turn-response").last();
+  const longName = "verification".repeat(12);
+  const longNote = "Checked the rendered result and recorded a reproducible outcome. ".repeat(10).trim();
+  const shortNote = "Located the newer runs.";
+  const failureNote = "The fixture could not be loaded.";
+  await emit({
+    kind: "assistant_chunk",
+    text: [
+      "The run used several skills.",
+      `<coven:skill name="memory-recall" stage="done" note="${shortNote}" />`,
+      `<coven:skill name="${longName}" stage="running" note="${longNote}" />`,
+      `<coven:skill name="validation" stage="error" note="${failureNote}" />`,
+      '<coven:skill name="final-check" stage="loaded" />',
+    ].join("\n\n"),
+  });
+
+  const activity = response.getByRole("button", { name: "Run activity", exact: true });
+  await expect(activity).toBeVisible();
+  await expect(response.getByText(shortNote, { exact: true })).toHaveCount(0);
+  await expect(response.getByText(failureNote, { exact: true })).toBeVisible();
+  await expect(response.getByText("Running", { exact: true })).toBeVisible();
+  await expect(response.locator(".sr-only[role=status]", { hasText: "validation. Failed." })).toContainText(failureNote);
+  await activity.focus();
+  await page.keyboard.press("Enter");
+
+  const dialog = page.getByRole("dialog", { name: "Run skills" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Done", exact: true })).toHaveCount(0);
+  await expect(dialog.getByText(shortNote, { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/No execution detail reported/)).toBeVisible();
+  await expect(dialog.getByText(longName, { exact: true })).toBeVisible();
+  const detail = dialog.getByRole("button", { name: `Execution detail for ${longName}` });
+  await expect(detail).toBeVisible();
+  await expect(dialog.getByText(longNote, { exact: true })).toBeHidden();
+  await page.keyboard.press("Tab");
+  await expect(detail).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByText(longNote, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(longNote, { exact: true })).toBeHidden();
+  await expect(detail).toBeFocused();
+
+  const rows = dialog.getByRole("listitem");
+  const originalRow = await rows.nth(1).elementHandle();
+  await emit({ kind: "assistant_chunk", text: `\n<coven:skill name="${longName}" stage="done" note="${longNote}" />\n` });
+  await expect(rows.nth(1).getByText("Completed", { exact: true })).toBeVisible();
+  expect(await rows.nth(1).evaluate((row, original) => row === original, originalRow)).toBe(true);
+  await expect(detail).toBeFocused();
+  await expect(dialog.getByRole("status")).toContainText("Completed");
+  expect(await dialog.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= window.innerWidth && element.scrollWidth <= element.clientWidth;
+  })).toBe(true);
+
+  await dialog.screenshot({ path: testInfo.outputPath(`${surface}-run-skills-320.png`) });
+  for (const appearance of [{ mode: "light", theme: "" }, { mode: "dark", theme: "tide" }]) {
+    await page.locator("html").evaluate((element, { mode, theme }) => {
+      element.dataset.mode = mode;
+      if (theme) element.dataset.theme = theme;
+      else delete element.dataset.theme;
+    }, appearance);
+    await expect(dialog.getByText(shortNote, { exact: true })).toBeVisible();
+    await dialog.screenshot({ path: testInfo.outputPath(`${surface}-run-skills-320-${appearance.theme || appearance.mode}.png`) });
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(activity).toBeFocused();
+
+  await emit({ kind: "error", message: "The test provider disconnected." });
+  await emit({ kind: "done", sessionId: "s-response-complete", isError: true });
+  const retry = response.getByRole("button", { name: "Retry response", exact: true });
+  await expect(retry).toHaveCount(1);
+  await expect(response.getByRole("listitem").filter({ hasText: failureNote }).getByRole("button", {
+    name: "Retry response", exact: true,
+  })).toBeVisible();
+});
+
 test(`${surface}: failed streaming preserves partial text and keeps Retry visible`, async ({ page }) => {
   const { main, emit } = await openControlledStream(page, surface);
   const partial = "The provider returned a useful partial answer before the connection ended.";

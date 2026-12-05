@@ -6,6 +6,7 @@
 // This is the body of an opened thread row rather than a third pane: the
 // question "why did this thread fray?" is answered where the fray is named,
 // so nothing about one thread's verdict lives a scroll away from the verdict.
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { Icon } from "@/lib/icon";
 import {
@@ -101,10 +102,9 @@ export function StrandInspector({
             Each strand is one fiber of commitment — a thread survives a channel only if its
             strands survive that channel
           </span>
-          <button type="button" className="wv-ghost wv-ghost--sm focus-ring" onClick={onTraceThread}>
-            <Icon name="ph:path" aria-hidden />
+          <Button variant="ghost" size="sm" leadingIcon="ph:path" onClick={onTraceThread}>
             Trace verdict
-          </button>
+          </Button>
         </div>
 
         {strandsState.kind === "loading" ? (

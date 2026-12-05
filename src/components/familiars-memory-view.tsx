@@ -845,14 +845,15 @@ export function FamiliarsMemoryView({
                   </div>
                 )}
                 {unifiedRows.length > fileLimit ? (
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    fullWidth
+                    leadingIcon="ph:caret-down"
                     onClick={() => setFileLimit((current) => current + FILE_PAGE)}
-                    className="focus-ring flex w-full items-center justify-center gap-1.5 border-t border-[var(--border-hairline)] px-3 py-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
                   >
-                    <Icon name="ph:caret-down" width={11} />
                     Show more · {fileLimit} of {unifiedRows.length}
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             </section>

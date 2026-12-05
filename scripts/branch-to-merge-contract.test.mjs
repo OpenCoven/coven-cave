@@ -261,7 +261,7 @@ test("skill refreshes origin before creating a branch from origin/main", () => {
   );
   const fetch = phaseZero.indexOf("git fetch origin");
   const create = phaseZero.indexOf("git worktree add --no-track");
-  const ownershipReview = phaseZero.indexOf("28-worktree budget review");
+  const ownershipReview = phaseZero.indexOf("50-worktree budget review");
 
   assert.ok(fetch !== -1, "Phase 0 must refresh origin before branching");
   assert.ok(create !== -1, "Phase 0 must use the no-track creation path");
@@ -361,7 +361,7 @@ test("skill carries no Beads recipes and keeps legacy-status boundaries", () => 
 });
 
 test("skill preserves budgets and uncertainty without reviving the legacy creator", () => {
-  assert.match(workflow, /28 registered worktrees/);
+  assert.match(workflow, /50 registered worktrees/);
   assert.match(workflow, /including its primary worktree/);
   assert.match(workflow, /preserve existing units and\s+obtain an attributed, scoped exception on the issue before creating another/);
   assert.match(skill, /Worktree budget reached \| Preserve existing units/);

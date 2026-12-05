@@ -263,20 +263,6 @@ assert.match(
   /\(controlsOverride\?\.runtimeHost \?\? runtimeHost\)/,
   "an explicit host pick (or the home composer's initial pick) rides the send body; auto stays absent",
 );
-// Home composer: host pick is threaded into the opened chat via initialControls.
-// The ComposerHostChip was removed from the home toolbar (run-rail removed); runtimeHost
-// state persists so future sessions pick up the correct host via initialControls.
-const homeComposer = readFileSync(new URL("./home-composer.tsx", import.meta.url), "utf8");
-assert.match(
-  homeComposer,
-  /const \[runtimeHost, setRuntimeHost\] = useState<string \| null>\(null\)/,
-  "the home composer still tracks runtimeHost for threading into initialControls",
-);
-assert.match(
-  homeComposer,
-  /initialControls: initialChatControls/,
-  "the home composer threads host and staged model intent into the opened chat",
-);
 assert.match(
   source,
   /ph:phone/,

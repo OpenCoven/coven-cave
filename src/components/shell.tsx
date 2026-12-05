@@ -24,7 +24,7 @@ import { UpdateBannerTrigger } from "@/components/update-available";
 import { OpenCovenToolsBannerTrigger } from "@/components/open-coven-tools-update";
 import { CaveHomeMigrationBannerTrigger } from "@/components/cave-home-migration-banner";
 import { SetupProgressBannerTrigger } from "@/components/onboarding-setup-banner";
-import { DesktopHistoryNav } from "@/components/desktop-history-nav";
+import { DesktopHistoryNav, type WorkspaceHistoryNavigation } from "@/components/desktop-history-nav";
 import { useIsMobile } from "@/lib/use-viewport";
 import { useMacTrafficLightsForNavState } from "@/lib/use-mac-traffic-lights";
 import { MobileDrawer, type MobileDrawerSlot } from "@/components/mobile-drawer";
@@ -365,12 +365,7 @@ function ShellInner({
   navPolicy?: ShellNavPolicy;
   listPolicy?: ShellListPolicy;
   panelShortcutOverrides?: Partial<PanelShortcutBindings>;
-  historyNavigation?: {
-    canGoBack: boolean;
-    canGoForward: boolean;
-    goBack: () => void;
-    goForward: () => void;
-  };
+  historyNavigation?: WorkspaceHistoryNavigation;
 }, ref: ForwardedRef<ShellHandle>) {
   const keys = useKeySymbols();
   const navRef = useRef<PanelImperativeHandle | null>(null);
@@ -1565,34 +1560,6 @@ function ShellInner({
       </CovenButton>
     ) : null
   );
-  // Workspace owns its destination stack, while the other shell surfaces use
-  // browser history. Keep the app-scoped boundary controls intact there and
-  // reuse the shared browser controls everywhere else.
-  const historyNav = historyNavigation ? (
-      <div className="shell-top-history" role="group" aria-label="History">
-        <button
-          type="button"
-          className="shell-top-toggle focus-ring"
-          aria-label="Go back"
-          title={historyNavigation.canGoBack ? "Back" : "No previous destination"}
-          disabled={!historyNavigation?.canGoBack}
-          onClick={historyNavigation.goBack}
-        >
-          <Icon name="ph:caret-left" width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
-        </button>
-        <button
-          type="button"
-          className="shell-top-toggle focus-ring"
-          aria-label="Go forward"
-          title={historyNavigation.canGoForward ? "Forward" : "No next destination"}
-          disabled={!historyNavigation?.canGoForward}
-          onClick={historyNavigation.goForward}
-        >
-          <Icon name="ph:caret-right" width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
-        </button>
-      </div>
-    ) : <DesktopHistoryNav />;
-
   return (
     <div
       className="shell-frame flex h-full w-full flex-col"
@@ -1619,7 +1586,7 @@ function ShellInner({
       <div className="shell-top" data-tauri-drag-region="deep">
         <div className="shell-titlebar-drag-lane" data-tauri-drag-region="deep" aria-hidden="true" />
         {navToggle}
-        {historyNav}
+        <DesktopHistoryNav navigation={historyNavigation} />
         <div className="shell-top__bar" data-tauri-drag-region="deep">{renderedTopBar}</div>
         {rightChatToggle}
       </div>

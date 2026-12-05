@@ -6,7 +6,6 @@ import { computeNextOccurrence, type Recurrence } from "@/lib/inbox-recurrence";
 import { parseWhen } from "@/lib/parse-when";
 import { describeRecurrence, nextOccurrences } from "@/lib/schedule-plan";
 import { parseCron } from "@/lib/cron";
-import { Icon } from "@/lib/icon";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { readDateTimePrefs } from "@/lib/datetime-format";
 import { useIsCoarsePointer } from "@/lib/use-viewport";
@@ -457,7 +456,7 @@ export function NewReminderModal({
               className="h-px bg-[linear-gradient(90deg,transparent,var(--border-hairline)_18%,var(--border-hairline)_82%,transparent)]"
             />
 
-            <Button
+            <Button data-disclosure-trigger=""
               variant="ghost"
               size="sm"
               aria-expanded={detailsOpen}
@@ -465,17 +464,12 @@ export function NewReminderModal({
               onClick={() => setDetailsOpen((open) => !open)}
               className="!h-auto !p-0 !text-[length:var(--text-sm)] !font-medium !text-[var(--text-secondary)] hover:!bg-transparent hover:!text-[var(--text-primary)]"
             >
-              <Icon
-                name="ph:caret-right"
-                width={12}
-                aria-hidden
-                className={`transition-transform ${detailsOpen ? "rotate-90" : ""}`}
-              />
+
               {detailsOpen ? "Hide details" : "Adjust details"}
             </Button>
 
             {detailsOpen ? (
-              <div
+              <div data-disclosure-content=""
                 id="new-reminder-details"
                 className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2"
               >

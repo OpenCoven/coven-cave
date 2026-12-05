@@ -56,8 +56,6 @@ async function setup(page: Page) {
 
 async function openSplit(page: Page) {
   await page.goto("/?mode=chat");
-  await page.waitForTimeout(500);
-  await page.keyboard.press("Meta+2");
   await page.waitForSelector(".chat-surface", { timeout: 30_000 });
   await page.getByRole("button", { name: /Alpha planning thread/ }).first().click();
   const beta = page.getByRole("button", { name: /Beta review thread/ }).first();

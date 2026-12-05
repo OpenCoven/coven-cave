@@ -129,8 +129,8 @@ assert.doesNotMatch(
 );
 assert.match(
   main,
-  /onRetry=\{turn\.error \? onRegenerate : undefined\}/,
-  "only failed turns expose shared Retry",
+  /const retryResponse = turn\.error \? onRegenerate : undefined;[\s\S]*onRetryResponse=\{retryFromSkillRun\}[\s\S]*onRetry=\{retryFromSkillRun \? undefined : retryResponse\}/,
+  "only failed turns expose Retry, with one action next to a failed skill when applicable",
 );
 assert.match(main, /canContinue=\{false\}/, "Main Chat does not claim unsupported continuation");
 assert.match(

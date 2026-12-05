@@ -4,20 +4,19 @@
 // vocabulary as the shared workspace destination policy. The policy itself
 // now composes page-registry titles with the workspace navigation metadata, so
 // this pins the cross-check plus the two hand-written spots that CAN drift:
-// the "Tasks: …" board-view rows and the ⌘1–⌘5 help entry.
+// the "Tasks: …" board-view rows and the numbered shortcut help.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SHORTCUT_GROUPS } from "../lib/keyboard-shortcuts.ts";
 import { paletteDestinations } from "../lib/workspace-destination-policy.ts";
 import { workspacePageDefinition } from "../lib/workspace-page-registry.ts";
-import { WORKSPACE_NAV_ITEMS } from "../lib/workspace-navigation.ts";
+import { WORKSPACE_NAV_ITEMS, WORKSPACE_SHORTCUT_ITEMS } from "../lib/workspace-navigation.ts";
 
 const palette = readFileSync(new URL("./command-palette.tsx", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const sheet = readFileSync(new URL("./shortcuts-sheet.tsx", import.meta.url), "utf8");
 
 const labels = new Map(WORKSPACE_NAV_ITEMS.map((item) => [item.id, item.label]));
-const kbds = new Map(WORKSPACE_NAV_ITEMS.map((item) => [item.id, item.kbd]));
 const destinations = paletteDestinations();
 assert.ok(destinations.length > 0, "paletteDestinations() should stay populated");
 
@@ -64,35 +63,20 @@ for (const label of boardViewLabels) {
   );
 }
 
-// ── ⌘1–⌘5 help lists exactly the shortcut surfaces, in order, by canonical
-//    name — cross-checked against workspace.tsx's SURFACE_ORDER dispatch and
-//    the shared destination metadata ──────────────────────────────────────────
-const surfaceOrderBlock = workspace.match(/const SURFACE_ORDER: WorkspaceMode\[\] = \[([\s\S]*?)\]/)?.[1];
-assert.ok(surfaceOrderBlock, "SURFACE_ORDER should be extractable from workspace.tsx");
-const surfaceOrder = [...surfaceOrderBlock.matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
-assert.equal(surfaceOrder.length, 5, "⌘1–⌘5 dispatches five surfaces");
-
-const orderedLabels = surfaceOrder.map((id) => {
-  const destination = destinations.find((candidate) => candidate.id === id);
-  assert.ok(destination, `SURFACE_ORDER mode "${id}" must stay palette-reachable`);
-  return destination.title;
-});
-assert.equal(
-  SHORTCUT_GROUPS.find(
-    (group) => group.id === "panels",
-  )?.entries.find((entry) => entry.keys === "⌘1–⌘5")?.description,
-  `Jump to a surface (${orderedLabels.join(", ")})`,
-  `the shortcut help must list the ⌘1–⌘5 surfaces as "${orderedLabels.join(", ")}" (canonical, dispatch order)`,
+// The shortcut help and key dispatch share the retained workspace destinations.
+assert.match(workspace, /WORKSPACE_SHORTCUT_ITEMS\.find\(\(\{ kbd \}\) => kbd === `⌘\$\{e\.key\}`\)\?\.id/);
+assert.deepEqual(
+  WORKSPACE_SHORTCUT_ITEMS.map(({ id }) => id),
+  ["chat", "board", "inbox", "browser"],
+  "Chat starts the numbered shortcuts, followed by the retained destinations",
 );
-
-// The navigation registry's per-row kbd hints agree with the same dispatch order.
-surfaceOrder.forEach((id, i) => {
-  assert.equal(
-    kbds.get(id),
-    `⌘${i + 1}`,
-    `surface "${id}" should advertise ⌘${i + 1} to match SURFACE_ORDER`,
-  );
-});
+const panelShortcuts = SHORTCUT_GROUPS.find(({ id }) => id === "panels")?.entries ?? [];
+for (const [index, { id, kbd, label }] of WORKSPACE_SHORTCUT_ITEMS.entries()) {
+  assert.equal(kbd, `⌘${index + 1}`);
+  assert.equal(destinations.find((destination) => destination.id === id)?.title, label);
+  assert.equal(panelShortcuts.find(({ keys }) => keys === kbd)?.description, `Open ${label}`);
+}
+assert.ok(!panelShortcuts.some(({ keys }) => keys === "⌘5" || keys === "⌘1–⌘5"));
 
 // ── The shortcuts sheet renders the shared catalog (no second copy) ──────────
 assert.match(

@@ -1,6 +1,6 @@
 // Emit source locations for migration and review. A JSX use is not itself a duplicate.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, normalize } from "node:path";
+import { dirname, join, normalize, sep } from "node:path";
 import postcss from "postcss";
 import ts from "typescript";
 
@@ -110,6 +110,32 @@ function factoryInputType(props) {
   return "text";
 }
 
+function staticJsxText(attribute) {
+  const value = attribute?.initializer;
+  const literal = value && ts.isJsxExpression(value) ? value.expression : value;
+  return literal && ts.isStringLiteralLike(literal) ? literal.text : undefined;
+}
+
+// Only tokens bounded on both sides by literal whitespace or the edge of
+// the template are certain. An interpolation can complete a partial name.
+function conditionalComponentClasses(attribute) {
+  const value = attribute?.initializer;
+  if (!value || !ts.isJsxExpression(value) || !value.expression || !ts.isTemplateExpression(value.expression)) return [];
+  const { head, templateSpans } = value.expression;
+  const parts = [head, ...templateSpans.map(span => span.literal)];
+  const names = new Set();
+  for (const [index, part] of parts.entries()) {
+    let literal = part.text;
+    if (index > 0) literal = literal.replace(/^\S+/, "");
+    if (index < parts.length - 1) literal = literal.replace(/\S+$/, "");
+    for (const token of literal.split(/\s+/)) {
+      if (/^[a-z][\w-]*__[a-z][\w-]*$/.test(token) && !token.includes("--")) names.add(token);
+    }
+  }
+  return names;
+}
+
+const conditionalControls = new Map();
 const factoryControls = [];
 const sites = [];
 const components = [];
@@ -152,7 +178,7 @@ const scan = (dir) => {
       if (isTsx && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))) {
         const tag = node.tagName.getText(source);
         const role = node.attributes.properties.find(a => ts.isJsxAttribute(a) && a.name.getText(source) === "role");
-        const roleName = role?.initializer && ts.isStringLiteral(role.initializer) ? role.initializer.text : "";
+        const roleName = staticJsxText(role) ?? "";
         const binding = imports.get(tag);
         const name = binding?.exported ?? tag;
         const family = ({ComposerModeTabs:"composer", Segmented:"fields", SegmentedControl:"fields", SegmentedRadioGroup:"fields", PropertyPill:"actions", SessionStatusPill:"feedback", Notice:"feedback"})[name] ?? familyOf(roleName) ?? familyOf(name) ?? familyOf(tag) ??
@@ -162,8 +188,15 @@ const scan = (dir) => {
         // count: a shared CSS rule alone doesn't prove duplicated behavior.
         if (controlTags.has(tag)) {
           const classAttribute = node.attributes.properties.find(a => ts.isJsxAttribute(a) && a.name.getText(source) === "className");
-          if (classAttribute?.initializer && ts.isStringLiteral(classAttribute.initializer)) {
-            const classes = classAttribute.initializer.text.trim().split(/\s+/).filter(Boolean).sort();
+          for (const token of conditionalComponentClasses(classAttribute)) {
+            const signature = [tag, roleName, "conditional", token].join(" ");
+            const locations = conditionalControls.get(signature) ?? [];
+            locations.push({ path, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 });
+            conditionalControls.set(signature, locations);
+          }
+          const className = staticJsxText(classAttribute);
+          if (className) {
+            const classes = className.trim().split(/\s+/).filter(Boolean).sort();
             if (classes.some(value => value !== "focus-ring" && value !== "sr-only")) {
               const key = [tag, roleName, ...classes].join(" ");
               const locations = repeatedControls.get(key) ?? [];
@@ -192,11 +225,35 @@ const totals = Object.fromEntries(Object.keys(families).map(key => [key, {
   candidateDefinitions: components.filter(site => site.family === key).length,
   cssRules: selectors.filter(site => site.family === key).length,
 }]));
-const repeatedPresentation = [...repeatedControls.entries()]
-  .filter(([, locations]) => new Set(locations.map(location => location.path)).size > 1)
-  .map(([signature, locations]) => ({ signature, locations }))
-  .sort((a, b) => b.locations.length - a.locations.length || a.signature.localeCompare(b.signature));
-const report = { totals, sites, factoryControls, components, selectors, repeatedPresentation };
-if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 2) + "\n");
-console.table(totals);
-console.log(`Found ${factoryControls.length} additional native controls created with React or DOM factories.`);
+const repeatedPresentation = [];
+const fileLocalPresentation = [];
+const presentationCounts = [];
+for (const [signature, locations] of repeatedControls) {
+  if (locations.length < 2) continue;
+  const byFile = Map.groupBy(locations, location => location.path);
+  if (byFile.size > 1) repeatedPresentation.push({ signature, locations });
+  for (const [path, uses] of byFile) {
+    const entry = { signature, path: path.split(sep).join("/"), lines: uses.map(use => use.line) };
+    presentationCounts.push(entry);
+    if (uses.length > 1) fileLocalPresentation.push(entry);
+  }
+}
+repeatedPresentation.sort((a, b) => b.locations.length - a.locations.length || a.signature.localeCompare(b.signature));
+fileLocalPresentation.sort((a, b) => b.lines.length - a.lines.length || a.signature.localeCompare(b.signature) || a.path.localeCompare(b.path));
+const conditionalPresentation = [];
+for (const [signature, locations] of conditionalControls) {
+  if (locations.length < 2) continue;
+  conditionalPresentation.push({ signature, locations });
+  for (const [path, uses] of Map.groupBy(locations, location => location.path)) {
+    presentationCounts.push({ signature, path: path.split(sep).join("/"), lines: uses.map(use => use.line) });
+  }
+}
+conditionalPresentation.sort((a, b) => a.signature.localeCompare(b.signature));
+const report = { conditionalPresentation, totals, sites, factoryControls, components, selectors, repeatedPresentation, fileLocalPresentation };
+if (process.argv[2] === "--presentation-counts") {
+  console.log(JSON.stringify(presentationCounts));
+} else {
+  if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 2) + "\n");
+  console.table(totals);
+  console.log(`Found ${factoryControls.length} additional native controls created with React or DOM factories.`);
+}

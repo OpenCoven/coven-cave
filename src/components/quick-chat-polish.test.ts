@@ -55,7 +55,7 @@ assert.match(
 );
 assert.match(
   thread,
-  /onStop=\{streaming \? onStop : undefined\}[\s\S]*onRetry=\{message\.error && isLastAssistant \? onRegenerate : undefined\}[\s\S]*canContinue=\{false\}/,
+  /const retryResponse = message\.error && isLastAssistant \? onRegenerate : undefined;[\s\S]*onRetryResponse=\{retryFromSkillRun\}[\s\S]*onStop=\{streaming \? onStop : undefined\}[\s\S]*onRetry=\{retryFromSkillRun \? undefined : retryResponse\}[\s\S]*canContinue=\{false\}/,
   "Quick Chat exposes shared Stop and Retry without claiming unsupported continuation",
 );
 assert.doesNotMatch(
