@@ -6,6 +6,10 @@ Chat is the default workspace on desktop and phone. Older Home links and saved H
 
 The June [command-center plan](../superpowers/plans/2026-06-30-home-chat-code-command-center.md) and its [approved design](../superpowers/specs/2026-06-30-home-chat-code-command-center-design.md) are historical. The Chat-first decision supersedes their choice of Home as the primary launch surface. [Current room contract](../core-contract-and-room-boundaries.md)
 
+Chat reload recovery keeps a running turn visible and displays the saved reply once. Chromium checks used a production build, an isolated Coven daemon, and a controlled Hermes provider. They covered replies saved before and after reattachment, plus a real authorization refusal, transcript clearing, and return to Chats. First-familiar setup and pop-out Chat in the installed desktop app retain their separate acceptance checks. [Browser verification](https://github.com/OpenCoven/coven-cave/pull/6598) · [Installed desktop acceptance](https://github.com/OpenCoven/coven-cave/issues/6613)
+
+The retained Home preview includes shared disclosure improvements for Chats and other surfaces. Its owner can review those changes for the Chat-first workspace. [Shared disclosure follow-up](https://github.com/OpenCoven/coven-cave/issues/6604)
+
 Run skills uses a compact execution record in Main Chat and Quick Chat. The delivery evidence covers keyboard navigation, focus return, announcements and failure recovery. The separate human screen-reader acceptance remains tracked in [#5840](https://github.com/OpenCoven/coven-cave/issues/5840). [Run skills closeout](https://github.com/OpenCoven/coven-cave/issues/6647#issuecomment-7418319368)
 
 > Retirement (#5412): Review Desk and generic Comms Operations are removed.
