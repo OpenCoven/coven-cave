@@ -16,18 +16,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("keyboard opening enters the menu; arrows skip disabled options, wrap, and select", () => {
+test.each([false, true])("keyboard opening preserves menu navigation when initial focus is delayed (%s)", (deferred) => {
   let activeElement = null;
   const options = ["First", "Unavailable", "Last"].map((name, index) => ({
     name, disabled: index === 1, focus() { activeElement = this; },
   }));
+  let applyInitialFocus;
   const menu = {
+    contains: (element) => options.includes(element),
     querySelector: () => options[0],
     querySelectorAll: (selector) => selector.includes(":not(:disabled)")
       ? options.filter((option) => !option.disabled) : options,
   };
   vi.stubGlobal("document", { get activeElement() { return activeElement; }, querySelector: () => menu });
-  vi.stubGlobal("requestAnimationFrame", (callback) => { callback(); return 1; });
+  vi.stubGlobal("requestAnimationFrame", (callback) => { applyInitialFocus = callback; if (!deferred) callback(); return 1; });
   vi.stubGlobal("cancelAnimationFrame", () => {});
   const change = vi.fn();
   act(() => {
@@ -39,11 +41,17 @@ test("keyboard opening enters the menu; arrows skip disabled options, wrap, and 
   });
   const trigger = renderer.root.findByProps({ "aria-label": "Voice" });
   act(() => trigger.props.onClick({ detail: 0 }));
-  expect(activeElement).toBe(options[0]);
+  if (!deferred) expect(activeElement).toBe(options[0]);
   const press = (key) => {
     const body = renderer.root.findByProps({ role: "menu" });
     act(() => body.props.onKeyDown({ key, currentTarget: menu, preventDefault() {}, stopPropagation() {} }));
   };
+  if (deferred) {
+    press("End");
+    applyInitialFocus();
+    expect(activeElement).toBe(options[2]);
+    press("Home");
+  }
   press("ArrowDown");
   expect(activeElement).toBe(options[2]);
   press("ArrowDown");

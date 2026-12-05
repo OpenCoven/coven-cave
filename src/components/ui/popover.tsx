@@ -202,9 +202,10 @@ export function usePopoverInitialFocus(open: boolean, panelSelector: string) {
   useEffect(() => {
     if (!open) return;
     const focusFrame = requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLElement>(panelSelector)
-        ?.querySelector<HTMLElement>(
+      const panel = document.querySelector<HTMLElement>(panelSelector);
+      if (!panel || (document.activeElement && panel.contains(document.activeElement))) return;
+      panel
+        .querySelector<HTMLElement>(
           'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
         )
         ?.focus();
