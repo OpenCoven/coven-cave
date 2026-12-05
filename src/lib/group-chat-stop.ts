@@ -6,6 +6,7 @@ export type ActiveGroupReplyRun = {
   sessionId: string | null;
   scopeId: number;
   controller: AbortController;
+  stopRequested?: boolean;
 };
 
 export type GroupChatStopRequest = {
@@ -75,6 +76,7 @@ export async function stopActiveGroupReplyRuns(args: {
 }): Promise<GroupChatStopResult[]> {
   return Promise.all(
     args.entries.map(async (entry) => {
+      entry.stopRequested = true;
       let result: GroupChatStopResult;
       try {
         const response = await args.stopRun({
@@ -101,4 +103,29 @@ export async function stopActiveGroupReplyRuns(args: {
       return result;
     }),
   );
+}
+
+/** Read the exact assistant turn named by the terminal event after a Stop races completion. */
+export async function readGroupStopOutcome(
+  familiarId: string,
+  sessionId: string | null,
+  persistedTurnId: string | undefined,
+  signal: AbortSignal,
+): Promise<"stopped" | "finished" | "unknown"> {
+  if (!sessionId || !persistedTurnId) return "unknown";
+  try {
+    const response = await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}?toolOutputs=recent`, {
+      cache: "no-store",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    });
+    if (!response.ok) return "unknown";
+    const { conversation } = await response.json();
+    if (conversation?.sessionId !== sessionId || conversation.familiarId !== familiarId || !Array.isArray(conversation.turns)) return "unknown";
+    const turn = conversation.turns.find((row: { id?: string; role?: string } | null) =>
+      row?.id === persistedTurnId && row.role === "assistant");
+    if (!turn) return "unknown";
+    return turn.cancelled === true ? "stopped" : "finished";
+  } catch {
+    return "unknown";
+  }
 }

@@ -119,6 +119,7 @@ import { CovenRosterPopover, type CovenRosterEntry } from "@/components/coven-ro
 import {
   listActiveGroupReplyRuns,
   newGroupReplyRunId,
+  readGroupStopOutcome,
   registerActiveGroupReplyRun,
   stopActiveGroupReplyRuns,
   unregisterActiveGroupReplyRun,
@@ -833,7 +834,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         updateReply(reply.id, fn);
       };
       const replyController = new AbortController();
-      registerActiveGroupReplyRun(activeRunsRef.current, {
+      const activeRun = registerActiveGroupReplyRun(activeRunsRef.current, {
         runId: replyRunId,
         replyId: reply.id,
         groupId: group.id,
@@ -888,7 +889,15 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
               updateActiveGroupReplyRunSession(activeRunsRef.current, replyRunId, ev.sessionId);
               if (scopeId === runScopeRef.current) recordSession(group.id, reply.familiarId, ev.sessionId);
             }
-            if (ev.kind === "assistant_chunk") {
+            if (ev.kind === "done" && activeRun.stopRequested) {
+              const outcome = await readGroupStopOutcome(reply.familiarId, activeRun.sessionId, ev.persistedTurnId, signal);
+              apply(r => {
+                const terminal = applyGroupEvent(r, ev);
+                if (outcome === "finished") return terminal;
+                return { ...terminal, status: "error", outcome,
+                  error: outcome === "unknown" ? "Could not verify the outcome of the stop request." : undefined };
+              });
+            } else if (ev.kind === "assistant_chunk") {
               const canonicalText = responseText.append(ev.text);
               apply((r) => applyGroupEvent(r, {
                 kind: "assistant_replace", text: attentionText.replace(canonicalText),

@@ -145,7 +145,7 @@ export type GroupStreamEvent =
   | { kind: "assistant_replace"; text: string }
   | { kind: "progress"; label?: string; status?: "running" | "done" | "notice" | "error" }
   | { kind: "tool_use"; id?: string; name?: string; status?: ToolStatus }
-  | { kind: "done"; cancelled?: boolean; durationMs?: number; isError?: boolean; sessionId?: string; costUsd?: number }
+  | { kind: "done"; persistedTurnId?: string; durationMs?: number; isError?: boolean; sessionId?: string; costUsd?: number }
   | { kind: "error"; message: string; code?: string };
 
 // ---------------------------------------------------------------------------
@@ -220,8 +220,7 @@ export function applyGroupEvent(reply: GroupReply, ev: GroupStreamEvent): GroupR
     case "done":
       return {
         ...reply,
-        status: ev.cancelled || ev.isError ? "error" : "done",
-        outcome: ev.cancelled ? "stopped" : undefined,
+        status: ev.isError ? "error" : "done",
         sessionId: ev.sessionId ?? reply.sessionId,
         durationMs: ev.durationMs ?? reply.durationMs,
         costUsd: ev.costUsd ?? reply.costUsd,

@@ -1371,7 +1371,6 @@ test("draft mentions preserve identities through removal and display-name reuse"
 
 test("terminal cancellation distinguishes a stopped run from a completed sibling", () => {
   const requested = baseReply({ status: "streaming", text: "partial", stopRequested: true });
-  assert.equal(applyGroupEvent(requested, { kind: "done", cancelled: true }).outcome, "stopped");
   assert.equal(applyGroupEvent(requested, { kind: "done" }).status, "done");
   assert.equal(closeGroupReplyStream(requested).outcome, "unknown");
 });
