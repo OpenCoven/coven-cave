@@ -49,17 +49,6 @@ function freezePageMap<const Pages extends Record<string, WorkspacePageDefinitio
 const CODE_ROLE_SURFACE_MODE: RoleSurfaceMode = "surface:code";
 
 const WORKSPACE_MODE_PAGES = freezePageMap({
-  familiar: {
-    id: "familiar",
-    title: "Familiar",
-    canonicalId: "familiar",
-    variant: "default",
-    nav: "daily",
-    palette: "primary",
-    statusContext: "contextual",
-    split: "contextual",
-    landmark: "Familiar",
-  },
   agents: {
     id: "agents",
     title: "Familiars",
@@ -92,6 +81,17 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "persistent",
     split: "contextual",
     landmark: "Chat",
+  },
+  familiar: {
+    id: "familiar",
+    title: "Familiar",
+    canonicalId: "familiar",
+    variant: "default",
+    nav: "daily",
+    palette: "primary",
+    statusContext: "contextual",
+    split: "contextual",
+    landmark: "Familiar",
   },
   groupchat: {
     id: "groupchat",

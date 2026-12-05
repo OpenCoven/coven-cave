@@ -138,4 +138,12 @@ const novaBuild = await send({ ...novaDefault, permissionMode: "full" });
 assert.equal(novaBuild.status, 403, novaBuild.body);
 assert.equal(JSON.parse(novaBuild.body).code, "project_write_access_required");
 assert.equal((await calls()).length, 5);
+// A new client omits the legacy flag and receives the same registered workspace and grant.
+const defaultChat = await send({ familiarId: "nova", permissionMode: "read" });
+assert.equal(defaultChat.status, 200, defaultChat.body);
+assert.equal((await calls()).at(-1).cwd, await realpath(novaDirectory));
+const defaultBuild = await send({ familiarId: "nova", permissionMode: "full" });
+assert.equal(defaultBuild.status, 403, defaultBuild.body);
+assert.equal(JSON.parse(defaultBuild.body).code, "project_write_access_required");
+assert.equal((await calls()).length, 6);
 console.log("route-read-project-admission.integration.test.ts: ok");

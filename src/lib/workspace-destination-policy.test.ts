@@ -24,7 +24,7 @@ test("palette destinations expose only visible canonical destinations", () => {
   const destinations = paletteDestinations();
   assert.deepEqual(
     destinations.map(({ id }) => id),
-    ["browser", "calendar", "chat", "inbox", "board", "canvas", "marketplace", "grimoire"],
+    ["browser", "calendar", "chat", "familiar", "inbox", "board", "canvas", "marketplace", "grimoire"],
   );
   assert.ok(destinations.every(({ id, canonicalId, palette }) => id === canonicalId && palette !== "hidden"));
   assert.equal(new Set(destinations.map(({ id }) => id)).size, destinations.length);
@@ -60,7 +60,7 @@ test("the sidebar starts with Chat", () => {
   assert.ok(!ids.includes("home"));
 
   // Every former Home and Code destination now appears in the same list.
-  for (const id of ["chat", "board", "inbox", "browser", "grimoire"]) {
+  for (const id of ["chat", "familiar", "board", "calendar", "inbox", "browser", "grimoire"]) {
     assert.ok(ids.includes(id), `${id} should be present in the unified sidebar`);
   }
 
