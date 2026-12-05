@@ -9,7 +9,7 @@ import {
 } from "../src/lib/onboarding-bootstrap";
 import type { JournalMemoryStats } from "../src/lib/journal-memory-stats";
 import type { JournalRecord } from "../src/lib/server/journal-store";
-import { LEGACY_HOME_DRAFT_KEY } from "../src/lib/use-composer-draft";
+import { HOME_DRAFT_KEY } from "../src/lib/use-composer-draft";
 import { directoryBytes } from "../scripts/worktree-hygiene.mjs";
 import {
   dueSoakHeapSnapshots, evaluateSoakPerformance, expectedSoakSamples,
