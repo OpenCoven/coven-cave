@@ -137,10 +137,16 @@ export async function openThread(page: Page, letter: "A" | "B") {
   await expect(page.getByTestId("chat-main").locator(`[data-turn-id="context-${letter.toLowerCase()}-999"]`)).toBeAttached();
 }
 
-export async function switchFamiliar(page: Page, name: "Cody" | "Sage" | "All familiars") {
+export async function filterByFamiliar(page: Page, name: "Cody" | "Sage" | "All familiars") {
   const filter = await openChatFilter(page);
   await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
-  await page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: name }).click();
+  const option = page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: name });
+  if (name === "All familiars") {
+    await option.click();
+  } else {
+    await option.locator(".familiar-switcher__checkbox").click();
+    await page.keyboard.press("Escape");
+  }
   await filter.close();
 }
 

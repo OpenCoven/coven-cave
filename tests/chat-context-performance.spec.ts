@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { now, setup, openThread, switchFamiliar, switchComposeProject } from "./chat-context-fixture";
-import { openChatFilter } from "./fixtures/chat-filter";
+import { now, setup, openThread, filterByFamiliar, switchComposeProject } from "./chat-context-fixture";
 
 test("composer project drafts stay isolated across familiar filtering", async ({ page }) => {
   await setup(page);
@@ -19,7 +18,7 @@ test("composer project drafts stay isolated across familiar filtering", async ({
   await main.getByRole("button", { name: /^Project:/ }).click();
   await page.locator(".cave-project-picker__row").filter({ hasText: "Context alpha" }).first().locator(".ui-popover-item").click();
   await expect(composer).toHaveValue("Alpha draft remains Alpha");
-  await switchFamiliar(page, "All familiars");
+  await filterByFamiliar(page, "All familiars");
   await expect(composer).toHaveValue("Alpha draft remains Alpha");
   await switchComposeProject(page, "beta");
   await expect(composer).toHaveValue("Beta stays separate");
@@ -68,10 +67,7 @@ test("familiar filtering preserves the open conversation and draft", async ({ pa
   const main = page.getByTestId("chat-main");
   const composer = main.getByRole("textbox", { name: "Message", exact: true });
   await composer.fill("Cody draft survives filtering");
-  const filter = await openChatFilter(page);
-  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
-  await page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: "Sage" }).click();
-  await filter.close();
+  await filterByFamiliar(page, "Sage");
   await expect(main.locator('[data-turn-id="context-a-999"]')).toBeAttached();
   await expect(composer).toHaveValue("Cody draft survives filtering");
   await expect(composer).toHaveAttribute("placeholder", "Message Cody…");
@@ -91,7 +87,7 @@ test("palette familiar selection opens a composer from the Projects tab", async 
 
 test("familiar browsing filters the rail without rebinding the open conversation or its draft", async ({ page }) => {
   await setup(page, "sage");
-  await switchFamiliar(page, "All familiars");
+  await filterByFamiliar(page, "All familiars");
   await openThread(page, "B");
   const composer = page.getByTestId("chat-main").locator("textarea").first();
   await composer.fill("Draft only for B");
@@ -101,7 +97,7 @@ test("familiar browsing filters the rail without rebinding the open conversation
   await openThread(page, "B");
   await expect(composer).toHaveValue("Draft only for B");
 
-  await switchFamiliar(page, "Cody");
+  await filterByFamiliar(page, "Cody");
   const outside = page.locator('.chat-inner-rail section[aria-label="Open chat outside these filters"]');
   const filteredTitles = page.locator('.chat-inner-rail section:not([aria-label="Open chat outside these filters"]) .cnav__thread-title');
   await expect(filteredTitles).toHaveCount(1);
@@ -249,7 +245,7 @@ test("blank project drafts stay isolated and first-send context freezes before s
     await expect.poll(() => roots.length).toBe(1);
     expect(roots).toEqual(["/context/alpha"]);
     await composer.fill("Follow-up for Alpha");
-    await switchFamiliar(page, "Sage");
+    await filterByFamiliar(page, "Sage");
     await expect(composer).toHaveValue("Follow-up for Alpha");
     expect(roots).toEqual(["/context/alpha"]);
   } finally {
