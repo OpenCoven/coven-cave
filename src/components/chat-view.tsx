@@ -624,6 +624,7 @@ const projectsRetryCarry = createProjectsRetryCarry<{
   message: string;
   root: string;
   route: ProjectsRetryRoute;
+  draft: { key: string; text: string };
 }>();
 
 export function readProjectsRetryRoute(): ProjectsRetryRoute | null {
@@ -2745,8 +2746,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setError(carried?.message ?? null);
     setDebugError(null);
     setPrivateStateProjectRoot(carried?.root ?? null);
-    if (carried) announce("Your refused message is ready to retry.");
-  }, [familiar.id, retryChatId, projectsRetryPassive, announce]);
+    if (carried) {
+      // A side panel can stay mounted through the Projects round trip. Its debounced draft may not have reached storage when the main chat opens.
+      if (!projectsRetryPassive && carried.draft.key === scopedDraftKey && carried.draft.text) {
+        setInput(current => current || carried.draft.text);
+      }
+      announce("Your refused message is ready to retry.");
+    }
+  }, [familiar.id, retryChatId, projectsRetryPassive, announce, scopedDraftKey, setInput]);
   // 409 chat_run_active: the server still runs an earlier turn of this chat
   // that this view no longer tracks. Holds that chat's id so the error strip
   // can stop the earlier run; Retry then sends the preserved message.
@@ -9357,6 +9364,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       projectsRetryOwnedRef.current = true;
                       projectsRetryCarry.save({ familiarId: familiar.id, chatId: retryChatId }, {
                         failed, message: error, root,
+                        draft: { key: scopedDraftKey, text: input },
                         route: { sessionId, familiarId: familiar.id, projectRoot: activeProjectRoot, composerDraftKey, composeId: retryChatId, runtimeHost },
                       });
                     }

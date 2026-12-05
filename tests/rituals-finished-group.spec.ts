@@ -56,6 +56,8 @@ async function openRituals(page: Page) {
   await page.route(/\/api\/inbox\/(?!bulk)[^?]+/, async (route) => {
     if (route.request().method() === "GET") return route.fallback();
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/")[3] ?? "");
+    // The daily summary scheduler uses its own collection action, independently of item dismissals.
+    if (id === "daily-summary") return route.fulfill({ json: { ok: true, created: false } });
     singleWrites.push(id);
     inbox = inbox.map((item) => (item.id === id ? { ...item, status: "dismissed" } : item));
     const item = inbox.find((entry) => entry.id === id);
