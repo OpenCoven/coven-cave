@@ -34,7 +34,7 @@ type Props = {
   prefs: InboxPrefs;
   badgeCount?: number;
   onOpenInbox: () => void;
-  /** Opens what a row is about. The host decides where: Rituals for most
+  /** Opens what a row is about. The host decides where: Routines for most
    *  items, the report page for a daily report, the chat for a waiting reply. */
   onOpenItem?: (item: InboxItem) => void;
   onPrefsChanged: () => void;
@@ -60,7 +60,7 @@ const MUTABLE_KIND_LABELS: Record<MutableKind, string> = {
 /** How long Undo stays offered after a dismiss. */
 const UNDO_WINDOW_MS = 8_000;
 
-/** Rows the popover shows; the rest are a click away in Rituals. */
+/** Rows the popover shows; the rest are a click away in Routines. */
 const MAX_ROWS = 30;
 
 function notificationIcon(kind: ItemKind): IconName {
@@ -75,7 +75,7 @@ function notificationIcon(kind: ItemKind): IconName {
 function openDestination(kind: ItemKind): string {
   if (kind === "response-needed") return "Opens the chat";
   if (kind === "daily-summary") return "Opens the report";
-  return "Opens in Rituals";
+  return "Opens in Routines";
 }
 
 function plural(count: number, one: string, many = `${one}s`): string {
@@ -1065,7 +1065,7 @@ export function NotificationBell({
                 }}
                 className="notification-bell__open-inbox focus-ring"
               >
-                Open Rituals
+                Open Routines
                 {sections.hidden > 0 ? (
                   <span className="notification-bell__more-count">· {sections.hidden} more</span>
                 ) : null}

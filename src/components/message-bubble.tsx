@@ -1514,7 +1514,7 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
               onClick={() => setCollapsed((value) => !value)}
               size="xs"
               variant="ghost"
-              leadingIcon={collapsed ? "ph:arrows-out-simple" : "ph:arrows-in-simple"}
+              leadingIcon={collapsed ? "ph:arrows-out" : "ph:arrows-in"}
             >
               {collapsed ? "Expand" : "Collapse"}
             </Button>
@@ -1558,7 +1558,7 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
                 </PopoverItem>
               ) : null}
               {content ? (
-                <PopoverItem icon="ph:arrows-out-simple" onSelect={() => setReaderOpen(true)}>
+                <PopoverItem icon="ph:arrows-out" onSelect={() => setReaderOpen(true)}>
                   Open reader
                 </PopoverItem>
               ) : null}

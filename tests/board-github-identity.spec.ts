@@ -22,7 +22,9 @@ test("GitHub URL aliases render once and detach together", async ({ page }, info
   page.on("console", (message) => {
     if (message.text().includes("same key")) duplicateWarnings.push(message.text());
   });
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [] } }));
+  const familiar = { id: "sage", display_name: "Sage", status: "active", harness: "codex" };
+  await installCompletedFirstUse(page, { project: { id: "board-project", name: "Board project", root: "/workspace/board" }, familiarIds: [familiar.id], actingFamiliarId: familiar.id });
+  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [familiar] } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/escalations**", (route) => route.fulfill({ json: { ok: true, count: 0 } }));
   await page.route("**/api/github/assigned**", (route) => route.fulfill({ json: { ok: true, configured: true, items: [] } }));

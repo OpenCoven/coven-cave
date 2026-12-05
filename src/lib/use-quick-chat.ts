@@ -9,7 +9,7 @@
 // starts a fresh thread; `newThread()` clears the current one on demand.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CaveProject } from "@/lib/cave-projects-types";
+import { defaultFamiliarProject, type CaveProject } from "@/lib/cave-projects-types";
 import {
   stripPreviewOnlyAttachmentFieldsKeepingImages,
   type ChatAttachment,
@@ -295,7 +295,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     [scopedProjects, pinnedIds],
   );
   const selectedProjectRoot = draftProjectRoot === undefined
-    ? projects.find(project => project.id === defaultId)?.root ?? null
+    ? defaultFamiliarProject(projects, selectedFamiliarId, defaultId)?.root ?? null
     : draftProjectRoot;
   const selectedProjectRootRef = useRef<string | null>(selectedProjectRoot);
   selectedProjectRootRef.current = selectedProjectRoot;
@@ -308,11 +308,10 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
   );
   const defaultContextReady = Boolean(sessionId) || !defaultDerived || (!firstUse.error && firstUse.payload?.resolution.kind === "ready" && JSON.stringify(firstUse.payload.state.defaults) === hydratedDefaultsKeyRef.current);
   const projectLaunchReady =
-    (draftProjectRoot !== undefined || !defaultId || (projectsLoadedSuccessfully && !projectsLoading && !projectsError)) &&
     defaultContextReady &&
     firstUse.payload?.state.step === "complete" &&
     Boolean(selectedFamiliarId) &&
-    (!selectedProjectRoot || (projectsLoadedSuccessfully && !projectsLoading && !projectsError && selectedProject?.access !== undefined));
+    (projectsLoadedSuccessfully && !projectsLoading && !projectsError && selectedProject?.access !== undefined);
   const projectLaunchMessage = firstUse.payload?.state.step !== "complete"
     ? "Complete the introduction in Cave before starting a run. Your draft is kept."
     : !defaultContextReady
@@ -763,7 +762,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
       },
     ): Promise<"done" | "stopped"> => {
       if (!firstUse.ensureIntroduction() || !target.familiarId) return "stopped";
-      if (!projectLaunchReady) {
+      if (!projectLaunchReady || !selectedProjectRoot || target.familiarId !== selectedIdRef.current) {
         setError(projectLaunchMessage);
         return "stopped";
       }
@@ -800,7 +799,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
         result = await streamFamiliarText({
           familiarId: target.familiarId,
           prompt: target.prompt,
-          ...(selectedProjectRoot ? { projectRoot: selectedProjectRoot } : { noProject: true }),
+          projectRoot: selectedProjectRoot,
           permissionMode: intent.permissionMode ?? permissionModeRef.current,
           // Staged files: the bridge composes the prompt (text inlined, image
           // payloads written to temp files the harness can Read) — send-body

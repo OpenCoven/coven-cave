@@ -1,3 +1,4 @@
+import { isLocalOrigin } from "@/lib/server/local-origin";
 import {
   broadcastSnapshot,
   startScheduler,
@@ -9,7 +10,7 @@ export const runtime = "nodejs";
 
 startScheduler();
 
-export async function GET() {
+export async function GET(req: Request) {
   let unsubscribe: (() => void) | null = null;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
 
@@ -17,7 +18,7 @@ export async function GET() {
     async start(controller) {
       unsubscribe = subscribe(controller);
       try {
-        await broadcastSnapshot(controller);
+        await broadcastSnapshot(controller, isLocalOrigin(req));
       } catch (error) {
         unsubscribe();
         unsubscribe = null;

@@ -1,3 +1,4 @@
+import { PLAN_REQUEST } from "@/lib/chat-visible-plan";
 import type { IconName } from "@/lib/icon";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 
@@ -37,5 +38,5 @@ export function placeholderFor(
 
 
 export function planningPrompt(prompt: string) {
-  return ["Draft a step-by-step plan for the request below. Identify any open questions and how to verify the result. Stop after presenting the plan.", prompt].filter(Boolean).join("\n\n");
+  return [PLAN_REQUEST, prompt].filter(Boolean).join("\n\n");
 }

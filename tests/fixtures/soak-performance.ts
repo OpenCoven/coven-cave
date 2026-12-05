@@ -44,7 +44,7 @@ export const SOAK_PERFORMANCE_PROFILE = Object.freeze({
    * mount, or a closed room, cannot count as a visited mode.
    */
   modeTitles: Object.freeze({
-    chat: "Chat", board: "Tasks", inbox: "Rituals", code: "Code", journal: "Memories", canvas: "Canvas",
+    chat: "Chat", board: "Tasks", inbox: "Routines", code: "Code", journal: "Memories", canvas: "Canvas",
   }),
   launchRoute: "/",
   composerName: "Message",

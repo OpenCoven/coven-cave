@@ -54,12 +54,13 @@
     border-right: 0;
     border-bottom: 1px solid var(--border-hairline);
   }
+  .grimoire-journal-tab .journal-list:has(.journal-list__rail[data-collapsed="true"]) { flex-direction: row; }
   .grimoire-journal-tab .journal-list__rail[data-collapsed="true"] {
-    width: 100%;
-    flex-basis: auto;
-    padding: var(--space-1) var(--space-2);
+    width: var(--space-10);
+    flex: 0 0 var(--space-10);
+    max-height: none;
+    border: 0;
   }
-  .grimoire-journal-tab .journal-list__rail[data-collapsed="true"] .journal-list__rail-toggle { align-self: flex-end; }
   .grimoire-journal-tab .journal-detail { min-height: 0; padding: var(--space-3); }
 }
 @media (pointer: coarse) {

@@ -38,6 +38,27 @@ export function readSplitSideParam(): "left" | "right" {
   return new URLSearchParams(window.location.search).get("splitSide") === "left" ? "left" : "right";
 }
 
+/** Calendar and Browser are addressable across reloads. Preserve unrelated link parameters. */
+export function syncWorkspacePageParam(next: string) {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  const previous = url.searchParams.get("mode");
+  if (previous === next) return;
+  const addressable = next === "calendar" || next === "browser";
+  if (!addressable && previous !== "calendar" && previous !== "browser") return;
+  if (previous === "calendar") {
+    for (const key of ["date", "item", "familiar"]) url.searchParams.delete(key);
+  }
+  if (addressable) {
+    url.searchParams.set("mode", next);
+    if (/^#(?:card-|chat-|grimoire:)/.test(url.hash)) url.hash = "";
+  } else {
+    url.searchParams.delete("mode");
+  }
+  if (next !== "browser" && url.hash === "#browser") url.hash = "";
+  replaceHistoryUrl(url.pathname + url.search + url.hash);
+}
+
 export function clearModeParam() {
   if (typeof window === "undefined") return;
   const params = new URLSearchParams(window.location.search);

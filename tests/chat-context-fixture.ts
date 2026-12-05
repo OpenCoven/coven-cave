@@ -75,7 +75,7 @@ export async function installChatContext(page: Page, betaFamiliar = "cody", pend
     }
     else if (url.pathname === "/api/onboarding/status") payload = { ok: true, complete: true, steps: {}, tools: [] };
     else if (url.pathname === "/api/familiars") payload = { ok: true, familiars: familiars.map((f) => ({ ...f, projectAccess: "write" })) };
-    else if (url.pathname === "/api/projects") payload = { ok: true, projects };
+    else if (url.pathname === "/api/projects") payload = { ok: true, projects: [...projects, { id: "cody-work", name: "Cody workspace", root: "/context/cody", access: "write", workspaceFamiliarIds: ["cody"] }] };
     else if (url.pathname === "/api/sessions/list") {
       if (pendingSessions) await pendingSessions;
       payload = { ok: true, sessions: sessions.map(session => ({

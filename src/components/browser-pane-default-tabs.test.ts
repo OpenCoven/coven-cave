@@ -1,37 +1,27 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { DOCS_URL, HOME_TAB, loadPinnedTabs, loadRailPinned, savePinnedTabs, saveRailPinned } from "./browser-tab-state.ts";
 
-const source = await readFile(new URL("./browser-tab-state.ts", import.meta.url), "utf8");
-const defaults = source.match(/function defaultPinnedTabs\(\): BrowserTab\[\] \{[\s\S]*?\n\}/)?.[0] ?? "";
-
-assert.doesNotMatch(
-  defaults,
-  /x\.com\/OpenCvn|id: "opencvn-x"/,
-  "Browser defaults should not include the OpenCoven X profile",
-);
-
-// The "Coven" sidebar surface was folded into the browser — its docs + feedback
-// destinations now ship as default pinned tabs here.
-assert.match(
-  defaults,
-  /url: "https:\/\/docs\.opencoven\.ai"[\s\S]*title: "Docs"/,
-  "Browser defaults should include the OpenCoven docs tab (was the Coven surface)",
-);
-assert.match(
-  defaults,
-  /url: "https:\/\/feedback\.opencoven\.ai"[\s\S]*title: "Feedback"/,
-  "Browser defaults should include the OpenCoven feedback tab (was the Coven surface)",
-);
-
-assert.doesNotMatch(
-  defaults,
-  /vercel\.com\/dashboard|title: "Vercel"|id: "vercel"/,
-  "Browser defaults should not include Vercel",
-);
-
-assert.doesNotMatch(
-  defaults,
-  /frymatic\.us|FTSArcade|id: "arcade"/,
-  "Browser defaults should not include the Frymatic arcade tab",
-);
+test("a new browser opens OpenCoven and restores only user tabs", (t) => {
+  let saved: string | null = null;
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { localStorage: {
+    getItem: () => saved,
+    setItem: (_key: string, value: string) => { saved = value; },
+  } } });
+  t.after(() => { Reflect.deleteProperty(globalThis, "window"); });
+  assert.deepEqual(loadPinnedTabs(), [HOME_TAB]);
+  assert.equal(HOME_TAB.url, "https://opencoven.ai");
+  assert.equal(loadRailPinned(), false);
+  saveRailPinned(true);
+  assert.equal(loadRailPinned(), true);
+  saveRailPinned(false);
+  assert.equal(loadRailPinned(), false);
+  const tab = { id: "custom-docs", url: DOCS_URL, title: "Docs", kind: "pinned", pinned: true } as const;
+  const edited = { ...tab, id: "github", url: "https://github.com/OpenCoven/ui" };
+  saved = JSON.stringify([{ ...tab, id: "opencoven-docs" }, edited, tab]);
+  assert.deepEqual(loadPinnedTabs(), [edited, tab]);
+  savePinnedTabs([tab, HOME_TAB]);
+  assert.deepEqual(JSON.parse(saved!), [tab]);
+  savePinnedTabs([]);
+  assert.deepEqual(loadPinnedTabs(), [HOME_TAB]);
+});

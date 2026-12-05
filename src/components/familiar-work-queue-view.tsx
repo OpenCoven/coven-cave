@@ -1,9 +1,11 @@
 "use client";
 
 import "@/styles/familiar-work-queue.css";
+import "@/styles/empty-workspace.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@opencoven/ui/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { SearchInput } from "@/components/ui/search-input";
@@ -572,6 +574,23 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
       || readiness?.code === "project-storage-error";
     const projectUnavailable = !readinessUnavailable && !sourcesUnavailable && !selectionRemediable && readiness?.project !== null;
     const needsGitHub = readiness?.code === "github-unavailable" || readiness?.code === "github-error";
+    if (!readinessUnavailable && readiness?.code === "no-project") {
+      return (
+        <div ref={queueSurfaceRef} className="fwq" tabIndex={-1}>
+          <div className="fwq-body fwq-setup workspace-empty-field">
+            <Card className="fwq-setup-card">
+              <CardContent className="fwq-setup-content">
+                <span className="fwq-setup-icon" aria-hidden><Icon name="ph:git-branch" width={22} /></span>
+                <h2>Connect a project to Queue</h2>
+                <p>Choose a local Git repository to see its GitHub issues and pull requests here.</p>
+                <QueueProjectSetup />
+                <p className="fwq-setup-note">You can create a task before connecting a project.</p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      );
+    }
     return (
       <div ref={queueSurfaceRef} className="fwq" tabIndex={-1}>
         <div className="fwq-body">

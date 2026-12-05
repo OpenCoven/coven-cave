@@ -310,7 +310,7 @@ export function ChartRoomBand({
                     title="Show every project at full size"
                     onClick={onOpenStats}
                   >
-                    <Icon name="ph:arrows-out-simple" width={11} height={11} aria-hidden />
+                    <Icon name="ph:arrows-out" width={11} height={11} aria-hidden />
                   </CovenButton>
                 ) : null
               }

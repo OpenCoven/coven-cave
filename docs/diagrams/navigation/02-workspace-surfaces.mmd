@@ -25,7 +25,7 @@ flowchart TB
     PRIMARY --> HOME["Home"]:::surface
     HOME --> HOMECOMP["Composer<br/>Chat or Task destination"]:::view
     HOME --> HOMEFEED["Daily summary · Needs you<br/>News · Recent sessions"]:::view
-    HOME --> HOMEACT["Open session · Open Rituals<br/>Open task board"]:::action
+    HOME --> HOMEACT["Open session · Open Routines<br/>Open task board"]:::action
 
     PRIMARY --> CHAT["Chat"]:::surface
     CHAT --> CSESS["Sessions"]:::tab
@@ -90,7 +90,7 @@ flowchart TB
 
   subgraph OPERATIONS["Schedules, integrations, and tools"]
     direction LR
-    PRIMARY --> RITUALS["Rituals"]:::surface
+    PRIMARY --> RITUALS["Routines"]:::surface
     RITUALS --> RINBOX["Inbox"]:::tab
     RITUALS --> RCALENDAR["Calendar"]:::tab
     RITUALS --> RCRONS["Crons"]:::tab

@@ -165,7 +165,7 @@ export function ComposerActionsMenu({
     <>
       <CovenButton
         variant="ghost"
-        size={isToolsTrigger ? "default" : "icon"}
+        size="icon"
         ref={triggerRef}
         type="button"
         className={`${isToolsTrigger ? "cave-composer-tools-tab" : "cave-composer-plus"} composer-actions__trigger focus-ring`}
@@ -182,8 +182,7 @@ export function ComposerActionsMenu({
           setOpen(true);
         }}
       >
-        <Icon name={isToolsTrigger ? "ph:sparkle" : "ph:circles-three-plus"} width={isToolsTrigger ? "var(--icon-md)" : 18} height={isToolsTrigger ? "var(--icon-md)" : 18} aria-hidden />
-        {isToolsTrigger ? <span>Tools</span> : null}
+        <Icon name={isToolsTrigger ? "ph:wrench" : "ph:circles-three-plus"} width={isToolsTrigger ? "var(--icon-md)" : 18} height={isToolsTrigger ? "var(--icon-md)" : 18} aria-hidden />
         {showIndicator ? <span className="composer-actions__indicator" aria-hidden /> : null}
       </CovenButton>
 

@@ -101,7 +101,7 @@ assert.match(
 assert.match(chat, /const projectRootForRequest = requestedProjectRoot;\s*sendGenerationRef\.current \+= 1;\s*setBusy\(true\);/, "every send bumps the generation");
 const resets = chat.match(/setProjectsFixNeeded\(false\);\s*setFolderConfirm\(null\);/g) ?? [];
 assert.ok(resets.length >= 2, "a new send and Dismiss should both clear the confirm target");
-assert.match(chat, /allowNoProject=\{!sessionId\}/, "only a new draft can clear its project");
+assert.match(chat, /allowNoProject=\{false\}/, "chat requires a project");
 assert.doesNotMatch(
   sessionHeader,
   /\ballowNoProject\b/,

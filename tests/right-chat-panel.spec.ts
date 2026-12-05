@@ -484,6 +484,7 @@ async function bootFixThread(page: Page, options: { selectedProjectId?: string |
     projectAuthorityReads.push(familiarId);
     const projects = [
       { id: "fix-project", name: "Fix project", root: "/repo", access: "write" },
+      { id: "nova-work", name: "Nova", root: "/nova", access: "write", workspaceFamiliarIds: ["nova"] },
       { id: "alpha", name: "Alpha", root: "/repo/alpha", access: "write" },
     ].filter((project) => !(options.denyNovaAlpha && familiarId === "nova" && project.id === "alpha"));
     return route.fulfill({ json: { ok: true, projects } });
@@ -601,7 +602,7 @@ test("fix-thread bridge retains the requested actor when main Chat belongs to an
   await expect.poll(() => fixture.sends.length).toBe(1);
   expect(fixture.sends[0]).toMatchObject({
     familiarId: "nova",
-    noProject: true,
+    projectRoot: "/nova",
     prompt: "Repair Nova's lookup without replacing Cody.",
   });
   const panel = page.locator(".right-chat").first();

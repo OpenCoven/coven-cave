@@ -212,15 +212,10 @@ assert.match(modal, /id="new-reminder-plan-summary"/, "plan echo should have a s
 assert.match(modal, /link,/, "draft submitted to create/update should include the link");
 
 // Accessible dialog: role/aria-modal/labelled heading + focus trap.
-assert.ok(modal.includes('import { useFocusTrap } from "@/lib/use-focus-trap"'), "imports useFocusTrap");
-assert.ok(modal.includes("useFocusTrap(open, dialogRef, { onEscape: onClose })"), "traps focus + closes on Escape");
-assert.ok(modal.includes('role="dialog"') && modal.includes('aria-modal="true"'), "overlay exposes dialog semantics");
-assert.ok(modal.includes('aria-labelledby="new-reminder-title"'), "dialog labelled by heading");
-assert.ok(modal.includes('id="new-reminder-title"'), "heading carries labelledby id");
-
-// Shared control primitives/radius tokens.
-assert.ok(modal.includes('import { Button } from "@/components/ui/button"'), "modal action buttons use the shared Button primitive");
-assert.ok(modal.includes('import { IconButton } from "@/components/ui/icon-button"'), "modal close button uses the shared IconButton primitive");
+assert.match(modal, /<Modal\s+open=\{open\}/, "uses the shared focus-trapped dialog");
+assert.match(modal, /initialFocusRef=\{coarse \? undefined : titleRef\}/, "focuses the reminder on keyboard devices");
+assert.match(modal, /dismissOnEscape=\{!busy\}/, "guards the pending mutation");
+assert.match(modal, /variant="primary" onClick=\{create\}/, "creation uses the primary action");
 assert.doesNotMatch(modal, /<button\b/, "modal should not hand-roll button controls");
 assert.doesNotMatch(modal, /rounded-md/, "modal should use control radius tokens instead of hard-coded rounded-md");
 

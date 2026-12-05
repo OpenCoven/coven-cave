@@ -201,3 +201,10 @@
     }
   }
 }
+
+.palette-familiar-glyph { display: grid; place-items: center; flex: none; width: var(--space-8); height: var(--space-8); border-radius: var(--radius-control); background: var(--bg-raised); }
+.palette-assignment { display: grid; gap: var(--space-2); padding: var(--space-4); min-width: 0; }
+.palette-assignment label { color: var(--text-secondary); font-size: var(--text-sm); }
+.palette-assignment label:not(:first-child) { margin-top: var(--space-2); }
+.palette-assignment-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-hairline); }
+.palette-assignment-footer span { color: var(--text-secondary); font-size: var(--text-sm); }

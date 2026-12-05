@@ -1,5 +1,7 @@
 "use client";
 
+import { SurfaceFocusButton } from "@/components/ui/surface-focus";
+
 import { CodeRailToggle } from "@/components/code-rail-toggle";
 
 import "@/styles/task-work-cockpit.css";
@@ -226,6 +228,7 @@ export function TaskWorkCockpit({
           <h1 id="task-work-title">{card.title}</h1>
         </div>
         <span className="task-work-cockpit__header-actions">
+          <SurfaceFocusButton />
           {railController.mobileAvailable ? (
             <CodeRailToggle
               open={railController.mobileOpen}

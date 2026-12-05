@@ -133,7 +133,7 @@ assert.match(
 );
 assert.match(
   codeRoom,
-  /<CodeView\s+sessions=\{context\.runtimeState\.sessions\}/,
+  /<CodeView\b[\s\S]*?sessions=\{context\.runtimeState\.sessions\}/,
   "the room adapter feeds CodeView the context's familiar-scoped sessions",
 );
 assert.match(
@@ -364,7 +364,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /if \(!pendingOpen\) return;[\s\S]*setTopTab\("sessions"\);\s*setInitialGithubTarget\(null\);\s*if \(target\) setSelectedId\(target\.id\);[\s\S]*setWorkbenchTarget\(root && !target \? null : \{ open: pendingOpen, sessionId: target\?\.id \?\? null \}\);/,
+  /if \(!pendingOpen\) return;[\s\S]*setTopTab\("sessions"\);\s*setInitialGithubTarget\(null\);\s*if \(target\) \{\s*setSelectedId\(target\.id\);\s*setWorkbenchOpen\(true\);\s*\}[\s\S]*setWorkbenchTarget\(root && !target \? null : \{ open: pendingOpen, sessionId: target\?\.id \?\? null \}\);/,
   "file/diff navigation supersedes a pending GitHub detail so it cannot replay: the pending-open effect must switch to Sessions, clear the latched GitHub target, then keep the existing session/workbench selection flow",
 );
 
@@ -681,21 +681,11 @@ const composer = await readFile(new URL("./code-composer.tsx", import.meta.url),
 const newSession = await readFile(new URL("./code-new-session.tsx", import.meta.url), "utf8");
 const rail = await readFile(new URL("./code-session-rail.tsx", import.meta.url), "utf8");
 
-assert.match(
-  codeView,
-  /<SurfaceRail[\s\S]*storageKey="cave:code:sessions-rail"[\s\S]*title="Sessions"[\s\S]*ariaLabel="Coding sessions"/,
-  "Code Workshop sessions use the shared persisted left rail",
-);
-assert.match(
-  codeView,
-  /\{fitsRail \? \(\s*<SurfaceRail[\s\S]*\) : \(\s*<div[\s\S]*<CodeSessionRail/,
-  "the measured layout uses the collapsible rail only when it fits and preserves narrow list-first drill-in",
-);
-assert.match(
-  codeView,
-  /\{!selected \? \(\s*<div className="px-2 pt-2">[\s\S]*<CodeSessionPicker[\s\S]*selected=\{null\}/,
-  "the narrow list-first landing mounts the shared picker with no selected session so slash search still has an owner after Back",
-);
+const tracker = await readFile(new URL("./code-tracker.tsx", import.meta.url), "utf8");
+const trackerStyles = await readFile(new URL("../styles/code-tracker.css", import.meta.url), "utf8");
+assert.match(tracker, /role="navigation"\s+aria-label="Coding sessions"/);
+assert.match(tracker, /aria-label="Session details"/);
+assert.match(codeView, /!workbenchOpen && <CodeSessionPicker/, "the review queue keeps the switcher available");
 assert.match(
   codeView,
   /const \[queueMode, setQueueMode\] = useState<CodeQueueMode>\("reviewable"\);[\s\S]*const pendingQueueSelectedId = useMemo\(/,
@@ -703,8 +693,8 @@ assert.match(
 );
 assert.match(
   codeView,
-  /<CodeSessionRail[\s\S]*queue=\{queue\}[\s\S]*mode=\{queueMode\}[\s\S]*onModeChange=\{setQueueMode\}/,
-  "the rail renders from the shared queue and the room-owned scope toggle",
+  /<CodeTracker[\s\S]*queue=\{queue\}[\s\S]*mode=\{queueMode\}[\s\S]*setMode=\{setQueueMode\}/,
+  "the tracker renders from the shared queue and the room-owned scope toggle",
 );
 assert.match(
   codeView,
@@ -931,7 +921,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /const fitsRail = codeRoomFitsRail\(roomWidth, isMobile\);/,
+  /const fitsRail = codeRoomFits\(roomWidth, CODE_TRACKER_DETAIL_MIN_WIDTH_PX, isMobile\);/,
   "the rail breakpoint comes from the shared layout model, not a literal",
 );
 // The landing decision is captured once and lives in STATE, not just a ref: a
@@ -952,31 +942,10 @@ assert.match(
   /if \(roomWidth === null && typeof ResizeObserver !== "undefined"\) return;/,
   "the decision waits for a real measurement only when one is actually coming",
 );
-assert.match(
-  codeView,
-  /\{fitsRail \? \(\s*<SurfaceRail/,
-  "a Room wide enough for both zones uses the collapsible shared sessions rail",
-);
-assert.match(
-  codeView,
-  /defaultWidth=\{CODE_ROOM_RAIL_WIDTH_PX\}/,
-  "the persisted rail starts at the width used by the measured layout model",
-);
-assert.match(
-  codeView,
-  /\$\{selected \? "hidden" : "block w-full"\}/,
-  "picking a session hides the rail only while the Room is too narrow for both",
-);
-assert.match(
-  codeView,
-  /\$\{selected \|\| fitsRail \? "flex" : "hidden"\}/,
-  "the workbench column is hidden on a narrow Room until a session is picked",
-);
-assert.match(
-  codeView,
-  /aria-label="Back to sessions"[\s\S]{0,120}onClick=\{\(\) => setSelectedId\(null\)\}/,
-  "the narrow Back affordance clears the selection explicitly",
-);
+assert.match(trackerStyles, /@container coding-desk \(width < 768px\)/, "the tracker uses the available pane width");
+assert.match(trackerStyles, /\.code-tracker\[data-detail="true"\] \.code-tracker__list\s*\{\s*display: none/, "a narrow selection gives the inspector the list width");
+assert.match(codeView, /hidden=\{workbenchOpen && !!selected\}/, "opening work keeps the queue mounted for return");
+assert.match(codeView, /if \(!fitsRail\) setSelectedId\(null\)/, "Back to review restores the narrow list");
 
 // ── Room narrow layout: the split drill-in (cave-k3a9u) ─────────────────────
 

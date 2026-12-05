@@ -131,14 +131,17 @@ export const FamiliarActivityLattice = memo(function FamiliarActivityLattice({
             />
           ))}
         </div>
+        <div className="fa-lattice__legend" aria-hidden="true">
+          Less {[0, 1, 2, 3, 4].map((step) => <i key={step} className="fa-lattice__day" data-step={step} />)} More
+        </div>
       </section>
 
-      {/* Quarter — weekly totals. Presentational: a week is not a filterable
+      {/* Weekly totals. Presentational: a week is not a filterable
           unit (see the header note). */}
       <section className="fa-lattice__cell fa-lattice__cell--quarter">
         <header className="fa-lattice__head">
           <Icon name="ph:chart-bar" width={13} aria-hidden />
-          <b>Quarter</b>
+          <b>Weekly trend</b>
           <span className="fa-lattice__count">
             {sessionCount(quarterTotal)} over {lattice.quarter.length} weeks
           </span>
@@ -151,8 +154,8 @@ export const FamiliarActivityLattice = memo(function FamiliarActivityLattice({
           role="img"
           aria-label={
             silent
-              ? `Quarter trend: no sessions in the last ${lattice.quarter.length} weeks.`
-              : `Quarter trend: ${sessionCount(quarterTotal)} across the last ${lattice.quarter.length} weeks, busiest week ${busiestWeekLabel}.`
+              ? `Weekly trend: no sessions in the last ${lattice.quarter.length} weeks.`
+              : `Weekly trend: ${sessionCount(quarterTotal)} across the last ${lattice.quarter.length} weeks, busiest week ${busiestWeekLabel}.`
           }
         >
           <Sparkline points={quarterPoints} color="var(--accent-presence)" height={72} />
@@ -167,7 +170,7 @@ export const FamiliarActivityLattice = memo(function FamiliarActivityLattice({
       <section className="fa-lattice__cell fa-lattice__cell--fortnight">
         <header className="fa-lattice__head">
           <Icon name="ph:waveform-bold" width={13} aria-hidden />
-          <b>Fortnight</b>
+          <b>Last 14 days</b>
           <span className="fa-lattice__count">{sessionCount(fortnightTotal)}</span>
           <span className="fa-lattice__hint">select a day to filter sessions</span>
         </header>

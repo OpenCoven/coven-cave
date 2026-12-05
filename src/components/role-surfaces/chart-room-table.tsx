@@ -152,7 +152,7 @@ export function ChartRoomTable({
                       aria-label={`Open ${step.title}`}
                       onClick={() => onOpen(step.id)}
                     >
-                      <Icon name="ph:arrows-out-simple" width={11} height={11} aria-hidden />
+                      <Icon name="ph:arrows-out" width={11} height={11} aria-hidden />
                     </CovenButton>
                     <CovenInput
                       className="cr-cell-input"
@@ -325,7 +325,7 @@ export function ChartRoomTable({
                   onClick={() => onToggleColumn(stage.id)}
                 >
                   <Icon
-                    name={collapsed ? "ph:arrows-out-line-horizontal" : "ph:arrows-in-line-horizontal"}
+                    name={collapsed ? "ph:arrows-out" : "ph:arrows-in"}
                     width={10}
                     height={10}
                     aria-hidden

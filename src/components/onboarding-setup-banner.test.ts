@@ -19,7 +19,7 @@ assert.match(
 );
 assert.match(
   shell,
-  /<CaveHomeMigrationBannerTrigger \/>\s*<SetupProgressBannerTrigger \/>\s*<ShellBannerStrip \/>/,
+  /<CaveHomeMigrationBannerTrigger \/>\s*<SetupProgressBannerTrigger \/>\s*<div className="shell-notice-overlay">\s*<ShellBannerStrip \/>/,
   "the trigger mounts beside the other banner triggers on every shell route",
 );
 

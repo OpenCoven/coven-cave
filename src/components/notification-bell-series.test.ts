@@ -29,7 +29,7 @@ assert.match(
 assert.match(
   src,
   /const MAX_ROWS = 30;[\s\S]*sections\.hidden > 0 \?[\s\S]{0,160}\{sections\.hidden\} more/,
-  "the popover caps its rows and says how many more wait in Rituals",
+  "the popover caps its rows and says how many more wait in Routines",
 );
 assert.match(
   src,

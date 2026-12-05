@@ -5,7 +5,7 @@
 // workspace page registry
 // must agree with it for every destination they share. This pin exists because
 // the same surface previously shipped as "Tasks" (desktop) / "Board" (mobile)
-// and "Rituals" (desktop) / "Rites" (mobile) at the same time.
+// and "Routines" (desktop) / "Rites" (mobile) at the same time.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -59,7 +59,7 @@ assert.doesNotMatch(
   "mobile tabs must not hand-copy id/label rows — derive them from the shared registry",
 );
 
-// The primary cluster the tabs mirror stays the three daily destinations, and
+// The primary cluster the tabs mirror stays the four daily destinations, and
 // the drawer keeps the rest reachable: quiet rows exist in WORKSPACE_NAV_ITEMS.
 const primaryIds = [];
 const registryBlock = registry.match(/export const WORKSPACE_NAV_ITEMS[\s\S]*?\n\];/)[0];
@@ -72,8 +72,8 @@ for (const row of registryBlock.matchAll(/\{[\s\S]*?\}/g)) {
 }
 assert.deepEqual(
   primaryIds,
-  ["chat", "board", "inbox"],
-  "sidebar primary cluster (→ mobile tabs) should be the three daily destinations",
+  ["chat", "board", "calendar", "inbox"],
+  "sidebar primary cluster (→ mobile tabs) should be the four daily destinations",
 );
 
 // ── Page definitions agree with the navigation vocabulary ───────────────────
@@ -103,7 +103,7 @@ for (const [id, canonical] of registryLabels) {
 
 // Alias pages retain distinct, descriptive titles while resolving to the
 // canonical surface instead of introducing peer navigation destinations.
-assert.equal(pageDefinitions.get("calendar")?.canonicalId, "inbox", "calendar is a tab of Rituals");
+assert.equal(pageDefinitions.get("calendar")?.canonicalId, "calendar", "Calendar has its own destination");
 assert.equal(pageDefinitions.get("familiar-work-queue")?.canonicalId, "board", "the work queue is a tab of Tasks");
 
 console.log("canonical-nav-names: ok");

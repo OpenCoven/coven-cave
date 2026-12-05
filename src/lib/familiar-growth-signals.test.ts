@@ -117,6 +117,12 @@ describe("deriveGrowthReport", () => {
     assert.match(signal?.detail ?? "", /prompt refinement/);
   });
 
+  it("keeps a missing first session out of the repair queue", () => {
+    const report = deriveGrowthReport({ familiar, stats: stats({ hasActiveSession: false, lastSessionAt: null, sessionsLast7d: 0 }), retroState: null });
+    assert.equal(report.healthLabel, "quiet");
+    assert.equal(report.signals.find((signal) => signal.kind === "session-gap")?.severity, "info");
+  });
+
   it("escalates a two-week session gap and stale memory", () => {
     const report = deriveGrowthReport({
       familiar,

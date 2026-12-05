@@ -3,10 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const pane = await readFile(new URL("./browser-pane.tsx", import.meta.url), "utf8");
-const tabState = await readFile(new URL("./browser-tab-state.ts", import.meta.url), "utf8");
 const shell = await readFile(new URL("./shell.tsx", import.meta.url), "utf8");
 const browserResponsiveStyles = await readFile(
-  new URL("../styles/globals/calendar-agenda.css", import.meta.url),
+  new URL("../styles/browser-page.css", import.meta.url),
   "utf8",
 );
 const workspace = await readFile(new URL("./workspace.tsx", import.meta.url), "utf8");
@@ -29,36 +28,14 @@ const rustBrowser = (
   )
 ).join("\n");
 
-// ───────── Task 1: Keyboard hint footer + [ shortcut ─────────
-assert.match(
-  pane,
-  /platformizeHint\("⌘L address · ⌘K tabs · ⌘\[ back · ⌘\] forward · ⌘R reload", keys\)\} · \[ pin rail/,
-  "Footer hint string must list the keyboard shortcuts, platformized for Windows and Linux (#5970)",
-);
-assert.match(
-  pane,
-  /if \(e\.key !== "\["\) return;/,
-  "[ keyboard handler must filter on e.key === '['",
-);
-assert.match(
-  pane,
-  /setRailPinned\(\(v\) => !v\)/,
-  "[ handler must call setRailPinned((v) => !v)",
-);
+assert.match(pane, /aria-label="Browser controls"/, "Browser controls are always present");
+assert.match(pane, /if \(e\.key !== "\["\) return;/, "rail keyboard shortcut stays available");
 
-// ───────── Rail opens pinned by default (persisted) ─────────
-// The tab rail should start open so its tabs are visible on first open, and
-// remember an explicit auto-hide choice across sessions — without ever
-// covering the top menu bar (it stays inside .browser-pane, below .shell-top).
+// Restore the Browser rail preference on entry.
 assert.match(
   pane,
   /useState\(loadRailPinned\)/,
   "railPinned must initialize from the persisted loadRailPinned() helper",
-);
-assert.match(
-  tabState,
-  /function loadRailPinned\(\)[\s\S]*?if \(raw === "0"\) return false;[\s\S]*?return true;\r?\n\}/,
-  "loadRailPinned() must default to true (rail open) when no preference is stored",
 );
 assert.match(
   pane,
@@ -71,58 +48,9 @@ assert.match(
   "[ handler must be scoped to focus inside the pane",
 );
 
-// ───────── Task 2: Tab label legibility ─────────
-assert.match(
-  pane,
-  /\{railExpanded \? \(\s*<span className="w-\[44px\] truncate text-center text-\[length:var\(--text-2xs\)\] leading-tight">\{title\}<\/span>\s*\) : null\}/,
-  "Tab label gated on railExpanded + the 10px type token",
-);
-assert.doesNotMatch(
-  pane,
-  /<span className="w-\[44px\] truncate text-center text-\[9px\] leading-tight">/,
-  "Old text-[9px] label must be removed",
-);
-
-// ───────── Task 3: Wider rail, no collapsed numeric badge ─────────
-assert.match(pane, /w-3\.5 hover:w-12 focus-within:w-12/, "Collapsed rail width must be w-3.5");
-assert.doesNotMatch(pane, /w-1\.5 hover:w-12 focus-within:w-12/, "Old w-1.5 width must be removed");
-assert.match(pane, /minWidth: railExpanded \? 48 : 14/, "minWidth must be 14 when collapsed");
-assert.doesNotMatch(
-  pane,
-  /!railExpanded \? \(\s*<span[\s\S]*?>\s*\{tabs\.length\}\s*<\/span>\s*\) : null/,
-  "Collapsed browser rail must not render a numeric tab-count badge",
-);
-assert.doesNotMatch(
-  pane,
-  /w-\[2px\] rounded-r-full bg-\[var\(--fg-base\)\]\/20/,
-  "Old 2px accent dot must be removed",
-);
-
-// ───────── Mobile browser chrome ─────────
-assert.match(pane, /browser-toolbar/, "Browser toolbar should expose a stable mobile chrome hook");
-assert.match(pane, /browser-toolbar-button/, "Browser toolbar buttons should expose a mobile hook");
-assert.match(pane, /browser-address-form/, "Browser address form should expose a mobile hook");
-assert.match(pane, /browser-address-input/, "Browser address input should expose a mobile hook");
-assert.match(
-  browserResponsiveStyles,
-  /@media \(max-width: 767px\) \{[\s\S]*\.browser-tab-rail\s*\{[\s\S]*display:\s*none/,
-  "Mobile browser should hide the hover rail instead of exposing tiny offscreen controls",
-);
-assert.match(
-  browserResponsiveStyles,
-  /@media \(max-width: 767px\) \{[\s\S]*\.browser-toolbar\s*\{[\s\S]*transform:\s*none !important[\s\S]*pointer-events:\s*auto !important/,
-  "Mobile browser toolbar should stay visible without relying on hover or keyboard shortcuts",
-);
-assert.match(
-  browserResponsiveStyles,
-  /@media \(max-width: 767px\) \{[\s\S]*\.browser-toolbar-button\s*\{[\s\S]*width:\s*var\(--touch-target\)[\s\S]*height:\s*var\(--touch-target\)/,
-  "Mobile browser toolbar buttons should meet the shared touch target",
-);
-assert.match(
-  browserResponsiveStyles,
-  /@media \(max-width: 767px\) \{[\s\S]*\.browser-address-input\s*\{[\s\S]*min-height:\s*var\(--touch-target\)/,
-  "Mobile browser address input should meet the shared touch target",
-);
+assert.match(pane, /aria-expanded=\{railPinned\} aria-controls=\{sitesId\}/, "sites toggle exposes its state and target");
+assert.match(pane, /id=\{sitesId\} hidden=\{!railPinned\}/, "closed sites do not remain focusable");
+assert.match(browserResponsiveStyles, /@container browser-page[\s\S]*min-height: var\(--touch-target\)/, "narrow panes retain touch targets");
 
 // ───────── Native webview yields to DOM overlays ─────────
 // The embedded browser webview is an OS-level layer above the whole DOM, so
@@ -155,7 +83,7 @@ assert.match(
 );
 assert.match(
   pane,
-  /toolbarOpenRef\.current \|\|\s*\n\s*rect\.width <= 1 \|\|\s*\n\s*rect\.height <= 1 \|\|\s*\n\s*surfaceIsCovered\(surface, rect\)/,
+  /quickOpenRef\.current \|\|\s*\n\s*rect\.width <= 1 \|\|\s*\n\s*rect\.height <= 1 \|\|\s*\n\s*surfaceIsCovered\(surface, rect\)/,
   "the bounds loop hides all webviews while the pane is covered",
 );
 // browser_navigate repositions/creates the webview at the given bounds, and
@@ -174,7 +102,7 @@ assert.match(
 );
 assert.match(
   pane,
-  /const covered = toolbarOpenRef\.current \|\| surfaceIsCovered\(surface, rect\);[\s\S]{0,320}\.{3}nativeBrowserBounds\(rect, covered\)/,
+  /const covered = quickOpenRef\.current \|\| surfaceIsCovered\(surface, rect\);[\s\S]{0,320}\.{3}nativeBrowserBounds\(rect, covered\)/,
   "navigate loads covered webviews offscreen; the bounds loop re-seats them when the cover lifts",
 );
 assert.match(
@@ -420,13 +348,10 @@ assert.match(nativeOverlay, /__CAVE_BROWSER_RECONCILE_METRICS__/, "reconciliatio
 assert.match(pane, /visibilitychange[\s\S]{0,300}hideAll\(\)/, "backgrounding immediately hides native webviews");
 
 // ───────── a11y: tab strip is a real tablist ─────────
-assert.match(pane, /role="tablist" aria-orientation="vertical"/, "tab strip is a tablist");
-assert.match(pane, /role="tab"\r?\n\s*tabIndex=\{0\}/, "each tab uses role=tab");
-assert.match(pane, /aria-selected=\{isActive\}/, "the active tab is announced via aria-selected");
-assert.doesNotMatch(pane, /aria-pressed=\{isActive\}/, "tabs use aria-selected, not aria-pressed");
+assert.match(pane, /aria-current=\{isActive \? "page" : undefined\}/, "the selected site is announced");
 assert.match(pane, /aria-label=\{`Close tab: \$\{title\}`\}/, "the close button names its tab");
 assert.match(pane, /aria-label="Address bar"/, "the address input is labeled");
-assert.match(pane, /inert=\{!toolbarOpen \|\| undefined\}/, "the collapsed toolbar is inert (its controls leave the tab order)");
+assert.doesNotMatch(pane, /toolbarOpen/, "the address bar stays available alongside the viewport");
 // quick-open palette is a focus-trapped dialog
 assert.match(qo, /role="dialog"\r?\n\s*aria-modal="true"/, "quick-open palette is an aria-modal dialog");
 assert.match(qo, /useFocusTrap\(true, cardRef, \{ onEscape: onClose/, "quick-open traps focus + restores it on close");

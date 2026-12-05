@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ChatTerminalFooter } from "@/components/chat-terminal-footer";
 import { Icon, type IconName } from "@/lib/icon";
 import type { SessionPrStatus } from "@/lib/session-pr-status";
 import { formatCovenDuration, type CovenRunPill } from "@/lib/coven-run";
@@ -20,6 +21,7 @@ import { formatCovenDuration, type CovenRunPill } from "@/lib/coven-run";
  */
 
 export type StatusBarProps = {
+  terminal?: { sessionId: string | null; projectRoot: string | null };
   /** Registered-project display name for the active session's root, if any. */
   projectName?: string | null;
   model?: string | null;
@@ -116,6 +118,7 @@ function CovenRunPillChip({
 }
 
 export function StatusBar({
+  terminal,
   projectName,
   model,
   branch,
@@ -134,9 +137,10 @@ export function StatusBar({
       {pr?.label}
     </>
   );
-  return (
+  const footer = (trigger?: ReactNode) => (
     <footer className="status-bar" aria-label="Workspace status">
       <div className="status-bar__lead">
+        {trigger}
         {projectName ? <InfoChip icon="ph:folder" label={projectName} title={`Project — ${projectName}`} /> : null}
         {model ? <InfoChip icon="ph:sparkle" label={model} title={`Model — ${model}`} /> : null}
         {branch ? <InfoChip icon="ph:git-branch" label={branch} title={`Branch — ${branch}`} /> : null}
@@ -177,4 +181,5 @@ export function StatusBar({
       </div>
     </footer>
   );
+  return terminal ? <ChatTerminalFooter {...terminal} footer={footer} /> : footer();
 }

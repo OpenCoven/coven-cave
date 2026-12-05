@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import type { InboxItem } from "@/lib/cave-inbox";
+import type { ProjectedCronRun } from "@/lib/calendar-cron-projection";
+import { isAllDay, itemDate } from "@/lib/calendar-layout";
 import type { Familiar } from "@/lib/types";
 import { Icon, type IconName } from "@/lib/icon";
 import { formatClock, formatDate, readDateTimePrefs } from "@/lib/datetime-format";
@@ -32,17 +34,55 @@ export type ViewMode = "agenda" | "day" | "week" | "month";
 export type CalendarDeadline = {
   id: string;
   title: string;
+  projectId?: string | null;
   /** Board endDate — "YYYY-MM-DD" or ISO. Treated as an all-day due marker. */
   date: string;
   familiarId: string | null;
   status?: string;
 };
 
+export type CalendarAgendaEntry = { key: string; date: Date } & (
+  | { kind: "Reminder"; item: InboxItem }
+  | { kind: "Deadline"; item: CalendarDeadline }
+  | { kind: "Projected run"; item: ProjectedCronRun }
+);
+
+export function calendarEntryKey(kind: CalendarAgendaEntry["kind"], id: string, occurrence?: string) {
+  return [kind, id, ...(occurrence ? [occurrence] : [])].map(encodeURIComponent).join("/");
+}
+
+export function deadlineDate(d: CalendarDeadline): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d.date);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const dt = new Date(d.date);
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
+export function calendarAgendaEntries(items: InboxItem[], deadlines: CalendarDeadline[] = [], runs: readonly ProjectedCronRun[] = []) {
+  const entries: CalendarAgendaEntry[] = [];
+  for (const item of items) {
+    const date = itemDate(item);
+    if (date && item.status !== "dismissed") entries.push({ kind: "Reminder", date: isAllDay(item) ? startOfDay(date) : date, item, key: calendarEntryKey("Reminder", item.id) });
+  }
+  for (const item of deadlines) {
+    const date = deadlineDate(item);
+    if (date) entries.push({ kind: "Deadline", date, item, key: calendarEntryKey("Deadline", item.id) });
+  }
+  for (const item of runs) {
+    const date = new Date(item.atIso);
+    if (Number.isFinite(+date)) entries.push({ kind: "Projected run", date, item, key: calendarEntryKey("Projected run", item.automationId, item.atIso) });
+  }
+  return entries.sort((a, b) => +a.date - +b.date || a.key.localeCompare(b.key));
+}
+
 export type Props = {
   items: InboxItem[];
   /** The reminders read failed; an empty agenda then says so instead of
    *  claiming nothing is scheduled (#5527). */
   itemsLoadFailed?: boolean;
+  itemsLoading?: boolean;
+  deadlineRead?: "loading" | "ready" | "failed";
+  onRetryDeadlines?: () => void;
   /** Re-read reminders after a failed load. */
   onRetryItems?: () => void;
   familiars: Familiar[];
@@ -53,6 +93,7 @@ export type Props = {
   /** Multiselect scope (empty = All). When supplied, the calendar filters to
    *  the union of these familiars; takes precedence over `activeFamiliarId`. */
   scopeFamiliarIds?: ReadonlySet<string>;
+  onOpenRoutine?: (id?: string) => void;
   onAddEntry?: (defaults?: { fireAt?: string; title?: string; whenText?: string }) => void;
   onOpenItem?: (item: InboxItem) => void;
   /** Reschedule an item to a new time (drag-and-drop). Optimistic; SSE reconciles. */
@@ -277,7 +318,7 @@ export function ItemChip({
       className={`cal-agenda-row focus-ring group${done ? " is-done" : ""}${isNext ? " is-next" : ""}${overdue ? " is-overdue" : ""}`}
     >
       <span className={`cal-agenda-time${overdue ? " is-overdue" : ""}${isNext ? " is-next" : ""}`}>
-        {iso ? fmtTime(iso) : "—"}
+        {isAllDay(item) ? "All day" : iso ? fmtTime(iso) : "—"}
       </span>
       <span className="cal-agenda-spine" aria-hidden>
         {done ? (
@@ -297,8 +338,10 @@ export function ItemChip({
         <span className={`cal-agenda-title${done ? " line-through" : ""}`}>{item.title}</span>
         {familiarName && <span className="sr-only">, {familiarName}</span>}
       </span>
-      {isNext ? <span className="cal-agenda-next">Next</span> : null}
-      {rel ? <span className={`cal-agenda-rel${overdue ? " is-overdue" : ""}${isNext ? " is-next" : ""}`}>{rel}</span> : null}
+      <span className="cal-agenda-cues">
+        {isNext ? <span className="cal-agenda-next">Next</span> : null}
+        {rel ? <span className={`cal-agenda-rel${overdue ? " is-overdue" : ""}${isNext ? " is-next" : ""}`}>{rel}</span> : null}
+      </span>
     </button>
   );
 }
