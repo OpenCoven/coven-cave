@@ -4,7 +4,7 @@ import { sameConversationRevision } from "../conversation-revision.ts";
 import { stripStepMarkers } from "../workflow-step-progress.ts";
 
 /** Durable history is sendable while revalidating; only an outage is offline. */
-export type ChatHistoryState = "idle" | "loading" | "loaded" | "missing" | "error" | "offline" | "revalidating";
+export type ChatHistoryState = "idle" | "loading" | "loaded" | "missing" | "denied" | "error" | "offline" | "revalidating";
 
 /** Browser storage and transport, separate from transcript ownership. */
 export type ChatHistorySources = {
@@ -16,7 +16,7 @@ export type ChatHistorySources = {
   loadFlowTranscript: (sessionId: string) => Promise<string | null>;
   isMissingError: (error: unknown) => boolean;
   isAccessDeniedError: (error: unknown) => boolean;
-  subscribeInvalidation: (sessionId: string, invalidate: (missing: boolean) => void) => () => void;
+  subscribeInvalidation: (sessionId: string, invalidate: (reason: "missing" | "denied" | "policy") => void) => () => void;
 };
 
 /** The owning view supplies current refs, never captured render snapshots.
@@ -89,7 +89,7 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
   }
   let cancelled = false;
   const watch = new AbortController();
-  const unsubscribeAccess = sources.subscribeInvalidation(sessionId, (missing) => {
+  const unsubscribeAccess = sources.subscribeInvalidation(sessionId, (reason) => {
     cancelled = true;
     watch.abort();
     view.setFollowingRun(null);
@@ -99,7 +99,7 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
     view.setTurns(emptyTurns);
     view.syncTurns(emptyTurns);
     view.setActiveLeafId("");
-    view.setState(missing ? "missing" : "error");
+    view.setState(reason === "policy" ? "error" : reason);
   });
   void (async () => {
     if (!cachedConversation) view.setState("loading");
@@ -244,7 +244,7 @@ export function startChatHistoryLoad({ sessionId, isThreadSwitch, flowBackedSess
           view.setTurns(emptyTurns);
           view.syncTurns(emptyTurns);
           view.setActiveLeafId("");
-          view.setState("error");
+          view.setState("denied");
           return;
         }
         if (view.keepLiveSession() || hasNewerGeneration()) {

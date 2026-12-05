@@ -1766,6 +1766,7 @@ function MetaLine({
   session,
   hasResponse,
   checkingHistory,
+  historyDenied,
   linkedContext,
   busy,
   lifecycle,
@@ -1787,6 +1788,7 @@ function MetaLine({
   session: SessionRow | null;
   hasResponse: boolean;
   checkingHistory: boolean;
+  historyDenied: boolean;
   linkedContext: ChatLinkedContext | null;
   busy: boolean;
   lifecycle: ChatTurnLifecycle | null;
@@ -1899,7 +1901,7 @@ function MetaLine({
           because it describes the wire and not the work — a connecting
           session is running, and "connecting" is not an outcome a run can
           finish in. A brand-new chat with nothing to report shows nothing. */}
-      {(session && !checkingHistory) || state !== "complete" ? (
+      {!historyDenied && ((session && !checkingHistory) || state !== "complete") ? (
         <SessionStatusPill
           className="shrink-0"
           status={sessionState.key}
@@ -3791,8 +3793,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setHistoryState("idle");
       setError("Chat access changed. Check your project and sign-in before sending again.");
     } else {
-      setHistoryState(change.reason === "missing" ? "missing" : "error");
-      setError("Chat access changed. Reload history to check current access.");
+      setHistoryState(change.reason === "policy" ? "error" : change.reason);
+      setError(change.reason === "denied" ? null : "Chat access changed. Reload history to check current access.");
       announce("Chat access changed. History was cleared.");
     }
   }), [announce]);
@@ -4701,7 +4703,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ...chatHistorySources,
         subscribeInvalidation: (targetSessionId, invalidate) => subscribeChatAccessInvalidation((change) => {
           if (change.sessionId === undefined || change.sessionId === targetSessionId) {
-            invalidate(change.reason === "missing");
+            invalidate(change.reason);
           }
         }),
       },
@@ -6776,6 +6778,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }
 
   const send = async (override?: string) => {
+    if (historyState === "denied") {
+      announce("Restore chat access before sending.", "assertive");
+      return;
+    }
     if (flowBackedSession) {
       announce("Flow transcripts are read-only. Choose Discuss in Chat to continue.", "assertive");
       return;
@@ -7955,7 +7961,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // as soon as that happens, so move the same composer into the reply dock.
   const inlineComposer = sessionId === null && turns.length === 0;
   const guidanceLabel = firstUse.payload?.state.step !== "complete" ? "Continue introduction" : firstUse.payload.resolution.kind === "repair" ? "Review default context" : "Working with familiars";
-  const offlineReadOnly = historyState === "offline" || flowBackedSession;
+  const historyDenied = historyState === "denied";
+  const offlineReadOnly = historyState === "offline" || historyDenied || flowBackedSession;
   // Native UI tier host: opts this chat's transcript into coven:ui rendering.
   // Memoized so the context value is stable across composer keystrokes.
   const uiBlockHost = useMemo<UiBlockHost>(
@@ -8138,7 +8145,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             Try live connection
           </Button>
         </div>
-      ) : (
+      ) : historyDenied ? null : (
         <>
           {setupCandidateRoot && !setupBannerDismissed ? (
             <div
@@ -8823,6 +8830,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             hasResponse={Boolean(activePendingTurn || lastSettledAssistantTurn)}
             linkedContext={linkedContext}
             checkingHistory={Boolean(sessionId && (historyState === "idle" || historyState === "loading" || historyState === "revalidating"))}
+            historyDenied={historyDenied}
             busy={busy}
             lifecycle={activeLifecycle}
             pendingSince={activePendingTurn?.createdAt ?? null}
@@ -9050,6 +9058,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 body={flowBackedSession
                   ? "This flow run exists, but no saved assistant output is available to display. Retry to check for a transcript."
                   : "This chat exists, but Coven Cave couldn't find a saved transcript yet."}
+                onRetry={retryHistory}
+                onBack={onBack ? () => onBack(sessionId) : undefined}
+              />
+            ) : historyDenied ? (
+              <ChatHistoryNotice
+                variant="error"
+                title="Chat access changed"
+                body="Check your sign-in and project access, then retry."
                 onRetry={retryHistory}
                 onBack={onBack ? () => onBack(sessionId) : undefined}
               />

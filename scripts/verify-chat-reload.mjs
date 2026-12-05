@@ -31,7 +31,7 @@ async function openChat(page, connection) {
     localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ [projectId]: [familiarId] }));
     localStorage.setItem("cave:chat-composer-controls:v1", JSON.stringify({ permissionMode: "full" }));
   }, { familiarId, projectId: project.id });
-  await page.goto(absolute(`/?mode=home#covenCaveToken=${encodeURIComponent(connection.adminToken)}`));
+  await page.goto(absolute(`/?mode=chat#covenCaveToken=${encodeURIComponent(connection.adminToken)}`));
   await page.evaluate(async ({ projectId, familiarId }) => {
     const url = "/api/onboarding/journey";
     let journey = await (await fetch(url)).json();
@@ -46,31 +46,26 @@ async function openChat(page, connection) {
     }
   }, { projectId: project.id, familiarId });
   await page.reload({ waitUntil: "domcontentloaded" });
-  const composer = page.getByRole("textbox", { name: "Chat message", exact: true });
+  const chat = page.getByTestId("chat-main");
+  const composer = chat.getByRole("textbox", { name: "Message", exact: true });
   await expect(composer).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Loading setup...", { exact: true })).toBeHidden();
-  const picker = page.getByRole("button", { name: /All projects|Browser activity fixture/ }).first();
-  if (await picker.isVisible()) {
+  const picker = chat.getByRole("button", { name: /^Project:/ });
+  if (!(await picker.textContent()).includes(project.name)) {
     await picker.click();
-    const projectOption = page.getByRole("option", { name: /Browser activity fixture/ })
-      .or(page.getByRole("menuitemradio", { name: /Browser activity fixture/ }))
-      .or(page.getByRole("menuitem", { name: /Browser activity fixture/ })).first();
-    if (await projectOption.isVisible()) await projectOption.click();
-    else await page.keyboard.press("Escape");
+    await page.locator(".cave-project-picker__row").filter({ hasText: project.name })
+      .locator(".ui-popover-item").click();
   }
-  const chooseFamiliar = page.getByText("Choose familiar", { exact: true }).first();
-  if (await chooseFamiliar.isVisible()) {
-    await chooseFamiliar.click();
-    await page.getByRole("option", { name: /Activity fixture/ })
-      .or(page.getByRole("menuitemradio", { name: /Activity fixture/ }))
-      .or(page.getByRole("menuitem", { name: /Activity fixture/ })).first().click();
-  }
+  await expect(picker).toContainText(project.name);
   await composer.fill(prompt);
   const [sent] = await Promise.all([
     page.waitForRequest(req => req.method() === "POST" && new URL(req.url()).pathname === "/api/chat/send"),
-    page.getByRole("button", { name: "Send message", exact: true }).click(),
+    chat.getByRole("button", { name: "Send message", exact: true }).click(),
   ]);
-  const runId = sent.postDataJSON().runId;
+  const request = sent.postDataJSON();
+  assert.equal(request.familiarId, familiarId);
+  assert.equal(request.projectRoot, project.root);
+  const { runId } = request;
   assert.ok(runId);
   await expect(page.getByText("read_file", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
   return runId;
@@ -86,6 +81,7 @@ async function verify(timing) {
   const events = createInterface({ input: fixture.stdout });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const continueWatch = Promise.withResolvers();
+  let deniedBody;
   try {
     const [line] = await once(events, "line", { signal: AbortSignal.timeout(90_000) });
     const ready = JSON.parse(line);
@@ -104,8 +100,22 @@ async function verify(timing) {
     const row = page.locator(".cnav__thread-copy").filter({ hasText: "Read marker.txt in this project" });
     const rail = row.getByText("Working", { exact: true });
     const transcript = page.getByRole("log", { name: "Conversation" });
-    const watch = page.waitForRequest(req => req.url() === route + "?watch=settlement");
-    if (timing === "during-reattachment") {
+    const settlementUrl = route + "?watch=settlement";
+    const watch = page.waitForRequest(req => req.url() === settlementUrl);
+    if (timing === "access-revoked") {
+      // The transcript is initially authorized. Model loss of that access
+      // before the watch arrives, and let the production gateway deny it.
+      await page.route(settlementUrl, async intercepted => {
+        await continueWatch.promise;
+        const headers = await intercepted.request().allHeaders();
+        delete headers["x-coven-cave-token"];
+        delete headers.authorization;
+        const response = await intercepted.fetch({ headers: { ...headers, "x-forwarded-for": "192.0.2.1" } });
+        // Capture the real denial before the app aborts the invalidated watch.
+        deniedBody = await response.text();
+        await intercepted.fulfill({ response });
+      });
+    } else if (timing === "during-reattachment") {
       // Hold the actual request in transit. Let the real provider and save
       // finish first, then deliver it unchanged to the production server.
       await page.route(route + "?watch=settlement", async intercepted => {
@@ -123,6 +133,19 @@ async function verify(timing) {
     const pending = await getConversation();
     assert.deepEqual(pending.turns.map(t => t.role), ["user"]);
     await page.screenshot({ path: path.join(directory, "reloaded.png") });
+    if (timing === "access-revoked") {
+      const denied = page.waitForResponse(response => response.url() === settlementUrl);
+      continueWatch.resolve();
+      const response = await denied;
+      assert.equal(response.status(), 401);
+      assert.deepEqual(JSON.parse(deniedBody), { ok: false, error: "unauthorized" });
+      await expect(page.getByText("Chat access changed", { exact: true })).toBeVisible();
+      await expect(page.getByText(prompt, { exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Back to chats", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveCount(0);
+      await page.screenshot({ path: path.join(directory, "access-revoked.png") });
+    }
     if (timing === "after-reattachment") {
       await expect.poll(async () => {
         return page.evaluate(async id => {
@@ -136,14 +159,21 @@ async function verify(timing) {
       { timeout: 15_000 }).toBe(1);
     continueWatch.resolve();
     const reply = transcript.locator("[data-turn-id]").filter({ hasText: answer });
-    await expect(reply).toHaveCount(1, { timeout: 20_000 });
-    assert.equal((await reply.innerText()).split(answer).length - 1, 1);
-    await expect(header).toHaveAttribute("data-lifecycle", "complete");
-    await expect(rail).toHaveCount(0, { timeout: 30_000 });
-    await expect(row).toBeVisible();
-    await expect(header).toContainText(/completed/i);
-    await expect(reply).toHaveCount(1);
-    await expect(transcript.getByRole("status").filter({ hasText: /waiting for the running response/i })).toHaveCount(0);
+    if (timing === "access-revoked") {
+      await expect(page.getByText(prompt, { exact: true })).toHaveCount(0);
+      await expect(reply).toHaveCount(0);
+      await page.getByRole("button", { name: "Back to chats", exact: true }).click();
+      await expect(page.getByText("Chat access changed", { exact: true })).toHaveCount(0);
+    } else {
+      await expect(reply).toHaveCount(1, { timeout: 20_000 });
+      assert.equal((await reply.innerText()).split(answer).length - 1, 1);
+      await expect(header).toHaveAttribute("data-lifecycle", "complete");
+      await expect(rail).toHaveCount(0, { timeout: 30_000 });
+      await expect(row).toBeVisible();
+      await expect(header).toContainText(/completed/i);
+      await expect(reply).toHaveCount(1);
+      await expect(transcript.getByRole("status").filter({ hasText: /waiting for the running response/i })).toHaveCount(0);
+    }
     await page.screenshot({ path: path.join(directory, "settled.png") });
     fixture.stdin.write("finish\n");
     assert.equal((await exited)[0], 0);
@@ -152,7 +182,9 @@ async function verify(timing) {
     assert.equal(result.providerRequests, 1);
     assert.equal(result.toolInvocations, 1);
     const receipt = { timing, ...result.candidate, providerRequests: result.providerRequests, toolReads: result.toolInvocations,
-      displayedAnswers: 1, savedAnswers: 1, header: ["running", "completed"], railWorking: [true, false] };
+      savedAnswers: 1, ...(timing === "access-revoked"
+        ? { displayedAnswers: 0, denialStatus: 401, historyCleared: true, backToChats: true }
+        : { displayedAnswers: 1, header: ["running", "completed"], railWorking: [true, false] }) };
     await writeFile(path.join(directory, "receipt.json"), JSON.stringify(receipt, null, 2) + "\n");
     console.log(JSON.stringify(receipt));
   } catch (error) {
@@ -171,6 +203,7 @@ async function verify(timing) {
 try {
   await verify("after-reattachment");
   await verify("during-reattachment");
+  await verify("access-revoked");
 } finally {
   await browser.close();
 }
