@@ -589,6 +589,6 @@ test("the new chat rail selects recipients without exposing thread mutations", a
   await expect(rail.getByRole("button", { name: "Select", exact: true })).toBeFocused();
   await page.keyboard.press("Alt+2");
   const dashboard = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
-  await expect(dashboard.getByRole("heading", { name: "Chat with Cody" })).toBeVisible();
+  await expect(dashboard.getByRole("heading", { name: "Chat with Sage" })).toBeVisible();
   await dashboard.screenshot({ path: info.outputPath("chat-launcher.png"), animations: "disabled" });
 });
