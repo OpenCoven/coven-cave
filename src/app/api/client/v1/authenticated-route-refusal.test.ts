@@ -54,6 +54,7 @@ import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 
+import { CLIENT_V1_OPERATION_DEFINITIONS } from "@/lib/server/client-v1/operations.ts";
 import { CLIENT_V1_SCOPES, type ClientV1Scope } from "@/lib/server/client-v1/contract.ts";
 import { createClientV1Runtime, type ClientV1Runtime } from "@/lib/server/client-v1/runtime.ts";
 import { CLIENT_V1_AUTHENTICATED_PATHS, LOCAL_PEER_HEADER } from "@/proxy-helpers.ts";
@@ -295,7 +296,7 @@ async function assertUncredentialedRequestsAreRefused(
   label: string,
   probe: string,
   context: unknown,
-  fullyScopedBearer: string,
+  applicableBearer: string,
   deps: { touched: string[] }[] = [],
 ): Promise<void> {
   const probes: [string, Request][] = [
@@ -308,7 +309,7 @@ async function assertUncredentialedRequestsAreRefused(
       "a valid bearer presented without the listener's loopback stamp (a percent-encoded"
         + " path segment escaped the proxy's client-v1 classification once already, #4854,"
         + " so the route may not assume that branch ran)",
-      unstampedRequest(probe, { authorization: `Bearer ${fullyScopedBearer}` }),
+      unstampedRequest(probe, { authorization: `Bearer ${applicableBearer}` }),
     ],
   ];
   for (const [situation, request] of probes) {
@@ -507,7 +508,12 @@ for (const pattern of CLIENT_V1_AUTHENTICATED_PATHS) {
       const context = { params: Promise.resolve(paramsFor(route)) };
 
       await withScratchRuntime(async (runtime) => {
-        const fullyScoped = await issueBearer(runtime, "refusal-gate-all", [...CLIENT_V1_SCOPES]);
+        // The Watch grant is deliberately isolated. Exercise the stamp checks with
+        // a valid bearer for this route even when scopes cannot be combined.
+        const contractPath = "/api" + route.replace(/\[(\w+)\]/g, ":$1");
+        const applicableScope = CLIENT_V1_OPERATION_DEFINITIONS.find(item => item.path === contractPath)?.scope;
+        assert.ok(applicableScope, `Missing reviewed scope for ${route}`);
+        const applicable = await issueBearer(runtime, "refusal-gate-applicable", [applicableScope]);
 
         // ---- Layer 1: the exported HTTP methods, i.e. what Next.js serves.
         // Only refusals are probed here, so the route's real data sources are
@@ -521,7 +527,7 @@ for (const pattern of CLIENT_V1_AUTHENTICATED_PATHS) {
               `exported ${method}`,
               probe,
               context,
-              fullyScoped,
+              applicable,
             );
           }
         } finally {
@@ -542,7 +548,7 @@ for (const pattern of CLIENT_V1_AUTHENTICATED_PATHS) {
               label,
               probe,
               context,
-              fullyScoped,
+              applicable,
               deps,
             );
 
@@ -589,20 +595,20 @@ for (const pattern of CLIENT_V1_AUTHENTICATED_PATHS) {
 
             // Positive control: without it every assertion above is satisfied
             // by a route that refuses unconditionally, which would be a gate
-            // that fires on nothing real. A fully scoped credential must get
+            // that fires on nothing real. A credential with the reviewed scope must get
             // PAST the credential check. It then trips a tripwire dependency
             // and the route answers 500 — that is expected and fine; the only
             // thing asserted is that the answer is not a refusal.
             const accepted = await drive(
               handler,
-              stampedRequest(probe, { authorization: `Bearer ${fullyScoped}` }),
+              stampedRequest(probe, { authorization: `Bearer ${applicable}` }),
               context,
             );
             assert.ok(
               accepted.kind !== "response"
                 || !(accepted.code !== null && REFUSAL_CODES.has(accepted.code)),
-              `${probe} (${label}) refused a credential holding every scope this contract`
-                + ` publishes (${accepted.description}). The refusals above therefore prove`
+              `${probe} (${label}) refused a credential holding its reviewed scope`
+                + ` (${accepted.description}). The refusals above therefore prove`
                 + ` nothing — a route that refuses every request passes them all. Accept a`
                 + ` credential that holds the scope this route requires.`,
             );

@@ -22,7 +22,7 @@ import {
 } from "../../proxy-helpers.ts";
 import { CLIENT_V1_CAPABILITIES } from "../../lib/server/client-v1/contract.ts";
 import { CLIENT_V1_OPERATION_DEFINITIONS } from "../../lib/server/client-v1/operations.ts";
-import { CLIENT_V1_READ_SCOPE } from "../../lib/server/client-v1/read-guard.ts";
+import { CLIENT_V1_READ_SCOPE, CLIENT_V1_WATCH_SCOPE } from "../../lib/server/client-v1/read-guard.ts";
 
 const root = process.cwd();
 const apiRoot = path.join(root, "src", "app", "api");
@@ -146,6 +146,7 @@ const contracts: RouteContract[] = [
   { route: "/client/v1/pairing/requests", methods: ["POST"], kind: "json", readsJson: true },
   { route: "/client/v1/pairing/requests/[id]", methods: ["GET"], kind: "json" },
   { route: "/client/v1/pairing/requests/[id]/exchange", methods: ["POST"], kind: "json" },
+  { route: "/client/v1/watch/access", methods: ["GET"], kind: "json" },
   { route: "/client/v1/projects", methods: ["GET"], kind: "json" },
   { route: "/codex-automation-last-runs", methods: ["GET"], kind: "json" },
   { route: "/codex-automations/[id]", methods: ["GET", "PATCH", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
@@ -706,6 +707,7 @@ assert.deepEqual(
     "/client/v1/pairing/requests/[id]",
     "/client/v1/pairing/requests/[id]/exchange",
     "/client/v1/projects",
+    "/client/v1/watch/access",
   ],
   "client-v1 must expose exactly the reviewed bootstrap, admin, and canonical-read routes",
 );
@@ -957,15 +959,14 @@ for (const { file, route } of clientV1Routes) {
       // reader of the inventory to a 403. Checked in two hops, because the
       // route names a constant rather than the literal — the source has to
       // name that constant, and the constant has to hold the declared value.
-      assert.equal(
-        operation.scope,
-        CLIENT_V1_READ_SCOPE,
-        `client-v1 operation ${operation.id} declares ${operation.scope}, but the canonical reads are guarded by ${CLIENT_V1_READ_SCOPE}`,
-      );
+      const watchAccess = operation.id === "watch.access.read";
+      const requiredScope = watchAccess ? CLIENT_V1_WATCH_SCOPE : CLIENT_V1_READ_SCOPE;
+      const constant = watchAccess ? "CLIENT_V1_WATCH_SCOPE" : "CLIENT_V1_READ_SCOPE";
+      assert.equal(operation.scope, requiredScope, `incorrect scope for ${operation.id}`);
       assert.match(
         routeSource,
-        /scope:\s*CLIENT_V1_READ_SCOPE\b/,
-        `client-v1 operation ${operation.id} declares scope ${operation.scope} but its route does not pass CLIENT_V1_READ_SCOPE to requireScope`,
+        new RegExp(`scope:\\s*${constant}\\b`),
+        `client-v1 operation ${operation.id} must pass ${constant} to requireScope`,
       );
     }
   }
