@@ -655,6 +655,8 @@ type ChatSendControls = {
  *  turn the familiar has already received. */
 type QueuedChatMessage = {
   id: string;
+  /** An observed run must settle successfully before this item can auto-send. */
+  observedRunId?: string | null;
   text: string;
   attachments: ChatAttachment[];
   mentionedFiles: string[];
@@ -1763,6 +1765,8 @@ function UsagePlanChip({ usagePlan }: { usagePlan: ChatUsagePlanSnapshot | null 
 function MetaLine({
   session,
   hasResponse,
+  checkingHistory,
+  historyDenied,
   linkedContext,
   busy,
   lifecycle,
@@ -1783,6 +1787,8 @@ function MetaLine({
 }: {
   session: SessionRow | null;
   hasResponse: boolean;
+  checkingHistory: boolean;
+  historyDenied: boolean;
   linkedContext: ChatLinkedContext | null;
   busy: boolean;
   lifecycle: ChatTurnLifecycle | null;
@@ -1804,11 +1810,12 @@ function MetaLine({
   /** Supplemental activity shares the metadata row outside its live region. */
   children?: React.ReactNode;
 }) {
-  const state = metaLineState({ busy, lifecycle, error, daemonRunning });
+  const showRunning = busy || (checkingHistory && session?.status === "running");
+  const state = metaLineState({ busy: showRunning, lifecycle, error, daemonRunning });
   // The pill speaks the list's five-state vocabulary; `state` above stays the
   // four-way presentation key for provenance and recovery actions. Both read
   // the same lifecycle, and the pill is what the user is told.
-  const sessionState = chatSessionStateFromLifecycle({ lifecycle, busy, error, daemonRunning });
+  const sessionState = chatSessionStateFromLifecycle({ lifecycle, busy: showRunning, error, daemonRunning });
   // Session-settle flare (cave-q06w): the summoning bloom fires when a LONG
   // run settles — the case where the user context-switched away and the
   // completion is an event. Short replies are their own feedback, so a
@@ -1894,7 +1901,7 @@ function MetaLine({
           because it describes the wire and not the work — a connecting
           session is running, and "connecting" is not an outcome a run can
           finish in. A brand-new chat with nothing to report shows nothing. */}
-      {session || state !== "complete" ? (
+      {!historyDenied && ((session && !checkingHistory) || state !== "complete") ? (
         <SessionStatusPill
           className="shrink-0"
           status={sessionState.key}
@@ -2090,6 +2097,7 @@ function MobileChatActionStrip({
   autoSelected,
   autoRunning,
   busy,
+  canStop,
   canRetry,
   canAttach,
   hasSession,
@@ -2103,6 +2111,7 @@ function MobileChatActionStrip({
   autoSelected: boolean;
   autoRunning: boolean;
   busy: boolean;
+  canStop: boolean;
   canRetry: boolean;
   canAttach: boolean;
   hasSession: boolean;
@@ -2132,7 +2141,7 @@ function MobileChatActionStrip({
         <Icon name="ph:arrow-clockwise" width={13} aria-hidden />
         Retry
       </button>
-      <button type="button" onClick={onStop} disabled={!busy} className="cave-mobile-action-chip">
+      <button type="button" onClick={onStop} disabled={!canStop} className="cave-mobile-action-chip">
         <Icon name="ph:x-bold" width={13} aria-hidden />
         Stop
       </button>
@@ -2226,7 +2235,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [reflecting, setReflecting] = useState(false);
   const [reflectError, setReflectError] = useState<string | null>(null);
   const [threadSignalReport, setThreadSignalReport] = useState<ThreadSelfReport | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
+  const [observedRun, setObservedRun] = useState<{ sessionId: string; runId: string | null } | null>(null);
+  const followingRun = observedRun !== null && observedRun.sessionId === sessionId;
+  const busy = sending || followingRun;
+  const canStop = followingRun ? Boolean(observedRun.runId) : sending;
   // "Open daily note" from the completed Reflect: pre-arm the Familiars
   // surface preferences (same registry the detail panel reads), then switch
   // modes — the roster mounts already on the familiar's Daily Notes tab.
@@ -3521,14 +3534,28 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   );
   const drainNextQueuedMessage = useCallback(() => {
     const [next, ...rest] = queuedMessagesRef.current;
-    if (!next) return;
+    if (!next || next.observedRunId !== undefined) return;
     queuedMessagesRef.current = rest;
     setQueuedMessages(rest);
     void sendQueuedMessageRef.current(next);
   }, []);
+  const releaseObservedQueue = useCallback((runId: string) => {
+    const queue = queuedMessagesRef.current;
+    if (!queue.some(message => message.observedRunId === runId)) return;
+    // Only this run's follow-ups join normal sequential delivery. Other
+    // observed items retain their fence, including unidentifiable legacy runs.
+    queuedMessagesRef.current = queue.map(message =>
+      message.observedRunId === runId ? { ...message, observedRunId: undefined } : message,
+    );
+    setQueuedMessages(queuedMessagesRef.current);
+    if (queue[0]?.observedRunId === runId) drainNextQueuedMessage();
+  }, [drainNextQueuedMessage]);
   const enqueueMessage = useCallback(
     (message: Omit<QueuedChatMessage, "id">) => {
-      const item: QueuedChatMessage = { id: crypto.randomUUID(), ...message };
+      const item: QueuedChatMessage = {
+        id: crypto.randomUUID(), ...message,
+        ...(followingRun ? { observedRunId: observedRun.runId } : {}),
+      };
       queuedMessagesRef.current = [...queuedMessagesRef.current, item];
       setQueuedMessages(queuedMessagesRef.current);
       announce(
@@ -3536,7 +3563,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         "polite",
       );
     },
-    [announce],
+    [announce, followingRun, observedRun],
   );
   const removeQueuedMessage = useCallback(
     (id: string) => {
@@ -3766,8 +3793,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setHistoryState("idle");
       setError("Chat access changed. Check your project and sign-in before sending again.");
     } else {
-      setHistoryState(change.reason === "missing" ? "missing" : "error");
-      setError("Chat access changed. Reload history to check current access.");
+      setHistoryState(change.reason === "policy" ? "error" : change.reason);
+      setError(change.reason === "denied" ? null : "Chat access changed. Reload history to check current access.");
       announce("Chat access changed. History was cleared.");
     }
   }), [announce]);
@@ -4583,6 +4610,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setHistoryState("loaded");
       return;
     }
+    setObservedRun(null);
     const isThreadSwitch = currentSessionRef.current !== sessionId;
     currentSessionRef.current = sessionId;
     liveSessionIdRef.current = null;
@@ -4675,7 +4703,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ...chatHistorySources,
         subscribeInvalidation: (targetSessionId, invalidate) => subscribeChatAccessInvalidation((change) => {
           if (change.sessionId === undefined || change.sessionId === targetSessionId) {
-            invalidate(change.reason === "missing");
+            invalidate(change.reason);
           }
         }),
       },
@@ -4691,6 +4719,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         setTurns,
         setActiveLeafId,
         setState: setHistoryState,
+        setFollowingRun: (run) => setObservedRun(run ? { sessionId, runId: run.runId } : null),
+        hasQueuedReplyForRun: (id) => queuedMessagesRef.current.some(message => message.observedRunId === id),
+        onFollowedReply: releaseObservedQueue,
         setContext: setLinkedContext,
         setFallback: setFlowTranscriptFallback,
         onPaint: () => {
@@ -6326,6 +6357,23 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     );
 
   const cancelSend = () => {
+    if (followingRun) {
+      // A reloaded tab owns neither the session alias nor a local controller.
+      // A delayed click may only address the run shown when it was clicked.
+      if (!observedRun.runId) {
+        announce("Stop is unavailable for this turn.", "polite");
+        return;
+      }
+      void fetch("/api/chat/stop", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ runId: observedRun.runId }),
+      }).then(res => {
+        if (!res.ok) throw new Error();
+        announce("Stop requested.", "polite");
+      }).catch(() => announce("Stop could not be confirmed.", "assertive"));
+      return;
+    }
     const { runId, sessionId } = stopKeysRef.current;
     if (runId || sessionId) {
       // Deliberate Stop is an explicit server call (kills the harness and
@@ -6730,6 +6778,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }
 
   const send = async (override?: string) => {
+    if (historyState === "denied") {
+      announce("Restore chat access before sending.", "assertive");
+      return;
+    }
     if (flowBackedSession) {
       announce("Flow transcripts are read-only. Choose Discuss in Chat to continue.", "assertive");
       return;
@@ -7909,7 +7961,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // as soon as that happens, so move the same composer into the reply dock.
   const inlineComposer = sessionId === null && turns.length === 0;
   const guidanceLabel = firstUse.payload?.state.step !== "complete" ? "Continue introduction" : firstUse.payload.resolution.kind === "repair" ? "Review default context" : "Working with familiars";
-  const offlineReadOnly = historyState === "offline" || flowBackedSession;
+  const historyDenied = historyState === "denied";
+  const offlineReadOnly = historyState === "offline" || historyDenied || flowBackedSession;
   // Native UI tier host: opts this chat's transcript into coven:ui rendering.
   // Memoized so the context value is stable across composer keystrokes.
   const uiBlockHost = useMemo<UiBlockHost>(
@@ -8092,7 +8145,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             Try live connection
           </Button>
         </div>
-      ) : (
+      ) : historyDenied ? null : (
         <>
           {setupCandidateRoot && !setupBannerDismissed ? (
             <div
@@ -8355,6 +8408,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               autoSelected={autoModeSelected}
               autoRunning={autoMissionActive}
               busy={busy}
+              canStop={canStop}
               canRetry={Boolean(lastFailedSend)}
               canAttach={attachments.length < MAX_CHAT_ATTACHMENTS}
               hasSession={Boolean(sessionId)}
@@ -8632,6 +8686,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                         variant="destructive"
                         className="cave-composer-stop"
                         onClick={cancelSend}
+                        disabled={!canStop}
                         title="Stop response (esc)"
                         aria-label="Cancel response"
                         aria-keyshortcuts="Escape"
@@ -8774,6 +8829,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             session={session ?? launchStubSession}
             hasResponse={Boolean(activePendingTurn || lastSettledAssistantTurn)}
             linkedContext={linkedContext}
+            checkingHistory={Boolean(sessionId && (historyState === "idle" || historyState === "loading" || historyState === "revalidating"))}
+            historyDenied={historyDenied}
             busy={busy}
             lifecycle={activeLifecycle}
             pendingSince={activePendingTurn?.createdAt ?? null}
@@ -8964,6 +9021,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           aria-label="Conversation"
           aria-busy={busy || undefined}
         >
+          {followingRun && <p role="status">Waiting for the running response…</p>}
           {flowBackedSession ? (
             <div className="flex flex-wrap items-center gap-3 p-4 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
               <p>This is a read-only Flow execution, not a Chat conversation.</p>
@@ -9000,6 +9058,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 body={flowBackedSession
                   ? "This flow run exists, but no saved assistant output is available to display. Retry to check for a transcript."
                   : "This chat exists, but Coven Cave couldn't find a saved transcript yet."}
+                onRetry={retryHistory}
+                onBack={onBack ? () => onBack(sessionId) : undefined}
+              />
+            ) : historyDenied ? (
+              <ChatHistoryNotice
+                variant="error"
+                title="Chat access changed"
+                body="Check your sign-in and project access, then retry."
                 onRetry={retryHistory}
                 onBack={onBack ? () => onBack(sessionId) : undefined}
               />
