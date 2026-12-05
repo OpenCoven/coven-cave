@@ -78,15 +78,25 @@ export function clearDaemonSessionRoots(): void {
   kept = null;
 }
 
-/**
- * If `value` resolves to a directory at (or within) one of the daemon's known
- * session roots, return the canonicalized path; otherwise null. Pure given the
- * `roots` list, so it can be unit-tested without a live daemon.
- */
-export function resolveWithinSessionRoots(value: string, roots: string[]): string | null {
+function matchingSessionRoot(value: string, roots: string[]): { root: string; candidate: string } | null {
   const candidate = realpathOrResolve(value);
   for (const root of roots) {
-    if (isWithinRoot(candidate, root)) return candidate;
+    if (isWithinRoot(candidate, root)) return { root, candidate };
   }
   return null;
+}
+
+/** Resolve a canonical directory relative to a trusted daemon session root. */
+export function resolveSessionRootSubpath(value: string, roots: string[]): { root: string; relativePath: string } | null {
+  const match = matchingSessionRoot(value, roots);
+  if (!match) return null;
+  const { root, candidate } = match;
+  const relativePath = path.relative(root, candidate);
+  if (relativePath === ".." || relativePath.startsWith(".." + path.sep) || path.isAbsolute(relativePath)) return null;
+  return { root, relativePath };
+}
+
+/** Return the canonical path for callers that do not need the trusted root. */
+export function resolveWithinSessionRoots(value: string, roots: string[]): string | null {
+  return matchingSessionRoot(value, roots)?.candidate ?? null;
 }

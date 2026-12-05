@@ -5,8 +5,8 @@ import fs from "node:fs";
 import os from "node:os";
 import { invalidateChangeSummaries, sharedChangeSummary, stampChangedFiles } from "@/lib/server/change-file-versions";
 import path from "node:path";
-import { resolveAllowedProjectPath } from "@/lib/server/project-paths";
-import { daemonSessionRoots, resolveWithinSessionRoots, SESSION_ROOTS_KEPT_MS } from "@/lib/server/session-project-roots";
+import { resolveAllowedProjectSubpath } from "@/lib/server/project-paths";
+import { daemonSessionRoots, resolveSessionRootSubpath, SESSION_ROOTS_KEPT_MS } from "@/lib/server/session-project-roots";
 import { isCheckpointName, parseNumstatZ, parsePorcelainZ, planRevert, type ChangedFile } from "@/lib/git-changes";
 import { isSafeBranchName } from "@/lib/issue-worktree";
 import { normalizeGitHubRepoUrl } from "@/lib/github-repo-link";
@@ -405,10 +405,19 @@ function stderrOf(err: unknown): string {
 }
 
 type TrustedRepoRoot = string & { readonly __trustedRepoRoot: unique symbol };
+type AllowedDirectory = { root: string; relativePath: string };
 
 type RootResolution =
   | { ok: true; repoRoot: TrustedRepoRoot }
   | { ok: false; status: number; error: string; notARepo?: boolean; missingRoot?: boolean };
+
+/** Recheck containment after following links at the time the path is used. */
+function canonicalRepoDirectory({ root, relativePath }: AllowedDirectory): TrustedRepoRoot | null {
+  const resolved = fs.realpathSync(path.join(root, relativePath));
+  const relative = path.relative(root, resolved);
+  if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return null;
+  return path.join(root, relative) as TrustedRepoRoot;
+}
 
 /** Validate projectRoot: absolute, exists, is a directory, is a git work tree.
  *  Resolves to the repo toplevel so status paths line up with diff/revert. */
@@ -425,25 +434,27 @@ async function resolveRepoRoot(projectRoot: string): Promise<RootResolution> {
   // afresh, once, for a session started since.
   let sessionRoots: string[] | null = null;
   let freshRoots = false;
-  const isAllowed = async (candidate: string): Promise<string | null> => {
-    const staticAllowed = resolveAllowedProjectPath(candidate);
+  const allowedDirectory = async (candidate: string): Promise<AllowedDirectory | null> => {
+    const staticAllowed = resolveAllowedProjectSubpath(candidate);
     if (staticAllowed) return staticAllowed;
     if (sessionRoots === null) sessionRoots = await daemonSessionRoots({ maxAgeMs: SESSION_ROOTS_KEPT_MS });
-    const within = resolveWithinSessionRoots(candidate, sessionRoots);
+    const within = resolveSessionRootSubpath(candidate, sessionRoots);
     if (within || freshRoots) return within;
     freshRoots = true;
     sessionRoots = await daemonSessionRoots();
-    return resolveWithinSessionRoots(candidate, sessionRoots);
+    return resolveSessionRootSubpath(candidate, sessionRoots);
   };
 
-  const allowedRoot = await isAllowed(projectRoot);
+  const allowedRoot = await allowedDirectory(projectRoot);
   if (!allowedRoot) {
     return { ok: false, status: 403, error: "path not allowed" };
   }
   let real: TrustedRepoRoot;
   let stat: fs.Stats;
   try {
-    real = fs.realpathSync(path.resolve(allowedRoot)) as TrustedRepoRoot;
+    const canonical = canonicalRepoDirectory(allowedRoot);
+    if (!canonical) return { ok: false, status: 403, error: "path not allowed" };
+    real = canonical;
     stat = fs.statSync(real);
   } catch {
     return { ok: false, status: 404, error: "projectRoot does not exist", missingRoot: true };
@@ -455,11 +466,12 @@ async function resolveRepoRoot(projectRoot: string): Promise<RootResolution> {
     const { stdout } = await git(real, ["rev-parse", "--show-toplevel"]);
     const top = stdout.trim();
     if (!top) return { ok: false, status: 422, error: "not a git repository", notARepo: true };
-    const repoRoot = fs.realpathSync(top);
-    if (!(await isAllowed(repoRoot))) {
+    const allowedTop = await allowedDirectory(fs.realpathSync(top));
+    const repoRoot = allowedTop && canonicalRepoDirectory(allowedTop);
+    if (!repoRoot) {
       return { ok: false, status: 403, error: "path not allowed" };
     }
-    return { ok: true, repoRoot: repoRoot as TrustedRepoRoot };
+    return { ok: true, repoRoot };
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOENT") {
