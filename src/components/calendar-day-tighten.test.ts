@@ -46,7 +46,7 @@ assert.doesNotMatch(dayView, /<RunDensityStrip/, "Day draws no full-width densit
 assert.match(view, /<RunDensityStrip/, "Week still draws the per-column density strip");
 assert.match(view, /const projectionNote = projectionSummary\(projection\)/, "the summary reflects the visible projection");
 assert.match(view, /if \(!showRuns \|\| !PROJECTING_VIEWS.has\(effectiveView\)/, "hiding runs clears the forecast");
-assert.match(view, /label:"Routine runs",options:/, "routine visibility has its own options group");
+assert.match(view, /showRuns=\{showRuns\} onToggleRuns=[^\n]*setShowRuns\(!showRuns\)/, "the Agenda rail can toggle projected runs");
 
 // ── Projections read left-to-right from the gutter ──────────────────────────
 const mark = view.match(/className="cal-run-mark"[\s\S]*?\n\s{16}<\/div>/)?.[0] ?? "";

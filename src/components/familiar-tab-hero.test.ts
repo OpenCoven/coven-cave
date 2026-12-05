@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 // (Identity · Skills · MCP · Settings).
 
 const src = readFileSync(new URL("./chat-familiar-capabilities.tsx", import.meta.url), "utf8");
-const chatSurface = readFileSync(new URL("./chat-surface.tsx", import.meta.url), "utf8");
+const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles/familiar-tab.css", import.meta.url), "utf8");
 
 test("identity hero leads the Familiar tab and never waits on the capability fetches", () => {
@@ -115,11 +115,11 @@ test("header stays put; the section owns the scrolling", () => {
 
 test("the chat surface gives the tab the full pane and threads presence", () => {
   assert.match(
-    chatSurface,
-    /scope === "familiar"[\s\S]*?<div className="h-full w-full min-w-0">\s*<ChatFamiliarView[\s\S]*?familiar=\{activeFamiliar\}[\s\S]*?daemonRunning=\{daemonRunning\}[\s\S]*?onStartChat=\{startFamiliarHeroChat\}/,
+    workspace,
+    /mode === "familiar"[\s\S]*?<ChatFamiliarView familiar=\{active\}[\s\S]*?daemonRunning=\{daemonRunning\}[\s\S]*?onStartChat=\{familiarId => startWorkspaceChat\(\{ familiarId \}\)\}/,
     "Familiar tab hosts the scope-aware view across the full pane with daemonRunning threaded",
   );
-  const familiarBranch = chatSurface.slice(chatSurface.indexOf('scope === "familiar"'), chatSurface.indexOf("<ChatFamiliarView"));
+  const familiarBranch = workspace.slice(workspace.indexOf('mode === "familiar" ? ('), workspace.indexOf("<ChatFamiliarView"));
   assert.doesNotMatch(familiarBranch, /max-w-|justify-center/, "the Familiar tab is not a centered, width-capped column");
 });
 

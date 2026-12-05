@@ -19,6 +19,7 @@ const PROJECT = {
   name: "Coven Cave",
   root: "/workspace/coven-cave",
   access: "write",
+  workspaceFamiliarIds: [FAMILIAR.id],
   createdAt: "2026-08-17T00:00:00.000Z",
   updatedAt: "2026-08-17T00:00:00.000Z",
 };
@@ -213,7 +214,7 @@ describe("useQuickChat send cancellation", () => {
     let state: UseQuickChat | null = null;
     await act(async () => { renderer = create(<Probe onState={(next) => { state = next; }} />); });
     await waitFor(() => state?.projectLaunchReady === true);
-    expect(state!.selectedProjectRoot).toBeNull();
+    expect(state!.selectedProjectRoot).toBe(PROJECT.root);
     await act(async () => state!.applySavedDefaultContext());
     await waitFor(() => state?.selectedProjectRoot === PROJECT.root && state.projectLaunchReady);
     await act(async () => state!.setDraft("Original brief"));
@@ -249,7 +250,7 @@ describe("useQuickChat send cancellation", () => {
     let state: UseQuickChat | null = null;
     await act(async () => { renderer = create(<Probe onState={(next) => { state = next; }} />); });
     await waitFor(() => state?.projectLaunchReady === true);
-    expect(state!.selectedProjectRoot).toBeNull();
+    expect(state!.selectedProjectRoot).toBe(PROJECT.root);
     await act(async () => state!.applySavedDefaultContext());
     await waitFor(() => state?.selectedProjectRoot === PROJECT.root && state.projectLaunchReady);
 
@@ -331,7 +332,7 @@ describe("useQuickChat send cancellation", () => {
     let state: UseQuickChat | null = null;
     await act(async () => { renderer = create(<Probe onState={(next) => { state = next; }} />); });
     await waitFor(() => state?.projectLaunchReady === true);
-    expect(state!.selectedProjectRoot).toBeNull();
+    expect(state!.selectedProjectRoot).toBe(PROJECT.root);
     await act(async () => state!.applySavedDefaultContext());
     await waitFor(() => state?.selectedProjectRoot === PROJECT.root && state.projectLaunchReady);
     let firstSend!: Promise<void>;

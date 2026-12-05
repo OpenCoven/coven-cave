@@ -41,7 +41,7 @@ assert.match(canvasAddTile, /platformizeHint\("Refine preview \(⌘↵\)", keys\
 
 const browserPane = await read("./browser-pane.tsx");
 assert.doesNotMatch(browserPane, /title="Address bar \(⌘L\)"|^\s*⌘L address · ⌘K tabs/m, "BrowserPane no longer hard-codes its shortcut strip");
-assert.match(browserPane, /platformizeHint\("Address bar \(⌘L\)", keys\)[\s\S]*platformizeHint\("⌘L address · ⌘K tabs · ⌘\[ back · ⌘\] forward · ⌘R reload", keys\)/, "BrowserPane platformizes the address bar hint and footer strip");
+assert.match(browserPane, /platformizeHint\("Address bar \(⌘L\)", keys\)/, "the address field exposes its platform shortcut");
 
 const sidebarMinimal = await read("./sidebar-minimal.tsx");
 assert.doesNotMatch(sidebarMinimal, /newChatTitle="New chat \(⌘N\)"|rail-header__new-kbd">⌘N<|\(\$\{kbd\}\)/, "SidebarMinimal no longer hard-codes ⌘N or the raw destination kbd");

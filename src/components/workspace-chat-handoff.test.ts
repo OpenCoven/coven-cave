@@ -178,7 +178,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /const pendingQueueSelectedId = useMemo\(\s*\(\) => resolvePendingCodeOpenSessionId\(sessions, pendingOpen\),[\s\S]*if \(!pendingOpen\) return;[\s\S]*const byId = pendingQueueSelectedId\s*\?\s*queueSessions\.find\(\(row\) => row\.id === pendingQueueSelectedId\)[\s\S]*setTopTab\("sessions"\);[\s\S]*if \(target\) setSelectedId\(target\.id\);[\s\S]*onPendingOpenHandled\?\.\(\)/,
+  /const pendingQueueSelectedId = useMemo\(\s*\(\) => resolvePendingCodeOpenSessionId\(sessions, pendingOpen\),[\s\S]*if \(!pendingOpen\) return;[\s\S]*const byId = pendingQueueSelectedId\s*\?\s*queueSessions\.find\(\(row\) => row\.id === pendingQueueSelectedId\)[\s\S]*setTopTab\("sessions"\);[\s\S]*if \(target\) \{ setSelectedId\(target\.id\); setWorkbenchOpen\(true\); \}[\s\S]*onPendingOpenHandled\?\.\(\)/,
   "CodeView should consume pending opens by selecting the resolved queue-visible workbench session",
 );
 assert.match(

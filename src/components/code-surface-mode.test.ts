@@ -254,7 +254,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /role="tablist"[\s\S]*aria-label="Code surface"[\s\S]*Review[\s\S]*Work[\s\S]*GitHub/,
+  /<PageTabs[\s\S]*ariaLabel="Code surface"[\s\S]*Review[\s\S]*Work[\s\S]*GitHub/,
   "the primary Coding Desk tablist is simplified to Review, Work, and GitHub",
 );
 assert.match(
@@ -269,7 +269,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /aria-selected=\{githubTab !== null\}[\s\S]*onClick=\{\(\) => setTopTab\(lastGithubTabRef\.current\)\}/,
+  /value=\{githubTab !== null \? "github"[\s\S]*?setTopTab\(tab === "github" \? lastGithubTabRef\.current : tab\)/,
   "activating the GitHub primary tab re-enters the last remembered GitHub subtab instead of always resetting to Activity",
 );
 assert.match(

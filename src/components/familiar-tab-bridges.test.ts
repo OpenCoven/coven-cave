@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 // pointers, and the pane is a labelled landmark.
 
 const src = readFileSync(new URL("./chat-familiar-capabilities.tsx", import.meta.url), "utf8");
-const chatSurface = readFileSync(new URL("./chat-surface.tsx", import.meta.url), "utf8");
+const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles/familiar-tab.css", import.meta.url), "utf8");
 
 test("the scoped familiar memory editor is available in Memories Library", () => {
@@ -43,8 +43,8 @@ test("new chat is the header's primary action — the one filled-accent control"
   // The chat surface wires the seam: activate the familiar, flip to the
   // conversation tab, then open a fresh session for it.
   assert.match(
-    chatSurface,
-    /function startFamiliarHeroChat\(familiarId: string\) \{[\s\S]*?onSetActiveFamiliar\(familiarId\);[\s\S]*?setScope\("conversation"\);[\s\S]*?newChat\(undefined, undefined, familiarId\)/,
+    workspace,
+    /mode === "familiar"[\s\S]*?<ChatFamiliarView familiar=\{active\}[\s\S]*?daemonRunning=\{daemonRunning\}[\s\S]*?onStartChat=\{familiarId => startWorkspaceChat\(\{ familiarId \}\)\}/,
     "chat surface lands the hero action on a fresh conversation",
   );
 });

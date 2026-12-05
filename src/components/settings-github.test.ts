@@ -54,7 +54,7 @@ test("the Code popover reads memberships from the activity API and stays accessi
   assert.match(section, /role="alert"/);
   assert.match(section, /usePopoverInitialFocus\(open, GITHUB_ORG_POPOVER_SELECTOR\)/);
   assert.match(section, /focusScopeControl/);
-  assert.match(codeView, /role="tab"[\s\S]*?className=\{`focus-ring-inset[\s\S]*?CODE_GITHUB_TABS\.map/);
+  assert.match(codeView, /<PageTabs<"sessions" \| "work" \| "github">[\s\S]*?CODE_GITHUB_TABS\.map/);
   assert.match(codeView, /CODE_GITHUB_TABS\.map[\s\S]*?role="tab"[\s\S]*?className=\{`focus-ring-inset/);
 });
 

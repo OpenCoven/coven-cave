@@ -73,7 +73,7 @@ assert.doesNotMatch(view, /isSameDay\([^)]*new Date\(\)\)/, "no sub-view compare
 assert.match(view, /role="grid"[^>]*aria-label=\{`\$\{MONTHS\[anchor\.getMonth\(\)\]\} \$\{anchor\.getFullYear\(\)\}`\}/, "the month grid is a labelled ARIA grid");
 assert.match(view, /<div role="row" className="mb-1 grid grid-cols-7">\s*\n\s*\{WEEKDAYS\.map[\s\S]{0,160}role="columnheader"/, "weekday headers are columnheaders in a row");
 assert.match(view, /role="rowgroup"[\s\S]{0,220}\{weeks\.map\(\(week, wi\) => \(\s*\n\s*<div key=\{wi\} role="row"/, "day cells render as one ARIA row per week");
-assert.match(view, /role="gridcell"\s*\n\s*data-month-cell="true"\s*\n\s*tabIndex=\{-1\}[\s\S]*?onKeyDown=\{\(e\) => \{[\s\S]*?Enter[\s\S]*?onCell/, "month day cells are roving gridcells, keyboard-operable");
+assert.match(view, /role="gridcell"\s*\n\s*data-month-cell="true"[\s\S]*?tabIndex=\{-1\}[\s\S]*?onKeyDown=\{\(e\) => \{[\s\S]*?Enter[\s\S]*?onCell/, "month day cells are roving gridcells, keyboard-operable");
 assert.match(view, /itemSelector: '\[data-month-cell="true"\]',\s*\n\s*columns: 7,/, "month cells rove 2-D over a 7-column grid");
 assert.match(view, /if \(anchorIndex >= 0\) setActiveIndex\(anchorIndex\)/, "the grid's tab stop follows the anchor day");
 // (cave-sth7) Nested widgets stay OUT of the tab order — 42 tabbable date
@@ -105,7 +105,7 @@ assert.match(view, /const goToDay = \(day: Date\) => \{[\s\S]*?setViewMode\("day
 // ───────── View toggle is an accessible tablist ─────────
 assert.match(
   view,
-  /<Tabs items=\{VIEW_MODES[\s\S]{0,250}value=\{effectiveView\}[\s\S]{0,180}ariaLabel="Calendar view"/,
+  /<PageTabs items=\{VIEW_MODES[\s\S]{0,250}value=\{effectiveView\}[\s\S]{0,180}ariaLabel="Calendar view"/,
   "view-mode toggle uses the shared labelled Tabs primitive",
 );
 assert.match(view, /idPrefix=\{headingId\}/, "calendar tabs expose stable ids for panel wiring");
@@ -204,7 +204,7 @@ assert.match(view, /narrowPane \? \(phoneView \?\? \(viewMode === "day" \? "day"
 assert.match(view, /setNarrowPane\(w > 0 && w < 600\)/, "the fallback keys on container width, not viewport");
 assert.match(view, /\{effectiveView === "week" && \(/, "the render switch reads the effective view");
 assert.match(view, /if \(effectiveView === "week"\) return addDays\(prev, dir \* 7\)/, "navigate steps by the VISIBLE unit");
-assert.match(view, /<Tabs[\s\S]{0,220}value=\{effectiveView\}/, "the view toggle still reflects the visible mode");
+assert.match(view, /<PageTabs[\s\S]{0,220}value=\{effectiveView\}/, "the view toggle still reflects the visible mode");
 assert.match(view, /if \(narrowPane && \(next === "day" \|\| next === "agenda"\)\) setPhoneView\(next\)/, "phone choices preserve the desktop preference");
 assert.doesNotMatch(view, /if \(isMobile && viewMode !== "agenda"[\s\S]{0,360}setViewMode\("agenda"\)/, "mobile layout must not replace a desktop calendar preference");
 
