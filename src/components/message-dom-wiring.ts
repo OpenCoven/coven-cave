@@ -487,9 +487,32 @@ export function useWireCopyButtons(
   resolveOpenUrl?: (url: string) => string | null,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const viewerFocus = useRef<{ container: HTMLElement; button: HTMLElement; restore: () => void } | null>(null);
   useEffect(() => {
     const el = containerRef.current;
     if (!html || !el) return;
+    const rememberOpener = (event: FocusEvent) => {
+      const button = event.target;
+      if (!(button instanceof HTMLButtonElement)) return;
+      const selector = [".cave-table-expand-btn", ".cm-mermaid-expand"].find(name => button.matches(name));
+      if (selector) viewerFocus.current = { container: el, button, restore: captureViewerFocus(button, selector) };
+    };
+    function forgetOnBlur(event: FocusEvent) {
+      const previous = viewerFocus.current;
+      if (!previous || previous.button !== event.target) return;
+      if (event.relatedTarget instanceof Element && event.relatedTarget !== document.body) {
+        viewerFocus.current = null;
+        return;
+      }
+      // Removing a focused node may dispatch blur before it is disconnected.
+      queueMicrotask(() => {
+        if (viewerFocus.current === previous && previous.button.isConnected && document.activeElement !== previous.button) {
+          viewerFocus.current = null;
+        }
+      });
+    }
+    el.addEventListener("focusin", rememberOpener);
+    el.addEventListener("focusout", forgetOnBlur);
     const wireAll = () => {
       wireCopyButtons(el);
       wireMarkdownLinks(el, onOpenUrl, resolveOpenUrl, reading?.projectRoot ?? null);
@@ -497,12 +520,20 @@ export function useWireCopyButtons(
       wireExpandableTables(el);
       wireFilePathLinks(el, fileLinkResolver);
       wireCodeReading(el, reading);
+      const previous = viewerFocus.current;
+      if (previous?.container === el && !previous.button.isConnected) {
+        viewerFocus.current = null;
+        // A newly rendered Markdown tree can replace a button between Tab and Enter.
+        if (document.activeElement === document.body) previous.restore();
+      }
     };
     wireAll();
     const observer = new MutationObserver(() => wireAll());
     observer.observe(el, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
+      el.removeEventListener("focusin", rememberOpener);
+      el.removeEventListener("focusout", forgetOnBlur);
       cleanupMarkdownLinks(el);
     };
   }, [html, onOpenUrl, fileLinkResolver, reading, resolveOpenUrl]);
