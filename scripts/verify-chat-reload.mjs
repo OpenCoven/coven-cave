@@ -91,6 +91,7 @@ async function verify(timing) {
     const absolute = (url) => new URL(url, ready.origin).href;
     await context.addCookies([{ name: "cave_onboarding_dismissed", value: "1", url: ready.origin }]);
     const runId = await openChat(page, connection);
+    await page.waitForURL(/#chat-[^#]+$/);
     const sessionId = decodeURIComponent(new URL(page.url()).hash.slice("#chat-".length));
     assert.ok(sessionId);
     const route = absolute(`/api/chat/conversation/${encodeURIComponent(sessionId)}`);
