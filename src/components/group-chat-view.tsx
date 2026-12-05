@@ -29,10 +29,12 @@ import { extractNextPaths } from "@/lib/next-paths";
 import { createAttentionSafeTextAccumulator } from "@/lib/chat-attention-stream";
 import { createCanonicalResponseBuffer } from "@/lib/canonical-response-buffer";
 import { Button } from "@/components/ui/button";
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { ProjectPicker } from "@/components/project-picker";
 import { modelForRuntimeSwitch } from "@/lib/runtime-models";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Popover } from "@/components/ui/popover";
+import { StandardSelect } from "@/components/ui/select";
 import { SearchInput } from "@/components/ui/search-input";
 import { SurfaceRail } from "@/components/ui/surface-rail";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -1125,12 +1127,11 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
                 <>
                   <p>{delegatedBy} proposed this task for {target.display_name} in {selectedGroupProject.name}.</p>
                   <p className="[white-space:pre-wrap]!">{delegation.task}</p>
-                  <details>
-                    <summary>Review the message and destination</summary>
+                  <DisclosurePanel summary="Review the message and destination">
                     <p>{projectRoot}</p>
                     <p>{targetSessionId ? `Existing session ${targetSessionId}` : "New session"}</p>
                     <pre className="whitespace-pre-wrap">{handoffPrompt}</pre>
-                  </details>
+                  </DisclosurePanel>
                 </>
               ),
               confirmLabel: "Approve handoff",
@@ -2183,26 +2184,28 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
                     ) : null}
 
                     {participants.length > 0 && (
-                      <label className="coven-composer__note">
-                        Default recipient
-                        <select
-                          className="focus-ring"
+                      <div className="coven-composer__note">
+                        <span>Default recipient</span>
+                        <StandardSelect
+                          label="Default recipient"
                           value={activeGroup.firstResponderId ?? ""}
-                          onChange={(event) => {
-                            const firstResponderId = event.target.value || undefined;
+                          options={[
+                            { value: "", label: "Ask everyone" },
+                            ...(activeGroup.firstResponderId && !defaultRecipients.length
+                              ? [{ value: activeGroup.firstResponderId, label: "First responder unavailable", disabled: true }]
+                              : []),
+                            ...participants.filter(f => includedIds.includes(f.id)).map(f => ({
+                              value: f.id,
+                              label: `${f.display_name} answers by default`,
+                            })),
+                          ]}
+                          onChange={(value) => {
+                            const firstResponderId = value || undefined;
                             persistGroups(upsertGroup(groupsRef.current, { ...activeGroup, firstResponderId, updatedAt: nowIso() }));
                             announce(firstResponderId ? `${byId.get(firstResponderId)?.display_name ?? firstResponderId} answers by default.` : "Messages go to every included familiar.");
                           }}
-                        >
-                          <option value="">Ask everyone</option>
-                          {activeGroup.firstResponderId && !defaultRecipients.length && (
-                            <option value={activeGroup.firstResponderId} disabled>First responder unavailable</option>
-                          )}
-                          {participants.filter(f => includedIds.includes(f.id)).map(f => (
-                            <option key={f.id} value={f.id}>{f.display_name} answers by default</option>
-                          ))}
-                        </select>
-                      </label>
+                        />
+                      </div>
                     )}
                     <CovenComposerBar
                       routing={routing}

@@ -76,7 +76,7 @@ test("a new coven sends its first turn to the selected familiar after a second m
   const roster = page.getByRole("dialog", { name: "Coven roster" });
   await roster.getByRole("button", { name: /Cody/ }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByLabel("Default recipient")).toHaveValue("sage");
+  await expect(page.getByRole("button", { name: "Default recipient" })).toContainText("Sage answers by default");
   await page.getByRole("button", { name: /^Project for this coven/ }).click();
   await page.locator(".cave-project-picker__row").filter({ hasText: "Context alpha" }).locator(".ui-popover-item").click();
   const recipients: string[] = [];
