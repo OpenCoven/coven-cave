@@ -19,6 +19,9 @@ const CONTRACT = {
 };
 
 async function installFixtures(page: Page) {
+  await page.context().addCookies([
+    { name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" },
+  ]);
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["nova"]));
@@ -174,6 +177,7 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await page.addInitScript(() => window.localStorage.setItem("cave:glyph-overrides:v1", JSON.stringify({ nova: "ph:moon" })));
   await page.setViewportSize({ width: 760, height: 940 });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /^Open navigation/ }).click();
   await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: /^Familiar\b/ }).first().click();
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("region", { name: "Settings for Nova" });

@@ -302,7 +302,7 @@ test.describe("code rail beside chat", () => {
     await rail.getByRole("button", { name: "Exit code rail fullscreen" }).click();
     await expect(rail).not.toHaveAttribute("data-fullscreen", "true");
     await expect(rail.locator(".workspace-rail__files--ide")).toHaveCount(0);
-    await expect(rail.getByRole("button", { name: "Terminal" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Terminal", exact: true })).toBeVisible();
   });
 
   // PR 3 / Task 3: below the mobile breakpoint there's no room for the
@@ -328,7 +328,7 @@ test.describe("code rail beside chat", () => {
   // under tests/mobile/ (see playwright.config.ts testMatch). A mobile-only test
   // placed here would only ever run under the desktop project and self-skip.
 
-  test("(f) Terminal tab → compact-rail lazy pty host", async ({ page }) => {
+  test("(f) the footer opens the terminal on demand without expanding the code rail", async ({ page }) => {
     const filesRef = { count: 0 };
     await routeChanges(page, filesRef);
 
@@ -340,20 +340,23 @@ test.describe("code rail beside chat", () => {
     const rail = page.locator(".workspace-rail");
     await expect(rail).toBeVisible({ timeout: RAIL_MOUNT_TIMEOUT });
 
-    // Terminal stays visible below Files in the compact rail.
-    const terminalTab = rail.getByRole("button", { name: "Terminal" });
+    // The footer keeps the terminal available alongside the compact Files rail.
+    const terminalTab = page.getByRole("button", { name: "Terminal", exact: true });
     await expect(terminalTab).toBeVisible();
     await expect(rail).not.toHaveAttribute("data-fullscreen", "true");
 
     // Its host container is absent before the first click (genuine laziness —
     // the pty must not start early).
-    await expect(rail.locator(".workspace-rail__terminal")).toHaveCount(0);
+    const panel = page.getByRole("region", { name: "Chat terminal", includeHidden: true });
+    await expect(panel).toBeHidden();
+    await expect(panel.locator(".xterm")).toHaveCount(0);
 
     // Clicking Terminal mounts the host without forcing fullscreen. In
     // daemon-less e2e there is no live pty websocket bridge, so assert the host
     // wrapper mounts (not a working shell) and the placeholder is gone.
     await terminalTab.click();
-    await expect(rail.locator(".workspace-rail__terminal")).toBeVisible({ timeout: 15_000 });
+    await expect(panel).toBeVisible();
+    await expect(panel.locator(".xterm")).toBeVisible({ timeout: 15_000 });
     await expect(rail).not.toHaveAttribute("data-fullscreen", "true");
     await expect(rail.locator(".workspace-rail__soon")).toHaveCount(0);
   });

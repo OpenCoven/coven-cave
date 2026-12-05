@@ -637,10 +637,11 @@ test.describe("chat threads rail", () => {
       if (narrow) await narrowChatRail(page);
       await expect(rail.locator('section[aria-label="Awaiting you"]')).toBeVisible();
       await expect(railTitle(row, "Approve release checklist")).toBeVisible();
-      await expect(row.locator(".cnav__thread-project")).toBeVisible();
+      const project = rail.getByRole("list", { name: "alpha", exact: true }).filter({ has: page.getByRole("button", { name: /^Approve release checklist/ }) });
+      await expect(project).toBeVisible();
       await expect(row.locator(".cnav__attention")).toBeVisible();
       await expect(row.locator(".cnav__attention")).toHaveText("Blocked");
-      await expect(button).toHaveAccessibleName(/^Approve release checklist.*alpha.*Runtime: Codex.*Blocked$/);
+      await expect(button).toHaveAccessibleName(/^Approve release checklist.*Runtime: Codex.*Blocked$/);
       await expect(button).toHaveAttribute("aria-describedby", /.+/);
       await expect(button).toHaveAccessibleDescription(/.+/);
     }

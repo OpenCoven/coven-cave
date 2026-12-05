@@ -273,7 +273,7 @@
 }
 
 @media (max-width: 767px) {
-  .chat-surface:has([data-chat-view="chat"]) .chat-scope-tabs {
+  .chat-surface:has([data-chat-view="chat"]):not(:has([data-new-chat="true"])) .chat-scope-tabs {
     display: none;
   }
 
