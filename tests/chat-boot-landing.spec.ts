@@ -81,7 +81,7 @@ const BOARD = {
 const ACCESSIBLE_PROJECT = {
   ok: true,
   projects: [
-    { id: "p1", name: "Queue", root: "/repo/queue", access: "write" },
+    { id: "p1", name: "Queue", root: "/repo/queue", access: "write", workspaceFamiliarIds: ["nova"] },
   ],
 };
 

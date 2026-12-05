@@ -230,7 +230,7 @@ test.describe("grimoire autosave (desktop)", () => {
     await rail(page).getByRole("button", { name: /notes\.md/ }).click();
     await expect(page.getByRole("region", { name: "Document reader" })).toContainText("Remember the thing");
     await capture("memory-reader");
-    await page.getByRole("button", { name: "Journal", exact: true }).click();
+    await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Journal", exact: true }).click();
     await expect(page.getByRole("region", { name: "Journal entry" })).toBeVisible();
     await capture("journal");
   });
@@ -244,7 +244,7 @@ test.describe("grimoire autosave (desktop)", () => {
     await expect(page.locator(".gl-thread")).toHaveCount(1);
     await expect(page.locator(".gl-banner, .gl-bento")).toHaveCount(0);
 
-    await expect(page.getByRole("button", { name: "Library" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("tab", { name: "Library", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("searchbox", { name: "Search memories" })).toHaveCount(1);
     await expect(page.getByRole("textbox", { name: "URL to capture" })).toBeVisible();
     await expect(rail(page).getByRole("region", { name: "Journal" })).toHaveCount(0);
@@ -432,8 +432,8 @@ test.describe("grimoire autosave (desktop)", () => {
     await typeInEditor(page, " Retain this unsaved decision.");
     await expect(page.getByText("Unsaved changes")).toBeVisible();
     for (const view of ["Relations", "Journal"]) {
-      await page.getByRole("button", { name: view, exact: true }).click();
-      await page.getByRole("button", { name: "Library", exact: true }).click();
+      await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: view, exact: true }).click();
+      await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Library", exact: true }).click();
       await expect(page.locator(".cm-content:visible")).toContainText("Retain this unsaved decision.");
       await expect(page.getByText("Unsaved changes")).toBeVisible();
     }

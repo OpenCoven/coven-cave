@@ -28,7 +28,7 @@ const familiars = [
   { id: "sage", display_name: "Sage", role: "Research Familiar", status: "active", icon: "ph:book-open" },
 ];
 const projects = ["alpha", "beta"].map((id) => ({
-  id, name: `Context ${id}`, root: `/context/${id}`, access: "write", createdAt: now, updatedAt: now,
+  id, name: `Context ${id}`, root: `/context/${id}`, access: "write", workspaceFamiliarIds: [id === "alpha" ? "cody" : "sage"], createdAt: now, updatedAt: now,
 }));
 const sessions = [
   { id: "context-a", familiarId: "cody", project_root: "/context/alpha", title: "Context thread A" },

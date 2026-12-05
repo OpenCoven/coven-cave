@@ -16,6 +16,7 @@ export const TOAST_CLEARANCE_HEADER_SELECTOR = [
   ".ui-view-header",
   ".surface-compact-header",
   ".gh-compact-header",
+  ".chat-project-room__bar",
   // Relations has its own toolbar below the Memories surface header.
   ".grimoire-graph-toolbar",
 ].join(", ");

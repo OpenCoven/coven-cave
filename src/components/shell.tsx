@@ -1365,7 +1365,7 @@ function ShellInner({
         defaultSize={defaultNavSize}
         minSize={`${SHELL_NAV_MIN_PX}px`}
         maxSize={`${SHELL_NAV_MAX_PX}px`}
-        groupResizeBehavior="preserve-relative-size"
+        groupResizeBehavior="preserve-pixel-size"
         collapsible
         // Every shell policy closes to zero. Desktop reopens from the persistent
         // title-bar toggle or shortcut; touch layouts also support edge swipe.

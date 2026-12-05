@@ -1120,7 +1120,6 @@
     top: 0;
     bottom: 0;
     height: 100dvh;
-    z-index: 200;
     width: min(86vw, 320px) !important;
     min-width: 0 !important;
     max-width: 86vw !important;
@@ -1143,6 +1142,8 @@
   }
   .shell-root[data-mobile-drawer="nav"] .shell-nav-panel,
   .shell-root[data-mobile-drawer="list"] .shell-list-panel {
+    /* Keep the open panel above its portal scrim when shell navigation styles load later. */
+    z-index: 200;
     transform: translateX(0);
   }
   /* Hide the resize handles — pointer-drag has no meaning when panels
