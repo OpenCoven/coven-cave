@@ -81,6 +81,7 @@ Cancellation suppresses publication without aborting shared requests. A 404 is
 authoritative absence; only a network failure can use offline history. The
 transport reuses the existing authenticated cache and revision/write guards.
 
+When you reload a Chat with a reply in progress, Chat shows the running turn and reads the saved reply when it is ready. Reloading does not send the message again. If Chat access is denied, the transcript clears and the composer is hidden. Check your sign-in and project access, then select **Retry** or **Back to chats**. [Chat reload recovery and browser checks](https://github.com/OpenCoven/coven-cave/pull/6598)
 
 - [`thread-self-reports.md`](thread-self-reports.md) — familiar/session ownership, atomic automatic admission, manual repeats, and the persisted-report generation precheck
 - [`familiar-identity-context.md`](familiar-identity-context.md) — how a familiar's declared identity reaches the model, and what the injection may not do
