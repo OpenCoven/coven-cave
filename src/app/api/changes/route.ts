@@ -413,10 +413,11 @@ type RootResolution =
 
 /** Recheck containment after following links at the time the path is used. */
 function canonicalRepoDirectory({ root, relativePath }: AllowedDirectory): TrustedRepoRoot | null {
-  const resolved = fs.realpathSync(path.join(root, relativePath));
-  const relative = path.relative(root, resolved);
+  const directory = path.join(/* turbopackIgnore: true */ root, relativePath);
+  const resolved = fs.realpathSync(/* turbopackIgnore: true */ directory);
+  const relative = path.relative(/* turbopackIgnore: true */ root, resolved);
   if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return null;
-  return path.join(root, relative) as TrustedRepoRoot;
+  return path.join(/* turbopackIgnore: true */ root, relative) as TrustedRepoRoot;
 }
 
 /** Validate projectRoot: absolute, exists, is a directory, is a git work tree.
@@ -455,7 +456,7 @@ async function resolveRepoRoot(projectRoot: string): Promise<RootResolution> {
     const canonical = canonicalRepoDirectory(allowedRoot);
     if (!canonical) return { ok: false, status: 403, error: "path not allowed" };
     real = canonical;
-    stat = fs.statSync(real);
+    stat = fs.statSync(/* turbopackIgnore: true */ real);
   } catch {
     return { ok: false, status: 404, error: "projectRoot does not exist", missingRoot: true };
   }
@@ -466,7 +467,7 @@ async function resolveRepoRoot(projectRoot: string): Promise<RootResolution> {
     const { stdout } = await git(real, ["rev-parse", "--show-toplevel"]);
     const top = stdout.trim();
     if (!top) return { ok: false, status: 422, error: "not a git repository", notARepo: true };
-    const allowedTop = await allowedDirectory(fs.realpathSync(top));
+    const allowedTop = await allowedDirectory(fs.realpathSync(/* turbopackIgnore: true */ top));
     const repoRoot = allowedTop && canonicalRepoDirectory(allowedTop);
     if (!repoRoot) {
       return { ok: false, status: 403, error: "path not allowed" };

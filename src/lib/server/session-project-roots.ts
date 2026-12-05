@@ -91,7 +91,7 @@ export function resolveSessionRootSubpath(value: string, roots: string[]): { roo
   const match = matchingSessionRoot(value, roots);
   if (!match) return null;
   const { root, candidate } = match;
-  const relativePath = path.relative(root, candidate);
+  const relativePath = path.relative(/* turbopackIgnore: true */ root, candidate);
   if (relativePath === ".." || relativePath.startsWith(".." + path.sep) || path.isAbsolute(relativePath)) return null;
   return { root, relativePath };
 }
