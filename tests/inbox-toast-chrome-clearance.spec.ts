@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 import { holdMilestoneToast } from "./fixtures/inbox-toast";
 
 /**
@@ -52,9 +53,13 @@ async function boot(page: Page) {
   // original failure flaky. EventSource reconnects after the stream closes, so
   // only the first request carries the event; later ones hang open.
   const releaseMilestone = await holdMilestoneToast(page);
-  releaseMilestone();
+  await installCompletedFirstUse(page, {
+    familiarIds: ["cody"], actingFamiliarId: "cody",
+    project: { id: "workspace", name: "Workspace", root: "/tmp/toast-workspace" },
+  });
   await page.goto("/");
-  await page.waitForSelector(".shell-frame", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Open Chat panel" }).first()).toBeVisible();
+  releaseMilestone();
 }
 
 const TOAST = '[role="status"]';
@@ -128,14 +133,21 @@ test("a toast keeps its own controls reachable", async ({ page }) => {
   // pointer-events: none would satisfy the test above and fail here — the
   // toast would become an undismissable ghost.
   const dismiss = toast.getByRole("button", { name: /^Dismiss:/ });
-  const box = await dismiss.boundingBox();
-  if (!box) throw new Error("dismiss control did not lay out");
-  const hit = await hitTest(page, box.x + box.width / 2, box.y + box.height / 2, "button");
-  expect(hit.matched, `elementFromPoint at the dismiss centre resolved to ${hit.describe}`).toBe(
-    true,
-  );
-
+  await expect(dismiss).toHaveAttribute("data-slot", "button");
+  const target = await dismiss.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return { ownsCentre: button.contains(hit), width: box.width, height: box.height,
+      minimum: matchMedia("(pointer: coarse)").matches ? 44 : 32 };
+  });
+  expect(target.ownsCentre).toBe(true);
+  expect(target.width).toBeGreaterThanOrEqual(target.minimum);
+  expect(target.height).toBeGreaterThanOrEqual(target.minimum);
+  await page.route("**/api/inbox/bulk", route => route.fulfill({ json: { ok: true } }));
+  const acknowledgement = page.waitForRequest(request =>
+    request.method() === "POST" && new URL(request.url()).pathname === "/api/inbox/bulk");
   await dismiss.click();
+  expect((await acknowledgement).postDataJSON()).toEqual({ action: "read", ids: ["toast-clearance-milestone"] });
   await expect(toast).toBeHidden();
 });
 
