@@ -7,6 +7,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import { BrowserQuickOpen } from "@/components/browser-quick-open";
+import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { useTauriPlatform } from "@/lib/tauri-platform";
 import { withNativeBrowserSequence } from "@/lib/native-browser-lifecycle";
 import {
@@ -94,6 +95,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   const paneRef = useRef<HTMLDivElement | null>(null);
   const [bridge, setBridge] = useState<TauriBrowserBridge | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const keys = useKeySymbols();
   const platform = useTauriPlatform();
   const nativeBrowserAvailable = platform === "desktop";
   useEffect(() => {
@@ -781,6 +783,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
             onChange={(e) => setAddressBar(e.target.value)}
             onFocus={(e) => e.currentTarget.select()}
             aria-label="Address bar"
+            title={platformizeHint("Address bar (⌘L)", keys)}
             placeholder="Search or enter address"
             className="browser-address-input focus-ring-inset flex-1 rounded bg-transparent text-[length:var(--text-sm)] text-[var(--fg-base)]"
           />
@@ -804,13 +807,24 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
               {railPinned && <span>Open tabs</span>}<Icon name="ph:sidebar-simple" width={16} aria-hidden />
             </span>
           </Button>
-          <div className="browser-sites-list" id={sitesId} hidden={!railPinned}>
+          <div className="browser-sites-list" id={sitesId} hidden={!railPinned} role="tablist" aria-orientation="vertical" aria-label="Open tabs"
+            onKeyDown={event => {
+              const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+              const current = tabs.indexOf(event.target as HTMLButtonElement);
+              if (current < 0) return;
+              const targets: Record<string, number> = { ArrowDown: (current + 1) % tabs.length, ArrowUp: (current + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 };
+              const next = targets[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              tabs[next].focus();
+              tabs[next].click();
+            }}>
             {openTabs.map(tab => {
               const title = browserTabTitle(tab.url, tabTitles[tab.id] || tab.title);
               const isActive = tab.id === activeTabId;
               return (
                 <div className="browser-site" data-active={isActive} data-tab-id={tab.id} key={tab.id}>
-                  <Button variant="ghost" aria-current={isActive ? "page" : undefined} title={tab.url} onClick={() => switchTab(tab.id)}>
+                  <Button variant="ghost" role="tab" id={`${sitesId}-tab-${tab.id}`} aria-controls={`${sitesId}-panel`} aria-label={title} aria-selected={isActive} tabIndex={isActive ? 0 : -1} title={tab.url} onClick={() => switchTab(tab.id)}>
                     <TabFavicon url={tab.url} title={title} size={16} /><span>{title}</span>
                   </Button>
                   <IconButton size="xs" icon="ph:x" aria-label={`Close tab: ${title}`} onClick={event => removeTab(tab.id, event)} />
@@ -822,7 +836,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
             <Icon name="ph:plus" width={16} aria-hidden />{railPinned && <span>New tab</span>}
           </Button></footer>
         </aside>
-        <div className="browser-page-viewport" aria-busy={loading || undefined}>
+        <div className="browser-page-viewport" id={`${sitesId}-panel`} role={openTabs.length ? "tabpanel" : undefined} aria-labelledby={openTabs.length ? `${sitesId}-tab-${activeTabId}` : undefined} aria-busy={loading || undefined}>
           {quickOpen && (
             <BrowserQuickOpen
               tabs={openTabs}

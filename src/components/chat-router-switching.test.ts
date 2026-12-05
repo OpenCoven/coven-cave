@@ -314,7 +314,7 @@ assert.deepEqual(
 // moving find out of the cluster entirely instead of squeezing it in.
 assert.match(
   chatViewSource,
-  /<\/header>[\s\S]{0,600}?<ChatFindBand/,
+  /<\/header>\s*\)\}[\s\S]*?<ChatFindBand/,
   "the find band renders under the title row, outside the action cluster",
 );
 assert.doesNotMatch(chatViewSource, /<ChatFindBar/, "the inline find widget is retired");

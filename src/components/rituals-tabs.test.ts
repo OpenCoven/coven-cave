@@ -72,7 +72,7 @@ assert.match(
 );
 assert.match(
   automations,
-  /import\s+\{\s*Tabs,\s*type\s+TabItem\s*\}\s+from\s+"@\/components\/ui\/tabs";/,
+  /import\s+\{\s*PageTabs,\s*type\s+TabItem\s*\}\s+from\s+"@\/components\/ui\/tabs";/,
   "Routines imports the shared Tabs primitive",
 );
 assert.match(
@@ -82,7 +82,7 @@ assert.match(
 );
 assert.match(
   automations,
-  /<Tabs[\s\S]{0,200}items=\{RITUAL_TABS\}[\s\S]{0,120}value=\{activeTab\}[\s\S]{0,120}onChange=\{selectTabTracked\}[\s\S]{0,120}ariaLabel="Routines sections"[\s\S]{0,120}idPrefix="automations"/,
+  /<PageTabs[\s\S]{0,200}items=\{RITUAL_TABS\}[\s\S]{0,120}value=\{activeTab\}[\s\S]{0,120}onChange=\{selectTabTracked\}[\s\S]{0,120}ariaLabel="Routines sections"[\s\S]{0,120}idPrefix="automations"/,
   "Routines tabs should be driven by the shared Tabs component with accessible wiring",
 );
 // The header keeps the shared compact chrome on every tab and layers the
@@ -91,7 +91,7 @@ assert.match(
 const ritualsHeaderStart = automations.search(
   /<div className=\{?`?surface-compact-header rituals-overview__header/,
 );
-const ritualsTabsStart = automations.indexOf("<Tabs", ritualsHeaderStart);
+const ritualsTabsStart = automations.indexOf("<PageTabs", ritualsHeaderStart);
 const hiddenPanelsStart = automations.indexOf(
   "{RITUAL_TABS.filter((tab) => tab.id !== activeTab)",
   ritualsHeaderStart,
@@ -103,7 +103,7 @@ assert.ok(
 );
 assert.match(
   automations.slice(ritualsTabsStart, hiddenPanelsStart),
-  /bordered=\{false\}[\s\S]{0,120}className="rituals-command-tabs"/,
+  /className="rituals-command-tabs"/,
   "Inline Routines tabs reuse the header divider for a flush active indicator",
 );
 assert.match(

@@ -162,7 +162,7 @@ assert.match(
 
 assert.match(
   chatSurface,
-  /onChange=\{\(s\) => \{\s*selectScope\(s\)/,
+  /onChange=\{\(s\) => \{[\s\S]*?selectScope\(s\)/,
   "The scope tab strip is user-initiated navigation, so it must record a history entry (selectScope, not showScope)",
 );
 

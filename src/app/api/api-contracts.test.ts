@@ -204,6 +204,7 @@ const contracts: RouteContract[] = [
   { route: "/github/activity", methods: ["GET"], kind: "json" },
   { route: "/github/assigned", methods: ["GET"], kind: "json" },
   { route: "/github/checks", methods: ["GET"], kind: "json" },
+  { route: "/github/oauth", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/github/repos", methods: ["GET"], kind: "json" },
   { route: "/github/subscriptions", methods: ["GET", "PATCH"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/github/user", methods: ["GET"], kind: "json" },
