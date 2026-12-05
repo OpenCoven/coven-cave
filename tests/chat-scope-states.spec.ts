@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { filterByFamiliar } from "./chat-context-fixture";
 import { openChatFilter } from "./fixtures/chat-filter";
 import {
   createOnboardingBootstrapState,
@@ -117,11 +118,7 @@ test("the open chat stays reachable when the familiar filter would hide it (#558
   await rail(page).locator(".cnav__thread-main").filter({ hasText: "Scope thread A" }).first().click();
   await expect(page.getByTestId("chat-main").getByText("scope-a opened")).toBeVisible({ timeout: 30_000 });
 
-  const filter = await openChatFilter(page);
-  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
-  await page.getByRole("option").filter({ hasText: "Sage" }).click();
-
-  await filter.close();
+  await filterByFamiliar(page, "Sage");
   const outside = rail(page).getByRole("region", { name: "Open chat outside these filters" });
   await expect(outside.getByText("Outside these filters")).toBeVisible({ timeout: 30_000 });
   await expect(outside.locator(".cnav__thread-main").filter({ hasText: "Scope thread A" })).toBeVisible();
