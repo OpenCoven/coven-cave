@@ -1,3 +1,4 @@
+import { openDesk, switchWorkbenchSession } from "./fixtures/coding-workbench";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
@@ -212,28 +213,6 @@ async function recordAnnouncements(page: Page) {
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
   return () => page.evaluate(() => (window as unknown as { __announced: string[] }).__announced);
-}
-
-async function switchWorkbenchSession(page: Page, id: string, allLocal = false) {
-  if (await page.getByTestId("code-workbench").isVisible()) {
-    await page.locator(".code-picker__trigger:visible").click();
-    const picker = page.getByRole("dialog", { name: "Switch session" });
-    if (allLocal) await picker.getByRole("button", {name: /^All local/}).click();
-    await picker.locator(`[data-code-session-id="${id}"]`).click();
-  } else {
-    const list = page.getByRole("navigation", { name: "Coding sessions" });
-    await list.locator(`[data-code-session-id="${id}"]`).click();
-    await page.getByRole("button", {name: "Open workbench"}).click();
-  }
-}
-
-async function openDesk(page: Page) {
-  await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Open workbench", exact: true }).click();
-  const desk = page.getByTestId("code-workbench");
-  await expect(desk).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId("code-workbench-tree")).toBeVisible({ timeout: 30_000 });
-  return desk;
 }
 
 /** A desk narrower than the three-column split, deep-linked past the session
