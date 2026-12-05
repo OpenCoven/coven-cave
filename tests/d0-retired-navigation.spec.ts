@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createOnboardingBootstrapState, ONBOARDING_BOOTSTRAP_BOUNDARIES } from "../src/lib/onboarding-bootstrap";
 
+test.use({ serviceWorkers: "block" });
+
 const RAW_HISTORY = '  [{"role":"user","text":"Preserve this legacy history ✓","at":1,"legacy":true}]\n';
 const HISTORY_KEY = "cave:ask-salem:thread:v1";
 const ISO = "2026-11-04T10:00:00.000Z";
@@ -63,14 +65,11 @@ for (const width of [1440, 390]) {
 }
 
 for (const entry of ["saved split", "legacy event"] as const) {
-  test(`D0 ${entry} keeps Home available beside the inert retirement notice`, async ({ page }, info) => {
+  test(`D0 ${entry} keeps Chat available beside the inert retirement notice`, async ({ page }, info) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     const { salemRequests, errors } = await prepare(page);
     await page.goto(entry === "saved split" ? "/?mode=home&split=salem" : "/?mode=home", { waitUntil: "domcontentloaded" });
-    await expect(page.locator(".home-overview").getByRole("heading", { name: "Workspace activity", exact: true })).toBeVisible({ timeout: 45_000 });
-    // A painted lazy heading can precede the shell's passive effects. The
-    // accepted scope read establishes readiness before delivering an event.
-    await expect(page.locator(".home-overview")).toHaveAttribute("data-observation", "current");
+    await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 45_000 });
     if (entry === "legacy event") {
       const cdp = await page.context().newCDPSession(page);
       const target = await cdp.send("Runtime.evaluate", { expression: "window" });
@@ -83,7 +82,7 @@ for (const entry of ["saved split", "legacy event"] as const) {
     const retired = page.getByRole("region", { name: "Retired Ask Salem", exact: true });
     await expect(retired).toBeVisible();
     await expect(retired.locator("textarea,input,form,select")).toHaveCount(0);
-    await expect(page.locator(".home-overview").getByRole("heading", { name: "Workspace activity", exact: true })).toBeVisible();
+    await expect(page.locator(".chat-surface")).toBeVisible();
     expect(await page.evaluate((key) => localStorage.getItem(key), HISTORY_KEY)).toBe(RAW_HISTORY);
     await page.screenshot({ path: info.outputPath(`retired-${entry.replace(" ", "-")}.png`), animations: "disabled" });
     expect(salemRequests).toEqual([]);
@@ -94,7 +93,7 @@ for (const entry of ["saved split", "legacy event"] as const) {
 test("D0 command palette offers no retired assistant answering or destination", async ({ page }) => {
   const { salemRequests, errors } = await prepare(page);
   await page.goto("/?mode=home", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".home-overview")).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 45_000 });
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Command palette", exact: true });
   await palette.getByRole("combobox", { name: "Search and jump to anything", exact: true }).fill("Ask Salem");

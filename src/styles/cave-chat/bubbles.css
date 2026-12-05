@@ -128,6 +128,7 @@
     min-height: var(--touch-target);
   }
 
+  .cave-bubble-actions .ui-btn,
   .cave-bubble-actions .cave-copy-btn-bubble {
     min-width: var(--touch-target);
     min-height: var(--touch-target);

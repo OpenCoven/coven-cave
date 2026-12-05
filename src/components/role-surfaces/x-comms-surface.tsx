@@ -767,7 +767,7 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
     setConfirm(null);
   };
 
-  const anyOverlay = quotaOpen || revisionsOpen || slotPickerOpen || railOpen;
+  const popupOpen = quotaOpen || revisionsOpen || slotPickerOpen;
 
   if (livePublishing) {
     return (
@@ -1102,7 +1102,7 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
         {/* Direct children of the room's own column grid — the sheet only
             re-proportions it, it does not re-implement it. */}
         <>
-          <CovenButton
+          <CovenButton data-disclosure-trigger="verb"
             className="x-comms-queue-toggle"
             variant="ghost"
             type="button"
@@ -1112,7 +1112,6 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
             onClick={() => setCompactQueueOpen(open => !open)}
           >
             <Icon name="ph:list-bullets" aria-hidden /> Work queue
-            <Icon name={compactQueueOpen ? "ph:caret-up" : "ph:caret-down"} aria-hidden />
           </CovenButton>
           <QueueRail
             id={queueId}
@@ -1468,10 +1467,11 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
         </>
       </SurfaceRoom>
 
-      {anyOverlay && (
+      {(popupOpen || (railCollapsed && railOpen)) && (
         <button
           type="button"
           className="x-comms-scrim"
+          data-dispatch-only={!popupOpen || undefined}
           data-dim={slotPickerOpen ? "true" : undefined}
           aria-label="Close"
           onClick={closeOverlays}

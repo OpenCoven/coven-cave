@@ -38,6 +38,8 @@ function fulfillSse(route: Route) {
 
 async function seed(page: Page) {
   const familiarProjectRequests: Array<string | null> = [];
+  const baseURL = test.info().project.use.baseURL;
+  if (baseURL) await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", url: baseURL }]);
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
@@ -93,7 +95,7 @@ test("opening navigation during startup keeps New chat reachable after layout re
     window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) =>
       original(handler, delay === 250 ? 2_000 : delay, ...args)) as typeof window.setTimeout;
   });
-  await page.goto("/?mode=home");
+  await page.goto("/");
   await expect(page.locator(".shell-frame")).not.toHaveAttribute("data-settled", "");
   await page.getByRole("button", { name: "Expand navigation" }).click();
   const newChat = page.getByRole("button", { name: "New chat" }).first();
@@ -102,7 +104,7 @@ test("opening navigation during startup keeps New chat reachable after layout re
   await expect(newChat).toBeVisible();
 });
 
-test("aggregate browsing, a composer project, and an explicit actor reach one launch", async ({ page }) => {
+test("aggregate browsing, a composer project, and an explicit actor reach one launch", async ({ page, isMobile }) => {
   await seed(page);
   const launchBodies: Record<string, unknown>[] = [];
   await page.route("**/api/chat/send", (route) => {
@@ -111,18 +113,20 @@ test("aggregate browsing, a composer project, and an explicit actor reach one la
     return fulfillSse(route);
   });
 
-  await page.goto("/?mode=home");
-  const chip = page.locator(".home-composer-card-wrap").getByRole("button", { name: /^Project:/ });
-  const scope = page.locator(".workspace-titlebar-context").getByRole("button", { name: /Switch familiar/ });
-  await scope.click();
-  await page.getByRole("option").filter({ hasText: "All familiars" }).click();
-  await chip.click();
-  await page.getByRole("list", { name: "Eligible familiars" }).getByRole("button", { name: /Nova/ }).click();
-  await page.getByRole("dialog", { name: "Choose project" }).getByRole("menuitemradio").filter({ hasText: "Project B" }).click();
-  await expect(scope).toContainText("All familiars");
-  await expect(chip).toContainText("Project B");
-  await page.getByRole("textbox", { name: "Chat message" }).fill("Ship the project-primary launch.");
-  await page.getByRole("button", { name: "Send message" }).click();
+  await page.goto("/");
+  await expect(page.locator(".chat-surface")).toBeVisible();
+  if (!isMobile) {
+    const scope = page.locator(".workspace-titlebar-context").getByRole("button", { name: /Switch familiar/ });
+    await scope.click();
+    await page.getByRole("option").filter({ hasText: "All familiars" }).click();
+  }
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", {
+    detail: { familiarId: "nova", projectRoot: "/repo/b", initialDraft: "Ship the project-primary launch." },
+  })));
+  const message = page.getByTestId("chat-main").getByRole("textbox", { name: "Message", exact: true });
+  await expect(message).toHaveValue("Ship the project-primary launch.");
+  expect(launchBodies).toHaveLength(0);
+  await message.press("Enter");
   await expect.poll(() => launchBodies.length).toBe(1);
   expect(launchBodies[0]).toMatchObject({ familiarId: "nova", projectRoot: "/repo/b" });
 });

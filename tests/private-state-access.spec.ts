@@ -12,7 +12,7 @@ import { completedFirstUsePayload } from "./fixtures/first-use";
 
 const ISO = "2026-11-11T09:00:00.000Z";
 const SESSION_ID = "private-state-chat";
-test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.use({ serviceWorkers: "block", contextOptions: { reducedMotion: "reduce" } });
 
 const PROJECTS = [
   { id: "home", name: "Coven home", root: "/home/cave/.coven", createdAt: ISO, updatedAt: ISO },
@@ -304,7 +304,7 @@ test("Chat names the folder and grant behind a refused Full access turn, and ope
 
   // The already-mounted handoff must not leave a latch that changes the next
   // fresh visit to Chat after the person has explicitly returned to Chats.
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "home" } })));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "board" } })));
   await expect(page.getByTestId("detail").getByRole("tab", { name: "Chats", exact: true })).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
   await expect(page.getByTestId("detail").getByRole("tab", { name: "Chats", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -349,10 +349,12 @@ test("Retry keeps the refused attachment and controls after Projects", async ({ 
 
 test("A refused first send keeps Retry when returning from Projects, but a new chat does not", async ({ page }) => {
   await setup(page);
-  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
-  await expect(page.getByTestId("detail").getByRole("tab", { name: "Chats", exact: true })).toBeVisible({ timeout: 45_000 });
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", { detail: { familiarId: "nova", projectRoot: "/workspace/coven-cave" } })));
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
   const chat = page.getByTestId("chat-main");
+  const previousReply = chat.getByText("Ready for a message.", { exact: true });
+  await expect(previousReply).toBeVisible({ timeout: 45_000 });
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", { detail: { familiarId: "nova", projectRoot: "/workspace/coven-cave" } })));
+  await expect(previousReply).toHaveCount(0);
   await expect(chat.locator(".cave-composer-input")).toBeVisible();
   await chat.locator(".cave-composer-input").fill("my first refused send");
   await chat.locator('input[type="file"]').setInputFiles({ name: "first.txt", mimeType: "text/plain", buffer: Buffer.from("first evidence") });
@@ -424,7 +426,7 @@ for (const action of ["dismiss", "send", "reload"] as const) {
   });
 }
 
-test("Open projects works from the Chat panel beside Home", async ({ page, baseURL }) => {
+test("Open projects works from the Chat panel beside Tasks", async ({ page, baseURL }) => {
   // Nothing listens for the Projects tab outside Chat, so the action has to
   // go there first. A desktop layout: phones have no side panel.
   test.skip((page.viewportSize()?.width ?? 0) < 1024, "the side Chat panel is a desktop layout");
@@ -453,7 +455,7 @@ test("Open projects works from the Chat panel beside Home", async ({ page, baseU
   });
   const openPanel = page.getByRole("button", { name: "Open Chat panel" });
   try {
-    await page.goto("/?mode=home", { waitUntil: "commit" });
+    await page.goto("/?mode=board", { waitUntil: "commit" });
     await expect(openPanel).toBeDisabled();
   } finally {
     scripts.resolve();

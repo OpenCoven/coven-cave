@@ -1,6 +1,6 @@
 "use client";
 
-import { Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -152,7 +152,7 @@ export function AgenticRecommendationCard({
         </div>
       </header>
 
-      <Disclosure className="agentic-recommendation-card__why" summary="Why this recommendation?">
+      <Disclosure className="agentic-recommendation-card__why" summary="Why this recommendation?" preview={disclosureCount(recommendation.evidenceRefs.length, "reference")}>
         <DisclosureSection>
           <p>{recommendation.rationale}</p>
           {recommendation.rankReasons.length > 0 ? (

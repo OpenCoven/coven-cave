@@ -33,7 +33,7 @@ import { FamiliarSection } from "@/components/github-card/familiar-section";
 import { GateSection } from "@/components/github-card/gate-section";
 import { MergeSection } from "@/components/github-card/merge-section";
 import { MetaSection } from "@/components/github-card/meta-section";
-import { METHOD_LABEL, seg, segTight, type Method } from "@/components/github-card/shared";
+import { METHOD_LABEL, pickerRowClass, seg, segTight, type Method } from "@/components/github-card/shared";
 import {
   buildCommandTree,
   parseCommand,
@@ -1081,18 +1081,18 @@ export function GitHubCardComposer({
                 ) : (
                   <div className="ghc-pal__crumb">
                     <span className="ghc-pal__crumb-cmd">{slash.crumb}</span>
-                    <span aria-hidden className="ghc-sec__caret">
-                      <Icon name="ph:caret-right" width={9} />
-                    </span>
+                    <Icon aria-hidden name="ph:caret-right" width={9} />
                     <span className="ghc-pal__label">SUBCOMMAND</span>
                   </div>
                 )}
                 <div className="ghc-pal__rows">
                   {slash.rows.map((row, i) => (
-                    <button
+                    <CovenButton
                       key={row.command}
-                      type="button"
-                      className={`ghc-pal__row focus-ring${i === 0 ? " ghc-pal__row--active" : ""}`}
+                      variant="ghost"
+                      density="compact"
+                      className={pickerRowClass}
+                      data-suggested={i === 0 || undefined}
                       onClick={() => {
                         if (row.isGroup) {
                           commitText(row.command);
@@ -1105,7 +1105,7 @@ export function GitHubCardComposer({
                       <span className="ghc-pal__cmd">{row.label}</span>
                       <span className="ghc-pal__desc">{row.desc}</span>
                       <span className="ghc-pal__hint">{row.hint}</span>
-                    </button>
+                    </CovenButton>
                   ))}
                   {slash.noMatch ? (
                     <div className="ghc-pal__nomatch">
@@ -1130,10 +1130,12 @@ export function GitHubCardComposer({
                 <div className="ghc-pal__label">MENTION</div>
                 <div className="ghc-pal__rows">
                   {mentionRoster.map((p, i) => (
-                    <button
+                    <CovenButton
                       key={p.login}
-                      type="button"
-                      className={`ghc-pal__row ghc-pal__row--person focus-ring${i === 0 ? " ghc-pal__row--active" : ""}`}
+                      variant="ghost"
+                      density="compact"
+                      className={pickerRowClass}
+                      data-suggested={i === 0 || undefined}
                       onClick={() => {
                         commitText(`${text}${p.login} `);
                         focusInput();
@@ -1144,7 +1146,7 @@ export function GitHubCardComposer({
                       </span>
                       <span className="ghc-pal__name">{p.login}</span>
                       <span className="ghc-pal__role">{p.role}</span>
-                    </button>
+                    </CovenButton>
                   ))}
                 </div>
               </div>

@@ -182,6 +182,22 @@ test("workspace browse changes and delayed familiar hydration preserve the open 
   expect(chatView.latestProps!.composeInstance).toBeGreaterThan(composeInstance);
 });
 
+test("a late session owner supersedes a different route hint even while the owner is absent from the roster", async () => {
+  const cody = familiar("cody");
+  const sage = familiar("sage");
+  const session = sessionRow("late-owner", sage.id, "2026-09-01T00:00:00Z");
+  const ref = { current: null as ChatRouterHandle | null };
+  const props = { ref, familiar: cody, familiars: [cody], sessions: [], onSessionsDeleted: vi.fn() };
+  await act(async () => { renderer = create(<ChatRouter {...props} />); });
+  await act(async () => { ref.current!.openSession(session.id, undefined, undefined, cody.id); });
+  expect(ref.current!.currentFamiliarId()).toBe(cody.id);
+  await act(async () => { renderer.update(<ChatRouter {...props} sessions={[session]} />); });
+  expect(ref.current!.currentFamiliarId()).toBeNull();
+  await act(async () => { renderer.update(<ChatRouter {...props} sessions={[session]} familiars={[cody, sage]} />); });
+  expect(chatView.latestProps!.familiar).toBe(sage);
+  expect(chatView.latestProps!.session).toBe(session);
+});
+
 test("global projects update a mounted blank compose, but never rebind an open or newly promoted chat", async () => {
   const cody = familiar("cody");
   const ref = { current: null as ChatRouterHandle | null };

@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
 
@@ -708,13 +709,13 @@ function BackupSettingsGroup() {
           className="settings-backup-manual"
           aria-labelledby="settings-backup-manual-title"
         >
-          <input
+          <Input
             type="password"
             value={passphrase}
             onChange={(event) => setPassphrase(event.target.value)}
             placeholder="Backup passphrase"
             aria-label="Backup passphrase"
-            className="settings-backup-input focus-ring"
+            className="settings-backup-input"
           />
           <div
             className="settings-backup-guidance"
@@ -891,7 +892,7 @@ function ScheduledSyncSettings() {
             <span className="settings-backup-field__help">
               Folder that receives snapshots. Leave empty to use iCloud Drive when available.
             </span>
-            <input
+            <Input
               value={directoryDraft ?? config.directory ?? ""}
               onChange={(event) => setDirectoryDraft(event.target.value)}
               onBlur={() => {
@@ -906,7 +907,7 @@ function ScheduledSyncSettings() {
               }}
               placeholder={overview.defaultDirectory}
               aria-label="Backup destination folder"
-              className="settings-backup-input settings-backup-input--mono focus-ring"
+              className="settings-backup-input settings-backup-input--mono"
             />
           </label>
 
@@ -916,13 +917,13 @@ function ScheduledSyncSettings() {
               Saved in the local encrypted vault for unattended snapshots.
             </span>
             <div className="settings-backup-field__controls">
-              <input
+              <Input
                 type="password"
                 value={passphraseDraft}
                 onChange={(event) => setPassphraseDraft(event.target.value)}
                 placeholder={overview.passphraseSet ? "Passphrase saved" : "Sync passphrase"}
                 aria-label="Sync passphrase"
-                className="settings-backup-input focus-ring"
+                className="settings-backup-input"
               />
               <Button
                 size="sm"
@@ -951,7 +952,7 @@ function ScheduledSyncSettings() {
             <span className="settings-backup-field__help">
               Oldest snapshots are pruned after this limit.
             </span>
-            <input
+            <Input
               type="number"
               min={1}
               max={365}
@@ -968,7 +969,7 @@ function ScheduledSyncSettings() {
                 if (event.key === "Enter") event.currentTarget.blur();
               }}
               aria-label="Snapshots to keep"
-              className="settings-backup-input settings-backup-input--count focus-ring"
+              className="settings-backup-input settings-backup-input--count"
             />
           </label>
 
@@ -1070,11 +1071,11 @@ function WorkspacePathField() {
 
   return (
     <div className="settings-workspace-control">
-      <input
+      <Input
         value={path}
         readOnly
         aria-label="Workspace path"
-        className="settings-workspace-path focus-ring"
+        className="font-mono"
       />
       <div className="settings-workspace-actions">
         <Button
@@ -1330,12 +1331,12 @@ function OmnigentSettingsGroup() {
         label="Default workspace"
         hint="Fallback absolute path when the selected host has no entry in the host workspace map."
       >
-        <input
+        <Input
           value={workspace}
           onChange={(e) => setWorkspace(e.target.value)}
           aria-label="Default Omnigent workspace"
           placeholder="/home/you/project"
-          className="w-full min-w-[260px] max-w-md rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-1.5 font-mono text-[length:var(--text-xs)] text-[var(--text-primary)] outline-none"
+          className="max-w-md font-mono"
           spellCheck={false}
         />
       </SettingControlRow>

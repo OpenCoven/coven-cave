@@ -185,8 +185,8 @@ assert.doesNotMatch(
 
 assert.match(
   navigation,
-  /\{ id: "home", label: "Home", iconName: "ph:house-bold",[^}]*group: "work"/,
-  "Home starts the Work destination group",
+  /\{ id: "chat", label: "Chat", iconName: "ph:chats",[^}]*group: "work"/,
+  "Chat starts the Work destination group",
 );
 assert.match(navigation, /\{ id: "chat", label: "Chat", iconName: "ph:chats",[^}]*group: "work"/, "Chat belongs to Work");
 assert.match(navigation, /\{ id: "board", label: "Tasks", iconName: "ph:kanban",[^}]*group: "work"/, "Tasks belongs to Work");
@@ -231,14 +231,14 @@ assert.doesNotMatch(
 
 assert.match(
   navigation,
-  /\{ id: "chat", label: "Chat", iconName: "ph:chats", kbd: "⌘2", description:/,
-  "The Chat surface should keep the ⌘2 shortcut",
+  /\{ id: "chat", label: "Chat", iconName: "ph:chats", kbd: "⌘1", description:/,
+  "The Chat surface should use the ⌘1 shortcut",
 );
 
 assert.match(
   navigation,
-  /\{ id: "board", label: "Tasks", iconName: "ph:kanban", kbd: "⌘3", description:/,
-  "the Tasks surface (mode id 'board') sits on the ⌘3 shortcut",
+  /\{ id: "board", label: "Tasks", iconName: "ph:kanban", kbd: "⌘2", description:/,
+  "the Tasks surface (mode id 'board') sits on the ⌘2 shortcut",
 );
 
 assert.doesNotMatch(
@@ -249,7 +249,7 @@ assert.doesNotMatch(
 
 assert.match(
   navigation,
-  /\{ id: "inbox", label: "Rituals", iconName: "ph:calendar-check", kbd: "⌘4", description:/,
+  /\{ id: "inbox", label: "Rituals", iconName: "ph:calendar-check", kbd: "⌘3", description:/,
   "Rituals should own the old Calendar shortcut as the active schedule surface",
 );
 
@@ -277,8 +277,8 @@ assert.doesNotMatch(
 // it) but is navHidden, so it renders no sidebar row — summoned on demand.
 assert.match(
   navigation,
-  /\{ id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘5", description: "Built-in web browser", group: "work", navHidden: true \}/,
-  "Browser is kept for ⌘5/palette but hidden from the sidebar rows (navHidden)",
+  /\{ id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘4", description: "Built-in web browser", group: "work", navHidden: true \}/,
+  "Browser is kept for ⌘4/palette but hidden from the sidebar rows (navHidden)",
 );
 
 assert.doesNotMatch(navigation, /id:\s*"terminal"/, "Terminal is not a standalone sidebar destination");
@@ -381,7 +381,7 @@ assert.doesNotMatch(
 assert.match(
   navigation,
   /id:\s*"browser"[^}]*navHidden:\s*true/,
-  "browser is navHidden (kept for ⌘5/palette, not a sidebar row)",
+  "browser is navHidden (kept for ⌘4/palette, not a sidebar row)",
 );
 assert.doesNotMatch(navigation, /id:\s*"terminal"/, "terminal does not stay visible");
 assert.match(

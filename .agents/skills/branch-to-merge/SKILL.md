@@ -68,7 +68,7 @@ root=$(git rev-parse --show-toplevel) && \
 - Work from the branch's own worktree. The primary checkout usually holds other
   sessions' uncommitted files; committing from there sweeps up their work.
 - If a new worktree is authorized, complete the guide's ownership and
-  28-worktree budget review first, including any attributed, scoped exception:
+  50-worktree budget review first, including any attributed, scoped exception:
 
   ```bash
   git worktree add --no-track -b <branch> .worktrees/<slug> origin/main

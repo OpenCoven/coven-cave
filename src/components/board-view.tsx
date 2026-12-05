@@ -1729,7 +1729,6 @@ export function BoardView({
             onSelect={setSelectedCardId}
             onMoveStatus={moveCardToStatus}
             onNewCard={(status) => { setModalDefaultStatus(status); setModalOpen(true); }}
-            onJumpToSession={onJumpToSession}
             onOpenTaskChat={openTaskWork}
             chatLinkingId={chatLinkingId} />
         ) : viewMode === "kanban" ? (

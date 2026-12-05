@@ -39,6 +39,69 @@
   gap: var(--space-2);
 }
 
+/* The Research package supplies mode names, routing reasons and live bounds.
+   Its menu is portalled outside the desk, so scope it by its own class. */
+.research-mode-picker__popover {
+  width: min(28rem, calc(100vw - 2 * var(--space-4)));
+  max-width: calc(100vw - 2 * var(--space-4));
+}
+
+.research-mode-picker__popover .ui-popover-body {
+  padding: var(--space-2);
+}
+
+.research-mode-picker__popover .ui-popover-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--space-4);
+  gap: var(--space-2);
+  height: auto;
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  text-align: start;
+  white-space: normal;
+}
+
+.research-mode-picker__popover [data-slot="select-option-text"] {
+  display: grid;
+  grid-template-columns: minmax(5rem, 0.36fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.research-mode-picker__popover [data-slot="select-option-label"],
+.research-mode-picker__popover [data-slot="select-option-detail"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.research-mode-picker__popover [data-slot="select-option-label"] {
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.research-mode-picker__popover [data-slot="select-option-detail"] {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.research-mode-picker__popover [aria-checked="true"] {
+  background: var(--bg-hover);
+}
+
+.research-mode-picker__popover .ui-popover-item:first-child {
+  margin-bottom: var(--space-2);
+}
+
+@media (max-width: 30rem) {
+  .research-mode-picker__popover [data-slot="select-option-text"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+}
+
 .research-mission-composer__prompt {
   display: flex;
   min-width: 0;
@@ -310,9 +373,6 @@
 .research-source-attach { display: grid; gap: 5px; margin-bottom: 8px; }
 .research-source-attach__error { margin: 0; font-size: 9.5px; color: var(--destructive, oklch(0.68 0.18 25)); }
 .research-source-attach input[aria-invalid="true"] { border-color: var(--destructive, oklch(0.68 0.18 25)); }
-.research-source-attach-disclosure { margin-bottom: 8px; font-size: 10px; color: var(--text-muted); }
-.research-source-attach-disclosure summary { width: fit-content; cursor: pointer; }
-.research-source-attach-disclosure[open] summary { margin-bottom: 7px; }
 .research-source-filters { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .research-source-filters button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; font-family: var(--font-mono); font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); border: 1px solid var(--border); border-radius: var(--radius-pill); background: transparent; cursor: pointer; }
 .research-source-filters button span { color: var(--text-secondary); }

@@ -82,13 +82,13 @@ export function ToolChips() {
   return (
     <div className="min-h-[220px] w-full max-w-80 pb-1">
       {/* collapsed run header */}
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
         className="-mx-1.5 flex w-fit items-center gap-1.5 rounded-bui-control px-1.5 py-1 text-[length:var(--text-base)] text-bui-ink-2 transition-colors duration-100 hover:bg-bui-hover-2"
       >
-        <Icon name="ph:caret-down" width={12} height={12} className="transition-transform duration-200" style={{ transform: open ? "rotate(0deg)" : "rotate(-90deg)" }} />
+
         <span className="tabular-nums">4 tool calls, 2 messages</span>
       </button>
 
@@ -102,7 +102,7 @@ export function ToolChips() {
             const rowOpen = openRows.has(row.label);
             return (
             <div key={row.label} className="[animation:bui-fade-up_300ms_cubic-bezier(0.23,1,0.32,1)_both]!">
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 aria-expanded={rowOpen}
                 onClick={() => toggleRow(row.label)}
@@ -110,7 +110,7 @@ export function ToolChips() {
               >
                 <span className="relative flex size-4 shrink-0 items-center justify-center text-bui-ink-3">
                   <Icon name={TOOL_ICONS[row.icon]} width={13} height={13} className={`transition-opacity duration-100 group-hover/row:opacity-0 ${rowOpen ? "opacity-0" : ""}`} />
-                  <Icon name="ph:caret-down" width={12} height={12} className={`absolute transition-[opacity,transform] duration-150 group-hover/row:opacity-100 ${rowOpen ? "opacity-100" : "opacity-0"}`} style={{ transform: rowOpen ? "rotate(0deg)" : "rotate(-90deg)" }} />
+
                 </span>
                 <span className="shrink-0 text-[length:var(--text-base)] font-medium text-bui-ink">{row.label}</span>
                 <span

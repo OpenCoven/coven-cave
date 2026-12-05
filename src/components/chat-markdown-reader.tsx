@@ -1,7 +1,7 @@
 "use client";
 
 import { Button as CaveAction } from "@/components/ui/button";
-import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/chat-spec-card.css";
 
 import {
@@ -287,7 +287,7 @@ export function ChatMarkdownReader({
               ) : markdown ? (
                 <>
                   {metadata ? (
-                    <Disclosure className="chat-spec-reader__metadata" summary="Document details">
+                    <Disclosure className="chat-spec-reader__metadata" summary="Document details" preview={disclosureCount(metadata.trimEnd().split("\n").length, "line")}>
                       <DisclosureSection>
                         <pre>{metadata}</pre>
                       </DisclosureSection>

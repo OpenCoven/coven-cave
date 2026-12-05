@@ -1305,25 +1305,6 @@
   opacity: 1;
 }
 
-.x-comms-poll-add {
-  align-self: flex-start;
-  height: 24px;
-  padding: 0 var(--space-2);
-  margin-left: var(--space-6);
-  border: 1px dashed var(--border-strong, var(--border));
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-.x-comms-poll-add:hover {
-  color: var(--text-primary);
-  background: var(--bg-raised);
-}
-
 .x-comms-poll-full {
   margin-left: var(--space-6);
   font-family: var(--font-mono);
@@ -2094,6 +2075,8 @@
   background: var(--x-accent);
 }
 
+.x-comms-card[data-slot="card"] { gap: 0; padding: 0; }
+
 .x-comms-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
@@ -2112,60 +2095,49 @@
 
 .x-comms-card-head {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--x-card-py) var(--x-card-px);
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border);
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-}
-
-.x-comms-card-toggle {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin: -3px 0 0 calc(var(--space-1) * -1.5);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  flex: none;
-}
-
-.x-comms-card-toggle:hover {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-}
-
-.x-comms-card-icon {
-  display: inline-flex;
-  margin-top: 2px;
-  color: var(--text-muted);
-}
-
-.x-comms-card-icon[data-tone="state"] {
-  color: var(--x-card-tone);
-}
-
-.x-comms-card-heading {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-1);
-  min-width: 0;
+  background: var(--bg-panel);
 }
-
-.x-comms-card-heading h3 {
+.x-comms-card-head:has([aria-expanded="true"].ui-disclosure__trigger) {
+  border-bottom: 1px solid var(--border-hairline);
+}
+.x-comms-card-head h3 {
+  flex: 1;
+  min-width: 0;
   margin: 0;
+}
+.x-comms-card-head .ui-disclosure__trigger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  height: auto;
+  padding: var(--x-card-py) var(--x-card-px);
+  border: 0;
+  white-space: normal;
+}
+.x-comms-card-head .ui-disclosure__preview {
+  grid-column: 1;
+  grid-row: 2;
+  max-width: none;
+  text-align: start;
+}
+.x-comms-card-head .ui-disclosure__action {
+  grid-column: 2;
+  grid-row: 1;
+}
+.x-comms-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   font-family: var(--font-serif);
   font-size: var(--text-lg);
-  font-weight: 500;
   line-height: var(--leading-tight);
-  color: var(--x-cream);
 }
-
+.x-comms-card-icon {
+  flex: none;
+  color: var(--x-card-tone, var(--text-muted));
+}
 .x-comms-card-sub {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -2178,9 +2150,9 @@
 }
 
 .x-comms-card-head-action {
-  margin-left: auto;
   display: inline-flex;
   flex: none;
+  margin-inline-end: var(--space-2);
 }
 
 .x-comms-card-body {
@@ -3084,34 +3056,6 @@
   }
 }
 
-/* The thread's own "add post" affordance — same dashed language as the poll's
-   "+ add option", but flush with the cards rather than indented under a grip. */
-.x-comms-add-post {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  align-self: flex-start;
-  height: 30px;
-  padding: 0 var(--space-3);
-  border: 1px dashed var(--border-strong, var(--border));
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-.x-comms-add-post:hover:not(:disabled) {
-  color: var(--text-primary);
-  background: var(--bg-elevated);
-}
-
-.x-comms-add-post:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 .x-comms-article-inline-action {
   display: flex;
   flex-direction: column;
@@ -3378,6 +3322,11 @@
   .x-comms-rail-tabs {
     flex-direction: row;
     justify-content: center;
+  }
+
+  /* The narrow dispatch panel is in page flow and needs no backdrop. */
+  .x-comms-scrim[data-dispatch-only] {
+    display: none;
   }
 
   .x-comms[data-rail="collapsed"] .x-comms-dispatch {

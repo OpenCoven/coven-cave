@@ -454,7 +454,7 @@ function main() {
     // The remote deleted this branch — a squash-merged PR head under
     // `delete_branch_on_merge`, in practice. Pushing the branch here SUCCEEDS
     // and resurrects it, which undoes a deliberate deletion, puts the branch
-    // back against `branch-cap.yml`'s 40-branch ceiling, and can then lose the
+    // back against `branch-cap.yml`'s 100-branch ceiling, and can then lose the
     // retention again when the cap rolls it back. Retain as a tag instead: the
     // guard already reads a pushed tag as retention, and `branch-cap.yml`
     // ignores tags (`ref_type == 'branch'` only).

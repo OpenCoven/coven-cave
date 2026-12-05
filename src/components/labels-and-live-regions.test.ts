@@ -16,16 +16,6 @@ function read(file: string) {
   );
 }
 
-// 2. home-composer.tsx textarea has an accessible name.
-{
-  const src = read("home-composer.tsx");
-  assert.match(
-    src,
-    /<textarea[\s\S]*?aria-label=\{destination === "board" \? "Task description" : destination === "plan" \? "Plan request" : "Chat message"\}/,
-    "home-composer textarea has aria-label",
-  );
-}
-
 // 3. The legacy Salem compatibility notice is labelled and never has a composer.
 {
   const src = read("salem/ask-salem-view.tsx");

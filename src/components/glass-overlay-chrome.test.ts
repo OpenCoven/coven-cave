@@ -127,7 +127,7 @@ const featureSheets: Array<[string, string[]]> = [
   ["../styles/voice-call.css", ["voice-call-overlay__dialog"]],
   ["../styles/cave-composer.css", ["cave-chat-model-popover"]],
   // flow.css left with the retired FlowView surface (cave-c3yt).
-  ["../styles/home-composer.css", ["hc-slash-menu"]],
+  ["../styles/composer-slash-menu.css", ["hc-slash-menu"]],
   ["../styles/summoning-circle.css", ["summoning-dialog"]],
   ["../styles/board.css", ["board-drawer", "gh-pat-dialog", "gh-action-popover", "gh-profile-card"]],
 ];

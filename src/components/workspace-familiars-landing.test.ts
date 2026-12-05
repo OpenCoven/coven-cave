@@ -18,11 +18,11 @@ assert.match(
   "WorkspaceMode union keeps \"agents\" for internal familiar detail flows",
 );
 
-// Home-first boot: the app opens on the Home overview; Chat is one step away.
+// Chat-first boot.
 assert.match(
   workspace,
-  /const \[mode, setModeRaw\] = useState<CaveMode>\("home"\)/,
-  "Default workspace mode lands on Home (home-first boot)",
+  /const \[mode, setModeRaw\] = useState<CaveMode>\("chat"\)/,
+  "Default workspace mode lands on Chat",
 );
 assert.doesNotMatch(workspace, /lastNonChatMode/, "Workspace should not track an unused chat-return surface");
 
@@ -94,10 +94,10 @@ assert.match(
   /onRightChatOpenChange=\{setRightChatOpen\}/,
   "Shell visibility reaches the persistent panel",
 );
-assert.match(
+assert.doesNotMatch(
   workspace,
   /import \{ HomeComposer \} from "@\/components\/home-composer"/,
-  "HomeComposer stays eager for the adjacent critical path",
+  "Home has no mounted composer",
 );
 for (const component of [
   "CommandPalette",
@@ -154,15 +154,15 @@ assert.match(
 
 assert.match(
   workspace,
-  /const SURFACE_ORDER: WorkspaceMode\[\] = \[\s*"home", "chat", "board", "inbox", "browser",\s*\]/,
-  "SURFACE_ORDER ascends with the merged sidebar top-to-bottom order (⌘1..⌘5)",
+  /const surfaceOrder = WORKSPACE_SHORTCUT_ITEMS\.map\(/,
+  "surfaceOrder ascends with the merged sidebar top-to-bottom order (⌘1..⌘5)",
 );
 
-// ⌘[ / ⌘] cycle to the previous / next surface through SURFACE_ORDER (wraps).
+// ⌘[ / ⌘] cycle to the previous / next surface through surfaceOrder (wraps).
 assert.match(
   workspace,
-  /e\.key === "\[" \|\| e\.key === "\]"[\s\S]{0,450}?SURFACE_ORDER\[next\]/,
-  "⌘[ / ⌘] step through SURFACE_ORDER and setMode to the neighbouring surface",
+  /e\.key === "\[" \|\| e\.key === "\]"[\s\S]{0,450}?surfaceOrder\[next\]/,
+  "⌘[ / ⌘] step through surfaceOrder and setMode to the neighbouring surface",
 );
 
 // After the top-bar streamline: no breadcrumb, no Home button, no brand
@@ -199,7 +199,7 @@ assert.match(
 
 assert.match(
   workspace,
-  /onSelectFamiliar: \(id, opts\) => selectFamiliarScope\(id, \{ \.\.\.opts, preserveSurface: modeRef\.current === "chat" \}\)/,
+  /onSelectFamiliar: selectFamiliarScope/,
   "Workspace wires the top-bar familiar switcher into nullable familiar scope state",
 );
 
@@ -363,14 +363,14 @@ assert.doesNotMatch(
 
 assert.match(
   navigation,
-  /\{ id: "home", label: "Home", iconName: "ph:house-bold", kbd: "⌘1", description:/,
-  "Home keeps its canonical shortcut hint",
+  /\{ id: "chat", label: "Chat", iconName: "ph:chats", kbd: "⌘1", description:/,
+  "Chat uses the first shortcut",
 );
 
 assert.match(
   navigation,
-  /\{ id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘5", description: "Built-in web browser", group: "work", navHidden: true \}/,
-  "Browser is kept for ⌘5/palette but navHidden from rendered navigation rows",
+  /\{ id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘4", description: "Built-in web browser", group: "work", navHidden: true \}/,
+  "Browser is kept for ⌘4/palette but navHidden from rendered navigation rows",
 );
 
 assert.doesNotMatch(navigation, /id:\s*"terminal"/, "Navigation does not expose Terminal as a standalone destination");

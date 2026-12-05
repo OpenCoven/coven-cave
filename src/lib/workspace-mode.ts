@@ -12,7 +12,6 @@
 
 export type CanonicalWorkspaceMode =
   | "agents"
-  | "home"
   | "chat"
   | "board"
   | "inbox"
@@ -24,6 +23,7 @@ export type CanonicalWorkspaceMode =
   | "salem";
 
 export type AliasWorkspaceMode =
+  | "home"
   | "groupchat"
   | "journal"
   | "flow"
@@ -42,7 +42,6 @@ type RoleSurfaceModeString = `surface:${string}`;
 
 export const CANONICAL_WORKSPACE_MODES: readonly CanonicalWorkspaceMode[] = [
   "agents",
-  "home",
   "chat",
   "board",
   "inbox",
@@ -76,6 +75,7 @@ export const CANONICAL_WORKSPACE_MODES: readonly CanonicalWorkspaceMode[] = [
  * sidebar-nav-state derives row highlighting from it.
  */
 export const MODE_ALIASES = {
+  home: "chat",
   groupchat: "chat",
   journal: "grimoire",
   flow: "inbox",

@@ -8,7 +8,7 @@ const FACADE_PATHS = new Set([
   "src/app/globals.css",
   "src/styles/cave-chat.css",
   "src/styles/board.css",
-  "src/styles/home-composer.css",
+  "src/styles/composer-slash-menu.css",
   "src/styles/sidebar-minimal.css",
   "src/styles/cave-md.css",
 ]);

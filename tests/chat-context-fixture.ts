@@ -1,11 +1,11 @@
 import { expect, type Page } from "@playwright/test";
-import { openChatFilter } from "./fixtures/chat-filter";
-import { installCompletedFirstUse } from "./fixtures/first-use";
+import { openChatFilter } from "./fixtures/chat-filter.ts";
+import { installCompletedFirstUse } from "./fixtures/first-use.ts";
 import {
   createOnboardingBootstrapState,
   ONBOARDING_BOOTSTRAP_BOUNDARIES,
   type OnboardingBootstrapState,
-} from "../src/lib/onboarding-bootstrap";
+} from "../src/lib/onboarding-bootstrap.ts";
 
 export const now = new Date().toISOString();
 // `cave:onboarding:dismissed` alone is not enough: the workspace still asks the
@@ -62,6 +62,11 @@ export async function installChatContext(page: Page, betaFamiliar = "cody", pend
     const url = new URL(request.url());
     if (request.method() !== "GET") {
       await route.fulfill({ status: 403, json: { ok: false, error: "Fixture forbids live mutations" } });
+      return;
+    }
+    // A 204 tells EventSource the synthetic inbox has no stream to reconnect to.
+    if (url.pathname === "/api/inbox/stream") {
+      await route.fulfill({ status: 204 });
       return;
     }
     let payload: object = { ok: true };
@@ -132,10 +137,16 @@ export async function openThread(page: Page, letter: "A" | "B") {
   await expect(page.getByTestId("chat-main").locator(`[data-turn-id="context-${letter.toLowerCase()}-999"]`)).toBeAttached();
 }
 
-export async function switchFamiliar(page: Page, name: "Cody" | "Sage" | "All familiars") {
+export async function filterByFamiliar(page: Page, name: "Cody" | "Sage" | "All familiars") {
   const filter = await openChatFilter(page);
   await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
-  await page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: name }).click();
+  const option = page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: name });
+  if (name === "All familiars") {
+    await option.click();
+  } else {
+    await option.locator(".familiar-switcher__checkbox").click();
+    await page.keyboard.press("Escape");
+  }
   await filter.close();
 }
 

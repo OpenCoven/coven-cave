@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { FIRST_PROJECT_GATE_PENDING_KEY } from "../../src/lib/first-project-gate-retry";
 
 /** One familiar with no registered projects. */
 export async function seedFirstProjectGate(page: Page, options: { activeFamiliar?: boolean } = {}) {
@@ -22,14 +23,19 @@ export async function seedFirstProjectGate(page: Page, options: { activeFamiliar
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
 }
 
-/** Workspace chat is always available. An explicit project-bound command opens setup. */
+/** An earlier version registered this project but did not finish the grant. */
 export async function openFirstProjectGate(page: Page) {
   await seedFirstProjectGate(page);
+  const project = { id: "retry-project", name: "Retry project", root: "/tmp/retry-project" };
+  await page.addInitScript(({ key, snapshot }) => {
+    sessionStorage.setItem(key, JSON.stringify(snapshot));
+  }, { key: FIRST_PROJECT_GATE_PENDING_KEY, snapshot: { familiarId: "cody", project } });
+  await page.route("**/api/projects**", (route) => {
+    const scoped = new URL(route.request().url()).searchParams.has("familiarId");
+    return route.fulfill({ json: { ok: true, projects: scoped ? [] : [project] } });
+  });
   await page.goto("/?mode=home");
-  const input = page.getByRole("textbox", { name: "Chat message" });
-  await input.fill("/review the current changes");
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
-  const gate = page.getByRole("dialog", { name: "Create your first project" });
+  const gate = page.getByRole("dialog", { name: "Give this familiar project access" });
   await gate.waitFor({ timeout: 60_000 });
   return gate;
 }

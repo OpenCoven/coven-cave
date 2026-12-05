@@ -17,7 +17,7 @@ const familiarSkills = read("./familiar-tab-skills.tsx");
 
 assert.deepEqual(
   sidebarDestinations().map(({ id }) => id),
-  ["home", "chat", "board", "inbox", "canvas", "grimoire"],
+  ["chat", "board", "inbox", "canvas", "grimoire"],
   "the default sidebar is exactly the retained set",
 );
 
