@@ -5,6 +5,7 @@ import "@/styles/quick-chat-glass.css";
 import "@/styles/first-use-guide.css";
 import { Button } from "@/components/ui/button";
 import { useFirstUse } from "@/components/first-use-provider";
+import { StandardSelect } from "@/components/ui/select";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import type { ModelControlCapability, ModelControlFamily, ModelControlValues } from "@/lib/model-control-capabilities";
@@ -262,6 +263,7 @@ function QuickChatTabPane({
     projectsError,
     projectLaunchReady,
     permissionMode,
+    selectPermissionMode,
     applySavedDefaultContext,
     projectLaunchMessage,
     selectedProjectRoot,
@@ -421,7 +423,10 @@ function QuickChatTabPane({
         projectAttention={projectAttention}
         projectHintId={quickChatSendHintId(inputId)}
       />
-            <span className="quick-chat-meta-chip" aria-label={`Execution mode: ${permissionMode === "read" ? "Explore, read only" : "Build"}`}>{permissionMode === "read" ? "Explore" : "Build"}</span>
+            <StandardSelect label="Chat access" value={permissionMode} onChange={selectPermissionMode} disabled={sending} options={[
+              { value: "read", label: "Explore", detail: "Read only" },
+              { value: "full", label: "Build", detail: "Full access" },
+            ]} />
             {/* Only once there is a chat to open: before the first reply it
                 was a permanently disabled icon with nothing to explain it. */}
             {sessionId ? (

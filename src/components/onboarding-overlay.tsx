@@ -4,7 +4,7 @@ import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
 import { Input } from "@opencoven/ui/components/ui/input";
 import { Textarea } from "@opencoven/ui/components/ui/textarea";
 import { Notice } from "@opencoven/ui/components/ui/notice";
-import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { copyText } from "@/lib/clipboard";
@@ -1304,7 +1304,7 @@ export function OnboardingOverlay({
                           : "border-[var(--border-hairline)]"
                     } bg-[var(--bg-raised)]/35`}
                   >
-                    <button
+                    <button data-disclosure-trigger="verb"
                       type="button"
                       onClick={() =>
                         setExpandedStep(
@@ -1342,14 +1342,10 @@ export function OnboardingOverlay({
                           {step.detail}
                         </span>
                       </span>
-                      <Icon
-                        name={expanded ? "ph:caret-up" : "ph:caret-down"}
-                        className="shrink-0 text-[var(--text-muted)]"
-                      />
                     </button>
 
                     {expanded ? (
-                      <div className="border-t border-[var(--border-hairline)] p-4">
+                      <div data-disclosure-content="" className="border-t border-[var(--border-hairline)] p-4">
                         {step.key === "covenCli" ? (
                           <StepCovenCli
                             platformCopy={platformCopy}
@@ -2056,7 +2052,7 @@ function StepCovenCli({
       {nodeHint ? (
         <NodeSetupNotice hint={nodeHint} nodeSetup={platformCopy.nodeSetup} />
       ) : null}
-      <Disclosure summary="Still not found after installing?">
+      <Disclosure summary="Still not found after installing?" preview={disclosureCount(platformCopy.cliInstall.length, "step")}>
         <DisclosureSection>
           <div className="mt-2">
             <InstructionList title="" items={platformCopy.cliInstall} />
@@ -2289,7 +2285,7 @@ function StepRuntimes({
                     <HermesSetupNext onCopy={onCopy} />
                   ) : null}
                   {result && !result.ok && job?.status === "done" && job.tail ? (
-                    <Disclosure summary="Show full output">
+                    <Disclosure summary="Show full output" preview={disclosureCount(job.tail.trimEnd().split("\n").length, "line")}>
                       <DisclosureSection>
                         <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-xs)] leading-4 text-[var(--text-muted)]">
                           {job.tail}

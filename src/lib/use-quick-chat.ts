@@ -24,7 +24,7 @@ import type {
 import { resolveQuickChatTarget, type QuickChatTarget } from "@/lib/quick-chat";
 import { streamFamiliarText } from "@/lib/familiar-stream";
 import type { Familiar } from "@/lib/types";
-import { CHAT_COMPOSER_PREFS_CHANGED_EVENT, readChatComposerPrefs } from "@/lib/chat-composer-prefs";
+import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import type { CommandPermissionMode } from "@/lib/command-controls";
 import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
 import { useFirstUse } from "@/components/first-use-provider";
@@ -167,6 +167,7 @@ export type UseQuickChat = {
   projectsError: string | null;
   projectLaunchReady: boolean;
   permissionMode: CommandPermissionMode;
+  selectPermissionMode: (mode: CommandPermissionMode) => void;
   applySavedDefaultContext: () => void;
   /** Why an ordinary message cannot launch yet (no project chosen, access
    *  still loading, …) — the same text a refused send writes to `error`, so
@@ -725,15 +726,16 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
   }, [preferredFamiliarId, sessionId, firstUse.payload, familiars]);
 
   useEffect(() => {
-    const restoreMode = () => {
-      if (sessionIdRef.current || activeSendRef.current) return;
-      try { setPermissionMode(readChatComposerPrefs(window.localStorage).permissionMode); } catch { /* Keep the acknowledged mode. */ }
-    };
-    restoreMode();
-    window.addEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, restoreMode);
-    window.addEventListener("focus", restoreMode);
-    return () => { window.removeEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, restoreMode); window.removeEventListener("focus", restoreMode); };
-  }, [firstUse.loaded]);
+    const restoreMode = () => setPermissionMode(readChatAccess(window.localStorage, sessionId));
+    setPermissionMode(bindChatAccess(window.localStorage, sessionId));
+    return subscribeChatAccess(sessionId, restoreMode);
+  }, [firstUse.loaded, sessionId]);
+
+  function selectPermissionMode(mode: CommandPermissionMode) {
+    chooseChatAccess(sessionId, mode);
+    permissionModeRef.current = mode;
+    setPermissionMode(mode);
+  }
 
   const validateDefaultContext = useCallback(async () => {
     if (sessionIdRef.current || !defaultDerived) return true;
@@ -1176,6 +1178,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     projectLaunchReady,
     projectLaunchMessage,
     permissionMode,
+    selectPermissionMode,
     applySavedDefaultContext,
     selectedProjectRoot,
     setSelectedProjectRoot: pickProjectRoot,

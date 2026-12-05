@@ -78,6 +78,7 @@ const EMPTY_RUNNING_ACTIVITY = {
 async function gotoGrimoire(page: Page, readyTimeout = 60_000, extraDocuments = 0, extraMemories = 0) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
     // These fixtures are shared Coven memory and coven-wide journal entries,
     // so save the All projects / All familiars view rather than inheriting
     // the installation's configured default familiar scope.
@@ -415,6 +416,37 @@ test.describe("grimoire autosave (desktop)", () => {
     await expect.poll(() => memoryPuts.length).toBe(1);
     expect(memoryPuts[0].text).toContain("Retain this unsaved decision.");
   });
+
+  for (const choice of ["Keep my draft", "Take disk version", "Merge both", "Back to editing"]) {
+    test(`memory conflict: ${choice}`, async ({ page }) => {
+      await gotoGrimoire(page);
+      const disk = "A concurrent disk revision.";
+      await page.route("**/api/memory/file", async route => {
+        if (route.request().method() !== "PUT") return route.fallback();
+        memoryPuts.push(route.request().postDataJSON());
+        if (memoryPuts.length === 1) {
+          return route.fulfill({ status: 409, json: { ok: false, currentText: disk, currentMtimeMs: 2000 } });
+        }
+        return route.fulfill({ json: { ok: true, mtimeMs: 3000 } });
+      });
+      await rail(page).getByRole("button", { name: /notes\.md/ }).click();
+      await startEditing(page);
+      await typeInEditor(page, " Local observation.");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      const action = page.getByRole("button", { name: choice, exact: true });
+      await action.click();
+      await expect(action).toHaveCount(0);
+      const editor = page.locator(".grimoire-view .cm-content");
+      if (choice === "Keep my draft") {
+        await expect.poll(() => memoryPuts.length).toBe(2);
+        expect(memoryPuts[1]).toMatchObject({ expectedMtimeMs: 2000, text: memoryPuts[0].text });
+      } else {
+        await expect(editor).toContainText(choice === "Take disk version" ? disk : "Local observation.");
+        if (choice === "Merge both") await expect(editor).toContainText(disk);
+        expect(memoryPuts).toHaveLength(1);
+      }
+    });
+  }
 
   test("memory files never autosave — typing leaves the draft unsaved", async ({ page }) => {
     await gotoGrimoire(page);

@@ -108,29 +108,41 @@ const agentsNotes = readFileSync(new URL("AGENTS.md", repoRoot), "utf8");
 assert.match(caveReadme, /versioned `@opencoven\/ui` package/, "README identifies the production dependency");
 assert.match(caveReadme, /docs\/workflows\/canonical-ui\.md/, "README links the reproducible update workflow");
 
-// Plain expandable sections use Disclosure. These identity, live-transcript,
-// and compact context controls own specialized native summary layouts.
-const nativeSummaryFiles = new Set([
-  "src/components/ui/disclosure.tsx",
-  "src/components/chat-view.tsx",
-  "src/components/chat-reasoning-disclosure.tsx",
-  "src/components/response-run-details.tsx",
-  "src/components/streaming-turn-response.tsx",
-]);
 const componentRoot = new URL("src/", repoRoot);
 const disclosureParts = new Set(["DisclosureSection", "DisclosureStatusCards", "DisclosureFacts", "DisclosureList", "DisclosureNote", "DisclosureActions"]);
 for (const entry of readdirSync(componentRoot, { recursive: true })) {
-  if (!/\.[jt]sx$/.test(entry) || entry.includes(".test.")) continue;
+  if (!/\.[jt]sx?$/.test(entry) || entry.includes(".test.")) continue;
   const name = `src/${entry.split(path.sep).join("/")}`;
   const source = readFileSync(new URL(name, repoRoot), "utf8");
   if (!["src/lib/icon.tsx", "src/components/familiar-glyph.tsx"].includes(name)) {
     assert.doesNotMatch(source, /from\s+["'](?:@iconify\/react|lucide-react|react-icons(?:\/[^"']+)?|@(?:heroicons|fortawesome|tabler|phosphor-icons)\/[^"']+|@radix-ui\/react-icons)["']/, `Use the offline Phosphor registry in ${name}`);
   }
-  if (!nativeSummaryFiles.has(name)) assert.doesNotMatch(source, /<summary\b/, `Use Disclosure for inline summaries in ${name}`);
-  if (!/<Disclosure[\s>]/.test(source)) continue;
+  if (/<(?:details|summary)\b|createElement\(\s*["'](?:details|summary)["']/.test(source)) {
+    const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, entry.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    function checkNative(node) {
+      const tag = ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node) ? node.tagName.getText(tree)
+        : ts.isCallExpression(node) && /(?:^|\.)createElement$/.test(node.expression.getText(tree)) && ts.isStringLiteral(node.arguments[0]) ? node.arguments[0].text : undefined;
+      assert.ok(tag !== "summary" && tag !== "details", `Use a button disclosure in ${name}`);
+      ts.forEachChild(node, checkNative);
+    }
+    checkNative(tree);
+  }
+  if (!source.includes("/ui/disclosure")) continue;
   const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const sectionTags = new Set();
+  for (const statement of tree.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const specifier = statement.moduleSpecifier.text;
+    if (specifier.startsWith("@opencoven/") || !specifier.endsWith("/ui/disclosure")) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const binding of bindings.elements) {
+      if ((binding.propertyName ?? binding.name).text === "Disclosure") sectionTags.add(binding.name.text);
+    }
+  }
+  if (!sectionTags.size) continue;
   function check(node) {
-    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === "Disclosure") {
+    if (ts.isJsxElement(node) && sectionTags.has(node.openingElement.tagName.getText(tree))) {
       for (const child of node.children) {
         if (ts.isJsxText(child) && !child.getText(tree).trim()) continue;
         const tag = ts.isJsxElement(child) ? child.openingElement.tagName : ts.isJsxSelfClosingElement(child) ? child.tagName : undefined;
@@ -156,7 +168,7 @@ const allowedBeautifulUiPaths = [
 const allowedBeautifulUiFiles = new Set(["src/styles/beautiful-ui.css"]);
 const buiMatches = spawnSync(
   "git",
-  ["grep", "--untracked", "-n", "-I", "-E", "\\bbui-[a-z0-9-]+\\b", "--", "src"],
+  ["grep", "--untracked", "-n", "-I", "-w", "-E", "bui-[a-z0-9-]+", "--", "src"],
   {
     cwd: fileURLToPath(repoRoot),
     encoding: "utf8",
@@ -450,15 +462,32 @@ assert.deepEqual(
   "Active rules have a deterministic order",
 );
 
+for (const path of ["src/components/github-card/review-section.tsx", "src/components/role-surfaces/x-comms/dispatch-card.tsx"]) {
+  assert.deepEqual(scanSource({ path, source: "const Trigger = () => <button aria-expanded={open} />" }).map(item => item.rule), ["components/no-native-adapter-control"]);
+}
 assert.deepEqual(
   scanSource({ path: "src/components/ui/button.tsx", source: 'import Button from "@opencoven/ui/dist/button"; export const Duplicate = () => <button />' }).map(item => item.rule),
   ["components/no-native-adapter-control", "components/no-private-ui-import"],
 );
+for (const component of ["marketplace-card", "skill-explore-card", "marketplace-entry-button"]) {
+  const path = `src/components/marketplace/${component}.tsx`;
+  assert.deepEqual(scanSource({ path, source: "const Control = () => <button />" }).map(item => item.rule), ["components/no-native-adapter-control"]);
+  assert.deepEqual(scanSource({ path, source: "const Control = () => <Button />" }), []);
+}
 assert.deepEqual(
   scanSource({ path: "src/components/example.tsx", source: 'const Setting = () => <button role={"switch"} aria-checked={false} />' }).map(item => item.rule),
   ["components/no-native-switch"],
 );
 assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Setting = () => <Switch checked={true} />' }), []);
+for (const [file, hostControl] of [
+  ["code-terminal-workspace", '<button role="option" aria-selected={selected} />'],
+  ["code-terminal-drawer", '<button aria-expanded={open} aria-controls={drawerId} />'],
+]) {
+  const path = `src/components/${file}.tsx`;
+  assert.deepEqual(scanSource({ path, source: "const Control = () => <button>Split</button>" }).map(finding => finding.rule), ["components/no-native-migrated-control"]);
+  assert.deepEqual(scanSource({ path, source: `const Host = () => ${hostControl}` }), []);
+}
+
 for (const type of ['"range"', '{compact ? "range" : "number"}']) {
   assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: `const Field = () => <input type=${type} />` }).map(item => item.rule), ["components/no-native-range"]);
 }
@@ -468,6 +497,13 @@ for (const type of ['"search"', '{"search"}']) {
 }
 assert.deepEqual(scanSource({ path: "src/components/example.tsx", source: 'const Field = () => <Input type="search" />' }), []);
 for (const [path, native, shared] of [
+  ["src/components/chat-broadcast-composer.tsx", '<button aria-label="Cancel broadcast" />', '<DialogBackdrop aria-label="Cancel broadcast" />'],
+  ["src/components/chat-threads-sheet.tsx", '<button className="absolute inset-0" />', "<DialogBackdrop />"],
+  ["src/components/workspace-rail-sheet.tsx", '<button aria-label="Close code rail" />', '<button aria-label="Open file" />'],
+  ["src/components/role-surfaces/chart-room-step-sheet.tsx", '<button className="cr-modal__scrim" />', "<DialogBackdrop />"],
+  ["src/components/role-surfaces/navigator-surface.tsx", '<button aria-label="Close project stats" />', "<DialogBackdrop />"],
+  ["src/components/chat-reasoning-disclosure.tsx", "<details />", "<Disclosure />"],
+  ["src/components/chat-view.tsx", '<details className="cave-tool-group cave-work-line" />', '<details className="cave-mobile-context" />'],
   ["src/components/composer-host-chip.tsx", '<input type="text" />', "<Input />"],
   ["src/components/settings-github.tsx", '<input type="checkbox" />', "<Checkbox />"],
   ["src/components/code-new-session.tsx", '<input type="checkbox" />', "<Checkbox />"],
@@ -494,6 +530,8 @@ for (const [path, native, shared] of [
   ["src/components/composer-options-menu.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
   ["src/components/role-surfaces/x-comms/segmented.tsx", '<button role="radio" />', "<SegmentedRadioGroup />"],
   ["src/components/quick-chat-controls.tsx", "<textarea />", "<Textarea />"],
+  ["src/components/weave-map.tsx", "<button aria-pressed={active} />", "<SegmentedControl />"],
+  ["src/components/weave-rail.tsx", "<button aria-pressed={active} />", "<SegmentedControl />"],
   ["src/components/role-surfaces/chart-room-chain.tsx", "<button aria-pressed={selected} />", "<SegmentedControl />"],
   ["src/components/role-surfaces/navigator-surface.tsx", "<button aria-pressed={active} />", "<CovenButton aria-pressed={active} />"],
 ]) {
@@ -513,6 +551,18 @@ assert.deepEqual(fileFindings("src/components/chat-view.tsx", backingFileInput),
 assert.deepEqual(fileFindings("src/components/chat-view.tsx", backingFileInput.repeat(2)), ["components/no-native-file-picker"]);
 assert.deepEqual(fileFindings("src/components/chat-view.tsx", backingFileInput.replace(" hidden", "")), ["components/no-native-file-picker"]);
 assert.deepEqual(fileFindings("src/components/example.tsx", backingFileInput), ["components/no-native-file-picker"]);
+
+for (const surface of ["canvas-editor", "chat-settings-view", "familiar-studio-brain-tab", "github-view", "group-chat-view", "settings-shell", "stitch-intake", "vault-panel", "voice-provider-settings"]) {
+  const path = `src/components/${surface}.tsx`;
+  for (const field of ['<input />', '<input type="number" />', '<input type={visible ? "text" : "password"} />']) {
+    assert.deepEqual(fileFindings(path, field), ["components/no-native-migrated-control"]);
+  }
+  assert.deepEqual(fileFindings(path, '<Input /><textarea /><input type="color" />'), []);
+}
+
+assert.deepEqual(fileFindings("src/components/chat-find-band.tsx", "<button /><input />"), [
+  "components/no-native-migrated-control", "components/no-native-migrated-control",
+]);
 
 const roomPath = "src/components/role-surfaces/example.tsx";
 for (const control of ["<input />", '<input type={"email"} />', "<textarea />"]) {

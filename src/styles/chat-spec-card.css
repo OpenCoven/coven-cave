@@ -42,8 +42,8 @@
 }
 
 .chat-spec-card__icon {
-  width: var(--space-9);
-  height: var(--space-9);
+  width: var(--space-10);
+  height: var(--space-10);
 }
 
 .chat-spec-card__content,
@@ -256,17 +256,6 @@
   margin-bottom: var(--space-6);
   color: var(--text-secondary);
   font-size: var(--text-sm);
-}
-
-.chat-spec-reader__metadata summary {
-  width: fit-content;
-  padding: var(--space-2) 0;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-}
-
-.chat-spec-reader__metadata summary:hover {
-  color: var(--text-primary);
 }
 
 .chat-spec-reader__metadata pre {

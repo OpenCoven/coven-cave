@@ -111,7 +111,7 @@ export function ThinkingState({ variant = "Steps" }: { variant?: string }) {
   return (
     <div key={variant} className="flex min-h-[176px] w-full max-w-95 flex-col">
       {/* header — shared across variants */}
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         aria-expanded={expanded}
         onClick={() => setManualExpanded((current) => !(current ?? autoExpanded))}
@@ -132,7 +132,6 @@ export function ThinkingState({ variant = "Steps" }: { variant?: string }) {
             {v.done}
           </span>
         )}
-        <Icon name="ph:caret-down" width={14} height={14} className="transition-transform duration-300" style={{ transform: expanded ? "rotate(180deg)" : "rotate(0)" }} />
       </button>
 
       {/* expandable trace */}

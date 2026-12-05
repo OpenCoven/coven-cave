@@ -13,10 +13,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 import { SearchInput } from "@/components/ui/search-input";
 import { SurfaceToolbar } from "@/components/ui/surface-toolbar";
-import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { StandardSelect } from "@/components/ui/select";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -758,26 +759,18 @@ export function MarketplaceViewSurface({
                 </div>
                 <div className="mk-inventory__controls">
                   {hasFilters && hasInventory && (exploreCount > 0 || inventoryError) && <Button size="xs" variant="ghost" onClick={clearFilters}>Clear filters</Button>}
-                  {exploreCount > 0 && <div className="mk-viewtoggle" role="group" aria-label="Card layout">
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("grid")}
-                      aria-pressed={viewMode === "grid"}
-                      title="Grid view"
-                      className={`focus-ring mk-viewtoggle__btn ${viewMode === "grid" ? "is-active" : ""}`}
-                    >
-                      <Icon name="ph:squares-four" width={15} aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("rows")}
-                      aria-pressed={viewMode === "rows"}
-                      title="List view"
-                      className={`focus-ring mk-viewtoggle__btn ${viewMode === "rows" ? "is-active" : ""}`}
-                    >
-                      <Icon name="ph:rows" width={15} aria-hidden />
-                    </button>
-                  </div>}
+                  {exploreCount > 0 && (
+                    <SegmentedControl<"grid" | "rows">
+                      aria-label="Card layout"
+                      density="compact"
+                      value={viewMode}
+                      onValueChange={setViewMode}
+                      options={[
+                        { value: "grid", label: <Icon name="ph:squares-four" aria-hidden />, accessibleLabel: "Grid view", title: "Grid view" },
+                        { value: "rows", label: <Icon name="ph:rows" aria-hidden />, accessibleLabel: "List view", title: "List view" },
+                      ]}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -786,7 +779,7 @@ export function MarketplaceViewSurface({
                 <div>
                   <h3>{hasInventory ? "Some items are unavailable" : "Couldn’t load your collection"}</h3>
                   <p>{trustedConnectionRequired ? "Open Cave using its trusted local or verified remote connection, then retry." : "Cave couldn’t retrieve every source. Retry to refresh the collection."}</p>
-                  <Disclosure summary="Connection details"><DisclosureSection>
+                  <Disclosure summary="Connection details" preview={disclosureCount(new Set([catalogError, skillsError].filter(Boolean)).size, "error")}><DisclosureSection>
                     {catalogError && <p><strong>{skillsError === catalogError ? "Tools and skills" : "Tools and connectors"}</strong> · {catalogError}</p>}
                     {skillsError && skillsError !== catalogError && <p><strong>Local skills</strong> · {skillsError}</p>}
                   </DisclosureSection></Disclosure>

@@ -1,5 +1,6 @@
 "use client";
 
+import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { WorkspaceRail } from "@/components/lazy-surfaces";
 import type { Familiar } from "@/lib/types";
 import type { WorkspaceRailController } from "@/lib/use-workspace-rail-controller";
@@ -16,10 +17,8 @@ export function WorkspaceRailSheet({
   if (!controller.mobileAvailable || !controller.mobileOpen) return null;
   return (
     <div className="mobile-code-rail-sheet fixed inset-0 z-[200] flex justify-end" role="presentation">
-      <button
-        type="button"
+      <DialogBackdrop
         aria-label="Close code rail"
-        className="absolute inset-0 bg-[var(--backdrop-scrim)]"
         onClick={controller.closeMobile}
       />
       <div

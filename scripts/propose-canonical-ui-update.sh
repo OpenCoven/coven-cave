@@ -2,11 +2,16 @@
 set -euo pipefail
 : "${GH_TOKEN:?Configure the repository-scoped sync identity to trigger consumer PR checks}"
 branch="bot/canonical-ui-$VERSION"
-existing=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=all -f head="${GITHUB_REPOSITORY_OWNER}:$branch" --jq 'length')
-[[ "$existing" = 0 ]] || exit 0
+state=$(node "$(dirname "$0")/canonical-ui-proposal-state.mjs" "$VERSION")
+case "$state" in
+  existing|deferred) exit 0 ;;
+  create|recover) ;;
+  *) exit 1 ;;
+esac
+
 gh auth setup-git
 git add vendor/opencoven-ui package.json pnpm-lock.yaml
-if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+if [[ "$state" = recover ]]; then
   # A prior job may have pushed successfully before PR creation failed.
   git fetch --depth=2 origin "refs/heads/$branch"
   release_tip=$(git rev-parse FETCH_HEAD)

@@ -114,17 +114,6 @@
   padding:1.5rem;
   box-shadow:var(--shadow-popover, 0 25px 50px -12px rgb(0 0 0 / .25));
 }
-.gh-input {
-  width:100%;
-  border-radius:var(--radius-control);
-  border:1px solid var(--border-hairline);
-  background:var(--bg-base);
-  padding:0.5rem 0.75rem;
-  font-size:var(--text-base);
-  color:var(--text-primary);
-}
-.gh-input::placeholder { color:var(--text-muted); }
-.gh-input:focus-visible { border-color:var(--accent-presence); outline:none; }
 
 .gh-workspace {
   position:relative;

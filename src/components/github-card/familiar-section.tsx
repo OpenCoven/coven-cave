@@ -10,6 +10,7 @@
  * component can post a familiar's words to GitHub.
  */
 
+import { ReviewSection } from "@/components/github-card/review-section";
 import { Icon } from "@/lib/icon";
 import { type GhDraftScopes } from "@/lib/gh-review-draft";
 
@@ -49,83 +50,68 @@ export function FamiliarSection({
   onDiscardDraft,
 }: FamiliarSectionProps) {
   return (
-    <>
-      <button
-        type="button"
-        className="ghc-sec focus-ring"
-        aria-expanded={expanded}
-        aria-label={`Draft with the ${familiarName} familiar`}
-        onClick={onToggle}
-      >
-        <span aria-hidden className={`ghc-sec__caret${expanded ? " ghc-sec__caret--open" : ""}`}>
-          <Icon name="ph:caret-right" width={11} />
-        </span>
-        <span aria-hidden className="ghc-sec__icon ghc-sec__accent">
-          <Icon name="ph:brain" width={13} />
-        </span>
-        <span className="ghc-sec__title">
-          Draft with <span className="ghc-sec__accent">{familiarName}</span>
-        </span>
-        <span className="ghc-sec__summary">
-          <span className={draft ? "ghc-sec__accent" : undefined}>{summary}</span>
-        </span>
-      </button>
-      {expanded ? (
-        <div className="ghc-body ghc-body--roomy ghc-body--familiar">
-          {draft == null ? (
-            <div className="ghc-scopes">
-              <span className="ghc-field__label">scope</span>
-              {scopeChoices.map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`ghc-scope focus-ring${scopes[key] ? " ghc-scope--on" : ""}`}
-                  aria-pressed={scopes[key]}
-                  onClick={() => onToggleScope(key)}
-                >
-                  {label}
-                </button>
-              ))}
-              <button type="button" className="ghc-draft-cta focus-ring" onClick={onDraft} disabled={drafting}>
-                <Icon name="ph:sparkle" width={12} aria-hidden />
-                {drafting ? "Drafting…" : "Draft the review"}
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="ghc-draft-box">{draft || "…"}</div>
-              <div className="ghc-draft-foot">
-                <span className="ghc-draft-note">never auto-sent</span>
-                <button
-                  type="button"
-                  className="ghc-draft-use focus-ring"
-                  onClick={onUseDraft}
-                  disabled={drafting || !draft}
-                >
-                  Use as my reply
-                </button>
-                <button type="button" className="ghc-draft-alt focus-ring" onClick={onDraft} disabled={drafting}>
-                  <Icon name="ph:arrows-clockwise" width={10} aria-hidden />
-                  Re-roll
-                </button>
-                <button
-                  type="button"
-                  className="ghc-draft-drop focus-ring"
-                  aria-label="Discard the draft"
-                  onClick={onDiscardDraft}
-                >
-                  <Icon name="ph:x" width={10} aria-hidden />
-                </button>
-              </div>
-            </>
-          )}
-          {error ? (
-            <span className="ghc-nudge" role="alert">
-              {error}
-            </span>
-          ) : null}
+    <ReviewSection
+      label={`Draft with the ${familiarName} familiar`}
+      title={<>Draft with <span className="ghc-sec__accent">{familiarName}</span></>}
+      icon="ph:brain"
+      iconClassName="ghc-sec__accent"
+      expanded={expanded}
+      onToggle={onToggle}
+      bodyClassName="ghc-body ghc-body--roomy ghc-body--familiar"
+      preview={<span className={draft ? "ghc-sec__accent" : undefined}>{summary}</span>}
+    >
+      {draft == null ? (
+        <div className="ghc-scopes">
+          <span className="ghc-field__label">scope</span>
+          {scopeChoices.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`ghc-scope focus-ring${scopes[key] ? " ghc-scope--on" : ""}`}
+              aria-pressed={scopes[key]}
+              onClick={() => onToggleScope(key)}
+            >
+              {label}
+            </button>
+          ))}
+          <button type="button" className="ghc-draft-cta focus-ring" onClick={onDraft} disabled={drafting}>
+            <Icon name="ph:sparkle" width={12} aria-hidden />
+            {drafting ? "Drafting…" : "Draft the review"}
+          </button>
         </div>
+      ) : (
+        <>
+          <div className="ghc-draft-box">{draft || "…"}</div>
+          <div className="ghc-draft-foot">
+            <span className="ghc-draft-note">never auto-sent</span>
+            <button
+              type="button"
+              className="ghc-draft-use focus-ring"
+              onClick={onUseDraft}
+              disabled={drafting || !draft}
+            >
+              Use as my reply
+            </button>
+            <button type="button" className="ghc-draft-alt focus-ring" onClick={onDraft} disabled={drafting}>
+              <Icon name="ph:arrows-clockwise" width={10} aria-hidden />
+              Re-roll
+            </button>
+            <button
+              type="button"
+              className="ghc-draft-drop focus-ring"
+              aria-label="Discard the draft"
+              onClick={onDiscardDraft}
+            >
+              <Icon name="ph:x" width={10} aria-hidden />
+            </button>
+          </div>
+        </>
+      )}
+      {error ? (
+        <span className="ghc-nudge" role="alert">
+          {error}
+        </span>
       ) : null}
-    </>
+    </ReviewSection>
   );
 }

@@ -150,13 +150,13 @@ function ChecksCard({ repo, number, reviews, mergeable, mergeableState, compact 
 
       {passing.length ? (
         <>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="focus-ring pr-reader__check-toggle"
             aria-expanded={showPassing}
             onClick={() => setShowPassing((open) => !open)}
           >
-            <Icon name={showPassing ? "ph:caret-down" : "ph:caret-right"} width={10} height={10} aria-hidden />
+
             {passing.length} successful {passing.length === 1 ? "check" : "checks"}
           </button>
           {showPassing ? (
@@ -467,13 +467,13 @@ export function GitHubPrReader({ repo, number, onBack }: GitHubPrReaderProps) {
                       const open = openCommit === commit.sha;
                       return (
                         <li key={commit.sha} className="pr-reader__commit">
-                          <button
+                          <button data-disclosure-trigger="verb"
                             type="button"
                             className="focus-ring pr-reader__commit-row"
                             aria-expanded={open}
                             onClick={() => setOpenCommit(open ? null : commit.sha)}
                           >
-                            <Icon name={open ? "ph:caret-down" : "ph:caret-right"} width={10} height={10} aria-hidden />
+
                             <span className="pr-reader__commit-subject">{commit.subject}</span>
                             {/* GitHub's verification verdict — a local %G? check
                                 is unusable here (no allowed-signers file). */}
@@ -486,7 +486,7 @@ export function GitHubPrReader({ repo, number, onBack }: GitHubPrReaderProps) {
                             ) : null}
                           </button>
                           {open ? (
-                            <div className="pr-reader__commit-detail">
+                            <div data-disclosure-content="" className="pr-reader__commit-detail">
                               {commit.body ? <pre className="pr-reader__commit-body">{commit.body}</pre> : null}
                               <span className="pr-reader__commit-author">
                                 {commit.authorLogin ?? commit.authorName ?? "unknown author"}
