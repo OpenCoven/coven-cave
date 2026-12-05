@@ -136,10 +136,11 @@ function boundedContext(
     `Workspace: ${workspace}`,
     `Read existing mission state before acting. Write only under ${workspace}.`,
     sourceRequirement(mission),
+    "Write sources.json as an array of records. Each needs a stable id, title, sourceType, status (candidate, used, conflicting or rejected), and a URL or absolute localPath. Put findings in claim. Retain duplicates as rejected with a note.",
     ...xAttachmentContext(attachments),
     `Wall-clock bound: ${mission.bounds.wallClockMinutes} minutes total.`,
     mission.bounds.maxSpendUsd === undefined
-      ? "No reported spend ceiling is configured."
+      ? ""
       : `Reported spend ceiling: $${mission.bounds.maxSpendUsd}.`,
     "Do not start another iteration. This Flow performs exactly one bounded iteration and then stops.",
     "Never claim a source, file, artifact, or completed step that you did not inspect or produce.",

@@ -1,7 +1,7 @@
 // @ts-nocheck
 //
 // Source-text guards for the Familiar Summoning Circle — the app's one
-// creation-and-enhancement ritual for familiars. Pins the contracts that
+// creation-and-enhancement routine for familiars. Pins the contracts that
 // matter: it posts to the create route (not onboarding), carries all three
 // connection vessels (local runtime, SSH remote, OpenClaw agent), derives a
 // live id, blocks duplicates, batches enhancement through the shipped

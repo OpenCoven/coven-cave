@@ -1,6 +1,8 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import {
+  calendarSlot,
+  isAllDay,
   packEventColumns,
   packEventColumnsWithOverflow,
   DEFAULT_EVENT_MIN,
@@ -116,3 +118,35 @@ function at(id: string, h: number, m = 0) {
 }
 
 console.log("calendar-layout.test.ts: all assertions passed");
+
+// A late reminder cannot expand the 24-hour grid into the next local date.
+assert.equal(packEventColumns([at("late", 23, 55)])[0].end, 1440);
+
+// Both instants in the fall-back hour remain independently selectable. A
+// spring-forward instant after the jump uses its actual local wall time.
+{
+  const original = process.env.TZ;
+  try {
+    process.env.TZ = "America/Chicago";
+    const instants = ["2026-11-01T06:30:00Z", "2026-11-01T07:30:00Z", "2026-03-08T08:15:00Z"];
+    const events = instants.map((fireAt, index) => ({ ...at(String(index), 0), fireAt }));
+    const repeated = packEventColumns(events.slice(0, 2));
+    assert.deepEqual(repeated.map(event => [event.start, event.lane]), [[90, 0], [90, 1]]);
+    assert.equal(packEventColumns(events.slice(2))[0].start, 195);
+    for (const iso of instants.slice(0, 2)) {
+      const original = new Date(iso);
+      assert.equal(calendarSlot(original, 105, original).getTime(), original.getTime() + 15 * 60_000);
+    }
+    const spring = calendarSlot(new Date(2026, 2, 8), 150);
+    assert.equal(spring.getHours(), 3);
+    assert.equal(spring.getMinutes(), 30);
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+}
+
+const midnight = at("midnight", 0);
+assert.equal(isAllDay(midnight), true);
+assert.equal(isAllDay({ ...midnight, allDay: false }), false);
+assert.equal(packEventColumns([{ ...midnight, allDay: false }])[0].start, 0);

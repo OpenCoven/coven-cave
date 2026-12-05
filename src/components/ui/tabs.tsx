@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/page-tabs.css";
+
 import type { CSSProperties, ReactNode } from "react";
 import { Tabs as CovenTabs, TabsList, TabsTrigger } from "@opencoven/ui/components/ui/tabs";
 import { Icon, type IconName } from "@/lib/icon";
@@ -188,4 +190,10 @@ function segmentTabClass(isActive: boolean, fill: boolean, sm: boolean): string 
       : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]",
     "focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] focus-visible:ring-offset-0",
   ].join(" ");
+}
+
+
+/** Workspace page navigation shares Chat's compact underline and type scale. */
+export function PageTabs<T extends string>({ className = "", ...props }: Omit<TabsProps<T>, "orientation" | "size" | "variant" | "bordered">) {
+  return <Tabs {...props} size="sm" bordered={false} className={`cave-page-tabs ${className}`} />;
 }

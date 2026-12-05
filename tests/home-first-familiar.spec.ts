@@ -37,8 +37,9 @@ test.describe("Chat before the first familiar", () => {
     await expect(page.getByRole("dialog", { name: "Summoning circle" })).toBeVisible({ timeout: 30_000 });
   });
 
-  test("one familiar can send from its workspace with no registered project", async ({ page }) => {
+  test("one familiar can send from its registered workspace after a legacy projectless shortcut", async ({ page }) => {
     await seedFirstProjectGate(page);
+    await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [{ id: "cody", name: "Cody", root: "/tmp/cody", access: "write", workspaceFamiliarIds: ["cody"] }] } }));
     await installCompletedFirstUse(page, { project: { id: "removed-home-project", name: "Previous project", root: "/tmp/removed-home-project" }, familiarIds: ["cody"], actingFamiliarId: "cody", repairReason: "project" });
     const send = page.waitForRequest(request => request.url().endsWith("/api/chat/send") && request.method() === "POST");
     await page.route("**/api/chat/send", route => route.fulfill({ status: 200, contentType: "text/event-stream", body: "data: [DONE]\n\n" }));
@@ -51,7 +52,7 @@ test.describe("Chat before the first familiar", () => {
     await expect(composer).toBeEditable();
     await composer.fill("Start something");
     await composer.press("Enter");
-    expect((await send).postDataJSON()).toMatchObject({ familiarId: "cody", noProject: true });
+    expect((await send).postDataJSON()).toMatchObject({ familiarId: "cody", projectRoot: "/tmp/cody" });
     await expect(page.getByRole("dialog", { name: "Create your first project" })).toHaveCount(0);
   });
 });

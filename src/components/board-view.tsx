@@ -1,5 +1,7 @@
 "use client";
 
+import { SurfaceFocusButton } from "@/components/ui/surface-focus";
+
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import "@/styles/board.css";
@@ -32,7 +34,7 @@ import { BoardTable, type GroupBy } from "@/components/board-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { SurfaceToolbar } from "@/components/ui/surface-toolbar";
-import { Tabs } from "@/components/ui/tabs";
+import { PageTabs } from "@/components/ui/tabs";
 import { StandardSelect } from "@/components/ui/select";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { BoardCardStack } from "@/components/board-card-stack";
@@ -447,6 +449,10 @@ export function BoardView({
     setExcludedProject(new Set());
   }, []);
   const newTaskStatus = defaultNewTaskStatus(STATUSES, excludedStatus);
+  const newTaskAction = {
+    id: "new-task", label: "New task", placement: "primary", icon: "ph:plus",
+    onSelect: () => { setModalDefaultStatus(newTaskStatus); setModalOpen(true); },
+  } as const;
   const toggleStatusFilter = useCallback((id: CardStatus) => {
     setExcludedStatus((prev) => {
       const next = new Set(prev);
@@ -928,20 +934,20 @@ export function BoardView({
       setChatLinkErrorCardId(id);
       return null;
     }
-    if (!card?.projectId && !card?.cwd && !projectRoot) {
-      const defaults = await firstUse.refresh();
-      if (defaults?.resolution.kind !== "ready" || !defaults.project) {
-        firstUse.openGuide();
-        setChatLinkError("Review the default project before starting work.");
-        setChatLinkErrorCardId(id);
-        return null;
-      }
-      projectRoot = defaults.project.root;
-    }
     setChatLinkingId(id);
     setChatLinkError(null);
     setChatLinkErrorCardId(null);
     try {
+      if (!card?.projectId && !card?.cwd && !projectRoot) {
+        const defaults = await firstUse.refresh();
+        if (defaults?.resolution.kind !== "ready" || !defaults.project) {
+          firstUse.openGuide();
+          setChatLinkError("Review the default project before starting work.");
+          setChatLinkErrorCardId(id);
+          return null;
+        }
+        projectRoot = defaults.project.root;
+      }
       const res = await fetch(`/api/board/${id}/chat`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -1030,11 +1036,6 @@ export function BoardView({
     }
 
     const project = card?.projectId ? chatProjectById(card.projectId, projects) : null;
-    if (!project && !card.cwd) {
-      setChatLinkError("Choose a project for this task before starting work, or open Projects to create one.");
-      return;
-    }
-
     const started = await startTaskChat(id, project?.root);
     if (!started && unscopedSession) {
       setChatLinkError(null);
@@ -1238,10 +1239,9 @@ export function BoardView({
         filters={(
           <>
             {queueSlot ? (
-              <Tabs
+              <PageTabs
                 className="board-header-tabs"
-                variant="segment"
-                size="sm"
+
                 ariaLabel="Tasks tabs"
                 idPrefix="tasks"
                 value={activeTab}
@@ -1393,14 +1393,9 @@ export function BoardView({
             ) : null}
           </>
         )}
+        trailingControl={<SurfaceFocusButton />}
         actions={activeTab === "tasks" ? [
-          {
-            id: "new-task",
-            label: "New task",
-            placement: "primary",
-            icon: "ph:plus",
-            onSelect: () => { setModalDefaultStatus(newTaskStatus); setModalOpen(true); },
-          },
+          newTaskAction,
           ...(!isMobile && (viewMode === "kanban" || viewMode === "table") ? [{
             id: "select-tasks",
             label: cardSelect.selectMode ? "Stop selecting" : "Select tasks",
@@ -1423,7 +1418,7 @@ export function BoardView({
               }
             },
           },
-        ] : []}
+        ] : [newTaskAction]}
         overflowAriaLabel="More task actions"
       />
 
@@ -1797,10 +1792,6 @@ export function BoardView({
         />
       )}
 
-      <NewCardModal open={modalOpen} onClose={() => setModalOpen(false)}
-        familiars={familiars} sessions={sessions}
-        defaultStatus={modalDefaultStatus} defaultFamiliarId={activeFamiliarId}
-        onCreate={create} />
       {deletePending ? (
         <UndoToast
           key={deletePending.id}
@@ -1811,6 +1802,13 @@ export function BoardView({
         />
       ) : null}
       </div>
+      <NewCardModal open={modalOpen} onClose={() => setModalOpen(false)}
+        familiars={familiars} sessions={sessions}
+        defaultStatus={modalDefaultStatus} defaultFamiliarId={activeFamiliarId}
+        onCreate={async (draft) => {
+          await create(draft);
+          if (activeTab === "queue") selectActiveTab("tasks");
+        }} />
     </section>
   );
 }

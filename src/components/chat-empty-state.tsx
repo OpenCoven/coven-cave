@@ -160,7 +160,7 @@ export function ChatEmptyState({
   const project =
     projectId === NO_PROJECT_ID
       ? null
-      : (projectId ? chatProjectById(projectId, projects) ?? projects[0] : projects[0]) ?? null;
+      : chatProjectById(projectId, projects);
 
   const linkedTasks: LinkedTask[] = linkedContext?.tasks ?? [];
   const boardEnabled = linkedTasks.length === 0;

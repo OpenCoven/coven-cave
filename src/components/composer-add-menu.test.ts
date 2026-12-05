@@ -66,7 +66,7 @@ assert.match(
 assert.match(
   menu,
   /label="Manage skills"[\s\S]*?openSkillsTab\(\)/,
-  "Manage skills routes to Chat's Skills tab",
+  "Manage skills routes to the Familiar Skills tab",
 );
 assert.match(
   menu,
@@ -75,7 +75,7 @@ assert.match(
 );
 assert.match(
   menu,
-  /markSkillsTabPending\(\);[\s\S]*?cave:navigate-mode[\s\S]*?mode: "chat"[\s\S]*?CHAT_OPEN_SKILLS_EVENT/,
+  /markSkillsTabPending\(\);[\s\S]*?cave:navigate-mode[\s\S]*?mode: "familiar"[\s\S]*?CHAT_OPEN_SKILLS_EVENT/,
   "the Skills-tab handoff latches before navigating, then fires the open event (mount-race safe)",
 );
 assert.match(

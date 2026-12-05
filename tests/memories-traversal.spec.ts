@@ -6,20 +6,20 @@ test.use({ contextOptions: { reducedMotion: "reduce", serviceWorkers: "block" } 
 
 test("Relations preserves reader traversal and clears it when the familiar scope changes", async ({ page }, testInfo) => {
   await openMemoriesFixture(page);
-  await page.getByRole("button", { name: "Relations", exact: true }).click();
+  await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
   await page.getByRole("button", { name: "Explore", exact: true }).click();
   await page.locator(".grimoire-graph-node").filter({ hasText: "Release decisions" }).click();
   await expect(page.getByRole("region", { name: "Selected: Release decisions" })).toBeVisible();
   await page.locator(".grimoire-graph-node").filter({ hasText: "Deployment guide" }).click({ modifiers: ["Meta"] });
   await expect(page.locator(".grimoire-reader")).toContainText("Use the verified release checklist.");
-  await page.getByRole("button", { name: "Relations", exact: true }).click();
+  await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
   await expect(page.getByRole("region", { name: "Selected: Deployment guide" })).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("region", { name: "Selected: Release decisions" })).toBeVisible();
   // macOS reserves native Control-click for context menus; dispatch the Windows/Linux event shape.
   await page.locator(".grimoire-graph-node").filter({ hasText: "Deployment guide" }).dispatchEvent("click", { ctrlKey: true, button: 0 });
   await expect(page.locator(".grimoire-reader")).toContainText("Use the verified release checklist.");
-  await page.getByRole("button", { name: "Relations", exact: true }).click();
+  await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
 
   for (const [mode, theme] of [["dark", "coven"], ["light", "coven"], ["dark", "tide"]]) {
     await page.evaluate(({ mode, theme }) => {

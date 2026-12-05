@@ -104,9 +104,6 @@ test.describe("mobile command center pages", () => {
 
     await expectNoHorizontalOverflow(page, "Chat index");
 
-    // The standalone Chat page no longer renders a `.chat-scope-tabs` header
-    // strip (the Chat/Code toggle was removed) — it's just the conversation, so
-    // there's no toggle-row geometry to assert here.
     const topBar = await box(page, ".top-bar");
 
     // cave-n3jg2: the two conditional "+ Session" CTAs (identity row, filter
@@ -121,12 +118,23 @@ test.describe("mobile command center pages", () => {
 
     await expectNoHorizontalOverflow(page, "Chat detail");
 
-    const header = await box(page, ".cave-chat-linear-header");
+    await expect(page.locator(".cave-chat-linear-header")).toHaveCount(0);
+    const chat = await box(page, ".cave-chat-linear");
     const composer = await box(page, ".cave-composer-dock");
     const detailTabs = await box(page, ".mobile-bottom-tabs");
 
-    expect(header.top, "Chat detail header should stay below the app top bar").toBeGreaterThanOrEqual(topBar.bottom - 1);
+    expect(chat.top, "New chat begins below the app top bar").toBeGreaterThanOrEqual(topBar.bottom - 1);
     expect(composer.bottom, "Composer should stay above the mobile bottom tabs").toBeLessThanOrEqual(detailTabs.top + 1);
+    const terminal = page.getByRole("button", { name: "Terminal", exact: true });
+    const trigger = await terminal.boundingBox();
+    expect(trigger!.width).toBeGreaterThanOrEqual(44);
+    expect(trigger!.height).toBeGreaterThanOrEqual(44);
+    expect(trigger!.y).toBeGreaterThanOrEqual(detailTabs.top);
+    expect(trigger!.y + trigger!.height).toBeLessThanOrEqual(detailTabs.bottom + 1);
+    await terminal.click();
+    await expect(page.getByRole("region", { name: "Chat terminal" })).toBeVisible();
+    await page.keyboard.press("Control+Backquote");
+    await expect(terminal).toHaveAttribute("aria-expanded", "false");
   });
 
   test("Auto selects autonomous mission mode and gives the chat a visible aura", async ({ page }) => {

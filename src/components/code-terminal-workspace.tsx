@@ -433,7 +433,7 @@ export function CodeTerminalWorkspace({
           <Button
             variant="ghost"
             size="sm"
-            leadingIcon={focusMode ? "ph:arrows-in-simple" : "ph:corners-out"}
+            leadingIcon={focusMode ? "ph:arrows-in" : "ph:arrows-out"}
             className="code-terminal-workspace__action"
             aria-pressed={focusMode}
             // A toggle keeps one name; aria-pressed says whether it is on. A

@@ -484,11 +484,11 @@ assert.match(view, /const localGraph = useMemo\([\s\S]{0,200}buildDocGraph\(/, "
 assert.match(view, /markdown: k\.body/, "the fallback graph reads each knowledge body (already loaded)");
 assert.match(view, /const graph = scan\?\.graph \?\? localGraph/, "the server scan wins, the local graph stands in — never blank");
 assert.match(view, /if \(firstLoadDoneRef\.current\) refreshGraph\(\)/, "saves/deletes rescan the graph (mount already fetched)");
-assert.match(view, /aria-label="Memories view"/, "the Docs|Journal|Graph switch is a labelled control group");
+assert.match(view, /ariaLabel="Memories view"/, "the Library, Journal and Relations tab list is labelled");
 assert.match(
   view,
-  /<SegmentedControl<GrimoireViewKind>[\s\S]*?value=\{view\}[\s\S]*?onValueChange=\{setView\}/,
-  "the three-way segmented control exposes pressed state for docs, journal, and graph",
+  /<PageTabs<GrimoireViewKind>[\s\S]*?value=\{view\}[\s\S]*?onChange=\{setView\}/,
+  "the shared page tabs control the selected Memories view",
 );
 assert.match(
   view,

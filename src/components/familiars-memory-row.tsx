@@ -81,7 +81,7 @@ export function MemoryRowItem({
           title="Expand to reader view"
           className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
         >
-          <Icon name="ph:arrows-out-simple" width={12} aria-hidden />
+          <Icon name="ph:arrows-out" width={12} aria-hidden />
         </CovenButton>
         {row.kind === "file" && onDelete && row.protection !== "structural" ? (
           <CovenButton variant="ghost"

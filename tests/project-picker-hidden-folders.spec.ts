@@ -102,7 +102,7 @@ test("the project folder picker hides dot folders until the reveal toggle is pre
   });
 
   await page.goto("/?mode=chat");
-  await page.getByRole("button", { name: "Project: Familiar workspace — change project" }).click();
+  await page.getByRole("button", { name: /^Project: .*change project$/ }).click();
   await page.getByText("Add project…", { exact: true }).click();
 
   const dialog = page.getByRole("dialog", { name: "Choose a project folder" });

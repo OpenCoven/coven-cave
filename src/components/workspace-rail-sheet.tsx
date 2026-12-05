@@ -9,10 +9,12 @@ export function WorkspaceRailSheet({
   controller,
   familiar,
   sessionId,
+  terminalInFooter,
 }: {
   controller: WorkspaceRailController;
   familiar: Familiar | null;
   sessionId: string | null;
+  terminalInFooter?: boolean;
 }) {
   if (!controller.mobileAvailable || !controller.mobileOpen) return null;
   return (
@@ -37,6 +39,7 @@ export function WorkspaceRailSheet({
           familiarId={familiar?.id ?? null}
           sessionId={sessionId}
           focus={controller.focus}
+          terminalInFooter={terminalInFooter}
           hidePin
           onSelectTab={controller.rail.setActiveTab}
           onTogglePin={controller.rail.togglePin}

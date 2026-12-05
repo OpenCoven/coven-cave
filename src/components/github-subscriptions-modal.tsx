@@ -116,10 +116,10 @@ export function GithubSubscriptionsModal({ hasPat, onConnectPat, onClose }: Prop
       {!hasPat ? (
         <div className="mb-4 flex flex-col gap-2">
           <p className="text-[length:var(--text-sm)] text-[var(--text-secondary)]">
-            Connect a GitHub personal access token to watch repositories.
+            Sign in with GitHub to watch repositories.
           </p>
           <Button size="xs" variant="primary" leadingIcon="ph:key" onClick={onConnectPat}>
-            Connect GitHub token
+            Sign in with GitHub
           </Button>
         </div>
       ) : !prefs ? (

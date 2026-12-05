@@ -58,8 +58,8 @@ assert.match(
 // ───────── Task 4: Today indicator ─────────
 assert.match(
   source,
-  /now && isSameDay\(col\.date, now\) \? "bg-\[color-mix\(in_oklch,var\(--accent-presence\)_6%,transparent\)\]" : ""/,
-  "TimeGrid column body must tint today's column with accent-presence at 6%",
+  /data-current-day-column=\{highlightTodayColumn && now && isSameDay\(col\.date, now\)/,
+  "Only multi-day time grids tint today’s column",
 );
 assert.match(
   source,
@@ -153,36 +153,10 @@ assert.equal(
   1, // the single toolbar button's visible label (now a shared <Button>, no redundant aria-label)
   "Exactly one Add event button (toolbar)",
 );
-assert.match(
-  source,
-  /<Tabs[\s\S]{0,220}items=\{VIEW_MODES\}[\s\S]{0,160}value=\{viewMode\}[\s\S]{0,200}variant="segment"[\s\S]{0,160}className="calendar-view-switcher[^"]*"/,
-  "View modes use the shared compact segmented Tabs primitive",
-);
-assert.match(
-  source,
-  /<Button[\s\S]{0,200}className="calendar-toolbar-button"\s*>\s*Today\s*<\/Button>/,
-  "Today is the shared Button primitive, keeping the toolbar mobile hook",
-);
-assert.match(
-  source,
-  /<Button[\s\S]{0,160}variant="primary"[\s\S]{0,220}leadingIcon="ph:plus-bold"[\s\S]{0,160}>\s*Add event\s*<\/Button>/,
-  "Toolbar Add event is the one primary shared Button action",
-);
-assert.match(
-  source,
-  /calendar-toolbar flex shrink-0 flex-wrap items-center gap-2 border-b[\s\S]{0,120}py-1/,
-  "Calendar chrome uses the compact command rail",
-);
-assert.doesNotMatch(
-  source,
-  /calendar-toolbar[^"]*md:flex-nowrap/,
-  "The calendar rail can wrap inside narrow desktop split panes",
-);
-assert.match(
-  source,
-  /className="calendar-view-switcher hidden max-w-full shrink-0 lg:flex"/,
-  "View tabs appear only where non-Agenda modes remain selectable",
-);
+assert.match(source, /<PageTabs items=\{VIEW_MODES.filter/, "calendar uses the shared responsive page tabs");
+assert.match(source, /<IconButton icon="ph:calendar-blank" className="calendar-toolbar-icon" aria-label="Today"/, "Today uses the accessible Calendar icon button");
+assert.match(source, /onAddEntry && <IconButton icon="ph:calendar-plus" className="calendar-toolbar-icon calendar-new-event" aria-label="Add event"/, "only writable calendars show the toolbar add action");
+assert.match(source, /!narrowPane \|\| view.id === "day" \|\| view.id === "agenda"/, "Day and Agenda remain available on narrow panes");
 assert.doesNotMatch(
   source,
   /VIEW_MODES\.map\([\s\S]{0,800}aria-pressed=\{viewMode === id\}/,
@@ -193,19 +167,18 @@ assert.doesNotMatch(
 // hand-rolled toolbar control markup is gone. The segmented view switcher and
 // the heading / jump-to-date trigger stay bespoke (a segmented control and a
 // text trigger, not standard buttons).
-assert.match(source, /<IconButton[\s\S]{0,80}icon="ph:arrow-left-bold"[\s\S]{0,80}aria-label="Previous"/, "toolbar Previous is an IconButton");
-assert.match(source, /<IconButton[\s\S]{0,80}icon="ph:arrow-right-bold"[\s\S]{0,80}aria-label="Next"/, "toolbar Next is an IconButton");
+assert.match(source, /<IconButton[\s\S]{0,80}icon="ph:caret-left"[\s\S]{0,80}aria-label="Previous"/, "toolbar Previous is an IconButton");
+assert.match(source, /<IconButton[\s\S]{0,80}icon="ph:caret-right"[\s\S]{0,80}aria-label="Next"/, "toolbar Next is an IconButton");
 assert.doesNotMatch(source, /grid h-7 w-7 place-items-center rounded-md text-\[var\(--text-muted\)\]/, "no hand-rolled toolbar nav-arrow markup remains");
 
 // ───────── Mobile toolbar hit areas ─────────
 assert.match(source, /calendar-toolbar/, "Calendar toolbar should expose a stable mobile hook");
 assert.match(source, /calendar-toolbar-icon/, "Calendar icon buttons should expose a mobile hook");
-assert.match(source, /calendar-toolbar-button/, "Calendar toolbar buttons should expose a mobile hook");
 assert.match(source, /calendar-heading-button/, "Calendar heading button should expose a mobile hook");
 assert.match(source, /calendar-empty-action/, "Calendar empty-state actions should expose a mobile hook");
 assert.match(
   calendarCss,
-  /@media \(max-width: 767px\) \{[\s\S]*\.calendar-toolbar-icon,[\s\S]*\.calendar-toolbar-button,[\s\S]*\.calendar-heading-button,[\s\S]*\.calendar-empty-action\s*\{[\s\S]*min-height:\s*var\(--touch-target\)/,
+  /@media \(max-width: 767px\) \{[\s\S]*\.calendar-toolbar-icon,[\s\S]*\.calendar-heading-button,[\s\S]*\.calendar-empty-action\s*\{[\s\S]*min-height:\s*var\(--touch-target\)/,
   "Mobile calendar toolbar and empty-state controls should meet the shared touch target",
 );
 assert.match(
@@ -308,18 +281,18 @@ assert.match(
 // bespoke (date cells with today/anchor states, not standard controls).
 assert.match(
   source,
-  /<IconButton[\s\S]{0,80}icon="ph:arrow-left-bold"[\s\S]{0,80}aria-label="Previous month"/,
+  /<IconButton[\s\S]{0,80}icon="ph:caret-left"[\s\S]{0,80}aria-label="Previous month"/,
   "mini-month Previous is an IconButton",
 );
 assert.match(
   source,
-  /<IconButton[\s\S]{0,80}icon="ph:arrow-right-bold"[\s\S]{0,80}aria-label="Next month"/,
+  /<IconButton[\s\S]{0,80}icon="ph:caret-right"[\s\S]{0,80}aria-label="Next month"/,
   "mini-month Next is an IconButton",
 );
 assert.match(
   source,
-  /<Button[\s\S]{0,120}fullWidth[\s\S]{0,140}onClick=\{\(\) => onPick\(today\)\}[\s\S]{0,40}>\s*Today\s*<\/Button>/,
-  "mini-month Today is a fullWidth Button",
+  /<IconButton size="sm" icon="ph:calendar-blank" aria-label="Today"[^\n]*onPick\(today\)/,
+  "mini-month Today uses the same accessible icon as the Calendar toolbar",
 );
 assert.doesNotMatch(
   source,
@@ -327,7 +300,7 @@ assert.doesNotMatch(
   "no hand-rolled mini-month nav-arrow markup remains",
 );
 
-// ── Rituals UI/UX debug pass (cave-v1x6) ─────────────────────────────────────
+// ── Routines UI/UX debug pass (cave-v1x6) ─────────────────────────────────────
 // 1. View-switch shortcuts must not swallow browser/OS chords: Cmd+M, Ctrl+D
 //    etc. previously ALSO switched the calendar view.
 assert.equal(

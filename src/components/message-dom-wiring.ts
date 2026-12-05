@@ -470,7 +470,7 @@ function wireExpandableTables(container: HTMLElement) {
     btn.className = buttonVariants({ variant: "outline", density: "compact", class: "cave-table-expand-btn" });
     btn.title = "Expand table";
     btn.setAttribute("aria-label", "Expand table");
-    btn.innerHTML = staticPhosphorIcon("arrows-out-simple", 14);
+    btn.innerHTML = staticPhosphorIcon("arrows-out", 14);
     btn.append("Expand");
     btn.addEventListener("click", () => openTableLightbox(scroll, btn));
     wrap.appendChild(btn);

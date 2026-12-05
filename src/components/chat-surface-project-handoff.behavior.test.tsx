@@ -26,7 +26,7 @@ vi.mock("react-resizable-panels", () => ({
   useDefaultLayout: () => ({}), Group: ({ children }) => <div>{children}</div>,
   Panel: ({ children }) => <div>{children}</div>, Separator: () => null,
 }));
-vi.mock("@/components/ui/tabs", () => ({ Tabs: ({ value, onChange }) => <button data-scope={value} onClick={() => onChange("conversation")}>Chats</button> }));
+vi.mock("@/components/ui/tabs", () => ({ PageTabs: ({ value, onChange }) => <button data-scope={value} onClick={() => onChange("conversation")}>Chats</button> }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => { consumeProjectsTabPending(); vi.unstubAllGlobals(); });
@@ -35,6 +35,7 @@ test("an already-mounted Projects handoff does not reopen Projects on a later Ch
   const events = new EventTarget();
   const storage = new Map();
   vi.stubGlobal("CustomEvent", class extends Event { constructor(type, options = {}) { super(type); this.detail = options.detail; } });
+  vi.stubGlobal("document", { activeElement: null });
   vi.stubGlobal("window", {
     addEventListener: events.addEventListener.bind(events), removeEventListener: events.removeEventListener.bind(events),
     dispatchEvent: events.dispatchEvent.bind(events), setTimeout, clearTimeout,

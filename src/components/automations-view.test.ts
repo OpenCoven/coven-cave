@@ -17,7 +17,7 @@ const codexDetailPanel = readFileSync(new URL("./automations/cron-detail-panel.t
 const reminderDetailPanel = readFileSync(new URL("./automations/reminder-detail-panel.tsx", import.meta.url), "utf8");
 const detailPanelControls = reminderDetailPanel.slice(reminderDetailPanel.indexOf("export function DetailPanel"));
 
-assert.match(source, /from "@\/components\/automations\/ritual-overview"/, "Ritual overview rows and calendar helpers are owned by a dedicated module");
+assert.match(source, /from "@\/components\/automations\/ritual-overview"/, "Routine overview rows and calendar helpers are owned by a dedicated module");
 
 // Save is gated on a valid, changed form: not busy, dirty, named, and a valid
 // schedule (weekly needs ≥1 day).
@@ -96,7 +96,7 @@ assert.match(
 );
 assert.match(
   codexDetailPanel,
-  /leadingIcon=\{expanded \? "ph:arrows-in-simple" : "ph:arrows-out-simple"\}/,
+  /leadingIcon=\{expanded \? "ph:arrows-in" : "ph:arrows-out"\}/,
   "the expand control's icon mirrors its direction",
 );
 assert.match(
@@ -149,10 +149,10 @@ assert.doesNotMatch(
   "detail panel actions should use radius tokens instead of hard-coded radii",
 );
 
-// The active Rituals surface defaults to the handoff's unified overview. Full
+// The active Routines surface defaults to the handoff's unified overview. Full
 // Calendar and Crons remain secondary destinations; bulk selection belongs to
 // the overview's management mode.
-assert.match(source, /type AutomationTab = "overview" \| "calendar" \| "crons"/, "Rituals exposes Overview, Calendar and Crons modes");
+assert.match(source, /type AutomationTab = "overview" \| "crons"/, "Routines offers Overview and Scheduled jobs with Calendar on its own page");
 assert.doesNotMatch(source, /bulkPatchReminders|bulkDeleteReminders|ReminderTaskList|reminderSelect/, "the orphaned reminder bulk-select machinery stays deleted");
 assert.match(source, /const \[deepLinkTab, setDeepLinkTab\] = useState<AutomationTab \| null>/, "Calendar and Crons deep links override the saved tab for one visit");
 assert.match(source, /aria-label="Toggle events ribbon"/, "the overview includes a collapsible week ribbon");
@@ -168,7 +168,7 @@ assert.match(
   /const dismissFinished = async \(list: InboxItem\[\]\) => \{[\s\S]*?filter\(\(id\) => !id\.startsWith\("eph:"\)\)[\s\S]*?fetch\("\/api\/inbox\/bulk", \{[\s\S]*?action: "dismiss", ids[\s\S]*?await reloadAfterMutation\(\);/,
   "Dismiss all is one bulk request over the server-backed finished items",
 );
-assert.match(source, /aria-label="Show ritual log"/, "the overview exposes the activity log");
+assert.match(source, /aria-label="Show routine log"/, "the overview exposes the activity log");
 assert.match(source, /aria-label="Show agenda thread"/, "the overview exposes the agenda thread");
 assert.match(source, /overviewSwipeStartRef/, "Log and Agenda support a manual swipe gesture");
 assert.doesNotMatch(source, /setInterval\([\s\S]{0,100}setOverviewPane/, "the overview never auto-rotates between Log and Agenda");
@@ -276,13 +276,13 @@ assert.match(
 );
 assert.match(automationsView, /<InboxFeedList[\s\S]*?onSelect=\{openInboxItem\}/, "the grouped inbox feed uses the daily-summary navigation boundary");
 assert.match(automationsView, /<RitualNeedsRow[\s\S]*?onSelect=\{openInboxItem\}/, "Needs you uses the daily-summary navigation boundary");
-assert.match(automationsView, /<RitualItemRow[\s\S]*?onSelect=\{openInboxItem\}/, "the ritual log uses the daily-summary navigation boundary");
+assert.match(automationsView, /<RitualItemRow[\s\S]*?onSelect=\{openInboxItem\}/, "the routine log uses the daily-summary navigation boundary");
 assert.match(automationsView, /<RitualAgendaThread[\s\S]*?onSelect=\{openInboxItem\}/, "the agenda thread uses the daily-summary navigation boundary");
 assert.match(automationsView, /<RitualFinishedGroup[\s\S]*?onSelect=\{openInboxItem\}/, "the Finished group uses the daily-summary navigation boundary (#5873)");
 assert.equal(
   [...automationsView.matchAll(/onSelect=\{openInboxItem\}/g)].length,
   5,
-  "all five Rituals inbox presentations use the shared navigation boundary",
+  "all five Routines inbox presentations use the shared navigation boundary",
 );
 
 // ── 2026-07-03 a11y batch ─────────────────────────────────────────────────────
@@ -296,7 +296,7 @@ assert.match(source, /announce\(`Run started for '\$\{auto\.name\}'\.`\)/, "run-
 assert.match(source, /announce\(`Created scheduled job '\$\{input\.name\}', paused\.`\)/, "create announces that the new scheduled job is paused");
 assert.match(source, /role="img" aria-label="Paused"/, "status dots carry accessible names");
 assert.match(source, /<section aria-labelledby=\{headingId\}/, "list sections are labelled landmarks with real headings");
-assert.match(source, /<div[\s\S]{0,120}role="tabpanel"[\s\S]{0,120}id=\{`automations-panel-\$\{activeTab\}`\}[\s\S]{0,120}aria-labelledby=\{`automations-tab-\$\{activeTab\}`\}[\s\S]{0,180}aria-label=\{activeTab === "overview" \? "Rituals overview" : activeTab === "calendar" \? "Rituals calendar" : "Rituals crons"\}/, "the active Rituals panel is a tabpanel with the destination-specific label");
+assert.match(source, /<div[\s\S]{0,120}role="tabpanel"[\s\S]{0,120}id=\{`automations-panel-\$\{activeTab\}`\}[\s\S]{0,120}aria-labelledby=\{`automations-tab-\$\{activeTab\}`\}[\s\S]{0,180}aria-label=\{activeTab === "overview" \? "Routines overview" : "Routines crons"\}/, "the active Routines panel is a tabpanel with the destination-specific label");
 assert.match(source, /onClose=\{\(\) => \{ setCreateOpen\(false\); focusHeaderAction\(\); \}\}/, "the create dialog closes and restores focus to the header action");
 assert.match(source, /window\.setTimeout\(\(\) => \(newBtnRef\.current \?\? newCronBtnRef\.current\)\?\.focus\(\), 0\)/, "deletes hand focus to whichever header action is mounted instead of dropping it on <body>");
 assert.match(source, /const deleteCodex = useCallback\(\(auto: CodexAutomation\) => \{\s*setSelectedCodex\(null\);\s*focusHeaderAction\(\)/, "cron deletes restore focus via the shared helper (newBtnRef is unmounted on the crons tab)");
@@ -357,7 +357,7 @@ assert.doesNotMatch(source, /void refreshRuns\(id\);\s*\n\s*void refreshLastRuns
 assert.match(source, /fetch\(`\/api\/codex-automation-last-runs\?\$\{query\}`\)/, "last-run badges use the batched endpoint");
 assert.doesNotMatch(source, /codexAutos\.map\(\(a\) =>\s*\n?\s*fetch\(/, "last-run badges no longer fan out one request per automation");
 
-// ── Rituals UI/UX debug pass (cave-v1x6) ─────────────────────────────────────
+// ── Routines UI/UX debug pass (cave-v1x6) ─────────────────────────────────────
 // Search stays visible even before loading or when no items match; clearing
 // the filter never hides it. Log timestamps use activity time, not a future fireAt.
 assert.doesNotMatch(automationsView, /searchOpen|rituals-crons-search-toggle/, "search does not collapse behind a magnifier");
@@ -369,4 +369,4 @@ assert.match(source, /item\.firedAt \?\? item\.updatedAt \?\? item\.createdAt\s*
 
 // Status dots + schedule-mode toggle derive from theme tokens, not hardcoded
 // white — rgba(255,255,255,…) was invisible-on-light-themes.
-assert.doesNotMatch(source, /rgba\(255,\s*255,\s*255/, "no hardcoded white rgba left in the Rituals surface");
+assert.doesNotMatch(source, /rgba\(255,\s*255,\s*255/, "no hardcoded white rgba left in the Routines surface");

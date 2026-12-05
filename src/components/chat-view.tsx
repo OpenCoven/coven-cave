@@ -135,6 +135,7 @@ import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, 
 import { shouldShowDockedComposer } from "@/lib/chat-composer-visibility";
 import { isFlowSession, useFlowDiscussion } from "@/lib/flow-discussion";
 import { newSessionDefaultsMatch } from "@/lib/chat-new-session-defaults";
+import { defaultFamiliarProject } from "@/lib/cave-projects-types";
 import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
 import { CHAT_REPLY_COMPLETED_EVENT } from "@/lib/setup-events";
 import { stampFirstReplyOnce } from "@/lib/first-run-stamps";
@@ -366,6 +367,7 @@ import {
 } from "@/lib/model-control-capabilities";
 import { useProjects } from "@/lib/use-projects";
 import { confirmFolderInPlaceMessage, refusedUnconfirmedProjectId } from "@/lib/project-folder-refusal";
+import { canAutofocusElement } from "@/lib/use-focus-trap";
 import { useAutogrowTextarea } from "@/lib/use-autogrow-textarea";
 import { handlePlaceholderTab } from "@/lib/prompt-placeholders";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
@@ -485,6 +487,8 @@ type Props = {
   retryComposeId?: string;
   initialRetryRuntimeHost?: string | null;
   projectsRetryPassive?: boolean;
+  /** Only the focused workspace pane owns shared Chat commands and debug state. */
+  paneFocused?: boolean;
   session?: SessionRow | null;
   projectRoot?: string;
   /** Prompt handed off from the home composer. Auto-sent once on mount so the
@@ -545,6 +549,7 @@ type Props = {
    *  so no extra fetch rides on every new chat. */
   sessions?: SessionRow[];
   composerDraftKey?: string;
+  onPanePreview?: (composerKey: string, excerpt: string) => void;
   composeInstance?: number;
   /** Freeze new-chat execution context before awaiting its first session id. */
   onComposeStarted?: () => void;
@@ -619,6 +624,7 @@ const projectsRetryCarry = createProjectsRetryCarry<{
   message: string;
   root: string;
   route: ProjectsRetryRoute;
+  draft: { key: string; text: string };
 }>();
 
 export function readProjectsRetryRoute(): ProjectsRetryRoute | null {
@@ -1699,13 +1705,15 @@ function MetaLineStartDaemon() {
   const { openSetup, setupHost } = useSetupOpener("banner");
   return (
     <>
-      <button
-        type="button"
-        className="cave-chat-meta-line__action focus-ring"
+      <Button
+        variant="secondary"
+        size="xs"
+        leadingIcon="ph:gear-six"
+        className="cave-chat-meta-setup"
         onClick={openSetup}
       >
         Open setup
-      </button>
+      </Button>
       {setupHost}
     </>
   );
@@ -1874,7 +1882,7 @@ function MetaLine({
     <div className={`cave-chat-meta-line cave-chat-meta-line--${state}${settleFlare ? " cave-chat-meta-line--reward" : ""}`} data-lifecycle={state}>
       {/* The familiar spans the title and metadata rows. */}
       <span className="cave-chat-header-avatar" aria-hidden="true">
-        <FamiliarIcon familiar={familiar} size="lg" />
+        <FamiliarIcon familiar={familiar} size={session || hasResponse ? "lg" : "sm"} />
       </span>
       {session ? (
         <ChatTitleEditable
@@ -1894,7 +1902,12 @@ function MetaLine({
           because it describes the wire and not the work — a connecting
           session is running, and "connecting" is not an outcome a run can
           finish in. A brand-new chat with nothing to report shows nothing. */}
-      {session || state !== "complete" ? (
+      {state === "offline" ? (
+        <>
+          {!session && <span className="cave-chat-meta-line__identity">{familiar.display_name}</span>}
+          <span className="cave-chat-meta-line__offline"><Icon name="ph:plugs" width={12} aria-hidden />Server offline</span>
+        </>
+      ) : session || state !== "complete" ? (
         <SessionStatusPill
           className="shrink-0"
           status={sessionState.key}
@@ -1947,8 +1960,8 @@ function MetaLine({
           </span>
           {state === "streaming" && pendingSince ? <MetaLineElapsed since={pendingSince} /> : null}
           {state === "streaming" ? " · esc to cancel" : null}
-          {state === "offline" ? <MetaLineStartDaemon /> : null}
         </span>
+        {state === "offline" ? <MetaLineStartDaemon /> : null}
         {children}
       </div>
     </div>
@@ -2198,7 +2211,7 @@ function conciseStreamError(error: unknown, fallback: string): string {
 // ── ChatView ──────────────────────────────────────────────────────────────────
 
 export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
-  { familiar, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
+  { familiar, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, paneFocused, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, onPanePreview, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
   ref,
 ) {
   const firstUse = useFirstUse();
@@ -2254,8 +2267,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // must not clear state this instance published after it.
   const debugToken = useMemo(() => Symbol("chat-debug-publisher"), []);
   useEffect(() => {
+    if (paneFocused === false) {
+      clearChatDebugState(debugToken);
+      return;
+    }
     publishChatDebugState(debugToken, { sessionId, session: session ?? null, familiar, turns });
-  }, [debugToken, sessionId, session, familiar, turns]);
+  }, [debugToken, paneFocused, sessionId, session, familiar, turns]);
   useEffect(() => () => clearChatDebugState(debugToken), [debugToken]);
 
   // The right-panel debug pane is retired — the modal is the single debug
@@ -2269,11 +2286,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // latch catches a request dispatched before this listener mounted
   // (chat-list opens the session, then asks for debug one rAF later).
   useEffect(() => {
+    if (paneFocused === false) return;
     const onDebugOpen = () => setDebugModalOpen(true);
     window.addEventListener("cave:debug-open", onDebugOpen);
     if (consumePendingDebugOpen()) setDebugModalOpen(true);
     return () => window.removeEventListener("cave:debug-open", onDebugOpen);
-  }, []);
+  }, [paneFocused]);
 
   const reflectOnThread = useCallback(async () => {
     if (!sessionId || reflecting || !reflectTranscript) return;
@@ -2588,19 +2606,19 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const projectSelection = resolveChatProjectSelection({
     draftId: projectIdDraft,
     hasSession: Boolean(sessionId),
+    sessionUsesWorkspace: session?.noProject,
     sessionProjectRoot: session?.project_root,
     fallbackProjectRoot: projectRoot,
     taskProjectId: linkedContext?.task?.projectId,
     taskCwd: linkedContext?.task?.cwd,
-    defaultProjectId: initialControls?.noProject ? null : defaultId,
+    defaultProjectId: defaultId,
+    familiarId: familiar.id,
     projects,
   });
   const resolvedProjectId = projectSelection.projectId;
   const selectedProject = projectSelection.project;
   // Worktree roots remain distinct from their registered parent project.
-  const awaitingSavedDefault = !sessionId && projectIdDraft === null && !initialControls?.noProject && defaultId &&
-    (!projectsLoadedSuccessfully || projectsLoading || projectsError);
-  const explicitNoProject = !awaitingSavedDefault && resolvedProjectId === NO_PROJECT_ID && !projectSelection.unregisteredRoot;
+  const explicitNoProject = Boolean(sessionId && session?.noProject) && resolvedProjectId === NO_PROJECT_ID && !projectSelection.unregisteredRoot;
   const activeProjectRoot = explicitNoProject ? "" : projectSelection.unregisteredRoot ?? selectedProject?.root ?? session?.project_root ?? projectRoot ?? "";
   const freezeComposeContext = useCallback(() => {
     // Keep the submitted context while the new session row is loading.
@@ -2618,6 +2636,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   });
   const { value: input, setValue: setInput, clearNow: clearDraft, transferTo: transferDraft } =
     useComposerDraft(scopedDraftKey, COMPOSER_DRAFT_WRITE_DELAY_MS);
+  // Earlier versions stored new workspace drafts under an empty project root.
+  // Only the same actor, pane and host can recover one into its real workspace.
+  useEffect(() => {
+    if (sessionId || input || !selectedProject?.workspaceFamiliarIds?.includes(familiar.id) || !activeProjectRoot) return;
+    const previousKey = chatComposerDraftKey(composerDraftKey, { familiarId: familiar.id, sessionId: null, project: "", host: composerHostValue });
+    const previous = readComposerDraft(previousKey);
+    if (!previous || readComposerDraft(scopedDraftKey)) return;
+    writeComposerDraft(scopedDraftKey, previous);
+    if (readComposerDraft(scopedDraftKey) === previous) {
+      setInput(previous);
+      writeComposerDraft(previousKey, "");
+    }
+  }, [sessionId, input, selectedProject, familiar.id, activeProjectRoot, composerDraftKey, composerHostValue, scopedDraftKey, setInput]);
+  const paneExcerpt = onPanePreview ? input.trimStart().slice(0, 96).replace(/\s+/g, " ") : "";
+  useEffect(() => {
+    if (!onPanePreview) return;
+    const timer = window.setTimeout(() => onPanePreview(composerDraftKey, paneExcerpt), 180);
+    return () => window.clearTimeout(timer);
+  }, [composerDraftKey, paneExcerpt, onPanePreview]);
   const currentDraftKeyRef = useRef(scopedDraftKey);
   currentDraftKeyRef.current = scopedDraftKey;
   const promoteDraft = useCallback((newSessionId: string) => {
@@ -2696,8 +2733,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setError(carried?.message ?? null);
     setDebugError(null);
     setPrivateStateProjectRoot(carried?.root ?? null);
-    if (carried) announce("Your refused message is ready to retry.");
-  }, [familiar.id, retryChatId, projectsRetryPassive, announce]);
+    if (carried) {
+      // A side panel can stay mounted through the Projects round trip. Its debounced draft may not have reached storage when the main chat opens.
+      if (!projectsRetryPassive && carried.draft.key === scopedDraftKey && carried.draft.text) {
+        setInput(current => current || carried.draft.text);
+      }
+      announce("Your refused message is ready to retry.");
+    }
+  }, [familiar.id, retryChatId, projectsRetryPassive, announce, scopedDraftKey, setInput]);
   // 409 chat_run_active: the server still runs an earlier turn of this chat
   // that this view no longer tracks. Holds that chat's id so the error strip
   // can stop the earlier run; Retry then sends the preserved message.
@@ -2813,7 +2856,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const currentNewSessionDefaults = {
     projectId: resolvedProjectId === NO_PROJECT_ID ? null : resolvedProjectId,
   };
-  const defaultsAlreadySaved = newSessionDefaultsMatch({ projectId: defaultId }, currentNewSessionDefaults);
+  const defaultsAlreadySaved = newSessionDefaultsMatch({ projectId: defaultFamiliarProject(projects, familiar.id, defaultId)?.id ?? null }, currentNewSessionDefaults);
   const saveNewSessionDefaults = useCallback(() => {
     const next = { projectId: resolvedProjectId === NO_PROJECT_ID ? null : resolvedProjectId };
     setDefault(next.projectId);
@@ -4391,6 +4434,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // cannot resolve stays unclaimed and falls through to that route too.
   const [documentTarget, setDocumentTarget] = useState<ChatFileReaderTarget | null>(null);
   useEffect(() => {
+    if (paneFocused === false) return;
     const onOpenDocument = (event: Event) => {
       // A second transcript (the right-hand chat panel) listens too; the first
       // to claim it wins, so two readers never stack over one click.
@@ -4411,7 +4455,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     return () => {
       window.removeEventListener("cave:open-markdown-document", onOpenDocument as EventListener);
     };
-  }, [transcriptFileRoot, fileRefIndex]);
+  }, [transcriptFileRoot, fileRefIndex, paneFocused]);
 
   // Insert the picked path inline, replacing the `@query` token (Claude Code
   // convention: `@src/foo.ts`), and record it for the send body.
@@ -4880,9 +4924,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     return () => el.removeEventListener("scroll", onScroll);
   }, [captureReleasedScrollAnchor, updateFollowing]);
 
+  const paneCanAutofocus = useRef(paneFocused !== false);
+  paneCanAutofocus.current = paneFocused !== false;
   useEffect(() => {
     const composer = inputRef.current;
-    if (!composer) return;
+    if (!composer || !paneCanAutofocus.current || !canAutofocusElement(composer)) return;
     // Touch devices read first when a thread opens on the chat surface (#5546).
     // A programmatic focus pops the keyboard on Android and, on iOS, leaves the
     // composer focused with no keyboard, which also holds the phone composer
@@ -5974,9 +6020,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         signal: controller.signal,
       });
       clearTimeout(bridgeWaitNotice);
-      // On a first projectless send, this code comes from the workspace
-      // overlap check. Recover through the project picker and server grants.
-      const firstSendRefusal = res.status === 403 && projectlessSend && !origin && liveGeneration.sessionId === null
+      // A workspace grant can change after opening a draft. Let the author
+      // keep that draft and retry with another authorized project.
+      const firstSendRefusal = res.status === 403 && selectedProject?.workspaceFamiliarIds?.includes(familiar.id) && liveGeneration.sessionId === null
         ? await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown } | null
         : null;
       const workspaceProjectRequired = firstSendRefusal?.code === "project_access_denied";
@@ -7931,7 +7977,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const chatContextControls = (
     <ComposerContextChips
       projects={projects}
-      allowNoProject={!sessionId}
+      allowNoProject={false}
       projectValue={resolvedProjectId}
       onProjectChange={setProjectIdDraft}
       familiarId={familiar.id ?? null}
@@ -8002,7 +8048,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }}
       context={{
         projects,
-        allowNoProject: !sessionId,
+        allowNoProject: false,
         projectValue: resolvedProjectId,
         onProjectChange: setProjectIdDraft,
         familiarId: familiar.id ?? null,
@@ -8732,164 +8778,163 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           </div>
         </div>
       ) : null}
-      <header className="cave-chat-linear-header reveal-scope">
-        <div className="cave-mobile-header-identity">
-          <ChatPhoneThreadsToggle />
-          <div className="cave-mobile-header-familiar">
-                  <FamiliarIcon familiar={familiar} size="sm" />
-            <div className="min-w-0">
-              <div className="truncate text-[length:var(--text-base)] font-semibold leading-tight text-[var(--text-primary)]">{familiar.display_name}</div>
-              {/* The composer's resolved runtime and selected model, so the
-                  phone states the same facts as the composer below it rather
-                  than the familiar's config (#5954). */}
-              <div className="truncate font-mono text-[length:var(--text-2xs)] leading-tight text-[var(--text-muted)]">
-                {runtimeDisplayName(modelHarness)}
-                {composerModelValue ? ` · ${composerModelValue}` : ""}
+      {(!inlineComposer || busy) && (
+        <header className="cave-chat-linear-header reveal-scope">
+          <div className="cave-mobile-header-identity">
+            <ChatPhoneThreadsToggle />
+            <div className="cave-mobile-header-familiar">
+                    <FamiliarIcon familiar={familiar} size="sm" />
+              <div className="min-w-0">
+                <div className="truncate text-[length:var(--text-base)] font-semibold leading-tight text-[var(--text-primary)]">{familiar.display_name}</div>
+                {/* The composer's resolved runtime and selected model, so the
+                    phone states the same facts as the composer below it rather
+                    than the familiar's config (#5954). */}
+                <div className="truncate font-mono text-[length:var(--text-2xs)] leading-tight text-[var(--text-muted)]">
+                  {runtimeDisplayName(modelHarness)}
+                  {composerModelValue ? ` · ${composerModelValue}` : ""}
+                </div>
               </div>
             </div>
-          </div>
-          <span className={[
-            "cave-mobile-daemon-pill",
-            daemonRunning === false ? "cave-mobile-daemon-pill--offline" : "cave-mobile-daemon-pill--ready",
-          ].join(" ")}>
-            <span aria-hidden />
-            {daemonRunning === false ? "offline" : "ready"}
-          </span>
-          <ChatPhoneCodeRailToggle />
-          <MobileChatContextMenu
-            familiar={familiar}
-            session={session ?? null}
-            daemonRunning={daemonRunning}
-            linkedContext={linkedContext}
-            historyState={historyState}
-            projectRoot={projectRoot}
-            onOpenDebug={sessionId ? () => setDebugModalOpen(true) : undefined}
-          />
-        </div>
-        {linkedContext?.task ? (
-          <MobileHeaderTask task={linkedContext.task} onOpenTask={onOpenTask} />
-        ) : null}
-        <div className="cave-chat-header-row">
-          <MetaLine
-            session={session ?? launchStubSession}
-            hasResponse={Boolean(activePendingTurn || lastSettledAssistantTurn)}
-            linkedContext={linkedContext}
-            busy={busy}
-            lifecycle={activeLifecycle}
-            pendingSince={activePendingTurn?.createdAt ?? null}
-            error={!!error}
-            daemonRunning={daemonRunning}
-            durationMs={lastSettledAssistantTurn?.durationMs}
-            usage={lastSettledAssistantTurn?.usage}
-            costUsd={lastSettledAssistantTurn?.costUsd}
-            usagePlan={usagePlan}
-            responseMetadata={displayResponseMetadata}
-            familiar={familiar}
-            projectRoot={projectRoot}
-            onSessionsChanged={onSessionsChanged}
-            generateTitle={generateTitleFromTranscript}
-            readOnly={offlineReadOnly}
-          >
-            <div className="cave-chat-header-status">
-              {sessionId !== null || turns.length > 0 ? (
-                <ChatSessionContextRow
-                  turns={turns}
-                  usage={lastSettledAssistantTurn?.usage}
-                  costUsd={lastSettledAssistantTurn?.costUsd}
-                  durationMs={lastSettledAssistantTurn?.durationMs}
-                />
-              ) : null}
-              <RunActivityStrip
-                activeTurn={activePendingTurn}
-                lastTurn={lastSettledAssistantTurn}
-                identityGaps={lastSettledAssistantTurn ? runtimeIdentityGaps(responseMetadataIdentity(displayResponseMetadata)) : []}
-              />
-            </div>
-          </MetaLine>
-          <div className="cave-chat-session-actions">
-            {/* cave-zolo: lifecycle + call verbs are direct icons (the kebab
-                no longer hides them). Voice joins the hover-reveal quick set;
-                Archive stays always-visible (the design's "Mark done" slot,
-                chat-revamp 1b) and flips to Unarchive on archived sessions so
-                restore is one click too. Delete lives in the kebab with its
-                confirm step (#5953). */}
-            {sessionId && session && !offlineReadOnly ? (
-              <VoiceCallButton
-                familiar={familiar}
-                voiceActive={voiceCallOpen}
-                onOpenVoice={() => void openVoiceCall()}
-              />
-            ) : null}
-            {sessionId && session && !offlineReadOnly ? (
-              <ArchiveChatButton
-                archived={Boolean(session.archived_at)}
-                archiving={archiving}
-                onSetArchived={(next) => void setChatArchived(next)}
-              />
-            ) : null}
-            {/* cave-7gr08: the header keeps only the trigger — the search
-                itself lives in the band under the title row. */}
-            {turns.length > 0 && !findOpen ? (
-              <button
-                type="button"
-                className="focus-ring"
-                title={platformizeHint("Find in conversation (⌘F)", keys)}
-                aria-label="Find in conversation"
-                onClick={openFind}
-              >
-                <Icon name="ph:magnifying-glass" width={12} aria-hidden />
-              </button>
-            ) : null}
-            {sessionId && !offlineReadOnly && (
-              <SessionOverflowMenu
-                key={sessionId}
-                familiarId={familiar.id}
-                projects={projects}
-                projectId={resolvedProjectId}
-                onProjectChange={setProjectIdDraft}
-                onAddProject={overflowAddProject.beginAddProject}
-                sessionId={sessionId}
-                hasTurns={turns.length > 0}
-                onOpenDebug={openDebug}
-                onOpenGuidance={firstUse.openGuide}
-                guidanceLabel={guidanceLabel}
-                promotableFamiliars={promotableFamiliars}
-                onPromoteToCoven={promoteToCoven}
-                reflecting={reflecting}
-                onReflect={familiar.id && reflectTranscript ? () => void reflectOnThread() : undefined}
-                deleting={deleting}
-                onDelete={() => void deleteChat()}
-                registerCurrentRoot={setupCandidateRoot ?? undefined}
-                onRegisterCurrentRoot={
-                  setupCandidateRoot ? () => setProjectSetupRoot(setupCandidateRoot) : undefined
-                }
-              />
-            )}
-            {overflowAddProject.addError ? (
-              <ProjectRootWorkspaceNotice
-                className="cave-project-picker__error"
-                code={overflowAddProject.addErrorCode}
-                error={overflowAddProject.addError}
-              />
-            ) : null}
-            {overflowAddProject.addProjectModal}
-            <ProjectSetupModal
-              root={projectSetupRoot}
-              familiar={{ id: familiar.id ?? null, name: familiar.display_name }}
-              createProject={createProjectOrThrow}
-              onClose={() => setProjectSetupRoot(null)}
-              onCreated={(newProjectId) => {
-                setProjectIdDraft(newProjectId);
-                reloadProjects();
-              }}
+            <span className={[
+              "cave-mobile-daemon-pill",
+              daemonRunning === false ? "cave-mobile-daemon-pill--offline" : "cave-mobile-daemon-pill--ready",
+            ].join(" ")}>
+              <span aria-hidden />
+              {daemonRunning === false ? "offline" : "ready"}
+            </span>
+            {daemonRunning === false ? <MetaLineStartDaemon /> : null}
+            <ChatPhoneCodeRailToggle />
+            <MobileChatContextMenu
+              familiar={familiar}
+              session={session ?? null}
+              daemonRunning={daemonRunning}
+              linkedContext={linkedContext}
+              historyState={historyState}
+              projectRoot={projectRoot}
+              onOpenDebug={sessionId ? () => setDebugModalOpen(true) : undefined}
             />
           </div>
-        </div>
-        {/* No mobile header strip either. It existed as the counterpart to the
-            inline desktop copy, because `.cave-chat-meta-line` is display:none
-            below the breakpoint — with both retired the composer carries the
-            controls on every width, so there is nothing left to double-mount. */}
-      </header>
+          {linkedContext?.task ? (
+            <MobileHeaderTask task={linkedContext.task} onOpenTask={onOpenTask} />
+          ) : null}
+          <div className="cave-chat-header-row">
+            <MetaLine
+              session={session ?? launchStubSession}
+              hasResponse={Boolean(activePendingTurn || lastSettledAssistantTurn)}
+              linkedContext={linkedContext}
+              busy={busy}
+              lifecycle={activeLifecycle}
+              pendingSince={activePendingTurn?.createdAt ?? null}
+              error={!!error}
+              daemonRunning={daemonRunning}
+              durationMs={lastSettledAssistantTurn?.durationMs}
+              usage={lastSettledAssistantTurn?.usage}
+              costUsd={lastSettledAssistantTurn?.costUsd}
+              usagePlan={usagePlan}
+              responseMetadata={displayResponseMetadata}
+              familiar={familiar}
+              projectRoot={projectRoot}
+              onSessionsChanged={onSessionsChanged}
+              generateTitle={generateTitleFromTranscript}
+              readOnly={offlineReadOnly}
+            >
+              <div className="cave-chat-header-status">
+                {sessionId !== null || turns.length > 0 ? (
+                  <ChatSessionContextRow
+                    turns={turns}
+                    usage={lastSettledAssistantTurn?.usage}
+                    costUsd={lastSettledAssistantTurn?.costUsd}
+                    durationMs={lastSettledAssistantTurn?.durationMs}
+                  />
+                ) : null}
+                <RunActivityStrip
+                  activeTurn={activePendingTurn}
+                  lastTurn={lastSettledAssistantTurn}
+                  identityGaps={lastSettledAssistantTurn ? runtimeIdentityGaps(responseMetadataIdentity(displayResponseMetadata)) : []}
+                />
+              </div>
+            </MetaLine>
+            <div className="cave-chat-session-actions">
+              {/* cave-zolo: lifecycle + call verbs are direct icons (the kebab
+                  no longer hides them). Voice joins the hover-reveal quick set;
+                  Archive stays always-visible (the design's "Mark done" slot,
+                  chat-revamp 1b) and flips to Unarchive on archived sessions so
+                  restore is one click too. Delete lives in the kebab with its
+                  confirm step (#5953). */}
+              {sessionId && session && !offlineReadOnly ? (
+                <VoiceCallButton
+                  familiar={familiar}
+                  voiceActive={voiceCallOpen}
+                  onOpenVoice={() => void openVoiceCall()}
+                />
+              ) : null}
+              {sessionId && session && !offlineReadOnly ? (
+                <ArchiveChatButton
+                  archived={Boolean(session.archived_at)}
+                  archiving={archiving}
+                  onSetArchived={(next) => void setChatArchived(next)}
+                />
+              ) : null}
+              {/* cave-7gr08: the header keeps only the trigger — the search
+                  itself lives in the band under the title row. */}
+              {turns.length > 0 && !findOpen ? (
+                <button
+                  type="button"
+                  className="focus-ring"
+                  title={platformizeHint("Find in conversation (⌘F)", keys)}
+                  aria-label="Find in conversation"
+                  onClick={openFind}
+                >
+                  <Icon name="ph:magnifying-glass" width={12} aria-hidden />
+                </button>
+              ) : null}
+              {sessionId && !offlineReadOnly && (
+                <SessionOverflowMenu
+                  key={sessionId}
+                  familiarId={familiar.id}
+                  projects={projects}
+                  projectId={resolvedProjectId}
+                  onProjectChange={setProjectIdDraft}
+                  onAddProject={overflowAddProject.beginAddProject}
+                  sessionId={sessionId}
+                  hasTurns={turns.length > 0}
+                  onOpenDebug={openDebug}
+                  onOpenGuidance={firstUse.openGuide}
+                  guidanceLabel={guidanceLabel}
+                  promotableFamiliars={promotableFamiliars}
+                  onPromoteToCoven={promoteToCoven}
+                  reflecting={reflecting}
+                  onReflect={familiar.id && reflectTranscript ? () => void reflectOnThread() : undefined}
+                  deleting={deleting}
+                  onDelete={() => void deleteChat()}
+                  registerCurrentRoot={setupCandidateRoot ?? undefined}
+                  onRegisterCurrentRoot={
+                    setupCandidateRoot ? () => setProjectSetupRoot(setupCandidateRoot) : undefined
+                  }
+                />
+              )}
+              {overflowAddProject.addError ? (
+                <ProjectRootWorkspaceNotice
+                  className="cave-project-picker__error"
+                  code={overflowAddProject.addErrorCode}
+                  error={overflowAddProject.addError}
+                />
+              ) : null}
+            </div>
+          </div>
+        </header>
+      )}
+      {overflowAddProject.addProjectModal}
+      <ProjectSetupModal
+        root={projectSetupRoot}
+        familiar={{ id: familiar.id ?? null, name: familiar.display_name }}
+        createProject={createProjectOrThrow}
+        onClose={() => setProjectSetupRoot(null)}
+        onCreated={(newProjectId) => {
+          setProjectIdDraft(newProjectId);
+          reloadProjects();
+        }}
+      />
       {/* Chat.dc.html 2a: find slides open as a band under the title row —
           controls over a scrollable list of every hit. The list is the point:
           a bare "3 / 17" makes you press Next until you recognise the one you
@@ -9011,6 +9056,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 onRetry={retryHistory}
                 onBack={onBack ? () => onBack(sessionId) : undefined}
               />
+            ) : sessionId === null && paneFocused !== undefined ? (
+              <div className="chat-project-pane__compose">{composerNode}</div>
             ) : sessionId === null ? (
               // Brand-new chat (no session yet): the 2b launcher — hero, the
               // brief composer inline beneath it, then a band per source of
@@ -9027,11 +9074,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 composer={composerNode}
                 onSaveDefaults={saveNewSessionDefaults}
                 defaultsSaved={defaultsAlreadySaved}
-                modelId={
-                  modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
-                    ? modelState.effectiveModel
-                    : familiar.model ?? null
-                }
               />
             ) : (
               <ChatEmptyState
@@ -9256,6 +9298,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       projectsRetryOwnedRef.current = true;
                       projectsRetryCarry.save({ familiarId: familiar.id, chatId: retryChatId }, {
                         failed, message: error, root,
+                        draft: { key: scopedDraftKey, text: input },
                         route: { sessionId, familiarId: familiar.id, projectRoot: activeProjectRoot, composerDraftKey, composeId: retryChatId, runtimeHost },
                       });
                     }

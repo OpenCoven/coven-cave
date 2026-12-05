@@ -250,14 +250,9 @@ assert.match(
   "the unbound compose surface delegates actor choice to the shared gate",
 );
 assert.match(
-  chatSurfaceSource,
-  /function startFamiliarHeroChat\(familiarId: string\) \{[\s\S]{0,160}onRequestNewChat\(\{ familiarId \}\)/,
-  "familiar hero launches preserve their requested actor through shared eligibility validation",
-);
-assert.match(
-  chatSurfaceSource,
-  /function startFamiliarHeroChat\(familiarId: string\) \{[\s\S]{0,180}if \(onRequestNewChat\) \{[\s\S]{0,120}return;/,
-  "the Familiar-tab hero delegates to shell context before local chat mutation",
+  workspaceSource,
+  /onStartChat=\{familiarId => startWorkspaceChat\(\{ familiarId \}\)\}/,
+  "Familiar page starts a chat through the shared actor gate",
 );
 assert.match(
   chatSurfaceSource,

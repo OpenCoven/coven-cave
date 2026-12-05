@@ -471,6 +471,23 @@ button:active > .edge-rail-chip {
    (Phase 4, shell-ia-redesign)
    ──────────────────────────────────────────────── */
 
+.shell-notice-overlay {
+  position: absolute;
+  inset: auto 0 calc(var(--space-10) + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  max-block-size: 50%;
+  overflow-y: auto;
+  pointer-events: none;
+}
+.shell-notice-overlay > .first-use-nudge { margin-block: 0; }
+.shell-notice-overlay > .first-use-nudge button { pointer-events: auto; }
+.shell-notice-overlay .shell-banner-stack { pointer-events: auto; }
+.shell-notice-overlay .shell-banner-strip { width: 100%; padding: 0; }
 .shell-banner-strip {
   container: banner-strip / inline-size;
   padding: var(--space-2) var(--space-3);

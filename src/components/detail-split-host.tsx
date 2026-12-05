@@ -342,7 +342,7 @@ export function DetailSplitHost({
         <span className="split-host__pane-actions">
           <IconButton
             size="lg"
-            icon={pinnedTileId ? "ph:arrows-in-simple" : "ph:corners-out"}
+            icon={pinnedTileId ? "ph:arrows-in" : "ph:arrows-out"}
             aria-label={focusLabel}
             title={focusLabel}
             aria-pressed={pinnedTileId === tile.id}

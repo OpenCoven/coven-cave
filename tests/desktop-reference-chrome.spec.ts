@@ -1,7 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { setup } from "./chat-context-fixture";
+import { SHELL_NAV_MIN_PX, SHELL_NAV_MAX_PX } from "../src/components/shell-layout";
 
-test("reference rail keeps named navigation and a true closed state at desktop widths", async ({ page }) => {
+async function expectExpandedRail(nav: Locator) {
+  await expect.poll(async () => {
+    const width = Math.round((await nav.boundingBox())?.width ?? 0);
+    return width >= SHELL_NAV_MIN_PX && width <= SHELL_NAV_MAX_PX;
+  }).toBe(true);
+}
+
+test("reference rail keeps named navigation and accessible compact navigation at desktop widths", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await setup(page);
   // Browser coverage of the native CSS only; real window behavior is a
@@ -11,11 +19,12 @@ test("reference rail keeps named navigation and a true closed state at desktop w
     document.documentElement.dataset.trafficLights = "visible";
   });
   const nav = page.locator(".shell-nav-panel");
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
-  await expect.poll(async () => Math.round((await nav.locator("..").boundingBox())!.width)).toBe(48);
+  await expectExpandedRail(nav);
+  const width = (await nav.boundingBox())!.width;
+  await expect.poll(async () => (await nav.locator("..").boundingBox())!.width).toBeCloseTo(width, 0);
   await expect.poll(() => page.locator(".shell-root").evaluate((node) =>
     parseFloat(getComputedStyle(node).getPropertyValue("--shell-nav-chrome-width")),
-  )).toBeCloseTo(48, 0);
+  )).toBeCloseTo(width, 0);
   const primary = page.getByRole("navigation", { name: "Primary", exact: true });
   const chat = primary.getByRole("button", { name: "Chat", exact: true });
   await expect(chat).toBeVisible();
@@ -23,7 +32,7 @@ test("reference rail keeps named navigation and a true closed state at desktop w
   await page.screenshot({ path: test.info().outputPath("reference-desktop-preview.png") });
   await chat.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(primary.getByRole("button", { name: "Tasks", exact: true })).toBeFocused();
+  await expect(primary.getByRole("button", { name: "Familiar", exact: true })).toBeFocused();
   await expect(primary.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
   const scopeLabels = page.locator(".workspace-titlebar-context :is(.cave-project-picker__trigger-label, .familiar-switcher__trigger-label)");
   const expectShortScopeLabelsFit = async () => {
@@ -36,9 +45,11 @@ test("reference rail keeps named navigation and a true closed state at desktop w
 
   await page.getByRole("button", { name: "Close navigation", exact: true }).click();
   await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(0);
-  await expect(primary).toBeHidden();
+  const compact = page.getByRole("complementary", { name: "Compact sidebar" });
+  await expect.poll(async () => Math.round((await compact.boundingBox())!.width)).toBe(48);
+  await expect(compact.getByRole("button", { name: "Chat", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
+  await expectExpandedRail(nav);
 
   for (const appearance of ["light", "tide", "dark"]) {
     await page.evaluate((appearance) => {
@@ -46,7 +57,7 @@ test("reference rail keeps named navigation and a true closed state at desktop w
       document.documentElement.dataset.theme = appearance === "tide" ? "tide" : "coven";
     }, appearance);
     await page.setViewportSize({ width: 1024, height: 768 });
-    await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
+    await expectExpandedRail(nav);
     const body = await page.locator(".shell-body").boundingBox();
     expect(body!.y).toBeGreaterThanOrEqual(48);
     expect(body!.y + body!.height).toBeLessThanOrEqual(768);
@@ -66,22 +77,24 @@ test("reference rail keeps named navigation and a true closed state at desktop w
   await expect(chat).toBeFocused();
   await page.screenshot({ path: test.info().outputPath("reference-rail-focus-reduced-motion.png") });
 
+  // The list intentionally takes priority in narrow windows. Isolate the main navigation preference.
+  await page.getByRole("button", { name: "Collapse chat list", exact: true }).click();
   for (const open of [true, false]) {
     if (!open) await page.getByRole("button", { name: "Close navigation", exact: true }).click();
     await page.setViewportSize({ width: 1023, height: 768 });
     await expect(page.locator(".workspace-titlebar-context")).toBeHidden();
     await page.setViewportSize({ width: 1024, height: 768 });
-    await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(open ? 48 : 0);
+    if (open) await expectExpandedRail(nav);
+    else await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(0);
     await expect(page.getByRole("button", { name: open ? "Close navigation" : "Expand navigation", exact: true })).toHaveAttribute("aria-expanded", String(open));
   }
 
-  // A native appearance visit must not replace the browser's labeled layout.
+  // The browser retains compact navigation and can reopen its labeled layout.
   await page.evaluate(() => { delete document.documentElement.dataset.tauriTitlebar; });
   await page.setViewportSize({ width: 1440, height: 900 });
-  // The independent browser group keeps its own initially closed policy.
   await expect(page.getByRole("button", { name: "Expand navigation", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(188);
+  await expectExpandedRail(nav);
   await expect(primary.locator(".sidebar-folder-label").filter({ hasText: /^Chat$/ })).toHaveCSS("position", "static");
 });
 
@@ -120,10 +133,10 @@ test("open native rail survives a fullscreen-sized window restoration", async ({
   await setup(page);
   await page.evaluate(() => { document.documentElement.dataset.tauriTitlebar = ""; });
   const nav = page.locator(".shell-nav-panel");
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
+  await expectExpandedRail(nav);
   await page.setViewportSize({ width: 3840, height: 2160 });
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
+  await expectExpandedRail(nav);
   await page.setViewportSize({ width: 1320, height: 820 });
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
+  await expectExpandedRail(nav);
   await expect(page.getByRole("button", { name: "Close navigation", exact: true })).toHaveAttribute("aria-expanded", "true");
 });
