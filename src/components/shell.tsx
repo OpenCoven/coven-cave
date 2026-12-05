@@ -1671,7 +1671,7 @@ function ConnectionStatusControl({ banner, onDismiss }: { banner: ShellBanner; o
       <CovenButton ref={trigger} type="button" variant="ghost" className="shell-connection-trigger"
         aria-label={`Connection status — ${banner.title}`} title={banner.title}
         aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="ph:plugs" width={16} aria-hidden /><span>Connection</span>
+        <Icon name="ph:plugs" width={16} aria-hidden /><span className="shell-connection-trigger__label">Connection</span>
       </CovenButton>
       <Popover open={open} onOpenChange={setOpen} anchorRef={trigger} placement="bottom-end"
         className="shell-connection-popover" ariaLabel="Connection status">
@@ -1685,16 +1685,16 @@ function ConnectionStatusControl({ banner, onDismiss }: { banner: ShellBanner; o
 }
 
 function ShellBannerStrip() {
-  const { banners: allBanners, dismissBanner } = useShellBanners();
-  const banners = allBanners.filter(banner => !DAEMON_SHELL_BANNER_IDS.includes(banner.id));
+  const { banners, dismissBanner } = useShellBanners();
   useEffect(() => {
     window.dispatchEvent(new Event("cave:native-webview-layout"));
-  }, [allBanners]);
-  if (banners.length === 0) return null;
+  }, [banners]);
+  const notices = banners.filter(banner => !DAEMON_SHELL_BANNER_IDS.includes(banner.id));
+  if (notices.length === 0) return null;
   return (
     <section className="shell-banner-strip" aria-label="Notifications">
       <div className="shell-banner-stack workspace-notice-surface">
-        {banners.map((banner) => (
+        {notices.map((banner) => (
           <ShellBannerRow key={banner.releaseNotes ? `${banner.id}:${banner.title}` : banner.id} banner={banner} onDismiss={() => { banner.onDismiss?.(); dismissBanner(banner.id); }} />
         ))}
       </div>

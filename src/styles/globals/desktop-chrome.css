@@ -485,7 +485,7 @@ button:active > .edge-rail-chip {
     min-block-size: var(--touch-target);
     padding-inline: 0;
   }
-  .shell-connection-trigger > span { display: none; }
+  .shell-connection-trigger__label { display: none; }
 }
 
 .shell-notice-overlay {

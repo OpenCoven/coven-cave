@@ -266,6 +266,8 @@ for (const width of [1280, 390]) {
     await setup(page, sends);
     const status = page.getByRole("button", { name: /^Connection status — Daemon offline/ });
     await expect(status).toHaveAttribute("aria-expanded", "false");
+    await expect(status.locator("svg")).toBeVisible();
+    await expect(status.getByText("Connection", { exact: true })).toBeVisible({ visible: width >= 1024 });
     await page.evaluate(() => {
       const slice = File.prototype.slice;
       File.prototype.slice = function(...args) {
