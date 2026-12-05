@@ -1437,15 +1437,6 @@ function ShellInner({
       )}
       <Panel id="detail" className="shell-detail-panel" minSize={`${SHELL_DETAIL_MIN_PX}px`}>
         <main className="shell-detail" id="shell-main-content" tabIndex={-1} ref={detailElRef}>
-          <SidecarRecoveryTrigger />
-          <UpdateBannerTrigger />
-          <OpenCovenToolsBannerTrigger />
-          <CaveHomeMigrationBannerTrigger />
-          <SetupProgressBannerTrigger />
-          <div className="shell-notice-overlay">
-            <ShellBannerStrip />
-            {setupNotice}
-          </div>
           <DetailSplitHost
             primary={detail}
             secondaryTiles={splitTiles}
@@ -1456,6 +1447,15 @@ function ShellInner({
             onDropPage={(mode, side) => onDropSplitPage?.(mode, side)}
             enableDrop={!isMobile}
           />
+          <SidecarRecoveryTrigger />
+          <UpdateBannerTrigger />
+          <OpenCovenToolsBannerTrigger />
+          <CaveHomeMigrationBannerTrigger />
+          <SetupProgressBannerTrigger />
+          <div className="shell-notice-overlay">
+            <ShellBannerStrip />
+            {setupNotice}
+          </div>
         </main>
       </Panel>
       {desktopRightChat ? (

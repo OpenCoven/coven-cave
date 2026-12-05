@@ -484,6 +484,24 @@ button:active > .edge-rail-chip {
   overflow-y: auto;
   pointer-events: none;
 }
+/* Let chat notices float above the current draft, including its attachments. */
+.shell-detail:has(.cave-composer-shell) > .shell-notice-overlay {
+  inset-block: calc(var(--space-12) + var(--space-6)) auto;
+}
+
+@supports (bottom: anchor(--chat-composer top)) {
+  .shell-detail { anchor-scope: --chat-composer, --chat-transcript; }
+  .shell-detail .cave-composer-shell { anchor-name: --chat-composer; }
+  .shell-detail .cave-chat-transcript { anchor-name: --chat-transcript; }
+  .shell-detail:has(.cave-composer-shell) > .shell-notice-overlay {
+    inset-block: auto max(var(--space-10), calc(anchor(--chat-composer top, var(--space-10)) + var(--space-2)));
+  }
+  .shell-detail:has(.cave-chat-transcript) > .shell-notice-overlay {
+    /* The transcript begins below navigation and ends above any recovery actions. */
+    inset-block: calc(anchor(--chat-transcript top, var(--space-12)) + var(--space-2)) auto;
+  }
+}
+
 .shell-notice-overlay > .first-use-nudge { margin-block: 0; }
 .shell-notice-overlay > .first-use-nudge button { pointer-events: auto; }
 .shell-notice-overlay .shell-banner-stack { pointer-events: auto; }

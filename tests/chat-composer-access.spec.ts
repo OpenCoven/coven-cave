@@ -261,7 +261,12 @@ for (const width of [1280, 390]) {
   test(`attachment read failures remain actionable without losing the draft at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     const sends: Array<Record<string, unknown>> = [];
+    await page.route("**/api/daemon/connection**", route => route.fulfill({
+      json: { running: false, availability: "offline", reason: "daemon offline", target: { mode: "local" } },
+    }));
     await setup(page, sends);
+    const notice = page.locator(".shell-banner").filter({ hasText: "Daemon offline" });
+    await expect(notice).toBeVisible();
     await page.evaluate(() => {
       const slice = File.prototype.slice;
       File.prototype.slice = function(...args) {
@@ -289,9 +294,19 @@ for (const width of [1280, 390]) {
     await feedback.getByRole("button", { name: "Dismiss attachment notice" }).click();
     await expect(draft).toBeFocused();
     await expect(feedback).toHaveCount(0);
-    await chat.getByRole("button", { name: "Send message", exact: true }).click();
+    const sendButton = chat.getByRole("button", { name: "Send message", exact: true });
+    await expect.poll(() => sendButton.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    })).toBe(true);
+    await sendButton.click();
     await expect.poll(() => sends.length).toBe(1);
     expect(sends[0].attachments).toEqual([expect.objectContaining({ name: "readable.txt", text: "Good evidence" })]);
+    const dock = chat.locator(".cave-composer-shell");
+    const top = await dock.evaluate(element => element.getBoundingClientRect().top);
+    await notice.getByRole("button", { name: "Dismiss", exact: true }).click();
+    await expect(notice).toHaveCount(0);
+    expect(await dock.evaluate(element => element.getBoundingClientRect().top)).toBeCloseTo(top, 0);
   });
 }
 

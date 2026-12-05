@@ -496,5 +496,9 @@ test("opening a collapsed Memories section moves keyboard focus to its heading",
     await heading.press("ArrowDown");
     const sectionRows = page.getByRole("region", { name: section, exact: true }).locator("[data-rail-item]");
     await expect(sectionRows.nth(1)).toBeFocused();
+    // Direct focus (pointer or assistive technology) can differ from the stored tab stop.
+    await heading.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(sectionRows.nth(1)).toBeFocused();
   }
 });
