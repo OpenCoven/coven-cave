@@ -47,8 +47,10 @@ test("large Memories corpus remains searchable and traversable without query res
     localStorage.setItem("cave:workspace:project-scope:v1", "null");
     localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": [] }));
   });
-  // Milestone notifications are unrelated to corpus rendering. Their toast
-  // can cover the graph toolbar and add its dismissal timeout to click timing.
+  // Measure a connected workspace so recovery notices and milestones do not enter the corpus timings.
+  await page.route("**/api/daemon/connection**", route => route.fulfill({
+    json: { availability: "online", running: true, target: { mode: "local" } },
+  }));
   await page.route("**/api/milestones**", (route) => route.fulfill({ json: { ok: true, awarded: [], keys: [] } }));
   await page.route("**/api/inbox/stream**", (route) => route.fulfill({ status: 204, body: "" }));
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: {
