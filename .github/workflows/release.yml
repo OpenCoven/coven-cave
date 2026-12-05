@@ -446,7 +446,7 @@ jobs:
           node scripts/client-v1-release-smoke.mjs --origin "http://127.0.0.1:${COVEN_CAVE_PORT}"
 
   release-e2e:
-    name: Validate release E2E (${{ matrix.shard }}/8)
+    name: Validate release E2E (${{ matrix.shard }}/6)
     needs:
       - daemon-package
       - source-version
@@ -455,7 +455,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -476,7 +476,26 @@ jobs:
       # a stalled apt mirror can no longer cancel a release shard (#6290). The
       # pull is bounded and retried.
       - run: bash scripts/playwright-ci-image.sh pull
-      - run: bash scripts/playwright-ci-image.sh run pnpm exec playwright test --shard=${{ matrix.shard }}/8 --workers=1
+      - name: Load evidence checker from the workflow revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
+          timeout --kill-after=5s 60s gh api \
+            "repos/$GITHUB_REPOSITORY/contents/scripts/playwright-ci-evidence.mjs?ref=$GITHUB_WORKFLOW_SHA" \
+            --jq .content | base64 --decode > "$RUNNER_TEMP/playwright-ci-evidence.mjs"
+      - run: node "$RUNNER_TEMP/playwright-ci-evidence.mjs" --shard=${{ matrix.shard }}/6 --workers=1
+
+      - name: Preserve Playwright execution evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-evidence-shard-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: playwright-evidence/
+          if-no-files-found: warn
+          retention-days: 7
 
   release-e2e-agentic:
     name: Validate release E2E (agentic)
@@ -507,7 +526,26 @@ jobs:
       # a stalled apt mirror can no longer cancel a release shard (#6290). The
       # pull is bounded and retried.
       - run: bash scripts/playwright-ci-image.sh pull
-      - run: bash scripts/playwright-ci-image.sh run pnpm exec playwright test tests/agentic-enhance.spec.ts tests/research-desk-tabs.spec.ts --project=desktop --workers=1 --no-deps
+      - name: Load evidence checker from the workflow revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
+          timeout --kill-after=5s 60s gh api \
+            "repos/$GITHUB_REPOSITORY/contents/scripts/playwright-ci-evidence.mjs?ref=$GITHUB_WORKFLOW_SHA" \
+            --jq .content | base64 --decode > "$RUNNER_TEMP/playwright-ci-evidence.mjs"
+      - run: node "$RUNNER_TEMP/playwright-ci-evidence.mjs" tests/agentic-enhance.spec.ts tests/research-desk-tabs.spec.ts --project=desktop --workers=1 --no-deps
+
+      - name: Preserve Playwright execution evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-evidence-agentic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: playwright-evidence/
+          if-no-files-found: warn
+          retention-days: 7
 
   release-web-validation:
     name: Release web validated
@@ -729,7 +767,7 @@ jobs:
       - source-version
       - release-web-validation
       - release-platform-validation
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 90
     # Platform selection belongs to the JOB, not to every step. It used to be
     # repeated verbatim on all 13 steps, so a step added without it would run
@@ -753,16 +791,22 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-          cache: pnpm
+          # No pnpm cache: this job holds iOS distribution signing secrets, so
+          # it installs from the registry rather than trust a shared cache
+          # entry that another run could have written (#6367).
 
-      - name: Select Xcode 26.3 and verify App Store tooling
+      - name: Select Xcode 27.1 and verify App Store tooling
         shell: bash
         run: |
           set -euo pipefail
-          XCODE_PATH="/Applications/Xcode_26.3.app"
-          [ -d "$XCODE_PATH" ] || { echo "::error::$XCODE_PATH is unavailable on the macos-15 runner"; exit 1; }
+          XCODE_PATH="/Applications/Xcode_27.1.app"
+          [ -d "$XCODE_PATH" ] || { echo "::error::$XCODE_PATH is unavailable on the xcode-27 runner"; exit 1; }
           sudo xcode-select --switch "$XCODE_PATH"
           xcodebuild -version
+          xcodebuild -version | grep -Fx 'Xcode 27.1'
+          sdk_version=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "Selected iPhoneOS SDK: $sdk_version"
+          test "$sdk_version" = "27.1"
           xcrun altool --help 2>&1 | grep -q -- '--build-status'
           xcrun altool --help 2>&1 | grep -q -- '--api-key-subject'
 
@@ -1356,14 +1400,13 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-          cache: pnpm
+          # No caches in this job: it holds the Apple, Tauri updater and
+          # Windows signing secrets, so it builds from the registry and source
+          # rather than trust a shared cache entry another run could have
+          # written. The Rust cache never hit here anyway: each release has a
+          # fresh key, so it only paid 30-60 s to save on the way out (#6367).
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable @ 2026-03-27
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@98c8021b550208e191a6a3145459bfc9fb29c4c0 # v2.8.0
-        with:
-          workspaces: "src-tauri -> target"
 
       - run: pnpm install --frozen-lockfile
 
@@ -2127,6 +2170,8 @@ jobs:
       id-token: write
       attestations: write
     runs-on: ubuntu-24.04
+    # `updater-manifest` waits on this job for the rendered notes (#5981).
+    timeout-minutes: 20
     if: ${{ success() && (github.event_name != 'workflow_dispatch' || (inputs.platform != 'ios' && !inputs.windows_diagnostics_only)) }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -2279,6 +2324,8 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-24.04
+    # `updater-manifest` waits on this job for the rendered notes (#5981).
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -2310,10 +2357,18 @@ jobs:
   # manifest reflects all platforms that produced a signed artifact.
   updater-manifest:
     name: Publish updater manifest (latest.json)
+    # #5981: the manifest copies the release body into `notes`. `checksums`
+    # (or `partial-release-notes` when it is skipped) replaces release-object's
+    # placeholder body, so wait for both or every client is shown the
+    # placeholder as its release notes. `!cancelled()` below still runs this
+    # job when either one fails or is skipped; both carry short timeouts
+    # because a withheld latest.json 404s the updater for every install.
     needs:
       - build
       - source-version
       - rollback-readiness
+      - checksums
+      - partial-release-notes
     permissions:
       contents: write
     runs-on: ubuntu-24.04

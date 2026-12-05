@@ -67,23 +67,59 @@
   color: var(--text-muted);
 }
 
-/* Page heading as the share card's checkerboard wordmark. */
 .familiars-view__wordmark {
-  display: inline-block;
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: lowercase;
+  margin: 0;
+  font: 500 var(--text-display)/var(--leading-tight) var(--font-serif), serif;
   color: var(--text-primary);
-  text-shadow: var(--glow-numeral);
-  background:
-    repeating-conic-gradient(
-      color-mix(in srgb, var(--foreground) 6%, transparent) 0% 25%,
-      transparent 0% 50%
-    )
-    0 0 / 12px 12px;
+}
+
+.familiars-view__card-open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+  content: "";
+}
+
+.familiars-view__role-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--touch-target) auto;
+  align-items: start;
+  gap: var(--space-1);
+  min-height: calc(var(--touch-target) + var(--space-1));
+  padding: var(--space-1) var(--space-3) 0;
+}
+
+.familiars-view__role {
+  align-self: center;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.familiars-view__role-action {
+  position: relative;
+  align-self: center;
+}
+
+.familiars-view__role-action button {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+}
+
+.familiars-view__role-row .familiars-view__microlabel {
+  align-self: center;
+}
+
+.familiars-view__card-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: var(--space-8);
+  padding: 0 var(--space-3) var(--space-2);
 }
 
 /* Detail-panel nameplate — the share card's halftone strip, theme-aware. */
@@ -113,6 +149,8 @@
 .familiars-view__stat {
   display: flex;
   flex-direction: column;
+  /* A wrapped label must not push its number out of line with its neighbours'. */
+  justify-content: space-between;
   gap: var(--space-1);
   min-width: 0;
   padding: var(--space-2);
@@ -125,8 +163,16 @@
   font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: lowercase;
-  white-space: nowrap;
+  /* Count labels name their definition ("coven sessions · 90d", issue 6357), so
+     they may wrap rather than clip. */
+  white-space: normal;
   color: var(--text-muted);
+}
+.familiars-view__stat-value.familiars-view__stat-value--unavailable {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+  text-shadow: none;
 }
 .familiars-view__stat-value {
   font-family: var(--font-mono), ui-monospace, monospace;
@@ -139,14 +185,13 @@
 }
 
 /* 14-day activity strip — accent-tinted level ramp, same 1..4 bucketing as
-   the profile-card heatmap. Cells are decorative (aria-hidden); the count
-   lives in the title tooltip. */
+   the profile-card heatmap. The range and count appear above the strip. */
 .familiars-view__strip {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3) 0;
+  padding-top: var(--space-1);
 }
 .familiars-view__strip i {
   display: block;
@@ -845,7 +890,7 @@
 .familiar-studio-look__scope-btn span { border-radius: var(--radius-pill); background: color-mix(in oklch, var(--accent-presence) 18%, transparent); color: var(--accent-presence); font-size: 10px; line-height: 1; padding: 2px 5px; }
 .familiar-studio-look__swatches { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .familiar-studio-look__swatch { width: 22px; height: 22px; border-radius: var(--radius-control); border: 2px solid transparent; cursor: pointer; padding: 0; }
-.familiar-studio-look__swatch--active { border-color: var(--text-primary); }
+.familiar-studio-look__swatch--active { border-color: var(--accent-presence); }
 .familiar-studio-look__custom { width: 28px; height: 28px; border: none; background: transparent; cursor: pointer; padding: 0; }
 .familiar-studio-look__palette-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .familiar-studio-look__scope-btn:hover { background: color-mix(in oklch, var(--accent-presence) 12%, transparent); color: var(--text-primary); }
@@ -854,7 +899,6 @@
 .familiar-studio-look__hint { font-size: 12px; color: var(--text-muted); }
 .familiar-studio-look__avatar-zoom { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: zoom-in; border-radius: var(--radius-control); line-height: 0; transition: transform 0.12s ease; }
 .familiar-studio-look__avatar-zoom:hover { transform: scale(1.04); }
-.familiar-studio-look__upload { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-primary); cursor: pointer; }
 .familiar-studio-look__toast { font-size: 11px; color: var(--color-warning); margin: 0; }
 
 .familiar-studio-brain { min-width: 0; }
@@ -961,35 +1005,6 @@
   padding: 10px var(--space-3);
 }
 .familiar-studio-brain__capabilities[open] { padding-bottom: 10px; }
-.familiar-studio-brain__capabilities-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-  list-style: none;
-  padding: var(--space-1) 0;
-}
-.familiar-studio-brain__capabilities-summary::-webkit-details-marker { display: none; }
-.familiar-studio-brain__capabilities-summary::before {
-  content: "›";
-  display: inline-block;
-  transform: rotate(0deg);
-  transition: transform 120ms ease;
-  color: var(--text-muted);
-}
-.familiar-studio-brain__capabilities[open] .familiar-studio-brain__capabilities-summary::before {
-  transform: rotate(90deg);
-}
-.familiar-studio-brain__capabilities-meta {
-  margin-left: auto;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--text-secondary);
-}
 .familiar-studio-brain__capabilities-body {
   display: flex;
   flex-direction: column;
@@ -1048,7 +1063,6 @@
 .familiar-studio-look__swatch:focus-visible,
 .familiar-studio-look__custom:focus-visible,
 .familiar-studio-look__avatar-zoom:focus-visible,
-.familiar-studio-look__upload:focus-visible,
 .familiar-studio-brain__capabilities-summary:focus-visible {
   outline: var(--ring-width) solid var(--ring-focus);
   outline-offset: 1px;
@@ -1193,12 +1207,7 @@
     outline: var(--ring-width) solid var(--ring-focus);
     outline-offset: -2px;
   }
-  /* Unify the action row into one set of equal-height, equally boxed touch
-     targets: every control — including the "⋯" tasks overflow — is a 44px
-     hairline-bordered square with a transparent fill (hover/active tints it).
-     The icon buttons (chat, tasks) and the cat drawer toggle are
-     borderless/undersized by default, so they get the box + size here to
-     match the bell/account/avatar. */
+  /* Quiet utility buttons retain their full touch area. Search owns the field outline. */
   .top-bar__actions .notification-bell__trigger,
   .top-bar__account,
   .top-bar__actions .familiar-switcher__trigger,
@@ -1209,10 +1218,7 @@
     min-width: var(--touch-target);
     min-height: var(--touch-target);
     border-radius: var(--radius-control);
-  }
-  .top-bar__actions .top-bar__icon-btn,
-  .top-bar__actions .top-bar__mobile-toggle {
-    border: 1px solid var(--border-hairline);
+    border-color: transparent;
   }
   .top-bar__actions .top-bar__tasks > .ui-icon-btn {
     width: var(--touch-target);
@@ -1220,7 +1226,7 @@
     min-width: var(--touch-target);
     min-height: var(--touch-target);
     border-radius: var(--radius-control);
-    border: 1px solid var(--border-hairline);
+    border-color: transparent;
   }
   .top-bar__account {
     background: transparent;

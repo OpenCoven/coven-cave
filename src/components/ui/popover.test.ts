@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
@@ -20,6 +21,8 @@ const Module = require("node:module");
 const originalResolveFilename = Module._resolveFilename;
 const suffixes = ["", ".ts", ".tsx", ".js", ".mjs", "/index.ts", "/index.tsx"];
 Module._resolveFilename = function resolveTypeScript(request, parent, isMain, options) {
+  // This TSX fixture runs through CommonJS. Resolve the same public ESM entry as Next.
+  if (request.startsWith("@opencoven/ui/")) return fileURLToPath(import.meta.resolve(request));
   let base = null;
   if (request.startsWith("@/")) {
     base = path.join(process.cwd(), "src", request.slice(2));

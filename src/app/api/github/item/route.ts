@@ -18,6 +18,11 @@
  * without them and would otherwise pay triple the rate-limit cost per card.
  * Both extras are fault-isolated: a secondary failure degrades the `pull`
  * block, it never turns a working card into an error.
+ *
+ * The `pull` block also says whether the token's own login wrote the PR
+ * (`viewerIsAuthor`, #5930): GitHub rejects APPROVE and REQUEST_CHANGES from a
+ * PR's author, so the composer offers Comment only. The login comes from one
+ * cached REST `/user` read per token; `null` means unknown.
  */
 
 import { NextResponse } from "next/server";
@@ -27,6 +32,10 @@ import {
   readGitHubItemThroughCache,
   type CachedGitHubItem,
 } from "@/lib/server/github-item-cache";
+import { githubViewerLogin } from "@/lib/server/github-viewer";
+import { isPullRequestAuthor } from "@/lib/own-pr-review";
+import { positiveInteger, upstreamFailureAnswer } from "@/lib/server/upstream-answer";
+import { upstreamFetch } from "@/lib/server/upstream-fetch";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -55,6 +64,8 @@ type PullSummary = {
   mergeable: boolean | null;
   mergeableState: string;
   reviews: ReviewTally;
+  /** The token's login wrote this PR (#5930); null when unknown. */
+  viewerIsAuthor: boolean | null;
 };
 
 type ItemDetail = {
@@ -119,7 +130,7 @@ async function ghFetch(path: string, token: string | null) {
     "X-GitHub-Api-Version": "2022-11-28",
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetch(`${GH}${path}`, { headers, cache: "no-store" });
+  const res = await upstreamFetch("github", `${GH}${path}`, { headers, cache: "no-store" });
   const data = await res.json().catch(() => null);
   return { res, data };
 }
@@ -159,10 +170,16 @@ async function fetchReviewTally(repo: string, number: number, token: string | nu
  * zeroed tally; a `/pulls/{number}` failure gives up on the whole block. Either
  * way the caller still gets the base item.
  */
-async function fetchPullSummary(repo: string, number: number, token: string | null): Promise<PullSummary | null> {
-  const [head, reviews] = await Promise.all([
+async function fetchPullSummary(
+  repo: string,
+  number: number,
+  token: string | null,
+  author: string | null,
+): Promise<PullSummary | null> {
+  const [head, reviews, viewer] = await Promise.all([
     ghFetch(`/repos/${repo}/pulls/${number}`, token).catch(() => null),
     fetchReviewTally(repo, number, token).catch(() => ({ ...EMPTY_TALLY })),
+    githubViewerLogin(token).catch(() => null),
   ]);
   if (!head || !head.res.ok || !head.data || typeof head.data !== "object") return null;
   const p = head.data as Record<string, unknown>;
@@ -180,6 +197,7 @@ async function fetchPullSummary(repo: string, number: number, token: string | nu
     mergeable: typeof p.mergeable === "boolean" ? p.mergeable : null,
     mergeableState: typeof p.mergeable_state === "string" ? p.mergeable_state : "unknown",
     reviews,
+    viewerIsAuthor: isPullRequestAuthor(author, viewer),
   };
 }
 
@@ -207,7 +225,7 @@ export async function GET(req: Request) {
   );
   return new NextResponse(result.body, {
     status: result.status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...result.headers },
   });
 }
 
@@ -228,18 +246,22 @@ async function loadItem(
       return jsonResult({ ok: false, error: "not_found" }, 404);
     }
     if (!res.ok || !data || typeof data !== "object") {
-      return jsonResult(
-        { ok: false, error: `github error (${res.status})` },
-        res.status === 403 ? 403 : 502,
-      );
+      const answer = upstreamFailureAnswer(res, "GitHub", `github error (${res.status})`);
+      return { ...jsonResult(answer.body, res.status === 403 ? 403 : 502), headers: answer.headers };
     }
 
     const d = data as Record<string, unknown>;
+    // A body with no number or title is not this item, so it must not render
+    // as a blank card. A 502 is also never cached.
+    const itemNumber = positiveInteger(d.number);
+    if (itemNumber === null || typeof d.title !== "string") {
+      return jsonResult({ ok: false, code: "upstream-drift", error: "GitHub answered without the issue or pull request" }, 502);
+    }
     const pull = d.pull_request as Record<string, unknown> | undefined;
     const detail: ItemDetail = {
       ok: true,
-      title: String(d.title ?? ""),
-      number: Number(d.number ?? number),
+      title: d.title,
+      number: itemNumber,
       state: String(d.state ?? "open"),
       isPull: Boolean(pull),
       merged: Boolean(pull?.merged_at),
@@ -269,7 +291,9 @@ async function loadItem(
     // Absent `pull=1` the payload stays byte-identical to what every existing
     // caller already parses — the key is not even present.
     if (!wantPull) return jsonResult(detail);
-    const pullSummary = detail.isPull ? await fetchPullSummary(repo, number, token).catch(() => null) : null;
+    const pullSummary = detail.isPull
+      ? await fetchPullSummary(repo, number, token, detail.author?.login ?? null).catch(() => null)
+      : null;
     return jsonResult({ ...detail, pull: pullSummary });
   } catch (e) {
     return jsonResult(

@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import {
   useCallback,
   useEffect,
@@ -138,10 +139,9 @@ function TextPreferenceInput({
 
   return (
     <SettingsRow label={optional ? `${label} (optional)` : label} controlId={id}>
-      <input
+      <Input
         id={id}
         type="text"
-        className="ui-text-input focus-ring"
         aria-label={optional ? `${label} (optional)` : label}
         aria-describedby={describedBy}
         value={draft}
@@ -307,10 +307,9 @@ function CredentialEditor({
           descriptionId={editorHelpId}
         >
           <div className="flex min-w-0 flex-col gap-2">
-            <input
+            <Input
               id={inputId}
               type="password"
-              className="ui-text-input focus-ring"
               aria-label={`${providerLabel} API key`}
               aria-invalid={error ? true : undefined}
               aria-describedby={`${editorHelpId}${error ? ` ${editorErrorId}` : ""}`}

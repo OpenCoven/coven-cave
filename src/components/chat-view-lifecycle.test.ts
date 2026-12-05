@@ -254,7 +254,7 @@ assert.match(
 
 assert.match(
   source,
-  /const requestedProjectRoot = opts\?\.projectRoot \?\? requestProjectRoot;[\s\S]*?const mentionedFilesRootForRequest = opts\?\.mentionedFilesRoot \?\? mentionRoot;[\s\S]*?if \(!projectLaunchReadyForRequest\)[\s\S]*?const projectRootForRequest = requestedProjectRoot;[\s\S]*?projectRoot: projectRootForRequest,[\s\S]*?permissionMode: controlsOverride\?\.permissionMode \?\? permissionMode,[\s\S]*?mentionedFilesRoot: mentionedFilesRootForRequest/,
+  /const requestedProjectRoot = opts\?\.projectRoot \?\? requestProjectRoot;[\s\S]*?const mentionedFilesRootForRequest = opts\?\.mentionedFilesRoot \?\? mentionRoot;[\s\S]*?if \(!projectLaunchReadyForRequest\)[\s\S]*?const projectRootForRequest = requestedProjectRoot;[\s\S]*?projectRoot: projectRootForRequest \}\),[\s\S]*?permissionMode: controlsOverride\?\.permissionMode \?\? permissionMode,[\s\S]*?mentionedFilesRoot: mentionedFilesRootForRequest/,
   "delayed dispatch must authorize and use queued metadata rather than the latest composer state",
 );
 
@@ -454,7 +454,7 @@ assert.match(
 
 assert.match(
   source,
-  /function regenerateFor\(turn: Turn\)[\s\S]*?const prevUser = precedingUserTurn\(turn\);[\s\S]*?if \(!prevUser\) return undefined;[\s\S]*?retryTurnModelRequest\(prevUser, turn\)[\s\S]*?modelControls: prevUser\.modelControls \?\? \{\}/,
+  /function regenerateFor\(turn: Turn\)[\s\S]*?const prevUser = precedingUserTurn\(turn\);[\s\S]*?if \(!prevUser\) return undefined;[\s\S]*?retryTurnModelRequest\(prevUser, turn, modelStateRef\.current\?\.harness\)[\s\S]*?modelControls: prevUser\.modelControls \?\? \{\}/,
   "Regenerate reuses the preceding user turn's controls and the assistant's authoritative retry model (CHAT-D6-02)",
 );
 
@@ -466,13 +466,13 @@ assert.match(
 
 assert.match(
   bubbleSource,
-  /aria-label="Edit message"[\s\S]{0,200}className="cave-copy-btn cave-copy-btn-bubble cave-copy-btn--icon"/,
+  /<IconButton\s+icon="ph:pencil-simple"\s+size="xs"\s+aria-label="Edit message"[\s\S]{0,200}className="cave-copy-btn-bubble"/,
   "Edit renders in the user bubble's CSS-revealed action row with the shared button styling (CHAT-D6-01)",
 );
 
 assert.match(
   bubbleSource,
-  /aria-label="Retry response"[\s\S]{0,200}className="cave-copy-btn cave-copy-btn-bubble cave-response-action focus-ring"/,
+  /aria-label="Retry response"[\s\S]{0,240}leadingIcon="ph:arrow-clockwise"/,
   "Retry renders in the assistant bubble's CSS-revealed action row with the shared button styling (CHAT-D6-02)",
 );
 
@@ -750,7 +750,7 @@ assert.match(
 );
 assert.match(
   routerSource,
-  /<ChatView[\s\S]*?composerDraftKey=\{composerDraftKey\}[\s\S]*?key=\{`chat-compose-\$\{composerDraftKey\}-\$\{composeInstance\}`\}/,
+  /<ChatView[\s\S]*?composerDraftKey=\{viewComposerDraftKey\}[\s\S]*?key=\{`chat-compose-\$\{viewComposerDraftKey\}-\$\{composeInstance\}`\}/,
   "ChatRouter keys the primary ChatView by draft namespace and compose lineage so namespace changes restore the matching draft",
 );
 assert.match(

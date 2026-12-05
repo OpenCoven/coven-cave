@@ -28,11 +28,11 @@ test("the first-project gate is a detail-scoped dialog with no dismiss path", ()
   assert.doesNotMatch(src, />\s*Skip\s*</, "does not offer a skip action");
 });
 
-test("the gate copy makes project creation mandatory for chat", () => {
+test("the gate copy explains when a project is required", () => {
   const src = read("./first-project-gate.tsx");
   assert.match(src, /Create your first project/, "the no-project state names the first-project task directly");
   assert.match(src, /Give this familiar project access/, "an existing project gets an explicit access-recovery state");
-  assert.match(src, /Chat requires a project/, "copy explains that chat cannot proceed without a project");
+  assert.match(src, /This action requires a project/, "copy explains the requirement for the requested operation");
   assert.match(src, /Grant access so this familiar can use it in chat/, "registered-but-inaccessible projects are explained truthfully");
 });
 
@@ -125,13 +125,13 @@ test("workspace wires the first-project gate through pending-aware policy and re
   );
   assert.match(
     src,
-    /const \{[\s\S]*open: firstProjectGateOpen,[\s\S]*familiarId: projectGateFamiliarId,[\s\S]*blockChatLaunch: chatProjectBlocked,[\s\S]*\} = resolveFirstProjectGatePolicy\(\{[\s\S]*pendingGrant: reconciledPendingFirstProjectGrant,[\s\S]*\}\);/,
-    "workspace policy derives both gate visibility and the central chat-block condition from the shared helper",
+    /const \{[\s\S]*open: legacyFirstProjectGateOpen,[\s\S]*familiarId: projectGateFamiliarId,[\s\S]*\} = resolveFirstProjectGatePolicy\(\{[\s\S]*pendingGrant: reconciledPendingFirstProjectGrant,[\s\S]*\}\);/,
+    "workspace delegates project-gate access and actor selection to the shared policy",
   );
   assert.match(
     src,
-    /useEffect\(\(\) => \{\s*if \(!chatProjectBlocked\) return;[\s\S]*setSplitTargets\(\(prev\) => \{[\s\S]*prev\.filter\(\(target\) => !splitTargetRendersMode\(target, "chat"\)\)[\s\S]*return next\.length === prev\.length \? prev : next;[\s\S]*\}\);\s*\}, \[chatProjectBlocked\]\);/,
-    "when chat becomes authoritatively blocked, workspace prunes any existing chat-rendering split tiles while preserving non-chat ordering",
+    /const firstProjectGateOpen = Boolean\(reconciledPendingFirstProjectGrant\) && legacyFirstProjectGateOpen && firstUse.loaded/,
+    "an existing pending grant still opens the repair gate",
   );
   assert.match(
     src,
@@ -140,12 +140,12 @@ test("workspace wires the first-project gate through pending-aware policy and re
   );
   assert.match(
     src,
-    /const detailContent = renderSurface\(mode\);[\s\S]*const defaultDetail = \([\s\S]*\{firstProjectGateOpen \? \([\s\S]*<FirstProjectGate[\s\S]*\) : null\}[\s\S]*<div[\s\S]*className="workspace-detail-content flex h-full min-h-0 min-w-0 flex-1 flex-col"[\s\S]*aria-hidden=\{firstProjectGateOpen \? true : undefined\}[\s\S]*inert=\{firstProjectGateOpen \|\| undefined\}[\s\S]*>\s*\{detailContent\}\s*<\/div>[\s\S]*<\/div>/,
+    /const detailContent = renderSurface\(mode\);[\s\S]*const defaultDetail = \([\s\S]*\{firstProjectGateOpen \? \([\s\S]*<FirstProjectGate[\s\S]*\) : null\}[\s\S]*<div[\s\S]*className="workspace-detail-content flex h-full min-h-0 min-w-0 flex-1 flex-col"[\s\S]*aria-hidden=\{firstProjectGateOpen \? true : undefined\}[\s\S]*inert=\{firstProjectGateOpen \|\| undefined\}[\s\S]*>[\s\S]*?\{detailContent\}\s*<\/div>[\s\S]*<\/div>/,
     "workspace renders the gate as an absolute sibling overlay and puts the underlying surface inside an inert, full-height wrapper",
   );
   assert.match(src, /mode === "chat" \? \(\s*<ChatSurface/, "Chat stays a direct render branch");
   assert.match(src, /mode === "browser" \? \(\s*<BrowserPane/, "Browser stays a direct render branch");
-  assert.match(src, /\) : \(\s*<HomeComposer/, "Home stays the fallback direct render branch");
+  assert.doesNotMatch(src, /<HomeComposer/, "the legacy gate does not mount Home");
   assert.doesNotMatch(
     src,
     /\{\(onboardingOpen \|\| onboardingMounted\) && \([\s\S]*<OnboardingOverlay[\s\S]*\)\}\s*\n\s*<FirstProjectGate/,

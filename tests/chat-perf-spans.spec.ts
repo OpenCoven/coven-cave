@@ -5,7 +5,7 @@ import {
   type OnboardingBootstrapState,
 } from "../src/lib/onboarding-bootstrap";
 
-// #5448: opening a thread and switching project record their latency spans
+// #5448: opening a thread records its latency span
 // (read by the dev perf overlay and the perf store).
 
 const now = new Date().toISOString();
@@ -100,14 +100,10 @@ async function setup(page: Page, options: { project?: string; scopedProjects?: S
 const rail = (page: Page) => page.locator('aside[aria-label="Chat threads"] .chat-sidebar');
 const spans = (page: Page) => page.evaluate(() => (window as unknown as { __caveSpans: string[] }).__caveSpans);
 
-test("opening a thread and switching project record their latency spans (#5448)", async ({ page }) => {
+test("opening a thread records its latency span (#5448)", async ({ page }) => {
   await setup(page);
   await rail(page).locator(".cnav__thread-main").filter({ hasText: "Scope thread A" }).first().click();
   await expect(page.getByTestId("chat-main").getByText("scope-a opened")).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => spans(page)).toContain("chat:thread-open");
 
-  const switcher = page.locator(".workspace-context-switcher:visible").first();
-  await switcher.getByRole("button", { name: /^Switch project:/ }).click();
-  await page.locator(".cave-project-picker__row").filter({ hasText: "Scope beta" }).first().locator(".ui-popover-item").click();
-  await expect.poll(() => spans(page)).toContain("chat:project-switch");
 });

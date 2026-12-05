@@ -16,6 +16,7 @@ import { sessionPrStatus } from "@/lib/session-pr-status";
 import { requestDebugOpen } from "@/lib/chat-debug-store";
 import { UndoToast } from "@/components/ui/undo-toast";
 import { Button } from "@/components/ui/button";
+import { SearchField } from "@opencoven/ui/components/search-field";
 import { IconButton } from "@/components/ui/icon-button";
 import { requestGlobalSearch } from "@/lib/global-search-request";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -209,7 +210,7 @@ type ContentSearchHit = {
 
 const NO_ARCHIVED_ROWS: SessionRow[] = [];
 
-export function ChatList({ familiar, familiars = [], sessions, browseScope, selection, onSelectionChange, daemonRunning, onOpen, onNewChat, onSessionsChanged, onSessionsDeleted, onOpenUrl, sessionsLoaded = true, sessionsError = false, compact = false }: Props) {
+export function ChatList({ familiar, familiars = [], sessions, browseScope, selection, onSelectionChange, onOpen, onNewChat, onSessionsChanged, onSessionsDeleted, onOpenUrl, sessionsLoaded = true, sessionsError = false, compact = false }: Props) {
   // Keeps the "Xm ago" labels current without a data refresh — and, since the
   // activity bands are computed from the same clock, keeps a session that ages
   // out of "Today" from sitting under the wrong header until the list reloads.
@@ -307,7 +308,6 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   const coarsePointer = useIsCoarsePointer();
   const allFamiliars = familiar ? [familiar] : familiars;
   const resolvedFamiliars = useResolvedFamiliars(allFamiliars, { includeArchived: true });
-  const resolvedFamiliar = familiar ? resolvedFamiliars[0] : null;
   // Rows lead with the familiar's avatar, which needs the RESOLVED record —
   // Cave-local icon/avatar overrides live there, not on the daemon row.
   const resolvedById = useMemo(
@@ -324,9 +324,8 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   // The control stays live whenever a chat can start at all — the familiar is
   // chosen downstream, not defaulted here.
   const canStartChat = familiars.length > 0;
+  const panelRuntime = familiar?.harness ?? (familiar ? "codex" : "mixed");
   const panelTitle = familiar?.display_name ?? "Familiars";
-  const panelRole = familiar?.role ?? "All project conversations";
-  const panelRuntime = familiar ? (familiar.harness ?? "codex") : "mixed";
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -857,66 +856,12 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-full min-w-0">
+    <div className="chat-list-layout flex h-full min-w-0">
       <section className="chat-list-surface flex h-full min-w-0 flex-1 flex-col bg-[var(--bg-base)] text-[var(--text-primary)]">
 
-      {/* ── Familiar dossier + command strip ── */}
       <header className="familiar-panel-dossier chat-list-dossier border-b border-[var(--border-hairline)] bg-[var(--bg-base)]">
-        {/* Brand accent bar */}
-        <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-[var(--accent-presence)]/50 to-transparent" />
-
-        {/* Identity row — only in all-familiars mode. With a familiar
-            already selected, the sidebar carries its identity; repeating
-            the name here is duplicate chrome. */}
-        {!familiar && (
-        <div className="px-4 pb-0 pt-2">
-          <div className="flex min-w-0 items-start gap-2">
-            {/* Avatar — larger + glyph-forward */}
-            <div className="relative shrink-0">
-              <div className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--accent-presence)]/30 bg-[color-mix(in_oklch,var(--accent-presence)_12%,var(--bg-raised))] shadow-[0_0_12px_color-mix(in_oklch,var(--accent-presence)_18%,transparent)]">
-                {resolvedFamiliar ? (
-                  <FamiliarAvatar familiar={resolvedFamiliar} size="md" />
-                ) : (
-                  <Icon name="ph:users-three" width={20} className="text-[var(--accent-presence)]" />
-                )}
-              </div>
-              {/* Online/offline dot */}
-              <span
-                className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--bg-base)] ${daemonRunning ? "bg-[var(--color-success)]" : "bg-[var(--text-muted)]"}`}
-                title={daemonRunning ? "online" : "offline"}
-              />
-            </div>
-
-            {/* Name + subtitle */}
-            <div className="min-w-0 flex-1 pt-0.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <h2 className="min-w-0 truncate text-[length:var(--text-md)] font-semibold text-[var(--text-primary)]">
-                  {panelTitle}
-                </h2>
-              </div>
-              <p className="mt-0 truncate text-[length:var(--text-xs)] leading-snug text-[var(--text-muted)]">
-                {panelRole ? (
-                  <>
-                    <span className="text-[var(--text-secondary)]">{panelRole}</span>
-                    {" · "}
-                  </>
-                ) : null}
-                Runtime{" "}
-                <span className="font-mono">{panelRuntime}</span>
-              </p>
-            </div>
-
-          </div>
-        </div>
-        )}
-
-        {/* ── Surface title (cave-n3jg2) ──────────────────────────────────
-            The handoff names the surface once, in serif, with the session
-            count beside it and the one primary action on the right. The
-            identity dossier above stays for the all-familiars view — this
-            row is the surface's heading, not the familiar's. */}
         {!compact && (
-        <div className="flex items-center gap-3 px-4 pb-0 pt-3">
+        <div className="chat-list-heading flex items-center gap-3 px-4 pb-0 pt-3">
           <h1 className="chat-sessions-title min-w-0 truncate">Chats</h1>
           <span className="chat-sessions-count shrink-0">
             {mine.length} {mine.length === 1 ? "session" : "sessions"}
@@ -971,21 +916,16 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
             stay on one line. Work-kind and view controls live in the overflow
             menu so adding a filter cannot wrap the primary reading path. */}
         <div className="chat-sessions-toolbar mt-3 flex flex-wrap items-center gap-2 px-4 pb-3">
-          <label
+          <div
             role="search"
-            className={[
-              "chat-list-search-control flex h-8 min-w-0 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-raised)]/60 px-2.5 transition-colors focus-within:border-[var(--accent-presence)]/50 focus-within:bg-[var(--bg-raised)]",
-              compact
-                ? "max-w-[520px] flex-1"
-                : "min-w-[160px] max-w-[250px] flex-1",
-            ].join(" ")}
+            aria-label="Sessions"
+            className={`chat-list-search-control relative min-w-0 flex-1 ${compact ? "max-w-[520px]" : "min-w-[160px] max-w-[250px]"}`}
           >
-            <Icon name="ph:magnifying-glass" width={13} className="shrink-0 text-[var(--text-muted)]" />
-            <input
+            <SearchField
               ref={searchRef}
-              type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              shortcut={search ? undefined : "/"}
+              onChange={(event) => setSearch(event.target.value)}
               onKeyDown={(e) => {
                 if (e.key !== "Escape") return;
                 if (search) {
@@ -995,26 +935,22 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               }}
               placeholder="Filter sessions…"
               aria-label="Filter sessions"
-              className="min-w-0 flex-1 bg-transparent text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
             />
-            {!search && (
-              <kbd
-                aria-hidden
-                className="pointer-events-none shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-1 font-mono text-[length:var(--text-2xs)] leading-tight text-[var(--text-muted)]"
-              >
-                /
-              </kbd>
-            )}
             {search && (
-              <IconButton
-                icon="ph:x"
-                size="xs"
-                onClick={() => setSearch("")}
-                aria-label="Clear chat search"
-                className="shrink-0"
-              />
+              <div className="absolute inset-y-0 end-0 flex items-center">
+                <IconButton
+                  icon="ph:x"
+                  size="xs"
+                  onClick={() => {
+                    setSearch("");
+                    searchRef.current?.focus();
+                  }}
+                  aria-label="Clear chat search"
+                  className="ui-search-action"
+                />
+              </div>
             )}
-          </label>
+          </div>
           <IconButton
             icon="ph:globe"
             size="sm"
@@ -1107,18 +1043,10 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                 >
                   Show archived sessions
                 </PopoverItem>
-                <PopoverItem
-                  icon="ph:list-checks-bold"
-                  checked={selectMode}
-                  checkedRole="checkbox"
-                  onSelect={() => {
-                    setSelectMode((value) => !value);
-                    setSelectedIds(new Set());
-                  }}
-                >
-                  Select multiple chats
-                </PopoverItem>
               </OverflowMenu>
+              <Button variant="ghost" size="sm" leadingIcon="ph:list-checks-bold" aria-pressed={selectMode} aria-label={selectMode ? "Exit select mode" : "Select multiple chats"} onClick={() => { setSelectMode(!selectMode); setSelectedIds(new Set()); }}>
+                {selectMode ? "Cancel" : "Select"}
+              </Button>
               <Button
                 ref={sortAnchorRef}
                 variant="secondary"
@@ -1224,14 +1152,12 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
             <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
             <span className="min-w-0 truncate">{error}</span>
           </span>
-          <button
-            type="button"
+          <IconButton
+            icon="ph:x-bold"
+            size="xs"
             onClick={() => setError(null)}
             aria-label="Dismiss error"
-            className="focus-ring grid h-5 w-5 shrink-0 place-items-center rounded hover:bg-[var(--bg-raised)]"
-          >
-            <Icon name="ph:x-bold" width={10} aria-hidden />
-          </button>
+          />
         </div>
       )}
 
@@ -1687,13 +1613,13 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                                   ("ran"), because only it has the per-turn
                                   durations to add up; the list says what it
                                   actually knows. */}
-                              <span
+                              {statusKey === "running" ? <span
                                 className="chat-session-stat"
-                                data-live={statusKey === "running" ? "true" : undefined}
+                                data-live="true"
                                 title={`Open ${elapsed} — time since this chat was created, not time spent working`}
                               >
                                 open {elapsed}
-                              </span>
+                              </span> : null}
                               {adds > 0 ? (
                                 <span className="chat-session-stat" data-kind="adds" title={`${adds} lines added`}>
                                   +{adds}

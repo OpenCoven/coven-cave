@@ -1,5 +1,6 @@
 import type { ModelControlFamily, ModelControlValues } from "./model-control-capabilities.ts";
 import type { SessionOrigin } from "./types.ts";
+import { canonicalModelId } from "./canonical-model-id.ts";
 
 export const EXECUTION_ATTEMPT_SCHEMA_VERSION = 1 as const;
 export const EXECUTION_ATTEMPT_LEDGER_VERSION = 1 as const;
@@ -116,17 +117,6 @@ export type KnownDenominator = {
   total: number;
 };
 
-export type NumericAggregate = KnownDenominator & {
-  sum?: number;
-  average?: number;
-  min?: number;
-  max?: number;
-};
-
-export type DimensionAggregate = KnownDenominator & {
-  values: Array<{ value: string; attempts: number }>;
-};
-
 export type FamiliarExecutionSlice = {
   key: string;
   label?: string;
@@ -140,6 +130,10 @@ export type FamiliarExecutionSlice = {
   costUsd?: number;
   toolCalls: number;
   toolFailures: number;
+  /** Model slices only: providers seen for this canonical model, sorted. */
+  providers?: string[];
+  /** Model slices only: every raw spelling folded into this row, sorted. */
+  rawIds?: string[];
 };
 
 export type FamiliarExecutionCoverage = KnownDenominator & {
@@ -188,8 +182,6 @@ export type FamiliarExecutionAnalyticsWindow = {
    */
   days?: FamiliarExecutionDay[];
 };
-
-export type ExecutionAnalyticsWindow = FamiliarExecutionAnalyticsWindow;
 
 export type FamiliarExecutionAttemptProvenance = "live" | "backfilled";
 
@@ -241,10 +233,6 @@ export type FamiliarExecutionAnalyticsErrorResponse = {
   error: string;
 };
 
-export type FamiliarExecutionAnalyticsResponse =
-  | FamiliarExecutionAnalyticsSuccessResponse
-  | FamiliarExecutionAnalyticsErrorResponse;
-
 const SESSION_ORIGINS = new Set<SessionOrigin>([
   "chat",
   "mention",
@@ -266,9 +254,6 @@ const CONTROL_FAMILIES = new Set<ModelControlFamily>([
   "modalities",
   "tool-support",
 ]);
-const COVERAGE_FIELDS = new Set<ExecutionAttemptCoverageField>(
-  EXECUTION_ATTEMPT_COVERAGE_FIELDS,
-);
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -649,6 +634,33 @@ function slices(
     .sort((a, b) => b.attempts - a.attempts || a.key.localeCompare(b.key));
 }
 
+function rawModelId(attempt: ExecutionAttemptSnapshotV1): string | undefined {
+  return attempt.confirmedModel ?? attempt.forwardedModel ?? attempt.requestedModel;
+}
+
+/**
+ * One row per real model: spellings fold through `canonicalModelId`, the
+ * provider becomes its own field, and the raw strings stay for tooltips.
+ */
+function modelSlices(attempts: ExecutionAttemptSnapshotV1[]): FamiliarExecutionSlice[] {
+  const providers = new Map<string, Set<string>>();
+  const rawIds = new Map<string, Set<string>>();
+  const rows = slices(attempts, (attempt) => {
+    const raw = rawModelId(attempt);
+    if (!raw?.trim()) return undefined;
+    const { id, provider } = canonicalModelId(raw);
+    if (!id) return undefined;
+    if (provider) (providers.get(id) ?? providers.set(id, new Set()).get(id)!).add(provider);
+    (rawIds.get(id) ?? rawIds.set(id, new Set()).get(id)!).add(raw);
+    return id;
+  });
+  return rows.map((row) => ({
+    ...row,
+    providers: [...(providers.get(row.key) ?? [])].sort(),
+    rawIds: [...(rawIds.get(row.key) ?? [])].sort(),
+  }));
+}
+
 function aggregateWindow(
   attempts: ExecutionAttemptSnapshotV1[],
 ): FamiliarExecutionAnalyticsWindow {
@@ -689,12 +701,7 @@ function aggregateWindow(
     ...(totalCost !== undefined ? { costUsd: totalCost } : {}),
     toolCalls,
     toolFailures: toolStatuses.get("error") ?? 0,
-    models: slices(
-      attempts,
-      (attempt) => attempt.confirmedModel ??
-        attempt.forwardedModel ??
-        attempt.requestedModel,
-    ),
+    models: modelSlices(attempts),
     harnesses: slices(
       attempts,
       (attempt) => attempt.harnessId
@@ -823,11 +830,4 @@ export function buildFamiliarExecutionAnalytics(args: {
     recentAttempts: attempts.slice(0, recentLimit).map(publicExecutionAttempt),
     backfill: args.backfill ?? { state: "not-started", imported: 0 },
   };
-}
-
-export function isExecutionAttemptCoverageField(
-  value: unknown,
-): value is ExecutionAttemptCoverageField {
-  return typeof value === "string" &&
-    COVERAGE_FIELDS.has(value as ExecutionAttemptCoverageField);
 }

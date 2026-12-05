@@ -1,8 +1,9 @@
 "use client";
 
+import { Button as CaveAction } from "@/components/ui/button";
 import "@/styles/workspace-sidebar.css";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cancelHoverPrefetch, hoverPrefetchConversation, prefetchConversation } from "@/lib/conversation-cache";
 import { chatBrowseEmptyMessage, effectiveChatBrowseScope, scopeChatBrowseSessions, type ChatBrowseScope } from "@/lib/chat-browse-scope";
 import { useMinuteTick } from "@/lib/use-minute-tick";
@@ -216,8 +217,7 @@ function ThreadSummary({ session, title, project, prStatus, now, attentionLabel,
   const running = session.status === "running";
   const branch = sessionWorkBranch(session);
   const lastActive = bareTimeAt(session.updated_at || session.created_at, now);
-  // Title first in the DOM so assistive tech reads it first; the head line
-  // (project · time) is ordered above it visually in workspace-sidebar.css.
+  // Keep the chat title first in both reading and visual order.
   return (
     <span className="cnav__thread-copy">
       <span className="cnav__thread-line">
@@ -469,7 +469,7 @@ function ThreadRow({
       {attentionDescription ? (
         <span id={attentionDescriptionId} className="sr-only">{attentionDescription}</span>
       ) : null}
-      {confirming ? (
+      {selectMode ? null : confirming ? (
         <span className="cnav__confirm">
           <button type="button" onClick={onCancelDelete} className="cnav__confirm-cancel focus-ring">
             Cancel
@@ -682,6 +682,7 @@ export function SidebarChatsSection({
     return rows;
   }, [pinnedSessions, attentionSessions, recentBuckets, showAllByKey]);
 
+  const selectTrigger = useRef<HTMLButtonElement>(null);
   const select = useMultiSelect(visibleThreads, (session) => session.id);
   // The rows at the top of the rail are the likeliest next click: warm their
   // transcripts while idle so opening one paints from cache. Keyed on the rows
@@ -757,7 +758,14 @@ export function SidebarChatsSection({
     // Playwright specs select `.chat-sidebar` — including warmup.setup.ts,
     // which every e2e run depends on — so dropping these class names would
     // break the suite far outside this component (cave-fh9so).
-    <div className="workspace-sidebar chat-sidebar chat-sidebar__embedded cnav">
+    <div className="workspace-sidebar chat-sidebar chat-sidebar__embedded cnav" data-selecting={select.selectMode || undefined}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && select.selectMode && !composerOpen && !event.defaultPrevented) {
+          event.stopPropagation();
+          select.exit();
+          selectTrigger.current?.focus();
+        }
+      }}>
         {/* Selection sits beside the collapse control, never nested inside it. */}
         {/* The whole row is the control, mirroring the collapsed spine — the
             icon is decoration inside it, not a nested <button> (which would be
@@ -779,15 +787,17 @@ export function SidebarChatsSection({
         {/* Entering select mode is its own control rather than a row gesture:
             the rows are already overloaded (⌥-click splits, drag splits), and
             a long-press or modifier would be a fourth meaning on one target. */}
-        {!select.selectMode && visibleThreads.length > 1 ? (
+        {select.selectMode || visibleThreads.length > 1 ? (
           <button
             type="button"
             className="cnav__select-enter focus-ring"
-            title="Select chats to broadcast a message to"
-            onClick={() => select.setSelectMode(true)}
+            ref={selectTrigger}
+            aria-pressed={select.selectMode}
+            title={select.selectMode ? "Cancel selection" : "Select chats to broadcast a message to"}
+            onClick={() => select.selectMode ? select.exit() : select.setSelectMode(true)}
           >
-            <Icon name="ph:list-checks-bold" width={13} aria-hidden />
-            <span>Select</span>
+            <Icon name={select.selectMode ? "ph:x" : "ph:list-checks-bold"} width={15} aria-hidden />
+            <span>{select.selectMode ? "Cancel" : "Select"}</span>
           </button>
         ) : null}
         </div>
@@ -797,7 +807,6 @@ export function SidebarChatsSection({
               allSelected={select.allSelected(visibleThreads)}
               count={select.selectedCount}
               onToggleSelectAll={() => select.toggleSelectAll(visibleThreads)}
-              onCancel={select.exit}
             >
               <button
                 type="button"
@@ -835,9 +844,9 @@ export function SidebarChatsSection({
         >
           <nav aria-label="Chat threads">
           {!hasSearch && outOfScopeActiveSession ? (
-            <section aria-label="Open chat outside this project">
+            <section aria-label={browseScope?.familiarIds !== undefined ? "Open chat outside these filters" : "Open chat outside this project"}>
               <div className="cnav__label">
-                <span className="cnav__label-text">Outside this project</span>
+                <span className="cnav__label-text">{browseScope?.familiarIds !== undefined ? "Outside these filters" : "Outside this project"}</span>
                 <span className="cnav__label-rule" aria-hidden />
               </div>
               <ul>
@@ -969,9 +978,9 @@ export function SidebarChatsSection({
               <div className="cnav__empty" role="alert">
                 <p>Couldn&apos;t load chats. They&apos;re safe, and Cave retries automatically.</p>
                 {onSessionsChanged ? (
-                  <button type="button" className="ui-btn ui-btn--sm mt-2" aria-label="Retry loading chats" onClick={() => onSessionsChanged()}>
+                  <CaveAction type="button" variant="ghost" size="sm" className="mt-2" aria-label="Retry loading chats" onClick={() => onSessionsChanged()}>
                     Retry
-                  </button>
+                  </CaveAction>
                 ) : null}
               </div>
               ) : (

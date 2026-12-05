@@ -7,6 +7,8 @@
 // followed by the failed node's validated text in reading order (#6067).
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
+import { Switch } from "@opencoven/ui/components/ui/switch";
+import { Tabs } from "./ui/tabs";
 
 import { partitionStreamingMarkdown } from "@/lib/streaming-markdown-blocks";
 import {
@@ -146,7 +148,7 @@ describe("ChatUiBlock", () => {
 
     const toggle = renderer.root.find((node) => node.props.role === "switch");
     expect(toggle.props["aria-checked"]).toBe(false);
-    act(() => toggle.props.onClick());
+    act(() => renderer.root.findByType(Switch).props.onCheckedChange(true));
     expect(renderer.root.find((node) => node.props.role === "switch").props["aria-checked"]).toBe(true);
     expect(stats(renderer).Monthly).toBe("$483.33");
 
@@ -541,7 +543,8 @@ describe("ChatUiBlock", () => {
     act(() => input().props.onChange({ currentTarget: { value: "x".repeat(120) } }));
     expect(input().props.value).toHaveLength(80);
 
-    act(() => tabs()[1].props.onClick());
+    const tabControl = renderer.root.findByType(Tabs);
+    act(() => tabControl.props.onChange(tabControl.props.items[1].id));
     expect(tabs().map((tab) => tab.props["aria-selected"])).toEqual([false, true]);
     expect(panel().props["aria-labelledby"]).toBe(tabs()[1].props.id);
     expect(panel().findAll((node) => node.type === "li").map(textOf)).toEqual(["Startup is 40% faster", "The inbox is quieter"]);

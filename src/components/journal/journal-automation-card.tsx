@@ -1,5 +1,7 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { pendingIntentMap } from "@/lib/automations/pending-intent-store";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -384,10 +386,11 @@ export function JournalAutomationCard({
             The Coven daemon&apos;s Automations service isn&apos;t reachable, so {familiarName}&apos;s daily
             reflection can&apos;t be scheduled or run from here. Start or update the daemon, then retry.
           </p>
-          <details className="journal-details">
-            <summary>Details</summary>
-            <code>{state.error}</code>
-          </details>
+          <Disclosure className="journal-details" summary="Details" preview="Error message">
+            <DisclosureSection>
+              <code>{state.error}</code>
+            </DisclosureSection>
+          </Disclosure>
           <Button size="xs" leadingIcon="ph:arrow-clockwise" onClick={() => { void load(); }}>
             Retry
           </Button>
@@ -398,10 +401,11 @@ export function JournalAutomationCard({
             <Icon name="ph:warning" width={12} aria-hidden />
             Couldn&apos;t load the daily reflection schedule.
           </p>
-          <details className="journal-details">
-            <summary>Details</summary>
-            <code>{state.error}</code>
-          </details>
+          <Disclosure className="journal-details" summary="Details" preview="Error message">
+            <DisclosureSection>
+              <code>{state.error}</code>
+            </DisclosureSection>
+          </Disclosure>
           <Button size="xs" leadingIcon="ph:arrow-clockwise" onClick={() => { void load(); }}>
             Retry
           </Button>
@@ -409,17 +413,12 @@ export function JournalAutomationCard({
       ) : (
         <>
           <div className="journal-auto__row">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={enabled}
+            <Switch
+              checked={enabled}
               aria-label={`Daily reflection for ${familiarName}`}
-              className={`journal-auto__switch focus-ring${enabled ? " is-on" : ""}`}
               disabled={busy !== null}
-              onClick={() => { void save(!enabled, saveHour, saveRuntime, "toggle"); }}
-            >
-              <span className="journal-auto__knob" aria-hidden />
-            </button>
+              onCheckedChange={() => { void save(!enabled, saveHour, saveRuntime, "toggle"); }}
+            />
             <span className="journal-auto__label" id="journal-auto-time-label">
               Reflect every day at
             </span>
@@ -502,10 +501,11 @@ export function JournalAutomationCard({
                 need signing in — check it with <code>coven doctor</code>, or pick another harness above.
               </p>
               {lastRun?.sessionId ? (
-                <details className="journal-details">
-                  <summary>Details</summary>
-                  <code>coven attach {lastRun.sessionId}</code>
-                </details>
+                <Disclosure className="journal-details" summary="Details" preview="Session command">
+                  <DisclosureSection>
+                    <code>coven attach {lastRun.sessionId}</code>
+                  </DisclosureSection>
+                </Disclosure>
               ) : null}
             </div>
           ) : null}
@@ -539,10 +539,11 @@ export function JournalAutomationCard({
                 {lastRunFailure?.hint ?? "Open the session for the full log, or Run now to try again."}
               </p>
               {lastRun?.sessionId ? (
-                <details className="journal-details">
-                  <summary>Details</summary>
-                  <code>coven attach {lastRun.sessionId}</code>
-                </details>
+                <Disclosure className="journal-details" summary="Details" preview="Session command">
+                  <DisclosureSection>
+                    <code>coven attach {lastRun.sessionId}</code>
+                  </DisclosureSection>
+                </Disclosure>
               ) : null}
             </div>
           ) : null}

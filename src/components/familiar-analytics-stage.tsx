@@ -1,5 +1,7 @@
 "use client";
 
+import { FamiliarHealCard } from "@/components/familiar-heal-card";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ANALYTICS_WINDOWS,
@@ -277,7 +279,8 @@ export const StatBand = memo(function StatBand({
         front={
           <>
             <StatHead label="Activity" icon="ph:arrows-clockwise" />
-            <b className={`fa-stat__value${activeNow ? " is-good" : ""}`}>{activeNow ? "Active" : "Idle"}</b>
+            {/* Activity is a state, not a pass/fail: it stays neutral (issue 6357). */}
+            <b className="fa-stat__value">{activeNow ? "Active" : "Idle"}</b>
             <span className="fa-stat__sub">
               {sessions.length} session{sessions.length === 1 ? "" : "s"} in window
             </span>
@@ -425,7 +428,7 @@ export const StatBand = memo(function StatBand({
         front={
           <>
             <StatHead label="Self-heal" icon="ph:arrows-clockwise" />
-            <b className={`fa-stat__value${healRequests.length === 0 ? " is-good" : " is-warn"}`}>
+            <b className={`fa-stat__value${healRequests.length === 0 ? "" : " is-warn"}`}>
               {healRequests.length}
             </b>
             <span className="fa-stat__sub">open request{healRequests.length === 1 ? "" : "s"}</span>
@@ -471,9 +474,12 @@ export const StatBand = memo(function StatBand({
       <section className="fa-stat fa-stat--pulse" aria-label="14-day pulse">
         <span className="fa-stat__head">
           14-day pulse
-          <button
+          <CovenButton
+            variant="ghost"
+            density="compact"
+            size="icon"
             type="button"
-            className="fa-icon-btn fa-icon-btn--xs focus-ring"
+            className="fa-icon-btn focus-ring"
             onClick={onTogglePulse}
             aria-expanded={pulseOpen}
             title={pulseOpen ? "Collapse the activity detail" : "Expand the activity detail"}
@@ -484,7 +490,7 @@ export const StatBand = memo(function StatBand({
               width={11}
               aria-hidden
             />
-          </button>
+          </CovenButton>
         </span>
         <PulseBars
           pulse={pulse}
@@ -504,20 +510,6 @@ export const StatBand = memo(function StatBand({
 });
 
 // ─── Self-heal strip ────────────────────────────────────────────────────────
-
-const HEAL_ACTION_ICON: Record<SelfHealRequest["actionKind"], Parameters<typeof Icon>[0]["name"]> = {
-  "fix-contract": "ph:file-text",
-  "write-memory": "ph:brain",
-  "request-skill": "ph:lock-simple",
-  manual: "ph:wrench-bold",
-};
-
-const HEAL_ACTION_LABEL: Record<SelfHealRequest["actionKind"], string> = {
-  "fix-contract": "Fix contract",
-  "write-memory": "Capture memory",
-  "request-skill": "Request skill",
-  manual: "Review",
-};
 
 /** Cards per viewport page — the dot pager and the arrows both step by one
  *  full track width, so this is only used to size the dot count. */
@@ -545,6 +537,7 @@ export const SelfHealStrip = memo(function SelfHealStrip({
   onViewAll: () => void;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const dragged = useRef(false);
   const [page, setPage] = useState(0);
   const pageCount = Math.max(1, Math.ceil(requests.length / HEAL_PAGE_SIZE));
 
@@ -554,6 +547,7 @@ export const SelfHealStrip = memo(function SelfHealStrip({
   const onPointerDown = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     const el = trackRef.current;
     if (!el || event.button !== 0) return;
+    dragged.current = false;
     const startX = event.clientX;
     const startLeft = el.scrollLeft;
     let moved = 0;
@@ -568,15 +562,12 @@ export const SelfHealStrip = memo(function SelfHealStrip({
         ev.preventDefault();
       }
     };
-    const up = (ev: MouseEvent) => {
+    const up = () => {
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up, true);
       el.classList.remove("is-grabbing");
       el.style.scrollBehavior = previousBehavior;
-      if (moved > 4) {
-        ev.stopPropagation();
-        ev.preventDefault();
-      }
+      dragged.current = moved > 4;
     };
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up, true);
@@ -642,10 +633,10 @@ export const SelfHealStrip = memo(function SelfHealStrip({
           <Icon name="ph:hand-grabbing" width={12} aria-hidden />
           drag to scroll · select a card for detail
         </span>
-        <button type="button" className="fa-ghost-btn focus-ring" onClick={onViewAll} title="Open the full request board">
+        <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onViewAll} title="Open the full request board">
           <Icon name="ph:arrows-out-simple" width={11} aria-hidden />
           Board
-        </button>
+        </CovenButton>
         {pageCount > 1 ? (
           <>
             <span className="fa-dots" role="group" aria-label="Request pages">
@@ -661,22 +652,28 @@ export const SelfHealStrip = memo(function SelfHealStrip({
               ))}
             </span>
             <span className="fa-band-page">{page + 1} / {pageCount}</span>
-            <button
+            <CovenButton
+              variant="ghost"
+              density="compact"
+              size="icon"
               type="button"
-              className="fa-icon-btn fa-icon-btn--xs focus-ring"
+              className="fa-icon-btn focus-ring"
               onClick={() => step(-1)}
               aria-label="Previous requests"
             >
               <Icon name="ph:caret-left" width={11} aria-hidden />
-            </button>
-            <button
+            </CovenButton>
+            <CovenButton
+              variant="ghost"
+              density="compact"
+              size="icon"
               type="button"
-              className="fa-icon-btn fa-icon-btn--xs focus-ring"
+              className="fa-icon-btn focus-ring"
               onClick={() => step(1)}
               aria-label="More requests"
             >
               <Icon name="ph:caret-right" width={11} aria-hidden />
-            </button>
+            </CovenButton>
           </>
         ) : null}
       </div>
@@ -684,55 +681,20 @@ export const SelfHealStrip = memo(function SelfHealStrip({
         ref={trackRef}
         className="fa-heal-track"
         onMouseDown={onPointerDown}
+        onClickCapture={(event) => {
+          if (event.detail && dragged.current) {
+            dragged.current = false;
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
         onScroll={onScroll}
         tabIndex={0}
         role="list"
         aria-label={`${requests.length} open self-heal requests`}
       >
-        {requests.map((request, index) => (
-          <article
-            key={request.id}
-            className={`fa-heal-card fa-heal-card--${request.severity}`}
-            role="listitem"
-          >
-            <span className="fa-heal-card__ghost" aria-hidden>{index + 1}</span>
-            <span className="fa-heal-card__wash" aria-hidden />
-            <button
-              type="button"
-              className="fa-heal-card__open focus-ring"
-              onClick={() => onInspect(request)}
-              title="Open request details"
-            >
-              <span className="fa-heal-card__crest" aria-hidden>
-                <Icon name={HEAL_ACTION_ICON[request.actionKind]} width={12} />
-              </span>
-              <span className="fa-heal-card__ident">
-                <b className="fa-heal-card__title">{request.title}</b>
-                <span className="fa-heal-card__source">{request.source}</span>
-              </span>
-            </button>
-            <p className="fa-heal-card__detail">{request.detail}</p>
-            <div className="fa-heal-card__foot">
-              <button
-                type="button"
-                className="fa-heal-card__btn focus-ring"
-                onClick={() => onInspect(request)}
-              >
-                {request.suggestedAction || HEAL_ACTION_LABEL[request.actionKind]}
-              </button>
-              {request.traceSessionId ? (
-                <button
-                  type="button"
-                  className="fa-heal-card__trace focus-ring"
-                  title="Trace the thread behind this request"
-                  aria-label={`Trace ${request.title}`}
-                  onClick={() => onTrace(request)}
-                >
-                  <Icon name="ph:tree-structure" width={11} aria-hidden />
-                </button>
-              ) : null}
-            </div>
-          </article>
+        {requests.map((request) => (
+          <FamiliarHealCard key={request.id} request={request} presentation="strip" onInspect={onInspect} onTrace={onTrace} />
         ))}
       </div>
     </section>
@@ -789,10 +751,10 @@ export const PulseOverlay = memo(function PulseOverlay({
           {peak && peak.count > 0 ? ` · peak ${peak.label}` : ""}
         </span>
         <span className="fa-band-hint">select a bar to filter the session list</span>
-        <button type="button" className="fa-ghost-btn focus-ring" onClick={onClose} title="Collapse · Esc">
+        <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onClose} title="Collapse · Esc">
           <Icon name="ph:arrows-in-simple" width={12} aria-hidden />
           Collapse
-        </button>
+        </CovenButton>
       </div>
       <FamiliarActivityLattice
         lattice={lattice}
@@ -800,19 +762,19 @@ export const PulseOverlay = memo(function PulseOverlay({
         selectedDayKey={selectedDayKey}
       />
       <div className="fa-pulse-panel__stats">
-        <span className="fa-pulse-stat fa-pulse-stat--good">
+        <span className="fa-pulse-stat fa-pulse-stat--neutral">
           <b>{peak?.count ?? 0}</b>
           <span>Peak day{peak && peak.count > 0 ? ` · ${peak.label}` : ""}</span>
           <small>
             {mean > 0 && peak ? `${(peak.count / mean).toFixed(1)}× the ${pulse.length}-day mean` : "no sessions yet"}
           </small>
         </span>
-        <span className="fa-pulse-stat fa-pulse-stat--accent">
+        <span className="fa-pulse-stat fa-pulse-stat--neutral">
           <b>{mean.toFixed(1)}</b>
           <span>Sessions per day</span>
           <small>{total} over {pulse.length} days</small>
         </span>
-        <span className="fa-pulse-stat fa-pulse-stat--warn">
+        <span className="fa-pulse-stat fa-pulse-stat--neutral">
           <b>{quiet?.count ?? 0}</b>
           <span>Quiet day{quiet ? ` · ${quiet.label}` : ""}</span>
           <small>{pulse.filter((day) => day.count === 0).length} empty days in the window</small>

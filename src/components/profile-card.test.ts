@@ -33,7 +33,6 @@ describe("Profile card wiring (cave-ujbr)", () => {
       "pfc-rail",
       "pfc-wordmark",
       "pfc-nameplate",
-      "pfc-rail-chip",
       "pfc-stat-band",
       "pfc-heatmap",
       "pfc-panels",
@@ -45,6 +44,9 @@ describe("Profile card wiring (cave-ujbr)", () => {
     // Numbers come from the pure model; the heatmap carries an SR summary.
     assert.match(source, /buildProfileCardViewModel/);
     assert.match(source, /role="img" aria-label=\{summary\}/);
+    assert.doesNotMatch(source, /pfc-rail-chip/);
+    assert.match(source, /pfc-collab-name">\{familiar\.display_name\}/, "collaborator names display without hover");
+    assert.match(source, /trend \? \([\s\S]*?<Sparkline/, "trend chart is conditional");
     // Live like the analytics page, avatar via the sidecar-auth-safe image.
     assert.match(source, /usePausablePoll/);
     assert.match(source, /AuthedImage/);
@@ -84,25 +86,17 @@ describe("Profile card wiring (cave-ujbr)", () => {
     assert.doesNotMatch(source, /\/\?mode=(?:familiars|settings)/, "profile navigation never targets invalid workspace modes");
   });
 
-  it("keeps the profile card fixed-dark and monospace, scoped under .pfc-*", () => {
+  it("keeps the fixed-dark card's data monospace and sets plain serif headings and square heatmap cells", () => {
     const css = readFileSync(new URL("../styles/profile-card.css", import.meta.url), "utf8");
-    assert.match(css, /\.pfc-page \{/);
-    assert.match(css, /--font-jetbrains-mono/);
-    assert.match(
-      css,
-      /\.pfc-heatmap-grid \{[\s\S]{0,180}?width: 100%;[\s\S]{0,80}?min-width: 0;/,
-      "every adaptive range distributes its week columns across the full width",
-    );
-    assert.match(
-      css,
-      /\n\.pfc-cell \{[\s\S]{0,140}?height: 9px;/,
-      "short-history heatmaps stay compact while spanning the card",
-    );
-    assert.doesNotMatch(
-      css.match(/\n\.pfc-cell \{[^}]*\}/)?.[0] ?? "",
-      /aspect-ratio/,
-      "cell width never increases the profile heatmap height",
-    );
+    assert.match(css, /\.pfc-page \{[^}]*--font-mono/);
+    for (const heading of ["pfc-wordmark", "pfc-nameplate"]) {
+      const rules = css.match(new RegExp(`\\.${heading} \\{([^}]+)\\}`))?.[1] ?? "";
+      assert.match(rules, /var\(--font-serif\)/);
+      assert.doesNotMatch(rules, /gradient/);
+    }
+    const cell = css.match(/\n\.pfc-cell \{[^}]*\}/)?.[0] ?? "";
+    assert.match(cell, /aspect-ratio: 1/);
+    assert.doesNotMatch(cell, /height:/);
     // The mint activity ramp — all five heatmap levels are styled.
     for (const level of [0, 1, 2, 3, 4]) {
       assert.match(css, new RegExp(`\\.pfc-cell\\[data-level="${level}"\\]`));
@@ -122,16 +116,15 @@ describe("Profile card wiring (cave-ujbr)", () => {
     assert.doesNotMatch(css, /max-width: 1200px/);
   });
 
-  it("reports a familiar's memory as unknown rather than a confirmed zero", async () => {
-    // The canonical vault supplied this count and now lives in the dedicated
-    // memory application. The tile must read "—", not "0": Cave is in no
-    // position to state how many memories a familiar has.
+  it("says a familiar's memory count is unavailable rather than a dash or a zero", async () => {
+    // #6357: the card used to print "—" while the roster showed a count. It now
+    // reads the roster's workspace-memory source; when that read fails the tile
+    // says "unavailable" (never "0", never a bare dash).
     //
-    // The related guarantee this case used to carry still matters — memory
-    // availability never lands in `errors`. That list is what makes ProfileCard
-    // abort a refresh and keep stale data, so an enrichment landing there meant
-    // every refresh off Cave's own host failed permanently over data that had
-    // loaded fine.
+    // Memory availability still never lands in `errors`. That list is what makes
+    // ProfileCard abort a refresh and keep stale data, so an enrichment landing
+    // there meant every refresh off Cave's own host failed permanently over data
+    // that had loaded fine.
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (async (url: RequestInfo | URL) => {
       const value = String(url);
@@ -141,7 +134,9 @@ describe("Profile card wiring (cave-ujbr)", () => {
               ok: true,
               familiars: [{ id: "cody", display_name: "Cody", role: "agent" }],
             }
-          : { ok: true, sessions: [] };
+          : value.startsWith("/api/memory")
+            ? { ok: false, error: "memory offline" }
+            : { ok: true, sessions: [] };
       return { ok: true, status: 200, json: async () => body } as Response;
     }) as typeof fetch;
 
@@ -153,8 +148,41 @@ describe("Profile card wiring (cave-ujbr)", () => {
       );
 
       assert.equal(data.memoryAvailability, "unavailable");
-      assert.equal(memoryTile?.value, "—");
+      assert.equal(memoryTile?.value, "unavailable");
       assert.deepEqual(viewModel.errors, []);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("counts the same workspace memory the roster does", async () => {
+    const originalFetch = globalThis.fetch;
+    const requested: string[] = [];
+    globalThis.fetch = (async (url: RequestInfo | URL) => {
+      const value = String(url);
+      requested.push(value);
+      const body =
+        value === "/api/familiars"
+          ? { ok: true, familiars: [{ id: "cody", display_name: "Cody", role: "agent" }] }
+          : value.startsWith("/api/memory")
+            ? {
+                ok: true,
+                entries: [
+                  { familiarId: "cody", relPath: "a.md", modified: "2026-10-30T00:00:00.000Z" },
+                  { familiarId: "cody", relPath: "b.md", modified: "2026-10-30T00:00:00.000Z" },
+                  { familiarId: "nova", relPath: "c.md", modified: "2026-10-30T00:00:00.000Z" },
+                ],
+              }
+            : { ok: true, sessions: [] };
+      return { ok: true, status: 200, json: async () => body } as Response;
+    }) as typeof fetch;
+
+    try {
+      const data = await loadProfileCardData("familiar", "cody");
+      const viewModel = buildProfileCardViewModel(data);
+      assert.ok(requested.includes("/api/memory?familiarId=cody"));
+      assert.ok(requested.includes("/api/sessions/list?classifyFamiliarWorkspace=1"));
+      assert.equal(viewModel.model.statTiles.find((tile) => tile.label === "memories")?.value, "2");
     } finally {
       globalThis.fetch = originalFetch;
     }

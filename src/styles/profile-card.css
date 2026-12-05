@@ -14,7 +14,6 @@
   --pfc-border-soft: #1d1d22;
   --pfc-text: #f2f2f5;
   --pfc-dim: #8f9098;
-  --pfc-faint: #5d5e66;
   --pfc-glow: 0 0 14px rgba(255, 255, 255, 0.38);
   --pfc-mint-0: #17171b;
   --pfc-mint-1: #1c3a30;
@@ -33,7 +32,7 @@
   padding: clamp(12px, 3vw, 40px);
   background: var(--pfc-bg);
   color: var(--pfc-text);
-  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--text-base);
 }
 
@@ -119,16 +118,8 @@
 
 .pfc-wordmark {
   align-self: flex-start;
-  padding: var(--space-1) var(--space-3) var(--space-1) 2px;
-  font-size: clamp(24px, 2.6vw, 34px);
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font: 500 var(--text-display)/var(--leading-tight) var(--font-serif), serif;
   color: var(--pfc-wordmark);
-  text-shadow: var(--pfc-glow);
-  /* Reference card's checkerboard behind the category wordmark. */
-  background:
-    repeating-conic-gradient(rgba(255, 255, 255, 0.05) 0% 25%, transparent 0% 50%)
-    0 0 / 16px 16px;
 }
 
 .pfc-avatar {
@@ -158,18 +149,9 @@
 
 .pfc-nameplate {
   margin: 0;
-  padding: 6px var(--space-3);
-  font-size: clamp(20px, 2.2vw, 26px);
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-align: center;
+  font: 500 var(--text-display)/var(--leading-tight) var(--font-serif), serif;
   color: var(--pfc-text);
-  text-shadow: var(--pfc-glow);
-  /* Halftone strip behind the name, as in the reference. */
-  background:
-    radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px)
-    0 0 / 6px 6px,
-    var(--pfc-raised);
+  overflow-wrap: anywhere;
 }
 
 .pfc-handle {
@@ -186,32 +168,6 @@
   overflow-wrap: anywhere;
 }
 
-.pfc-rail-chip {
-  margin-top: auto;
-  display: flex;
-  align-items: stretch;
-  gap: 10px;
-}
-.pfc-rail-chip-label {
-  flex: 1;
-  align-self: center;
-  color: var(--pfc-dim);
-  font-size: var(--text-sm);
-  line-height: 1.4;
-}
-.pfc-rail-chip-value {
-  display: grid;
-  place-items: center;
-  min-width: 96px;
-  padding: 10px var(--space-4);
-  border: 1px solid var(--pfc-border);
-  border-radius: 6px;
-  background: var(--pfc-raised);
-  font-size: 26px;
-  font-weight: 700;
-  text-shadow: var(--pfc-glow);
-}
-
 /* ── Main column ────────────────────────────────────────────────────── */
 
 .pfc-main {
@@ -223,7 +179,8 @@
 
 .pfc-stat-band {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   border-bottom: 1px solid var(--pfc-border-soft);
 }
 .pfc-stat {
@@ -240,22 +197,32 @@
   font-size: var(--text-sm);
 }
 .pfc-stat-value {
+  margin-top: auto;
   font-size: clamp(24px, 2.6vw, 34px);
   font-weight: 700;
   text-shadow: var(--pfc-glow);
 }
 
+.pfc-stat-value[data-unavailable="true"] {
+  color: var(--pfc-dim);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+
 /* ── Heatmap ────────────────────────────────────────────────────────── */
 
 .pfc-heatmap-panel {
+  container-type: inline-size;
   padding: 14px 18px 10px;
   border-bottom: 1px solid var(--pfc-border-soft);
 }
 .pfc-heatmap-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
   margin-bottom: 10px;
 }
 .pfc-heatmap-head h2 {
@@ -265,41 +232,58 @@
   color: var(--pfc-dim);
 }
 .pfc-legend {
+  margin-inline-start: auto;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: var(--pfc-faint);
+  color: var(--pfc-dim);
   font-size: 9px;
   letter-spacing: 0.08em;
 }
 .pfc-legend .pfc-cell {
-  width: 9px;
-  height: 9px;
+  width: var(--space-2);
 }
 
+.pfc-heatmap-scroll {
+  /* Open on the newest weeks, while the dates still read left to right. */
+  display: flex;
+  flex-direction: row-reverse;
+  overflow-x: auto;
+}
+.pfc-heatmap-scroll-hint {
+  display: none;
+  margin: 0 0 var(--space-2);
+  color: var(--pfc-dim);
+  font-size: var(--text-xs);
+}
+/* 53 week columns at 12px, with a 3px gap between columns. */
+@container (width < 792px) {
+  .pfc-heatmap-scroll-hint {
+    display: block;
+  }
+}
 .pfc-heatmap {
   --pfc-heat-gap: 3px;
-  overflow-x: auto;
   padding-bottom: var(--space-1);
 }
-.pfc-heatmap-grid {
-  display: flex;
+.pfc-heatmap-grid,
+.pfc-heatmap-months {
+  display: grid;
+  grid-template-columns: repeat(var(--pfc-heat-columns), minmax(0, 1fr));
   gap: var(--pfc-heat-gap);
-  width: 100%;
-  min-width: 0;
+  width: min(100%, calc(var(--pfc-heat-columns) * (var(--space-4) + var(--pfc-heat-gap)) - var(--pfc-heat-gap)));
+}
+.pfc-heatmap-scroll .pfc-heatmap {
+  flex: 1 0 calc(var(--pfc-heat-columns) * (var(--space-3) + var(--pfc-heat-gap)) - var(--pfc-heat-gap));
 }
 .pfc-week {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--pfc-heat-gap);
-  flex: 1;
 }
 .pfc-cell {
   display: block;
   width: 100%;
-  height: 9px;
-  min-width: 8px;
-  border-radius: 2px;
+  aspect-ratio: 1;
   background: var(--pfc-tile);
 }
 .pfc-cell[data-level="0"] { background: var(--pfc-mint-0); }
@@ -310,11 +294,8 @@
 .pfc-cell--pad { background: transparent; }
 
 .pfc-heatmap-months {
-  display: grid;
-  width: 100%;
-  min-width: 0;
   margin-top: 6px;
-  color: var(--pfc-faint);
+  color: var(--pfc-dim);
   font-size: 9px;
   letter-spacing: 0.08em;
 }
@@ -383,7 +364,7 @@
   text-shadow: var(--pfc-glow);
 }
 .pfc-panel-sub {
-  color: var(--pfc-faint);
+  color: var(--pfc-dim);
   font-size: var(--text-2xs);
 }
 .pfc-panel-rule {
@@ -406,32 +387,48 @@
 }
 .pfc-collab-empty {
   margin: 0;
-  color: var(--pfc-faint);
+  color: var(--pfc-dim);
   font-size: var(--text-sm);
 }
 .pfc-collab-row {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
 }
 .pfc-collab-tile {
   display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: calc(var(--space-8) * 3);
+  border-radius: var(--radius-sm);
+  color: var(--pfc-text);
+  text-align: center;
+}
+.pfc-collab-avatar {
+  display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: calc(var(--space-6) * 2);
+  aspect-ratio: 1;
   border: 1px solid var(--pfc-border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--pfc-raised);
   overflow: hidden;
-  flex: none;
 }
-.pfc-collab-tile img {
+.pfc-collab-avatar img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.pfc-collab-name {
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.pfc-collab-tile:hover .pfc-collab-name,
+.pfc-collab-tile:focus-visible .pfc-collab-name {
+  text-decoration: underline;
 }
 
 /* ── Footer ─────────────────────────────────────────────────────────── */
@@ -475,10 +472,14 @@
     max-width: 240px;
   }
   .pfc-stat-band {
-    grid-template-columns: repeat(2, 1fr);
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .pfc-stat:nth-child(3) {
+  .pfc-stat:nth-child(odd) {
     border-left: none;
+  }
+  .pfc-stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .pfc-stat:nth-child(n + 3) {
     border-top: 1px solid var(--pfc-border-soft);

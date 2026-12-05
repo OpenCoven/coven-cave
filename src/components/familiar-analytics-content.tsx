@@ -1,5 +1,7 @@
 "use client";
 
+import { FamiliarHealCard, HEAL_ACTION_ICON, HEAL_ACTION_LABEL } from "@/components/familiar-heal-card";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FamiliarAnalyticsModel } from "@/components/familiar-analytics-data";
 import type {
@@ -10,6 +12,8 @@ import type {
 import type { FeedbackSliceStat, MessageFeedbackRollup } from "@/lib/message-feedback-rollup";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { COUNT_DEFINITIONS, COUNT_LABELS } from "@/lib/familiar-counts";
+import { RENOWN_TIERS } from "@/lib/familiar-renown";
 import { Modal } from "@/components/ui/modal";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Sparkline, type SparkPoint } from "@/components/ui/sparkline";
@@ -711,29 +715,31 @@ const RecentSessionsBody = memo(function RecentSessionsBody({
       )}
       {filtered.length > SESSIONS_PAGE_SIZE ? (
         <div className="fa-pager">
-          <button
+          <Button
             type="button"
-            className="fa-pager__btn focus-ring"
+            size="xs"
+            variant="ghost"
+            leadingIcon="ph:caret-left"
             disabled={safePage === 0}
             onClick={() => setPage((p) => Math.max(0, p - 1))}
             aria-label="Previous page of sessions"
           >
-            <Icon name="ph:caret-left" width={11} aria-hidden />
             Prev
-          </button>
+          </Button>
           <span className="fa-pager__label">
             {safePage + 1} / {pageCount}
           </span>
-          <button
+          <Button
             type="button"
-            className="fa-pager__btn focus-ring"
+            size="xs"
+            variant="ghost"
+            trailingIcon="ph:caret-right"
             disabled={safePage >= pageCount - 1}
             onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
             aria-label="Next page of sessions"
           >
             Next
-            <Icon name="ph:caret-right" width={11} aria-hidden />
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
@@ -939,6 +945,29 @@ const COVERAGE_LABELS: Record<string, string> = {
   quality: "Quality signal",
 };
 
+/** Why a telemetry field is missing on some attempts (issue 6357 Fix 3). */
+const COVERAGE_GAP_REASONS: Record<string, string> = {
+  harnessVersion: "the harness did not report its version",
+  confirmedModel: "the harness did not confirm which model answered",
+  usage: "the harness did not report token usage",
+  cost: "the provider did not report a cost",
+  duration: "the run ended before a duration was recorded",
+  firstOutput: "no first-output time was recorded",
+  tools: "the harness did not report tool activity",
+  quality: "no quality signal was recorded",
+};
+
+/** Below this many attempts a success rate is too thin to compare rows on. */
+const LOW_SAMPLE_ATTEMPTS = 5;
+
+/** Green only when healthy, yellow for caution, red for a real problem. */
+function successTone(rate: number | null | undefined): "good" | "warn" | "bad" | "neutral" {
+  if (typeof rate !== "number") return "neutral";
+  if (rate >= 0.9) return "good";
+  if (rate >= 0.7) return "warn";
+  return "bad";
+}
+
 function formatRuntimePercent(value: number | null | undefined): string {
   return typeof value === "number" ? `${Math.round(value * 100)}%` : "Unreported";
 }
@@ -959,19 +988,31 @@ function RuntimeSliceList({ label, slices }: { label: string; slices: FamiliarEx
         {slices.map((slice) => {
           const pct = typeof slice.successRate === "number" ? Math.round(slice.successRate * 100) : 0;
           const name = slice.label ?? slice.key;
+          const lowSample = slice.attempts < LOW_SAMPLE_ATTEMPTS;
+          const provider = slice.providers?.length ? slice.providers.join(", ") : null;
+          const spellings = slice.rawIds && slice.rawIds.length > 0
+            ? `Reported as: ${slice.rawIds.join(", ")}`
+            : slice.key;
           return (
-            <li key={slice.key} className="fa-feedback-row fa-runtime-row">
-              <span className="fa-feedback-row__name" title={slice.key}>{name}</span>
-              <span className="fa-feedback-row__bar" aria-hidden>
+            <li
+              key={slice.key}
+              className={`fa-feedback-row fa-runtime-row${lowSample ? " fa-runtime-row--thin" : ""}`}
+            >
+              <span className="fa-feedback-row__name" title={spellings}>
+                {name}
+                {provider ? <small className="fa-runtime-row__provider">{provider}</small> : null}
+              </span>
+              <span className="fa-feedback-row__bar fa-runtime-row__bar" aria-hidden>
                 <i style={{ width: `${pct}%` }} />
               </span>
               <span className="fa-runtime-row__detail">
                 {slice.attempts} attempt{slice.attempts === 1 ? "" : "s"} ·{" "}
                 {formatRuntimePercent(slice.successRate)} success ·{" "}
                 {formatRuntimeDuration(slice.medianDurationMs)}
+                {lowSample ? " · small sample" : ""}
               </span>
               <span className="sr-only">
-                {`${name}: ${slice.attempts} attempts, ${formatRuntimePercent(slice.successRate)} success, median duration ${formatRuntimeDuration(slice.medianDurationMs)}`}
+                {`${name}${provider ? ` via ${provider}` : ""}: ${slice.attempts} attempts, ${formatRuntimePercent(slice.successRate)} success, median duration ${formatRuntimeDuration(slice.medianDurationMs)}${lowSample ? ", small sample" : ""}`}
               </span>
             </li>
           );
@@ -990,13 +1031,21 @@ function RuntimeCoverage({ window }: { window: FamiliarExecutionAnalyticsWindow 
     <div className="fa-feedback-group">
       <h3 className="fa-feedback-group__label">Telemetry coverage</h3>
       <ul className="fa-runtime-coverage">
-        {coverage.map(([key, value]) => (
-          <li key={key}>
-            <span>{COVERAGE_LABELS[key] ?? key}</span>
-            <b>{Math.round(value.ratio * 100)}%</b>
-            <small>{value.known} of {value.total}</small>
-          </li>
-        ))}
+        {coverage.map(([key, value]) => {
+          const missing = value.total - value.known;
+          return (
+            <li key={key}>
+              <span>{COVERAGE_LABELS[key] ?? key}</span>
+              <b>{Math.round(value.ratio * 100)}%</b>
+              <small>{value.known} of {value.total} attempts reported</small>
+              {missing > 0 ? (
+                <small className="fa-runtime-coverage__gap">
+                  {missing} missing: {COVERAGE_GAP_REASONS[key] ?? "the field was not reported"}
+                </small>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -1035,14 +1084,16 @@ function RuntimeAttempts({
                 </small>
               </span>
               {sessionId ? (
-                <button
+                <CovenButton
+                  variant="primary"
+                  density="compact"
                   type="button"
                   className="fa-primary-btn focus-ring"
                   onClick={() => onTrace({ id: sessionId, title: `${attempt.executionKind} execution` })}
                 >
                   Open trace
                   <Icon name="ph:arrow-up-right" width={11} aria-hidden />
-                </button>
+                </CovenButton>
               ) : null}
             </li>
           );
@@ -1096,22 +1147,22 @@ function RuntimePerformanceSection({
   return (
     <div className="fa-runtime-performance">
       <div className="fa-foot-panel__stats">
-        <span className="fa-pulse-stat fa-pulse-stat--accent">
+        <span className="fa-pulse-stat fa-pulse-stat--neutral" title={COUNT_DEFINITIONS.runtimeAttempts}>
           <b>{window.attempts}</b>
-          <span>Attempts</span>
+          <span>{COUNT_LABELS.runtimeAttempts}</span>
           <small>{window.completed} completed</small>
         </span>
-        <span className="fa-pulse-stat fa-pulse-stat--good">
+        <span className={`fa-pulse-stat fa-pulse-stat--${successTone(window.successRate)}`}>
           <b>{formatRuntimePercent(window.successRate)}</b>
           <span>Success</span>
           <small>{window.failed} failed · {window.cancelled} cancelled</small>
         </span>
-        <span className="fa-pulse-stat fa-pulse-stat--accent">
+        <span className="fa-pulse-stat fa-pulse-stat--neutral">
           <b>{formatRuntimeDuration(window.medianDurationMs)}</b>
           <span>Median duration</span>
           <small>p95 {formatRuntimeDuration(window.p95DurationMs)}</small>
         </span>
-        <span className="fa-pulse-stat fa-pulse-stat--warn">
+        <span className="fa-pulse-stat fa-pulse-stat--neutral">
           <b>{typeof window.totalTokens === "number" ? formatTokens(window.totalTokens) ?? window.totalTokens : "Unreported"}</b>
           <span>Tokens</span>
           <small>{typeof window.costUsd === "number" ? formatCost(window.costUsd) ?? "Reported" : "cost unreported"}</small>
@@ -1156,10 +1207,10 @@ function StageOverlay({
     <div ref={ref} className="fa-overlay" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
       <div className="fa-overlay__head">
         {head}
-        <button type="button" className="fa-ghost-btn focus-ring" onClick={onClose}>
+        <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onClose}>
           <Icon name="ph:x" width={12} aria-hidden />
           Close · Esc
-        </button>
+        </CovenButton>
       </div>
       <div className="fa-overlay__body">{children}</div>
     </div>
@@ -1167,14 +1218,6 @@ function StageOverlay({
 }
 
 // ─── Action confirmation ────────────────────────────────────────────────────
-
-/** A short verb chip for the heal card, mirrored from the request's actionKind. */
-const HEAL_ACTION_LABEL: Record<SelfHealRequest["actionKind"], string> = {
-  "fix-contract": "Fix contract",
-  "write-memory": "Capture memory",
-  "request-skill": "Request skill",
-  manual: "Review",
-};
 
 type ActionKind = SelfHealRequest["actionKind"];
 
@@ -1191,19 +1234,12 @@ type ActionModalData = {
   request: SelfHealRequest;
 };
 
-const ACTION_ICON: Record<ActionKind, Parameters<typeof Icon>[0]["name"]> = {
-  "fix-contract": "ph:file-text",
-  "write-memory": "ph:brain",
-  "request-skill": "ph:sparkle",
-  manual: "ph:wrench",
-};
-
 function buildActionModal(request: SelfHealRequest): ActionModalData {
   const kind = request.actionKind;
   const base = {
     kind,
     request,
-    icon: ACTION_ICON[kind],
+    icon: HEAL_ACTION_ICON[kind],
     title: request.suggestedAction || HEAL_ACTION_LABEL[kind],
     prompt: `${request.suggestedAction || HEAL_ACTION_LABEL[kind]}: ${request.title}\n\n${request.detail}`,
   };
@@ -1276,14 +1312,16 @@ function ActionModal({
       breadcrumb={["Self-heal", data.title]}
       footerActions={
         <>
-          <Button
-            variant="secondary"
-            size="sm"
-            leadingIcon="ph:tree-structure"
-            onClick={() => onTrace(data.request)}
-          >
-            Trace thread
-          </Button>
+          {data.request.traceSessionId ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              leadingIcon="ph:tree-structure"
+              onClick={() => onTrace(data.request)}
+            >
+              Trace thread
+            </Button>
+          ) : null}
           <Button variant="primary" size="sm" leadingIcon="ph:check-bold" onClick={onConfirm}>
             {data.primary}
           </Button>
@@ -1418,7 +1456,7 @@ function HealBoardModal({
           tone: groupBy === "sev" ? (key as SelfHealRequest["severity"]) : tone,
           label: meta ? meta.label : groupBy === "kind" ? HEAL_ACTION_LABEL[key as ActionKind] : key,
           note: meta ? meta.note : `${rowsInGroup.length} request${rowsInGroup.length === 1 ? "" : "s"}`,
-          icon: meta ? meta.icon : groupBy === "source" ? "ph:waveform-bold" : ACTION_ICON[key as ActionKind],
+          icon: meta ? meta.icon : groupBy === "source" ? "ph:waveform-bold" : HEAL_ACTION_ICON[key as ActionKind],
           rows: rowsInGroup,
         };
       })
@@ -1516,54 +1554,7 @@ function HealBoardModal({
             </div>
             <div className="fa-board__grid">
               {group.rows.map((request) => (
-                <article key={request.id} className={`fa-heal-card fa-heal-card--${request.severity}`}>
-                  <span className="fa-heal-card__wash" aria-hidden />
-                  <button
-                    type="button"
-                    className="fa-heal-card__open focus-ring"
-                    onClick={() => onAction(request)}
-                    title="Open request details"
-                  >
-                    <span className="fa-heal-card__crest" aria-hidden>
-                      <Icon name={ACTION_ICON[request.actionKind]} width={12} />
-                    </span>
-                    <span className="fa-heal-card__ident">
-                      <b className="fa-heal-card__title">{request.title}</b>
-                      <span className="fa-heal-card__source">{request.source}</span>
-                    </span>
-                  </button>
-                  <div className="fa-heal-card__evidence">
-                    <span>Evidence</span>
-                    <p className="fa-heal-card__detail">{request.detail}</p>
-                  </div>
-                  <div className="fa-heal-card__foot">
-                    <button
-                      type="button"
-                      className="fa-heal-card__btn focus-ring"
-                      onClick={() => onAction(request)}
-                    >
-                      <span className="fa-heal-card__next-label">Next step</span>
-                      <span>{request.suggestedAction || HEAL_ACTION_LABEL[request.actionKind]}</span>
-                    </button>
-                    {request.traceSessionId ? (
-                      <button
-                        type="button"
-                        className="fa-heal-card__trace focus-ring"
-                        title="Trace source thread"
-                        aria-label={`Trace ${request.title}`}
-                        onClick={() => onTrace(request)}
-                      >
-                        <Icon name="ph:tree-structure" width={12} aria-hidden />
-                        <span>Trace source thread</span>
-                      </button>
-                    ) : (
-                      <span className="fa-heal-card__trace-note">
-                        <Icon name="ph:info" width={12} aria-hidden />
-                        No source thread
-                      </span>
-                    )}
-                  </div>
-                </article>
+                <FamiliarHealCard key={request.id} request={request} presentation="board" onInspect={onAction} onTrace={onTrace} />
               ))}
             </div>
           </div>
@@ -1629,8 +1620,9 @@ function contractPropertyDetail(
 
 /**
  * The contract, expanded: the five properties on the left, the selected one's
- * evidence on the right. Anchored to the dock so the reader keeps the column
- * it was launched from, and Esc collapses it back.
+ * evidence on the right. The only contract detail surface (issue 6357): it opens in
+ * the same dialog shell as the Trust breakdown, and the dock no longer renders
+ * a second inline detail beside it.
  */
 function ContractPanel({
   report,
@@ -1647,35 +1639,31 @@ function ContractPanel({
   onClose: () => void;
   criticalCount: number;
 }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(true, ref, { onEscape: onClose });
   const passCount = report.properties.filter((property) => property.pass).length;
   const active = activeProperty
     ? report.properties.find((property) => property.property === activeProperty) ?? null
     : null;
   const detail = active ? contractPropertyDetail(active.property, active.pass, report) : null;
   return (
-    <div
-      ref={ref}
-      className="fa-contract-panel"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Contract compliance detail"
-      tabIndex={-1}
+    <Modal
+      open
+      onClose={onClose}
+      wide
+      ariaLabel="Contract compliance detail"
+      breadcrumb={["Contract", `${passCount} of ${report.properties.length} properties pass`]}
     >
+    <div className="fa-contract-panel fa-contract-panel--modal">
       <div className="fa-contract-panel__head">
-        <span className="fa-band-crest fa-band-crest--warn" aria-hidden>
+        <span className={`fa-band-crest fa-band-crest--${report.pass ? "neutral" : "warn"}`} aria-hidden>
           <Icon name="ph:file-text" width={14} />
         </span>
         <b>Contract compliance</b>
         <span className={`fa-band-count${report.pass ? "" : " is-warn"}`}>
           {passCount}/{report.properties.length} · {report.pass ? "passing" : "needs review"}
         </span>
-        <span className="fa-band-hint">the five properties every familiar must declare</span>
-        <button type="button" className="fa-ghost-btn focus-ring" onClick={onClose} title="Collapse · Esc">
-          <Icon name="ph:arrows-in-simple" width={12} aria-hidden />
-          Collapse
-        </button>
+        <span className="fa-band-hint">
+          the five properties every familiar must declare · the score is how many pass
+        </span>
       </div>
       <div className="fa-contract-panel__body">
         <div className="fa-contract-panel__list">
@@ -1730,7 +1718,10 @@ function ContractPanel({
                 </span>
                 <span>
                   <span className="fa-modal-facts__label">Open requests</span>
-                  <b className="fa-modal-facts__value fa-modal-facts__value--crit">
+                  {/* Red only behind a real problem: zero critical reads muted (issue 6357). */}
+                  <b
+                    className={`fa-modal-facts__value${criticalCount > 0 ? " fa-modal-facts__value--crit" : " fa-modal-facts__value--zero"}`}
+                  >
                     {criticalCount} critical
                   </b>
                 </span>
@@ -1745,14 +1736,15 @@ function ContractPanel({
             />
           )}
           {!report.pass ? (
-            <button type="button" className="fa-primary-btn fa-primary-btn--lg focus-ring" onClick={onReview}>
+            <CovenButton variant="primary" density="default" type="button" className="fa-primary-btn fa-primary-btn--lg focus-ring" onClick={onReview}>
               <Icon name="ph:sparkle-bold" width={13} aria-hidden />
               Review and resolve
-            </button>
+            </CovenButton>
           ) : null}
         </div>
       </div>
     </div>
+    </Modal>
   );
 }
 
@@ -1785,6 +1777,14 @@ function TrustModal({
           <div className="fa-trust-modal">
             <TrustRing confidence={confidence} size="lg" />
             <div className="fa-trust-modal__rows">
+              {/* Column labels, so the signed numbers say what they compare (issue 6357). */}
+              <div className="fa-trust-row fa-trust-row--head" aria-hidden>
+                <span>Metric</span>
+                <span />
+                <span>Score × weight</span>
+                <span>Points</span>
+                <span>vs last period</span>
+              </div>
               {confidence.metrics.map((metric) => {
                 const trend = trendByKey.get(metric.key);
                 const contribution = metric.value * metric.weight;
@@ -1844,6 +1844,91 @@ function TrustModal({
           icon="ph:chart-bar-bold"
           headline="Trust isn't measured yet."
           subtitle="It is computed from thread self-reports — this familiar hasn't filed any."
+        />
+      )}
+    </Modal>
+  );
+}
+
+// ─── Renown ─────────────────────────────────────────────────────────────────
+
+/** How the renown score is computed (issue 6357): the same shape as the Trust
+ *  breakdown — inputs × weights, the sum written out, the ladder with the
+ *  current rung marked, and the distance to the next one. */
+function RenownModal({
+  progression,
+  onClose,
+}: {
+  progression: NonNullable<FamiliarAnalyticsModel["progression"]>;
+  onClose: () => void;
+}) {
+  const { renown, renownInputs, memoryAvailability } = progression;
+  const rows = [
+    { key: "sessions", label: "Unarchived runs, all time (automatic runs included)", value: renownInputs.sessions, weight: 1 },
+    { key: "memories", label: "Workspace memory files", value: renownInputs.memories, weight: 3 },
+  ];
+  return (
+    <Modal open onClose={onClose} wide breadcrumb={["Renown", `How ${memoryAvailability === "ready" ? renown.score : "renown"} is computed`]}>
+      {memoryAvailability === "ready" ? (
+        <>
+          <div className="fa-trust-modal__rows">
+            <div className="fa-trust-row fa-trust-row--head" aria-hidden>
+              <span>Earns points</span>
+              <span />
+              <span>Count × weight</span>
+              <span>Points</span>
+              <span />
+            </div>
+            {rows.map((row) => (
+              <div key={row.key} className="fa-trust-row">
+                <span className="fa-trust-row__label">{row.label}</span>
+                <span className="fa-trust-row__bar" aria-hidden>
+                  <i style={{ width: `${renown.score > 0 ? Math.round((row.value * row.weight * 100) / renown.score) : 0}%` }} />
+                </span>
+                <span className="fa-trust-row__value">{row.value} × {row.weight}</span>
+                <span className="fa-trust-row__contribution">{row.value * row.weight} pts</span>
+                <span />
+              </div>
+            ))}
+            <div className="fa-trust-modal__equation">
+              <span>Sum</span>
+              <b>
+                {rows.map((row) => `${row.value} × ${row.weight}`).join(" + ")}
+                {" = "}{renown.score}
+              </b>
+              <p>
+                A memory weighs three sessions: curating what a familiar keeps is rarer than running it.
+                Renown only accumulates; a quiet week never lowers it.
+              </p>
+            </div>
+          </div>
+          <div className="fa-trust-bands fa-trust-bands--ladder">
+            {RENOWN_TIERS.map((tier, index) => {
+              const nextMin = RENOWN_TIERS[index + 1]?.min;
+              const current = tier.key === renown.tier.key;
+              return (
+                <span key={tier.key} className={`fa-trust-band${current ? " is-current" : ""}`}>
+                  <b>{tier.label}</b>
+                  <span>
+                    {nextMin === undefined ? `${tier.min}+` : `${tier.min}–${nextMin - 1}`}
+                    {current ? " · current" : ""}
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+          <p className="fa-renown-modal__position">
+            {renown.next
+              ? `${renown.score} renown: ${renown.next.remaining} more to reach ${renown.next.tier.label} at ${renown.next.tier.min}.`
+              : `${renown.score} renown: past ${renown.tier.min}, the top rung. The score keeps counting, but there is no higher tier.`}
+          </p>
+        </>
+      ) : (
+        <EmptyState
+          compact
+          icon="ph:trophy-fill"
+          headline="Renown can't be computed."
+          subtitle="It counts workspace memory files, and this familiar's memory could not be read."
         />
       )}
     </Modal>
@@ -1917,6 +2002,7 @@ export function FamiliarAnalyticsContent({
   const [deepDive, setDeepDive] = useState<DeepDive>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [trustOpen, setTrustOpen] = useState(false);
+  const [renownOpen, setRenownOpen] = useState(false);
   const [contractOpen, setContractOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   const [errorDismissed, setErrorDismissed] = useState(false);
@@ -2008,13 +2094,6 @@ export function FamiliarAnalyticsContent({
     () => threadSignalsAggregate ? buildThreadSignalReviewQueue(threadSignalsAggregate) : [],
     [threadSignalsAggregate],
   );
-  const contractDetail = useMemo(() => {
-    const report = model.contractReport;
-    if (!report || !activeProperty) return null;
-    const property = report.properties.find((entry) => entry.property === activeProperty);
-    if (!property) return null;
-    return contractPropertyDetail(property.property, property.pass, report);
-  }, [activeProperty, model.contractReport]);
   const criticalCount = allHealRequests.filter((request) => request.severity === "crit").length;
 
   // ── Actions ──────────────────────────────────────────────────────────────
@@ -2086,6 +2165,12 @@ export function FamiliarAnalyticsContent({
   const pickProperty = useCallback((property: FamiliarProperty) => {
     setActiveProperty((prev) => (prev === property ? null : property));
   }, []);
+  // From the dock, a property opens the one contract dialog at that property.
+  const openContractAt = useCallback((property: FamiliarProperty) => {
+    setActiveProperty(property);
+    setPulseOpen(false);
+    setContractOpen(true);
+  }, []);
 
   // A full-stage overlay is the top layer: it retires the anchored contract
   // panel and the pulse first, so two focus traps can never be live at once.
@@ -2122,14 +2207,14 @@ export function FamiliarAnalyticsContent({
         healRequestCount={allHealRequests.length}
         actions={nextActions}
         contractReport={model.contractReport}
-        activeProperty={activeProperty}
-        contractDetail={contractDetail}
-        onPickProperty={pickProperty}
+        activeProperty={contractOpen ? activeProperty : null}
+        onPickProperty={openContractAt}
         collapsed={dockCollapsed}
         onToggleCollapsed={() => setDockCollapsed((prev) => !prev)}
         onRefresh={onRefresh}
         refreshing={refreshing}
         onOpenTrust={() => setTrustOpen(true)}
+        onOpenRenown={() => setRenownOpen(true)}
         onOpenSignals={() => openOverlay("signals")}
         onOpenModel={() => openOverlay("model")}
         onAction={openAction}
@@ -2189,7 +2274,9 @@ export function FamiliarAnalyticsContent({
                       : "no reports"
                   }
                 >
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
                     type="button"
                     className="fa-ghost-btn focus-ring"
                     onClick={() => setConfidenceFlipped(true)}
@@ -2197,7 +2284,7 @@ export function FamiliarAnalyticsContent({
                   >
                     Ledger
                     <Icon name="ph:table" width={11} aria-hidden />
-                  </button>
+                  </CovenButton>
                 </PanelHead>
                 <div className="fa-panel__body">
                   <ThreadAnalysisBody
@@ -2217,7 +2304,9 @@ export function FamiliarAnalyticsContent({
                   title="All thread reports"
                   count={`${windowReports.length} · ${windowTitle.toLowerCase()}`}
                 >
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
                     type="button"
                     className="fa-ghost-btn focus-ring"
                     onClick={() => setConfidenceFlipped(false)}
@@ -2225,7 +2314,7 @@ export function FamiliarAnalyticsContent({
                   >
                     <Icon name="ph:arrow-u-up-left" width={11} aria-hidden />
                     Summary
-                  </button>
+                  </CovenButton>
                 </PanelHead>
                 <div className="fa-panel__body">
                   <ReportLedger reports={windowReports} />
@@ -2244,7 +2333,9 @@ export function FamiliarAnalyticsContent({
                   title="Recent sessions"
                   count={`${windowSessions.length} in window`}
                 >
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
                     type="button"
                     className="fa-ghost-btn focus-ring"
                     onClick={() => setSessionsFlipped(true)}
@@ -2252,7 +2343,7 @@ export function FamiliarAnalyticsContent({
                   >
                     Log
                     <Icon name="ph:table" width={11} aria-hidden />
-                  </button>
+                  </CovenButton>
                 </PanelHead>
                 <div className="fa-panel__body">
                   <RecentSessionsBody
@@ -2271,7 +2362,9 @@ export function FamiliarAnalyticsContent({
                   title="Session log"
                   count={`${windowSessions.length} · ${windowTitle.toLowerCase()}`}
                 >
-                  <button
+                  <CovenButton
+                    variant="ghost"
+                    density="compact"
                     type="button"
                     className="fa-ghost-btn focus-ring"
                     onClick={() => setSessionsFlipped(false)}
@@ -2279,7 +2372,7 @@ export function FamiliarAnalyticsContent({
                   >
                     <Icon name="ph:arrow-u-up-left" width={11} aria-hidden />
                     Recent
-                  </button>
+                  </CovenButton>
                 </PanelHead>
                 <div className="fa-panel__body">
                   <SessionLog sessions={windowSessions} onTrace={setTraceTarget} />
@@ -2297,19 +2390,22 @@ export function FamiliarAnalyticsContent({
               <span>{errors.join(" · ")} — everything else is from the last good read.</span>
             </span>
             {onRefresh ? (
-              <button type="button" className="fa-ghost-btn focus-ring" onClick={onRefresh} disabled={refreshing}>
+              <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onRefresh} disabled={refreshing}>
                 <Icon name="ph:arrows-clockwise-bold" width={12} aria-hidden />
                 Retry
-              </button>
+              </CovenButton>
             ) : null}
-            <button
+            <CovenButton
+              variant="ghost"
+              density="compact"
+              size="icon"
               type="button"
-              className="fa-icon-btn fa-icon-btn--xs focus-ring"
+              className="fa-icon-btn focus-ring"
               aria-label="Dismiss"
               onClick={() => setErrorDismissed(true)}
             >
               <Icon name="ph:x" width={12} aria-hidden />
-            </button>
+            </CovenButton>
           </div>
         ) : null}
 
@@ -2320,7 +2416,7 @@ export function FamiliarAnalyticsContent({
             </span>
             Deep dives
           </span>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className={`fa-foot__btn${deepDive === "signals" ? " is-open" : ""} focus-ring`}
             aria-expanded={deepDive === "signals"}
@@ -2331,9 +2427,8 @@ export function FamiliarAnalyticsContent({
             <span className="fa-band-count">
               {windowReports.length} · {reviewQueue.length} queued
             </span>
-            <Icon name="ph:caret-up" className="fa-foot__caret" width={11} aria-hidden />
           </button>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className={`fa-foot__btn${deepDive === "model" ? " is-open" : ""} focus-ring`}
             aria-expanded={deepDive === "model"}
@@ -2342,10 +2437,8 @@ export function FamiliarAnalyticsContent({
             <Icon name="ph:chart-bar" width={13} aria-hidden />
             <b>Runtime performance</b>
             <span className="fa-band-count">
-              {model.executionAnalytics?.windows[windowId].attempts ?? 0} attempt
-              {(model.executionAnalytics?.windows[windowId].attempts ?? 0) === 1 ? "" : "s"}
+              {model.executionAnalytics?.windows[windowId].attempts ?? 0} {COUNT_LABELS.runtimeAttempts.toLowerCase()}
             </span>
-            <Icon name="ph:caret-up" className="fa-foot__caret" width={11} aria-hidden />
           </button>
           <span className="fa-foot__meta">
             {updatedAt ? <>Updated <RelativeTime iso={updatedAt} /></> : "Not loaded yet"}
@@ -2374,37 +2467,41 @@ export function FamiliarAnalyticsContent({
                 {reviewQueue.length} queued · {windowReports.length} report
                 {windowReports.length === 1 ? "" : "s"}
               </span>
-              <button type="button" className="fa-primary-btn focus-ring" onClick={() => openOverlay("signals")}>
+              <CovenButton variant="primary" density="compact" type="button" className="fa-primary-btn focus-ring" onClick={() => openOverlay("signals")}>
                 Open full view
                 <Icon name="ph:arrow-up-right" width={11} aria-hidden />
-              </button>
-              <button
+              </CovenButton>
+              <CovenButton
+                variant="ghost"
+                density="compact"
                 type="button"
-                className="fa-icon-btn fa-icon-btn--xs focus-ring"
+                className="focus-ring"
+                data-disclosure-trigger=""
+                aria-expanded={true}
                 aria-label="Collapse summary"
                 onClick={() => setDeepDive(null)}
               >
-                <Icon name="ph:caret-down" width={12} aria-hidden />
-              </button>
+                Hide
+              </CovenButton>
             </div>
             {threadSignalsAggregate ? (
               <div className="fa-foot-panel__stats">
-                <span className="fa-pulse-stat fa-pulse-stat--warn">
+                <span className={`fa-pulse-stat fa-pulse-stat--${threadSignalsAggregate.persistentBlockers.length > 0 ? "bad" : "zero"}`}>
                   <b>{threadSignalsAggregate.persistentBlockers.length}</b>
                   <span>Persistent blockers</span>
                   <small>repeat walls to clear</small>
                 </span>
-                <span className="fa-pulse-stat fa-pulse-stat--bad">
+                <span className={`fa-pulse-stat fa-pulse-stat--${threadSignalsAggregate.skillsNeedingAccess.length > 0 ? "warn" : "zero"}`}>
                   <b>{threadSignalsAggregate.skillsNeedingAccess.length}</b>
                   <span>Skill access</span>
                   <small>install or map</small>
                 </span>
-                <span className="fa-pulse-stat fa-pulse-stat--good">
+                <span className={`fa-pulse-stat fa-pulse-stat--${threadSignalsAggregate.skillsNeedingClarity.length > 0 ? "warn" : "zero"}`}>
                   <b>{threadSignalsAggregate.skillsNeedingClarity.length}</b>
                   <span>Skill clarity</span>
                   <small>definitions to write</small>
                 </span>
-                <span className="fa-pulse-stat fa-pulse-stat--accent">
+                <span className={`fa-pulse-stat fa-pulse-stat--${threadSignalsAggregate.capabilitiesLacking.length > 0 ? "warn" : "zero"}`}>
                   <b>{threadSignalsAggregate.capabilitiesLacking.length}</b>
                   <span>Capability gaps</span>
                   <small>missing tools</small>
@@ -2424,18 +2521,22 @@ export function FamiliarAnalyticsContent({
               <span className="fa-band-hint">
                 measured execution metadata with explicit coverage
               </span>
-              <button type="button" className="fa-primary-btn focus-ring" onClick={() => openOverlay("model")}>
+              <CovenButton variant="primary" density="compact" type="button" className="fa-primary-btn focus-ring" onClick={() => openOverlay("model")}>
                 Open full view
                 <Icon name="ph:arrow-up-right" width={11} aria-hidden />
-              </button>
-              <button
+              </CovenButton>
+              <CovenButton
+                variant="ghost"
+                density="compact"
                 type="button"
-                className="fa-icon-btn fa-icon-btn--xs focus-ring"
+                className="focus-ring"
+                data-disclosure-trigger=""
+                aria-expanded={true}
                 aria-label="Collapse summary"
                 onClick={() => setDeepDive(null)}
               >
-                <Icon name="ph:caret-down" width={12} aria-hidden />
-              </button>
+                Hide
+              </CovenButton>
             </div>
             <RuntimePerformanceSection
               analytics={model.executionAnalytics}
@@ -2474,8 +2575,7 @@ export function FamiliarAnalyticsContent({
               <>
                 <h2 className="fa-overlay__title">Runtime performance</h2>
                 <span className="fa-band-count">
-                  {model.executionAnalytics?.windows[windowId].attempts ?? 0} attempt
-                  {(model.executionAnalytics?.windows[windowId].attempts ?? 0) === 1 ? "" : "s"}
+                  {model.executionAnalytics?.windows[windowId].attempts ?? 0} {COUNT_LABELS.runtimeAttempts.toLowerCase()}
                 </span>
                 <span className="fa-band-hint">
                   local metadata only — unreported fields stay absent
@@ -2504,6 +2604,10 @@ export function FamiliarAnalyticsContent({
           />
         ) : null}
       </div>
+
+      {renownOpen && model.progression ? (
+        <RenownModal progression={model.progression} onClose={() => setRenownOpen(false)} />
+      ) : null}
 
       {trustOpen ? (
         <TrustModal

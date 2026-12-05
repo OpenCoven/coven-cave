@@ -2,9 +2,11 @@
 .memories-mobile-search { display: none; }
 @container grimoire (max-width: 879px) {
   .memories-mobile-search { display: contents; }
+  .grimoire-header [data-document-open="true"] { display: none; }
 }
 .memories-familiar-filter {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
@@ -13,7 +15,9 @@
 }
 .memories-familiar-filter .standard-select-trigger {
   min-width: 0;
-  max-width: 12rem;
+  inline-size: max-content;
+  flex: none;
+  max-width: 16rem;
   min-height: var(--space-8);
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border-strong);
@@ -59,13 +63,43 @@
   .grimoire-journal-tab .journal-detail { min-height: 0; padding: var(--space-3); }
 }
 @media (pointer: coarse) {
-  .grimoire-view .grimoire-tab,
   .grimoire-view .journal-day,
   .grimoire-view .journal-list__rail-toggle { min-height: var(--touch-target); }
-  .grimoire-view .journal-list__filter { font-size: var(--text-lg); }
 }
 
 @container grimoire (max-width: 760px) {
   .grimoire-header .surface-compact-search { display: flex; flex: 1; min-width: 8rem; }
   .memories-familiar-filter { min-width: 8rem; }
+}
+
+.memory-document-tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-inline: var(--space-3);
+  border-block-end: 1px solid var(--border-hairline);
+}
+.memory-document-tab {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  max-inline-size: 15rem;
+  min-block-size: var(--space-8);
+  color: var(--text-secondary);
+  border-block-end: 2px solid transparent;
+  font-size: var(--text-xs);
+}
+.memory-document-tab[data-active="true"] { color: var(--text-primary); border-color: var(--accent-presence); }
+.memory-document-tab:is(:hover, :focus-within) { background: var(--bg-hover); }
+.memory-document-tab__close { flex: none; padding: var(--space-2); border-radius: var(--radius-control); }
+@media (hover: hover) and (pointer: fine) {
+  .memory-document-tab:not([data-active="true"], :hover, :focus-within) .memory-document-tab__close { opacity: 0; }
+}
+@media (pointer: coarse) {
+  .grimoire-reader :is(.document-reader__preferences-trigger, .document-reader__contents-trigger) { min-block-size: var(--touch-target); min-inline-size: var(--touch-target); }
+  .memory-document-tab button { min-block-size: var(--touch-target); }
+  .memory-document-tab__close { min-inline-size: var(--touch-target); }
 }

@@ -5,7 +5,7 @@ import "@/styles/new-chat-launch.css";
 
 import { Icon } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
-import { Button } from "@/components/ui/button";
+import type { AgentsNewChatRequest } from "@/lib/agents-new-chat";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import { relativeTime } from "@/lib/relative-time";
@@ -29,7 +29,7 @@ export function NewChatLaunch({
   familiars: Familiar[];
   sessions: SessionRow[];
   onPick: (familiarId: string) => void;
-  onRequestActor?: () => void;
+  onRequestActor?: (request?: AgentsNewChatRequest) => void;
   onResume: (sessionId: string) => void;
   pendingProjectRoot?: string | null;
 }) {
@@ -48,15 +48,7 @@ export function NewChatLaunch({
     <section className="cave-launch" aria-label="Start a new chat">
       <div className="cave-launch__shell">
         <header className="cave-launch__hero">
-          <span className="cave-launch__mark" aria-hidden>
-            <Icon name="ph:sparkle-bold" width={18} aria-hidden />
-          </span>
           <h2 className="cave-launch__title">Start a new chat</h2>
-          <p className="cave-launch__subtitle">
-            {pendingProjectRoot
-              ? "Choose a familiar to work in this project."
-              : "Choose who to work with. You can write your message next."}
-          </p>
           {pendingProjectRoot ? (
             <p className="cave-launch__project">
               <Icon name="ph:folder" width={14} aria-hidden />
@@ -66,11 +58,19 @@ export function NewChatLaunch({
         </header>
 
         <div className="cave-launch__section" aria-label="Familiars">
-          <p className="cave-launch__label">Familiars</p>
-          {onRequestActor ? (
-            <Button className="cave-launch__choose" variant="primary" onClick={() => onRequestActor()}>
-              Choose familiar
-            </Button>
+          {onRequestActor && resolved.length ? (
+            <div className="cave-launch__grid">
+              <button type="button" aria-label="Choose familiar" className="cave-launch__card focus-ring" onClick={() => onRequestActor(pendingProjectRoot ? { projectRoot: pendingProjectRoot } : undefined)}>
+                <span className="cave-launch__glyph"><Icon name="ph:chat-circle-dots" width={20} aria-hidden /></span>
+                <span className="cave-launch__card-copy"><strong className="cave-launch__card-name">Choose familiar</strong><span className="cave-launch__card-meta">Start a conversation.</span></span>
+                <Icon name="ph:arrow-right" width={16} className="cave-launch__card-go" aria-hidden />
+              </button>
+              <button type="button" aria-label="Start a read-only chat" className="cave-launch__card focus-ring" onClick={() => onRequestActor({ projectRoot: pendingProjectRoot, initialControls: { permissionMode: "read" } })}>
+                <span className="cave-launch__glyph"><Icon name="ph:book-open" width={20} aria-hidden /></span>
+                <span className="cave-launch__card-copy"><strong className="cave-launch__card-name">Read-only chat</strong><span className="cave-launch__card-meta">Explore or review work with a familiar.</span></span>
+                <Icon name="ph:arrow-right" width={16} className="cave-launch__card-go" aria-hidden />
+              </button>
+            </div>
           ) : resolved.length === 0 ? (
             <EmptyState
               compact

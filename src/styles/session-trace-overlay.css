@@ -111,12 +111,6 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.trace-item__raw summary {
-  margin-top: var(--space-1);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
 .trace-item__raw pre {
   margin: 6px 0 0;
   padding: var(--space-2);

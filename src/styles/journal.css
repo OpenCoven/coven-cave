@@ -53,22 +53,6 @@
   color: var(--text-muted);
   margin: var(--space-1) 2px 2px;
 }
-.journal-list__filter {
-  width: 100%;
-  margin: 2px 0 var(--space-2);
-  padding: 6px 10px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-raised) 60%, transparent);
-  font-size: 12.5px;
-  color: var(--text-primary);
-  transition: border-color 0.12s ease, background 0.12s ease;
-}
-.journal-list__filter::placeholder { color: var(--text-muted); }
-.journal-list__filter:focus-visible {
-  border-color: color-mix(in oklch, var(--accent-presence) 50%, transparent);
-  background: var(--bg-raised);
-}
 .journal-list__items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .journal-detail { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 16px; gap: 12px; overflow-y: auto; overflow-x: hidden; }
 .journal-empty {
@@ -309,12 +293,6 @@
   max-width: none;
 }
 .journal-details { font-size: var(--text-2xs); color: var(--text-muted); }
-.journal-details summary { cursor: pointer; width: fit-content; }
-.journal-details summary:focus-visible {
-  outline: var(--ring-width, 2px) solid var(--ring-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
 .journal-details code {
   display: block;
   margin-top: var(--space-1);
@@ -401,45 +379,7 @@
   font-size: var(--text-xs);
   color: var(--color-danger);
 }
-/* role="switch" track/knob — mirrors the settings switch, scoped to this
-   surface's stylesheet. The label carries the meaning; color is not the only
-   signal (aria-checked + the status pill + the line below). */
-.journal-auto__switch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  width: 34px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
-  background: var(--bg-base);
-  cursor: pointer;
-  transition: background var(--duration-base) var(--ease-standard), border-color var(--duration-base) var(--ease-standard);
-}
-.journal-auto__switch:disabled { opacity: 0.6; cursor: progress; }
-.journal-auto__knob {
-  position: absolute;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-pill);
-  background: var(--text-muted);
-  transition: transform var(--duration-base) var(--ease-standard), background var(--duration-base) var(--ease-standard);
-}
-.journal-auto__switch.is-on {
-  border-color: color-mix(in oklch, var(--accent-presence) 60%, var(--border-hairline));
-  background: var(--accent-presence);
-}
-.journal-auto__switch.is-on .journal-auto__knob {
-  transform: translateX(14px);
-  background: var(--accent-presence-foreground);
-}
-@media (prefers-reduced-motion: reduce) {
-  .journal-auto__switch,
-  .journal-auto__knob { transition: none; }
-}
+
 
 /* The section labels are real headings now (cave-t1ou) — inherit the label
    styling instead of UA heading defaults. */

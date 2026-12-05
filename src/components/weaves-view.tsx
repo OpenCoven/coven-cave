@@ -8,6 +8,9 @@
 // Layout is a list+detail pair that fills the route: the rail scopes and
 // selects, the detail pane answers "what is wrong with this weave and what
 // does it cost me". Below the split breakpoint exactly one pane is on screen.
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { ThreadPane } from "@/components/thread-pane";
@@ -16,13 +19,13 @@ import {
   SurfaceBanners,
   SurfaceSkeleton,
   ThreadsHeader,
+  TraceDrawer,
 } from "@/components/threads-chrome";
 import { StatusPill, WeaveRail } from "@/components/weave-rail";
 import { WeaveMapCanvas } from "@/components/weave-map";
 import { proposalListModel } from "@/lib/proposal-flow";
 import type {
   AuditEntryView,
-  DegradedFamiliarView,
   ProposalView,
   ThreadView,
   WeaveDetail,
@@ -38,7 +41,6 @@ import {
   shortHash,
   sortWeavesWorstFirst,
   surfaceStateFromPayload,
-  traceForDegradedFamiliar,
   traceForTension,
   traceForWeave,
   weaveSummaryLine,
@@ -64,41 +66,15 @@ async function fetchSurface<T>(url: string): Promise<SurfaceState<T>> {
   }
 }
 
-function TraceDrawer({ trace, onClose }: { trace: StatusTrace; onClose: () => void }) {
-  return (
-    <aside aria-label="Trace to source" className="wv-trace">
-      <div className="wv-trace__head">
-        <span className="wv-trace__title">
-          <Icon name="ph:path" aria-hidden />
-          Trace to source
-        </span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close trace"
-          className="wv-icon-btn focus-ring"
-        >
-          <Icon name="ph:x" aria-hidden />
-        </button>
-      </div>
-      <ul className="wv-trace__list">
-        {trace.evidence.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      <p className="wv-trace__src">
-        cursor {trace.source.cursor} · observed {trace.source.observedAt} · adapter{" "}
-        {trace.source.adapter}
-      </p>
-    </aside>
-  );
-}
-
 export function WeavesView() {
   const [railState, setRailState] = useState<SurfaceState<WeaveListEntry[]>>({ kind: "loading" });
   const [scope, setScope] = useState<WeaveScope>(ALL_WEAVES_SCOPE);
   const [selectedWeaveId, setSelectedWeaveId] = useState<string | null>(null);
-  const [paneState, setPaneState] = useState<SurfaceState<WeaveDetail> | null>(null);
+  const [paneResult, setPaneResult] = useState<{
+    weaveId: string;
+    state: SurfaceState<WeaveDetail>;
+  } | null>(null);
+  const paneState = paneResult && paneResult.weaveId === selectedWeaveId ? paneResult.state : null;
   // Retrying a blocked weave read re-runs the same request, so the effect needs
   // a reason to fire again beyond the (unchanged) selected id.
   const [paneAttempt, setPaneAttempt] = useState(0);
@@ -149,14 +125,14 @@ export function WeavesView() {
 
   useEffect(() => {
     if (!selectedWeaveId) {
-      setPaneState(null);
+      setPaneResult(null);
       return;
     }
     let cancelled = false;
-    setPaneState({ kind: "loading" });
+    setPaneResult(null);
     void fetchSurface<WeaveDetail>(`/api/weaves/${encodeURIComponent(selectedWeaveId)}`).then(
       (state) => {
-        if (!cancelled) setPaneState(state);
+        if (!cancelled) setPaneResult({ weaveId: selectedWeaveId, state });
       },
     );
     return () => {
@@ -229,13 +205,6 @@ export function WeavesView() {
     [railState],
   );
 
-  const onTraceDegraded = useCallback(
-    (degraded: DegradedFamiliarView) => {
-      if (railState.kind === "ready") setTrace(traceForDegradedFamiliar(degraded, railState.meta));
-    },
-    [railState],
-  );
-
   const onTraceThread = useCallback(
     (thread: ThreadView) => {
       if (paneState?.kind === "ready") setTrace(traceForTension(thread.tension, paneState.meta));
@@ -280,7 +249,7 @@ export function WeavesView() {
           rule="Nothing is shown as healthy while the source is unverifiable. No weave state is cached or guessed."
           onRetry={() => void loadRail()}
         >
-          <a className="wv-ghost focus-ring" href="/settings?tab=daemon">
+          <a className={buttonVariants({ variant: "outline", density: "compact", className: "focus-ring" })} href="/settings?tab=daemon">
             Open daemon settings
           </a>
         </BlockedSurface>
@@ -337,10 +306,13 @@ export function WeavesView() {
             setSelectedWeaveId(id);
             setNarrowPane("detail");
           }}
-          onTraceDegraded={onTraceDegraded}
         />
 
-        <section aria-label="Weave detail" className="wv-pane-detail">
+        <section
+          aria-label="Weave detail"
+          aria-busy={selected !== null && (paneState === null || paneState.kind === "loading")}
+          className="wv-pane-detail"
+        >
           {selected === null ? (
             <div className="wv-center">
               <p className="wv-quiet">
@@ -354,14 +326,9 @@ export function WeavesView() {
             <>
               <div className="wv-detail-head">
                 {narrowPane === "detail" ? (
-                  <button
-                    type="button"
-                    className="wv-ghost wv-only-narrow focus-ring"
-                    onClick={() => setNarrowPane("list")}
-                  >
-                    <Icon name="ph:arrow-left" aria-hidden />
+                  <Button variant="ghost" size="sm" leadingIcon="ph:arrow-left" className="wv-only-narrow" onClick={() => setNarrowPane("list")}>
                     Back
-                  </button>
+                  </Button>
                 ) : null}
                 <div className="wv-detail-head__main">
                   <h2 className="wv-detail-title">{selected.familiarId}</h2>
@@ -378,14 +345,13 @@ export function WeavesView() {
             <>
               <div className="wv-detail-head">
                 {narrowPane === "detail" ? (
-                  <button
-                    type="button"
-                    className="wv-ghost wv-only-narrow focus-ring"
+                  <IconButton
+                    icon="ph:arrow-left"
+                    size="md"
+                    className="wv-only-narrow"
                     onClick={() => setNarrowPane("list")}
                     aria-label="Back to weaves"
-                  >
-                    <Icon name="ph:arrow-left" aria-hidden />
-                  </button>
+                  />
                 ) : null}
                 <div className="wv-detail-head__main">
                   <h2 className="wv-detail-title">
@@ -397,14 +363,9 @@ export function WeavesView() {
                   <p className="wv-detail-summary">{weaveSummaryLine(paneState.data)}</p>
                 </div>
                 <StatusPill pill={pillForCoherence(paneState.data.coherence)} />
-                <button
-                  type="button"
-                  className="wv-ghost wv-ghost--sm focus-ring"
-                  onClick={() => onTraceWeave(paneState.data)}
-                >
-                  <Icon name="ph:path" aria-hidden />
+                <Button variant="ghost" size="sm" leadingIcon="ph:path" onClick={() => onTraceWeave(paneState.data)}>
                   Trace to source
-                </button>
+                </Button>
               </div>
 
               <div className="wv-detail-body">

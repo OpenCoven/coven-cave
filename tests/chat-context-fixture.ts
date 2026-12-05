@@ -1,9 +1,11 @@
 import { expect, type Page } from "@playwright/test";
+import { openChatFilter } from "./fixtures/chat-filter.ts";
+import { installCompletedFirstUse } from "./fixtures/first-use.ts";
 import {
   createOnboardingBootstrapState,
   ONBOARDING_BOOTSTRAP_BOUNDARIES,
   type OnboardingBootstrapState,
-} from "../src/lib/onboarding-bootstrap";
+} from "../src/lib/onboarding-bootstrap.ts";
 
 export const now = new Date().toISOString();
 // `cave:onboarding:dismissed` alone is not enough: the workspace still asks the
@@ -37,7 +39,7 @@ const sessions = [
   attention: { state: "none", since: null, reason: null },
 }));
 
-export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?: Promise<void>, pendingHistory?: Promise<void>) {
+export async function installChatContext(page: Page, betaFamiliar = "cody", pendingSessions?: Promise<void>, pendingHistory?: Promise<void>) {
   const conversationRequests: string[] = [];
   // Next dev uses its HMR socket for hydration debug data. Block only app sockets.
   await page.context().routeWebSocket((url) => url.pathname !== "/_next/hmr", (socket) => socket.close());
@@ -49,6 +51,9 @@ export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?:
     // renders .chat-surface. Same seed the split-pane spec uses.
     localStorage.setItem("cave:familiar:cody:last-surface", "chat");
     localStorage.setItem("cave:shell:nav-open", "1");
+    // These cases start in the browsing overview; the composer may still use
+    // its saved default without converting that explicit All projects choice.
+    localStorage.setItem("cave:workspace:project-scope:v1", "null");
     localStorage.setItem("cave:workspace:familiar-scope-by-project:v1",
       JSON.stringify({ "__all-projects__": ["cody"], alpha: ["cody"], beta: [betaFamiliar] }));
   }, betaFamiliar);
@@ -59,18 +64,25 @@ export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?:
       await route.fulfill({ status: 403, json: { ok: false, error: "Fixture forbids live mutations" } });
       return;
     }
+    // A 204 tells EventSource the synthetic inbox has no stream to reconnect to.
+    if (url.pathname === "/api/inbox/stream") {
+      await route.fulfill({ status: 204 });
+      return;
+    }
     let payload: object = { ok: true };
     if (url.pathname === "/api/onboarding/bootstrap") {
       payload = { ok: true, ...completedBootstrap, boundaries: ONBOARDING_BOOTSTRAP_BOUNDARIES };
     }
     else if (url.pathname === "/api/onboarding/status") payload = { ok: true, complete: true, steps: {}, tools: [] };
-    else if (url.pathname === "/api/familiars") payload = { ok: true, familiars };
+    else if (url.pathname === "/api/familiars") payload = { ok: true, familiars: familiars.map((f) => ({ ...f, projectAccess: "write" })) };
     else if (url.pathname === "/api/projects") payload = { ok: true, projects };
     else if (url.pathname === "/api/sessions/list") {
       if (pendingSessions) await pendingSessions;
-      payload = { ok: true, sessions: pendingSessions ? sessions.map((session) => ({
-        ...session, updated_at: session.id === "context-b" ? new Date(Date.parse(now) + 1_000).toISOString() : now,
-      })) : sessions };
+      payload = { ok: true, sessions: sessions.map(session => ({
+        ...session,
+        familiarId: session.id === "context-b" ? betaFamiliar : session.familiarId,
+        updated_at: pendingSessions && session.id === "context-b" ? new Date(Date.parse(now) + 1_000).toISOString() : now,
+      })) };
     }
     else if (url.pathname === "/api/queue/project") payload = { ok: true, projectId: "alpha", project: projects[0] };
     else if (url.pathname === "/api/daemon/connection") payload = { ok: true, connected: true, running: true, target: { mode: "local" } };
@@ -92,6 +104,7 @@ export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?:
     }
     await route.fulfill({ json: payload });
   });
+  await installCompletedFirstUse(page, { project: projects[0], familiarIds: ["cody"], actingFamiliarId: "cody", permissionMode: "full" });
   // The root route resolves bootstrap state on the SERVER, before Playwright can
   // intercept any client API call, and it reads a cookie — not localStorage. So
   // `cave:onboarding:dismissed` alone leaves the first-run "Set up Cave" dialog
@@ -100,6 +113,11 @@ export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?:
   await page.context().addCookies([
     { name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" },
   ]);
+  return conversationRequests;
+}
+
+export async function setup(page: Page, betaFamiliar = "cody", pendingSessions?: Promise<void>, pendingHistory?: Promise<void>) {
+  const conversationRequests = await installChatContext(page, betaFamiliar, pendingSessions, pendingHistory);
   await page.goto("/?mode=chat");
   // The side panel is a separate conversation surface. Open the main Chat
   // destination after hydration, as the Chat/Code workflow fixture does.
@@ -119,8 +137,14 @@ export async function openThread(page: Page, letter: "A" | "B") {
   await expect(page.getByTestId("chat-main").locator(`[data-turn-id="context-${letter.toLowerCase()}-999"]`)).toBeAttached();
 }
 
-export async function switchProject(page: Page, projectId: "alpha" | "beta") {
-  const switcher = page.locator(".workspace-context-switcher:visible").first();
-  await switcher.getByRole("button", { name: /^Switch project:/ }).click();
+export async function switchFamiliar(page: Page, name: "Cody" | "Sage" | "All familiars") {
+  const filter = await openChatFilter(page);
+  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
+  await page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: name }).click();
+  await filter.close();
+}
+
+export async function switchComposeProject(page: Page, projectId: "alpha" | "beta") {
+  await page.getByTestId("chat-main").getByRole("button", { name: /^Project:/ }).click();
   await page.locator(".cave-project-picker__row").filter({ hasText: `Context ${projectId}` }).first().locator(".ui-popover-item").click();
 }

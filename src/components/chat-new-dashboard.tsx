@@ -1,7 +1,9 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import "@/styles/cave-chat.css";
 import "@/styles/home-dashboard.css";
+import "@/styles/first-use-chat.css";
 
 // ── ChatNewDashboard ──────────────────────────────────────────────────────────
 // The work-led dashboard (launcher 3a), relocated from Home to the brand-new
@@ -28,7 +30,6 @@ import type { Familiar, SessionRow } from "@/lib/types";
 import { Icon } from "@/lib/icon";
 import type { InboxItem } from "@/lib/cave-inbox";
 import { groupInboxFeed } from "@/lib/inbox-feed";
-import { greetingForHour } from "@/lib/home-greeting";
 import { relativeAge } from "@/lib/rss";
 import { filterVisibleChatSessions } from "@/lib/chat-projects";
 import { startFromGroup, startFromSub, taskTileBadge } from "@/lib/chat-start-from";
@@ -39,7 +40,7 @@ import {
 } from "@/components/chat-start-from-bands";
 import { queueFollowUpLabel } from "@/lib/chat-queue-followups";
 import { useQueueFollowUps } from "@/lib/use-queue-followups";
-import { reviewRequestLabel } from "@/lib/chat-review-requests";
+import { reviewRequestLabel, reviewRequestSub } from "@/lib/chat-review-requests";
 import { useReviewRequests } from "@/lib/use-review-requests";
 import { useDashboardBoard } from "@/components/home/use-dashboard-board";
 import {
@@ -51,6 +52,7 @@ import {
 } from "@/components/home/dashboard-open-work";
 import { useRefreshOnFocus } from "@/lib/use-refresh-on-focus";
 import { useKeySymbols } from "@/lib/platform-keys";
+import { FIRST_USE_STARTERS } from "@/lib/first-use-starters";
 
 /** Hard caps that keep the no-scroll board inside the pane — the overflow
  *  stays reachable through each band's trailing "All in …" tile. */
@@ -140,6 +142,8 @@ export function ChatNewDashboard({
   onSaveDefaults,
   defaultsSaved = false,
   modelId = null,
+  firstUse = false,
+  onPrompt,
 }: {
   familiar: Familiar;
   /** Workspace-owned session list; powers Recent threads without a fetch. */
@@ -157,16 +161,11 @@ export function ChatNewDashboard({
   defaultsSaved?: boolean;
   /** Effective model for the board-head meta row (quiet text, not a badge). */
   modelId?: string | null;
+  firstUse?: boolean;
+  onPrompt?: (text: string) => void;
 }) {
   const keys = useKeySymbols();
   const [nowMs] = useState(() => Date.now());
-
-  // Time-of-day greeting for the board eyebrow. Sampled after mount,
-  // client-only, to avoid SSR hydration drift.
-  const [greeting, setGreeting] = useState<string | null>(null);
-  useEffect(() => {
-    setGreeting(greetingForHour(new Date().getHours()));
-  }, []);
 
   // ── Dashboard model (launcher 3a) ──────────────────────────────────────────
   // Open work = the Tasks board's live cards, followed by the "needs you"
@@ -260,7 +259,6 @@ export function ChatNewDashboard({
       tiles: recentThreads.map<StartFromTile>((s) => ({
         id: s.id,
         title: s.title ?? "Untitled thread",
-        badge: "resume",
         sub: startFromSub([relativeAge(s.updated_at, nowMs)]),
         ariaLabel: `Resume '${s.title}'`,
         onPick: () => openSession(s.id, s.familiarId ?? null),
@@ -322,7 +320,7 @@ export function ChatNewDashboard({
         id: row.id,
         title: row.title,
         badge: row.badge,
-        sub: startFromSub([row.need]),
+        sub: startFromSub(reviewRequestSub(row)),
         ariaLabel: reviewRequestLabel(row),
         hint: `Review ${row.title}`,
         onPick: () => startReview(familiar.id, row.url),
@@ -339,40 +337,16 @@ export function ChatNewDashboard({
 
           <div className="home-dash__board-head">
             <div className="home-dash__head-text">
-              {/* Chat.dc.html 2b: the eyebrow names the session and its
-                  familiar; the time-of-day greeting rides after it. */}
-              <p className="home-dash__eyebrow">
-                <Icon name="ph:chat-circle-dots" width={14} aria-hidden />
-                {`New chat · ${familiar.display_name}${greeting ? ` · ${greeting}` : ""}`}
-              </p>
-              {/* One serif line — the surface's single identity moment. It
-                  states what the page is FOR rather than counting what is
-                  open; the bands below do the counting. */}
-              <h1 className="home-dash__headline">
-                {bands.length > 0 ? "What should we begin?" : "A clean slate — what shall we conjure?"}
-              </h1>
-              {/* "Chat Session - Prototype.dc.html" (cave-n3jg2): one line under
-                  the headline naming the two ways off this page, in the order
-                  the surface presents them — the brief below, then the launcher
-                  under it. Without it the hero asks a question and offers no
-                  reading of what to do next. */}
-              <p className="home-dash__lede">
-                {bands.length > 0
-                  ? "Write a message, or pick up existing work below."
-                  : "Describe the work below and we\u2019ll begin."}
-              </p>
-              {/* Identity meta — the roster's familiar.harness beside the
-                  effective model, echoing the retired chrome's name·model. */}
-              <p className="home-dash__meta">
-                <span>{familiar.harness}</span>
-                {modelId ? <span>{modelId}</span> : null}
-              </p>
+              <h1 className="home-dash__headline">Chat with {familiar.display_name}</h1>
+              <p className="home-dash__lede">{firstUse ? "Choose a prompt or write your first message." : "Write a message to start a conversation."}</p>
+              {modelId && <p className="home-dash__meta">{modelId}</p>}
             </div>
           </div>
 
           {/* Chat.dc.html 2b: the brief sits directly under the hero, above
               the launcher — you state the work first, and the bands below are
               the shortcut for when it already exists somewhere. */}
+          {firstUse && onPrompt ? <section className="first-chat-starters" aria-label="Choose a starting point">{FIRST_USE_STARTERS.map((starter) => <CovenButton variant="ghost" type="button" className="first-chat-starter focus-ring" key={starter.title} onClick={() => onPrompt(starter.prompt)}><Icon name={starter.icon} aria-hidden /><strong>{starter.title}</strong><span>{starter.description}</span><Icon name="ph:arrow-right" aria-hidden /></CovenButton>)}</section> : null}
           {composer ? (
             <div className="home-dash__composer">
               {composer}
@@ -381,21 +355,16 @@ export function ChatNewDashboard({
                   (Shift+Enter newlines), so labelling it ⌘⏎ — as the mock does —
                   would teach a modifier nobody needs. */}
               <div className="home-dash__composer-trail">
-                {onSaveDefaults ? (
-                  <button
+                {onSaveDefaults && !defaultsSaved ? (
+                  <CovenButton variant="ghost"
                     type="button"
                     className="home-dash__save-default focus-ring"
                     onClick={onSaveDefaults}
-                    disabled={defaultsSaved}
-                    title={
-                      defaultsSaved
-                        ? "New chats already start in this project"
-                        : "Start new chats in this project"
-                    }
+                    title="Start new chats in this project"
                   >
                     <Icon name="ph:sliders-horizontal" width={12} height={12} aria-hidden />
-                    {defaultsSaved ? "Default project saved" : "Use project by default"}
-                  </button>
+                    Use project by default
+                  </CovenButton>
                 ) : null}
                 <span className="home-dash__start-hint">
                   <kbd>{keys.enter}</kbd> send
@@ -411,12 +380,10 @@ export function ChatNewDashboard({
           {bands.length > 0 ? (
             <ChatStartFromBands
               bands={bands}
-              label="Pick up existing work"
-              note="Resume a chat, open a task, or start a follow-up."
+              label="Continue working"
+              note=""
             />
-          ) : (
-            <p className="home-dash__work-empty">Your new chat starts with a message above.</p>
-          )}
+          ) : null}
 
         </div>
       </main>

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 import {
   runtimeModelInventoryAvailability,
   runtimeModelInventoryFreshness,
@@ -151,7 +152,7 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
     if (route.request().method() === "PATCH") {
       const body = route.request().postDataJSON() as { model?: string };
       if (state.modelSaveGate) await state.modelSaveGate;
-      if (body?.model) state.effectiveModel = body.model;
+      if (typeof body?.model === "string") state.effectiveModel = body.model;
     } else {
       state.modelStateServed += 1;
     }
@@ -197,6 +198,10 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
   await page.route("**/api/chat/send", (route) => {
     state.sendBodies.push(route.request().postDataJSON() as Record<string, unknown>);
     return route.fulfill({ status: 403, json: { ok: false, error: "Synthetic send forbidden" } });
+  });
+  await installCompletedFirstUse(page, {
+    familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true,
+    project: { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture" },
   });
   return state;
 }
@@ -255,12 +260,7 @@ test.describe("composer runtime picker (context chips)", () => {
     const modelChip = main.getByRole("button", { name: /change model/ });
     await expect(runtimeChip).toBeVisible({ timeout: 45_000 });
     await expect(modelChip).toContainText(CODEX_MODEL.id, { timeout: 15_000 });
-    // The landing identity line reads the roster's familiar.harness. Scoped
-    // to the primary chat panel — the shell also mounts a persistent,
-    // closed-by-default auxiliary Chat panel (data-testid="right-chat") that
-    // renders its own copy of this same `.home-dash__meta` element while
-    // unopened, so an unscoped page-wide locator now matches two elements.
-    await expect(main.locator(".home-dash__meta")).toContainText("codex");
+    await expect(runtimeChip).toContainText("Codex");
     const servedBefore = state.familiarsServed;
     const modelStateGetsBefore = state.modelStateServed;
 
@@ -292,9 +292,7 @@ test.describe("composer runtime picker (context chips)", () => {
 
     // cave:familiars-refresh refetched the roster…
     await expect(() => expect(state.familiarsServed).toBeGreaterThan(servedBefore)).toPass({ timeout: 10_000 });
-    // …so the identity line catches up without a reload. Scoped to the
-    // primary chat panel — see the earlier assertion in this test for why.
-    await expect(main.locator(".home-dash__meta")).toContainText("claude", { timeout: 10_000 });
+    expect(state.harness).toBe("claude");
 
     // Let the runtime pick's reconciling model-state refetch land before the
     // model pick, so a stale in-flight GET can't overwrite the model PATCH.
@@ -338,6 +336,90 @@ test.describe("composer runtime picker (context chips)", () => {
     expect(sent.responseSpeed).toBeUndefined();
   });
 
+  test("Chat context pickers preserve the draft and keyboard focus", { tag: "@composer-options" }, async ({ page, isMobile }) => {
+    await seed(page);
+    await installCompletedFirstUse(page, { familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true, project: { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture" } });
+    await openModelChat(page, isMobile);
+    const main = page.getByTestId("chat-main");
+    const draft = main.locator("textarea:visible").first();
+    await draft.fill("Keep this draft while inspecting context");
+    const runtime = main.getByRole("button", { name: /change runtime/ });
+    await expect(runtime).toBeVisible();
+    await expect(runtime).toHaveAttribute("data-slot", "button");
+    await expect(runtime).toHaveAttribute("data-variant", "ghost");
+    await expect(runtime).toHaveAttribute("data-density", "compact");
+    const project = main.getByRole("button", { name: /change project/ });
+    await expect(project).toContainText("Familiar workspace");
+    await project.click();
+    const filter = page.getByRole("textbox", { name: "Filter projects" });
+    await filter.fill("Cave");
+    await filter.press("Enter");
+    await expect(project).toContainText("Cave");
+    await expect(project).toBeFocused();
+    // Chat stores drafts per familiar and project. Moving to Cave loads
+    // its draft; returning to the familiar workspace restores the first.
+    await expect(draft).toHaveValue("");
+    await draft.fill("Project-specific draft");
+    await runtime.focus();
+    await runtime.press("Enter");
+    const menu = page.getByRole("menu", { name: "Runtime", exact: true });
+    await expect(menu.getByRole("menuitemradio", { checked: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(runtime).toBeFocused();
+    if (isMobile) {
+      const target = await runtime.boundingBox();
+      expect(target).not.toBeNull();
+      expect(Math.round(target!.height * 1000) / 1000).toBeGreaterThanOrEqual(44);
+    }
+    await expect(draft).toHaveValue("Project-specific draft");
+    await project.click();
+    await page.getByRole("menuitemradio", { name: /Familiar workspace/ }).click();
+    await expect(draft).toHaveValue("Keep this draft while inspecting context");
+  });
+
+  test("Chat response options wrap a saved model missing from inventory", { tag: "@composer-options" }, async ({ page, isMobile }) => {
+    const state = await seed(page, false);
+    await installCompletedFirstUse(page, {
+      familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true,
+      project: { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture" },
+    });
+    const model = "provider/" + "uninterruptedmodelidentifier".repeat(5);
+    state.effectiveModel = model;
+    await openModelChat(page, isMobile);
+    await page.getByTestId("chat-main").getByRole("button", { name: "Tools" }).click();
+    const options = page.getByRole("menuitem", { name: /Response options/ });
+    if (isMobile) await options.tap();
+    else await options.hover();
+    const panel = page.getByRole("dialog", { name: "Response options", exact: true });
+    const group = panel.getByRole("radiogroup", { name: /^Model/ });
+    const saved = group.getByRole("radio", { name: `Current selection · ${model} (not in current inventory)`, exact: true });
+    await expect(saved).toBeChecked();
+    expect(await saved.evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      const panel = element.closest('[role="dialog"]')!.getBoundingClientRect();
+      return element.scrollWidth <= element.clientWidth + 1 && bounds.left >= panel.left - 1 &&
+        bounds.right <= Math.min(panel.right, innerWidth) + 1;
+    })).toBe(true);
+    expect(await panel.evaluate(element => {
+      const sample = document.createElement("span");
+      sample.style.backgroundColor = "var(--popover)";
+      element.appendChild(sample);
+      const expected = getComputedStyle(sample).backgroundColor;
+      sample.remove();
+      return getComputedStyle(element).backgroundColor === expected;
+    })).toBe(true);
+    expect(state.configPatches).toHaveLength(0);
+    const reset = page.waitForRequest(request => request.method() === "PATCH" &&
+      new URL(request.url()).pathname === "/api/chat/model-state");
+    await saved.press("End");
+    expect((await reset).postDataJSON()).toMatchObject({ familiarId: "nova", model: "", scope: "familiar-default" });
+    const runtimeDefault = group.getByRole("radio", { name: "Runtime default", exact: true });
+    await expect(runtimeDefault).toBeFocused();
+    await expect(runtimeDefault).toBeChecked();
+    await expect.poll(() => state.effectiveModel).toBe("");
+  });
+
   test("unavailable inventory preserves the stored ID without offering it as a model", async ({ page }) => {
     await seed(page, false);
     await page.goto("/?mode=chat");
@@ -355,54 +437,6 @@ test.describe("composer runtime picker (context chips)", () => {
       name: `${CODEX_MODEL.label} · ${CODEX_MODEL.id}`, exact: true,
     })).toHaveCount(0);
     await expect(menu.getByRole("menuitemradio", { name: "Runtime default", exact: true })).toBeEnabled();
-  });
-  test("Home shows the same Thinking and Speed chips and carries a pick into the first chat send (#5902)", async ({ page }) => {
-    const state = await seed(page, true, "claude");
-    // This case inspects controls after an authorized send. The shared capture
-    // fixture returns 403, which correctly revokes access and removes them.
-    await page.route("**/api/chat/send", (route) => {
-      state.sendBodies.push(route.request().postDataJSON() as Record<string, unknown>);
-      return route.fulfill({ contentType: "text/event-stream", body: [
-        { kind: "assistant_chunk", text: "Controlled Home speed response." },
-        { kind: "done" },
-      ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
-    });
-    const PROJECT = { id: "p1", name: "Cave", root: "/repo/cave", access: "write" };
-    await page.addInitScript(() => {
-      window.localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("p1"));
-    });
-    await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT] } }));
-    await page.route("**/api/inbox**", (route) => route.fulfill({ json: { ok: true, items: [] } }));
-    await page.route("**/api/chat/conversation/**", (route) => route.fulfill({
-      json: { ok: true, conversation: { turns: [] }, context: { task: null, github: [] } },
-    }));
-    await page.goto("/?mode=home");
-    const home = page.locator(".home-composer-root");
-    const toolbar = home.locator(".home-composer-toolbar");
-    const speedChip = toolbar.getByRole("button", { name: /change speed/ });
-    const thinkingChip = toolbar.getByRole("button", { name: /change thinking/ });
-    await toolbar.getByRole("button", { name: "More composer options", exact: true }).click();
-    await expect(speedChip).toBeVisible({ timeout: 45_000 });
-    await expect(speedChip).toContainText("Speed · Auto");
-    await expect(thinkingChip).toContainText("Thinking · Auto");
-
-    await speedChip.click();
-    const speedMenu = page.getByRole("menu", { name: "Speed", exact: true });
-    await speedMenu.getByRole("menuitemradio", { name: "Thorough", exact: true }).click();
-    await expect(speedChip).toContainText("Speed · Thorough");
-
-    await home.getByRole("textbox", { name: "Chat message" }).fill("Start thorough from home");
-    await home.getByRole("button", { name: "Send message", exact: true }).click();
-    await expect(() => expect(state.sendBodies.length).toBeGreaterThan(0)).toPass({ timeout: 15_000 });
-    const sent = state.sendBodies.at(-1) as { prompt?: string; modelControls?: Record<string, string> };
-    expect(sent.prompt).toBe("Start thorough from home");
-    expect(sent.modelControls).toEqual({ performance: "thorough" });
-
-    // The opened chat's chips start from the same pick after the response.
-    const chat = page.getByTestId("chat-main");
-    await expect(chat.getByText("Controlled Home speed response.", { exact: true })).toBeVisible();
-    await chat.getByRole("button", { name: "More composer options", exact: true }).click();
-    await expect(chat.getByRole("button", { name: /change speed/ })).toContainText("Speed · Thorough", { timeout: 15_000 });
   });
   test("Codex gets a Thinking chip when its direct transport reports the control, and the pick rides the send (#5905)", async ({ page }) => {
     const state = await seed(page);

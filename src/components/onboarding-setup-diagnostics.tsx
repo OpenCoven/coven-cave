@@ -1,5 +1,6 @@
 "use client";
 
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -71,6 +72,18 @@ export function formatOnboardingSetupDiagnostics(
     `Coven CLI: ${READINESS_LABELS[diagnostics.components.covenCli]}`,
     `Local service: ${READINESS_LABELS[diagnostics.components.localService]}`,
   ];
+
+  if (diagnostics.service) {
+    const service = diagnostics.service;
+    lines.push(
+      "",
+      `Service failure code: ${service.code}`,
+      `Service launch mode: ${service.launchMode}`,
+      `Service readiness attempts: ${service.readinessAttempts ?? "Unavailable"}`,
+      `Service elapsed ms: ${service.elapsedMs ?? "Unavailable"}`,
+      `Service exit code: ${service.exitCode ?? "Unavailable"}`,
+    );
+  }
 
   if (diagnostics.installer) {
     lines.push(
@@ -208,6 +221,15 @@ export function OnboardingSetupDiagnosticsModal({
             label="Local service"
             value={READINESS_LABELS[diagnostics.components.localService]}
           />
+          {diagnostics.service ? (
+            <>
+              <Fact label="Service failure code" value={diagnostics.service.code} />
+              <Fact label="Service launch mode" value={diagnostics.service.launchMode} />
+              <Fact label="Service readiness attempts" value={String(diagnostics.service.readinessAttempts ?? "Unavailable")} />
+              <Fact label="Service elapsed ms" value={String(diagnostics.service.elapsedMs ?? "Unavailable")} />
+              <Fact label="Service exit code" value={String(diagnostics.service.exitCode ?? "Unavailable")} />
+            </>
+          ) : null}
           {installer ? (
             <>
               <Fact label="Installer target" value={installer.target} />
@@ -221,14 +243,13 @@ export function OnboardingSetupDiagnosticsModal({
         </dl>
 
         {installer?.outputTail.length ? (
-          <details className="rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
-            <summary className="focus-ring cursor-pointer rounded-[var(--radius-control)] px-3 py-2 text-[length:var(--text-xs)] font-medium text-[var(--text-primary)]">
-              Sanitized installer output
-            </summary>
-            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words border-t border-[var(--border-hairline)] p-3 font-mono text-[length:var(--text-2xs)] leading-4 text-[var(--text-secondary)] select-text">
-              {installer.outputTail.join("\n")}
-            </pre>
-          </details>
+          <Disclosure className="rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]" summary="Sanitized installer output" preview={disclosureCount(installer.outputTail.length, "line")}>
+            <DisclosureSection>
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words border-t border-[var(--border-hairline)] p-3 font-mono text-[length:var(--text-2xs)] leading-4 text-[var(--text-secondary)] select-text">
+                {installer.outputTail.join("\n")}
+              </pre>
+            </DisclosureSection>
+          </Disclosure>
         ) : null}
 
         {copyStatus !== "idle" ? (

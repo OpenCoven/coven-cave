@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // Verifies the chat threads rail. Until cave-fh9so this list REPLACED
 // SidebarMinimal in the Shell nav whenever Chat was active; it is now a rail
@@ -133,6 +134,8 @@ async function ensureChatSurface(page: Page, { expectRail = true } = {}) {
 async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, sessionsFail = false } = {}) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
+    // This session-list fixture browses across projects, independent of saved defaults.
+    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
     window.localStorage.setItem("cave:familiar:nova:last-surface", "chat");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:shell:nav-open", "1");
@@ -148,6 +151,7 @@ async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, se
   await page.route("**/api/projects**", (route) =>
     route.fulfill({ json: { ok: true, projects: PROJECTS } }),
   );
+  await installCompletedFirstUse(page, { project: PROJECTS[0], familiarIds: ["nova"], actingFamiliarId: "nova" });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
   await ensureChatSurface(page, { expectRail });
 }
@@ -235,7 +239,7 @@ test.describe("chat threads rail", () => {
     expect(new URL(page.url()).hash).toBe("#chat-s9");
   });
 
-  test("the familiar is chosen only at the top of the page, never inside Chat (#5565)", async ({ page }) => {
+  test("Chat shares its familiar scope and discloses filters at narrow widths", async ({ page }) => {
     await gotoChat(page);
     const surface = page.locator(".chat-surface");
     const visibleTrigger = (scope: Locator) =>
@@ -247,10 +251,31 @@ test.describe("chat threads rail", () => {
     ]) {
       await page.setViewportSize(viewport);
       await expect(surface).toBeVisible();
-      await expect(visibleTrigger(surface), `no in-chat picker at ${viewport.width}px`).toHaveCount(0);
-      await expect
-        .poll(() => visibleTrigger(page.locator("body")).count(), { message: `a top-of-page picker at ${viewport.width}px` })
-        .toBeGreaterThan(0);
+      if (viewport.width >= 1024) {
+        // The title bar carries Chat's filter, as on every other page (#6478).
+        // Its familiar matches the shared Nova selection (#6495).
+        const titleBar = page.getByRole("group", { name: "Filter chats", exact: true });
+        await expect(titleBar.getByRole("button", { name: /Switch project/ })).toHaveCount(0);
+        await expect(titleBar.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
+        await expect(visibleTrigger(page.locator("body")), `one familiar filter at ${viewport.width}px`).toHaveCount(1);
+        await expect(page.getByRole("button", { name: /^Filter chats:/ })).toBeHidden();
+        continue;
+      }
+      await expect(visibleTrigger(page.locator("body")), `no mandatory actor picker at ${viewport.width}px`).toHaveCount(0);
+      const filter = page.getByRole("button", { name: "Filter chats: Nova", exact: true });
+      if (!(await filter.isVisible())) {
+        await page.getByRole("button", { name: "Show chat list", exact: true }).click();
+      }
+      await expect(filter).toBeVisible();
+      await filter.focus();
+      await filter.press("Enter");
+      await expect(page.getByRole("dialog", { name: "Filter chats", exact: true })).toBeVisible();
+      await expect(visibleTrigger(page.locator("body")), `one disclosed familiar filter at ${viewport.width}px`).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(filter).toBeFocused();
+      if (await page.getByRole("dialog", { name: "Chat threads", exact: true }).isVisible()) {
+        await page.keyboard.press("Escape");
+      }
     }
   });
 
@@ -440,7 +465,7 @@ test.describe("chat threads rail", () => {
       await assertTailVisible(list, title);
       await assertTailVisible(list, pinnedTitle);
     }
-    await list.getByRole("textbox", { name: "Filter sessions", exact: true }).fill("distinguishing");
+    await list.getByRole("searchbox", { name: "Filter sessions", exact: true }).fill("distinguishing");
     await assertTailVisible(list, title);
     await expect(list.locator(`.chat-row-title[title="${pinnedTitle}"]`)).toHaveCount(0);
   });
@@ -761,6 +786,41 @@ test.describe("chat threads on mobile", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("a pending broadcast holds its backdrop until the request settles", async ({ page }) => {
+    await gotoChat(page, { expectRail: false });
+    await page.getByRole("button", { name: "Show chat list" }).click();
+    const sheet = page.getByRole("dialog", { name: "Chat threads" });
+    await sheet.getByRole("button", { name: "Select", exact: true }).click();
+    await sheet.getByRole("checkbox", { name: /Refactor auth flow/ }).click();
+    await sheet.getByRole("button", { name: "Broadcast", exact: true }).click();
+    const composer = page.getByRole("dialog", { name: "Broadcast to 1 chat" });
+    const backdrop = page.getByRole("button", { name: "Cancel broadcast" });
+    await expect(backdrop).toHaveAttribute("data-slot", "dialog-backdrop");
+    await composer.getByRole("textbox").fill("Review the notes");
+    let settle!: () => void;
+    const release = new Promise<void>(resolve => { settle = resolve; });
+    const requests: unknown[] = [];
+    await page.route("**/api/chat/broadcast", async route => {
+      requests.push(route.request().postDataJSON());
+      await release;
+      await route.fulfill({ status: 503, json: { ok: false, error: "Sample delivery unavailable" } });
+    });
+    try {
+      await composer.getByRole("button", { name: "Send to 1", exact: true }).click();
+      await expect(backdrop).toBeDisabled();
+      await page.keyboard.press("Escape");
+      await expect(composer).toBeVisible();
+    } finally {
+      settle();
+    }
+    await expect(composer.getByRole("alert")).toContainText("Sample delivery unavailable");
+    await expect(backdrop).toBeEnabled();
+    await backdrop.click({ position: { x: 4, y: 8 } });
+    await expect(composer).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    expect(requests).toEqual([{ text: "Review the notes", targets: [{ sessionId: "s1" }] }]);
+  });
+
   test("the sheet closes from its own header and from the backdrop", async ({ page }) => {
     await gotoChat(page, { expectRail: false });
 
@@ -779,6 +839,11 @@ test.describe("chat threads on mobile", () => {
 
     await page.getByRole("button", { name: "Show chat list" }).click();
     await expect(page.getByRole("dialog", { name: "Chat threads" })).toBeVisible();
+    const backdrop = page.locator('[data-slot="dialog-backdrop"][aria-label="Close chat list"]');
+    const bounds = await backdrop.boundingBox();
+    await backdrop.click({ position: { x: bounds!.width - 4, y: 8 } });
+    await expect(page.getByRole("dialog", { name: "Chat threads" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Show chat list" }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Chat threads" })).toHaveCount(0);
   });

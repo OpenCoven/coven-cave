@@ -119,8 +119,7 @@ async function main() {
   await page.locator(".familiar-studio__tab").filter({ hasText: /look/i }).click();
   await page.waitForTimeout(300);
 
-  // The hidden file input lives inside the upload <label>
-  const fileInput = page.locator('.familiar-studio-look__upload input[type="file"]');
+  const fileInput = page.getByLabel("Choose file", { exact: true });
   await fileInput.setInputFiles(pngPath);
   await page.waitForTimeout(600);
 

@@ -14,6 +14,8 @@
  * have no backing services yet — those panels say so instead of pretending.
  */
 
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useCallback, useMemo, useState } from "react";
 import { SearchInput } from "@/components/ui/search-input";
 import { Icon } from "@/lib/icon";
@@ -358,13 +360,13 @@ export function IndexerSurface({ context }: { context: RoleSurfaceContext }) {
                   addTag();
                 }}
               >
-                <input
+                <CovenInput
                   value={tagDraft}
                   onChange={(e) => setTagDraft(e.target.value)}
                   placeholder="Add tag…"
                   aria-label="Add semantic tag"
                 />
-                <button type="submit" className="role-surface-chip focus-ring">Tag</button>
+                <CovenButton variant="outline" density="compact" type="submit" className="focus-ring">Tag</CovenButton>
               </form>
               {selectedTags.length === 0 ? (
                 <SurfaceEmpty title="Untagged." />

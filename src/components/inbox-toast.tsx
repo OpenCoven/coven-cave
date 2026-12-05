@@ -2,7 +2,7 @@
 
 import "@/styles/dash-act.css";
 
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { InboxItem, InboxMedia, LinkRef } from "@/lib/cave-inbox";
 import { SnoozeMenu } from "@/components/snooze-menu";
 import { normalizeInboxTitle } from "@/lib/inbox-title";
@@ -225,7 +225,8 @@ export function toastFromItem(item: InboxItem): Toast {
  * no reachable controls and don't count.
  */
 function useToastHeaderClearance(stackRef: RefObject<HTMLDivElement | null>, active: boolean) {
-  useEffect(() => {
+  // Place a newly mounted toast before its first visible frame.
+  useLayoutEffect(() => {
     const stack = stackRef.current;
     if (!active || !stack) return;
     let frame = 0;
@@ -249,6 +250,7 @@ function useToastHeaderClearance(stackRef: RefObject<HTMLDivElement | null>, act
       if (all.length !== observed.length || all.some((header, index) => header !== observed[index])) {
         headerObserver?.disconnect();
         headerAttributes.disconnect();
+        headerObserver?.observe(stack);
         for (const header of all) {
           headerObserver?.observe(header);
           headerAttributes.observe(header, {
@@ -268,6 +270,7 @@ function useToastHeaderClearance(stackRef: RefObject<HTMLDivElement | null>, act
           };
         }),
         window.innerHeight,
+        stack.firstElementChild instanceof HTMLElement ? stack.firstElementChild.offsetHeight : 0,
       );
       if (clearance === null) stack.style.removeProperty("--inbox-toast-clearance");
       else stack.style.setProperty("--inbox-toast-clearance", `${clearance}px`);

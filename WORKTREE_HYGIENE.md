@@ -23,7 +23,7 @@ These are soft operational targets, not replacements for the repository's existi
 | Branch review age | 7 days |
 | Detached scratch review age | 24 hours |
 
-The canonical guide's 28-worktree budget counts the whole checkout, including
+The canonical guide's 50-worktree budget counts the whole checkout, including
 the primary worktree. Raw Git does not enforce it. Review ownership and budget
 before creation; exceeding a target never authorizes deletion.
 

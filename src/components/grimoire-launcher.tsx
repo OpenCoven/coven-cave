@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { SearchInput } from "@/components/ui/search-input";
+import { useId, useMemo, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
@@ -108,6 +109,7 @@ export function GrimoireLauncher({
   errorLive?: boolean;
   onRetry?: () => void;
 }) {
+  const searchId = useId();
   const [captureValue, setCaptureValue] = useState("");
   const [nowMs] = useState(() => Date.now());
   const items = useMemo(
@@ -214,33 +216,19 @@ export function GrimoireLauncher({
               </div>
             </div>
             <div className="gl-stage__content">
-              <label className="gl-field">
-                <span>Search memories</span>
-                <span className="gl-search">
-                  <Icon name="ph:magnifying-glass" width={14} aria-hidden />
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(event) => onQueryChange(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape" && query) onQueryChange("");
-                      if (event.key === "Enter" && results[0]) onOpen(results[0].ref);
-                    }}
-                    placeholder="Search memories…"
-                    aria-label="Search memories"
-                  />
-                  {query ? (
-                    <button
-                      type="button"
-                      className="gl-search__clear focus-ring"
-                      aria-label="Clear search"
-                      onClick={() => onQueryChange("")}
-                    >
-                      <Icon name="ph:x-bold" width={10} aria-hidden />
-                    </button>
-                  ) : null}
-                </span>
-              </label>
+              <div className="gl-field">
+                <label htmlFor={searchId}>Search memories</label>
+                <SearchInput
+                  id={searchId}
+                  value={query}
+                  onValueChange={onQueryChange}
+                  clearable
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && results[0]) onOpen(results[0].ref);
+                  }}
+                  placeholder="Search memories…"
+                />
+              </div>
               <div className="gl-results" aria-live="polite">
                 {results.length > 0 ? (
                   results.map((item) => (

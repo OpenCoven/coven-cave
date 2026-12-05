@@ -1,7 +1,11 @@
 "use client";
 
-import { UpdateReleaseNotes } from "@/components/update-release-notes";
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { DisclosureButton, DisclosureSection } from "@/components/ui/disclosure";
+import { Button } from "@/components/ui/button";
+import "@/styles/desktop-titlebar.css";
+
+import { ReleaseNotesText } from "@/components/update-release-notes";
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { ForwardedRef } from "react";
 import { forwardRef } from "react";
 import {
@@ -12,14 +16,15 @@ import {
   type GroupImperativeHandle,
   type PanelImperativeHandle,
 } from "react-resizable-panels";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
-import { useShellBanners } from "@/lib/shell-banners";
+import { useShellBanners, type ShellBanner } from "@/lib/shell-banners";
 import { SidecarRecoveryTrigger } from "@/components/sidecar-recovery";
 import { UpdateBannerTrigger } from "@/components/update-available";
 import { OpenCovenToolsBannerTrigger } from "@/components/open-coven-tools-update";
 import { CaveHomeMigrationBannerTrigger } from "@/components/cave-home-migration-banner";
 import { SetupProgressBannerTrigger } from "@/components/onboarding-setup-banner";
-import { DesktopHistoryNav } from "@/components/desktop-history-nav";
+import { DesktopHistoryNav, type WorkspaceHistoryNavigation } from "@/components/desktop-history-nav";
 import { useIsMobile } from "@/lib/use-viewport";
 import { useMacTrafficLightsForNavState } from "@/lib/use-mac-traffic-lights";
 import { MobileDrawer, type MobileDrawerSlot } from "@/components/mobile-drawer";
@@ -360,12 +365,7 @@ function ShellInner({
   navPolicy?: ShellNavPolicy;
   listPolicy?: ShellListPolicy;
   panelShortcutOverrides?: Partial<PanelShortcutBindings>;
-  historyNavigation?: {
-    canGoBack: boolean;
-    canGoForward: boolean;
-    goBack: () => void;
-    goForward: () => void;
-  };
+  historyNavigation?: WorkspaceHistoryNavigation;
 }, ref: ForwardedRef<ShellHandle>) {
   const keys = useKeySymbols();
   const navRef = useRef<PanelImperativeHandle | null>(null);
@@ -403,6 +403,20 @@ function ShellInner({
   useLayoutEffect(() => setMounted(true), []);
   const layoutStorage = mounted ? shellStorage : hydrationShellStorage;
   const isMobile = useIsMobile();
+  // Share the native titlebar owner's marker, including its post-mount setup.
+  // The Panel must own this width: clipping its contents with CSS leaves an
+  // invisible wide allocation and makes measured chrome disagree with the UI.
+  const [nativeTitlebar, setNativeTitlebar] = useState(false);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setNativeTitlebar(root.hasAttribute("data-tauri-titlebar"));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-tauri-titlebar"] });
+    return () => observer.disconnect();
+  }, []);
+  const iconRail = nativeTitlebar && !isMobile;
+  const navOpenWidth = iconRail ? 48 : preferredNavWidth;
   const [mobileDrawer, setMobileDrawer] = useState<MobileDrawerSlot>(null);
   const twoPane = !list;
   const hasBottom = !!bottom;
@@ -636,7 +650,8 @@ function ShellInner({
       : listPolicy === "persistent"
         ? `${SHELL_GROUP_ID}.persistent-list`
         : SHELL_GROUP_ID;
-  const groupId = desktopRightChat ? `${baseGroupId}.right-chat` : baseGroupId;
+  const layoutGroupId = desktopRightChat ? `${baseGroupId}.right-chat` : baseGroupId;
+  const groupId = iconRail ? `${layoutGroupId}.icon-nav` : layoutGroupId;
 
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
     id: groupId,
@@ -670,7 +685,7 @@ function ShellInner({
   const trafficLightsVisible = isMobile || navOpen;
   useMacTrafficLightsForNavState(trafficLightsVisible);
   const defaultNavSize =
-    chatContextual || mounted ? `${NAV_OPEN_PX}px` : `${NAV_COLLAPSED_PX}px`;
+    chatContextual || mounted ? `${iconRail ? navOpenWidth : NAV_OPEN_PX}px` : `${NAV_COLLAPSED_PX}px`;
 
   // Track the detail panel's REAL left/right viewport gaps (side panels +
   // separators + edge rails — everything between the detail box and the
@@ -848,7 +863,7 @@ function ShellInner({
         // of naming a pixel value here would still hand it a nonzero share.
         ...(desktopRightChat && { "right-chat": rightChatOpen ? preferredRightChatWidth : 0 }),
       },
-      preferredNavPixels: preferredNavWidth,
+      preferredNavPixels: navOpenWidth,
       collapsedNavPixels: NAV_COLLAPSED_PX,
       isMobile,
     });
@@ -912,6 +927,7 @@ function ShellInner({
     navPolicy,
     desktopRightChat,
     preferredNavWidth,
+    navOpenWidth,
     preferredRightChatWidth,
     rightChatOpen,
   ]);
@@ -1170,7 +1186,7 @@ function ShellInner({
       navOpen: navIsOpen,
       yieldNeeded: shouldNavYieldToChatRail({
         viewportWidth: window.innerWidth,
-        navWidth: preferredNavWidth,
+        navWidth: navOpenWidth,
         railWidth,
       }),
       state: chatRailNavRef.current,
@@ -1185,7 +1201,7 @@ function ShellInner({
     } else if (step.action === "restore") {
       panel.expand();
     }
-  }, [mounted, chatRail, isMobile, preferredNavWidth]);
+  }, [mounted, chatRail, isMobile, navOpenWidth]);
 
   // Clear coupling bookkeeping when the viewport crosses into mobile: the nav
   // becomes a drawer and the rail-close handler early-returns on mobile, so a
@@ -1299,6 +1315,7 @@ function ShellInner({
         const pixelWidth = navRef.current?.getSize().inPixels;
         if (
           !isMobile &&
+          !iconRail &&
           meta.isUserInteraction &&
           !navCollapsed &&
           Number.isFinite(pixelWidth) &&
@@ -1340,8 +1357,9 @@ function ShellInner({
         // Chat uses list-like sizing for contextual workspace/session content.
         // Normal navigation keeps NAV_OPEN_PX as the ⌘B expansion target.
         defaultSize={defaultNavSize}
-        minSize={`${SHELL_NAV_MIN_PX}px`}
-        maxSize={`${SHELL_NAV_MAX_PX}px`}
+        minSize={`${iconRail ? navOpenWidth : SHELL_NAV_MIN_PX}px`}
+        maxSize={`${iconRail ? navOpenWidth : SHELL_NAV_MAX_PX}px`}
+        groupResizeBehavior={iconRail ? "preserve-pixel-size" : "preserve-relative-size"}
         collapsible
         // Every shell policy closes to zero. Desktop reopens from the persistent
         // title-bar toggle or shortcut; touch layouts also support edge swipe.
@@ -1486,8 +1504,12 @@ function ShellInner({
     else panel.collapse();
   };
   const navToggle = (
-    <button
+    <CovenButton
       type="button"
+      variant="ghost"
+      size="icon"
+      density="compact"
+      disabled={!mounted}
       className={`shell-top-toggle shell-top-toggle--nav focus-ring${navOpen ? " shell-top-toggle--active" : ""}`}
       aria-label={chatContextual
         ? navOpen
@@ -1507,13 +1529,17 @@ function ShellInner({
       onClick={toggleNavPanel}
     >
       <Icon name={navOpen ? "ph:sidebar-simple-fill" : "ph:sidebar-simple"} width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
-    </button>
+    </CovenButton>
   );
   const rightChatToggle = (
     hasRightChat ? (
-      <button
+      <CovenButton
         ref={rightChatToggleRef}
         type="button"
+        variant="ghost"
+        size="icon"
+        density="compact"
+        disabled={!mounted}
         className={`shell-top-toggle shell-top-toggle--right focus-ring${rightChatOpen ? " shell-top-toggle--active" : ""}`}
         aria-label={rightChatOpen ? "Close Chat panel" : "Open Chat panel"}
         aria-expanded={rightChatOpen}
@@ -1531,37 +1557,9 @@ function ShellInner({
           width={CAVE_ICON_SIZE.shellToggle}
           height={CAVE_ICON_SIZE.shellToggle}
         />
-      </button>
+      </CovenButton>
     ) : null
   );
-  // Workspace owns its destination stack, while the other shell surfaces use
-  // browser history. Keep the app-scoped boundary controls intact there and
-  // reuse the shared browser controls everywhere else.
-  const historyNav = historyNavigation ? (
-      <div className="shell-top-history" role="group" aria-label="History">
-        <button
-          type="button"
-          className="shell-top-toggle focus-ring"
-          aria-label="Go back"
-          title={historyNavigation.canGoBack ? "Back" : "No previous destination"}
-          disabled={!historyNavigation?.canGoBack}
-          onClick={historyNavigation.goBack}
-        >
-          <Icon name="ph:caret-left" width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
-        </button>
-        <button
-          type="button"
-          className="shell-top-toggle focus-ring"
-          aria-label="Go forward"
-          title={historyNavigation.canGoForward ? "Forward" : "No next destination"}
-          disabled={!historyNavigation?.canGoForward}
-          onClick={historyNavigation.goForward}
-        >
-          <Icon name="ph:caret-right" width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
-        </button>
-      </div>
-    ) : <DesktopHistoryNav />;
-
   return (
     <div
       className="shell-frame flex h-full w-full flex-col"
@@ -1588,7 +1586,7 @@ function ShellInner({
       <div className="shell-top" data-tauri-drag-region="deep">
         <div className="shell-titlebar-drag-lane" data-tauri-drag-region="deep" aria-hidden="true" />
         {navToggle}
-        {historyNav}
+        <DesktopHistoryNav navigation={historyNavigation} />
         <div className="shell-top__bar" data-tauri-drag-region="deep">{renderedTopBar}</div>
         {rightChatToggle}
       </div>
@@ -1642,41 +1640,63 @@ function ShellBannerStrip() {
   }, [banners]);
   if (banners.length === 0) return null;
   return (
-    <div className="shell-banner-strip">
-      {banners.map((b) => (
-        <div
-          key={b.id}
-          className={`shell-banner shell-banner--${b.severity}`}
-          role={b.severity === "error" ? "alert" : "status"}
-        >
-          <span className="shell-banner__title">{b.title}</span>
-          <UpdateReleaseNotes key={b.title} notes={b.releaseNotes} />
-          {b.detail ? (
-            <details className="shell-banner__detail">
-              <summary>Details</summary>
-              <code>{b.detail}</code>
-            </details>
-          ) : null}
-          {b.cta ? (
-            <button
-              type="button"
-              className="shell-banner__cta"
-              onClick={b.cta.onClick}
-            >
-              {b.cta.label}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="shell-banner__dismiss"
-            aria-label="Dismiss"
-            onClick={() => { b.onDismiss?.(); dismissBanner(b.id); }}
-            title="Dismiss"
-          >
-            <Icon name="ph:x" width={CAVE_ICON_SIZE.shellDismiss} height={CAVE_ICON_SIZE.shellDismiss} />
-          </button>
+    <section className="shell-banner-strip" aria-label="Notifications">
+      <div className="shell-banner-stack workspace-notice-surface">
+        {banners.map((banner) => (
+          <ShellBannerRow key={banner.releaseNotes ? `${banner.id}:${banner.title}` : banner.id} banner={banner} onDismiss={() => { banner.onDismiss?.(); dismissBanner(banner.id); }} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ShellBannerRow({ banner, onDismiss }: { banner: ShellBanner; onDismiss: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailId = useId();
+  const detailTrigger = useRef<HTMLButtonElement>(null);
+  const { severity, title, detail, cta } = banner;
+  const notes = banner.releaseNotes?.trim() ? banner.releaseNotes : undefined;
+  const hasDetails = Boolean(detail || notes);
+  const glyph = { warning: "ph:warning", error: "ph:warning-circle", info: "ph:info" } as const;
+
+  useEffect(() => { window.dispatchEvent(new Event("cave:native-webview-layout")); }, [expanded]);
+
+  return (
+    <div className={`shell-banner shell-banner--${severity}`} onKeyDown={(event) => {
+      if (expanded && event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        setExpanded(false);
+        detailTrigger.current?.focus();
+      }
+    }}>
+      <div className="shell-banner__inner">
+        <div className="shell-banner__message" role={severity === "error" ? "alert" : "status"}>
+          <span className="shell-banner__mark" aria-hidden><Icon name={glyph[severity]} width={16} height={16} /></span>
+          <span className="sr-only">{severity === "info" ? "Notice" : severity}. </span>
+          <span className="shell-banner__title">{title}</span>
         </div>
-      ))}
+        {(hasDetails || cta) && (
+          <div className="shell-banner__actions">
+            {hasDetails && (
+              <DisclosureButton ref={detailTrigger} className="shell-banner__toggle" expanded={expanded} aria-controls={detailId} onClick={() => setExpanded(!expanded)}>
+                {detail ? "Details" : "Release notes"}
+              </DisclosureButton>
+            )}
+            {cta && <Button className="shell-banner__cta" variant="secondary" size="sm" onClick={cta.onClick}>{cta.label}</Button>}
+          </div>
+        )}
+        <Button className="shell-banner__dismiss" variant="ghost" size="sm" aria-label="Dismiss" title="Dismiss" onClick={onDismiss}>
+          <Icon name="ph:x" width={CAVE_ICON_SIZE.shellDismiss} height={CAVE_ICON_SIZE.shellDismiss} />
+        </Button>
+        {hasDetails && (
+          <div className="shell-banner__detail" id={detailId} hidden={!expanded}>
+            <DisclosureSection>
+              {detail && <code>{detail}</code>}
+              {notes && <ReleaseNotesText notes={notes} />}
+            </DisclosureSection>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

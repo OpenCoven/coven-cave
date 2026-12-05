@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // The Coding Desk overhaul (#5705): six directions over the per-session
 // workbench under Code → Review.
@@ -78,9 +79,12 @@ async function base(
   worktree: ChangesFixture = { current: CHANGED_FILES },
 ) {
   const sends: Sent[] = [];
+  const project = { id: "alpha", name: "Alpha", root: WORK_ROOT };
+  await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude" });
+  await page.route("**/api/projects", route => route.fulfill({ json: { ok: true, projects: [project] } }));
   await page.addInitScript(() => {
-    window.localStorage.setItem("cave:active-familiar", "nova");
-    window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["nova"]));
+    localStorage.setItem("cave:workspace:familiar-filter:v1", JSON.stringify(["nova"]));
+    localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
@@ -1036,7 +1040,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const SELECTORS = [
       ".code-tabs__close",
       '[data-testid="code-review-rail"] .code-rail__action',
-      ".session-changes__viewed",
+      '[data-slot="switch"][data-grid-col="1"]',
       '.code-room__viewer .workspace-rail__preview-action',
       ".code-rail__next",
       ".code-tree__filter",
@@ -1260,7 +1264,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(page.getByRole("button", { name: "Hide the review rail" })).toBeVisible();
   });
 
-  test("32. each desk tablist has one tab stop, arrows move it, and each tab names its panel", async ({ page }) => {
+  test("32. each desk tablist has one tab stop, arrows move it, and each tab names its panel @canonical-terminal", async ({ page }) => {
     await base(page);
     await openDesk(page);
     const rail = page.getByTestId("code-review-rail");
@@ -1770,6 +1774,11 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await base(page);
     await openDesk(page);
     const trigger = page.getByRole("button", { name: /Session inspector/ });
+    await expect(trigger).toHaveAttribute("data-slot", "button");
+    await expect(trigger).toHaveText("Session");
+    const shortcuts = page.getByRole("button", { name: "Keyboard shortcuts", exact: true });
+    await expect(shortcuts).toHaveAttribute("data-slot", "button");
+    await expect(shortcuts).toHaveText("Shortcuts");
     await trigger.focus();
     await page.keyboard.press("Enter");
     await expect
@@ -4072,4 +4081,48 @@ test.describe("Coding Desk on a phone (#5756)", () => {
       expect((await button.boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
     }
   });
+});
+
+
+test("terminal toolbar preserves touch targets, split guards and drawer height @canonical-terminal", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "The desktop keyboard journey exercises the same controls with a fine pointer.");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await base(page);
+  await page.goto("/?mode=code&session=s-new", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Open the terminal drawer" }).click();
+  const workspace = page.getByTestId("code-terminal-workspace");
+  const bar = workspace.locator(".code-terminal-workspace__actions");
+  await expect(bar.getByRole("button", { name: "Focus current terminal" })).toBeDisabled();
+  await expect(bar.getByRole("button", { name: "Broadcast input" })).toBeDisabled();
+  const height = bar.getByRole("button", { name: "Taller" });
+  await expect(height).toBeEnabled();
+  const initial = await height.getAttribute("aria-pressed");
+  await height.tap();
+  await expect(height).toHaveAttribute("aria-pressed", initial === "true" ? "false" : "true");
+  await height.tap();
+  await expect(height).toHaveAttribute("aria-pressed", initial!);
+  const actions = bar.getByRole("button");
+  await expect(actions).toHaveCount(5);
+  for (const button of await actions.all()) {
+    const box = await button.boundingBox();
+    expect(box).toBeTruthy();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(321);
+  }
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await bar.getByRole("button", { name: "Split terminal right" }).tap();
+  const close = workspace.getByRole("button", { name: /^Close terminal/i });
+  await expect(close).toHaveCount(1);
+  const paneActions = workspace.locator(".code-terminal-pane__actions button");
+  await expect(paneActions).toHaveCount(5);
+  for (const button of await paneActions.all()) {
+    const box = await button.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  await close.tap();
+  await expect(workspace.getByTestId("code-terminal-pane")).toHaveCount(1);
 });

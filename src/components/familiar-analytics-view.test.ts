@@ -164,7 +164,7 @@ function mockFetchFor(score: "low" | "trusted") {
       },
     ],
     [
-      "/api/sessions/list?includeArchived=1&familiarId=cody",
+      "/api/sessions/list?includeArchived=1&classifyFamiliarWorkspace=1&familiarId=cody",
       {
         ok: true,
         sessions: score === "trusted"
@@ -619,7 +619,7 @@ describe("FamiliarAnalyticsView", () => {
   it("gives progression its own dock card, under the identity and above trust", () => {
     assert.match(
       dockSource,
-      /<RenownCard progression=\{model\.progression\} \/>[\s\S]*className="fa-trust-card focus-ring"/,
+      /<RenownCard progression=\{model\.progression\} onOpen=\{onOpenRenown\} \/>[\s\S]*className="fa-trust-card focus-ring"/,
       "renown sits between the identity card and the trust ring",
     );
     assert.match(dockSource, /Top of the ladder/, "top-tier accessible copy remains explicit");
@@ -904,7 +904,7 @@ describe("session tracking + tracing (recent sessions, pulse drill, trace overla
     assert.equal(model.recentSessions.length, 41, "the ALL session ledger is not capped at the newest 40 rows");
     assert.match(
       dataSource,
-      /\/api\/sessions\/list\?includeArchived=1&familiarId=\$\{encodedId\}/,
+      /\/api\/sessions\/list\?includeArchived=1&classifyFamiliarWorkspace=1&familiarId=\$\{encodedId\}/,
       "the evidence read includes archived sessions instead of silently omitting history",
     );
   });
@@ -1149,18 +1149,12 @@ describe("confidence from thread analysis + metric labeling", () => {
       /className="fa-board__summary-stat fa-board__summary-stat--crit"/,
       "critical work is visible before filtering",
     );
-    assert.match(contentSource, /className="fa-heal-card__evidence"/, "request cards separate evidence from action");
-    assert.match(contentSource, /className="fa-heal-card__next-label">Next step</, "the primary action is clearly named");
-    assert.match(
-      contentSource,
-      /request\.traceSessionId \? \([\s\S]*?Trace source thread[\s\S]*?\) : \([\s\S]*?No source thread/,
-      "board cards expose tracing only when backed by a real thread",
-    );
-    assert.match(
-      stageSource,
-      /request\.traceSessionId \? \([\s\S]*?Trace the thread behind this request[\s\S]*?\) : null/,
-      "the compact self-heal strip also hides untraceable controls",
-    );
+    const cardSource = readFileSync(new URL("./familiar-heal-card.tsx", import.meta.url), "utf8");
+    assert.match(cardSource, /className="fa-heal-card__evidence"/, "request cards separate evidence from action");
+    assert.match(cardSource, /className="fa-heal-card__next-label">Next step</, "the primary action is clearly named");
+    assert.match(contentSource, /presentation="board" onInspect=\{onAction\} onTrace=\{onTrace\}/);
+    assert.match(stageSource, /presentation="strip" onInspect=\{onInspect\} onTrace=\{onTrace\}/);
+    assert.match(cardSource, /request\.traceSessionId \? \([\s\S]*?Trace source thread[\s\S]*?\) : board \? \([\s\S]*?No source thread[\s\S]*?\) : null/, "both presentations distinguish requests with a source thread");
     const css = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
     assert.match(
       css,

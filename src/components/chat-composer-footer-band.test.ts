@@ -51,12 +51,12 @@ assert.match(actionsMenu, /triggerVariant="tools"/, "the grouped actions cascade
 assert.match(edgeActions, /\{isMobile \? composerActionsMenu : null\}/, "narrow layouts keep the floating Tools tab");
 assert.match(
   controlRow,
-  /<div className="cave-composer-control-row">\s*\{isMobile \? \(\s*<ComposerContextMeter[\s\S]*?\/>\s*\) : composerActionsMenu\}/,
+  /<div className="cave-composer-control-row">\s*<div className="cave-composer-utility-row">\s*\{isMobile \? \(\s*<ComposerContextMeter[\s\S]*?\/>\s*\) : composerActionsMenu\}/,
   "desktop puts Tools in the action cluster, where the meter was",
 );
 assert.match(
   controlRow,
-  /<ComposerContextMeter[\s\S]*?<div className="cave-composer-submit-row">[\s\S]*?<EnhanceControl[\s\S]*?aria-label="Voice call"[\s\S]*?aria-label="Send message"/,
+  /<ComposerContextMeter[\s\S]*?<div className="cave-composer-submit-row">[\s\S]*?<EnhanceControl[\s\S]*?aria-label="Voice call"[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "the control row should keep truthful context, Enhance, Voice, and Send in order",
 );
 assert.doesNotMatch(controlRow, /cave-composer-mode-switch/, "access mode belongs in the grouped Response options menu");
@@ -136,13 +136,13 @@ assert.doesNotMatch(
 // ── Split chips (cave-g21f): project · worktree · branch · model as separate controls ──
 assert.match(
   source,
-  /<ComposerContextChips\s*\n\s*projects=\{projects\}\s*\n\s*projectValue=\{resolvedProjectId\}\s*\n\s*onProjectChange=\{setProjectIdDraft\}/,
+  /<ComposerContextChips\s*\n\s*projects=\{projects\}\s*allowNoProject=\{!sessionId\}\s*projectValue=\{resolvedProjectId\}\s*\n\s*onProjectChange=\{setProjectIdDraft\}/,
   "the chips show the resolved authorized project selection and write the draft",
 );
-assert.doesNotMatch(
+assert.match(
   source,
-  /<ComposerContextChips[\s\S]{0,260}\ballowNoProject\b/,
-  "the chat composer must not offer a project-free next turn",
+  /<ComposerContextChips[\s\S]{0,260}\ballowNoProject=\{!sessionId\}/,
+  "workspace selection is offered on a fresh draft",
 );
 assert.match(
   source,
@@ -177,7 +177,7 @@ assert.doesNotMatch(
 
 // ── Each chip opens its own picker; the hub popover is gone ─────────────────
 // Project, runtime and model stay primary; git and tuning live in the disclosure.
-assert.match(pill, /aria-label=\{`Project:[\s\S]*?aria-label=\{`Runtime:[\s\S]*?aria-label=\{`Selected model:[\s\S]*?aria-label="More composer options"/, "primary choices remain independently labelled (the model as the selection for the next message, #5954)");
+assert.match(pill, /aria-label=\{`Project:[\s\S]*?aria-label=\{`Runtime:[\s\S]*?aria-label=\{!context\.modelReported \? "Selected model: Runtime default[^"]+" : `Selected model:[\s\S]*?aria-label="More composer options"/, "primary choices remain independently labelled (the model as the selection for the next message, #5954)");
 assert.match(pill, /className="cave-context-controls__secondary" hidden=\{!optionsOpen\}[\s\S]*?aria-label=\{`Worktree:[\s\S]*?aria-label=\{`Branch:[\s\S]*?context\.controlChips\.map/, "secondary options retain independent pickers behind the disclosure");
 assert.match(pill, /const worktreeRef = useRef/, "worktree has its own independent ref anchor");
 assert.match(pill, /const branchRef = useRef/, "branch has its own independent ref anchor");
@@ -257,16 +257,9 @@ assert.match(
   /\.cave-composer-footer-band__cluster \{[\s\S]{0,200}?min-width: 0;[\s\S]{0,400}?flex: 1 1 0;/,
   "the band's chip cluster fills the row from a zero basis, so its chips scroll inside it instead of pushing the linked strip onto its own line (#6014)",
 );
-assert.match(
-  css,
-  /\.cave-context-chip \{[\s\S]{0,400}?height: 28px;[\s\S]{0,300}?border-radius: var\(--radius-control\);\s*\n\s*background: transparent;\s*\n\s*color: var\(--text-secondary\);\s*\n\s*font-size: var\(--text-sm\);/,
-  "the context chips are the quiet 28px control-radius family, defined in the shared composer sheet",
-);
-assert.match(
-  css,
-  /\.cave-context-chip\[aria-expanded="true"\] \{[\s\S]{0,200}?--accent-presence/,
-  "an open chip shows the accent open-state (pill parity)",
-);
+assert.match(pill, /import \{ Button \} from "@opencoven\/ui\/components\/ui\/button";/);
+assert.doesNotMatch(pill, /<button\b/, "context controls use the shared button for popup semantics, focus and states");
+assert.doesNotMatch(css, /\.cave-context-chip(?::hover|:disabled|\[aria-expanded)/, "context controls inherit the package button states");
 assert.doesNotMatch(css, /\.cave-context-pill/, "the combined pill's CSS is retired with it");
 
 // ── The reading measure stays on content while the composer uses the full dock
@@ -320,7 +313,7 @@ assert.match(
   "follow-up rationale should render in a bounded overlay instead of resizing the footer",
 );
 
-// ── Footer action family + circular send ────────────────────────────────────
+// ── Footer action family and send ────────────────────────────────────
 assert.match(
   controlRow,
   /className="cave-composer-footer-action focus-ring"[\s\S]*?<Icon name="ph:microphone"/,
@@ -332,49 +325,10 @@ assert.match(
   "footer actions should use the 30px resting-control family",
 );
 assert.match(
-  css,
-  /\.cave-composer-send\s*\{[\s\S]*?width:\s*32px;[\s\S]*?height:\s*32px;[\s\S]*?border:\s*1px solid var\(--accent-presence\);[\s\S]*?border-radius:\s*var\(--radius-pill\);[\s\S]*?background:\s*transparent;/,
-  "send should remain the circular 32px accent-outline button",
-);
-assert.match(
   transcriptCss,
   /\.cave-chat-linear \.cave-composer-footer-action,[\s\S]*?\.cave-chat-linear \.cave-composer-plus \{[\s\S]*?width:\s*var\(--space-8\);[\s\S]*?height:\s*var\(--space-8\);/,
   "in-chat Call and Add controls should use the reference-sized 32px token",
 );
-assert.match(
-  transcriptCss,
-  /\.cave-chat-linear \.cave-composer-send \{[\s\S]*?width:\s*var\(--space-8\);[\s\S]*?height:\s*var\(--space-8\);/,
-  "in-chat Send should use the reference-sized 32px token",
-);
-assert.match(
-  css,
-  /\.cave-composer-send\[data-typing="true"\]\s*\{[\s\S]*?background:\s*color-mix\(in oklch, var\(--accent-presence\) 18%, transparent\);/,
-  "typing should still add the accent tint fill to the send button",
-);
-
-// The busy/cancel circle paints its glyph ON the danger fill, so the only
-// legible foreground is the on-danger token. `--danger-text` resolves to
-// `var(--color-danger)` — red type meant for neutral surfaces — and painting
-// the ✕ with it left a solid red square with no visible icon (cave-xrvns).
-for (const [sheet, label] of [
-  [css, "cave-composer.css"],
-  [transcriptCss, "transcript.css"],
-] as const) {
-  const busy = sheet.match(/\.cave-composer-send--busy[^{]*\{[^}]*\}/g) ?? [];
-  assert.ok(busy.length > 0, `${label} should style the busy send button`);
-  for (const rule of busy) {
-    assert.doesNotMatch(
-      rule,
-      /color:\s*var\(--danger-text\)/,
-      `${label}: the busy glyph must not reuse --danger-text (same value as the danger fill)`,
-    );
-  }
-  assert.ok(
-    busy.some((rule) => /color:\s*var\(--color-danger-foreground\)/.test(rule)),
-    `${label}: the busy glyph should use the on-danger foreground token`,
-  );
-}
-
 // The "↵ send · ⇧↵ newline" typing hint is gone from the chat composer
 // (2026-07-21): the tinted send button already signals sendability. The
 // home composer dropped its hint in the same day's parity pass, so the
@@ -410,13 +364,8 @@ assert.match(
 );
 assert.match(
   transcriptCss,
-  /@media \(max-width: 767px\)[\s\S]*?\.cave-chat-linear \.cave-composer-footer-action,[\s\S]*?\.cave-chat-linear \.cave-composer-plus,[\s\S]*?\.cave-chat-linear \.cave-composer-send \{[\s\S]*?width:\s*var\(--touch-target\);[\s\S]*?height:\s*var\(--touch-target\);/,
+  /@media \(max-width: 767px\)[\s\S]*?\.cave-chat-linear \.cave-composer-footer-action,[\s\S]*?\.cave-chat-linear \.cave-composer-plus \{[\s\S]*?width:\s*var\(--touch-target\);[\s\S]*?height:\s*var\(--touch-target\);/,
   "chat-specific action sizing should restore mobile touch targets",
-);
-assert.match(
-  css,
-  /\.composer-options__choices\s*\{[\s\S]*?flex-wrap:\s*wrap/,
-  "grouped choice panels wrap inside the popover rather than the composer footer",
 );
 
 // ── Adaptive context overflow + header containment + mobile touch targets ────

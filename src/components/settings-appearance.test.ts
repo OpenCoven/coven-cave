@@ -85,7 +85,7 @@ assert.match(
 
 assert.match(
   layout,
-  /<head>\s*<ThemeScript preferences=\{preferences\} authoritative=\{false\} \/>[\s\S]*<\/head>/,
+  /<head>\s*<DocumentBootScripts>\s*<ThemeScript preferences=\{preferences\} authoritative=\{false\} \/>[\s\S]*<\/head>/,
   "Root layout should pass an explicit paint-only snapshot to ThemeScript before paint",
 );
 

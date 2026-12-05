@@ -342,22 +342,15 @@
   gap: var(--space-1);
 }
 
-.tsc-foot { display: flex; align-items: center; gap: var(--space-2); }
+.tsc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tsc-foot > .ui-btn { max-width: 100%; white-space: normal; }
 .tsc-foot-spacer { flex: 1; }
-.tsc-done {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-success);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.tsc-done--chip {
-  min-height: var(--space-6);
-  padding: 0 var(--space-2);
-  border: 1px solid color-mix(in oklch, var(--color-success) 38%, transparent);
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--color-success) 10%, transparent);
+@media (pointer: coarse) {
+  .tsc-foot .ui-btn,
+  .tsc-pop-actions .ui-btn {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
 }
 
 .tsc-dismissed {
@@ -393,6 +386,7 @@
   .cave-thread-signal-overlay > .tsc-card {
     display: grid;
     grid-template-areas:
+      "status status"
       "head head"
       "tiles section"
       "why queue"
@@ -431,6 +425,7 @@
      beside the tiles instead. */
   .cave-thread-signal-overlay > .tsc-card--no-signals {
     grid-template-areas:
+      "status status"
       "head head"
       "tiles why"
       "foot foot";
@@ -439,6 +434,7 @@
   /* With no rationale open either, the tiles take the whole width. */
   .cave-thread-signal-overlay > .tsc-card--no-signals.tsc-card--no-detail {
     grid-template-areas:
+      "status"
       "head"
       "tiles"
       "foot";
@@ -532,46 +528,19 @@
   display: block;
   font-size: var(--text-sm);
 }
-.cave-edit-card__summary {
-  display: grid !important;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+.cave-edit-card > .ui-disclosure__header {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cave-edit-card .cave-edit-card__summary {
+  flex: 1 1 12rem;
+  width: auto;
+}
+.cave-edit-card .ui-disclosure__label {
+  display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  min-width: 0;
-  min-height: calc(var(--space-6) + var(--space-1));
-  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  list-style: none;
-  transition: background var(--duration-fast) var(--ease-standard);
-}
-.cave-edit-card__summary:hover {
-  background: color-mix(in oklch, var(--foreground) 5%, transparent);
-}
-.cave-edit-card__summary::-webkit-details-marker {
-  display: none;
-}
-.cave-edit-card__summary::before {
-  content: "";
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  flex: none;
-  background-color: var(--text-muted);
-  opacity: 0.55;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' stroke='currentColor' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' stroke='currentColor' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  -webkit-mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  transition: transform 0.15s ease;
-}
-details[open] > .cave-edit-card__summary::before {
-  transform: rotate(90deg);
 }
 .cave-edit-card__icon {
   flex: none;

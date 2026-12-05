@@ -1,3 +1,4 @@
+import { isFamiliarConversation, recentSessionCount } from "@/lib/familiar-counts";
 import { ritualStreak } from "@/lib/familiar-renown";
 import type { Familiar, SessionRow } from "@/lib/types";
 
@@ -20,6 +21,8 @@ export type FamiliarCardStats = {
   /** Every non-archived session attributed to the familiar. */
   sessionsTotal: number;
   sessionsLast7d: number;
+  /** `COUNT_LABELS.recentSessions`: the shared 90-day definition (issue 6357). */
+  sessionsLast90d: number;
   hasActiveSession: boolean;
   /**
    * Ritual streak — consecutive UTC days with at least one session, ending
@@ -40,6 +43,24 @@ const SEVEN_DAYS_MS = 7 * DAY_MS;
 const FIVE_MINUTES_MS = 5 * 60_000;
 /** Days shown by the roster card activity strip. */
 export const ACTIVITY_DAYS = 14;
+
+/** Roster card stats for a familiar with no loaded sessions or memory. */
+export function emptyStats(
+  memoryAvailability: MemoryAvailability = "unavailable",
+): FamiliarCardStats {
+  return {
+    memoryCount: 0,
+    memoryAvailability,
+    latestMemory: null,
+    lastSessionAt: null,
+    sessionsTotal: 0,
+    sessionsLast7d: 0,
+    sessionsLast90d: 0,
+    hasActiveSession: false,
+    streakDays: 0,
+    activity: new Array<number>(ACTIVITY_DAYS).fill(0),
+  };
+}
 
 function sessionStartAt(session: SessionRow): string | null {
   return session.created_at ?? session.updated_at ?? null;
@@ -97,7 +118,7 @@ export function buildFamiliarCardStats(args: {
         lastSessionMs = ms;
         lastSessionAt = startedAt;
       }
-      if (ms > sevenCutoff) sessionsLast7d += 1;
+      if (ms > sevenCutoff && isFamiliarConversation(session)) sessionsLast7d += 1;
       if (ms > activeCutoff) hasActiveSession = true;
       const dayIndex = Math.floor(ms / DAY_MS);
       activeDays.add(dayIndex);
@@ -126,6 +147,7 @@ export function buildFamiliarCardStats(args: {
       lastSessionAt,
       sessionsTotal: sessions.length,
       sessionsLast7d,
+      sessionsLast90d: recentSessionCount(sessions, familiar.id, now),
       hasActiveSession,
       streakDays: ritualStreak(activeDays, todayIndex),
       activity,

@@ -132,6 +132,11 @@
   text-align: right;
 }
 
+.familiar-mcp__installed-title {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
 /* ── Well-known servers catalog ── */
 
 .familiar-mcp__catalog {
@@ -188,64 +193,98 @@
   color: var(--text-muted);
 }
 
-.familiar-mcp__grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-/* The detail pane is a container (familiar-tab.css sets inline-size on it),
-   so the grid tracks the pane, not the viewport. */
-@container (max-width: 760px) {
-  .familiar-mcp__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container (max-width: 480px) {
-  .familiar-mcp__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.familiar-mcp__catalog-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .familiar-mcp__server {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.familiar-mcp__server-connect {
+  margin-block: var(--space-1);
+  min-height: var(--space-8);
+}
+
+@media (pointer: coarse) {
+  .familiar-mcp__server-connect {
+    min-height: var(--touch-target);
+  }
+}
+
+button.familiar-mcp__server-trigger {
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
+  padding-inline: var(--space-2);
+  border: 0;
+  background: transparent;
+}
+
+.familiar-mcp__server-details {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-bottom: var(--space-2);
+  container: disclosure-body / inline-size;
+}
+
+.familiar-mcp__server-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.familiar-mcp__server-monogram {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-8);
+  aspect-ratio: 1;
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
-  background: var(--bg-base);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font: 600 var(--text-xs)/1 var(--font-mono), monospace;
+}
+
+.familiar-mcp__server-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.familiar-mcp__server-name,
+.familiar-mcp__server-transport,
+.familiar-mcp__server-target {
+  font-family: var(--font-mono), ui-monospace, monospace;
 }
 
 .familiar-mcp__server-name {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: var(--text-base);
   font-weight: 600;
   color: var(--text-primary);
-  word-break: break-word;
+}
+
+.familiar-mcp__server-transport {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
 }
 
 .familiar-mcp__server-target {
-  align-self: stretch;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.familiar-mcp__server-cta {
-  margin-top: var(--space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 /* ── Connect modal ── */
 
 .familiar-mcp__form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -327,6 +366,7 @@
 
 .familiar-mcp__copied-value {
   min-width: 0;
+  overflow: hidden;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: var(--text-2xs);
   white-space: nowrap;

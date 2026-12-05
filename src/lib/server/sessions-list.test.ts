@@ -463,6 +463,19 @@ try {
     "degraded local familiar-workspace chats keep trusted classification from their original runtime cwd",
   );
 
+  // The familiar's automated runs in the same workspace still fold away.
+  await saveFixtureConversation(
+    saveConversation,
+    clearConversationListMetadataCache,
+    {
+      ...chat(
+        "familiar-unregistered-journal",
+        `local:${unregisteredWorkspaceRoot}`,
+        "2099-08-23T11:12:00.000Z",
+      ),
+      origin: "journal",
+    },
+  );
   const degradedCollapsedUnregistered = await computeSessionsList(false, null, true, {
     sweepArchives: false,
     enrichGit: false,
@@ -472,15 +485,28 @@ try {
   assert.equal(degradedCollapsedUnregistered.payload.degraded, true);
   assert.deepEqual(
     degradedCollapsedUnregistered.payload.sessions.map((row) => row.id),
-    ["rootless", "normal-project", "stale-chat"],
-    "collapseFamiliarWorkspace also removes degraded local chats that only retain the trusted familiarWorkspace marker",
+    [
+      "rootless",
+      "normal-project",
+      "familiar-unregistered-local",
+      "familiar-relocated",
+      "familiar-nested",
+      "familiar-root",
+      "stale-chat",
+    ],
+    "collapseFamiliarWorkspace keeps a person's degraded local chat in a familiar workspace and folds the journal run (#6588)",
   );
   assert.equal(
     degradedCollapsedUnregistered.payload.sessions.find(
       (row) => row.id === "familiar-unregistered-local",
-    ),
-    undefined,
-    "collapseFamiliarWorkspace removes an unregistered degraded familiar-workspace chat instead of leaving it in the no-project bucket",
+    )?.familiarWorkspace,
+    true,
+    "a kept familiar-workspace chat still carries its trusted classification",
+  );
+  assert.equal(
+    degradedCollapsedUnregistered.payload.sessions.find((row) => row.id === "familiar-unregistered-local")?.project_root,
+    "",
+    "the familiar workspace remains an execution directory without becoming a project tag",
   );
 
   await reset();

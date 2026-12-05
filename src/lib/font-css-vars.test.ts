@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 const FILES = [
   "../app/globals.css",
-  "../styles/home-composer.css",
+  "../styles/composer-slash-menu.css",
   "../styles/board.css",
   "../styles/cave-chat.css",
   // #3264 split sheets — keep the font-alias fence covering the moved rules.
@@ -29,15 +29,12 @@ for (const rel of FILES) {
   const src = readFileSync(new URL(rel, import.meta.url), "utf8");
   src.split("\n").forEach((line, i) => {
     if (ALIAS_DEF.test(line)) return;
-    // Body/UI reads must go through --font-sans (not directly through the
-    // canonical Inter/Geist family variables). Same for mono. Serif is a
-    // NEW slot — the home headline reads --font-eb-garamond directly with a
-    // fallback since that's the identity moment; this test allows it by only
-    // fencing --font-geist-* and --font-inter (not --font-eb-garamond).
+    if (/^\s*(?:--oc-font-reading: var\(--font-inter\)|--oc-font-mono: var\(--font-jetbrains-mono\)|--font-editorial: var\(--font-eb-garamond\));$/.test(line)) return;
+    // Body and display surfaces resolve through semantic font roles.
     assert.doesNotMatch(
       line,
-      /var\(--font-geist-(sans|mono)\)/,
-      `${rel}:${i + 1} reads --font-geist-* directly; use var(--font-sans|mono)`,
+      /var\(--font-(?:geist-(?:sans|mono)|eb-garamond|inter|jetbrains-mono)\)/,
+      `${rel}:${i + 1} reads a bundled face directly; use a semantic type role`,
     );
   });
 }
@@ -108,12 +105,11 @@ for (const [sheet, css] of Object.entries(codeHyphenSheets)) {
   assert.match(rule, /-webkit-hyphens:\s*manual/, `${sheet}: code and pre must reset -webkit-hyphens too`);
 }
 
-// Chat message prose uses Inter (ChatGPT/Codex vibe), scoped to chat bubbles so
-// library + memory prose keep the app font.
+// Message prose respects the saved reading face.
 assert.match(
   caveChat,
-  /\.cave-bubble-user\s+\.cave-md,\s*\.cave-bubble-assistant\s+\.cave-md,\s*\.cave-md--expanded\s*\{[\s\S]*?font-family:\s*var\(--font-inter\)/,
-  "chat bubble prose must set font-family to var(--font-inter)",
+  /\.cave-bubble-user\s+\.cave-md,\s*\.cave-bubble-assistant\s+\.cave-md,\s*\.cave-md--expanded\s*\{[\s\S]*?font-family:\s*var\(--font-sans\)/,
+  "chat bubble prose inherits the shared reading face",
 );
 
 console.log("font-css-vars.test.ts OK");

@@ -86,81 +86,12 @@
 .fa-dock__crumb .fa-icon-btn:last-child { margin-left: auto; }
 
 /* ── Shared controls ────────────────────────────────────────────────────── */
-.fa-icon-btn {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-.fa-icon-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-  border-color: color-mix(in oklch, var(--accent-presence) 50%, var(--border-hairline));
-}
-.fa-icon-btn:disabled { opacity: 0.55; cursor: default; }
-.fa-icon-btn--xs { width: 24px; height: 24px; border-radius: var(--radius-sm); }
 .fa-icon-btn--accent { color: var(--accent-presence); }
 .fa-icon-btn--foot { margin-top: auto; }
 .fa-icon-btn.is-refreshing svg { animation: fa-spin 900ms linear infinite; }
 @keyframes fa-spin { to { transform: rotate(360deg); } }
 
-.fa-ghost-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex: none;
-  height: 24px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-.fa-ghost-btn:hover:not(:disabled) {
-  color: var(--text-primary);
-  border-color: color-mix(in oklch, var(--accent-presence) 50%, var(--border-hairline));
-}
-.fa-ghost-btn:disabled { opacity: 0.55; cursor: default; }
-
-.fa-primary-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  flex: none;
-  height: 32px;
-  padding: 0 var(--space-3);
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 55%, transparent);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--accent-presence) 22%, transparent);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 650;
-  cursor: pointer;
-  transition: box-shadow var(--duration-base) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
-}
-.fa-primary-btn:hover { box-shadow: 0 0 0 4px color-mix(in oklch, var(--accent-presence) 16%, transparent); }
-.fa-primary-btn:active { transform: scale(0.98); }
-.fa-primary-btn--lg { height: 34px; margin-top: auto; }
+.fa-primary-btn--lg { margin-top: auto; }
 
 .fa-segmented {
   display: inline-flex;
@@ -361,9 +292,12 @@
 .fa-identity__stats {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Two labelled session counts plus streak and trust (issue 6357): a 2×2
+     grid keeps each definition-bearing label on its own readable line. */
+  grid-template-columns: repeat(2, 1fr);
   border-top: 1px solid var(--border-hairline);
 }
+.fa-identity__stats > span:nth-child(-n + 2) { border-bottom: 1px solid var(--border-hairline); }
 .fa-identity__stats > span {
   display: flex;
   flex-direction: column;
@@ -372,7 +306,7 @@
   padding: var(--space-2) var(--space-1);
   border-right: 1px solid var(--border-hairline);
 }
-.fa-identity__stats > span:last-child { border-right: 0; }
+.fa-identity__stats > span:nth-child(2n) { border-right: 0; }
 .fa-identity__stats b {
   display: inline-flex;
   align-items: center;
@@ -389,7 +323,7 @@
   text-transform: uppercase;
   color: var(--text-secondary);
 }
-.fa-identity__streak { color: var(--color-warning); }
+.fa-identity__streak { color: var(--text-primary); }
 .fa-identity__trust { color: var(--accent-presence); }
 
 /* ── Dock: renown ───────────────────────────────────────────────────────── */
@@ -434,8 +368,7 @@
   background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
   color: var(--accent-presence);
 }
-.fa-band-crest--warn,
-.fa-contract-card__crest {
+.fa-band-crest--warn {
   border-color: color-mix(in oklch, var(--color-warning) 40%, transparent);
   background: color-mix(in oklch, var(--color-warning) 12%, transparent);
   color: var(--color-warning);
@@ -526,7 +459,7 @@
   color: var(--text-secondary);
 }
 .fa-renown__foot b { color: var(--text-primary); font-weight: 600; }
-.fa-renown__bolt { color: var(--color-warning); flex: none; }
+.fa-renown__bolt { color: var(--text-muted); flex: none; }
 .fa-renown__next {
   display: inline-flex;
   align-items: center;
@@ -544,7 +477,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: var(--color-warning);
+  color: var(--text-secondary);
   font-family: var(--font-mono);
   white-space: nowrap;
 }
@@ -764,7 +697,7 @@
   width: 140px;
   height: 140px;
   border-radius: var(--radius-pill);
-  background: radial-gradient(circle, color-mix(in oklch, var(--color-warning) 12%, transparent), transparent 70%);
+  background: radial-gradient(circle, color-mix(in oklch, var(--text-secondary) 8%, transparent), transparent 70%);
   pointer-events: none;
 }
 .fa-contract-card__head {
@@ -781,7 +714,7 @@
   gap: 3px;
   font-family: var(--font-mono);
 }
-.fa-contract-card__score b { font-size: var(--text-md); font-weight: 700; color: var(--color-warning); }
+.fa-contract-card__score b { font-size: var(--text-md); font-weight: 700; color: var(--text-primary); }
 .fa-contract-card__score span { font-size: var(--text-2xs); color: var(--text-muted); }
 .fa-contract-card__bars { position: relative; display: flex; gap: 3px; }
 .fa-contract-card__bar {
@@ -1333,18 +1266,6 @@
 .fa-heal-card--warn { --fa-sev: var(--color-warning); }
 .fa-heal-card--info { --fa-sev: var(--accent-presence); }
 .fa-heal-card:hover { border-color: var(--border-strong); background: var(--bg-elevated); }
-.fa-heal-card__ghost {
-  position: absolute;
-  right: -12px;
-  top: -10px;
-  font-family: var(--font-mono);
-  font-size: 52px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--fa-sev);
-  opacity: 0.08;
-  pointer-events: none;
-}
 .fa-heal-card__wash {
   position: absolute;
   left: 0;
@@ -1418,32 +1339,12 @@
 .fa-heal-card__btn {
   flex: 1;
   min-width: 0;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 45%, transparent);
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
+  height: auto;
+}
+.fa-heal-card__btn > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.fa-heal-card__btn:hover { background: color-mix(in oklch, var(--accent-presence) 28%, transparent); }
-.fa-heal-card__trace {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 24px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-.fa-heal-card__trace:hover { color: var(--text-primary); }
 
 /* ── Stage grid + flip panels ───────────────────────────────────────────── */
 .fa-stage-grid {
@@ -2078,21 +1979,6 @@
   justify-content: space-between;
   flex: none;
 }
-.fa-pager__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-.fa-pager__btn:hover:not(:disabled) { color: var(--text-primary); }
-.fa-pager__btn:disabled { opacity: 0.45; cursor: default; }
 .fa-pager__label {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -2774,14 +2660,6 @@
   font-size: var(--text-sm);
   line-height: 1.35;
 }
-.fa-board__grid .fa-heal-card__trace {
-  display: inline-flex;
-  width: auto;
-  min-width: 132px;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-xs);
-}
 .fa-heal-card__trace-note {
   display: inline-flex;
   align-items: center;
@@ -2789,8 +2667,6 @@
   gap: var(--space-1);
   min-width: 132px;
   padding: var(--space-2) var(--space-3);
-  border: 1px dashed var(--border-hairline);
-  border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
@@ -2978,7 +2854,7 @@
   }
   .fa-board__grid { grid-template-columns: minmax(0, 1fr); }
   .fa-board__grid .fa-heal-card__foot { flex-direction: column; }
-  .fa-board__grid .fa-heal-card__trace,
+  .fa-board__grid .fa-heal-card__foot > .ui-btn,
   .fa-heal-card__trace-note { width: 100%; min-width: 0; }
 }
 
@@ -3242,14 +3118,6 @@
   gap: var(--space-2);
   min-width: 0;
 }
-.fa-thread-table__select-all {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
 .fa-thread-table-wrap {
   min-width: 0;
   /* Scrollable data table: the section spans both analytics columns, so the
@@ -3276,7 +3144,7 @@
   table-layout: fixed;
   font-size: var(--text-base);
 }
-.fa-thread-table__col-select { width: 34px; }
+.fa-thread-table__col-select { width: var(--touch-target); }
 .fa-thread-table__col-signal { width: 23%; }
 .fa-thread-table__col-type { width: 15%; }
 .fa-thread-table__col-state { width: 13%; }
@@ -3422,17 +3290,9 @@
 .fa-thread-table thead th .fa-thread-table__sort:hover {
   color: var(--text-primary);
 }
-.fa-thread-table__select {
+.fa-thread-table td.fa-thread-table__select {
+  padding-inline: 0;
   text-align: center;
-}
-.fa-thread-table__select input[type="checkbox"],
-.fa-thread-table__select-all input[type="checkbox"] {
-  accent-color: var(--accent-presence);
-  cursor: pointer;
-}
-.fa-thread-table__select input[type="checkbox"]:disabled {
-  cursor: default;
-  opacity: 0.4;
 }
 .fa-thread-table__actions {
   text-align: right;
@@ -3595,4 +3455,77 @@
   .fa-lattice__views {
     grid-template-columns: 1fr;
   }
+}
+
+/* ── issue 6357: one meaning per colour ─────────────────────────────────────── */
+/* Neutral: counts, tokens, durations, selection. Tone borders only for good/bad. */
+.fa-pulse-stat--neutral { border-left-color: var(--border-hairline); --fa-tone: var(--text-primary); }
+.fa-runtime-row__provider {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+/* Pass vs fail reads in greyscale too: the fail remainder is hatched, the pass
+   fill is solid, and the rate is always written beside the bar. */
+.fa-runtime-row__bar {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--color-danger) 45%, transparent) 0 3px,
+    color-mix(in oklch, var(--color-danger) 15%, transparent) 3px 6px
+  );
+}
+/* Fewer than five attempts: still shown, but too thin to compare on. */
+.fa-runtime-row--thin { opacity: 0.6; }
+.fa-runtime-row--thin .fa-runtime-row__bar i { background: color-mix(in oklch, var(--color-success) 55%, var(--bg-raised)); }
+.fa-runtime-coverage .fa-runtime-coverage__gap { color: var(--text-secondary); }
+.fa-modal-facts__value--zero { color: var(--text-muted); }
+.fa-trust-row--head > span {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+@media (max-width: 640px) {
+  .fa-trust-row--head > span:nth-child(2) { display: none; }
+}
+
+/* The contract is not a caution by itself: its crest is neutral, and only a
+   failing property (red) or a needs-review count (yellow) carries a tone. */
+.fa-contract-card__crest,
+.fa-band-crest--neutral {
+  border-color: var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+/* Zero is muted grey, never red (issue 6357). */
+.fa-pulse-stat--zero { border-left-color: var(--border-hairline); --fa-tone: var(--text-muted); }
+.fa-renown-modal__position {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.fa-renown__head .fa-icon-btn { margin-left: var(--space-1); }
+/* The contract detail now lives inside the shared Modal shell (issue 6357):
+   drop the anchored floating-panel frame and let the dialog size it. */
+.fa-contract-panel.fa-contract-panel--modal {
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.fa-contract-panel--modal .fa-contract-panel__head { padding: 0 0 var(--space-3); background: none; }
+.fa-contract-panel--modal .fa-contract-panel__body { min-height: 18rem; }
+/* Five renown rungs: one row when there is room. */
+.fa-trust-bands--ladder { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 900px) {
+  .fa-trust-bands--ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

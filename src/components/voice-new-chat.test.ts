@@ -11,6 +11,7 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8"
 const pendingChatAction = read("../lib/pending-chat-action.ts");
 const chatSurface = read("./chat-surface.tsx");
 const chatRouter = read("./chat-router.tsx");
+const plusMenu = read("./composer-add-menu.tsx");
 const chatView = read("./chat-view.tsx");
 const startVoiceChat = read("../lib/voice/start-voice-chat.ts");
 
@@ -66,11 +67,11 @@ test("chat-view: voice nonce effect opens the overlay for the routed session", (
   // sessionId happens to be current when the user hangs up.
   assert.match(
     chatView,
-    /openVoiceNonceRef\.current = openVoiceNonce;[\s\S]*?voiceAutoCreatedRef\.current = sessionId;[\s\S]*?setVoiceCallOpen\(true\)/,
+    /openVoiceNonceRef\.current = openVoiceNonce;[\s\S]*?voiceAutoCreatedRef\.current = sessionId;\s*void openVoiceCall\(\)/,
   );
 });
 
-test("chat-view: voice nonce effect checks the target session before consuming the nonce", () => {
+test("chat-view: voice nonce effect checks the target session and project access before consuming the nonce", () => {
   // Guard order matters: consuming the nonce (marking it fired) before the
   // session checks would permanently lose the request across the one-render
   // gap while session promotion lands. The sessionId !== openVoiceSessionId
@@ -80,76 +81,13 @@ test("chat-view: voice nonce effect checks the target session before consuming t
   assert.match(chatView, /openVoiceSessionId\?: string;/);
   assert.match(
     chatView,
-    /if \(!sessionId \|\| sessionId !== openVoiceSessionId\) return;\s*openVoiceNonceRef\.current = openVoiceNonce/,
+    /if \(!sessionId \|\| sessionId !== openVoiceSessionId\) return;\s*if \(!firstUse\.ensureIntroduction\(\)\) return;\s*if \(!projectLaunchReady\) return;\s*openVoiceNonceRef\.current = openVoiceNonce/,
   );
-  assert.match(chatView, /\}, \[openVoiceNonce, sessionId, openVoiceSessionId\]\);/);
+  assert.match(chatView, /\}, \[firstUse, openVoiceCall, openVoiceNonce, projectLaunchReady, sessionId, openVoiceSessionId\]\);/);
 });
 
-const workspace = read("./workspace.tsx");
-const homeComposer = read("./home-composer.tsx");
 // The plus-menu is a thin wrapper now — the row markup (phone/mic labels)
 // lives in the shared cascade menu.
-const plusMenu = read("./composer-add-menu.tsx");
-
-test("workspace: startVoiceChat creates the session then routes with autoVoice", () => {
-  assert.match(
-    workspace,
-    /startVoiceConversation\(familiarId, projectRoot\)[\s\S]*?kind: "open", sessionId: result\.sessionId, familiarId, autoVoice: true/,
-  );
-  assert.match(workspace, /onStartVoiceCall=\{/);
-  // The mint is awaited before navigating; the prop must return that promise
-  // (not void-swallow it) so HomeComposer's in-flight guard can await it too.
-  assert.match(workspace, /onStartVoiceCall=\{\(fid, projectRoot\) => startVoiceChat\(fid, projectRoot\)\}/);
-  assert.doesNotMatch(workspace, /onStartVoiceCall=\{\(fid, projectRoot\) => \{ void startVoiceChat/);
-});
-
-test("workspace: startVoiceChat bails on stale navigation instead of yanking the user back to chat", () => {
-  // Bounded to startVoiceChat's own body, and ordered ok-check -> staleness
-  // bail -> navigation, so this can't false-pass against one of the unrelated
-  // modeRef.current === "chat" checks elsewhere in the file.
-  assert.match(
-    workspace,
-    /const startVoiceChat = useCallback\(async \(familiarId: string, projectRoot: string \| null\) => \{[\s\S]*?if \(!result\.ok\) \{[\s\S]*?return;\s*\n\s*\}[\s\S]*?if \(modeRef\.current !== "home"\) return;[\s\S]*?setActiveId\(familiarId\)/,
-  );
-});
-
-test("workspace: voice chat mint errors are translated to human toast copy", () => {
-  assert.match(
-    startVoiceChat,
-    /export function voiceChatStartErrorMessage\(code: string\): string \{[\s\S]*?"network"[\s\S]*?"familiar_not_found"[\s\S]*?\$\{code\}/,
-  );
-  assert.match(workspace, /import \{ startVoiceConversation, voiceChatStartErrorMessage \} from "@\/lib\/voice\/start-voice-chat"/);
-  assert.match(workspace, /pushToast\(voiceChatStartErrorMessage\(result\.error\)\)/);
-});
-
-test("home-composer: call item requests a shell-authorized acting familiar", () => {
-  // The call affordance rides the composer "+" menu (chat revamp 1d) — the
-  // phone icon and "Voice call" accessible name live in the shared menu.
-  assert.match(plusMenu, /icon="ph:phone"/);
-  assert.match(plusMenu, /ariaLabel="Voice call"/);
-  assert.match(
-    homeComposer,
-    /if \(voiceCallPending\) return;[\s\S]*?if \(!project\)[\s\S]*?await resolveActionFamiliar\("Start voice call"\);[\s\S]*?if \(!actionFamiliar\) return;[\s\S]*?onValidateActingFamiliar\(actionFamiliarId, authorityId\)/,
-  );
-});
-
-test("home-composer: voice call item gates itself on an in-flight mint and always resets", () => {
-  assert.match(homeComposer, /const \[voiceCallPending, setVoiceCallPending\] = useState\(false\)/);
-  assert.match(homeComposer, /disabled: sending \|\| voiceCallPending/);
-  // The mint must be gated start-to-finish: set pending before the call,
-  // reset it in .finally so a rejected/failed mint can't leave the item
-  // permanently disabled.
-  assert.match(
-    homeComposer,
-    /setVoiceCallPending\(true\);[\s\S]*?try \{[\s\S]*?await onStartVoiceCall\(actionFamiliarId, project\?\.root \?\? null\);[\s\S]*?\} finally \{[\s\S]*?setVoiceCallPending\(false\)/,
-  );
-  // The prop type must allow returning a promise, or callers couldn't chain
-  // .finally onto it to reset the pending flag.
-  assert.match(
-    homeComposer,
-    /onStartVoiceCall\?: \(familiarId: string, projectRoot: string \| null\) => void \| Promise<void>/,
-  );
-});
 
 test("chat-view: direct voice call button works pre-session by creating the conversation first", () => {
   assert.match(
@@ -264,8 +202,8 @@ test("chat-view: closing an auto-created call discards exactly the session it wa
   );
 });
 
-test("both composers mount dictation with fill-and-review append", () => {
-  for (const [name, src] of [["chat-view", chatView], ["home-composer", homeComposer]] as const) {
+test("the Chat composer mounts dictation with fill-and-review append", () => {
+  for (const [name, src] of [["chat-view", chatView]] as const) {
     assert.match(src, /useDictation\(/, `${name} mounts useDictation`);
     assert.match(src, /dictation\.available\s*\n?\s*\?/, `${name} hides the mic when no ears exist`);
     assert.match(src, /hc-dictation-caption/, `${name} renders the live partial caption`);
@@ -283,7 +221,6 @@ test("both composers mount dictation with fill-and-review append", () => {
   // leave the user with a hot mic they can't turn off for the whole agent
   // turn (chat) or send window (home). Only START stays gated on busy/sending.
   assert.match(chatView, /disabled: busy && !dictation\.listening/, "chat-view mic allows stop while busy");
-  assert.match(homeComposer, /disabled: sending && !dictation\.listening/, "home-composer mic allows stop while sending");
 
   // A live call and composer dictation can't share the mic engine: opening
   // the call overlay — direct fast path, the auto-create nonce path, or any

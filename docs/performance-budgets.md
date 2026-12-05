@@ -181,7 +181,7 @@ and no local dotenv files. It builds production code and runs only
 through the same allowlisted launcher environment and synthetic state root as
 the stream gate. The performance workflow runs it as its own job on Ubuntu 24.04.
 
-**Interactive means the Home composer accepts a keystroke, not that the server
+**Interactive means the Chat composer accepts a keystroke, not that the server
 answered.** A probe installed before any page script polls each animation frame
 for the composer textarea; the interactive frame is the first in which it exists
 and is neither `readOnly` nor `disabled`. `readOnly` is released by a React

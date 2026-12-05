@@ -616,6 +616,8 @@ const RAIL_SESSION = mkSession({ id: "s-repo", title: "Refactor auth flow", proj
 async function openRepoChat(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
+    // The rail fixture opens its repo session from an unfiltered project list.
+    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
     window.localStorage.setItem("cave:familiar:nova:last-surface", "chat");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:code-rail:pinned:v1", "false");
@@ -647,8 +649,6 @@ async function openRepoChat(page: Page) {
     route.fulfill({ json: { ok: true, repo: true, repoRoot: "/repo/alpha", files: [] } }),
   );
   await page.goto("/?mode=chat");
-  await page.waitForTimeout(500);
-  await page.keyboard.press("Meta+2");
   await page.waitForSelector(".chat-surface", { timeout: 30_000 });
   await page.locator(".chat-sidebar").getByText("Refactor auth flow", { exact: false }).first().click();
   await page.locator(".workspace-rail-reopen").click({ timeout: 30_000 });

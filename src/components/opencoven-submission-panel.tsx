@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
+
+import { useEffect, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StandardSelect } from "@/components/ui/select";
 import { Icon } from "@/lib/icon";
@@ -159,6 +161,7 @@ function entryRouteReadiness(entry: CatalogEntry): string {
 }
 
 export function OpenCovenSubmissionPanel() {
+  const packageHintId = useId();
   const { value: submissionType, select: selectSubmissionType } = useSurfaceHistory<SubmissionType>({
     id: "submissions:type",
     initial: "runtime",
@@ -189,6 +192,9 @@ export function OpenCovenSubmissionPanel() {
         const res = await fetch("/api/opencoven/submissions", { cache: "no-store" });
         const json = (await res.json()) as SubmissionResponse;
         if (cancelled) return;
+        // A refused request (turned off, failed to load) says so rather than
+        // reading as an empty catalog.
+        if (!res.ok) setResult(json);
         setCatalog(json.catalog ?? []);
         setRoute(json.route ?? null);
       } catch {
@@ -343,18 +349,18 @@ export function OpenCovenSubmissionPanel() {
 
       <div className="mt-3 grid gap-3 @min-[1100px]:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
-          <label className="flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-control)] border border-dashed border-border bg-background px-3 py-2 text-[length:var(--text-sm)] text-muted-foreground hover:border-[var(--border-strong)]">
-            <span className="min-w-0 truncate">
+          <div className="flex flex-wrap items-center gap-3">
+            <FilePickerButton
+              accept=".json,application/json"
+              aria-describedby={packageHintId}
+              onChange={(event) => void readUpload(event.target.files?.[0])}
+            >
+              Choose file
+            </FilePickerButton>
+            <span id={packageHintId} role="status" className="min-w-0 truncate text-sm text-muted-foreground">
               {fileName ?? "One package: manifest + artifacts + optional examples/tests as JSON"}
             </span>
-            <span className="shrink-0 text-foreground">Choose file</span>
-            <input
-              type="file"
-              accept=".json,application/json"
-              className="sr-only"
-              onChange={(event) => void readUpload(event.target.files?.[0])}
-            />
-          </label>
+          </div>
           <textarea
             value={packageText}
             onChange={(event) => {

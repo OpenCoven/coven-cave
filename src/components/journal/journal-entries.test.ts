@@ -266,7 +266,7 @@ assert.match(entries, /JOURNAL_PROMPT_OPEN_KEY = "cave:journal:prompt-open:v1"/,
 assert.match(entries, /const \[promptOpen, setPromptOpen\] = useState\(false\)/, "the prompt editor starts collapsed");
 assert.match(entries, /window\.localStorage\.setItem\(JOURNAL_PROMPT_OPEN_KEY, String\(next\)\)/, "the disclosure state persists locally");
 assert.match(entries, /aria-expanded=\{promptOpen\}\s*\n\s*aria-controls="journal-prompt-panel"/, "the disclosure exposes its state and target");
-assert.match(entries, />\s*\n?\s*<Icon name=\{promptOpen \? "ph:caret-down" : "ph:caret-right"\}[^>]*\/>\s*\n\s*Customize the prompt/, "the disclosure is named for what it does");
+assert.match(entries, /<button data-disclosure-trigger="verb"[^>]*aria-controls="journal-prompt-panel"[\s\S]*?>\s*Customize the prompt\s*<\/button>/, "the disclosure exposes a labeled button for customizing the prompt");
 assert.match(entries, /id="journal-prompt-panel" className="journal-prompt__panel" hidden=\{!promptOpen\}/, "the editor is hidden while collapsed");
 assert.match(entries, /aria-label="Generation prompt template"/, "the template textarea is labelled");
 assert.match(entries, /splitPromptSegments\(journalPrompt\)/, "the highlight overlay marks {placeholder} runs");
@@ -315,7 +315,7 @@ assert.match(
 // and keeps the raw text behind a Details disclosure.
 assert.match(entries, /describeJournalGenerateError\(genError\.message, familiarName\(genError\.familiar\)\)/, "generate errors are humanized");
 assert.match(entries, /genError && genError\.key === selectedKey/, "a generate error only shows on the entry it was for");
-assert.match(entries, /className="journal-gen-error"[\s\S]*?<summary>Details<\/summary>[\s\S]*?\{genErrorCopy\.detail\}/, "the raw message sits behind Details");
+assert.match(entries, /className="journal-gen-error"[\s\S]*?<Disclosure[^>]*summary="Details"[\s\S]*?\{genErrorCopy\.detail\}/, "the raw message sits behind Details");
 assert.match(entries, /className="journal-gen-error"[\s\S]*?onClick=\{\(\) => \{ void generate\(\); \}\}[\s\S]*?Retry/, "the banner offers Retry");
 assert.match(css, /\.journal-gen-error \{[\s\S]*?var\(--color-danger\)/, "the banner uses the danger tint recipe");
 
@@ -333,7 +333,7 @@ assert.match(auto, /fetch\(`\/api\/journal\/automation\?familiar=\$\{encodeURICo
 assert.match(auto, /body: JSON\.stringify\(\{ familiar: familiarId, enabled, hour: nextHour, runtime: nextRuntime, familiarName,\s*mutation: \{ adoptionKey:/, "the retained save includes familiar, toggle, hour, harness and mutation identity");
 assert.match(auto, /method: "PUT",[\s\S]*?body: pending\.body,/, "toggle, hour and harness PUT the retained serialized command");
 assert.match(auto, /JSON\.stringify\(\{ familiar: familiarId, action: "run" \}\)/, "Run now posts the run action");
-assert.match(auto, /role="switch"\s*\n\s*aria-checked=\{enabled\}/, "the toggle is an accessible switch");
+assert.match(auto, /<Switch\b\s*\n\s*checked=\{enabled\}/, "the toggle is an accessible switch");
 // The native scheduler runs on the hour (no BYMINUTE), so the picker is an
 // hour select, not a minute-level time input that would be refused.
 assert.match(auto, /<StandardSelect\s*\n\s*id="journal-auto-time"/, "an hour picker sets the reflection time");
@@ -354,7 +354,6 @@ assert.match(auto, /Last run: <span data-run-status=\{wroteNothing \? "empty" : 
 assert.match(auto, /const wroteNothing = lastRun\?\.status === "succeeded" && lastRunEntry !== null && !lastRunEntry\.written;/, "a succeeded run that wrote nothing is called out");
 assert.match(auto, /<StandardSelect\s*\n\s*id="journal-auto-runtime"/, "the harness the reflection runs on is choosable");
 assert.match(auto, /announce\(/, "automation mutations are announced");
-assert.match(css, /\.journal-auto__switch \{/, "the switch is styled in the surface stylesheet");
-assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\n\s*\.journal-auto__switch,/, "the switch respects reduced motion");
+assert.match(auto, /import \{ Switch \} from "@opencoven\/ui\/components\/ui\/switch"/, "the public switch owns the track and reduced-motion behavior");
 
 console.log("journal-entries.test.ts: ok");

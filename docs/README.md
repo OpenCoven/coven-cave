@@ -25,6 +25,7 @@ A document in `docs/` proper should be one somebody keeps current.
 
 - [`workflows/github-work-tracking.md`](workflows/github-work-tracking.md): GitHub Issues and the Cave Project, ownership, Git-only hooks, worktrees, and handoff
 - [`multi-session-coordination.md`](multi-session-coordination.md) — how concurrent agent sessions produce overlapping or orphaned work, and the hooks that catch it
+- [`workflows/release-train.md`](workflows/release-train.md) — the ordered release runbook behind `pnpm release:train`: cut, validate, publish, roll out, then README screenshots, docs review and the handoff record
 - [`workflows/work-continuity.md`](workflows/work-continuity.md) — skill-driven discovery of existing work before planning or dispatch, with scoped evidence and honest handoff receipts
 - [`source-text-pins.md`](source-text-pins.md) — contract-first source-reading tests, deliberate adoption counts, parser-over-regex guidance, safe extraction, and mutation testing
 - [`performance-budgets.md`](performance-budgets.md) — the single catalogue of approved production performance budgets: which gate enforces each, why a missing measurement fails closed, and how a limit is seeded and re-seeded
@@ -103,7 +104,7 @@ transport reuses the existing authenticated cache and revision/write guards.
 - [`prompt-packs.md`](prompt-packs.md) — where prompt templates come from and how they merge
 - [`authoring-assist.md`](authoring-assist.md) — templating and agentic assistance across stitches, skills, and crafts
 - [`marketplace.md`](marketplace.md) — the checked-in publisher catalog, and why the in-app view is deliberately narrower
-- [`opencoven-submissions.md`](opencoven-submissions.md) — runtime and harness submission, validation, and publication
+- [`opencoven-submissions.md`](opencoven-submissions.md) — runtime and harness submission, validation, and publication; left out of the default build since v0.5.20 (#6401), so this describes the optional feature
 - [`mcp-doctor.md`](mcp-doctor.md) — debugging the two places MCP servers are listed
 
 ### Compatibility registries
@@ -119,6 +120,7 @@ transport reuses the existing authenticated cache and revision/write guards.
 
 ### Integrity and integrations
 
+- [`upstream-api-anomaly-suite.md`](upstream-api-anomaly-suite.md) — the registry of every upstream API the server calls, the relevance scan that keeps it honest, the `upstreamFetch` primitive that classifies, retries, cools down and publishes a live health ledger, and the anomaly matrix each caller is proven against (#6359)
 - [`dependency-advisories.md`](dependency-advisories.md) — open Dependabot alerts whose patched version is unreachable from this dependency graph: the resolver refusal, the exposure assessment, and the upstream change that would lift each
 - [`stuck-action-runs.md`](stuck-action-runs.md) — the four Actions runs wedged in `queued` since 2026-07-25 (issue #4905, closed as not planned 2026-09-16; the runs remain queued): the HTTP-500 history, the 2026-08-30 HTTP-403 retry record, the do-not-delete-workflow-history rule, and the retry tooling
 - [`project-permission-integrity.md`](project-permission-integrity.md) — reconciling stale grants against the project registry
@@ -130,6 +132,7 @@ transport reuses the existing authenticated cache and revision/write guards.
 
 Active initiatives. Parts have shipped; parts have not. Each states which.
 
+- [Smaller Cave MVP roadmap](https://github.com/OpenCoven/coven-cave/issues/6396) — eight of nine outcomes are complete. [Governed Chat-to-Research](https://github.com/OpenCoven/coven-cave/issues/6404) awaits Val’s selection of the shared instance, root, revision and packaged producer/client pair. The execution owner can then qualify authenticated reads before testing writes and restart recovery.
 - [`core-contract-and-room-boundaries.md`](core-contract-and-room-boundaries.md) — the minimal product contract and source inventory for #6119: all workspace modes, role rooms, auxiliary subsystems and startup workers, with current boundaries separated from unverified extraction and recovery acceptance
 - [`desktop-onboarding.md`](desktop-onboarding.md) — the evidence baseline and product contract for download → first successful familiar response, separating confirmed behavior from proposals still needing usability and packaged-app testing
 - [`chat-native-ui-tier.md`](chat-native-ui-tier.md) — `coven:ui` blocks: the component catalog, expression whitelist, and streaming and failure contracts; the parser and renderer merged in #6073 and are wired into Main Chat, every other surface shows readable text (#6060), and no familiar prompt teaches the syntax until the rollout decision (#6063)

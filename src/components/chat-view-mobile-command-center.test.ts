@@ -16,7 +16,7 @@ const styles = [
 
 assert.match(
   source,
-  /function MobileChatContextMenu[\s\S]*<details className="cave-mobile-context"/,
+  /function MobileChatContextMenu[\s\S]*<DisclosurePanel className="cave-mobile-context"/,
   "Mobile chat should expose session/task/runtime context in a compact disclosure",
 );
 
@@ -88,7 +88,7 @@ assert.match(
 
 assert.match(
   styles,
-  /\.cave-mobile-context\[open\] \.cave-mobile-context-panel[\s\S]*max-height\s*:\s*min\(52vh, 360px\)/,
+  /\.cave-mobile-context\[data-expanded="true"\] \.cave-mobile-context-panel[\s\S]*max-height\s*:\s*min\(52vh, 360px\)/,
   "Mobile context drawer should expand to a bounded, scrollable panel",
 );
 
@@ -239,10 +239,10 @@ assert.match(
   /data-composer-rest=\{\s*keyboardOffset <= KEYBOARD_OPEN_THRESHOLD_PX && !hasStagedComposerInput && !busy && !composerEngaged/,
   "the rest state uses the canonical staged-input predicate and the engaged flag",
 );
-assert.match(source, /onFocus=\{\(\) => setComposerEngaged\(true\)\}/, "focusing the input engages the composer");
+assert.match(source, /onFocus=\{engageComposer\}/, "focusing the input engages the composer");
 assert.match(
   source,
-  /const next = event\.relatedTarget as Node \| null;[\s\S]{0,400}if \(next instanceof Element && next\.closest\("\.ui-popover-portal"\)\) return;\s*if \(!dock\.contains\(next\)\) setComposerEngaged\(false\);/,
+  /const next = event\.relatedTarget as Node \| null;[\s\S]{0,400}if \(next instanceof Element && next\.closest\("\.ui-popover-portal"\)\) return;\s*if \(!dock\.contains\(next\)\) restComposerAfterPress\(dock\);/,
   "only focus leaving the composer dock disengages it; focus moving into a chip's portaled popover does not (#5958)",
 );
 

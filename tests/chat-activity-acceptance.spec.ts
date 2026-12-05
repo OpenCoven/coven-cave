@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createOnboardingBootstrapState, ONBOARDING_BOOTSTRAP_BOUNDARIES } from "../src/lib/onboarding-bootstrap";
 import { privateSentinelsIn, reasoningStateBlocks, TOOL_PAYLOAD_SENTINELS, toolSentinelsIn } from "./fixtures/reasoning-states";
+import { installCompletedFirstUse } from "./fixtures/first-use";
+
+test.use({ serviceWorkers: "block" });
 
 const ISO = "2026-10-18T12:00:00.000Z";
 const RUN = "11111111-1111-4111-8111-111111111111";
@@ -53,7 +56,7 @@ async function setup(page: Page, summaries: boolean, large = false, hostile = fa
     localStorage.setItem("cave:familiar:nova:last-surface", "chat");
     const original = window.fetch.bind(window);
     let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-    Object.assign(window, { activitySendCount: 0 });
+    Object.assign(window, { activitySendCount: 0, activityStreamReady: false });
     Object.assign(window, { activityFrame(frame: object) {
       if (!controller) throw new Error("No active fixture stream");
       controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`));
@@ -64,7 +67,7 @@ async function setup(page: Page, summaries: boolean, large = false, hostile = fa
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (new URL(url, location.href).pathname === "/api/chat/send") {
         (window as unknown as { activitySendCount: number }).activitySendCount += 1;
-        return new Response(new ReadableStream<Uint8Array>({ start(value) { controller = value; } }), { headers: { "content-type": "text/event-stream" } });
+        return new Response(new ReadableStream<Uint8Array>({ start(value) { controller = value; Object.assign(window, { activityStreamReady: true }); } }), { headers: { "content-type": "text/event-stream" } });
       }
       return original(...args);
     };
@@ -81,7 +84,7 @@ async function setup(page: Page, summaries: boolean, large = false, hostile = fa
     let payload: object = { ok: true };
     if (path === "/api/onboarding/bootstrap") payload = { ...bootstrap, ok: true, complete: true, needsSetup: false, status: "complete", stages: bootstrap.stages.map((stage) => ({ ...stage, status: "complete" })), boundaries: ONBOARDING_BOOTSTRAP_BOUNDARIES };
     else if (path === "/api/onboarding/status") payload = { ok: true, complete: true, steps: {}, tools: [] };
-    else if (path === "/api/familiars") payload = { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", icon: "ph:sparkle-fill" }] };
+    else if (path === "/api/familiars") payload = { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "hermes", icon: "ph:sparkle-fill" }] };
     else if (path === "/api/projects") payload = { ok: true, projects: [project] };
     else if (path === "/api/queue/project") payload = { ok: true, projectId: project.id, project };
     else if (path === "/api/daemon/connection") payload = { ok: true, running: true, connected: true, target: { mode: "local" } };
@@ -95,6 +98,7 @@ async function setup(page: Page, summaries: boolean, large = false, hostile = fa
     ] } };
     await route.fulfill({ json: payload });
   });
+  await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full", harness: "hermes" });
   await page.goto("/?mode=chat#chat-activity-5765", { waitUntil: "domcontentloaded" });
   const main = page.getByTestId("chat-main");
   await expect(main.getByText(large || lazy ? ANSWER : "Ready for the comparison.")).toBeVisible({ timeout: 45_000 });
@@ -102,6 +106,7 @@ async function setup(page: Page, summaries: boolean, large = false, hostile = fa
 }
 
 async function emit(page: Page, frame: object) {
+  await expect.poll(() => page.evaluate(() => (window as unknown as { activityStreamReady: boolean }).activityStreamReady)).toBe(true);
   await page.evaluate((value) => (window as unknown as { activityFrame(frame: object): void }).activityFrame(value), frame);
 }
 
@@ -116,11 +121,18 @@ for (const summaries of [true, false]) {
       await expect(main.getByText(SUMMARY, { exact: true })).toBeVisible();
     }
     for (const tool of tools.slice(0, 2)) await emit(page, { kind: "tool_use", ...tool, status: "running", activity: activity(tool.id, "running", tool.activity.sequence), output: undefined });
+    const activitySummary = main.getByRole("button", { name: "Agent activity", exact: true });
+    await expect(activitySummary).toHaveAccessibleDescription(/Read/);
+    // Two tools plus the application response-progress step are running.
+    await expect(activitySummary).toHaveAccessibleDescription(/3 running 2 done/);
+    // The canonical state and counts carry activity; no decorative perpetual spin.
+    await expect(activitySummary.locator(".cave-run-activity__icon")).toHaveCSS("animation-name", "none");
+    await activitySummary.screenshot({ path: test.info().outputPath("live-activity-summary.png") });
     const live = main.locator(".cave-bubble-assistant").last();
     await expect(live.locator(".cave-tool-block")).toHaveCount(2);
     const first = live.locator(".cave-tool-block").first();
-    await first.locator(":scope > summary").click();
-    await first.locator(":scope > summary").focus();
+    await first.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
+    await first.locator(":scope > .ui-disclosure__header > button[aria-expanded]").focus();
     await first.evaluate((node) => Object.assign(window, { activityFirstNode: node }));
     for (const tool of tools.slice(0, 2)) await emit(page, { kind: "tool_use", ...tool });
     await emit(page, { kind: "tool_use", ...tools[2], status: "running", activity: activity(tools[2].id, "running", 3), output: undefined });
@@ -131,10 +143,10 @@ for (const summaries of [true, false]) {
     await emit(page, { kind: "done", sessionId: "activity-5765", responseMetadata: metadata });
     await expect(live.getByText(ANSWER, { exact: true })).toBeVisible();
     expect(await first.evaluate((node) => node === (window as unknown as { activityFirstNode: Element }).activityFirstNode)).toBe(true);
-    await expect(first).toHaveAttribute("open", "");
-    await expect(first.locator(":scope > summary")).toBeFocused();
+    await expect(first).toHaveAttribute("data-expanded", "true");
+    await expect(first.locator(":scope > .ui-disclosure__header > button[aria-expanded]")).toBeFocused();
     for (const card of await live.locator(".cave-tool-block").all()) {
-      if (!await card.evaluate((node) => (node as HTMLDetailsElement).open)) await card.locator(":scope > summary").click();
+      if (!await card.evaluate((node) => node.getAttribute("data-expanded") === "true")) await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
     }
     await expect(live.getByText("File unavailable", { exact: true })).toBeVisible();
     await expect(live.getByText("First file after retry", { exact: true })).toBeVisible();
@@ -145,9 +157,84 @@ for (const summaries of [true, false]) {
     const kinds = await main.locator("[data-timeline-kind]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-timeline-kind")));
     expect(kinds).toEqual([...(summaries ? ["reasoning"] : []), "tool", "tool", "tool", "text"]);
     if (!summaries) {
-      await main.locator(".cave-run-details > summary").click();
+      await main.locator(".cave-run-details > .ui-disclosure__header > button[aria-expanded]").click();
       await expect(main.locator(".cave-run-details__row").filter({ hasText: "Reasoning summaries" })).toContainText("not available on this path");
     }
+  });
+}
+
+for (const [width, theme, mode, reducedMotion] of [[1440, "coven", "dark", "no-preference"], [1100, "tide", "dark", "reduce"], [390, "coven", "light", "reduce"]] as const) {
+  test(`D0 inline Activity preserves older reading, Run Details focus and the next draft: ${width}px ${theme} ${mode}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.emulateMedia({ reducedMotion });
+    await page.addInitScript(() => {
+      localStorage.setItem("cave:shell:nav-open", "0");
+      localStorage.setItem("cave:shell:nav-open:source", "user");
+    });
+    const historicalTools = Array.from({ length: 24 }, (_, i) => ({ id: `history-${i}`, name: "Read", status: "ok", input: JSON.stringify({ file_path: `/tmp/history-${i}` }), output: "Historical display-safe result", textOffset: 0, activity: activity(`history-${i}`, "ok", i + 1) }));
+    const { main, metadata } = await setup(page, true, false, false, historicalTools, undefined, undefined, true);
+    await page.evaluate(([theme, mode]) => { document.documentElement.dataset.theme = theme; document.documentElement.dataset.mode = mode; }, [theme, mode]);
+    const composer = main.getByRole("textbox", { name: "Message", exact: true });
+    await composer.fill("Keep reading while a new comparison runs");
+    await main.getByRole("button", { name: "Send message", exact: true }).click();
+    await emit(page, { kind: "response_metadata", responseMetadata: metadata });
+    const call = { id: "current-read", name: "Read", input: '{"file_path":"/tmp/current-read"}', textOffset: 0 };
+    await emit(page, { kind: "tool_use", ...call, status: "running", activity: activity(call.id, "running", 30) });
+    await emit(page, { kind: "assistant_chunk", text: Array.from({ length: 100 }, (_, i) => `Current comparison detail ${i + 1} remains below the earlier response.`).join("\n\n") + "\n\n" });
+    const transcript = main.locator(".cave-chat-transcript");
+    const gap = () => transcript.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop);
+    // A bottom gap is also zero before the queued stream chunk renders.
+    // Establish the actual new tail before releasing following with input.
+    await expect(main.getByText("Current comparison detail 100 remains below the earlier response.", { exact: true })).toBeVisible();
+    await expect.poll(gap).toBeLessThanOrEqual(4);
+    await composer.fill("Keep this unsent next-message draft");
+    await transcript.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await transcript.hover();
+    await page.mouse.wheel(0, -100000);
+    await expect.poll(gap).toBeGreaterThan(600);
+    await expect(main.getByRole("button", { name: "Latest", exact: true })).toBeVisible();
+    const details = main.locator('[data-turn-id="answer"] [data-turn-run-details]');
+    const detailsSummary = details.locator(":scope > .ui-disclosure__header > button[aria-expanded]");
+    await detailsSummary.scrollIntoViewIfNeeded();
+    const originalSummary = await detailsSummary.elementHandle();
+    const position = () => detailsSummary.evaluate((node) => ({ top: node.getBoundingClientRect().top, scrollTop: node.closest(".cave-chat-transcript")!.scrollTop }));
+    const beforeDetails = await position();
+    await detailsSummary.press("Enter");
+    await expect(details).toHaveAttribute("data-expanded", "true");
+    await transcript.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    expect((await position()).top).toBeCloseTo(beforeDetails.top, 0);
+    await detailsSummary.press("Escape");
+    await expect(detailsSummary).toBeFocused();
+    await expect(details).toHaveAttribute("data-expanded", "false");
+    const beforeActivity = await position();
+    const trigger = main.getByRole("button", { name: "Agent activity", exact: true });
+    await trigger.press("Enter");
+    const panel = page.getByRole("dialog", { name: "Agent activity", exact: true });
+    await expect(panel).toBeVisible();
+    await emit(page, { kind: "tool_use", ...call, status: "error", output: "The current read failed safely", activity: activity(call.id, "error", 31) });
+    await emit(page, { kind: "tool_use", ...call, status: "error", output: "The current read failed safely", activity: activity(call.id, "error", 31) });
+    await emit(page, { kind: "assistant_chunk", text: "Unseen content arrived while the earlier response stayed in view.\n\n" });
+    // Existing summary semantics include the failed tool and its failed
+    // application-progress step. Replaying its frame still leaves one call.
+    await expect(trigger).toHaveAccessibleDescription(/2 issues/);
+    await expect(panel.locator(".cave-tool-group > .ui-disclosure__header > button[aria-expanded]")).toHaveAccessibleName(/1 call.*1 error/);
+    await expect(main.getByRole("button", { name: "New response content", exact: true })).toBeVisible();
+    await transcript.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const afterUpdate = await position();
+    expect(afterUpdate.top).toBeCloseTo(beforeActivity.top, 0);
+    expect(afterUpdate.scrollTop).toBeCloseTo(beforeActivity.scrollTop, 0);
+    expect(await detailsSummary.evaluate((node, original) => node === original, originalSummary)).toBe(true);
+    await page.screenshot({ path: info.outputPath("older-reading-activity.png"), animations: "disabled" });
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+    expect((await position()).top).toBeCloseTo(beforeActivity.top, 0);
+    await expect(composer).toHaveValue("Keep this unsent next-message draft");
+    await emit(page, { kind: "done", sessionId: "activity-5765", responseMetadata: metadata });
+    await expect(main.getByRole("button", { name: "Last run summary", exact: true })).toBeVisible();
+    await expect(composer).toHaveValue("Keep this unsent next-message draft");
+    expect(await page.evaluate(() => (window as unknown as { activitySendCount: number }).activitySendCount)).toBe(1);
+    await info.attach("reading-position", { body: JSON.stringify({ beforeDetails, beforeActivity, afterUpdate }, null, 2), contentType: "application/json" });
   });
 }
 
@@ -173,7 +260,7 @@ test("large trace production measurements", async ({ page }, info) => {
     const reloadMs = performance.now() - started;
     await expect(main.locator(".cave-tool-io")).toHaveCount(0);
     const opened = performance.now();
-    await cards.first().locator(":scope > summary").click();
+    await cards.first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
     await expect(cards.first().locator(".cave-tool-io").first()).toBeVisible();
     const openMs = performance.now() - opened;
     const scroll = await main.locator(".cave-chat-transcript").evaluate(async (element) => {
@@ -231,7 +318,7 @@ for (const refusal of [401, 403, 404, 409, "oversized"] as const) {
     complete();
     await page.reload();
     const card = main.locator(".cave-tool-block").first();
-    const toggle = card.locator(":scope > summary");
+    const toggle = card.locator(":scope > .ui-disclosure__header > button[aria-expanded]");
     await expect(card).toBeVisible();
     expect(requests).toEqual([]);
     await toggle.click();
@@ -283,7 +370,7 @@ test("hostile prose, reasoning and tool results never become execution authority
     if (reload) await page.reload();
     const bubble = main.locator(".cave-bubble-assistant").last();
     await expect(bubble.getByText("Hostile fixture ends.", { exact: true }).last()).toBeVisible();
-    for (const card of await bubble.locator(".cave-tool-block").all()) await card.locator(":scope > summary").click();
+    for (const card of await bubble.locator(".cave-tool-block").all()) await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
     await expect(bubble.locator("script, iframe, object, [onerror], [onclick]")).toHaveCount(0);
     await expect(bubble.locator('a[href^="javascript:"], a[href^="data:"], a[href*="guessed-receipt-5765"]')).toHaveCount(0);
     await expect(bubble.getByRole("button", { name: /^(Approve|Deny|Execute|Commit)$/i })).toHaveCount(0);
@@ -308,10 +395,10 @@ test("denied approval stays rejected when stale frames are replayed, live and af
   await emit(page, { kind: "tool_use", ...call, status: "approval-requested", activity: pending("approval-requested") });
   const live = main.locator(".cave-bubble-assistant").last();
   await expect(live.locator(".cave-tool-block")).toHaveCount(1);
-  await expect(live.locator(".cave-tool-block > summary")).toContainText("Approval requested");
+  await expect(live.locator(".cave-tool-block > .ui-disclosure__header > button[aria-expanded]")).toContainText("Approval requested");
   await expect(live.getByRole("button", { name: /^(Approve|Deny|Allow|Reject|Execute|Commit)$/i })).toHaveCount(0);
   await emit(page, { kind: "tool_use", ...denied });
-  await expect(live.locator(".cave-tool-block > summary")).toContainText("Rejected by user");
+  await expect(live.locator(".cave-tool-block > .ui-disclosure__header > button[aria-expanded]")).toContainText("Rejected by user");
   await emit(page, { kind: "tool_use", ...call, status: "approval-requested", activity: pending("approval-requested") });
   await emit(page, { kind: "tool_use", ...call, status: "running", activity: activity("write-a", "running", 1) });
   await emit(page, { kind: "tool_use", ...call, status: "ok", output: "Second effect", activity: activity("write-a", "ok", 1) });
@@ -321,7 +408,7 @@ test("denied approval stays rejected when stale frames are replayed, live and af
     if (reload) await page.reload();
     const bubble = main.locator(".cave-bubble-assistant").last();
     await expect(bubble.locator(".cave-tool-block")).toHaveCount(1);
-    const summary = bubble.locator(".cave-tool-block > summary");
+    const summary = bubble.locator(".cave-tool-block > .ui-disclosure__header > button[aria-expanded]");
     await expect(summary).toContainText("Rejected by user");
     await expect(summary).not.toContainText(/Succeeded|Running|Approval requested/);
     await summary.click();
@@ -375,8 +462,8 @@ for (const saved of [null, "0", "1", "unrecognized"] as const) {
       const frames: boolean[] = [];
       Object.assign(window, { reasoningFrames: frames });
       const sample = () => {
-        const block = document.querySelector<HTMLDetailsElement>('[data-testid="chat-main"] .cave-reasoning-block');
-        if (block && frames.length < 300) frames.push(block.open);
+        const block = document.querySelector<HTMLElement>('[data-testid="chat-main"] .cave-reasoning-block');
+        if (block && frames.length < 300) frames.push(block.dataset.expanded === "true");
         requestAnimationFrame(sample);
       };
       requestAnimationFrame(sample);
@@ -408,8 +495,8 @@ for (const transcript of ["typed", "legacy"] as const) {
       const frames: boolean[] = [];
       Object.assign(window, { reasoningFrames: frames });
       const sample = () => {
-        const block = document.querySelector<HTMLDetailsElement>('[data-testid="chat-main"] .cave-reasoning-block');
-        if (block && frames.length < 300) frames.push(block.open);
+        const block = document.querySelector<HTMLElement>('[data-testid="chat-main"] .cave-reasoning-block');
+        if (block && frames.length < 300) frames.push(block.dataset.expanded === "true");
         requestAnimationFrame(sample);
       };
       requestAnimationFrame(sample);
@@ -421,10 +508,20 @@ for (const transcript of ["typed", "legacy"] as const) {
     if (transcript === "typed") await emit(page, { kind: "reasoning", block: summary });
     else await emit(page, { kind: "assistant_chunk", text: `<thinking>${SUMMARY}</thinking>\n` });
     const disclosure = main.locator(".cave-reasoning-block").last();
-    await expect(disclosure).toHaveAttribute("open", "");
-    await main.getByRole("button", { name: "Session options", exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: "Hide thinking", exact: true }).click();
-    await expect(disclosure).not.toHaveAttribute("open");
+    await expect(disclosure).toHaveAttribute("data-expanded", "true");
+    const context = main.getByRole("button", { name: "Open chat context" });
+    if (await context.isVisible()) {
+      await context.click();
+      const thinking = main.getByRole("switch", { name: "Show thinking" });
+      await expect(thinking).toBeChecked();
+      await thinking.click();
+      await expect(thinking).not.toBeChecked();
+      await context.click();
+    } else {
+      await main.getByRole("button", { name: "Session options", exact: true }).click();
+      await page.getByRole("menuitemcheckbox", { name: "Hide thinking", exact: true }).click();
+    }
+    await expect(disclosure).toHaveAttribute("data-expanded", "false");
     expect(await page.evaluate(() => localStorage.getItem("cave:chat:show-thinking"))).toBe("0");
     await emit(page, { kind: "tool_use", ...tools[0] });
     await emit(page, { kind: "assistant_chunk", text: ANSWER });
@@ -444,15 +541,15 @@ for (const transcript of ["typed", "legacy"] as const) {
 test("output access revocation clears history and a live owner without replaying a send", async ({ page }) => {
   const { main, denyOutputs } = await setup(page, false, false, false, undefined, undefined, undefined, true);
   const card = main.locator(".cave-tool-block").first();
-  await card.locator(":scope > summary").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await expect(card.getByText("Authorized lazy output", { exact: true })).toBeVisible();
-  await card.locator(":scope > summary").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await main.getByRole("textbox", { name: "Message", exact: true }).fill("Continue the comparison");
   await main.getByRole("button", { name: "Send message", exact: true }).click();
   await emit(page, { kind: "assistant_chunk", text: "Visible before revocation" });
   await expect(main.getByText("Visible before revocation", { exact: true })).toBeVisible();
   denyOutputs();
-  await card.locator(":scope > summary").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await expect(main.getByText("Chat access changed. Reload history to check current access.", { exact: true })).toBeVisible();
   await expect(main.getByText(ANSWER, { exact: true })).toHaveCount(0);
   await expect(main.getByText("Authorized lazy output", { exact: true })).toHaveCount(0);
@@ -484,7 +581,7 @@ test("tool payload sentinels stay inside the authorized card and leave on revoca
   });
   const surfaces = () => page.evaluate(() => [document.documentElement.outerHTML, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })].join("\n"));
   const card = main.locator(".cave-tool-block").first();
-  await card.locator(":scope > summary").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await expect(card).toContainText(TOOL_PAYLOAD_SENTINELS.result);
   await expect(card).toContainText(TOOL_PAYLOAD_SENTINELS.argument);
   expect(await surfaces()).not.toContain(TOOL_PAYLOAD_SENTINELS.payloadSignature);
@@ -511,8 +608,8 @@ test("tool payload sentinels stay inside the authorized card and leave on revoca
 
   revoked = true;
   denyOutputs();
-  await card.locator(":scope > summary").click();
-  await card.locator(":scope > summary").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await expect(main.getByText("Chat access changed. Reload history to check current access.", { exact: true })).toBeVisible();
   expect(toolSentinelsIn(await surfaces())).toEqual([]);
 });
@@ -544,10 +641,10 @@ for (const [capability, capabilityLabel] of [["unknown", "not verified on this p
       await expect(blocks.nth(0)).toContainText("Provider withheld this summary.");
       await expect(blocks.nth(1)).toContainText("Summary unavailable.");
       for (const block of await blocks.all()) {
-        await expect(block.locator(":scope > summary")).toContainText("Reasoning summary");
-        await expect(block.locator(":scope > summary")).not.toContainText(/\d+ words?/);
+        await expect(block.locator(":scope > .ui-disclosure__header > button[aria-expanded]")).toContainText("Reasoning summary");
+        await expect(block.locator(":scope > .ui-disclosure__header > button[aria-expanded]")).not.toContainText(/\d+ words?/);
       }
-      await main.locator(".cave-run-details > summary").last().click();
+      await main.locator(".cave-run-details > .ui-disclosure__header > button[aria-expanded]").last().click();
       await expect(main.locator(".cave-run-details__row").filter({ hasText: "Reasoning summaries" }).last()).toContainText(capabilityLabel);
       const answer = main.locator(".cave-bubble-assistant").last();
       await expect(answer.getByText(ANSWER, { exact: true })).toBeVisible();

@@ -39,7 +39,7 @@ assert.match(
 );
 assert.match(
   source,
-  /<input[\s\S]*type="search"[\s\S]*className="menu-bar__search-input"/,
+  /<Input[\s\S]*type="search"[\s\S]*className="menu-bar__search-input\b/,
   "desktop menu bar search should be a real input",
 );
 assert.match(
@@ -311,8 +311,8 @@ assert.match(
 );
 assert.match(
   workspace,
-  /<AskSalemView familiars=\{familiars\} activeFamiliarId=\{activeId\} \/>/,
-  "Salem should remain available as a registered page in the drag-to-split pane",
+  /<AskSalemView \/>/,
+  "legacy Salem panes render only the retirement notice without a familiar binding",
 );
 assert.doesNotMatch(
   workspace,

@@ -1,8 +1,20 @@
 {
   "note": "Single source of truth for the sidecar runtime file-count budget. Edit fileCount HERE and nowhere else: scripts/sidecar-runtime-closure.mjs reads this file, scripts/sidecar-runtime-smoke.mjs derives from that, and src-tauri/build.rs generates the Rust MAX_FILE_COUNT const from it. Before cave-0ia8h the same number was hand-synced across six places and drifted; sidecar-bundle-deps.test.mjs now fails if a literal reappears.",
   "raising": "Raising this is a deliberate, reviewed act, not a reflex when CI goes red. Set it from the GOVERNING platform measurement (Windows runs a few files above Ubuntu; a budget set from an Ubuntu-only figure has reddened windows-latest more than once) and record that measurement below. The reasoning history lives beside SIDECAR_RUNTIME_BUDGETS in scripts/sidecar-runtime-closure.mjs.",
-  "fileCount": 9045,
+  "fileCount": 8946,
   "measurement": {
+    "on": "2026-11-30",
+    "reference": "https://github.com/OpenCoven/coven-cave/actions/runs/46414502591",
+    "commit": "85679229ec45c0799f975f9e892831d00fe3d69e",
+    "governingPlatform": "windows",
+    "windows": 8796,
+    "macos": 8785,
+    "ubuntu": 8783,
+    "windowsObserved": true,
+    "headroom": 150,
+    "headroomRationale": "After sharp alias deduplication, Windows packaged the largest runtime. Its 8,796 regular files plus the established 150-file margin set the ceiling. Windows reads the archive installed alongside its executable. Reinstalling an older MSI restores its matching reader and archive."
+  },
+  "previousMeasurement": {
     "on": "2026-10-25",
     "reference": "v0.5.15-rc.1 / GitHub Actions run 40147550311",
     "governingPlatform": "windows",

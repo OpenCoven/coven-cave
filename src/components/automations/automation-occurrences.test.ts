@@ -261,13 +261,16 @@ for (const [destination, expectedCalls, name] of [
   ["body", 1, "a final older page repairs the browser's fallback to body focus"],
   ["field", 0, "a final older page does not take focus from a user-selected field"],
 ]) {
-  test(name, async () => {
+  test(name, async (t) => {
     const original = globalThis.fetch;
     const pending = deferred();
     globalThis.fetch = async (url) => String(url).includes("cursor=")
       ? pending.promise : answer({ ...pageAnswer, nextCursor: "page-2" });
     // Only the DOM focus boundary is substituted; real state, reads and effects run.
     const ownerDocument = { body: {}, activeElement: null };
+    // The shared button forwards DOM refs only in a client environment.
+    globalThis.document = ownerDocument;
+    t.after(() => { delete globalThis.document; });
     let focusCalls = 0;
     const rereadNode = { ownerDocument, focus() { focusCalls += 1; ownerDocument.activeElement = this; } };
     const olderNode = { ownerDocument };
@@ -300,7 +303,7 @@ for (const [destination, expectedCalls, name] of [
 
 for (const [action, automatic] of [["Show older", false], ["Re-read now", false], ["Show older", true], ["Re-read now", true]]) {
   for (const movedToField of [false, true]) {
-    test(`${automatic ? "automatic refresh of " : ""}${action} ${movedToField ? "preserves a user-selected field" : "repairs disabled-button focus"}`, async () => {
+    test(`${automatic ? "automatic refresh of " : ""}${action} ${movedToField ? "preserves a user-selected field" : "repairs disabled-button focus"}`, async (t) => {
       const original = globalThis.fetch;
       const pending = deferred();
       let initial = true;
@@ -309,6 +312,9 @@ for (const [action, automatic] of [["Show older", false], ["Re-read now", false]
         return pending.promise;
       };
       const ownerDocument = { body: {}, activeElement: null };
+      // The shared button forwards DOM refs only in a client environment.
+      globalThis.document = ownerDocument;
+      t.after(() => { delete globalThis.document; });
       const nodes = Object.fromEntries(["Show older", "Re-read now"].map((label) => [label, {
         ownerDocument, focus() { ownerDocument.activeElement = this; },
       }]));

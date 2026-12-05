@@ -1,7 +1,7 @@
 //! Recovery for a declined or failed Windows update install (#5981).
 //!
-//! `tauri-plugin-updater` 2.10.1 starts `msiexec` with `ShellExecuteW`,
-//! ignores the result and calls `std::process::exit(0)`. The per-machine MSI
+//! `tauri-plugin-updater` 2.14.1 starts `msiexec` with `ShellExecuteW` and
+//! calls `std::process::exit(0)` once it launches. The per-machine MSI
 //! relaunches Cave only after a successful `InstallFinalize`, so a declined
 //! UAC prompt or a failed install used to leave Cave closed.
 //!
@@ -23,6 +23,20 @@ use std::path::{Path, PathBuf};
 pub(crate) const WATCH_FLAG: &str = "--coven-update-install-watch";
 pub(crate) const OUTCOME_FILE_NAME: &str = "update-install-outcome.json";
 pub(crate) const WATCH_DIR_NAME: &str = "update-install-watch";
+
+/// The file name of the watcher copy armed by app process `pid`.
+///
+/// It must not look like an installer. With UAC on (the default), Windows
+/// installer detection refuses to start an executable whose file name contains
+/// words such as "install", "setup" or "update" unless its manifest declares a
+/// `requestedExecutionLevel`, and Tauri's default manifest declares none.
+/// The original `install-watch-<pid>.exe` copy was refused this way on packaged
+/// Windows 11: it exited with `STATUS_ELEVATION_REQUIRED` and Cave stayed closed
+/// after a declined UAC prompt. The same bytes under a neutral name started
+/// (#5981). Only the copy's file name matters; the directory name does not.
+pub(crate) fn watcher_copy_file_name(pid: u32) -> String {
+    format!("cave-recovery-{pid}.exe")
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -284,11 +298,23 @@ mod native {
         Some(0)
     }
 
+    /// How far the updater's pre-exit teardown got when `install()` returned.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum InstallTeardown {
+        /// No teardown ran, so the app is intact and only needs to show the error.
+        Intact,
+        /// Teardown ran and the watcher is waiting for this process to exit.
+        Watching,
+        /// Teardown ran but no watcher started, so nothing will relaunch Cave.
+        Unwatched,
+    }
+
     pub(crate) struct UpdateInstallWatch {
         watch_dir: PathBuf,
         outcome_path: PathBuf,
         msi_log_path: PathBuf,
         armed: Mutex<Option<PathBuf>>,
+        teardown: Mutex<InstallTeardown>,
     }
 
     impl UpdateInstallWatch {
@@ -306,6 +332,7 @@ mod native {
                 outcome_path: app_local_data_dir.join(OUTCOME_FILE_NAME),
                 msi_log_path,
                 armed: Mutex::new(None),
+                teardown: Mutex::new(InstallTeardown::Intact),
             }
         }
 
@@ -330,7 +357,7 @@ mod native {
             })?;
             let copy = self
                 .watch_dir
-                .join(format!("install-watch-{}.exe", std::process::id()));
+                .join(watcher_copy_file_name(std::process::id()));
             fs::copy(&executable, &copy)
                 .map_err(|error| format!("could not prepare install recovery: {error}"))?;
             // A new attempt supersedes any earlier failure the user ignored.
@@ -342,7 +369,7 @@ mod native {
             Ok(())
         }
 
-        pub(crate) fn disarm(&self) {
+        pub(crate) fn disarm(&self) -> InstallTeardown {
             if let Some(copy) = self
                 .armed
                 .lock()
@@ -351,23 +378,40 @@ mod native {
             {
                 let _ = fs::remove_file(copy);
             }
+            *self
+                .teardown
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
         }
 
-        fn spawn_if_armed(&self) {
+        fn record_teardown(&self) {
+            let watching = self.spawn_if_armed();
+            *self
+                .teardown
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = if watching {
+                InstallTeardown::Watching
+            } else {
+                InstallTeardown::Unwatched
+            };
+        }
+
+        /// True when a watcher is now waiting for this process to exit.
+        fn spawn_if_armed(&self) -> bool {
             let Some(copy) = self
                 .armed
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .take()
             else {
-                return;
+                return false;
             };
             let (Ok(installed_exe), Some(parent_created)) = (
                 std::env::current_exe(),
                 creation_time(unsafe { GetCurrentProcess() }),
             ) else {
                 log::warn!("[cave] could not describe this process for install recovery");
-                return;
+                return false;
             };
             let request = WatchRequest {
                 parent_pid: std::process::id(),
@@ -384,7 +428,9 @@ mod native {
                 .spawn();
             if let Err(error) = spawned {
                 log::warn!("[cave] could not start update install recovery: {error}");
+                return false;
             }
+            true
         }
     }
 
@@ -396,7 +442,7 @@ mod native {
 
     impl Drop for UpdateInstallWatchGuard {
         fn drop(&mut self) {
-            self.0.spawn_if_armed();
+            self.0.record_teardown();
         }
     }
 }
@@ -412,9 +458,18 @@ pub(crate) fn arm_update_install_recovery(
 #[cfg(target_os = "windows")]
 #[tauri::command]
 pub(crate) fn disarm_update_install_recovery(
+    app: tauri::AppHandle,
     state: tauri::State<'_, std::sync::Arc<UpdateInstallWatch>>,
 ) {
-    state.disarm();
+    // Since updater 2.14, a failed installer launch returns an error after
+    // the pre-exit teardown instead of exiting. The sidecar is already stopped
+    // by then, so this process cannot carry on. The watcher relaunches Cave with
+    // a recorded outcome once this process exits.
+    match state.disarm() {
+        InstallTeardown::Intact => {}
+        InstallTeardown::Watching => std::process::exit(0),
+        InstallTeardown::Unwatched => app.restart(),
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -439,6 +494,46 @@ mod tests {
 
     fn absolute(name: &str) -> PathBuf {
         std::env::temp_dir().join(name)
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn disarm_reports_whether_the_pre_exit_teardown_already_ran() {
+        let dir =
+            std::env::temp_dir().join(format!("cave-install-teardown-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let watch = std::sync::Arc::new(UpdateInstallWatch::new(&dir, dir.join("msi.log")));
+        assert_eq!(watch.disarm(), InstallTeardown::Intact);
+        drop(UpdateInstallWatchGuard(std::sync::Arc::clone(&watch)));
+        assert_eq!(watch.disarm(), InstallTeardown::Unwatched);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_watcher_copy_name_avoids_windows_installer_detection() {
+        // Words Windows installer detection matches in an executable's file
+        // name. A match makes CreateProcess fail with ERROR_ELEVATION_REQUIRED
+        // (740) for a filtered administrator or a standard user (#5981).
+        const INSTALLER_KEYWORDS: [&str; 5] = ["install", "setup", "update", "patch", "upgrade"];
+        for pid in [1, 8428, u32::MAX] {
+            let name = watcher_copy_file_name(pid);
+            let lower = name.to_ascii_lowercase();
+            for keyword in INSTALLER_KEYWORDS {
+                assert!(
+                    !lower.contains(keyword),
+                    "{name} contains {keyword:?}, so Windows refuses to start the watcher"
+                );
+            }
+            assert!(lower.ends_with(".exe"), "{name} must stay an executable");
+            assert!(
+                name.contains(&pid.to_string()),
+                "{name} must be distinct per app process"
+            );
+            assert_eq!(
+                Path::new(&name).file_name().and_then(|n| n.to_str()),
+                Some(name.as_str())
+            );
+        }
     }
 
     #[test]

@@ -1,5 +1,13 @@
 # Claude Design — implementation ledger
 
+## Current workspace landing · 4 December 2026
+
+Chat is the default workspace on desktop and phone. Older Home links and saved Home panes open Chat. Users can explicitly recover legacy drafts. Direct conversation links, setup and the user-initiated Board handoff remain available. The November dashboard walkthrough documents the earlier Home implementation. The rebased Chat-first change has production-browser coverage. Its isolated macOS qualification used an earlier candidate. [Chat-first delivery and verification](https://github.com/OpenCoven/coven-cave/pull/6656) · [Owner closeout](https://github.com/OpenCoven/coven-cave/issues/6651)
+
+The June [command-center plan](../superpowers/plans/2026-06-30-home-chat-code-command-center.md) and its [approved design](../superpowers/specs/2026-06-30-home-chat-code-command-center-design.md) are historical. The Chat-first decision supersedes their choice of Home as the primary launch surface. [Current room contract](../core-contract-and-room-boundaries.md)
+
+Run skills uses a compact execution record in Main Chat and Quick Chat. The delivery evidence covers keyboard navigation, focus return, announcements and failure recovery. The separate human screen-reader acceptance remains tracked in [#5840](https://github.com/OpenCoven/coven-cave/issues/5840). [Run skills closeout](https://github.com/OpenCoven/coven-cave/issues/6647#issuecomment-7418319368)
+
 > Retirement (#5412): Review Desk and generic Comms Operations are removed.
 > Their handoffs below are historical. X Comms remains, including the confirmed
 > live X publishing panel; do not recreate either retired room from a snapshot.
@@ -29,6 +37,8 @@ and its hashed source documents. This is not the original `(WIP) Chat` corpus:
 its three named v2 frames are absent. The exception does not replace the live
 roster for other projects or reopen implementation deferred by #5414.
 
+**Scoped source handoff (#6403, 2026-11-04):** Val supplied `cave-handoff.zip`, `cave-fully-realized.html` and the Revision 2 path-forward PDF for D0 under #6396. The [dashboard adoption record](dashboard-2026-11-04/README.md) and [hash manifest](dashboard-2026-11-04/manifest.json) identify the inspected snapshot (HTML v8, CSS v12, JS v9) by digest, production adaptations and remaining integration/acceptance gates. The ZIP is the inspectable source; the standalone HTML is a saved host frame. This handoff does not replace the live roster or establish production delivery, visual sign-off, backend authority or native acceptance.
+
 Regenerate the live side with:
 
 ```bash
@@ -42,6 +52,20 @@ path cited below must exist. It cannot check the live side (no network in
 tests), so when a project gains or loses a frame, update this table by hand.
 
 ---
+
+## November dashboard handoff
+
+The original Home launcher landed in [#3758](https://github.com/OpenCoven/coven-cave/pull/3758). The November handoff changes what people see first on Home and how they inspect a familiar’s work. Its adoption and acceptance are tracked in [#6403](https://github.com/OpenCoven/coven-cave/issues/6403).
+
+| On `main` | Delivery evidence | What it establishes |
+| --- | --- | --- |
+| Reduced default navigation | [Navigation change](https://github.com/OpenCoven/coven-cave/pull/6410) · [T1 close-out](https://github.com/OpenCoven/coven-cave/issues/6398) | The default navigation exposes the retained journeys. The November Home layout has its own acceptance criteria. |
+| Built-in Ask Salem removed | [Removal and legacy history access](https://github.com/OpenCoven/coven-cave/pull/6408) · [Palette cleanup](https://github.com/OpenCoven/coven-cave/pull/6437) · [T2 acceptance](https://github.com/OpenCoven/coven-cave/issues/6399) | Historical data and legacy history access survive removal of the built-in assistant. |
+| Submissions admission | [Build and admission change](https://github.com/OpenCoven/coven-cave/pull/6412) · [T3 close-out](https://github.com/OpenCoven/coven-cave/issues/6400) | The default build can gate Submissions before loading it. The minimal artifact and the reinstall, retained-data and rollback journeys retain their [T4](https://github.com/OpenCoven/coven-cave/issues/6401) and [T5](https://github.com/OpenCoven/coven-cave/issues/6402) gates. |
+
+**Composer-first Home shipped on 30 November 2026.** Overview now shows attention, running work, unknown outcomes and observation freshness across projects for the selected familiar scope. Choose a project in the composer when starting work. When a session finishes, its row moves to settled history and reopens the original conversation. Inline Activity preserves the tool result. Protected commit receipts remain unavailable from the session list. [Familiar-wide browsing and project selection](https://github.com/OpenCoven/coven-cave/pull/6603) · [Merged dashboard](https://github.com/OpenCoven/coven-cave/pull/6438) · [Acceptance and scope](https://github.com/OpenCoven/coven-cave/issues/6403#issuecomment-7274963547)
+
+Val passed the visual and VoiceOver walkthrough. On the approved source, the extracted macOS sidecar contained 8,825 files against the 9,045 limit. The packaged frontend passed the running-to-history journey, copy and export, notification-payload inspection, stream replay, and daemon restart. Reloading Chat during a live run can still show Completed early and miss the answer. Lucian accepted the five #6358 visual repairs on the v0.5.24 QA frontend from `da3fd2decca9df2b3ba06d06f4a6d7fad2973d0e`, build `2U2JcHDkaI_m4rU1ctTqq`. Home keeps backdrops visible around an opaque composer panel, and its runtime choices use a neutral icon. The share card presents distinct activity totals and has named collaborators and square heatmap cells. Roster stats align, full roles remain available, and the roster title uses the common display serif. MCP registry suggestions use searchable rows with monograms and expandable targets. Keyboard and emulated touch passed against the isolated Mac installation’s frontend. [Five visual verdicts](https://github.com/OpenCoven/coven-cave/issues/6405#issuecomment-7385228905) [Walkthrough](https://github.com/OpenCoven/coven-cave/issues/6403#issuecomment-7273862969) · [Package and recovery evidence](https://github.com/OpenCoven/coven-cave/issues/6403#issuecomment-7274156925) · [Reload defect](https://github.com/OpenCoven/coven-cave/issues/6592) · [Five-item closeout](https://github.com/OpenCoven/coven-cave/issues/6405#issuecomment-7281827561)
 
 ## Landed
 
@@ -91,6 +115,8 @@ tests), so when a project gains or loses a frame, update this table by hand.
 | `Coven Cave App.dc.html` (iOS) | `apps/ios/CovenCave` | Canonical direction: `docs/ios-current-direction.md`. Lineage: `157dee8d5d` (#3736), `d4f619b6c8` (`cave-4bsu`), `01a3d91bc8` (`cave-32fp`), `cave-122mp` — gated by `scripts/ios-claude-design-fidelity.test.mjs`. The supplied July archive's familiar rail + unified recents and persistent bottom tab bar were intentionally superseded by the approved familiars-first IA and drawer shell. The native Terminal destination and its PTY/WebView stack were retired on 2026-08-18; the iOS drawer keeps Chats and Tasks primary, groups Projects and Familiars as contextual workspace resources, and reaches Settings through the profile avatar. Desktop and web terminal surfaces remain unchanged. The compatible app-wide search and truthful project activity metadata cover both local and server-only conversations; validated linked PR/issue context remains readable through accessibility text sizes. |
 
 ## Outstanding
+
+**Dashboard follow-up.** The supplied snapshot and adoption decisions remain available in the [source record](dashboard-2026-11-04/README.md). Live-provider qualification, protected receipts and physical-device notification delivery remain with their original owners. The shipped dashboard preserves the existing grants and approval boundaries. [D0 close-out](https://github.com/OpenCoven/coven-cave/issues/6403#issuecomment-7274963547) · [Shared modal work](https://github.com/OpenCoven/coven-cave/issues/6200)
 
 Ordered by size of the unbuilt frame, which is a decent proxy for how much
 surface it describes.

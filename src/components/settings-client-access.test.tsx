@@ -18,6 +18,7 @@ vi.mock("@/lib/icon", () => ({
   Icon: ({ name }: { name: string }) => <span data-icon={name} />,
 }));
 
+import { Button } from "@/components/ui/button";
 import { SECTIONS, SETTINGS_INDEX } from "./settings-sections";
 import {
   CLIENT_ACCESS_LOAD_TIMEOUT_MS,
@@ -121,6 +122,11 @@ function buttonByLabel(renderer: ReactTestRenderer, label: string): ReactTestIns
   return renderer.root.find(
     (node) => node.type === "button" && node.props["aria-label"] === label,
   );
+}
+
+function submitDecision(renderer: ReactTestRenderer, label: string) {
+  const action = renderer.root.find((node) => node.type === Button && node.props["aria-label"] === label);
+  return action.props.onClick();
 }
 
 function nodeText(node: ReactTestInstance): string {
@@ -355,7 +361,7 @@ describe("SettingsClientAccess", () => {
       onRevoke: vi.fn(),
     });
     const rendered = text(renderer);
-    expect(rendered).not.toContain("Client v1 is disabled");
+    expect(rendered).not.toContain("Client v1 discovery unavailable");
     expect(rendered).not.toContain("Security waiver in force");
     expect(rendered).toContain("No pending requests.");
     expect(renderer.root.findAll((node) => node.props.role === "alert")).toHaveLength(0);
@@ -377,8 +383,8 @@ describe("SettingsClientAccess", () => {
       onRevoke: vi.fn(),
     });
     const rendered = text(renderer);
-    expect(rendered).toContain("Client v1 is disabled");
-    expect(rendered).toContain("paired clients cannot find this server");
+    expect(rendered).toContain("Client v1 discovery unavailable");
+    expect(rendered).toContain("Paired clients cannot find this server through discovery");
     expect(rendered).toContain("Security waiver in force");
     expect(rendered).toContain("Kiosk operator accepted an unreadable DACL.");
     expect(rendered).toContain("COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP");
@@ -416,8 +422,8 @@ describe("SettingsClientAccess", () => {
     globalThis.fetch = fetchMock;
     const renderer = await render();
     const rendered = text(renderer);
-    expect(rendered).toContain("Client v1 is disabled");
-    expect(rendered).toContain("paired clients cannot find this server");
+    expect(rendered).toContain("Client v1 discovery unavailable");
+    expect(rendered).toContain("Paired clients cannot find this server through discovery");
     expect(rendered).toContain("Security waiver in force");
     expect(rendered).toContain("Kiosk operator accepted an unreadable DACL.");
     expect(
@@ -445,7 +451,7 @@ describe("SettingsClientAccess", () => {
         } }));
         await flush();
       });
-      expect(text(renderer)).toContain("Client v1 is disabled");
+      expect(text(renderer)).toContain("Client v1 discovery unavailable");
       expect(text(renderer)).toContain("Issued credentials");
     } finally {
       await act(async () => renderer.unmount());
@@ -507,7 +513,7 @@ describe("SettingsClientAccess", () => {
         } }));
         await flush();
       });
-      expect(text(renderer)).not.toContain("Client v1 is disabled");
+      expect(text(renderer)).not.toContain("Client v1 discovery unavailable");
       expect(text(renderer)).not.toContain("Security waiver in force");
     } finally {
       await act(async () => renderer.unmount());
@@ -571,7 +577,7 @@ describe("SettingsClientAccess", () => {
       phase = "healthy";
       await act(async () => { await vi.advanceTimersByTimeAsync(CLIENT_ACCESS_POLL_MS); });
       expect(text(renderer)).not.toContain("Security waiver in force");
-      expect(text(renderer)).not.toContain("Client v1 is disabled");
+      expect(text(renderer)).not.toContain("Client v1 discovery unavailable");
     } finally {
       await act(async () => renderer.unmount());
     }
@@ -622,15 +628,15 @@ describe("SettingsClientAccess", () => {
       await act(async () => { await Promise.all(initialReads); await flush(); });
       expect(text(renderer!)).toContain("Issued credentials");
       await act(async () => {
-        await buttonByLabel(renderer!, "Approve access for Integration client").props.onClick();
+        await submitDecision(renderer!, "Approve access for Integration client");
       });
       expect(runtime.pairingStore.get(approved.id)?.status).toBe("approved");
       await act(async () => {
-        await buttonByLabel(renderer!, "Deny access for Denied integration client").props.onClick();
+        await submitDecision(renderer!, "Deny access for Denied integration client");
       });
       expect(runtime.pairingStore.get(denied.id)?.status).toBe("denied");
       await act(async () => {
-        await buttonByLabel(renderer!, "Revoke access for Integration client").props.onClick();
+        await submitDecision(renderer!, "Revoke access for Integration client");
       });
       expect(await runtime.credentialStore.verify(issued.credential.id, issued.bearer)).toBe(false);
       expect((await runtime.credentialStore.reload()).get(issued.credential.id)?.revocationReason).toBe("Revoked in Cave settings");
@@ -661,7 +667,7 @@ describe("SettingsClientAccess", () => {
     const renderer = await render();
     expect(text(renderer)).toContain("No pending requests.");
     expect(text(renderer)).toContain("No client credentials issued.");
-    expect(text(renderer)).not.toContain("Client v1 is disabled");
+    expect(text(renderer)).not.toContain("Client v1 discovery unavailable");
     expect(renderer.root.findAll((node) => node.props.role === "alert")).toHaveLength(0);
   });
 
@@ -979,17 +985,15 @@ describe("SettingsClientAccess", () => {
     });
     globalThis.fetch = fetchMock;
     const renderer = await render();
-    const approve = buttonByLabel(renderer, "Approve access for OpenCoven Chat");
-
     let firstAction!: Promise<void>;
     await act(async () => {
-      firstAction = approve.props.onClick();
+      firstAction = submitDecision(renderer, "Approve access for OpenCoven Chat");
       await flush();
     });
     const busyApprove = buttonByLabel(renderer, "Approve access for OpenCoven Chat");
     expect(busyApprove.props.disabled).toBe(true);
     await act(async () => {
-      await busyApprove.props.onClick();
+      await submitDecision(renderer, "Approve access for OpenCoven Chat");
     });
     expect(
       fetchMock.mock.calls.filter(([, init]) => init?.method === "POST"),

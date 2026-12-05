@@ -40,7 +40,7 @@ function chatProjectRootForSession(
 ): string | null {
   if (session.project_root?.trim()) return normalizeChatProjectRoot(session.project_root);
   const runtime = parseConversationRuntime(session.runtime);
-  return runtime?.cwd?.trim() ? normalizeChatProjectRoot(runtime.cwd) : null;
+  return runtime?.kind === "ssh" && runtime.cwd?.trim() ? normalizeChatProjectRoot(runtime.cwd) : null;
 }
 
 /** Stable visible-bucket identity. Local keys stay root-readable for existing
@@ -169,10 +169,7 @@ export type ChatProjectSelection = {
  * registered project's `.worktrees/` directory: reopened later — when the
  * view's opener root no longer matches — the chat keeps its worktree home
  * instead of degrading to a root-less No-project (cave-k0ra).
- * Only a brand new chat
- * (no session yet) defaults: to the most recent chat's registered project
- * (`recentProjectRoot`, see recentChatProjectRoot) so new chats pick up where
- * the user is actually working, then to the first project.
+ * New chats otherwise use the acting familiar’s saved compose default, or No project.
  */
 export function resolveChatProjectSelection(args: {
   draftId: string | null;
@@ -183,17 +180,12 @@ export function resolveChatProjectSelection(args: {
    *  the card's stable projectId, with its cwd as a fallback mapping. */
   taskProjectId?: string | null;
   taskCwd?: string | null;
-  /** Root of the most recent chat's registered project (recentChatProjectRoot):
-   *  the brand-new-chat default when no other context picked a project. */
+  /** Legacy input. Recent activity cannot select a project for a new chat. */
   recentProjectRoot?: string | null;
-  /** Project the user pinned with "Save as default" (Chat.dc.html 2b). Beats
-   *  the recent-chat inference — an explicit choice outranks a guess — but
-   *  stays BELOW every contextual signal above it, so opening a task chat or a
-   *  worktree still lands where that context says. */
+  /** Explicit compose default for this familiar, after task or worktree context. */
   defaultProjectId?: string | null;
   projects: CaveProject[];
 }): ChatProjectSelection {
-  const firstProject = args.projects[0] ?? null;
   if (args.draftId === NO_PROJECT_ID) return { projectId: NO_PROJECT_ID, project: null };
   if (args.draftId) {
     return {
@@ -259,9 +251,7 @@ export function resolveChatProjectSelection(args: {
   if (args.hasSession) return { projectId: NO_PROJECT_ID, project: null };
   const pinnedDefault = chatProjectById(args.defaultProjectId, args.projects);
   if (pinnedDefault) return { projectId: pinnedDefault.id, project: pinnedDefault };
-  const recentProject = projectForRoot(args.recentProjectRoot, args.projects);
-  if (recentProject) return { projectId: recentProject.id, project: recentProject };
-  return { projectId: null, project: firstProject };
+  return { projectId: NO_PROJECT_ID, project: null };
 }
 
 function sessionTimestamp(session: SessionRow): string {

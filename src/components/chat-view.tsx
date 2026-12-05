@@ -1,6 +1,11 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
+import { useShowThinking } from "@/lib/reasoning-visibility";
+import { DisclosurePanel } from "@/components/ui/disclosure";
+import { createProjectsRetryCarry, type ProjectsRetryRoute } from "@/lib/chat-projects-retry";
 import { runAutoReflectionIfMissing } from "@/lib/auto-thread-reflection";
+import { useFirstUse } from "@/components/first-use-provider";
 
 import { mergeReasoningBlock, normalizeReasoningBlock, normalizeReasoningBlocks } from "@/lib/chat-reasoning-blocks";
 import { ResponseRunDetails } from "@/components/response-run-details";
@@ -67,10 +72,13 @@ import { groupConsecutiveTools, segmentTurn } from "@/lib/turn-segments";
 import { formatBatchDuration, toolActivitySummary, toolBatches, turnSkills, type ToolBatch } from "@/lib/chat-tool-batches";
 import { ChatToolRunDisclosure } from "@/components/chat-tool-run-disclosure";
 import {
+  CHAT_FOCUS_PROJECT_EVENT,
   CHAT_OPEN_COVEN_EVENT,
   CHAT_OPEN_PROJECTS_EVENT,
   markCovenGroupPending,
   markCovenTabPending,
+  markProjectFocusPending,
+  markProjectsTabPending,
 } from "@/lib/chat-tab-events";
 import { addableFamiliars, promoteSessionToCoven } from "@/lib/coven-promotion";
 import {
@@ -95,6 +103,7 @@ import {
   readLiveChatGeneration,
   reconcileLiveChatGenerationSession,
   recordLiveChatGeneration,
+  forgetFailedSendModel,
   retryTurnModelRequest,
   stageLiveChatGenerationMetadata,
   subscribeLiveChatGeneration,
@@ -122,15 +131,12 @@ import {
   chatFoldLabel,
   chatTranscriptFold,
 } from "@/lib/chat-transcript-fold";
-import { readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
+import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import { shouldShowDockedComposer } from "@/lib/chat-composer-visibility";
 import { isFlowSession, useFlowDiscussion } from "@/lib/flow-discussion";
-import {
-  newSessionDefaults,
-  newSessionDefaultsMatch,
-  readNewSessionDefaults,
-  writeNewSessionDefaults,
-} from "@/lib/chat-new-session-defaults";
+import { newSessionDefaultsMatch } from "@/lib/chat-new-session-defaults";
+import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
+import { CHAT_REPLY_COMPLETED_EVENT } from "@/lib/setup-events";
 import { stampFirstReplyOnce } from "@/lib/first-run-stamps";
 import { buildQuotedPrompt, buildReplySnippet, type ReplyTarget } from "@/lib/chat-reply";
 import {
@@ -205,11 +211,16 @@ import {
   MAX_FILE_MENTIONS,
 } from "@/lib/file-mention";
 import { Modal } from "@/components/ui/modal";
+import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import { startOmnigentRunFromBrowser } from "@/lib/omnigent/browser-run";
 import type { ComposerOptionSection } from "@/components/composer-options-menu";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { ComposerSubmitButton } from "@/components/composer-submit-button";
+import { ComposerModeTabs } from "@/components/composer-mode-tabs";
+import { planningPrompt, placeholderFor } from "@/components/home/home-destinations";
 import { ComposerActionsMenu } from "@/components/composer-actions-menu";
 import { ThinkingIndicator } from "@/components/ui/thinking-indicator";
 import { DebugPane } from "@/components/debug-pane";
@@ -324,7 +335,8 @@ import { joinProjectPath } from "@/components/message-dom-wiring";
 import { ChatPreviewCard } from "@/components/chat-preview-card";
 import { UiBlockHostContext, UiBlockStateScope, splitSegmentsForUiBlocks, type UiBlockHost } from "@/components/chat-ui-block";
 import { GitHubActionCard } from "@/components/github-action-card";
-import { SkillRunSummary, SkillStageCard } from "@/components/skill-stage-card";
+import { SkillStageCard } from "@/components/skill-stage-card";
+import { SkillRunSummary } from "@/components/skill-run-activity";
 import { AutoStatusCard } from "@/components/auto-status-card";
 import { SessionStatusPill } from "@/components/ui/session-status-pill";
 import { chatSessionStateFromLifecycle } from "@/lib/chat-session-status";
@@ -333,7 +345,6 @@ import {
   NO_PROJECT_ID,
   chatProjectById,
   projectIdForRoot,
-  recentChatProjectRoot,
   resolveChatProjectSelection,
 } from "@/lib/chat-projects";
 import { addChatProject, projectNameForRoot } from "@/lib/chat-add-project";
@@ -354,11 +365,12 @@ import {
   type ModelControlValues,
 } from "@/lib/model-control-capabilities";
 import { useProjects } from "@/lib/use-projects";
+import { confirmFolderInPlaceMessage, refusedUnconfirmedProjectId } from "@/lib/project-folder-refusal";
 import { useAutogrowTextarea } from "@/lib/use-autogrow-textarea";
 import { handlePlaceholderTab } from "@/lib/prompt-placeholders";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
 import { SaveTemplateModal } from "@/components/save-template-modal";
-import { chatComposerDraftKey, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
+import { LEGACY_HOME_DRAFT_KEY, chatComposerDraftKey, initialComposerDraftDecision, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
 import { useAddProjectFlow } from "@/components/project-picker";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
 import { projectSetupCandidateRoot, projectSetupDismissKey } from "@/lib/project-setup-offer";
@@ -420,6 +432,7 @@ import { startSpan } from "@/lib/perf/marks";
 import type { ChatSessionPromotionRequest } from "@/lib/chat-router-promotion";
 import { markStartupSettled } from "@/lib/startup-gate";
 import { sharedJsonFetch } from "@/lib/shared-json-fetch";
+import { createPointerPressTracker, type PointerPressTracker } from "@/lib/pointer-press";
 
 /** How long an identical usage-meter request is shared across re-runs (#5668). */
 const USAGE_PLAN_REUSE_MS = 10_000;
@@ -468,11 +481,17 @@ const APPROVAL_RELOAD_REQUIRED = "Reload this chat before sending answers so the
 type Props = {
   familiar: Familiar;
   sessionId: string | null;
+  /** Opaque identity restored only for the original refused blank compose. */
+  retryComposeId?: string;
+  initialRetryRuntimeHost?: string | null;
+  projectsRetryPassive?: boolean;
   session?: SessionRow | null;
   projectRoot?: string;
   /** Prompt handed off from the home composer. Auto-sent once on mount so the
    *  send runs through this view's streaming path instead of a detached fetch. */
   initialPrompt?: string;
+  /** A reviewed onboarding starter, preserved as editable text without dispatch. */
+  initialDraft?: string;
   /** Explicit task-card model forwarded through a native Board handoff. */
   initialModelOverride?: string;
   /** Task work can reserve its conversation id before mounting the bridge.
@@ -595,6 +614,21 @@ type FailedSend = {
   /** Snapshot from the attempt, never the controls currently visible later. */
   controls?: ChatSendControls;
 };
+const projectsRetryCarry = createProjectsRetryCarry<{
+  failed: FailedSend;
+  message: string;
+  root: string;
+  route: ProjectsRetryRoute;
+}>();
+
+export function readProjectsRetryRoute(): ProjectsRetryRoute | null {
+  return projectsRetryCarry.peek()?.route ?? null;
+}
+
+export function discardProjectsRetry(): void {
+  projectsRetryCarry.drop();
+}
+
 type ChatSendOptions = {
   promptOverride?: string;
   parentTurnId?: string | null;
@@ -667,6 +701,7 @@ const COMPOSER_HISTORY_KEY = "cave:chat-composer-history:v1";
 // well under perception threshold (~2-3 frames). Non-chunk events and stream
 // end flush immediately, so ordering and final text are exact.
 const CHUNK_FLUSH_MS = 40;
+const CHAT_BRIDGE_WAIT_NOTICE_MS = 15_000;
 const CHAT_ATTACHMENT_ACCEPT = [
   "image/*",
   "video/*",
@@ -873,6 +908,8 @@ function ChatErrorStrip({
   addingProject,
   onAddProject,
   onOpenProjects,
+  onConfirmFolder,
+  confirmingFolder,
   onUseHarness,
   harnessId,
   pickProjectOptions,
@@ -903,6 +940,11 @@ function ChatErrorStrip({
   /** When set, the chat's project folder is gone (project_root_unavailable):
    *  render a primary action that opens the Projects tab to re-point it (cave-ivcc). */
   onOpenProjects?: () => void;
+  /** When set, the server refused an unconfirmed project folder and named the
+   *  project: render a primary action that confirms that folder in place
+   *  (the settings Touch ID ceremony) and retries (#6560). */
+  onConfirmFolder?: () => void;
+  confirmingFolder?: boolean;
   /** Switch the familiar to this harness and retry (harness-failure fix row). */
   onUseHarness?: (harnessId: string) => void | Promise<void>;
   /** Open the Setup wizard overlay (soft, not a route change) when the coven
@@ -1026,18 +1068,21 @@ function ChatErrorStrip({
       className="cave-chat-error-strip shrink-0 border-t border-[color-mix(in_oklch,var(--color-warning)_40%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_14%,transparent)] text-[var(--color-warning)]"
     >
       <div className="mx-auto w-full max-w-[var(--cave-chat-measure)]">
-      <div className="flex items-center gap-2 px-5 py-2 text-xs">
+      {/* The row wraps so the code badge and buttons never squeeze the
+          reason to zero width in a phone composer (#6445). */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-2 text-xs">
         <Icon name="ph:warning-fill" width={13} aria-hidden className="shrink-0" />
-        <span className="min-w-0 flex-1 truncate font-medium">{message}</span>
+        <span className="min-w-0 flex-1 basis-56 break-words font-medium">{message}</span>
         {code && code !== "harness_auth_required" && code !== "harness_auth_configuration_required" && !usageLimit ? (
           <span className="shrink-0 rounded border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/35 px-1.5 py-0.5 font-mono text-[length:var(--text-2xs)]">
             {code}
           </span>
         ) : null}
-        <div className="flex shrink-0 items-center gap-1">
+        {/* Six buttons are wider than a phone: they wrap, so Dismiss stays reachable. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
           {hasDetail ? (
-            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={btn}>
-              <Icon name={open ? "ph:caret-down-bold" : "ph:caret-right-bold"} width={11} aria-hidden />
+            <button data-disclosure-trigger="" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={btn}>
+
               {open ? "Hide" : "Details"}
             </button>
           ) : null}
@@ -1058,6 +1103,17 @@ function ChatErrorStrip({
             >
               <Icon name={addingProject ? "ph:arrows-clockwise" : "ph:folders-bold"} width={11} className={addingProject ? "animate-spin" : undefined} aria-hidden />
               {addingProject ? "Adding…" : (addProjectLabel ?? "Add project")}
+            </button>
+          ) : null}
+          {onConfirmFolder ? (
+            <button
+              type="button"
+              onClick={onConfirmFolder}
+              disabled={confirmingFolder || busy}
+              className={primaryBtn}
+            >
+              <Icon name={confirmingFolder ? "ph:arrows-clockwise" : "ph:seal-check"} width={11} className={confirmingFolder ? "animate-spin" : undefined} aria-hidden />
+              {confirmingFolder ? "Confirming…" : "Confirm folder"}
             </button>
           ) : null}
           {onOpenProjects ? (
@@ -1087,6 +1143,11 @@ function ChatErrorStrip({
           </button>
         </div>
       </div>
+      {code === "harness_empty_response" && onOpenSetup ? (
+        <div className="px-5 pb-2">
+          <button type="button" className={primaryBtn} onClick={onOpenSetup}>Open Setup</button>
+        </div>
+      ) : null}
       {usageLimit && onRetryWithModel ? (
         <UsageLimitFixRow
           model={usageLimitModel ?? null}
@@ -1156,8 +1217,7 @@ function ChatErrorStrip({
           ) : (
             <>
               <span className="min-w-0">
-                No projects are registered yet — register the folder this chat should run in,
-                then retry.
+                No projects are available to this familiar. Register a folder or request access to a project.
               </span>
               {onRegisterProject ? (
                 <button type="button" onClick={onRegisterProject} className={btn}>
@@ -1345,7 +1405,7 @@ function AuthFixRow({
               announce(`Opening ${runtime} sign-in terminal.`);
             }} className={buttonClassName}>
               <Icon name="ph:plug" width={11} aria-hidden />
-              Connect {runtime}
+              Sign in to {runtime}
             </button>
           ) : null}
           <button type="button" onClick={() => copy(failure.loginCommand!)} className={buttonClassName}>
@@ -1949,6 +2009,8 @@ function MobileChatContextMenu({
   projectRoot?: string;
   onOpenDebug?: () => void;
 }) {
+  const [showThinking, setShowThinking, preferenceReady] = useShowThinking();
+  const { announce } = useAnnouncer();
   const github = linkedContext?.github ?? [];
   const repo = repoName(session?.project_root ?? projectRoot);
   const runtime = [
@@ -1958,10 +2020,8 @@ function MobileChatContextMenu({
   ].filter(Boolean).join(" · ");
 
   return (
-    <details className="cave-mobile-context">
-      <summary className="cave-mobile-context-trigger" aria-label="Open chat context">
-        <Icon name="ph:dots-three-vertical" width={17} aria-hidden />
-      </summary>
+    <DisclosurePanel className="cave-mobile-context" summary="Context"
+      triggerProps={{ className: "cave-mobile-context-trigger", "aria-label": "Open chat context" }}>
       <div className="cave-mobile-context-panel">
         <div className="cave-mobile-context-card">
           <div className="cave-mobile-context-kicker">Familiar</div>
@@ -1978,6 +2038,18 @@ function MobileChatContextMenu({
             {session?.status ?? historyState}
           </span>
         </div>
+        {session && preferenceReady ? (
+          <Switch
+            checked={showThinking}
+            onCheckedChange={(checked) => {
+              setShowThinking(checked);
+              announce(checked ? "Thinking expanded" : "Thinking collapsed");
+            }}
+            className="w-full justify-start"
+          >
+            Show thinking
+          </Switch>
+        ) : null}
         {onOpenDebug ? (
           <button type="button" className="cave-mobile-context-link" onClick={onOpenDebug}>
             <Icon name="ph:bug-bold" width={13} aria-hidden />
@@ -2006,7 +2078,7 @@ function MobileChatContextMenu({
           </div>
         ) : null}
       </div>
-    </details>
+    </DisclosurePanel>
   );
 }
 
@@ -2126,9 +2198,10 @@ function conciseStreamError(error: unknown, fallback: string): string {
 // ── ChatView ──────────────────────────────────────────────────────────────────
 
 export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
-  { familiar, sessionId, session, projectRoot, initialPrompt, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
+  { familiar, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
   ref,
 ) {
+  const firstUse = useFirstUse();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [streamHealth, dispatchStreamHealth] = useReducer(
     chatStreamHealthReducer,
@@ -2419,8 +2492,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // linked board card from the first prompt. State renders the armed chip; the
   // ref is what handleEvent reads mid-stream (one-shot, cleared on fire).
   const [taskArmed, setTaskArmed] = useState(false);
+  const [planSelected, setPlanSelected] = useState(false);
+  const composerMode = taskArmed ? "board" : planSelected ? "plan" : "chat";
+  const modeTabsId = useId();
+  const modePanelId = `${modeTabsId}-input`;
   const taskArmedRef = useRef(false);
   const armTask = () => {
+    setPlanSelected(false);
     taskArmedRef.current = true;
     setTaskArmed(true);
     inputRef.current?.focus();
@@ -2457,21 +2535,24 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [usagePlan, setUsagePlan] = useState<ChatUsagePlanSnapshot | null>(null);
   // "Save as default" (Chat.dc.html 2b): pins the current project so a
   // brand-new chat stops inferring it from the most recent chat. Project only —
-  // see chat-new-session-defaults for why model is deferred (cave-x0k78). Read once —
-  // the value only matters at session start, and re-reading would fight a
-  // picker the user is actively using.
-  const [savedDefaults, setSavedDefaults] = useState(() =>
-    typeof window === "undefined" ? newSessionDefaults() : readNewSessionDefaults(window.localStorage),
-  );
+  // An explicit draft choice takes precedence over this familiar’s saved default.
+  const { defaultId, setDefault } = useFamiliarProjectPreferences(familiar.id);
 
   const [thinkingEffort, setThinkingEffort] = useState<ComposerThinkingEffort>(() => readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).thinkingEffort);
   const [responseSpeed, setResponseSpeed] = useState<ComposerResponseSpeed>(() => readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).responseSpeed);
-  const [permissionMode, setPermissionMode] = useState<CommandPermissionMode>(() => readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).permissionMode);
+  const [permissionMode, setPermissionMode] = useState<CommandPermissionMode>(() => {
+    const reviewed = !sessionId ? initialControls?.permissionMode : undefined;
+    return reviewed === "read" || reviewed === "full" ? reviewed : readChatAccess(typeof window === "undefined" ? null : window.localStorage, sessionId);
+  });
+  useEffect(() => {
+    if (sessionId || !initialControls?.permissionMode) setPermissionMode(bindChatAccess(window.localStorage, sessionId));
+    return subscribeChatAccess(sessionId, () => setPermissionMode(readChatAccess(window.localStorage, sessionId)));
+  }, [sessionId, initialControls?.permissionMode]);
   // Composer Host chip: null = auto — the conversation's recorded host, else
   // the familiar's own runtime binding. Only an explicit pick rides the send
   // body (deliberately per-session, not a sticky global pref: a forgotten
   // sticky remote host would silently run every new chat elsewhere).
-  const [runtimeHost, setRuntimeHost] = useState<string | null>(() => initialControls?.runtimeHost ?? null);
+  const [runtimeHost, setRuntimeHost] = useState<string | null>(() => initialRetryRuntimeHost !== undefined ? initialRetryRuntimeHost : initialControls?.runtimeHost ?? null);
   const sessionRuntimeHost = useMemo(() => {
     const parsed = parseConversationRuntime(session?.runtime);
     return parsed?.kind === "ssh" ? parsed.host : null;
@@ -2497,39 +2578,32 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     loadedSuccessfully: projectsLoadedSuccessfully,
     createProject,
     createProjectOrThrow,
+    confirmRoot,
     reload: reloadProjects,
   } = useProjects({ familiarId: familiar.id });
   const projects = useMemo(
     () => scopedProjects.filter((project) => project.access !== undefined),
     [scopedProjects],
   );
-  const firstProject = projects[0] ?? null;
-  const recentProjectRoot = useMemo(
-    () => recentChatProjectRoot(sessions ?? [], projects),
-    [sessions, projects],
-  );
   const projectSelection = resolveChatProjectSelection({
     draftId: projectIdDraft,
-    hasSession: Boolean(session),
+    hasSession: Boolean(sessionId),
     sessionProjectRoot: session?.project_root,
     fallbackProjectRoot: projectRoot,
     taskProjectId: linkedContext?.task?.projectId,
     taskCwd: linkedContext?.task?.cwd,
-    recentProjectRoot,
-    defaultProjectId: savedDefaults.projectId,
+    defaultProjectId: initialControls?.noProject ? null : defaultId,
     projects,
   });
   const resolvedProjectId = projectSelection.projectId;
   const selectedProject = projectSelection.project;
   // Worktree roots remain distinct from their registered parent project.
-  const activeProjectRoot =
-    projectSelection.unregisteredRoot ??
-    selectedProject?.root ??
-    session?.project_root ??
-    projectRoot ??
-    "";
+  const awaitingSavedDefault = !sessionId && projectIdDraft === null && !initialControls?.noProject && defaultId &&
+    (!projectsLoadedSuccessfully || projectsLoading || projectsError);
+  const explicitNoProject = !awaitingSavedDefault && resolvedProjectId === NO_PROJECT_ID && !projectSelection.unregisteredRoot;
+  const activeProjectRoot = explicitNoProject ? "" : projectSelection.unregisteredRoot ?? selectedProject?.root ?? session?.project_root ?? projectRoot ?? "";
   const freezeComposeContext = useCallback(() => {
-    // Once submitted, late session recency must not move an inferred project.
+    // Keep the submitted context while the new session row is loading.
     // Do not pin a worktree's parent ID: that would replace its execution root.
     if (!sessionId && projectIdDraft === null && selectedProject && !projectSelection.unregisteredRoot) {
       setProjectIdDraft(selectedProject.id);
@@ -2554,6 +2628,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }, [composerDraftKey, familiar.id, transferDraft]);
   // Old drafts have no recorded recipient. Recover only on an explicit action.
   const [legacyDraft, setLegacyDraft] = useState(() => readComposerDraft(composerDraftKey));
+  const [legacyHomeDraft, setLegacyHomeDraft] = useState(() => readComposerDraft(LEGACY_HOME_DRAFT_KEY));
   const autoMissionActive = isAutoMissionArmed(autoMission);
   const autoModeSelected = autoMissionActive || isAutoModeDraft(input);
   // CHAT-D11-04: Input history navigation (↑↓) — shared hook (use-composer-history);
@@ -2582,14 +2657,47 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }));
   }, []);
   const [lastFailedSend, setLastFailedSend] = useState<FailedSend | null>(null);
+  const lastFailedSendRef = useRef<FailedSend | null>(null);
+  useEffect(() => {
+    lastFailedSendRef.current = lastFailedSend;
+  }, [lastFailedSend]);
   // The working directory of a send that failed the 403 project-access check —
   // a chat whose cwd sits outside every registered project the familiar can
   // reach. Drives the error strip's "Add project" recovery action.
   const [projectAccessRoot, setProjectAccessRoot] = useState<string | null>(null);
-  // The chat's project folder no longer exists on disk (moved/deleted): the
-  // send 400s with code project_root_unavailable and Retry can never succeed —
-  // the recovery is re-pointing the project, not retrying (cave-ivcc).
-  const [projectRootMissing, setProjectRootMissing] = useState(false);
+  // The fix lives in Projects, and Retry can never succeed: the chat's project
+  // folder no longer exists on disk (400 project_root_unavailable, cave-ivcc),
+  // or a person must confirm the folder in project settings (409
+  // project_root_unconfirmed / project_root_moved, #6215).
+  const [projectsFixNeeded, setProjectsFixNeeded] = useState(false);
+  // The project the server refused as unconfirmed (409 project_root_unconfirmed
+  // with its id): the error strip confirms that folder in place (#6560).
+  // The project a refusal asks a person to confirm, tied to the message it
+  // came with: the button shows only while that message is on screen (#6560).
+  const [folderConfirm, setFolderConfirm] = useState<{ projectId: string; message: string } | null>(null);
+  // Read after the Touch ID await in confirmFolderAndRetry: render values
+  // captured at click time can be stale by then (#6560).
+  const sendGenerationRef = useRef(0);
+  const [confirmingFolder, setConfirmingFolder] = useState(false);
+  // A project whose Write grant overlaps Cave's private state: Projects is
+  // where that grant changes, so the error offers to open it there (#6451).
+  const [privateStateProjectRoot, setPrivateStateProjectRoot] = useState<string | null>(null);
+  // Projects unmounts Chat. Keep only this explicit round trip in memory;
+  // opening any other recipient discards it, including in a reused view.
+  const [localRetryComposeId] = useState(() => crypto.randomUUID());
+  const retryChatId = sessionId ?? retryComposeId ?? localRetryComposeId;
+  const projectsRetryOwnedRef = useRef(false);
+  useEffect(() => {
+    const target = { familiarId: familiar.id, chatId: retryChatId };
+    const carried = projectsRetryPassive ? projectsRetryCarry.read(target) : projectsRetryCarry.returnTo(target);
+    if (!carried && !projectsRetryOwnedRef.current) return;
+    projectsRetryOwnedRef.current = Boolean(carried);
+    setLastFailedSend(carried?.failed ?? null);
+    setError(carried?.message ?? null);
+    setDebugError(null);
+    setPrivateStateProjectRoot(carried?.root ?? null);
+    if (carried) announce("Your refused message is ready to retry.");
+  }, [familiar.id, retryChatId, projectsRetryPassive, announce]);
   // 409 chat_run_active: the server still runs an earlier turn of this chat
   // that this view no longer tracks. Holds that chat's id so the error strip
   // can stop the earlier run; Retry then sends the preserved message.
@@ -2636,6 +2744,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // pre-session (voice new-chat) creates the conversation first, then the
   // router promotes it and re-enters through the openVoiceNonce effect.
   const openVoiceCall = useCallback(async () => {
+    if (!firstUse.ensureIntroduction()) return;
     const launch = projectLaunchRef.current;
     if (!launch.ready) {
       setError(launch.message);
@@ -2677,7 +2786,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     } finally {
       setVoiceCallPending(false);
     }
-  }, [sessionId, busy, voiceCallPending, familiar.id, scopedDraftKey, announce, freezeComposeContext, onVoiceSessionCreated, promoteDraft, raiseDebugError]);
+  }, [firstUse, sessionId, busy, voiceCallPending, familiar.id, scopedDraftKey, announce, freezeComposeContext, onVoiceSessionCreated, promoteDraft, raiseDebugError]);
   // Composer dictation (voice new-chat): finals append to the draft for
   // review — never auto-sent. The mic hides when no ears engine exists.
   const dictation = useDictation(
@@ -2704,12 +2813,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const currentNewSessionDefaults = {
     projectId: resolvedProjectId === NO_PROJECT_ID ? null : resolvedProjectId,
   };
-  const defaultsAlreadySaved = newSessionDefaultsMatch(savedDefaults, currentNewSessionDefaults);
+  const defaultsAlreadySaved = newSessionDefaultsMatch({ projectId: defaultId }, currentNewSessionDefaults);
   const saveNewSessionDefaults = useCallback(() => {
     const next = { projectId: resolvedProjectId === NO_PROJECT_ID ? null : resolvedProjectId };
-    writeNewSessionDefaults(typeof window === "undefined" ? null : window.localStorage, next);
-    setSavedDefaults(next);
-  }, [resolvedProjectId]);
+    setDefault(next.projectId);
+  }, [resolvedProjectId, setDefault]);
 
   // ── Code reading (cave-f6mu9) ─────────────────────────────────────────────
   // A code block in the transcript is a claim about a file; the inspector is
@@ -2746,12 +2854,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     [activeProjectRoot, familiar.display_name, session?.title],
   );
 
-  const projectLaunchReady =
+  const projectLaunchReady = explicitNoProject || (
     projectsLoadedSuccessfully &&
     !projectsLoading &&
     !projectsError &&
     selectedProject?.access !== undefined &&
-    Boolean(activeProjectRoot);
+    Boolean(activeProjectRoot));
   const projectLaunchMessage = projectsLoading
     ? "Checking project access…"
     : projectsError
@@ -3132,7 +3240,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }, [refreshUsagePlan]);
 
   useEffect(() => {
-    writeChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage, { thinkingEffort, responseSpeed, permissionMode });
+    writeChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage, { thinkingEffort, responseSpeed, permissionMode }, "automatic");
   }, [thinkingEffort, responseSpeed, permissionMode]);
 
   // Persist a model choice through the existing channels: session scope when a
@@ -3141,6 +3249,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const handleSelectModel = useCallback(
     (modelId: string | null) => {
       const selectionRevision = ++modelSelectionRevisionRef.current;
+      setLastFailedSend((failed) => failed && forgetFailedSendModel(failed));
       const stagedModel = modelId ?? "";
       pendingModelOverrideRef.current = stagedModel;
       pendingModelScopeRef.current = modelId
@@ -3258,6 +3367,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const handleSelectRuntime = useCallback(
     (runtime: string) => {
       const selectionRevision = ++modelSelectionRevisionRef.current;
+      // The saved failure belongs to the old runtime, as in handleUseHarnessFix.
+      setLastFailedSend((failed) => failed && forgetFailedSendModel(failed));
       const nextModel = modelForRuntimeSwitch(runtime);
       pendingModelOverrideRef.current = nextModel;
       pendingModelScopeRef.current = "next-message";
@@ -3341,8 +3452,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   // Native UI tier: a coven:ui Button may PREFILL the composer for review. It
   // never sends; an existing draft is kept and the text is appended below it.
+  // The browser's undo stack can't hold this edit (React sets the value, and
+  // WebKit would merge it with the typing before it), so the composer keeps
+  // one explicit undo step: the first Cmd/Ctrl+Z while the composer still
+  // holds exactly the pre-filled text restores the earlier draft (#6521).
+  const prefillUndoRef = useRef<{ before: string; after: string } | null>(null);
   const prefillComposerFromUiBlock = useCallback((text: string) => {
-    setInput((current) => (current.trim() ? `${current.replace(/\s+$/, "")}\n\n${text}` : text));
+    const before = inputRef.current?.value ?? "";
+    const after = before.trim() ? `${before.replace(/\s+$/, "")}\n\n${text}` : text;
+    prefillUndoRef.current = { before, after };
+    setInput(after);
     requestAnimationFrame(() => {
       const field = inputRef.current;
       if (!field) return;
@@ -3460,7 +3579,33 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     runId: null,
     sessionId: null,
   });
+  const canRestoreHomeDraft = !sessionId && projectLaunchReady && Boolean(legacyHomeDraft);
+  const restoreHomeDraft = () => {
+    if (!canRestoreHomeDraft || input.trim() || currentDraftKeyRef.current !== scopedDraftKey) return;
+    const saved = readComposerDraft(LEGACY_HOME_DRAFT_KEY);
+    if (!saved.trim()) {
+      setLegacyHomeDraft("");
+      return;
+    }
+    setInput(saved);
+    writeComposerDraft(scopedDraftKey, saved);
+    if (readComposerDraft(scopedDraftKey) === saved) writeComposerDraft(LEGACY_HOME_DRAFT_KEY, "");
+    setLegacyHomeDraft("");
+    announce("Previous draft restored to this chat.");
+    inputRef.current?.focus();
+  };
   const initialPromptSentRef = useRef(false);
+  const initialDraftConsumedRef = useRef(false);
+  const [starterDraftConflict, setStarterDraftConflict] = useState<{ key: string; text: string } | null>(null);
+  const currentStarterConflict = starterDraftConflict?.key === scopedDraftKey ? starterDraftConflict : null;
+  useEffect(() => {
+    if (!initialDraft || initialDraftConsumedRef.current) return;
+    const decision = initialComposerDraftDecision({ incoming: initialDraft, current: input, sessionId, expectedProject: projectRoot, project: activeProjectRoot, ready: projectLaunchReady });
+    if (decision === "wait") return;
+    initialDraftConsumedRef.current = true;
+    if (decision === "apply") setInput(initialDraft);
+    else if (decision === "review") setStarterDraftConflict({ key: scopedDraftKey, text: initialDraft });
+  }, [initialDraft, input, sessionId, projectRoot, activeProjectRoot, projectLaunchReady, scopedDraftKey, setInput]);
   /** True while THIS instance's sendRaw reader loop is running. The owner
    *  applies stream events itself (handleEvent), so it never needs the
    *  settle-refetch below; an instance that merely ADOPTED a live snapshot
@@ -3610,14 +3755,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setLinkedContext(null);
     setFlowTranscriptFallback(null);
     setLastFailedSend(null);
+    projectsRetryCarry.drop();
     abortRef.current?.abort();
     abortRef.current = null;
     streamOwnerRef.current = false;
     currentStreamHealthRunIdRef.current = null;
     setBusy(false);
-    setHistoryState(change.reason === "missing" ? "missing" : "error");
-    setError("Chat access changed. Reload history to check current access.");
-    announce("Chat access changed. History was cleared.");
+    setLastFailedSend(null);
+    if (currentSessionRef.current === null) {
+      setHistoryState("idle");
+      setError("Chat access changed. Check your project and sign-in before sending again.");
+    } else {
+      setHistoryState(change.reason === "missing" ? "missing" : "error");
+      setError("Chat access changed. Reload history to check current access.");
+      announce("Chat access changed. History was cleared.");
+    }
   }), [announce]);
 
   useEffect(() => {
@@ -3875,10 +4027,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   useEffect(() => {
     if (!openVoiceNonce || openVoiceNonce === openVoiceNonceRef.current) return;
     if (!sessionId || sessionId !== openVoiceSessionId) return;
+    if (!firstUse.ensureIntroduction()) return;
+    if (!projectLaunchReady) return;
     openVoiceNonceRef.current = openVoiceNonce;
     voiceAutoCreatedRef.current = sessionId;
-    setVoiceCallOpen(true);
-  }, [openVoiceNonce, sessionId, openVoiceSessionId]);
+    void openVoiceCall();
+  }, [firstUse, openVoiceCall, openVoiceNonce, projectLaunchReady, sessionId, openVoiceSessionId]);
 
   // ⌘F/Ctrl+F is scoped to the chat section via this React keydown handler
   // on the section root — NOT a window-level listener — so ChatList's ⌘F
@@ -3912,6 +4066,35 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // anywhere in the composer dock (Tab to Send or a chip, a tap on Tools), so
   // the phone composer never collapses under the control being used.
   const [composerEngaged, setComposerEngaged] = useState(false);
+  // #5840: leaving the composer rests it only once the press that moved focus
+  // has been released, so the control being tapped stays under the finger.
+  const pointerPressRef = useRef<PointerPressTracker | null>(null);
+  const cancelComposerRestRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const tracker = createPointerPressTracker(window);
+    pointerPressRef.current = tracker;
+    return () => {
+      cancelComposerRestRef.current?.();
+      cancelComposerRestRef.current = null;
+      tracker.dispose();
+      pointerPressRef.current = null;
+    };
+  }, []);
+  const engageComposer = useCallback(() => {
+    cancelComposerRestRef.current?.();
+    cancelComposerRestRef.current = null;
+    setComposerEngaged(true);
+  }, []);
+  const restComposerAfterPress = useCallback((dock: Element) => {
+    cancelComposerRestRef.current?.();
+    const rest = () => {
+      cancelComposerRestRef.current = null;
+      if (!dock.contains(document.activeElement)) setComposerEngaged(false);
+    };
+    const tracker = pointerPressRef.current;
+    if (tracker) cancelComposerRestRef.current = tracker.afterPress(rest);
+    else rest();
+  }, []);
   const keyboardOffset =
     typeof window !== "undefined" && vv.height > 0
       ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
@@ -3972,7 +4155,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     completeCommand,
     handleKeyDown: handleMenuKey,
   } = useInlineSlashMenus({
-    text: input,
+    text: planSelected ? "" : input,
     setText: setInput,
     caret: composerCaret,
     onCompleteText: completeComposerText,
@@ -4002,7 +4185,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         { value: "full", label: "Build · full access" },
       ],
       onChange: (value: string) => {
-        if (value === "read" || value === "full") setPermissionMode(value);
+        if (value === "read" || value === "full") {
+          chooseChatAccess(sessionId, value);
+          setPermissionMode(value);
+        }
       },
     },
     ...(composerRuntimeOwnsDefault || composerModelOptions.length > 0 || composerModelInventory.loading
@@ -4102,7 +4288,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         .flatMap((turn) => turn.tools ?? [])
         .filter((tool) => tool.status === "ok" || tool.status === "error")
         .slice(-3)
-        .map((tool) => ({ id: tool.id, name: tool.name, status: tool.status, output: tool.output ?? "" })),
+        // Names and outcomes only: a loaded tool result stays in its card (#6486).
+        .map((tool) => ({ id: tool.id, name: tool.name, status: tool.status })),
       linkedTask: linkedContext?.task ?? null,
     },
     disabled: busy,
@@ -4425,6 +4612,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     // An armed "Start a task" belongs to the thread it was armed on.
     taskArmedRef.current = false;
     setTaskArmed(false);
+    setPlanSelected(false);
     setFlowTranscriptFallback(null);
     if (!sessionId) {
       setTurns([]);
@@ -5317,6 +5505,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     allowBusy = false,
     submission?: { canSend: () => boolean; onPersisted: () => void },
   ) => {
+    if (!firstUse.ensureIntroduction()) return;
+    if (text.trim() || outgoingAttachments.length > 0) projectsRetryCarry.drop();
     // A runtime picker writes the familiar binding through /api/config. Wait
     // for that read-modify-write before resolving the send body; otherwise an
     // immediate send can launch the old harness even though the chip already
@@ -5402,12 +5592,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       requestedProjectRoot === activeProjectRoot
         ? selectedProject
         : chatProjectById(projectIdForRoot(requestedProjectRoot, projects), projects);
-    const projectLaunchReadyForRequest =
+    const projectLaunchReadyForRequest = (explicitNoProject && !requestedProjectRoot) || (
       projectsLoadedSuccessfully &&
       !projectsLoading &&
       !projectsError &&
       requestProject?.access !== undefined &&
-      Boolean(requestedProjectRoot);
+      Boolean(requestedProjectRoot));
     if (!projectLaunchReadyForRequest) {
       setError(projectLaunchMessage);
       setProjectRootRequired(true);
@@ -5521,13 +5711,17 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ...(controlsOverride?.runtimeHost ?? runtimeHost ? { runtimeHost: (controlsOverride?.runtimeHost ?? runtimeHost) ?? undefined } : {}),
       },
     };
+    const projectlessSend = explicitNoProject && !requestedProjectRoot;
     const projectRootForRequest = requestedProjectRoot;
+    sendGenerationRef.current += 1;
     setBusy(true);
     setError(null);
     setDebugError(null);
     setLastFailedSend(null);
     setProjectAccessRoot(null);
-    setProjectRootMissing(false);
+    setProjectsFixNeeded(false);
+    setFolderConfirm(null);
+    setPrivateStateProjectRoot(null);
     setProjectRootRequired(false);
     setEarlierRunSessionId(null);
     setEarlierRunId(null);
@@ -5701,6 +5895,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         clearWatermark: now,
       });
     }
+    const bridgeWaitNotice = setTimeout(() => {
+      if (abortRef.current !== controller || controller.signal.aborted || accessGuard.revoked()) return;
+      upsertTurnProgress(assistantId, {
+        id: "connect",
+        label: "Still waiting for the chat bridge",
+        status: "running",
+      }, liveGeneration.sessionId, liveStreamMetadata(liveGeneration));
+    }, CHAT_BRIDGE_WAIT_NOTICE_MS);
     try {
       setAssistantLifecycle(
         assistantId,
@@ -5726,10 +5928,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           ...(origin ? { origin } : {}),
           sessionId: liveGeneration.sessionId,
           ...(startNewConversation ? { startNewConversation: true } : {}),
-          projectRoot: projectRootForRequest,
+          ...(projectlessSend ? { noProject: true } : { projectRoot: projectRootForRequest }),
           modelControls: controlsOverride?.modelControls ?? modelControls,
-          // Advisory permission mode for the picked access level; the daemon may
-          // ignore it if the harness doesn't support per-turn permission scoping.
+          // Send the selected access level; the server refuses unsupported modes.
           permissionMode: controlsOverride?.permissionMode ?? permissionMode,
           // Composer Host chip: only an explicit pick rides; the server
           // resolves it against the registered-host registry fail-closed.
@@ -5772,7 +5973,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }),
         signal: controller.signal,
       });
-      if (res.status === 401 || res.status === 403) {
+      clearTimeout(bridgeWaitNotice);
+      // On a first projectless send, this code comes from the workspace
+      // overlap check. Recover through the project picker and server grants.
+      const firstSendRefusal = res.status === 403 && projectlessSend && !origin && liveGeneration.sessionId === null
+        ? await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown } | null
+        : null;
+      const workspaceProjectRequired = firstSendRefusal?.code === "project_access_denied";
+      if (accessGuard.revoked()) return;
+      controller.signal.throwIfAborted();
+      if (res.status === 401 || (res.status === 403 && !workspaceProjectRequired)) {
         invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
         // Keep the existing project repair action, without retaining the
         // rejected prompt as a retryable send or repainting its transcript.
@@ -5788,11 +5998,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       if (accessGuard.revoked()) return;
       if (!res.ok) {
         const refusal = res.status === 409
-          ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown } | null
+          ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
         let surfacedMessage = message;
-        setLastFailedSend(request);
+        if (workspaceProjectRequired && typeof firstSendRefusal?.error === "string") {
+          surfacedMessage = firstSendRefusal.error;
+        }
+        // Resending a model the server refused can only be refused again, so
+        // Retry follows the composer and the composer catches up (#6419).
+        const modelRefused = /model_runtime_mismatch|unsupported_model_override/.test(message);
+        setLastFailedSend(modelRefused ? forgetFailedSendModel(request) : request);
+        if (modelRefused) void refreshModelState();
         // A 403 here is the project-access gate: the chat's cwd belongs to no
         // registered project the familiar can reach. Capture that cwd so the
         // error strip can offer a one-click "register + grant, then retry".
@@ -5809,11 +6026,27 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         // succeed — swap in actionable copy + an Open-projects fix (cave-ivcc).
         if (res.status === 400 && /project_root_unavailable|projectRoot does not exist/i.test(message)) {
           const missingRoot = (activeProjectRoot || session?.project_root || projectRoot || "").trim();
-          setProjectRootMissing(true);
+          setProjectsFixNeeded(true);
           surfacedMessage =
             missingRoot
               ? `This chat's project folder is missing (${missingRoot}) — it may have been moved or deleted. Open Projects to fix its path, or pick a different project for this chat.`
               : "This chat's project folder is missing — it may have been moved or deleted. Open Projects to fix its path, or pick a different project for this chat.";
+        }
+        // The project's folder needs a person to confirm it (#6215): never
+        // confirmed since folder pinning, or it now resolves somewhere else.
+        // The server's copy names the project and the fix.
+        if (
+          res.status === 409 &&
+          (refusal?.code === "project_root_unconfirmed" || refusal?.code === "project_root_moved")
+        ) {
+          const folderProjectId = refusedUnconfirmedProjectId(refusal);
+          setProjectsFixNeeded(!folderProjectId);
+          surfacedMessage = refusal.code === "project_root_moved"
+            ? "This project’s folder now resolves somewhere else. Confirm its folder in project settings before starting chat."
+            : folderProjectId
+              ? confirmFolderInPlaceMessage()
+              : "Confirm this project’s folder in project settings before starting chat. Projects added before folder pinning need this once.";
+          setFolderConfirm(folderProjectId ? { projectId: folderProjectId, message: surfacedMessage } : null);
         }
         // Missing, unregistered, and newly revoked project contexts all need a
         // fresh choice. Retry alone cannot repair them, so route every stable
@@ -5826,8 +6059,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           )
         ) {
           setProjectRootRequired(true);
-          surfacedMessage =
-            "This chat can’t run in its current project. Choose a project this familiar can access below and your message will be retried there.";
+          if (!workspaceProjectRequired) {
+            surfacedMessage =
+              "This chat can’t run in its current project. Choose a project this familiar can access below and your message will be retried there.";
+          }
           reloadProjects();
         }
         // The server refused a second live turn for this chat. Nothing was
@@ -5840,6 +6075,19 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           surfacedMessage = blockingRunId
             ? "This chat is still running an earlier turn, so your message was not sent. Stop the earlier turn, or wait for it to finish, then retry."
             : "This chat is still running an earlier turn, so your message was not sent. Wait for it to finish, then retry.";
+        }
+        // The message names the folder and the grant behind it; Projects is
+        // where a project's grant changes.
+        const overlapRefusal = refusal as {
+          error?: unknown;
+          reason?: unknown;
+          overlap?: { source?: unknown; root?: unknown } | null;
+        } | null;
+        if (res.status === 409 && overlapRefusal?.reason === "cave_private_state_overlap") {
+          if (typeof overlapRefusal.error === "string" && overlapRefusal.error.trim()) surfacedMessage = overlapRefusal.error;
+          if (overlapRefusal.overlap?.source === "project" && typeof overlapRefusal.overlap.root === "string") {
+            setPrivateStateProjectRoot(overlapRefusal.overlap.root);
+          }
         }
         setError(surfacedMessage);
         upsertTurnProgress(assistantId, {
@@ -6033,6 +6281,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         });
       }
     } finally {
+      clearTimeout(bridgeWaitNotice);
       accessGuard.dispose();
       attentionSettlement.reconcileIfNeeded();
       // All terminal exits — HTTP rejection, missing body, exhausted recovery,
@@ -6155,6 +6404,49 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   function retryLastSend() {
     retryFailedSend();
   }
+
+  // Confirm the refused project's folder in place (#6560). This is the same
+  // PUT /api/projects/[id] { confirmRoot } route and native Touch ID prompt as
+  // project settings, so the server still decides. Only a confirmed folder
+  // retries; a declined or unavailable prompt keeps the server's message.
+  //
+  // The Touch ID prompt can stay open while the person keeps working, so the
+  // retry is bound to what was failing when they clicked: the same send
+  // generation, the same chat, and the same preserved message. If any of
+  // those moved on, the folder is still confirmed but nothing is resent.
+  const confirmFolderAndRetry = async () => {
+    const target = folderConfirm;
+    if (!target || target.message !== error || confirmingFolder || busy) return;
+    const generation = sendGenerationRef.current;
+    const chatSession = currentSessionRef.current;
+    const pending = lastFailedSend;
+    setConfirmingFolder(true);
+    try {
+      const result = await confirmRoot(target.projectId);
+      if (!result.ok) {
+        // The strip is an alert region, so setting the error announces it.
+        // The same project stays confirmable beside the new message.
+        setFolderConfirm({ projectId: target.projectId, message: result.error });
+        setError(result.error);
+        return;
+      }
+      setFolderConfirm(null);
+      const stillPending =
+        pending !== null &&
+        sendGenerationRef.current === generation &&
+        currentSessionRef.current === chatSession &&
+        lastFailedSendRef.current === pending;
+      if (!stillPending) {
+        setError(null);
+        announce("Folder confirmed.", "polite");
+        return;
+      }
+      announce("Folder confirmed. Retrying your message.", "polite");
+      retryFailedSend();
+    } finally {
+      setConfirmingFolder(false);
+    }
+  };
 
   // Recovery for a harness/runtime failure: before a session exists, rebind
   // the familiar to the chosen adapter via /api/config, then retry the send.
@@ -6375,7 +6667,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         next,
         prevAttachments ?? [],
         [],
-        { parentTurnId: parentId ?? null, ...retryTurnModelRequest(prevUser, turn) },
+        { parentTurnId: parentId ?? null, ...retryTurnModelRequest(prevUser, turn, modelStateRef.current?.harness) },
         {
           thinkingEffort,
           responseSpeed,
@@ -6402,7 +6694,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       [],
       {
         parentTurnId: parentId ?? null,
-        ...retryTurnModelRequest(prevUser, turn),
+        ...retryTurnModelRequest(prevUser, turn, modelStateRef.current?.harness),
       },
       {
         thinkingEffort,
@@ -6448,7 +6740,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }
     const text = (override ?? input).trim();
     if (!text && attachments.length === 0) return;
-    if (attachments.length === 0 && intentFromSlash(text)) return;
     // Global stop phrases (cave-uf2x): while a task is running, typing any
     // configured phrase is a command — halt the turn (same path as the Stop
     // button) instead of leaving the draft stranded behind the busy bail.
@@ -6458,6 +6749,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       clearDraft();
       return;
     }
+    if (!firstUse.ensureIntroduction()) return;
+    const planning = planSelected && override === undefined;
+    if (planning && isOmnigentHostOptionId(runtimeHost)) {
+      announce("Choose a local or SSH host to send a read-only plan request.", "assertive");
+      return;
+    }
+    if (!planning && attachments.length === 0 && intentFromSlash(text)) return;
     if (attachmentsReading) return;
     if (!projectLaunchReady) {
       setError(projectLaunchMessage);
@@ -6479,7 +6777,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     pushHistory(text);
     // Reply to Chat: fold the quoted target into the outgoing prompt so the
     // model sees it and it persists in the transcript; pass-through when unset.
-    const outgoingText = buildQuotedPrompt(replyTarget, text);
+    const quotedText = buildQuotedPrompt(replyTarget, text);
+    const outgoingText = planning ? planningPrompt(quotedText) : quotedText;
     // Branching: consume a pending branch parent set by editTurnInComposer.
     // Read-and-clear atomically so it only applies to THIS send or queue item.
     const branchParent = pendingBranchParent;
@@ -6551,13 +6850,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           thinkingEffort,
           responseSpeed,
           modelControls,
-          permissionMode,
+          permissionMode: planning ? "read" : permissionMode,
           queuedRuntimeHost: runtimeHost,
         },
       });
       return;
     }
-    await sendRaw(outgoingText, outgoingAttachments, outgoingMentions, sendOptions);
+    await sendRaw(outgoingText, outgoingAttachments, outgoingMentions, sendOptions,
+      planning ? { thinkingEffort, responseSpeed, modelControls, permissionMode: "read" } : undefined);
   };
 
   // Latest-ref for the memoized transcript's per-row actions (cave-likl).
@@ -6640,6 +6940,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       return;
     }
     if (!projectLaunchReady) return;
+    if (!firstUse.ensureIntroduction()) return;
     if (initialPromptSentRef.current || (sessionId && !autoSendInitialPrompt)) return;
     // A caller that can remount this view under a live handoff (the Task Work
     // cockpit, whose Group is keyed by the visible pane set) supplies a stable
@@ -6712,7 +7013,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }, 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoSendInitialPrompt, initialPrompt, initialPromptHandoffId, projectLaunchReady, sessionId]);
+  }, [autoSendInitialPrompt, initialPrompt, initialPromptHandoffId, projectLaunchReady, sessionId, firstUse.payload?.state.step]);
 
   // "Start a task" tail end: the first send's "session" event hands over the
   // session id, and the card follows the chat. Fire-and-forget — a failed card
@@ -7084,6 +7385,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           // cave-fy1q phase 3: first completed reply ever — no-op unless the
           // first-open anchor exists (fresh installs only).
           stampFirstReplyOnce();
+          window.dispatchEvent(new Event(CHAT_REPLY_COMPLETED_EVENT));
         }
         void refreshUsagePlan(ev.responseMetadata?.confirmedModel ?? ev.responseMetadata?.model ?? null);
         if (ev.sessionId) {
@@ -7245,6 +7547,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }
 
   const onComposerKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // One undo after a coven:ui pre-fill restores the draft it replaced.
+    const prefillUndo = prefillUndoRef.current;
+    if (prefillUndo) {
+      if (e.currentTarget.value !== prefillUndo.after) {
+        prefillUndoRef.current = null;
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === "z" || e.key === "Z")) {
+        e.preventDefault();
+        prefillUndoRef.current = null;
+        setInput(prefillUndo.before);
+        const field = e.currentTarget;
+        requestAnimationFrame(() => field.setSelectionRange(field.value.length, field.value.length));
+        announce("Draft restored.");
+        return;
+      }
+    }
     // ⌘⇧A opens the attach picker — the "+" menu's Attach-file shortcut.
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "a" || e.key === "A")) {
       e.preventDefault();
@@ -7333,15 +7650,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // rename or create), which would discard an in-session selection. (The header
   // delete confirm resets itself — HeaderDeleteButton is keyed on sessionId.)
   //
-  // Brand-new chats keep a NULL draft on purpose: the default project (opener
-  // root → linked task → most recent chat's project → first project) resolves
-  // LIVE in resolveChatProjectSelection until the user picks or starts a send, so
-  // the recency signal still applies when sessions land after boot (an eager
-  // first-project seed would freeze it out), and a background sessions
-  // refresh can never clobber an explicit pick. Only switching compose
-  // targets clears a prior pick — and only while sessionId is still null: a
-  // just-minted session whose row hasn't landed in the list yet must keep the
-  // pick its first send used.
+  // Resolve a new draft from its opener, task and familiar-specific default.
+  // Preserve an explicit choice while its first send is being promoted to a session.
   const draftViewKeyRef = useRef<string | null>(null);
   useEffect(() => {
     const viewKey = sessionId
@@ -7384,7 +7694,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       promptEnhance.reset();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, session?.project_root, projectRoot, firstProject?.id, linkedContext?.task?.projectId, linkedContext?.task?.cwd]);
+  }, [sessionId, session?.project_root, projectRoot, projects, linkedContext?.task?.projectId, linkedContext?.task?.cwd]);
 
   // Re-read the per-session dismiss flag whenever the active chat changes, so
   // dismissing one chat doesn't silently hide the nudge on a different chat.
@@ -7598,6 +7908,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // before the daemon assigns a session id. The new-chat dashboard disappears
   // as soon as that happens, so move the same composer into the reply dock.
   const inlineComposer = sessionId === null && turns.length === 0;
+  const guidanceLabel = firstUse.payload?.state.step !== "complete" ? "Continue introduction" : firstUse.payload.resolution.kind === "repair" ? "Review default context" : "Working with familiars";
   const offlineReadOnly = historyState === "offline" || flowBackedSession;
   // Native UI tier host: opts this chat's transcript into coven:ui rendering.
   // Memoized so the context value is stable across composer keystrokes.
@@ -7620,6 +7931,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const chatContextControls = (
     <ComposerContextChips
       projects={projects}
+      allowNoProject={!sessionId}
       projectValue={resolvedProjectId}
       onProjectChange={setProjectIdDraft}
       familiarId={familiar.id ?? null}
@@ -7650,6 +7962,22 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         : modelState?.runtime ?? session?.runtime ?? (modelState ? "local" : null)}
     />
   );
+  const composerModeTabs = (
+    <ComposerModeTabs
+      value={composerMode}
+      idPrefix={modeTabsId}
+      panelId={modePanelId}
+      disabled={busy || historyState === "offline" || flowBackedSession}
+      disableTask={!activeProjectRoot || Boolean(linkedContext?.task || linkedContext?.tasks?.length) || isOmnigentHostOptionId(runtimeHost)}
+      disablePlan={isOmnigentHostOptionId(runtimeHost)}
+      onChange={next => {
+        taskArmedRef.current = next === "board";
+        setTaskArmed(next === "board");
+        setPlanSelected(next === "plan");
+      }}
+    />
+  );
+
   // One Tools menu, placed by width (#5954): desktop puts it in the action
   // cluster beside Send, where the context meter sat; narrower layouts keep
   // the floating tab and the phone's rest-state geometry unchanged.
@@ -7674,6 +8002,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }}
       context={{
         projects,
+        allowNoProject: !sessionId,
         projectValue: resolvedProjectId,
         onProjectChange: setProjectIdDraft,
         familiarId: familiar.id ?? null,
@@ -7738,7 +8067,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         },
         retry: { disabled: !lastFailedSend || busy, onSelect: retryLastSend },
         summarize: { disabled: busy, onSelect: summarizeSession },
-        call: { disabled: !sessionId, onSelect: () => setVoiceCallOpen(true) },
+        call: { disabled: !sessionId, onSelect: () => void openVoiceCall() },
+        guidance: { label: guidanceLabel, onSelect: firstUse.openGuide },
       } : undefined}
     />
   );
@@ -8033,12 +8363,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               onStop={cancelSend}
               onSummarize={summarizeSession}
               onAttach={() => fileInputRef.current?.click()}
-              onVoice={() => setVoiceCallOpen(true)}
+              onVoice={() => void openVoiceCall()}
             />
 
             <div
               className="cave-composer-panel"
-              data-access-mode={permissionMode}
+              data-access-mode={planSelected ? "read" : permissionMode}
               onBlur={(event) => {
                 const dock = event.currentTarget.closest(".cave-composer-dock") ?? event.currentTarget;
                 const next = event.relatedTarget as Node | null;
@@ -8046,11 +8376,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 // moving into its rows is still the composer being used, so
                 // the phone's rest state must not hide the chip it hangs from.
                 if (next instanceof Element && next.closest(".ui-popover-portal")) return;
-                if (!dock.contains(next)) setComposerEngaged(false);
+                if (!dock.contains(next)) restComposerAfterPress(dock);
               }}
             >
               <div className="cave-composer-edge-actions">
                 {isMobile ? composerActionsMenu : null}
+                {isMobile && composerModeTabs}
                 {linkedContext?.task && onOpenTask ? (
                   <button
                     type="button"
@@ -8138,7 +8469,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   Restore previous draft
                 </Button>
               ) : null}
-              <div className="cave-composer-input-wrap">
+              {canRestoreHomeDraft && !input && !legacyDraft ? (
+                <Button variant="ghost" size="sm" onClick={restoreHomeDraft}>
+                  Restore previous workspace draft
+                </Button>
+              ) : null}
+              <div className="cave-composer-input-wrap" role="tabpanel" id={modePanelId} aria-labelledby={`${modeTabsId}-tab-${composerMode}`}>
               <ComposerMarkdownLayer
                 value={input}
                 textareaRef={inputRef}
@@ -8146,7 +8482,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               />
               <textarea
                 ref={inputRef}
-                onFocus={() => setComposerEngaged(true)}
+                onFocus={engageComposer}
                 value={input}
                 onChange={(e) => {
                   setInput(e.target.value);
@@ -8160,6 +8496,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 placeholder={
                   busy
                     ? "Streaming… (send to queue · esc to cancel)"
+                    : composerMode !== "chat" ? placeholderFor(composerMode, familiar.display_name)
                     : recommendedNextPath
                       ? recommendedNextPath.prompt
                       : `Message ${familiar.display_name}…`
@@ -8233,7 +8570,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   type="file"
                   accept={CHAT_ATTACHMENT_ACCEPT}
                   multiple
-                  className="hidden"
+                  hidden
                   onChange={(e) => {
                     // Snapshot the files and clear the input synchronously so picking the
                     // SAME file again still fires onChange (e.g. re-attach after the CSV
@@ -8244,11 +8581,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   }}
                 />
                 <div className="cave-composer-control-row">
-                  {isMobile ? (
-                    <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
-                  ) : composerActionsMenu}
+                  <div className="cave-composer-utility-row">
+                    {isMobile ? (
+                      <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
+                    ) : composerActionsMenu}
+                    {!isMobile && composerModeTabs}
+                  </div>
                   <div className="cave-composer-submit-row">
-                    {!isMobile && sessionId && !flowBackedSession ? <ChatSendLater key={sessionId} sessionId={sessionId}
+                    {!isMobile && sessionId && !flowBackedSession && composerMode === "chat" ? <ChatSendLater key={sessionId} sessionId={sessionId}
                       captureMessage={() => {
                         if (historyState !== "loaded" || !projectLaunchReady || attachmentsReading) throw new Error("Load this chat and finish preparing attachments before scheduling.");
                         if (isOmnigentHostOptionId(runtimeHost)) throw new Error("Choose a chat host before scheduling a reply.");
@@ -8279,29 +8619,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       }} /> : null}
 
                     {busy && (input.trim() || attachments.length > 0) ? (
-                      <button
-                        type="button"
+                      <ComposerSubmitButton
                         onClick={() => void send()}
-                        data-typing={input.trim() ? "true" : undefined}
-                        className="cave-composer-send cave-composer-send--queue focus-ring transition-colors"
                         disabled={attachmentsReading}
                         title="Queue message"
                         aria-label="Queue message"
-                      >
-                        <Icon name="ph:arrow-up-bold" width="var(--icon-md)" aria-hidden />
-                      </button>
+                      />
                     ) : null}
                     {busy ? (
-                      <button
+                      <CovenButton
                         type="button"
+                        variant="destructive"
+                        className="cave-composer-stop"
                         onClick={cancelSend}
-                        className="cave-composer-send cave-composer-send--busy focus-ring transition-colors"
                         title="Stop response (esc)"
                         aria-label="Cancel response"
                         aria-keyshortcuts="Escape"
                       >
-                        <span>esc · stop</span>
-                      </button>
+                        esc · stop
+                      </CovenButton>
                     ) : null}
                     <EnhanceControl
                       state={promptEnhance.state}
@@ -8321,17 +8657,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       <Icon name="ph:microphone" width="var(--icon-md)" aria-hidden />
                     </button>
                     {!busy ? (
-                      <button
-                        type="button"
+                      <ComposerSubmitButton
                         onClick={() => void send()}
                         disabled={attachmentsReading || !projectLaunchReady || (!input.trim() && attachments.length === 0)}
-                        data-typing={input.trim() ? "true" : undefined}
-                        className="cave-composer-send focus-ring transition-colors"
-                        title={`Send message (${keys.enter})`}
-                        aria-label="Send message"
-                      >
-                        <Icon name="ph:arrow-up-bold" width="var(--icon-md)" aria-hidden />
-                      </button>
+                        title={`${planSelected ? "Draft plan" : "Send message"} (${keys.enter})`}
+                        aria-label={planSelected ? "Draft plan" : "Send message"}
+                        showLabel={firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0}
+                      />
                     ) : null}
                   </div>
                 </div>
@@ -8371,6 +8703,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       className="cave-chat-linear flex h-full flex-col bg-[var(--bg-base)] text-[var(--text-primary)]"
       onKeyDown={onChatSectionKeyDown}
       {...(offlineReadOnly ? {} : dropHandlers)}
+      data-new-chat={inlineComposer || undefined}
+      data-first-use={firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0 ? "true" : undefined}
       // On the root, not the dock: the dock rides up by it and the transcript
       // reserves the same height so its last turn is never under the keyboard.
       style={{ "--composer-kb-offset": `${keyboardOffset}px` } as React.CSSProperties}
@@ -8483,7 +8817,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               <VoiceCallButton
                 familiar={familiar}
                 voiceActive={voiceCallOpen}
-                onOpenVoice={() => setVoiceCallOpen(true)}
+                onOpenVoice={() => void openVoiceCall()}
               />
             ) : null}
             {sessionId && session && !offlineReadOnly ? (
@@ -8509,13 +8843,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             {sessionId && !offlineReadOnly && (
               <SessionOverflowMenu
                 key={sessionId}
+                familiarId={familiar.id}
                 projects={projects}
-                projectId={projectIdDraft}
+                projectId={resolvedProjectId}
                 onProjectChange={setProjectIdDraft}
                 onAddProject={overflowAddProject.beginAddProject}
                 sessionId={sessionId}
                 hasTurns={turns.length > 0}
                 onOpenDebug={openDebug}
+                onOpenGuidance={firstUse.openGuide}
+                guidanceLabel={guidanceLabel}
                 promotableFamiliars={promotableFamiliars}
                 onPromoteToCoven={promoteToCoven}
                 reflecting={reflecting}
@@ -8575,6 +8912,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onPrev={findPrev}
         onClose={closeFind}
       />
+      {currentStarterConflict ? <aside className="first-use-nudge workspace-notice-surface" aria-label="Starter request needs review"><span>Your existing draft is kept. Use the incoming request instead?</span><Button variant="ghost" size="xs" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button><Button variant="ghost" size="xs" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button></aside> : null}
       <ToolProjectRootContext.Provider value={session?.project_root ?? projectRoot ?? null}>
       <FileLinkResolverContext.Provider value={fileLinkResolver}>
       <CodeReadingContext.Provider value={codeReading}>
@@ -8683,6 +9021,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               // quieter ChatEmptyState below.
               <ChatNewDashboard
                 familiar={familiar}
+                firstUse={firstUse.payload?.state.version === 2}
+                onPrompt={(text) => { setInput(text); inputRef.current?.focus(); }}
                 sessions={sessions}
                 composer={composerNode}
                 onSaveDefaults={saveNewSessionDefaults}
@@ -8853,14 +9193,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
             <span className="min-w-0 truncate">{reflectError}</span>
           </span>
-          <button
-            type="button"
+          <IconButton
+            icon="ph:x-bold"
+            size="xs"
             onClick={() => setReflectError(null)}
             aria-label="Dismiss reflection error"
-            className="focus-ring grid h-5 w-5 shrink-0 place-items-center rounded hover:bg-[var(--bg-raised)]"
-          >
-            <Icon name="ph:x-bold" width={10} aria-hidden />
-          </button>
+          />
         </div>
       ) : null}
 
@@ -8873,7 +9211,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           failingTurn={
             debugError?.turnId ? turns.find((t) => t.id === debugError.turnId) ?? null : null
           }
-          canRetry={!!lastFailedSend}
+          canRetry={!!lastFailedSend && !projectRootRequired}
           busy={busy}
           onRetry={retryLastSend}
           onOpenDebug={openDebug}
@@ -8898,10 +9236,47 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           }
           addingProject={addingProject}
           onAddProject={projectAccessRoot ? handleAddProject : undefined}
-          onOpenProjects={
-            projectRootMissing
-              ? () => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT))
+          onConfirmFolder={
+            folderConfirm && error === folderConfirm.message
+              ? () => void confirmFolderAndRetry()
               : undefined
+          }
+          confirmingFolder={confirmingFolder}
+          onOpenProjects={
+            projectsFixNeeded
+              ? () => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT))
+              : privateStateProjectRoot
+                ? () => {
+                    const root = privateStateProjectRoot;
+                    // Carry Retry’s original attachments and controls across Projects.
+                    // Preserve the existing text draft unless something newer
+                    // is typed there; attachments belong only to Retry.
+                    const failed = lastFailedSend;
+                    if (failed) {
+                      projectsRetryOwnedRef.current = true;
+                      projectsRetryCarry.save({ familiarId: familiar.id, chatId: retryChatId }, {
+                        failed, message: error, root,
+                        route: { sessionId, familiarId: familiar.id, projectRoot: activeProjectRoot, composerDraftKey, composeId: retryChatId, runtimeHost },
+                      });
+                    }
+                    if (failed && !failed.promptOverride && failed.text.trim() && !input.trim()) {
+                      setInput(failed.text);
+                      writeComposerDraft(scopedDraftKey, failed.text);
+                    }
+                    // Latches cover a Projects tab that hasn't mounted yet.
+                    // This chat's familiar goes along: a split or side chat
+                    // can belong to a different one from the sidebar's.
+                    markProjectsTabPending();
+                    markProjectFocusPending(root, familiar.id);
+                    // A side chat sits beside Home or Tasks, where nothing is
+                    // listening for the Projects tab. Go to Chat first.
+                    window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
+                    window.setTimeout(() => {
+                      window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT));
+                      window.dispatchEvent(new CustomEvent(CHAT_FOCUS_PROJECT_EVENT, { detail: { root, familiarId: familiar.id } }));
+                    }, 0);
+                  }
+                : undefined
           }
           pickProjectOptions={
             projectRootRequired
@@ -8923,10 +9298,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               : undefined
           }
           onDismiss={() => {
+            projectsRetryCarry.drop();
+            setLastFailedSend(null);
             setError(null);
             setDebugError(null);
             setProjectAccessRoot(null);
-            setProjectRootMissing(false);
+            setProjectsFixNeeded(false);
+            setFolderConfirm(null);
+            setPrivateStateProjectRoot(null);
             setProjectRootRequired(false);
             setEarlierRunSessionId(null);
             setEarlierRunId(null);
@@ -9537,7 +9916,7 @@ const TranscriptRows = memo(function TranscriptRows({
   // the count remains available through its accessible name and title.
   return [
     fold.hiddenTurns > 0 ? <div key="__chat-fold" className="cave-chat-fold">
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="cave-chat-fold__trigger focus-ring"
         aria-expanded={foldOpen}
@@ -9545,10 +9924,7 @@ const TranscriptRows = memo(function TranscriptRows({
         title={chatFoldLabel(fold.hiddenTurns, foldOpen)}
         onClick={onToggleFold}
       >
-        {/* The caret's direction is driven off the button's own aria-expanded,
-            not a data-prop on the Icon: Icon only forwards aria-* / role, so a
-            data attribute here is silently dropped and the caret never turns. */}
-        <Icon name="ph:caret-up" width={9} className="cave-chat-fold__caret" aria-hidden />
+        {foldOpen ? "Hide earlier turns" : chatFoldLabel(fold.hiddenTurns, false)}
       </button>
     </div> : null,
     paged ? (
@@ -9777,7 +10153,7 @@ function TurnRowImpl({
                       // this prompt itself, so no marker is needed to know a
                       // skill was invoked. Live stage arrives via the
                       // assistant turn's own <coven:skill> cards.
-                      <SkillStageCard name={skillInvocation.name} stage="invoked" note={skillInvocation.args} />
+                      <SkillStageCard name={skillInvocation.name} note={skillInvocation.args} />
                     ) : null}
                     {ghRefs.map((d) => (
                       <GitHubCard key={descriptorUrl(d)} descriptor={d} onOpenUrl={onOpenUrl} familiar={ghFamiliar} />
@@ -10033,6 +10409,10 @@ function TurnRowImpl({
     hasAttentionRequest: durableAttentionRequest != null,
   });
 
+  const retryResponse = turn.error ? onRegenerate : undefined;
+  const retryFromSkillRun = skillUpdates.some(({ stage }) => stage === "error")
+    ? retryResponse
+    : undefined;
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
       <ResponseRunDetails metadata={turn.responseMetadata} />
@@ -10048,11 +10428,7 @@ function TurnRowImpl({
           ) : null}
         </>
       ) : null}
-      {/* Skill stage cards (design §5): one per skill name per turn,
-          updated in place by repeated <coven:skill> markers. */}
-      {skillUpdates.length ? (
-        <SkillRunSummary skills={skillUpdates} />
-      ) : null}
+      <SkillRunSummary skills={skillUpdates} live={pending} onRetryResponse={retryFromSkillRun} />
       {autoStatusUpdate ? (
         <div className="mt-2">
           <AutoStatusCard
@@ -10249,7 +10625,7 @@ function TurnRowImpl({
                       durationMs={turn.durationMs}
                       onStop={pending ? () => handlersRef.current.cancelSend?.() : undefined}
                       canContinue={false}
-                      onRetry={turn.error ? onRegenerate : undefined}
+                      onRetry={retryFromSkillRun ? undefined : retryResponse}
                       onCopyCompleted={
                         streamingModel.committedText
                           // coven:ui blocks copy as their readable lines (#6060).
@@ -10373,23 +10749,15 @@ function ProgressRow({ event, pending }: { event: ProgressEvent; pending: boolea
       <Icon name={statusIcon} width={14} aria-hidden />
       <span className="cave-progress-label"><span className="sr-only">{statusLabel}: </span>{label}</span>
       <span className="cave-progress-meta"><DurationText durationMs={event.durationMs} /></span>
-      {detail ? <Icon name="ph:caret-down" width={12} className="cave-progress-caret" aria-hidden /> : null}
     </>
   );
   const rowClass = `cave-progress-row cave-progress-row--${event.status}`;
   return (
     <li className="cave-progress-step" data-running={pending && event.status === "running" || undefined}>
       {detail ? (
-        <details className="cave-progress-disclosure" onKeyDown={(keyEvent) => {
-          if (keyEvent.key !== "Escape" || !keyEvent.currentTarget.open) return;
-          keyEvent.preventDefault();
-          keyEvent.stopPropagation();
-          keyEvent.currentTarget.open = false;
-          keyEvent.currentTarget.querySelector("summary")?.focus();
-        }}>
-          <summary className={`${rowClass} focus-ring`}>{row}</summary>
+        <DisclosurePanel className="cave-progress-disclosure" triggerProps={{ className: rowClass }} summary={row}>
           <div className="cave-progress-detail">{detail}</div>
-        </details>
+        </DisclosurePanel>
       ) : <div className={rowClass}>{row}</div>}
     </li>
   );
@@ -10417,11 +10785,11 @@ function ToolGroup({ tools }: { tools: ToolEvent[] }) {
   // Chat-revamp 1b, compacted: agent work collapses to ONE quiet bordered
   // line — a call count plus the categories it touched ("6 calls · read,
   // shell") — expandable to the full per-tool detail. aria-expanded mirrors
-  // the native <details> disclosure state for AT that doesn't map summary
+  // the group disclosure state for assistive technology that reads button
   // semantics.
-  const [open, setOpen] = useState(false);
   // The per-tool rows mount on the group's first open (#5572): a collapsed
   // group otherwise builds every tool card of the turn up front.
+  const [open, setOpen] = useState(false);
   const [runsMounted, setRunsMounted] = useState(false);
   const { running, error: errors, requested, unknown, rejected, cancelled } = toolStatusCounts(tools.map((tool) => tool.status));
   // The turn's own compact activity summary — count + distinct categories,
@@ -10463,23 +10831,10 @@ function ToolGroup({ tools }: { tools: ToolEvent[] }) {
           ))}
         </div>
       ) : null}
-      <details
-        className="cave-tool-group cave-work-line mt-3"
-        data-default-collapsed="true"
-        onToggle={(e) => {
-          // Nested tool cards' own toggle events bubble here; only this
-          // group's disclosure counts.
-          if (e.target !== e.currentTarget) return;
-          const next = e.currentTarget.open;
-          setOpen(next);
-          if (next) setRunsMounted(true);
-        }}
-      >
-        <summary
-          className="cave-tool-summary focus-ring"
-          aria-expanded={open}
-          aria-label={toolGroupAriaLabel(summary, running, errors, requested, unknown, rejected, cancelled)}
-        >
+      <DisclosurePanel className="cave-tool-group cave-work-line mt-3" data-default-collapsed="true"
+        open={open} onOpenChange={next => { setOpen(next); if (next) setRunsMounted(true); }}
+        triggerProps={{ className: "cave-tool-summary", "aria-label": toolGroupAriaLabel(summary, running, errors, requested, unknown, rejected, cancelled) }}
+        summary={<>
           <Icon name="ph:wrench" width={12} className="cave-tool-icon shrink-0" aria-hidden />
           <span className="cave-work-line__label">{summary}</span>
           <span className="cave-tool-summary__meta cave-work-line__status">
@@ -10490,13 +10845,13 @@ function ToolGroup({ tools }: { tools: ToolEvent[] }) {
             {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
             {cancelled ? <span className="cave-tool-count">{cancelled} cancelled</span> : null}
           </span>
-        </summary>
+        </>}>
         {runsMounted ? (
           <div className="mt-2 space-y-2 border-t border-[var(--border-hairline)]/70 pt-2">
             <ToolRuns tools={tools} />
           </div>
         ) : null}
-      </details>
+      </DisclosurePanel>
     </>
   );
 }
@@ -10748,11 +11103,9 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
   // body stays mounted once opened so a re-open doesn't highlight again.
   const [bodyMounted, setBodyMounted] = useState(false);
   const [outputOpen, setOutputOpen] = useState(false);
-  const mountBodyOnOpen = (event: React.SyntheticEvent<HTMLDetailsElement>) => {
-    // Nested tool disclosures bubble toggle events. Only this card owns its read.
-    if (event.target !== event.currentTarget) return;
-    setOutputOpen(event.currentTarget.open);
-    if (event.currentTarget.open) setBodyMounted(true);
+  const mountBodyOnOpen = (open: boolean) => {
+    setOutputOpen(open);
+    if (open) setBodyMounted(true);
   };
   const outputOmitted = tool.output === undefined && (tool.outputChars ?? 0) > 0;
   const fetchedOutput = useToolOutput(tool, outputOpen && outputOmitted);
@@ -10773,7 +11126,9 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
       {fetchedOutput.status === "error" ? (
         <p role="alert" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
           {tool.outputSessionId ? <>Couldn&apos;t load this output.{" "}
-            <button type="button" onClick={fetchedOutput.retry} className="focus-ring underline">Retry</button>
+            <CovenButton variant="link" density="compact" onClick={fetchedOutput.retry}>
+              Retry
+            </CovenButton>
           </> : "Reload this chat to load its saved output."}
         </p>
       ) : (
@@ -10790,8 +11145,9 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
     const displayPath = targetPath ?? (argSummary || tool.name);
     const base = displayPath.split("/").pop() || displayPath;
     return (
-      <details className="cave-tool-block cave-edit-card" data-default-collapsed="true" data-tool-category={visual.category} onToggle={mountBodyOnOpen}>
-        <summary className="cave-edit-card__summary focus-ring">
+      <DisclosurePanel className="cave-tool-block cave-edit-card" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
+        actions={<EditCardActions targetFile={targetFile} diff={inputDiff ?? ""} displayPath={displayPath} />}
+        triggerProps={{ className: "cave-edit-card__summary" }} summary={<>
           <Icon name="ph:pencil-simple" width={16} className="cave-edit-card__icon" aria-hidden />
           <span className="cave-edit-card__body">
             <span className="cave-edit-card__title">Edit {base}</span>
@@ -10804,8 +11160,7 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
             {toolStatusLabel(tool.status)}
           </span>
           <DurationText durationMs={tool.durationMs} />
-          <EditCardActions targetFile={targetFile} diff={inputDiff ?? ""} displayPath={displayPath} />
-        </summary>
+        </>}>
         {bodyMounted ? (
           <>
             {provenance}
@@ -10821,17 +11176,13 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
             ) : omittedOutputState}
           </>
         ) : null}
-      </details>
+      </DisclosurePanel>
     );
   }
   return (
-    <details className="cave-tool-block" data-default-collapsed="true" data-tool-category={visual.category} onToggle={mountBodyOnOpen}>
-      <summary className="cave-tool-summary cave-tool-block__summary focus-ring">
-        <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
-        <span className="cave-tool-name min-w-0 truncate font-mono">{tool.name}</span>
-        {argSummary ? (
-          targetFile && railRoot ? (
-            <button
+    <DisclosurePanel className="cave-tool-block" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
+      actions={argSummary && targetFile && railRoot ? (
+        <button
               type="button"
               onClick={openTargetFile}
               title={isEditTool ? `View diff for ${targetFile}` : `Open ${targetFile} in the Code workspace`}
@@ -10840,17 +11191,18 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
               <span className="truncate">· {argSummary}</span>
               <Icon name={isEditTool ? "ph:git-diff" : "ph:arrow-square-out"} width={10} className="shrink-0 opacity-0 transition-opacity group-hover/openfile:opacity-100" aria-hidden />
             </button>
-          ) : (
-            <span className="min-w-0 max-w-[18rem] truncate font-mono text-[var(--text-muted)]">· {argSummary}</span>
-          )
-        ) : null}
+      ) : null}
+      triggerProps={{ className: "cave-tool-summary cave-tool-block__summary" }} summary={<>
+        <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
+        <span className="cave-tool-name min-w-0 truncate font-mono">{tool.name}</span>
+        {argSummary && !(targetFile && railRoot) ? <span className="min-w-0 truncate">· {argSummary}</span> : null}
         <span className="cave-tool-summary__meta">
           <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
             {toolStatusLabel(tool.status)}
           </span>
           <DurationText durationMs={tool.durationMs} />
         </span>
-      </summary>
+      </>}>
       {bodyMounted ? provenance : null}
       {bodyMounted && tool.input ? (
         <div className="cave-tool-io mt-2">
@@ -10868,7 +11220,7 @@ function ToolBlock({ tool }: { tool: ToolEvent }) {
           {output ? <SyntaxBlock text={prettyToolOutput(output)} /> : <p>No output was saved.</p>}
         </div>
       ) : bodyMounted ? omittedOutputState : null}
-    </details>
+    </DisclosurePanel>
   );
 }
 
@@ -11031,19 +11383,20 @@ function RunActivityStrip({
         aria-expanded={expanded}
         aria-controls={panelId}
         aria-haspopup="dialog"
-        aria-label={live ? "Agent activity (running)" : "Last run summary"}
+        aria-label={live ? "Agent activity" : "Last run summary"}
+        aria-describedby={`${live || issues ? `${panelId}-headline ` : ""}${panelId}-counts`}
         title={live && runningTool && runningToolDetail ? `${runningTool.name}(${runningToolDetail})` : headline}
       >
         <Icon
           name={live ? "ph:circle-dashed" : issues ? "ph:warning-circle" : notices || unknown || rejected || cancelled ? "ph:info" : "ph:check-circle"}
           width={13}
-          className={`cave-run-activity__icon${live ? " animate-spin" : ""}`}
+          className="cave-run-activity__icon"
           aria-hidden
         />
         {/* A clean settled run is just its icon and counts on the title row;
             the trigger's name and tooltip still say "Last run". */}
-        {live || issues ? <span className="cave-run-activity__headline">{headline}</span> : null}
-        <span className="cave-run-activity__counts">
+        {live || issues ? <span id={`${panelId}-headline`} className="cave-run-activity__headline">{headline}</span> : null}
+        <span id={`${panelId}-counts`} className="cave-run-activity__counts">
           {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
           {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
           {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}

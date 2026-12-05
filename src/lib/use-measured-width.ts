@@ -51,11 +51,11 @@ export function useMeasuredHeight(ref: RefObject<HTMLElement | null>): number | 
     const read = (next: number) => {
       setHeight((previous) => (previous === next ? previous : next));
     };
-    read(element.clientHeight);
+    read(element.offsetHeight);
     const observer = new ResizeObserver((entries) => {
-      read(entries[0]?.contentRect.height ?? element.clientHeight);
+      read(entries[0]?.borderBoxSize?.[0]?.blockSize ?? element.offsetHeight);
     });
-    observer.observe(element);
+    observer.observe(element, { box: "border-box" });
     return () => observer.disconnect();
   }, [ref]);
 

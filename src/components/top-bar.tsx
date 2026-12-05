@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
 import { NotificationBell } from "@/components/notification-bell";
 import { FamiliarQuickSwitch } from "@/components/familiar-quick-switch";
@@ -64,7 +65,7 @@ type Props = {
 
 const ENRICH_TASKS_TITLE =
   "Enhance every open task: each assigned familiar reviews its tasks, then updates or closes them";
-const SEARCH_LABEL = "Search anything or ask Salem, the docs familiar";
+const SEARCH_LABEL = "Search Cave";
 const NEW_CHAT_LABEL = "New chat";
 const TASKS_LABEL = workspacePageDefinition("board")?.title ?? "Tasks";
 const SETTINGS_LABEL = workspacePageDefinition("settings")?.title ?? "Settings";
@@ -165,16 +166,16 @@ export function TopBar(props: Props) {
         }}
       >
         <Icon name="ph:magnifying-glass" width={CAVE_ICON_SIZE.headerSearch} height={CAVE_ICON_SIZE.headerSearch} className="top-bar__search-icon" />
-        <input
+        <Input
           type="search"
-          className="top-bar__search-input"
+          className="top-bar__search-input h-auto px-0 shadow-none focus-visible:ring-0"
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
           // The phone bar fits about eight characters; the label and title carry
-          // "ask Salem" (#5527).
+          // search action (#5527).
           placeholder="Search…"
           aria-label={SEARCH_LABEL}
-          title={`Search everything — or ask Salem, the familiar trained on the OpenCoven docs (${searchShortcut})`}
+          title={`Search Cave (${searchShortcut})`}
           autoComplete="off"
           spellCheck={false}
         />

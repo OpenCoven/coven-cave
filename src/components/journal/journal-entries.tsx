@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchField } from "@opencoven/ui/components/search-field";
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -574,13 +576,12 @@ export function JournalEntries({
           </button>
           <div className="journal-list__cap">Your days</div>
           {days.length > 0 ? (
-            <input
-              type="search"
+            <SearchField
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter entries…"
               aria-label="Filter journal entries"
-              className="ui-search-field journal-list__filter focus-ring-inset"
+              className="mb-2 min-w-0"
             />
           ) : null}
           {daysError ? (
@@ -650,10 +651,11 @@ export function JournalEntries({
             subtitle={
               <>
                 <span className="journal-gen-error__hint">{genErrorCopy.hint}</span>
-                <details className="journal-details">
-                  <summary>Details</summary>
-                  <code>{genErrorCopy.detail}</code>
-                </details>
+                <Disclosure className="journal-details" summary="Details" preview="Generation error">
+                  <DisclosureSection>
+                    <code>{genErrorCopy.detail}</code>
+                  </DisclosureSection>
+                </Disclosure>
               </>
             }
             actions={
@@ -877,14 +879,13 @@ export function JournalEntries({
               <div className="journal-prompt">
                 <div className="journal-prompt__head">
                   <h4 className="journal-entry__sec journal-entry__sec-heading">
-                    <button
+                    <button data-disclosure-trigger="verb"
                       type="button"
                       className="journal-prompt__toggle focus-ring"
                       aria-expanded={promptOpen}
                       aria-controls="journal-prompt-panel"
                       onClick={togglePrompt}
                     >
-                      <Icon name={promptOpen ? "ph:caret-down" : "ph:caret-right"} width={11} aria-hidden />
                       Customize the prompt
                     </button>
                   </h4>
@@ -894,7 +895,7 @@ export function JournalEntries({
                     </button>
                   ) : null}
                 </div>
-                <div id="journal-prompt-panel" className="journal-prompt__panel" hidden={!promptOpen}>
+                <div data-disclosure-content="" id="journal-prompt-panel" className="journal-prompt__panel" hidden={!promptOpen}>
                   <div className="journal-prompt__editor">
                     <div ref={promptHlRef} className="journal-prompt__hl" aria-hidden>
                       {splitPromptSegments(journalPrompt).map((seg, i) =>

@@ -17,7 +17,7 @@ export function SelectionToolbar({
   allSelected: boolean;
   count: number;
   onToggleSelectAll: () => void;
-  onCancel: () => void;
+  onCancel?: () => void;
   /** Custom select-all copy (e.g. "Select all 12 matches" under a search). */
   selectAllLabel?: string;
   /** Bulk-action buttons (e.g. Pause, Resume, Delete) shown before Cancel. */
@@ -41,13 +41,13 @@ export function SelectionToolbar({
       </div>
       <div className="flex items-center gap-1">
         {children}
-        <button
+        {onCancel ? <button
           type="button"
           onClick={onCancel}
           className="focus-ring rounded px-1.5 py-0.5 text-[length:var(--text-xs)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
         >
           Cancel
-        </button>
+        </button> : null}
       </div>
     </div>
   );

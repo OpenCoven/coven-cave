@@ -35,11 +35,24 @@ for (const [name, [file, digest]] of Object.entries(sdkPins)) {
 }
 assert.equal(packageJson.pnpm.overrides["@opencoven/sdk-core"], packageJson.dependencies["@opencoven/sdk-core"]);
 
+// The UI updater vendors one versioned release asset. Match only that package, directory
+// and filename, then verify the version and all archive bytes against the frozen lock.
+const uiPin = packageJson.dependencies["@opencoven/ui"];
+const uiMatch = /^file:vendor\/opencoven-ui\/opencoven-ui-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.tgz$/.exec(uiPin);
+assert.ok(uiMatch, "UI must pin one versioned archive under vendor/opencoven-ui");
+const lockfile = parse(await readFile(new URL("../pnpm-lock.yaml", import.meta.url), "utf8"));
+const uiEntry = lockfile.packages[`@opencoven/ui@${uiPin}`];
+assert.equal(uiEntry?.version, uiMatch[1]);
+assert.equal(uiEntry.resolution.tarball, uiPin);
+assert.equal(lockfile.importers["."].dependencies["@opencoven/ui"].specifier, uiPin);
+const uiBytes = await readFile(new URL(`../${uiPin.slice(5)}`, import.meta.url));
+assert.equal(uiEntry.resolution.integrity, `sha512-${createHash("sha512").update(uiBytes).digest("base64")}`);
+
 for (const blockName of depBlocks) {
   const block = packageJson[blockName] ?? {};
   for (const [name, version] of Object.entries(block)) {
     assert.equal(
-      exactVersion.test(version) || (blockName === "optionalDependencies" && name === "@opencoven/research" && version === researchPin) || (blockName === "dependencies" && Object.hasOwn(sdkPins, name) && version === `file:vendor/opencoven-sdk/${sdkPins[name][0]}`),
+      exactVersion.test(version) || (blockName === "dependencies" && name === "@opencoven/ui" && version === uiPin) || (blockName === "optionalDependencies" && name === "@opencoven/research" && version === researchPin) || (blockName === "dependencies" && Object.hasOwn(sdkPins, name) && version === `file:vendor/opencoven-sdk/${sdkPins[name][0]}`),
       true,
       `${blockName}.${name} must be pinned to an exact version, got ${version}`,
     );
@@ -109,7 +122,6 @@ assert.equal(
 // the required Frontend-build check instead. Fix a divergence by aligning `sharp`
 // to next's pin, or by adding `pnpm.overrides.sharp` so next's transitive copy is
 // forced to the same version. (PR #2263 dug out this root cause.)
-const lockfile = parse(await readFile(new URL("../pnpm-lock.yaml", import.meta.url), "utf8"));
 const lockPackages = lockfile.packages ?? lockfile.snapshots ?? {};
 const researchLocked = Object.values(lockPackages).filter(entry => entry.resolution?.tarball === researchPin);
 assert.equal(researchLocked.length, 1, "Research must have one published archive resolution");
@@ -208,4 +220,32 @@ for (const consumer of ["mermaid", "@milkdown/crepe"]) {
   assert.doesNotMatch(output, /href=["']javascript:/i, `${consumer} must not inherit trusted rendering`);
 }
 
-console.log(`dependency-policy.test.mjs: ok (sharp pinned coherently at ${resolvedSharp}; security floors satisfied)`);
+// #6576: native builds must never come from the pnpm store. CI shares one
+// store cache across Ubuntu images, and a node-pty compiled on ubuntu-26.04
+// (glibc 2.42) cannot load on the ubuntu-24.04 release runtime. The setting
+// lives in .npmrc because the sidecar's staging install copies only that file.
+const npmrcSettings = (await readFile(new URL("../.npmrc", import.meta.url), "utf8"))
+  .split(/\r?\n/)
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#") && !line.startsWith(";"));
+assert.ok(
+  npmrcSettings.includes("side-effects-cache=false"),
+  ".npmrc must disable pnpm's side-effects cache so each install builds native modules on its own host (#6576)",
+);
+assert.equal(
+  npmrcSettings.filter((line) => /^side-effects-cache(?:-readonly)?\s*=/.test(line)).length,
+  1,
+  ".npmrc must set the side-effects cache exactly once, and not re-enable it read-only",
+);
+assert.ok(
+  !Object.hasOwn(workspaceConfig ?? {}, "sideEffectsCache") && !Object.hasOwn(workspaceConfig ?? {}, "sideEffectsCacheReadonly"),
+  "pnpm-workspace.yaml must not override the .npmrc side-effects-cache setting (#6576)",
+);
+const sidecarBundleScript = await readFile(new URL("./sidecar-bundle.sh", import.meta.url), "utf8");
+assert.match(
+  sidecarBundleScript,
+  /cp "\$ROOT\/\.npmrc" "\$PNPM_STAGE\/\.npmrc"/,
+  "the sidecar's staging install must inherit .npmrc, including the side-effects-cache setting",
+);
+
+console.log(`dependency-policy.test.mjs: ok (sharp pinned coherently at ${resolvedSharp}; security floors satisfied; no store-cached native builds)`);

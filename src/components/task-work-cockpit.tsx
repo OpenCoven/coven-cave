@@ -1,5 +1,7 @@
 "use client";
 
+import { CodeRailToggle } from "@/components/code-rail-toggle";
+
 import "@/styles/task-work-cockpit.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
@@ -225,20 +227,12 @@ export function TaskWorkCockpit({
         </div>
         <span className="task-work-cockpit__header-actions">
           {railController.mobileAvailable ? (
-            <button
-              type="button"
-              className="task-work-cockpit__code focus-ring"
-              aria-label={railController.mobileOpen ? "Hide code rail" : "Show code rail"}
-              aria-haspopup="dialog"
-              aria-expanded={railController.mobileOpen}
-              onClick={() => railController.setMobileOpen((open) => !open)}
-            >
-              <Icon name="ph:code" width={15} aria-hidden />
-              Code
-              {(railController.changeCount ?? 0) > 0 ? (
-                <span className="workspace-rail__badge">{railController.changeCount}</span>
-              ) : null}
-            </button>
+            <CodeRailToggle
+              open={railController.mobileOpen}
+              changeCount={railController.changeCount ?? 0}
+              onToggle={() => railController.setMobileOpen((open) => !open)}
+              showLabel
+            />
           ) : null}
           <button type="button" className="task-work-cockpit__details focus-ring" onClick={onOpenDetails}>
             <Icon name="ph:sidebar-simple" width={15} aria-hidden />

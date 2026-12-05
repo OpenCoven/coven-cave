@@ -1,5 +1,8 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/vault-panel.css";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Icon } from "@/lib/icon";
@@ -226,9 +229,8 @@ function AddMappingForm({
       <div className="vault-add-row">
         <label className="vault-add-label">
           Variable name
-          <input
+          <Input
             name="environmentVariable"
-            className="vault-add-input focus-ring"
             value={key}
             onChange={(e) => setKey(normalizeVaultKey(e.target.value))}
             placeholder={isBatch ? "Detected from paste" : "MY_API_KEY"}
@@ -313,45 +315,39 @@ function AddMappingForm({
           when Cave uses this reference after you save it. Opening this form does not connect.
         </p>
       ) : null}
-      <details className="vault-storage-options" open={initialStorage !== "encrypted" || undefined}>
-        <summary className="focus-ring">Storage and other options (optional)</summary>
-        <div className="vault-provider-list" role="group" aria-label="Value storage">
-          {VAULT_STORAGE_PROVIDERS.map((provider) => (
-            <button
-              key={provider.id}
-              type="button"
-              className={`vault-btn focus-ring${activeStorage === provider.id ? " vault-btn--primary" : ""}`}
-              onClick={() => selectStorage(provider.id)}
-              aria-pressed={activeStorage === provider.id}
-              title={provider.description}
-              disabled={isBatch}
-            >
-              {provider.id === "encrypted" ? "Enter a value" : provider.shortLabel}
-            </button>
-          ))}
-        </div>
-        {!isBatch ? (
-          <p className="vault-provider-description">{vaultStorageProvider(activeStorage).description}</p>
-        ) : null}
-        <label className="vault-add-label">
-          Description (optional)
-          <input
-            className="vault-add-input focus-ring"
-            value={desc}
-            onChange={(e) => setDesc(e.target.value)}
-            placeholder="What this secret is for"
-          />
-        </label>
-        <label className="vault-required-check">
-          <input
-            className="focus-ring"
-            type="checkbox"
-            checked={required}
-            onChange={(e) => setReq(e.target.checked)}
-          />
-          Required
-        </label>
-      </details>
+      <Disclosure className="vault-storage-options" defaultOpen={initialStorage !== "encrypted" || undefined} summary="Storage and other options (optional)" preview={disclosureCount(VAULT_STORAGE_PROVIDERS.length, "provider")}>
+        <DisclosureSection>
+          <div className="vault-provider-list" role="group" aria-label="Value storage">
+            {VAULT_STORAGE_PROVIDERS.map((provider) => (
+              <Button size="sm" variant="secondary"
+                key={provider.id}
+                type="button"
+                className={`vault-btn focus-ring${activeStorage === provider.id ? " vault-btn--primary" : ""}`}
+                onClick={() => selectStorage(provider.id)}
+                aria-pressed={activeStorage === provider.id}
+                title={provider.description}
+                disabled={isBatch}
+              >
+                {provider.id === "encrypted" ? "Enter a value" : provider.shortLabel}
+              </Button>
+            ))}
+          </div>
+          {!isBatch ? (
+            <p className="vault-provider-description">{vaultStorageProvider(activeStorage).description}</p>
+          ) : null}
+          <label className="vault-add-label">
+            Description (optional)
+            <Input
+              value={desc}
+              onChange={(e) => setDesc(e.target.value)}
+              placeholder="What this secret is for"
+            />
+          </label>
+          <Checkbox checked={required} onCheckedChange={setReq}>
+            Required
+          </Checkbox>
+        </DisclosureSection>
+      </Disclosure>
       <div className="vault-add-footer">
         {err && <span className="vault-err" id={errorId} role="alert">{err}</span>}
         <div className="[margin-left:auto]! [display:flex]! [gap:6px]!">

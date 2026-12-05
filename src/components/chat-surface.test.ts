@@ -320,10 +320,18 @@ assert.match(
   "Workspace must not emit the generic conversation landing after a Familiar Settings handoff",
 );
 
+// The bell's open path (#6483) keeps cave-ipze: a row lands on Rituals with
+// its detail open. Only a waiting reply, which never exists in Rituals,
+// opens its chat. daily-summary-notifications.test.ts pins the full shape.
 assert.match(
   workspace,
-  /onOpenInboxItem=\{\(item\) => \{\s*markInboxItemRead\(item\.id\);\s*if \(item\.familiarId\) setActiveId\(item\.familiarId\);\s*setMode\("inbox"\);/,
-  "Workspace should route notification-bell Open to the Inbox view (cave-ipze), never straight into a session",
+  /onOpenInboxItem=\{openBellItem\}/,
+  "Workspace should route the mobile bell through the shared openBellItem path",
+);
+assert.match(
+  workspace,
+  /const openBellItem = useCallback\(\(item: InboxItem\) => \{[\s\S]*?setInboxFocus\(\{ id: item\.id, nonce: Date\.now\(\) \}\);\s*setMode\("inbox"\);/,
+  "Workspace should route notification-bell Open to the Inbox view (cave-ipze)",
 );
 
 // The agents-new-chat bridge forwards an optional initialPrompt so callers
@@ -351,19 +359,16 @@ assert.match(
   "ChatRouter should pass initial command controls into ChatView",
 );
 
-// ChatSurface only mounts in chat mode, so the Workspace must bridge
-// cave:agents-new-chat dispatched from non-chat surfaces (e.g. the Contract
-// tab in the Familiar Studio drawer) into the chat surface — and skip when
-// already in chat so the new chat isn't opened twice.
+// Workspace accepts launch requests even before the lazy Chat surface mounts.
 assert.match(
   workspace,
-  /addEventListener\("cave:agents-new-chat"[\s\S]*startFamiliarChat\(/,
-  "Workspace bridges cave:agents-new-chat into the chat surface from non-chat modes",
+  /const onAgentsNewChat = \(e: Event\) => \{\s*const d = \(e as CustomEvent<AgentsNewChatRequest>\)\.detail;\s*startWorkspaceChat\(d \?\? \{\}\);\s*\};\s*window\.addEventListener\("cave:agents-new-chat", onAgentsNewChat\)/,
+  "Workspace accepts new-chat requests through the actor gate regardless of the current surface",
 );
 assert.match(
-  workspace,
-  /onAgentsNewChat[\s\S]*modeRef\.current === "chat"[\s\S]*return/,
-  "Workspace skips the bridge when already in chat (ChatSurface owns it) to avoid double-open",
+  chatSurface,
+  /if \(!onRequestNewChat\) window\.addEventListener\("cave:agents-new-chat", onNewChat\)/,
+  "ChatSurface registers a fallback listener only when there is no shell launch gate",
 );
 
 // cave-b63 (2): the change-count fetch dedupe is per effect-run (local), not a

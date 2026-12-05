@@ -160,8 +160,8 @@ test("state is never carried by colour alone", () => {
 });
 
 test("the segmented lenses and toggles expose their pressed state", () => {
-  assert.match(surface, /aria-pressed=\{lens === entry\.id\}/);
-  assert.match(surface, /aria-pressed=\{state\.tableMode === value\}/);
+  assert.match(surface, /<SegmentedControl\s+aria-label="Chart lens"[\s\S]*?value=\{lens === "decisions" \? null : lens\}/);
+  assert.match(surface, /<SegmentedControl\s+aria-label="Table shape"[\s\S]*?value=\{state\.tableMode\}/);
   assert.match(orchestration, /aria-pressed=\{lock\?\.kind === "familiar"/);
   assert.match(table, /<th[\s\S]{0,180}?aria-sort=\{[\s\S]{0,180}?<button/);
   assert.doesNotMatch(table, /<button[\s\S]{0,180}?aria-sort=/);

@@ -3,13 +3,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 // Source pins for the shared Enhance UI (cave-b6c2) and its wiring into the
-// three composers (home, chat, quick-chat). The hook's lifecycle is pinned in
+// Chat and Quick Chat. The hook's lifecycle is pinned in
 // use-prompt-enhance.test.ts; this file holds the control's a11y contract,
 // the strip's four phases, and the every-surface-mounts-it guarantee.
 
 const source = await readFile(new URL("./composer-enhance.tsx", import.meta.url), "utf8");
 const actionsMenu = await readFile(new URL("./composer-actions-menu.tsx", import.meta.url), "utf8");
-const home = await readFile(new URL("./home-composer.tsx", import.meta.url), "utf8");
 const chat = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
 const quick = await readFile(new URL("./quick-chat-controls.tsx", import.meta.url), "utf8");
 
@@ -173,10 +172,8 @@ assert.match(
   "enhanced prompt proposals expose the bounded evidence that informed them",
 );
 
-// ── All three composers mount the shared enhance ─────────────────────────────
-// Home keeps enhance under the "+" menu, chat reaches it through Chat options →
-// Improve, and quick-chat keeps the inline split control.
-for (const [name, src] of [["home-composer", home], ["chat-view", chat], ["quick-chat-controls", quick]]) {
+// Chat and Quick Chat mount shared Enhance controls.
+for (const [name, src] of [["chat-view", chat], ["quick-chat-controls", quick]]) {
   assert.match(
     src,
     /usePromptEnhance\(\{/,
@@ -184,9 +181,7 @@ for (const [name, src] of [["home-composer", home], ["chat-view", chat], ["quick
   );
   assert.match(
     src,
-    name === "home-composer"
-      ? /<ComposerPlusMenu[\s\S]*?enhance=\{\{\s*\n\s*onEnhance: promptEnhance\.enhance/
-      : name === "chat-view"
+    name === "chat-view"
         ? /<ComposerActionsMenu[\s\S]*?improve=\{\{[\s\S]*?enhance:\s*\{[\s\S]*?onEnhance: promptEnhance\.enhance/
         : /<EnhanceControl[\s\S]*?state=\{promptEnhance\.state\}[\s\S]*?onEnhance=\{promptEnhance\.enhance\}/
     ,
@@ -201,9 +196,7 @@ for (const [name, src] of [["home-composer", home], ["chat-view", chat], ["quick
   );
   assert.match(
     src,
-    name === "home-composer"
-      ? /<EnhanceStrip[\s\S]*?onFocusComposer=\{\(\) => textareaRef\.current\?\.focus\(\)\}/
-      : name === "chat-view"
+    name === "chat-view"
         ? /<EnhanceStrip[\s\S]*?onFocusComposer=\{\(\) => inputRef\.current\?\.focus\(\)\}/
         : /<EnhanceStrip[\s\S]*?onFocusComposer=\{\(\) => composerRef\?\.current\?\.focus\(\)\}/,
     `${name} supplies its existing composer ref for user-action focus return`,
@@ -219,9 +212,7 @@ for (const [name, src] of [["home-composer", home], ["chat-view", chat], ["quick
     `${name} offers Retry on a failed enhancement`,
   );
   // #5920: with no familiar, each Enhance entry point is disabled and says why.
-  for (const entry of name === "home-composer"
-    ? [/enhance=\{\{[\s\S]*?unavailableReason: promptEnhance\.unavailableReason,/]
-    : name === "chat-view"
+  for (const entry of name === "chat-view"
       ? [
         /enhance:\s*\{[\s\S]*?unavailableReason: promptEnhance\.unavailableReason,/,
         /<EnhanceControl[\s\S]*?unavailableReason=\{promptEnhance\.unavailableReason\}/,
@@ -265,16 +256,17 @@ assert.match(
 );
 assert.match(
   addMenuShared,
-  /\{enhanceUnavailable \? <MenuNote>\{enhanceUnavailable\}<\/MenuNote> : null\}/,
+  /description=\{enhanceUnavailable\}/,
   "the menu shows why Enhance is unavailable instead of hiding it",
 );
 
-// Surface-specific mode + context wiring.
 assert.match(
-  home,
-  /mode: destination === "board" \? "task" : "chat"/,
-  "home optimizes for the active Chat/Task destination",
+  addMenuShared,
+  /\{description && <small className="composer-plus__description">\{description\}<\/small>\}/,
+  "the unavailable reason appears alongside the Enhance action label",
 );
+
+// Surface-specific mode + context wiring.
 assert.match(
   chat,
   /mode: preparedPromptEnhancement\.mode/,

@@ -11,6 +11,7 @@
  * A click here traces; it does not open. The chain strip above is the drilldown.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, useCallback } from "react";
 import { Icon } from "@/lib/icon";
 import { ChartDot, StateTag } from "./chart-room-parts";
@@ -160,16 +161,16 @@ export function ChartRoomGraph({
       </div>
 
       <div className="cr-graph__zoom">
-        <button type="button" className="cr-icon-btn focus-ring" aria-label="Zoom out" onClick={onZoomOut}>
+        <CovenButton variant="ghost" density="compact" size="icon" type="button" className="focus-ring" aria-label="Zoom out" onClick={onZoomOut}>
           <Icon name="ph:minus" width={11} height={11} aria-hidden />
-        </button>
+        </CovenButton>
         <span className="cr-mono">{Math.round(zoom * 100)}%</span>
-        <button type="button" className="cr-icon-btn focus-ring" aria-label="Zoom in" onClick={onZoomIn}>
+        <CovenButton variant="ghost" density="compact" size="icon" type="button" className="focus-ring" aria-label="Zoom in" onClick={onZoomIn}>
           <Icon name="ph:plus" width={11} height={11} aria-hidden />
-        </button>
-        <button type="button" className="cr-btn cr-btn--quiet focus-ring" onClick={onFit}>
+        </CovenButton>
+        <CovenButton variant="ghost" density="compact" type="button" className="focus-ring" onClick={onFit}>
           Fit
-        </button>
+        </CovenButton>
       </div>
     </div>
   );

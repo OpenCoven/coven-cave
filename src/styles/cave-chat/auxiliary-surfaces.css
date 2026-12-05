@@ -221,8 +221,7 @@
 }
 
 /* ── Workspace (code) rail ─────────────────────────────────────────────
-   Vertical tab strip · header · active panel. Gold accents mirror the
-   composer control pills (--composer-pill-gold) and the .cnav count. */
+   Vertical tab strip, header and active panel. */
 .workspace-rail {
   display: flex;
   flex-direction: row;
@@ -260,8 +259,8 @@
 }
 
 .workspace-rail--fullscreen .workspace-rail__tab {
-  width: 34px;
-  height: 34px;
+  width: var(--space-8);
+  height: var(--space-8);
 }
 
 /* Rail entrance + tab-switch motion.
@@ -307,53 +306,29 @@
    compact toggle button in the scope-tabs header (a </> glyph with the pending
    change-count badge). The sheet slides in from the right edge; reduced-motion
    zeroes the slide (mirrors the workspace-rail entrance convention above). */
-.mobile-code-rail-toggle {
+.mobile-code-rail-toggle,
+.workspace-rail__tab {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
-  border-radius: var(--radius-control);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
 }
-.mobile-code-rail-toggle:hover {
-  color: var(--text-primary);
-  background: color-mix(in oklch, var(--foreground) 6%, transparent);
-}
-.mobile-code-rail-toggle[aria-expanded="true"] {
-  color: var(--composer-pill-gold, oklch(0.81 0.105 83));
-  border-color: color-mix(in oklch, var(--composer-pill-gold, oklch(0.81 0.105 83)) 42%, transparent);
-  background: color-mix(in oklch, var(--composer-pill-gold, oklch(0.81 0.105 83)) 12%, transparent);
-}
+
+.mobile-code-rail-toggle[aria-expanded="true"],
+.workspace-rail__tab[aria-pressed="true"],
 .chat-scope-group-btn.is-active {
-  color: var(--accent-presence);
+  color: color-mix(in oklch, var(--accent-presence) 45%, var(--foreground));
   border-color: color-mix(in oklch, var(--accent-presence) 42%, transparent);
   background: color-mix(in oklch, var(--accent-presence) 12%, transparent);
 }
-.mobile-code-rail-toggle__badge {
+
+.workspace-rail__tab[aria-pressed="true"]::before {
+  content: "";
   position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 var(--space-1);
-  display: grid;
-  place-items: center;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  width: var(--ring-width);
+  height: var(--space-3);
   border-radius: var(--radius-pill);
-  background: var(--composer-pill-gold, oklch(0.81 0.105 83));
-  color: oklch(0.22 0.02 83);
-  font-size: 9.5px;
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+  background: currentColor;
+  transform: translateY(-50%);
 }
 
 @keyframes mobile-code-rail-sheet-in {
@@ -386,48 +361,25 @@
   border-right: 1px solid var(--border-hairline);
 }
 
-.workspace-rail__tab {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-control);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-.workspace-rail__tab:hover {
-  color: var(--text-primary);
-  background: color-mix(in oklch, var(--foreground) 6%, transparent);
-}
-.workspace-rail__tab.is-active {
-  color: var(--composer-pill-gold, oklch(0.81 0.105 83));
-  border-color: color-mix(in oklch, var(--composer-pill-gold, oklch(0.81 0.105 83)) 42%, transparent);
-  background: color-mix(in oklch, var(--composer-pill-gold, oklch(0.81 0.105 83)) 12%, transparent);
-}
-
 .workspace-rail__badge {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 15px;
-  height: 15px;
+  min-width: var(--space-4);
+  height: var(--space-4);
+  justify-content: center;
   padding: 0 var(--space-1);
-  display: grid;
-  place-items: center;
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--composer-pill-gold, oklch(0.81 0.105 83));
-  color: oklch(0.22 0.02 83);
-  font-size: 9.5px;
-  font-weight: 600;
+  background: var(--accent-presence);
+  color: var(--accent-presence-foreground);
+  font-size: var(--text-2xs);
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+.mobile-code-rail-toggle[data-variant="ghost"] > .workspace-rail__badge,
+.workspace-rail__tab > .workspace-rail__badge {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-1));
+  inset-inline-end: calc(-1 * var(--space-1));
 }
 
 .workspace-rail__body {
@@ -461,26 +413,17 @@
   align-items: center;
   gap: 2px;
 }
-.workspace-rail__btn {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm);
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard);
-}
-.workspace-rail__btn:hover {
-  color: var(--text-primary);
-  background: color-mix(in oklch, var(--foreground) 6%, transparent);
-}
-.workspace-rail__btn.is-on {
-  color: var(--composer-pill-gold, oklch(0.81 0.105 83));
+@media (pointer: coarse) {
+  .mobile-code-rail-toggle,
+  .mobile-code-rail-sheet__panel .workspace-rail__tab,
+  .mobile-code-rail-sheet__panel .workspace-rail__actions > button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .mobile-code-rail-sheet__panel .workspace-rail__strip {
+    flex-basis: calc(var(--touch-target) + var(--space-2));
+  }
 }
 
 .workspace-rail__pane {
@@ -1030,10 +973,7 @@
 
 /* ── Chat Settings tab (chat surface → Settings scope) ───────────────────────
    Settings.dc.html redesign: page column, kicker + hint over one bordered
-   translucent card, child rows dimming as a block under the master switch.
-   The switch is a scoped restyle — the shared .settings-switch (dashboard.css)
-   is pinned by other surfaces' tests and uses a solid accent fill, while this
-   one follows the tint recipe (accent 15% fill / 38% border, solid knob). */
+   translucent card, child rows dimming as a block under the master switch. */
 .chat-settings {
   display: flex;
   flex-direction: column;
@@ -1105,51 +1045,6 @@
   opacity: 0.45;
   pointer-events: none;
 }
-.chat-settings__switch {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: flex-start;
-  width: 36px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--bg-base);
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-/* Inset negative hit-area keeps the small control comfortably tappable. */
-.chat-settings__switch::after {
-  content: "";
-  position: absolute;
-  inset: -12px;
-}
-.chat-settings__switch:disabled {
-  cursor: default;
-}
-.chat-settings__knob {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-pill);
-  background: var(--text-muted);
-  /* 2px track inset without off-scale padding: nudge the knob off the edge. */
-  transform: translateX(2px);
-  transition: background var(--duration-fast) var(--ease-standard);
-}
-.chat-settings__switch.is-on {
-  justify-content: flex-end;
-  border-color: color-mix(in oklch, var(--accent-presence) 38%, var(--border-hairline));
-  background: color-mix(in oklch, var(--accent-presence) 15%, transparent);
-}
-.chat-settings__switch.is-on .chat-settings__knob {
-  transform: translateX(-2px);
-  background: var(--accent-presence);
-}
 .chat-settings__days {
   display: flex;
   flex: none;
@@ -1157,17 +1052,6 @@
   gap: var(--space-2);
   font-size: var(--text-sm);
   color: var(--text-muted);
-}
-.chat-settings__days-input {
-  width: 64px;
-  min-height: 32px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--bg-base);
-  font-size: var(--text-base);
-  text-align: center;
-  color: var(--text-primary);
 }
 .chat-settings__save {
   margin-top: var(--space-2);

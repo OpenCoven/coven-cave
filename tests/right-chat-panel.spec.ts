@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 const FAMILIARS = [
   { id: "cody", display_name: "Cody", role: "Implementer", status: "active", icon: "ph:code" },
@@ -71,6 +72,9 @@ async function boot(page: Page) {
     id: "panel-project", name: "Panel project", root: "/repo", access: "write",
     createdAt: "2026-08-01T10:00:00.000Z", updatedAt: "2026-08-01T10:00:00.000Z",
   };
+  await installCompletedFirstUse(page, {
+    project, familiarIds: ["cody"], actingFamiliarId: "cody", permissionMode: "full",
+  });
   await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [project] } }));
   await page.route("**/api/queue/project", (route) => route.fulfill({
     json: { ok: true, projectId: project.id, project },
@@ -78,6 +82,10 @@ async function boot(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "cody");
+    // This journey browses All projects and explicitly changes familiar scope;
+    // a concrete saved launch default must not replace that browsing choice.
+    localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify(null));
+    localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": ["cody"] }));
     if (!sessionStorage.getItem("cave:e2e:right-chat-pref-seeded")) {
       localStorage.setItem("cave:shell:right-chat-open", "0");
       localStorage.setItem("cave:shell:right-chat-width", "360");
@@ -113,12 +121,63 @@ async function boot(page: Page) {
   await page.waitForSelector(".shell-frame", { timeout: 30_000 });
 }
 
+test("Chat rail actions share visible focus and touch-sized controls @canonical-chat-rail", async ({ page }, testInfo) => {
+  await boot(page);
+  const toggle = page.getByRole("button", { name: "Open Chat panel" });
+  await toggle.click();
+  const panel = page.getByRole("complementary", { name: "Chat panel" });
+  const toolbar = panel.getByRole("toolbar", { name: "Chat panel controls" });
+  const close = toolbar.getByRole("button", { name: "Close Chat panel" });
+  const newChat = toolbar.getByRole("button", { name: "New Chat panel chat" });
+  await expect(newChat).toBeEnabled();
+  const actions = toolbar.locator(".right-chat__icon-button");
+  const count = await actions.count();
+  expect(count).toBeGreaterThanOrEqual(2);
+  for (const action of await actions.all()) {
+    await expect(action).toHaveAttribute("data-slot", "button");
+    await expect(action).toHaveAttribute("data-variant", "ghost");
+    const box = await action.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(panel).toHaveAttribute("data-session-id", "cody-new");
+  const popOut = toolbar.getByRole("button", { name: "Open Chat in its own window" });
+  if (testInfo.project.use.isMobile) {
+    await expect(popOut).toHaveCount(0);
+  } else {
+    const [popup] = await Promise.all([page.waitForEvent("popup"), popOut.click()]);
+    await expect(popup).toHaveURL(url => url.pathname === "/quick-chat"
+      && url.searchParams.get("familiar") === "cody" && url.searchParams.get("session") === "cody-new");
+    await expect(toolbar).toBeHidden();
+    await popup.close();
+    await toggle.click();
+  }
+  await newChat.focus();
+  await page.keyboard.press("Space");
+  await expect(panel).toHaveAttribute("data-session-id", "new");
+  await close.focus();
+  await expect(close).toBeFocused();
+  expect(await close.evaluate(el => {
+    const style = getComputedStyle(el);
+    return el.matches(":focus-visible") && (style.outlineStyle !== "none" || style.boxShadow !== "none");
+  })).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(toolbar).toBeHidden();
+  await expect(toggle).toBeVisible();
+});
+
 test("desktop keeps the panel across surfaces and supports a second Chat conversation", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop");
   await boot(page);
 
   const toggle = page.getByRole("button", { name: "Open Chat panel" });
-  await toggle.click();
+  await Promise.all([
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return url.pathname === "/api/sessions/list" && url.searchParams.get("familiarId") === "cody";
+    }),
+    toggle.click(),
+  ]);
   const panel = page.locator(".right-chat").first();
   const outerPanel = page.locator('[data-panel="true"]#right-chat');
   await expect(page.getByRole("button", { name: "Close Chat panel" }).first()).toBeVisible();
@@ -181,13 +240,14 @@ test("desktop keeps the panel across surfaces and supports a second Chat convers
     await page.keyboard.press("ControlOrMeta+b");
     await expect(sidebar).not.toHaveAttribute("aria-hidden", "true");
   }
+  const tasksDestination = sidebar.getByRole("button", { name: /^Tasks\b/ }).first();
+  await tasksDestination.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".chat-surface")).toHaveCount(0);
+  await expect(panel).toContainText("Newest Cody chat");
   const chatDestination = sidebar.getByRole("button", { name: /^Chat\b/ }).first();
-  // The keyboard resize above can leave the separator's expanded pointer
-  // target armed, so the first pointerdown here is swallowed as a zero-delta
-  // drag. A harmless first click clears that state so the real navigation
-  // click below lands normally.
-  await chatDestination.click();
-  await chatDestination.click();
+  await chatDestination.focus();
+  await page.keyboard.press("Enter");
   await expect(page.locator(".chat-surface")).toBeVisible();
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Newest Cody chat");
@@ -357,6 +417,10 @@ test("full-bleed right drawer's close control is reachable by keyboard", async (
 
 async function bootFixThread(page: Page, options: { selectedProjectId?: string | null; denyNovaAlpha?: boolean } = {}) {
   await isolateRuntime(page);
+  await installCompletedFirstUse(page, {
+    project: { id: "fix-project", name: "Fix project", root: "/repo" },
+    familiarIds: ["cody"], actingFamiliarId: "cody", permissionMode: "full",
+  });
   const selectedProjectId = options.selectedProjectId === undefined ? "fix-project" : options.selectedProjectId;
   const sends: Array<Record<string, unknown>> = [];
   const projectAuthorityReads: Array<string | null> = [];
@@ -386,6 +450,23 @@ async function bootFixThread(page: Page, options: { selectedProjectId?: string |
       detail: "The lookup tool cannot find project files.",
     }],
   };
+  let sweepReceipt: string | null = null;
+  await page.route("**/api/chat/signal-sweeps**", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { ok: true, available: true } });
+    const body = route.request().postDataJSON();
+    if (body.action === "prepare") {
+      expect(body.familiarId).toBe("cody");
+      expect(body.sourceReportId).toBe(report.id);
+      expect(body.identities).toEqual(["blocker:lookup"]);
+      if (sweepReceipt && body.expectedPrevious?.["blocker:lookup"] !== sweepReceipt) {
+        return route.fulfill({ status: 409, json: { ok: false, error: "Review the existing fix before retrying.", receipts: { "blocker:lookup": sweepReceipt } } });
+      }
+      sweepReceipt = crypto.randomUUID();
+      return route.fulfill({ json: { ok: true, requestId: sweepReceipt, accepted: ["blocker:lookup"], receipts: { "blocker:lookup": sweepReceipt } } });
+    }
+    if (body.action === "release" && body.requestId === sweepReceipt) sweepReceipt = null;
+    return route.fulfill({ json: { ok: true } });
+  });
   const fixtureSessionId = "fix-thread-new";
   const fixtureReply = "Fix response complete.";
   await page.addInitScript(({ selectedProjectId }) => {
@@ -414,7 +495,8 @@ async function bootFixThread(page: Page, options: { selectedProjectId?: string |
       id: fixtureSessionId,
       title: "Fix thread",
       familiarId: sends[0].familiarId,
-      project_root: sends[0].projectRoot,
+      project_root: sends[0].projectRoot ?? "",
+      noProject: sends[0].noProject === true,
       updated_at: "2026-09-09T00:00:00.000Z",
     }] : [];
     return route.fulfill({ json: { ok: true, sessions: [...sessions, ...fixSessions] } });
@@ -477,8 +559,8 @@ test("fix-thread popup opens sidechat and sends once without replacing main Chat
   const card = page.getByRole("article", { name: "Thread Signal" });
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: /Broken lookup/ }).click();
-  await card.getByRole("button", { name: "Fix in new thread", exact: true }).click();
-  await expect(card.getByRole("button", { name: "Fix in new thread", exact: true })).toBeDisabled();
+  await card.getByRole("button", { name: "Fix in Build", exact: true }).click();
+  await expect(card.getByRole("button", { name: "Fix in Build", exact: true })).toBeDisabled();
 
   const panel = page.locator(".right-chat").first();
   await expect(panel).toHaveAttribute("aria-hidden", "false");
@@ -519,7 +601,7 @@ test("fix-thread bridge retains the requested actor when main Chat belongs to an
   await expect.poll(() => fixture.sends.length).toBe(1);
   expect(fixture.sends[0]).toMatchObject({
     familiarId: "nova",
-    projectRoot: "/repo",
+    noProject: true,
     prompt: "Repair Nova's lookup without replacing Cody.",
   });
   const panel = page.locator(".right-chat").first();
@@ -527,7 +609,13 @@ test("fix-thread bridge retains the requested actor when main Chat belongs to an
   await expect(fixture.main.getByText("Main conversation stays here.", { exact: true })).toBeVisible();
   await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
   await expect(page).toHaveURL(/#chat-cody-new$/);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cave:workspace:familiar-scope-by-project:v1") ?? "{}")["fix-project"])).toEqual(["cody"]);
+  await expect(page.getByRole("button", { name: /Switch familiar.*Cody/ })).toBeVisible();
+  const follow = panel.getByRole("button", { name: "Follow main chat" });
+  await expect(follow).toHaveAttribute("data-slot", "button");
+  await follow.click();
+  await expect(follow).toHaveCount(0);
+  await expect(panel).toHaveAttribute("data-session-id", "cody-new");
+  await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
   expect(fixture.sends).toHaveLength(1);
 });
 
@@ -623,7 +711,7 @@ test("mobile fix handoff opens the Chat drawer and restores the main draft on cl
   expect(fixture.sends).toHaveLength(1);
 });
 
-test("fix-thread source lookup failure releases only its launch guard for retry", async ({ page }, testInfo) => {
+test("fix-thread source lookup failure remains unsent and supports explicit retry", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop");
   const fixture = await bootFixThread(page, { selectedProjectId: null });
   let rejectSource = true;
@@ -638,12 +726,12 @@ test("fix-thread source lookup failure releases only its launch guard for retry"
   await page.getByRole("menuitem", { name: "Reflect on this thread", exact: true }).click();
   const card = page.getByRole("article", { name: "Thread Signal" });
   await card.getByRole("button", { name: /Broken lookup/ }).click();
-  const fix = card.getByRole("button", { name: "Fix in new thread", exact: true });
+  const fix = card.getByRole("button", { name: "Fix in Build", exact: true });
   await fix.click();
-  await expect(card.getByText("Couldn't open the Chat panel", { exact: true })).toBeVisible();
+  await expect(card.getByText("Couldn't load the source thread's project. Try again.", { exact: true })).toBeVisible();
   await expect(fix).toBeEnabled();
   expect(fixture.sends).toHaveLength(0);
-  await fix.click();
+  await card.getByRole("button", { name: "Retry fix after changes", exact: true }).click();
   await expect.poll(() => fixture.sends.length).toBe(1);
   await expect(fix).toBeDisabled();
 });
@@ -667,7 +755,7 @@ test("superseding a pending fix request makes its original action retryable", as
     await page.getByRole("menuitem", { name: "Reflect on this thread", exact: true }).click();
     const card = page.getByRole("article", { name: "Thread Signal" });
     await card.getByRole("button", { name: /Broken lookup/ }).click();
-    const fix = card.getByRole("button", { name: "Fix in new thread", exact: true });
+    const fix = card.getByRole("button", { name: "Fix in Build", exact: true });
     await fix.click();
     await expect(fix).toBeDisabled();
     await expect.poll(() => intercepted).toBe(true);
@@ -694,9 +782,10 @@ test("failure from another window releases the originating fix action", async ({
       document.documentElement.dataset.fixRequest = (event as CustomEvent<{ requestId: string }>).detail.requestId;
     }, { capture: true, once: true });
   });
-  const fix = card.getByRole("button", { name: "Fix in new thread", exact: true });
+  const fix = card.getByRole("button", { name: "Fix in Build", exact: true });
   await fix.click();
   await expect(fix).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.fixRequest ?? "")).toMatch(/^[a-f0-9-]{36}$/);
   const requestId = await page.evaluate(() => document.documentElement.dataset.fixRequest!);
   const other = await context.newPage();
   try {

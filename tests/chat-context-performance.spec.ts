@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { now, setup, openThread, switchProject } from "./chat-context-fixture";
+import { now, setup, openThread, switchFamiliar, switchComposeProject } from "./chat-context-fixture";
+import { openChatFilter } from "./fixtures/chat-filter";
 
-test("reselecting the composer project preserves its draft across global and local selections", async ({ page }) => {
+test("composer project drafts stay isolated across familiar filtering", async ({ page }) => {
   await setup(page);
   await page.keyboard.press("Alt+2");
-  await switchProject(page, "alpha");
+  await switchComposeProject(page, "alpha");
   const main = page.getByTestId("chat-main");
   const composer = main.getByRole("textbox", { name: "Message", exact: true });
   await composer.fill("Alpha draft remains Alpha");
@@ -18,10 +19,10 @@ test("reselecting the composer project preserves its draft across global and loc
   await main.getByRole("button", { name: /^Project:/ }).click();
   await page.locator(".cave-project-picker__row").filter({ hasText: "Context alpha" }).first().locator(".ui-popover-item").click();
   await expect(composer).toHaveValue("Alpha draft remains Alpha");
-  await switchProject(page, "beta");
-  await expect(composer).toHaveValue("Beta stays separate");
-  await switchProject(page, "alpha");
+  await switchFamiliar(page, "All familiars");
   await expect(composer).toHaveValue("Alpha draft remains Alpha");
+  await switchComposeProject(page, "beta");
+  await expect(composer).toHaveValue("Beta stays separate");
 });
 
 for (const clearFirst of [false, true]) {
@@ -61,23 +62,19 @@ for (const clearFirst of [false, true]) {
   });
 }
 
-test("explicit familiar selection navigates even when project browsing already selected it", async ({ page }) => {
+test("familiar filtering preserves the open conversation and draft", async ({ page }) => {
   await setup(page, "sage");
   await openThread(page, "A");
-  await switchProject(page, "beta");
   const main = page.getByTestId("chat-main");
-  await expect(main.locator('[data-turn-id="context-a-999"]')).toBeAttached();
-  const switcher = page.locator(".workspace-context-switcher:visible").first();
-  await expect(switcher.getByRole("button", { name: /^Switch familiar/ })).toContainText("Sage");
-  await switcher.getByRole("button", { name: /^Switch familiar/ }).click();
-  await page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: "Sage" }).click();
-  await expect(main.getByRole("textbox", { name: "Message", exact: true })).toHaveAttribute("placeholder", "Message Sage…");
-  await expect(main.locator("[data-turn-id]")).toHaveCount(0);
   const composer = main.getByRole("textbox", { name: "Message", exact: true });
-  await composer.fill("Sage draft survives reselection");
-  await switcher.getByRole("button", { name: /^Switch familiar/ }).click();
+  await composer.fill("Cody draft survives filtering");
+  const filter = await openChatFilter(page);
+  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
   await page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: "Sage" }).click();
-  await expect(composer).toHaveValue("Sage draft survives reselection");
+  await filter.close();
+  await expect(main.locator('[data-turn-id="context-a-999"]')).toBeAttached();
+  await expect(composer).toHaveValue("Cody draft survives filtering");
+  await expect(composer).toHaveAttribute("placeholder", "Message Cody…");
 });
 
 test("palette familiar selection opens a composer from the Projects tab", async ({ page }) => {
@@ -92,8 +89,9 @@ test("palette familiar selection opens a composer from the Projects tab", async 
   await expect(main.locator("[data-turn-id]")).toHaveCount(0);
 });
 
-test("project browsing filters the rail without rebinding the open conversation or its draft", async ({ page }) => {
-  await setup(page);
+test("familiar browsing filters the rail without rebinding the open conversation or its draft", async ({ page }) => {
+  await setup(page, "sage");
+  await switchFamiliar(page, "All familiars");
   await openThread(page, "B");
   const composer = page.getByTestId("chat-main").locator("textarea").first();
   await composer.fill("Draft only for B");
@@ -103,11 +101,9 @@ test("project browsing filters the rail without rebinding the open conversation 
   await openThread(page, "B");
   await expect(composer).toHaveValue("Draft only for B");
 
-  await switchProject(page, "alpha");
-  // The project filter lists only Alpha's thread; the still-open Beta thread
-  // stays reachable in its own "Outside this project" section (#5585).
-  const outside = page.locator('.chat-inner-rail section[aria-label="Open chat outside this project"]');
-  const filteredTitles = page.locator('.chat-inner-rail section:not([aria-label="Open chat outside this project"]) .cnav__thread-title');
+  await switchFamiliar(page, "Cody");
+  const outside = page.locator('.chat-inner-rail section[aria-label="Open chat outside these filters"]');
+  const filteredTitles = page.locator('.chat-inner-rail section:not([aria-label="Open chat outside these filters"]) .cnav__thread-title');
   await expect(filteredTitles).toHaveCount(1);
   await expect(filteredTitles).toHaveAttribute("title", "Context thread A");
   await expect(outside.locator(".cnav__thread-title")).toHaveAttribute("title", "Context thread B");
@@ -115,9 +111,7 @@ test("project browsing filters the rail without rebinding the open conversation 
   await expect(page.getByTestId("chat-main").locator('[data-turn-id="context-b-999"]')).toBeAttached();
   await page.screenshot({ path: test.info().outputPath("project-browse.png") });
 
-  await page.keyboard.press("Alt+2");
-  await expect(composer).toHaveValue("");
-  await expect(page.getByTestId("chat-main").locator("[data-turn-id]")).toHaveCount(0);
+
 });
 
 test("rail intent prefetch and full-history find never require mounting the whole transcript", async ({ page }) => {
@@ -187,7 +181,7 @@ test("Find navigation survives a queued tail scroll before the selected window c
   const search = main.getByRole("search", { name: "Find in conversation" });
   await composer.fill("Keep this reply while searching");
   await composer.press("ControlOrMeta+f");
-  await search.getByRole("textbox", { name: "Find in conversation" }).fill("context-a message");
+  await search.getByRole("searchbox", { name: "Find in conversation" }).fill("context-a message");
   await expect(page.locator("html")).toHaveAttribute("data-find-queued-scroll", "delivered");
   await expect(main.locator('[data-turn-id="context-a-0"]')).toBeAttached();
   await expect(main.locator("[data-turn-id]")).toHaveCount(60);
@@ -214,7 +208,7 @@ test("Escape closes find from its controls, results and paging without losing co
   for (const target of ["toggle", "result", "page"] as const) {
     await composer.focus();
     await composer.press("ControlOrMeta+f");
-    await search.getByRole("textbox", { name: "Find in conversation" }).fill("context-a message");
+    await search.getByRole("searchbox", { name: "Find in conversation" }).fill("context-a message");
     await expect(search.locator(".cave-find-hit")).toHaveCount(40);
     const control = target === "toggle" ? search.getByRole("button", { name: "Match case", exact: true })
       : target === "result" ? search.locator(".cave-find-hit").first()
@@ -233,12 +227,12 @@ test("blank project drafts stay isolated and first-send context freezes before s
   await page.keyboard.press("Alt+2");
   const main = page.getByTestId("chat-main");
   const composer = main.locator("textarea").first();
-  await switchProject(page, "alpha");
+  await switchComposeProject(page, "alpha");
   await composer.fill("Alpha only");
-  await switchProject(page, "beta");
+  await switchComposeProject(page, "beta");
   await expect(composer).toHaveValue("");
   await composer.fill("Beta only");
-  await switchProject(page, "alpha");
+  await switchComposeProject(page, "alpha");
   await expect(composer).toHaveValue("Alpha only");
 
   const roots: string[] = [];
@@ -255,7 +249,7 @@ test("blank project drafts stay isolated and first-send context freezes before s
     await expect.poll(() => roots.length).toBe(1);
     expect(roots).toEqual(["/context/alpha"]);
     await composer.fill("Follow-up for Alpha");
-    await switchProject(page, "beta");
+    await switchFamiliar(page, "Sage");
     await expect(composer).toHaveValue("Follow-up for Alpha");
     expect(roots).toEqual(["/context/alpha"]);
   } finally {
@@ -263,46 +257,86 @@ test("blank project drafts stay isolated and first-send context freezes before s
   }
 });
 
-test("late session recency cannot move an inferred first-send project or its promotion draft", async ({ page }) => {
+test("late session recency cannot assign a project to an untagged send or its promotion draft", async ({ page }) => {
   let releaseSessions!: () => void;
   const pendingSessions = new Promise<void>((resolve) => { releaseSessions = resolve; });
   let releaseSend!: () => void;
   const pendingSend = new Promise<void>((resolve) => { releaseSend = resolve; });
-  const roots: string[] = [];
+  const sent: boolean[] = [];
   await setup(page, "cody", pendingSessions);
-  const switcher = page.locator(".workspace-context-switcher:visible").first();
-  await switcher.getByRole("button", { name: /^Switch project:/ }).click();
-  await page.locator(".ui-popover-item").filter({ hasText: /^All projects$/ }).click();
-  await expect(switcher.getByRole("button", { name: /^Switch project:/ })).toContainText("All projects");
+  await expect(page.locator(".workspace-titlebar-context").getByRole("button", { name: /Switch familiar.*Cody/ })).toBeVisible();
   await page.route("**/api/chat/send", async (route) => {
-    roots.push(route.request().postDataJSON().projectRoot);
+    const body = route.request().postDataJSON();
+    sent.push(body.noProject === true && body.projectRoot === undefined);
     await pendingSend;
     await route.fulfill({
       contentType: "text/event-stream",
       body: [
-        { kind: "session", sessionId: "inferred-alpha" },
-        { kind: "done", sessionId: "inferred-alpha" },
+        { kind: "session", sessionId: "untagged" },
+        { kind: "done", sessionId: "untagged" },
       ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
     });
   });
   try {
     const main = page.getByTestId("chat-main");
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
-    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Context alpha");
-    await composer.fill("Send from inferred Alpha");
+    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Familiar workspace");
+    await composer.fill("Send from an untagged draft");
     await composer.press("Enter");
-    await expect.poll(() => roots).toEqual(["/context/alpha"]);
-    await composer.fill("Inferred Alpha follow-up");
+    await expect.poll(() => sent).toEqual([true]);
+    await composer.fill("Untagged follow-up");
     releaseSessions();
     await expect(page.locator(".cnav__thread-main").filter({ hasText: "Context thread B" }).first()).toBeVisible();
-    await expect(composer).toHaveValue("Inferred Alpha follow-up");
-    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Context alpha");
+    await expect(composer).toHaveValue("Untagged follow-up");
+    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Familiar workspace");
     releaseSend();
-    await expect.poll(() => page.evaluate(() => location.hash)).toBe("#chat-inferred-alpha");
-    await expect(composer).toHaveValue("Inferred Alpha follow-up");
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe("#chat-untagged");
+    await expect(composer).toHaveValue("Untagged follow-up");
   } finally {
     releaseSessions();
     releaseSend();
+  }
+});
+
+test("first send can choose an authorized project after the familiar workspace is refused", async ({ page }) => {
+  let releaseSessions!: () => void;
+  const pendingSessions = new Promise<void>((resolve) => { releaseSessions = resolve; });
+  const sends: Record<string, unknown>[] = [];
+  const message = "The familiar workspace overlaps a registered project. Select the project to continue.";
+  await setup(page, "cody", pendingSessions);
+  await page.route("**/api/chat/send", (route) => {
+    const request = route.request().postDataJSON();
+    sends.push(request);
+    if (request.noProject === true) {
+      return route.fulfill({ status: 403, json: { ok: false, code: "project_access_denied", error: message } });
+    }
+    return route.fulfill({
+      contentType: "text/event-stream",
+      body: 'id: 1\ndata: {"kind":"assistant_chunk","text":"The project answer arrived."}\n\nid: 2\ndata: {"kind":"done","sessionId":"workspace-project-recovery"}\n\n',
+    });
+  });
+
+  try {
+    const chat = page.getByTestId("chat-main");
+    await expect(chat.getByRole("button", { name: /^Project:/ })).toContainText("Familiar workspace");
+    const composer = chat.getByRole("textbox", { name: "Message", exact: true });
+    await composer.fill("Keep my first message");
+    await composer.press("Enter");
+
+    await expect(chat.getByText(message, { exact: true })).toBeVisible();
+    const picker = chat.getByRole("combobox", { name: "Pick a project to run this chat in" });
+    await expect(picker).toBeEnabled();
+    await expect(chat.getByText("Couldn't load chat history", { exact: true })).toHaveCount(0);
+    expect(sends).toHaveLength(1);
+    expect(sends[0]).toMatchObject({ sessionId: null, noProject: true });
+
+    await picker.selectOption("alpha");
+    await expect(chat.getByText("The project answer arrived.", { exact: true })).toBeVisible();
+    expect(sends).toHaveLength(2);
+    expect(sends[1]).toMatchObject({ sessionId: null, prompt: sends[0].prompt, projectRoot: "/context/alpha" });
+    expect(sends[1]).not.toHaveProperty("noProject");
+  } finally {
+    releaseSessions();
   }
 });
 
@@ -350,7 +384,6 @@ test("a remote-host handoff carries follow-up text through its owned session pro
 for (const departure of ["project", "new-chat"] as const) {
   test(`a delayed runtime save cannot send or move a draft after ${departure} departure`, async ({ page }) => {
     await setup(page);
-    await switchProject(page, "alpha");
     const priorComposer = await page.getByTestId("chat-main").getByRole("textbox", { name: "Message", exact: true }).elementHandle();
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", {
       detail: { familiarId: "cody", projectRoot: "/context/alpha" },
@@ -541,4 +574,25 @@ test("daily notes generate and backfill only missing active days", async ({ page
   await page.setViewportSize({ width: 740, height: 900 });
   await expect(generate).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("daily-notes-light-tide.png") });
+});
+
+test("the new chat rail selects recipients without exposing thread mutations", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  const rail = page.locator(".workspace-sidebar:visible").first();
+  const expand = page.getByRole("button", { name: "Expand chat list", exact: true });
+  if (await expand.isVisible()) await expand.click();
+  await rail.getByRole("button", { name: "Select", exact: true }).click();
+  const row = rail.getByRole("checkbox").first();
+  await row.click();
+  await expect(row).toBeChecked();
+  await expect(rail.getByRole("button", { name: /^Delete thread/ })).toHaveCount(0);
+  await expect(rail.getByRole("button", { name: "Broadcast" })).toBeEnabled();
+  await page.screenshot({ path: info.outputPath("chat-selection.png"), animations: "disabled" });
+  await row.press("Escape");
+  await expect(rail.getByRole("button", { name: "Select", exact: true })).toBeFocused();
+  await page.keyboard.press("Alt+2");
+  const dashboard = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
+  await expect(dashboard.getByRole("heading", { name: "Chat with Cody" })).toBeVisible();
+  await dashboard.screenshot({ path: info.outputPath("chat-launcher.png"), animations: "disabled" });
 });

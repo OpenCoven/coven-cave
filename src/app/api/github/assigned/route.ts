@@ -3,6 +3,8 @@ import type { GitHubItem } from "@/lib/github-tasks";
 import { resolveGitHubToken } from "@/lib/github-token";
 import { createSwrCache } from "@/lib/swr-cache";
 import { githubTokenIdentity } from "@/lib/server/github-item-cache";
+import { upstreamFailureAnswer } from "@/lib/server/upstream-answer";
+import { upstreamFetch } from "@/lib/server/upstream-fetch";
 import {
   failedSource,
   isPartial,
@@ -61,9 +63,9 @@ async function fetchSource<T>(
   parse: (body: T, linkHeader: string | null) => { items: GitHubItem[]; meta: AssignedSourceMeta },
 ): Promise<{ items: GitHubItem[]; meta: AssignedSourceMeta; unauthorized?: boolean }> {
   try {
-    const res = await fetch(url, { headers });
+    const res = await upstreamFetch("github", url, { headers });
     if (res.status === 401) return { items: [], meta: failedSource("HTTP 401"), unauthorized: true };
-    if (!res.ok) return { items: [], meta: failedSource(`GitHub API error: HTTP ${res.status}`) };
+    if (!res.ok) return { items: [], meta: failedSource(upstreamFailureAnswer(res, "GitHub", `GitHub API error: HTTP ${res.status}`).body.error) };
     const body = (await res.json()) as T;
     return parse(body, res.headers.get("link"));
   } catch (err) {
@@ -154,6 +156,9 @@ async function loadAssigned(token: string): Promise<Response> {
           state: item.state,
           updatedAt: item.updated_at,
           labels: item.labels?.map((l) => l.name) ?? [],
+          // The search API returns `draft` for PRs; a requested draft is
+          // still blocked, and the Reviews group says so (#5930).
+          draft: item.draft ?? false,
         }));
         return { items, meta: searchSource(items.length, body?.total_count) };
       },
@@ -172,6 +177,10 @@ async function loadAssigned(token: string): Promise<Response> {
           state: item.state,
           updatedAt: item.updated_at,
           labels: item.labels?.map((l) => l.name) ?? [],
+          // Your own PR (#5930): the Reviews group offers it when "Include my
+          // pull requests in Reviews" is on, and a draft reads differently.
+          authored: true,
+          draft: item.draft ?? false,
         }));
         return { items, meta: searchSource(items.length, body?.total_count) };
       },
@@ -203,13 +212,23 @@ async function loadAssigned(token: string): Promise<Response> {
     );
   }
 
-  // De-duplicate by url (keep first occurrence), then sort by updatedAt desc
-  const seen = new Set<string>();
+  // De-duplicate by url (keep first occurrence), then sort by updatedAt desc.
+  // The first copy wins, so an assigned PR you also wrote would lose the
+  // author:@me search's `authored` flag (#5930): merge it onto that copy.
+  // Its draft status too: the assigned (issues API) copy usually omits
+  // `draft`, which maps to false, and a self-review must not be offered on a
+  // draft because the first copy said nothing.
+  const seen = new Map<string, GitHubItem>();
   const all: GitHubItem[] = [];
   for (const item of [...assigned.items, ...review.items, ...created.items]) {
-    if (!seen.has(item.url)) {
-      seen.add(item.url);
-      all.push(item);
+    const first = seen.get(item.url);
+    if (!first) {
+      const copy = { ...item };
+      seen.set(item.url, copy);
+      all.push(copy);
+    } else {
+      if (item.authored) first.authored = true;
+      if (item.draft) first.draft = true;
     }
   }
   all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

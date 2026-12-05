@@ -59,16 +59,7 @@ test("filled action buttons pair the fill with its semantic foreground", async (
     board,
     /\.board-new-card-btn\s*\{[^}]*color:var\(--text-primary\)/,
   );
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-  // Both salem accent action states use the paired foreground, not hardcoded #fff.
-  assert.doesNotMatch(
-    css,
-    /\.salem-pf__action--primary\s*\{[^}]*background:\s*var\(--accent-presence\)[^}]*color:\s*#fff/,
-  );
-  assert.match(
-    css,
-    /\.salem-pf__action--primary\s*\{[^}]*color:\s*var\(--accent-presence-foreground\)/,
-  );
+
 });
 
 test("priority pills darken their text in light mode (WCAG contrast)", async () => {
@@ -108,8 +99,8 @@ test("table lightbox traps Tab and restores focus to its trigger (CHAT-D11-02)",
   // keyboard focus to <body> and Tab walks the page behind the dialog.
   const src = await read("./message-dom-wiring.ts");
   const fn = src.slice(src.indexOf("function openTableLightbox"));
-  assert.match(fn, /const returnFocus = document\.activeElement instanceof HTMLElement \? document\.activeElement : null;/);
-  assert.match(fn, /returnFocus\?\.focus\(\);/, "dismiss must restore focus to the Expand trigger");
+  assert.match(fn, /captureViewerFocus\(trigger, "\.cave-table-expand-btn"\)/, "track the opener across Markdown replacement");
+  assert.match(fn, /overlay\.remove\(\);\s+restoreFocus\(\);/, "restore focus after dismissing the dialog");
   assert.match(fn, /event\.key !== "Tab"/, "keydown handler must intercept Tab");
   assert.match(fn, /querySelectorAll<HTMLElement>\(FOCUSABLE\)/, "trap must cycle the shared FOCUSABLE set");
   assert.match(fn, /\(event\.shiftKey \? last : first\)\.focus\(\);/, "escaped focus must be recaptured into the dialog");
@@ -123,7 +114,7 @@ test("backdrop matchAccent switch carries its own accessible name (cave-rc09)", 
   const src = await read("./backdrop-settings.tsx");
   assert.match(
     src,
-    /role="switch"\s*aria-checked=\{prefs\.matchAccent\}\s*aria-label="Match accent to the image"/,
+    /<Switch\b\s*checked=\{prefs\.matchAccent\}\s*aria-label="Match accent to the image"/,
     "the matchAccent switch must carry an explicit aria-label",
   );
 });

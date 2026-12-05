@@ -558,6 +558,10 @@ async function mockResearchApis(page: Page, options: MockResearchApiOptions = {}
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:active-familiar", "researcher");
+    // Keep the room's explicit researcher scope when host defaults hydrate;
+    // this fixture exercises Rida's role across the workspace's projects.
+    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
+    window.localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": ["researcher"] }));
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({
@@ -1693,6 +1697,46 @@ test.describe("research desk tabs", () => {
     await expect(
       page.locator(".research-desk").getByRole("heading", { name: PROMPT_CREATED_MISSION.title }),
     ).toBeVisible();
+  });
+
+  test("Research mode keeps labels aligned and complete options reachable on narrow screens", async ({ page }, info) => {
+    await openResearchDesk(page);
+    await deskTab(page, /^Prompt/).click();
+    const picker = page.getByRole("button", { name: "Research mode", exact: true });
+    const menu = page.getByRole("menu", { name: "Research mode options" });
+    for (const width of [1280, 454, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await picker.press("ArrowDown");
+      const rows = menu.getByRole("menuitemradio");
+      await expect(rows).toHaveCount(5);
+      const layout = await rows.evaluateAll(items => items.map(item => {
+        const label = item.querySelector('[data-slot="select-option-label"]')!;
+        const detail = item.querySelector('[data-slot="select-option-detail"]')!;
+        return {
+          labelLeft: label.getBoundingClientRect().left,
+          detailLeft: detail.getBoundingClientRect().left,
+          height: item.getBoundingClientRect().height,
+          clipped: detail.scrollWidth > detail.clientWidth || detail.scrollHeight > detail.clientHeight,
+          right: item.getBoundingClientRect().right,
+        };
+      }));
+      for (const row of layout) {
+        expect(row.labelLeft).toBeCloseTo(layout[0].labelLeft, 0);
+        expect(row.detailLeft).toBeCloseTo(layout[0].detailLeft, 0);
+        expect(row.height).toBeGreaterThanOrEqual(44);
+        expect(row.clipped).toBe(false);
+        expect(row.right).toBeLessThanOrEqual(width);
+      }
+      await rows.first().press("End");
+      await expect(rows.last()).toBeFocused();
+      await menu.screenshot({ path: info.outputPath(`research-modes-${width}.png`) });
+      await rows.last().press("Escape");
+      await expect(picker).toBeFocused();
+    }
+    await picker.press("ArrowDown");
+    await menu.getByRole("menuitemradio").first().press("End");
+    await page.keyboard.press("Enter");
+    await expect(picker).toContainText("Deep loop");
   });
 
   test("Prompt shows the composer, opens the slash palette on '/', and the mode picker tracks typed intent", async ({ page }) => {

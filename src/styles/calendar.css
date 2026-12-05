@@ -220,7 +220,7 @@
   display: flex;
   justify-content: space-between;
   color: var(--text-muted);
-  font-family: var(--font-jetbrains-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-2xs);
 }
 

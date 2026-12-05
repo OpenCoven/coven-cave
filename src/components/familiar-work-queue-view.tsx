@@ -734,7 +734,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
       {/* Truthful-degradation banners. Text is static (only the tooltip carries
           the raw error) so role=alert doesn't re-announce every failing poll. */}
       {error ? (
-        <div className="fwq-banner fwq-banner--danger" role="alert" title={error}>
+        <div className="workspace-notice-surface fwq-banner fwq-banner--danger" role="alert" title={error}>
           <Icon name="ph:warning-circle" width={14} aria-hidden />
           <span className="fwq-banner-text">Couldn&apos;t refresh the queue — showing earlier data.</span>
           <Button variant="ghost" size="xs" leadingIcon="ph:arrow-clockwise" onClick={() => void load()}>
@@ -743,7 +743,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
         </div>
       ) : null}
       {issuesDegraded ? (
-        <div className="fwq-banner fwq-banner--warn" role="status">
+        <div className="workspace-notice-surface fwq-banner fwq-banner--warn" role="status">
           <Icon name="ph:plugs" width={14} aria-hidden />
           <span className="fwq-banner-text">
             GitHub issues unavailable — showing PRs only; ready issues and post-merge cleanup are hidden.
@@ -751,7 +751,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
         </div>
       ) : null}
       {prsDegraded ? (
-        <div className="fwq-banner fwq-banner--warn" role="status" title={prsDegraded}>
+        <div className="workspace-notice-surface fwq-banner fwq-banner--warn" role="status" title={prsDegraded}>
           <Icon name="ph:plugs" width={14} aria-hidden />
           <span className="fwq-banner-text">
             GitHub PR bridge unavailable — showing ready issues only; PR lanes are hidden.
@@ -813,18 +813,13 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
             return (
               <section key={lane.key} className={`fwq-lane fwq-lane--${LANE_TONE[lane.key]}`} aria-label={lane.title}>
                 <header className="fwq-lane-head">
-                  <button
+                  <button data-disclosure-trigger="verb"
                     type="button"
                     className="fwq-lane-toggle focus-ring-inset"
                     aria-expanded={!collapsed}
                     onClick={() => toggleLane(lane.key)}
                   >
-                    <Icon
-                      name="ph:caret-right-bold"
-                      width={11}
-                      className={`fwq-lane-caret${collapsed ? "" : " is-open"}`}
-                      aria-hidden
-                    />
+
                     <Icon name={LANE_ICON[lane.key]} width={14} className="fwq-lane-icon" aria-hidden />
                     <span className="fwq-lane-title">{lane.title}</span>
                     <span className="fwq-lane-count">{lane.items.length}</span>

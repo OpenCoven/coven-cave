@@ -13,6 +13,7 @@
 // Selecting a thread dismisses the sheet. A slide-over that stayed open over
 // the conversation it just navigated to would cover the thing you asked for.
 
+import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { useRef, type ReactNode } from "react";
 import { SidebarChatsSection } from "@/components/workspace-sidebar";
 import { useFocusTrap } from "@/lib/use-focus-trap";
@@ -59,10 +60,8 @@ export function ChatThreadsSheet({
   if (!open) return null;
   return (
     <div className="chat-threads-sheet fixed inset-0 z-[200] flex justify-start" role="presentation">
-      <button
-        type="button"
+      <DialogBackdrop
         aria-label="Close chat list"
-        className="absolute inset-0 bg-[var(--backdrop-scrim)]"
         onClick={onClose}
       />
       <div

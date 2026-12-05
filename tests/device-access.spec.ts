@@ -10,6 +10,8 @@ function device(status: DeviceRecord["status"] = "pending"): DeviceRecord {
   };
 }
 
+test.use({ serviceWorkers: "block" });
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("cave:onboarding:dismissed", "1"));
 });
@@ -27,6 +29,12 @@ test("browser requests approval, survives reload, and displays denial without gr
     await route.fulfill({ status: 201, json: { ok: true, device: current } });
   });
   await page.goto("/connect");
+  // The label is server-rendered and controlled. Typing before React hydrates
+  // it is reset by hydration, so the request would carry the default label (#6517).
+  await page.waitForFunction(() => {
+    const input = document.querySelector("#device-label");
+    return Boolean(input && Object.keys(input).some((key) => key.startsWith("__reactFiber$")));
+  });
   await page.getByLabel("Device label").fill("My phone");
   await page.getByRole("button", { name: "Request access", exact: true }).click();
   await expect(page.getByText("abcdef01", { exact: true })).toBeVisible();
@@ -45,7 +53,7 @@ test("browser requests approval, survives reload, and displays denial without gr
   await expect(page).toHaveURL(/\/$/, { timeout: 30_000 });
 });
 
-test("desktop requires migration consent, then offers Allow, Deny and Revoke", async ({ page }) => {
+test("desktop requires migration consent, then offers Allow, Deny and Revoke", { tag: "@canonical-checkbox" }, async ({ page }) => {
   const snapshot: DeviceAccessSnapshot = { enabled: false, allowedTailnets: [], devices: [], events: [] };
   await page.route("**/api/device-access/admin", (route) => route.fulfill({
     json: { ok: true, ...snapshot, network: { host: "desktop.example.ts.net", tailnet: "example.ts.net" }, networkError: null },
@@ -68,7 +76,11 @@ test("desktop requires migration consent, then offers Allow, Deny and Revoke", a
   const panel = page.getByRole("region", { name: "Device access" });
   await panel.getByRole("button", { name: "Set up device approval" }).click();
   await expect(panel.getByRole("button", { name: "Save tailnets" })).toBeDisabled();
-  await panel.getByRole("checkbox").check();
+  const consent = panel.getByRole("checkbox");
+  await expect(consent).toHaveAttribute("data-slot", "checkbox");
+  await consent.focus();
+  await consent.press("Space");
+  await expect(consent).toBeChecked();
   await panel.getByRole("button", { name: "Save tailnets" }).click();
   await expect(panel.getByText("Desktop-managed access is on.", { exact: false })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Deny", exact: true })).toBeVisible();

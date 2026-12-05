@@ -86,8 +86,8 @@ assert.match(bento, /useUserProfile\(\)/, "human card reads the operator profile
 assert.match(bento, /userAvatarUrl\(/, "human avatar uses the authed object URL, never a raw /api src");
 
 // Design interactions.
-assert.match(bento, /aria-expanded=\{heatOpen\}/, "heatmap header is a collapsible button");
-assert.match(bento, /aria-expanded=\{famOpen\}/, "familiars header is a collapsible button");
+assert.match(bento, /<DisclosureButton[^>]*expanded=\{heatOpen\}/, "heatmap header is a collapsible button");
+assert.match(bento, /<DisclosureButton[^>]*expanded=\{famOpen\}/, "familiars header is a collapsible button");
 assert.match(bento, /aria-pressed=\{selFam === f\.id\}/, "roster selection is a toggle button");
 assert.match(bento, /scrollBy\(\{ left: dir \* el\.clientWidth, behavior: "smooth" \}\)/, "‹› page the roster a viewport at a time");
 assert.match(bento, /suppressClickRef/, "grab-to-scroll suppresses the click that ends a drag");

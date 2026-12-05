@@ -57,7 +57,7 @@ export function resolveFirstProjectGatePolicy(
     && (accessibleProjects.length === 0 || input.pendingGrant !== null);
 
   return {
-    open: blockChatLaunch && (input.mode === "home" || input.mode === "chat"),
+    open: blockChatLaunch && input.mode === "chat",
     familiarId,
     blockChatLaunch,
   };

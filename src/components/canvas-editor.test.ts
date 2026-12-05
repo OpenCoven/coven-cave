@@ -131,7 +131,7 @@ const editorStyles = readFileSync(new URL("../styles/canvas-editor.css", import.
 assert.match(editor, /export function CanvasEditor\(props: \{/, "CanvasEditor is exported");
 assert.match(editor, /artifact: CanvasArtifact;/, "editor takes the persisted artifact");
 assert.match(editor, /familiarId: string \| null;/, "editor takes the active familiar");
-assert.match(editor, /onClose: \(\) => void;/, "editor exposes onClose for ← Gallery / Done");
+assert.match(editor, /onClose: \(\) => void;/, "editor exposes onClose for Gallery");
 assert.match(
   editor,
   /onArtifactUpdated\?: \(artifact: CanvasArtifact, artifacts: CanvasArtifact\[\]\) => void;/,
@@ -205,10 +205,10 @@ assert.match(
 );
 assert.match(
   editor,
-  /modeButton\("interact", "Interact", "Use the sketch"\)[\s\S]{0,200}?modeButton\("select", "Select", "Select components"\)[\s\S]{0,200}?modeButton\("comment", "Comment", "Pin comments to components"\)[\s\S]{0,200}?modeButton\("edit", "Edit", "Edit fonts, borders, padding"\)/,
+  /value: "interact", label: "Interact", title: "Use the sketch"[\s\S]{0,120}value: "select", label: "Select", title: "Select components"[\s\S]{0,120}value: "comment", label: "Comment", title: "Pin comments to components"[\s\S]{0,120}value: "edit", label: "Edit", title: "Edit fonts, borders, padding"/,
   "the four modes render with clear tooltips",
 );
-assert.match(editor, /aria-pressed=\{mode === id\}/, "mode toggles expose pressed state");
+assert.match(editor, /<SegmentedControl<EditorMode>[\s\S]{0,160}value=\{mode\}[\s\S]{0,80}onValueChange=\{setMode\}/, "editor mode reflects the current selection");
 // The inspector's injected handler preventDefaults every trusted click, so
 // leaving it on is what made a generated sketch impossible to actually use.
 // Play mode turns it off; nothing else may.
@@ -467,7 +467,7 @@ assert.equal(
 
 // Editor wiring: a labelled preset group in the header, and the frame box
 // stays mounted in BOTH modes so toggling presets never reloads the iframe.
-assert.match(editor, /role="group" aria-label="Viewport size"/, "header exposes the viewport preset group");
+assert.match(editor, /<SegmentedControl<CanvasViewportPresetId>\s*aria-label="Viewport size"/, "header exposes the viewport preset group");
 assert.match(
   editor,
   /CANVAS_VIEWPORT_PRESETS\.map\(\(preset\) =>/,
@@ -475,7 +475,7 @@ assert.match(
 );
 assert.match(
   editor,
-  /aria-pressed=\{viewportId === preset\.id\}/,
+  /value=\{viewportId\}\s*onValueChange=\{selectViewport\}/,
   "the active preset is announced via aria-pressed",
 );
 assert.match(editor, /className="canvas-editor__frame-box"/, "the frame box wrapper is always mounted");

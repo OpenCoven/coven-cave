@@ -1,9 +1,17 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { openFirstProjectGate } from "../fixtures/first-project-gate";
+import { installCompletedFirstUse } from "../fixtures/first-use";
 
 // #5528: on a phone the mobile chat chrome used to cover the gate's title and
-// its Create button. Each must own the pixel at its own centre, the device's
+// its Retry access button. Each must own the pixel at its own centre, the device's
 // own height and a taller 390×844 frame alike.
+
+test.beforeEach(async ({ page }) => {
+  await installCompletedFirstUse(page, {
+    project: { id: "removed-project", name: "Removed project", root: "/tmp/removed-project" },
+    familiarIds: ["cody"], actingFamiliarId: "cody", repairReason: "project",
+  });
+});
 
 /** The element at the target's own centre is the target (or inside it).
  *  The whole measurement is retried for a few seconds: on WebKit in CI the
@@ -48,7 +56,7 @@ async function expectOwnsCentre(target: Locator, label: string, prepare?: () => 
 }
 
 for (const height of [undefined, 844] as const) {
-  test(`the gate's title and Create stay reachable${height ? ` at ${height}px` : ""}`, async ({ page }) => {
+  test(`the gate's title and Retry access stay reachable${height ? ` at ${height}px` : ""}`, async ({ page }) => {
     test.setTimeout(120_000);
     if (height) await page.setViewportSize({ width: 390, height });
     const gate = await openFirstProjectGate(page);
@@ -56,15 +64,13 @@ for (const height of [undefined, 844] as const) {
     // The gate scrolls when it's taller than the space left between the shell
     // chrome (and any banner) and the bottom tabs, so the title is checked as
     // the gate opens and Create once it's scrolled into view.
-    await expectOwnsCentre(gate.getByRole("heading", { name: "Create your first project" }), "title");
+    await expectOwnsCentre(gate.getByRole("heading", { name: "Give this familiar project access" }), "title");
 
-    await gate.getByLabel("Project name").fill("Demo");
-    await gate.getByLabel("Absolute root").fill("/tmp/demo");
-    const create = gate.getByRole("button", { name: "Create" });
+    const create = gate.getByRole("button", { name: "Retry access" });
     // scrollIntoViewIfNeeded leaves a partly visible button where it is (half
     // under the bottom tabs); centre it inside the scrolling gate instead, and
     // again on each attempt in case the gate was still growing.
-    await expectOwnsCentre(create, "Create", () =>
+    await expectOwnsCentre(create, "Retry access", () =>
       create.evaluate((element) => element.scrollIntoView({ block: "center" })),
     );
     await expect(create).toBeEnabled();

@@ -40,6 +40,7 @@ function iconFor(draft: XDraft): IconName {
 }
 
 export function QueueRail({
+  id,
   drafts,
   selectedId,
   collapsedGroups,
@@ -56,6 +57,7 @@ export function QueueRail({
   onResizeKey,
   now,
 }: {
+  id: string;
   drafts: readonly XDraft[];
   selectedId: string | null;
   collapsedGroups: Partial<Record<XGroupLabel, boolean>>;
@@ -74,7 +76,7 @@ export function QueueRail({
   now: number;
 }) {
   return (
-    <aside className="x-comms-queue" aria-label="Work queue">
+    <aside id={id} className="x-comms-queue" aria-label="Work queue">
       <div className="x-comms-queue-actions">
         <Button
           variant="secondary"
@@ -117,7 +119,7 @@ export function QueueRail({
                 data-hot={hot ? "true" : undefined}
                 data-open={open ? "true" : "false"}
               >
-                <button
+                <button data-disclosure-trigger="verb"
                   type="button"
                   className="x-comms-group-head focus-ring-inset"
                   aria-expanded={open}
@@ -132,12 +134,6 @@ export function QueueRail({
                   />
                   <h3>{label}</h3>
                   <span className="x-comms-count">{items.length}</span>
-                  <Icon
-                    name={open ? "ph:caret-up" : "ph:caret-down"}
-                    width={11}
-                    height={11}
-                    aria-hidden
-                  />
                 </button>
 
                 {open && (

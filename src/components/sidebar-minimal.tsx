@@ -6,7 +6,7 @@
  * Layout (top to bottom):
  *   1. Familiar scope selector and New chat CTA
  *   2. Navigation  — the daily destinations, Chat directly under Home
- *   3. Explore     — the registry's `quiet` destinations (Marketplace, Memories)
+ *   3. Explore     — the registry's `quiet` destinations (Canvas, Memories)
  *   4. Rooms       — registry-driven role surfaces
  *   5. Footer: Dashboard, Settings
  *
@@ -25,6 +25,8 @@
  */
 
 import React from "react";
+import { ContextMenu } from "@/components/ui/context-menu";
+import { PopoverItem } from "@/components/ui/popover";
 import { SidebarRailHeader } from "@/components/sidebar-rail-header";
 import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
@@ -43,8 +45,6 @@ import type { SessionRow } from "@/lib/types";
 import type { InboxItem } from "@/lib/cave-inbox";
 import type { InboxPrefs } from "@/lib/cave-inbox-prefs";
 import { type WorkspaceNavMode } from "@/lib/workspace-navigation";
-import type { CaveProject } from "@/lib/cave-projects-types";
-import type { CreateProjectOptions } from "@/lib/chat-add-project";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 export type SidebarRoleSurfaceRow = {
   /** Generic workspace mode string (`surface:<id>`) — the sidebar never
@@ -58,7 +58,10 @@ export type SidebarRoleSurfaceRow = {
   familiarId?: string;
 };
 
+type SplitMenuRequest = { id: string; label: string; trigger: HTMLButtonElement; x: number; y: number };
+
 export type SidebarMinimalProps = {
+  onSplitPage?: (id: string, side: "left" | "right") => void;
   mode: string;
   /** Page modes currently open as secondary split tiles (drag-to-split).
    *  Their rows get a lighter "open in split" wash instead of the active fill,
@@ -89,23 +92,6 @@ export type SidebarMinimalProps = {
   /** Live counts surfaced as small nav badges (omitted/0 -> no badge). */
   boardOpenCount?: number;
   scheduleNeedsCount?: number;
-  // ── Project / workspace context (Task 6) ──────────────────────────────────
-  projects: CaveProject[];
-  projectId: string | null;
-  project: CaveProject | null;
-  projectLoading: boolean;
-  projectError: string | null;
-  reloadProjects: () => void;
-  onProjectChange: (projectId: string | null) => void;
-  createProjectOrThrow?: (
-    name: string,
-    root: string,
-    options?: CreateProjectOptions,
-  ) => Promise<CaveProject>;
-  projectCrew: ResolvedFamiliar[];
-  projectCrewLoading: boolean;
-  projectCrewError: string | null;
-  reloadProjectCrew: () => void;
   contextNotice: string | null;
 };
 
@@ -131,6 +117,7 @@ function FolderRow({
   quiet,
   quietLead,
   onClick,
+  onSplitMenu,
 }: {
   id: string;
   label: string;
@@ -144,6 +131,7 @@ function FolderRow({
    *  and the demoted cluster (surface step, no divider — §8). */
   quietLead?: boolean;
   onClick: () => void;
+  onSplitMenu?: (request: SplitMenuRequest) => void;
 }) {
   const keys = useKeySymbols();
   const active = state === "active";
@@ -154,7 +142,8 @@ function FolderRow({
   const draggable = isSplittablePage(id);
   // Native title doubles as a desktop hover tooltip and a touch long-press
   // hint, and is exposed to AT as the button's accessible description.
-  const dragHint = draggable ? " · drag into the page to split" : "";
+  const canSplit = draggable && Boolean(onSplitMenu);
+  const dragHint = canSplit ? " · drag or right-click to split (Shift+F10)" : "";
   const splitHint = split ? " · open in split" : "";
   const title = description
     ? kbd
@@ -167,6 +156,18 @@ function FolderRow({
       className={`sidebar-folder-row${active ? " sidebar-folder-row--active" : ""}${split ? " sidebar-folder-row--split" : ""}${quiet ? " sidebar-folder-row--quiet" : ""}${quietLead ? " sidebar-folder-row--quiet-lead" : ""}`}
       aria-current={active ? "page" : undefined}
       title={title}
+      aria-keyshortcuts={canSplit ? "Shift+F10" : undefined}
+      onContextMenu={canSplit ? (event) => {
+        event.preventDefault();
+        event.currentTarget.focus();
+        onSplitMenu?.({ id, label, trigger: event.currentTarget, x: event.clientX, y: event.clientY });
+      } : undefined}
+      onKeyDown={canSplit ? (event) => {
+        if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+        event.preventDefault();
+        const { left, bottom } = event.currentTarget.getBoundingClientRect();
+        onSplitMenu?.({ id, label, trigger: event.currentTarget, x: left, y: bottom });
+      } : undefined}
       draggable={draggable || undefined}
       onClick={onClick}
       onDragStart={
@@ -210,6 +211,10 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
 
   // Arrow-key navigation across the flat nav rows: one tab stop, Up/Down moves
   // focus, Home/End jumps. Uses the shared roving-tabindex hook.
+  const [splitMenu, setSplitMenu] = React.useState<SplitMenuRequest | null>(null);
+  React.useEffect(() => {
+    if (!props.onSplitPage) setSplitMenu(null);
+  }, [props.onSplitPage]);
   const navScrollRef = React.useRef<HTMLDivElement | null>(null);
   useRovingTabIndex({ containerRef: navScrollRef, itemSelector: ".sidebar-folder-row", orientation: "vertical" });
 
@@ -235,6 +240,7 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
   const renderDestination = (destination: (typeof allDestinations)[number]) => (
     <FolderRow
       key={destination.id}
+      onSplitMenu={props.onSplitPage ? setSplitMenu : undefined}
       id={destination.id}
       label={destination.title}
       iconName={destination.iconName}
@@ -275,25 +281,13 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
         // than disappearing with the component that happened to host it.
         newChatTitle={platformizeHint("New chat (⌘N)", keys)}
         newChatTrailing={<kbd className="rail-header__new-kbd">{platformizeHint("⌘N", keys)}</kbd>}
-        projects={props.projects}
-        projectId={props.projectId}
-        project={props.project}
-        projectLoading={props.projectLoading}
-        projectError={props.projectError}
-        reloadProjects={props.reloadProjects}
-        onProjectChange={props.onProjectChange}
-        createProjectOrThrow={props.createProjectOrThrow}
-        projectCrew={props.projectCrew}
-        projectCrewLoading={props.projectCrewLoading}
-        projectCrewError={props.projectCrewError}
-        reloadProjectCrew={props.reloadProjectCrew}
         contextNotice={props.contextNotice}
         // Mobile only. On desktop the project and familiar pickers live in the
         // title bar (WorkspaceContextSwitcher, #4967) — rendering them here too
         // put the same two controls on screen twice, one above the other. Below
         // 1024px the title bar context is display:none, so the rail keeps its
         // own copy and nothing is lost there.
-        contextMode="mobile"
+        contextMode={mode === "chat" ? "hidden" : "mobile"}
       />
 
       <div className="sidebar-nav-scroll" ref={navScrollRef}>
@@ -301,7 +295,7 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
             {primaryDestinations.map((destination) => renderDestination(destination))}
           </SidebarSection>
 
-          {/* Marketplace and Memories are their own category rather than a
+          {/* Canvas and Memories are their own category rather than a
             silent gap at the end of Navigation. They were already marked
             `quiet` in the registry — the visual step that separated them was
             carrying the meaning a heading should carry, and a step with no
@@ -328,6 +322,7 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
             {rooms.map((room) => (
               <FolderRow
                 key={room.mode}
+                onSplitMenu={props.onSplitPage ? setSplitMenu : undefined}
                 id={room.mode}
                 label={room.label}
                 iconName={room.iconName}
@@ -349,6 +344,20 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
             is gone: with the surface rail in place it was a third list on
             screen at once, and the sidebar's job is navigation. */}
       </div>
+
+      {splitMenu && props.onSplitPage && (
+        <ContextMenu state={splitMenu} ariaLabel={`Split ${splitMenu.label}`} onClose={() => setSplitMenu(null)}>
+          {(["left", "right"] as const).map(side => (
+            <PopoverItem key={side} icon={side === "left" ? "ph:arrow-left" : "ph:arrow-right"} onSelect={() => {
+              props.onSplitPage?.(splitMenu.id, side);
+              setSplitMenu(null);
+              splitMenu.trigger.focus();
+            }}>
+              Open on the {side}
+            </PopoverItem>
+          ))}
+        </ContextMenu>
+      )}
 
       {/* Bottom: Dashboard + Settings, then the version line — shared with the
           WorkspaceSidebar that replaces this host during Chat, and the last

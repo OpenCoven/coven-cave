@@ -12,7 +12,6 @@ const modal = await readFile(new URL("./prompt-snippets-modal.tsx", import.meta.
 const saveModal = await readFile(new URL("./save-template-modal.tsx", import.meta.url), "utf8");
 const actionsMenu = await readFile(new URL("./composer-actions-menu.tsx", import.meta.url), "utf8");
 const optionsMenu = await readFile(new URL("./composer-options-menu.tsx", import.meta.url), "utf8");
-const home = await readFile(new URL("./home-composer.tsx", import.meta.url), "utf8");
 const chat = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
 
 // ── Ordering + tag chips ─────────────────────────────────────────────────────
@@ -124,16 +123,6 @@ assert.match(
   "the save action can be disabled (empty draft)",
 );
 assert.match(
-  home,
-  /onSaveAsTemplate=\{\(\) => setSaveTemplateSeed\(text\)\}/,
-  "home-composer seeds the save modal with the current draft",
-);
-assert.match(
-  home,
-  /saveAsTemplateDisabled=\{!text\.trim\(\)\}/,
-  "home-composer disables save-as-template while the draft is empty",
-);
-assert.match(
   chat,
   /<ComposerActionsMenu[\s\S]*?improve=\{\{[\s\S]*?promptSnippets:\s*\{[\s\S]*?onSelect:\s*\(\)\s*=>\s*setPromptSnippetsOpen\(true\)/,
   "chat-view opens PromptSnippetsModal through Chat options → Improve",
@@ -149,7 +138,6 @@ assert.match(
   "chat-view disables save-as-template through Chat options → Response while the draft is empty",
 );
 for (const [name, src, openState, closeState, insertCall] of [
-  ["home-composer", home, "snippetsBrowserOpen", "setSnippetsBrowserOpen", "insertPromptTemplate"],
   ["chat-view", chat, "promptSnippetsOpen", "setPromptSnippetsOpen", "insertPrompt"],
 ] as const) {
   assert.match(

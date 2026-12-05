@@ -1,5 +1,6 @@
 "use client";
 
+import { disclosureCount, Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/cave-composer.css";
 import "@/styles/composer-enhance.css";
 
@@ -399,22 +400,23 @@ export function EnhanceStrip({
         <div className="composer-enhance-strip__preview" aria-hidden="true">{state.preview}</div>
       ) : null}
       {recommendation ? (
-        <details className="composer-enhance-strip__details" key={recommendation.id}>
-          <summary className="focus-ring">Why this?</summary>
-          <p>{recommendation.rationale}</p>
-          {recommendation.evidenceRefs.length > 0 ? (
-            <ul className="composer-enhance-strip__evidence" aria-label="Evidence">
-              {Array.from(
-                evidenceGroups,
-                ([key, evidence]) => (
-                  <li key={key}>
-                    {evidence.label}{evidence.count > 1 ? ` × ${evidence.count}` : ""}
-                  </li>
-                ),
-              )}
-            </ul>
-          ) : null}
-        </details>
+        <Disclosure className="composer-enhance-strip__details" key={recommendation.id} summary="Why this?" preview={disclosureCount(recommendation.evidenceRefs.length, "reference")}>
+          <DisclosureSection>
+            <p>{recommendation.rationale}</p>
+            {recommendation.evidenceRefs.length > 0 ? (
+              <DisclosureList className="composer-enhance-strip__evidence" aria-label="Evidence">
+                {Array.from(
+                  evidenceGroups,
+                  ([key, evidence]) => (
+                    <li key={key}>
+                      {evidence.label}{evidence.count > 1 ? ` × ${evidence.count}` : ""}
+                    </li>
+                  ),
+                )}
+              </DisclosureList>
+            ) : null}
+          </DisclosureSection>
+        </Disclosure>
       ) : null}
     </div>
   );

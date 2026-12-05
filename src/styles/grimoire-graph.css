@@ -40,10 +40,6 @@
   flex: 1;
   min-width: 8rem;
   gap: var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  padding: var(--space-1) var(--space-2);
-  background: var(--bg-panel);
 }
 .grimoire-graph-toolbar > p {
   flex-basis: 100%;
@@ -72,9 +68,6 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   padding: var(--space-2);
-}
-.grimoire-graph-check {
-  min-height: var(--space-8);
 }
 .grimoire-graph-explorer {
   grid-area: explorer;
@@ -213,7 +206,6 @@
 }
 @media (pointer: coarse) {
   .grimoire-graph button,
-  .grimoire-graph-check,
   .grimoire-graph-settings .standard-select-trigger,
   .grimoire-graph .standard-select-trigger { min-height: var(--touch-target); }
   .grimoire-graph button { min-width: var(--touch-target); }

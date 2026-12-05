@@ -8,7 +8,9 @@ import "@/styles/composer-context-controls.css";
 // labelled pickers, values and focus-return anchors on every composer.
 
 import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Button } from "@opencoven/ui/components/ui/button";
 import { Icon } from "@/lib/icon";
+import { chatProjectName, NO_PROJECT_ID } from "@/lib/chat-projects";
 import { ProjectAvatar } from "@/components/project-avatar";
 import { ProjectPickerPopover, useAddProjectFlow } from "@/components/project-picker";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
@@ -27,7 +29,6 @@ import { GitBranchMenuPopover, useBranchPr } from "@/components/composer-git-chi
 import { ComposerEnvironmentPopover } from "@/components/composer-environment-popover";
 import { RuntimeLogo, runtimeDisplayName } from "@/components/runtime-logo";
 import { useChangesSummary } from "@/lib/use-changes-summary";
-import { NO_PROJECT_ID } from "@/lib/chat-projects";
 import { sortProjectsAlphabetically, type CaveProject } from "@/lib/cave-projects-types";
 import type { CreateProjectOptions } from "@/lib/chat-add-project";
 import { projectAccessLabel } from "@/lib/project-access-levels";
@@ -56,11 +57,13 @@ import type { RuntimeModelInventoryResult } from "@/lib/use-runtime-model-option
 
 export type ComposerContextProps = {
   projects: CaveProject[];
-  /** Project id, NO_PROJECT_ID, or null (null falls back to the first project). */
+  /** Project id or an empty selection. */
   projectValue: string | null;
   onProjectChange: (id: string) => void;
   showProject?: boolean;
   allowNoProject?: boolean;
+  projectOpenRequest?: number;
+  onRequestProjectActor?: () => void;
   familiarId?: string | null;
   /** From the caller's useProjects(); either creator enables the "Add project…" row. */
   createProject?: (
@@ -75,6 +78,7 @@ export type ComposerContextProps = {
     options?: CreateProjectOptions,
   ) => Promise<CaveProject>;
   runtime: string;
+  neutralRuntimeIcon?: boolean;
   modelValue: string;
   modelOptions: RuntimeModelOption[];
   modelInventory?: RuntimeModelInventoryResult;
@@ -121,13 +125,12 @@ export function useComposerContextActions(config: ComposerContextProps) {
    () => sortProjectsAlphabetically(config.projects),
    [config.projects],
   );
-  const selectedProject =
-   config.projectValue === NO_PROJECT_ID
-     ? null
-     : (config.projectValue
-         ? sortedProjects.find((project) => project.id === config.projectValue)
-         : sortedProjects[0]) ?? null;
-  const emptyProjectLabel = config.allowNoProject ? "No project" : "Choose project";
+  const selectedProject = sortedProjects.find(project => project.id === config.projectValue) ?? null;
+  const emptyProjectLabel = config.projectValue && config.projectValue !== NO_PROJECT_ID
+    ? "Project unavailable"
+    : config.projectRoot && config.projectValue === NO_PROJECT_ID
+      ? chatProjectName(config.projectRoot, config.projects)
+      : config.allowNoProject || config.projectValue === NO_PROJECT_ID ? "Familiar workspace" : "Choose project";
   const selectedProjectLabel = selectedProject
     ? `${selectedProject.name}${
         selectedProject.access ? ` · ${projectAccessLabel(selectedProject.access)}` : ""
@@ -144,7 +147,8 @@ export function useComposerContextActions(config: ComposerContextProps) {
   const canAddProject = Boolean(config.createProject || config.createProjectOrThrow);
 
   const runtimeName = runtimeDisplayName(config.runtime);
-  const modelLabel = runtimeModelLabel(config.modelValue, config.modelOptions) ?? "Runtime default (not reported yet)";
+  const reportedModel = runtimeModelLabel(config.modelValue, config.modelOptions);
+  const modelLabel = reportedModel ?? "Runtime default";
   const controlChips = useMemo(
     () => composerControlChips(config.modelCapabilities ?? []),
     [config.modelCapabilities],
@@ -175,6 +179,7 @@ export function useComposerContextActions(config: ComposerContextProps) {
    canAddProject,
     runtimeName,
     modelLabel,
+    modelReported: Boolean(reportedModel),
     controlChips,
     root,
     loaded,
@@ -225,7 +230,9 @@ export function ComposerContextPickers({
         projects={context.config.projects}
         value={context.config.projectValue}
         onChange={context.config.onProjectChange}
+        defaultToFirst={false}
         allowNoProject={context.config.allowNoProject}
+        preferenceFamiliarId={context.config.familiarId}
         onAddProject={context.canAddProject ? context.addFlow.beginAddProject : undefined}
         addingProject={context.addFlow.adding}
         registerCurrentRoot={context.config.registerCurrentRoot}
@@ -240,6 +247,7 @@ export function ComposerContextPickers({
         placement={context.config.popoverPlacement}
         runtime={context.config.runtime}
         executionRuntime={context.config.executionRuntime}
+        neutralRuntimeIcon={context.config.neutralRuntimeIcon}
         disabled={context.config.disabled || context.config.modelDisabled}
         onPickRuntime={(runtime) => {
           context.config.onPickRuntime(runtime);
@@ -319,6 +327,12 @@ export function ComposerContextChips(props: ComposerContextProps) {
     return ref;
   };
   const context = useComposerContextActions(props);
+  useLayoutEffect(() => {
+    if (props.projectOpenRequest) {
+      projectRef.current?.focus();
+      setMenu("project");
+    }
+  }, [props.projectOpenRequest]);
   const projectLabel = context.selectedProjectLabel;
   const projectAccess = context.selectedProject?.access
     ? projectAccessLabel(context.selectedProject.access)
@@ -341,11 +355,13 @@ export function ComposerContextChips(props: ComposerContextProps) {
       }}
     >
       {showProject ? (
-        <button
+        <Button
+          variant="ghost"
+          density="compact"
           ref={projectRef}
           type="button"
-          className="cave-context-chip focus-ring"
-          disabled={props.disabled}
+          className="cave-context-chip text-muted-foreground"
+          disabled={props.disabled && !props.onRequestProjectActor}
           aria-haspopup="dialog"
           aria-expanded={menu === "project"}
           aria-label={`Project: ${projectLabel} — change project`}
@@ -354,7 +370,11 @@ export function ComposerContextChips(props: ComposerContextProps) {
               ? `${context.selectedProject.root}${projectAccess ? ` · ${projectAccess} access` : ""}`
               : context.emptyProjectLabel
           }
-          onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "project" ? null : "project")); }}
+          onClick={(event) => {
+            event.currentTarget.focus();
+            if (props.onRequestProjectActor) props.onRequestProjectActor();
+            else setMenu(current => current === "project" ? null : "project");
+          }}
         >
           <span className="cave-context-chip__lead" aria-hidden>
             {context.selectedProject ? (
@@ -370,12 +390,14 @@ export function ComposerContextChips(props: ComposerContextProps) {
           </span>
           <span className="cave-context-chip__text">{projectLabel}</span>
           <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-        </button>
+        </Button>
       ) : null}
-      <button
+      <Button
+        variant="ghost"
+        density="compact"
         ref={runtimeRef}
         type="button"
-        className="cave-context-chip cave-context-chip--runtime focus-ring"
+        className="cave-context-chip cave-context-chip--runtime text-muted-foreground"
         disabled={props.disabled || context.config.modelDisabled}
         aria-haspopup="menu"
         aria-expanded={menu === "runtime"}
@@ -384,20 +406,22 @@ export function ComposerContextChips(props: ComposerContextProps) {
         onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "runtime" ? null : "runtime")); }}
       >
         <span className="cave-context-chip__lead cave-runtime-chip__logo" aria-hidden>
-          <RuntimeLogo runtime={context.config.runtime} size={13} />
+          <RuntimeLogo runtime={context.config.runtime} size={13} neutral={props.neutralRuntimeIcon} />
         </span>
         <span className="cave-context-chip__text">{context.runtimeName}</span>
         <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="ghost"
+        density="compact"
         ref={modelRef}
         type="button"
-        className="cave-context-chip cave-context-chip--model focus-ring"
+        className="cave-context-chip cave-context-chip--model text-muted-foreground"
         disabled={props.disabled || context.config.modelDisabled}
         aria-haspopup="menu"
         aria-expanded={menu === "model"}
-        aria-label={`Selected model: ${modelLabel} — change model`}
-        title={`Selected for the next message: ${modelLabel}`}
+        aria-label={!context.modelReported ? "Selected model: Runtime default (not reported yet) — change model" : `Selected model: ${modelLabel} — change model`}
+        title={!context.modelReported ? "The runtime has not reported a model yet" : `Selected for the next message: ${modelLabel}`}
         onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "model" ? null : "model")); }}
       >
         <span className="cave-context-chip__lead" aria-hidden>
@@ -405,12 +429,14 @@ export function ComposerContextChips(props: ComposerContextProps) {
         </span>
         <span className="cave-context-chip__text">{modelLabel}</span>
         <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-      </button>
+      </Button>
       {(context.hasGit || context.controlChips.length > 0) ? (
-        <button
+        <Button
+          variant="ghost"
+          density="compact"
           ref={optionsRef}
           type="button"
-          className="cave-context-chip cave-context-chip--options focus-ring"
+          className="cave-context-chip cave-context-chip--options text-muted-foreground"
           aria-label="More composer options"
           title="Branch, thinking and speed"
           aria-expanded={optionsOpen}
@@ -418,14 +444,16 @@ export function ComposerContextChips(props: ComposerContextProps) {
           onClick={(event) => { event.currentTarget.focus(); setMenu(null); setOptionsOpen((open) => !open); }}
         >
           <Icon name="ph:sliders-horizontal" width={14} aria-hidden />
-        </button>
+        </Button>
       ) : null}
       <div id={optionsId} className="cave-context-controls__secondary" hidden={!optionsOpen}>
       {context.hasGit && context.worktree ? (
-        <button
+        <Button
+          variant="ghost"
+          density="compact"
           ref={worktreeRef}
           type="button"
-          className="cave-context-chip focus-ring"
+          className="cave-context-chip text-muted-foreground"
           disabled={props.disabled}
           aria-haspopup="menu"
           aria-expanded={menu === "worktree"}
@@ -438,13 +466,15 @@ export function ComposerContextChips(props: ComposerContextProps) {
           </span>
           <span className="cave-context-chip__text">{context.worktree}</span>
           <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-        </button>
+        </Button>
       ) : null}
       {context.hasGit ? (
-        <button
+        <Button
+          variant="ghost"
+          density="compact"
           ref={branchRef}
           type="button"
-          className="cave-context-chip focus-ring"
+          className="cave-context-chip text-muted-foreground"
           disabled={props.disabled}
           aria-haspopup="dialog"
           aria-expanded={menu === "branch"}
@@ -464,7 +494,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
             {context.count > 0 ? ` · +${context.count}` : ""}
           </span>
           <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-        </button>
+        </Button>
       ) : null}
       {/* Thinking · Speed: one chip per control the runtime reports for the
           selected model (#5896). They come and go with the capability report,
@@ -474,11 +504,13 @@ export function ComposerContextChips(props: ComposerContextProps) {
         const label = controlChipLabel(capability);
         const valueLabel = controlValueLabel(capability, props.modelControls?.[capability.family]);
         return (
-          <button
+          <Button
+            variant="ghost"
+            density="compact"
             key={capability.family}
             ref={controlAnchorRef(capability.family)}
             type="button"
-            className="cave-context-chip cave-context-chip--control focus-ring"
+            className="cave-context-chip cave-context-chip--control text-muted-foreground"
             data-control={capability.family}
             disabled={props.disabled || context.config.modelDisabled}
             aria-haspopup="menu"
@@ -492,7 +524,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
             </span>
             <span className="cave-context-chip__text">{label} · {valueLabel}</span>
             <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-          </button>
+          </Button>
         );
       })}
 
@@ -506,7 +538,9 @@ export function ComposerContextChips(props: ComposerContextProps) {
           projects={context.config.projects}
           value={context.config.projectValue}
           onChange={context.config.onProjectChange}
+          defaultToFirst={false}
           allowNoProject={context.config.allowNoProject}
+          preferenceFamiliarId={context.config.familiarId}
           onAddProject={context.canAddProject ? context.addFlow.beginAddProject : undefined}
           addingProject={context.addFlow.adding}
           registerCurrentRoot={context.config.registerCurrentRoot}
@@ -522,6 +556,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
         placement={context.config.popoverPlacement}
         runtime={context.config.runtime}
         executionRuntime={context.config.executionRuntime}
+        neutralRuntimeIcon={context.config.neutralRuntimeIcon}
         disabled={context.config.disabled || context.config.modelDisabled}
         onPickRuntime={(runtime) => {
           context.config.onPickRuntime(runtime);

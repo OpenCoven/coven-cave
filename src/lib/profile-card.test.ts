@@ -7,7 +7,6 @@ import {
   busiestDay,
   compactCount,
   computeStreaks,
-  cumulativeSeries,
   humanHandle,
   isHumanSession,
   rankCollaborators,
@@ -181,17 +180,13 @@ describe("streaks + busiest day + series", () => {
     assert.equal(busiestDay(buildProfileHeatmap([], NOW)), null);
   });
 
-  it("sums weekly columns and accumulates the running total", () => {
+  it("sums weekly columns", () => {
     const rows = [0, 1, 8].map((d) => session({ updated_at: iso(d) }));
     const heatmap = buildProfileHeatmap(rows, NOW);
     const weekly = weeklySeries(heatmap);
     assert.equal(weekly.length, heatmap.weeks.length);
     assert.equal(weekly.reduce((sum, point) => sum + point.value, 0), 3);
-    const cumulative = cumulativeSeries(weekly);
-    assert.equal(cumulative[cumulative.length - 1].value, 3);
-    for (let i = 1; i < cumulative.length; i += 1) {
-      assert.ok(cumulative[i].value >= cumulative[i - 1].value);
-    }
+
   });
 });
 
@@ -240,7 +235,7 @@ describe("rankCollaborators", () => {
 });
 
 describe("buildProfileCardModel", () => {
-  it("builds familiar stat tiles: total, 30d, memories, active now", () => {
+  it("builds familiar stat tiles: 90d, 30d, memories, active now", () => {
     const rows = [
       session({ familiarId: "momo", updated_at: new Date(NOW - 60_000).toISOString() }), // live
       session({ familiarId: "momo", updated_at: iso(5) }),
@@ -255,11 +250,10 @@ describe("buildProfileCardModel", () => {
       memoryCount: 7,
       now: NOW,
     });
-    assert.equal(model.sessionsTotal, 3);
     assert.deepEqual(
       model.statTiles.map((tile) => [tile.label, tile.value]),
       [
-        ["total sessions", "3"],
+        ["coven sessions · 90d", "3"],
         ["sessions (30d)", "2"],
         ["memories", "7"],
         ["active now", "1"],
@@ -269,7 +263,7 @@ describe("buildProfileCardModel", () => {
     assert.equal(model.sessionsPanel.sharePct, 75);
   });
 
-  it("builds human stat tiles: total, 30d, familiars, coven-wide projects", () => {
+  it("keeps the human adaptive total in the heatmap and preserves 30d, familiars and coven-wide projects", () => {
     const rows = [
       session({ updated_at: iso(1), project_root: "/repo/a" }),
       session({ updated_at: iso(2), project_root: "/repo/b" }),
@@ -291,11 +285,10 @@ describe("buildProfileCardModel", () => {
       familiarCount: 2,
       now: NOW,
     });
-    assert.equal(model.sessionsTotal, 3);
+    assert.equal(model.heatmap.total, 3);
     assert.deepEqual(
       model.statTiles.map((tile) => [tile.label, tile.value]),
       [
-        ["total sessions", "3"],
         ["sessions (30d)", "3"],
         ["familiars", "2"],
         ["projects", "3"],
@@ -311,7 +304,7 @@ describe("buildProfileCardModel", () => {
       familiarIds: [],
       now: NOW,
     });
-    assert.equal(model.sessionsTotal, 0);
+    assert.equal(model.statTiles.find(({ label }) => label === "coven sessions · 90d")?.value, "0");
     assert.equal(model.sessionsPanel.busiestDay, null);
     assert.equal(model.sessionsPanel.sharePct, 0);
     assert.equal(model.streakPanel.current, 0);

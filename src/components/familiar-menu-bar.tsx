@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import type { ReactNode } from "react";
 import { Icon } from "@/lib/icon";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
@@ -80,9 +81,9 @@ export function FamiliarMenuBar({
         }}
       >
         <Icon name="ph:magnifying-glass" width={20} className="menu-bar__search-icon" aria-hidden />
-        <input
+        <Input
           type="search"
-          className="menu-bar__search-input"
+          className="menu-bar__search-input h-auto px-0 shadow-none focus-visible:ring-0"
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
           placeholder="Search Cave…"

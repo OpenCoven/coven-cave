@@ -12,7 +12,7 @@ import { resolveUnverifiedOwnershipWaiver } from "./path-ownership.ts";
  *
  * Two degraded states existed only on stderr until this module surfaced them:
  *
- *  - The CLIENT V1 DISABLED banner (server.ts reportClientV1DiscoveryUnavailable)
+ *  - The CLIENT V1 DISCOVERY UNAVAILABLE banner (server.ts reportClientV1DiscoveryUnavailable)
  *    prints when the discovery record cannot be published. This module reports
  *    the same observable a paired client would see: is there a valid discovery
  *    record for a live process at the discovery path? If publishing failed, no

@@ -249,7 +249,7 @@ assert.doesNotMatch(
 // supplies the authorization and visible access level.
 assert.match(
   source,
-  /const activeProjectRoot =\s*projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root/,
+  /const activeProjectRoot =\s*explicitNoProject \? "" : projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root/,
   "ChatView should keep an authorized worktree hand-off as the active root",
 );
 
