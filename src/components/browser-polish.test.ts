@@ -348,7 +348,7 @@ assert.match(nativeOverlay, /__CAVE_BROWSER_RECONCILE_METRICS__/, "reconciliatio
 assert.match(pane, /visibilitychange[\s\S]{0,300}hideAll\(\)/, "backgrounding immediately hides native webviews");
 
 // ───────── a11y: tab strip is a real tablist ─────────
-assert.match(pane, /aria-current=\{isActive \? "page" : undefined\}/, "the selected site is announced");
+assert.match(pane, /role="tab"[^>]*aria-selected=\{isActive\}/, "the selected site is announced");
 assert.match(pane, /aria-label=\{`Close tab: \$\{title\}`\}/, "the close button names its tab");
 assert.match(pane, /aria-label="Address bar"/, "the address input is labeled");
 assert.doesNotMatch(pane, /toolbarOpen/, "the address bar stays available alongside the viewport");
