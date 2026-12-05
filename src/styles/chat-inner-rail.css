@@ -415,8 +415,13 @@
     display: none;
   }
 
-  .cave-mobile-header-threads,
   .cave-mobile-header-code-rail {
+    display: inline-flex;
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .cave-mobile-header-threads {
     display: inline-grid;
     flex: none;
     place-items: center;
@@ -429,8 +434,7 @@
     cursor: pointer;
   }
 
-  .cave-mobile-header-threads:hover,
-  .cave-mobile-header-code-rail:hover {
+  .cave-mobile-header-threads:hover {
     background: var(--bg-hover);
     color: var(--text-primary);
   }

@@ -8,6 +8,9 @@
 // familiar generation path as the inline artifact viewer and persists accepted
 // revisions to /api/canvas.
 
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@opencoven/ui/components/ui/input";
 import "@/styles/canvas-editor.css";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -935,18 +938,6 @@ export function CanvasEditor(props: {
         : "Selection";
   const panelTarget = mode === "interact" ? "Live sketch" : selectionLabel;
 
-  const modeButton = (id: EditorMode, label: string, title: string) => (
-    <button
-      type="button"
-      className={`canvas-editor__mode focus-ring-inset${mode === id ? " is-active" : ""}`}
-      title={title}
-      aria-pressed={mode === id}
-      onClick={() => setMode(id)}
-    >
-      {label}
-    </button>
-  );
-
   const swatchRow = (
     label: string,
     swatches: { value: string; name: string }[],
@@ -975,60 +966,59 @@ export function CanvasEditor(props: {
       <span className="sr-only" aria-live="polite">{announcement}</span>
 
       <div className="canvas-editor__head">
-        <button type="button" className="canvas-editor__back focus-ring" onClick={onClose}>
-          <Icon name="ph:caret-left" width={11} aria-hidden /> Gallery
-        </button>
-        <span className="canvas-editor__title" title={artifact.title}>{artifact.title}</span>
-        <span className="canvas-editor__view-controls" role="group" aria-label="Viewport size">
-          {CANVAS_VIEWPORT_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={`canvas-editor__view focus-ring-inset${viewportId === preset.id ? " is-active" : ""}`}
-              title={preset.width && preset.height ? `${preset.label} — ${preset.width}×${preset.height}` : `${preset.label} the stage`}
-              aria-label={preset.width && preset.height ? `${preset.label} viewport — ${preset.width}×${preset.height}` : "Fill the stage"}
-              aria-pressed={viewportId === preset.id}
-              onClick={() => selectViewport(preset.id)}
-            >
-              <Icon name={preset.icon} width={15} aria-hidden />
-            </button>
-          ))}
-        </span>
-        {viewportCaption ? (
-          <span className="canvas-editor__viewport-size" aria-hidden>{viewportCaption}</span>
-        ) : null}
-        <span className="canvas-editor__view-controls" role="group" aria-label="Sketch view">
-          <button
-            type="button"
-            className={`canvas-editor__view focus-ring-inset${expanded ? " is-active" : ""}`}
+        <div className="canvas-editor__identity">
+          <Button size="sm" variant="ghost" leadingIcon="ph:caret-left" onClick={onClose} className="pointer-coarse:min-h-[var(--touch-target)]">
+            Gallery
+          </Button>
+          <span className="canvas-editor__title" title={artifact.title}>{artifact.title}</span>
+        </div>
+        <div className="canvas-editor__viewport-tools">
+          <SegmentedControl<CanvasViewportPresetId>
+            aria-label="Viewport size"
+            density="compact"
+            value={viewportId}
+            onValueChange={selectViewport}
+            options={CANVAS_VIEWPORT_PRESETS.map((preset) => ({
+              value: preset.id,
+              label: <Icon name={preset.icon} aria-hidden />,
+              title: preset.width && preset.height ? `${preset.label} — ${preset.width}×${preset.height}` : "Fill the stage",
+              accessibleLabel: preset.width && preset.height ? `${preset.label} viewport — ${preset.width}×${preset.height}` : "Fill the stage",
+            }))}
+          />
+          {viewportCaption && <span className="canvas-editor__viewport-size" aria-hidden>{viewportCaption}</span>}
+        </div>
+        <div className="canvas-editor__window-actions" role="group" aria-label="Sketch view">
+          <IconButton
+            icon={expanded ? "ph:arrows-in-simple" : "ph:arrows-out-simple"}
+            size="lg"
             title="Expand sketch"
             aria-label="Expand sketch"
             aria-pressed={expanded}
+            active={expanded}
             onClick={toggleExpanded}
-          >
-            <Icon name={expanded ? "ph:arrows-in-simple" : "ph:arrows-out-simple"} width={15} aria-hidden />
-          </button>
+          />
           {fullscreenAvailable ? (
-            <button
-              type="button"
-              className="canvas-editor__view focus-ring-inset"
+            <IconButton
+              icon="ph:frame-corners"
+              size="lg"
               title={nativeFullscreen ? "Exit full screen" : "Enter full screen"}
               aria-label={nativeFullscreen ? "Exit full screen" : "Enter full screen"}
               onClick={toggleNativeFullscreen}
-            >
-              <Icon name="ph:frame-corners" width={15} aria-hidden />
-            </button>
+            />
           ) : null}
-        </span>
-        <span className="canvas-editor__modes" role="group" aria-label="Editor mode">
-          {modeButton("interact", "Interact", "Use the sketch")}
-          {modeButton("select", "Select", "Select components")}
-          {modeButton("comment", "Comment", "Pin comments to components")}
-          {modeButton("edit", "Edit", "Edit fonts, borders, padding")}
-        </span>
-        <button type="button" className="canvas-editor__done focus-ring" onClick={onClose}>
-          Done
-        </button>
+        </div>
+        <SegmentedControl<EditorMode>
+          aria-label="Editor mode"
+          density="compact"
+          value={mode}
+          onValueChange={setMode}
+          options={[
+            { value: "interact", label: "Interact", title: "Use the sketch" },
+            { value: "select", label: "Select", title: "Select components" },
+            { value: "comment", label: "Comment", title: "Pin comments to components" },
+            { value: "edit", label: "Edit", title: "Edit fonts, borders, padding" },
+          ]}
+        />
       </div>
 
       <div className="canvas-editor__body">
@@ -1125,8 +1115,7 @@ export function CanvasEditor(props: {
                       <div className="canvas-editor__delivery-form">
                         <label>
                           <span>Commit message</span>
-                          <input
-                            className="focus-ring"
+                          <Input
                             value={commitMessage}
                             onChange={(event) => setCommitMessage(event.target.value)}
                             placeholder="Describe the UI change"
@@ -1150,8 +1139,7 @@ export function CanvasEditor(props: {
                         </p>
                         <label>
                           <span>Pull request title</span>
-                          <input
-                            className="focus-ring"
+                          <Input
                             value={prTitle}
                             onChange={(event) => setPrTitle(event.target.value)}
                             placeholder="Pull request title"
@@ -1214,25 +1202,27 @@ export function CanvasEditor(props: {
                       <span className="canvas-editor__sel-excerpt">{selection.excerpt}</span>
                     ) : null}
                     <span className="canvas-editor__sel-actions">
-                      <button
+                      <Button
                         type="button"
-                        className="canvas-editor__sel-action focus-ring"
+                        size="xs"
+                        variant={attached ? "secondary" : "ghost"}
+                        leadingIcon="ph:arrow-bend-up-left"
                         aria-pressed={attached}
                         title={attached ? "Detach from the design chat" : "Send this component with the next message"}
                         onClick={() => setAttached((current) => !current)}
                       >
-                        <Icon name="ph:arrow-bend-up-left" width={11} aria-hidden />
                         {attached ? "Attached to chat" : "Attach to chat"}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className="canvas-editor__sel-action focus-ring"
+                        size="xs"
+                        variant="ghost"
+                        leadingIcon="ph:sliders-horizontal"
                         title="Open the inspector for this component"
                         onClick={() => setMode("edit")}
                       >
-                        <Icon name="ph:sliders-horizontal" width={11} aria-hidden />
                         Edit styles
-                      </button>
+                      </Button>
                     </span>
                   </div>
                 ) : null}
@@ -1250,8 +1240,9 @@ export function CanvasEditor(props: {
                 {NUMBER_ROWS.map((row) => (
                   <div key={row.key} className="canvas-editor__insp-row">
                     <span className="canvas-editor__insp-label">{row.label}</span>
-                    <input
-                      className="canvas-editor__insp-num focus-ring"
+                    <Input
+                      density="compact"
+                      className="w-20 flex-none font-mono"
                       type="number"
                       min={0}
                       max={64}
@@ -1365,8 +1356,8 @@ export function CanvasEditor(props: {
                   </button>
                 ) : null}
                 <div className="canvas-editor__pin-row">
-                  <input
-                    className="canvas-editor__input focus-ring"
+                  <Input
+                    className="flex-1"
                     value={commentDraft}
                     placeholder={selection ? `Comment on ${selection.label || selection.selector}…` : "Select a component first…"}
                     aria-label="Comment text"
@@ -1426,8 +1417,8 @@ export function CanvasEditor(props: {
               </span>
             ) : null}
             <div className="canvas-editor__chat-row">
-              <input
-                className="canvas-editor__input focus-ring"
+              <Input
+                className="flex-1"
                 value={chatDraft}
                 placeholder="Ask for design improvements…"
                 aria-label="Ask for design improvements"

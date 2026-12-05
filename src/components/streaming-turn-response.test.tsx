@@ -646,14 +646,13 @@ describe("StreamingTurnResponse", () => {
       }),
     );
     let disclosure = renderer.root.findByProps({ "data-turn-activity": true });
-    expect(disclosure.props.open).toBeUndefined();
-    expect(textContent(disclosure.findByType("summary"))).toBe("1 activity update");
+    expect(disclosure.props.open).toBe(false);
+    expect(textContent(disclosure.findByType("button"))).toContain("1 activity update");
 
     await act(async () => {
-      disclosure.findByType("summary").props.onClick();
-      disclosure.props.onToggle({ currentTarget: { open: false } });
+      disclosure.findByType("button").props.onClick({ defaultPrevented: false });
     });
-    expect(renderer.root.findByProps({ "data-turn-activity": true }).props.open).toBeUndefined();
+    expect(renderer.root.findByProps({ "data-turn-activity": true }).props.open).toBe(true);
 
     const secondActivity = {
       id: "progress:2",
@@ -676,8 +675,8 @@ describe("StreamingTurnResponse", () => {
     });
 
     disclosure = renderer.root.findByProps({ "data-turn-activity": true });
-    expect(disclosure.props.open).toBeUndefined();
-    expect(textContent(disclosure.findByType("summary"))).toBe("2 activity updates");
+    expect(disclosure.props.open).toBe(true);
+    expect(textContent(disclosure.findByType("button"))).toContain("2 activity updates");
   });
 
   it("keeps reasoning mounted while tools stay lazy in live, completed, and reloaded turns", async () => {
@@ -689,7 +688,7 @@ describe("StreamingTurnResponse", () => {
     const verify = (view: ReactTestRenderer) => {
       expect(textContent(view.root)).toContain("Inspect the marker.");
       const activity = view.root.findByProps({ "data-turn-activity": true });
-      expect(activity.props.open).toBeUndefined();
+      expect(activity.props.open).toBe(false);
       expect(textContent(activity)).not.toContain("Inspect the marker.");
       expect(textContent(view.root)).not.toContain("Tool payload");
     };
@@ -708,7 +707,7 @@ describe("StreamingTurnResponse", () => {
         activityDetails: <div>Activity detail</div>,
       }),
     );
-    expect(renderer.root.findByProps({ "data-turn-activity": true }).props.open).toBeUndefined();
+    expect(renderer.root.findByProps({ "data-turn-activity": true }).props.open).toBe(false);
 
     await act(async () => {
       renderer.update(
@@ -719,7 +718,7 @@ describe("StreamingTurnResponse", () => {
       );
     });
 
-    expect(renderer.root.findByProps({ "data-turn-activity": true }).props.open).toBeUndefined();
+    expect(renderer.root.findByProps({ "data-turn-activity": true }).props.open).toBe(false);
   });
 
   it("opens retained tool activity when a response is cancelled", async () => {
@@ -744,7 +743,7 @@ describe("StreamingTurnResponse", () => {
       }),
     );
 
-    expect(renderer.root.findByProps({ "data-turn-activity": true }).props.open).toBeUndefined();
+    expect(renderer.root.findByProps({ "data-turn-activity": true }).props.open).toBe(false);
   });
 
   it("gates Stop, streaming Copy, Continue, and Retry by lifecycle and capability", async () => {
@@ -1071,7 +1070,7 @@ describe("StreamingTurnResponse", () => {
       "streaming-turn-prose",
       "streaming-turn-results",
       "supplementary",
-      "streaming-turn-activity",
+      "ui-disclosure streaming-turn-activity",
     ]);
   });
 
@@ -1297,7 +1296,7 @@ describe("StreamingTurnResponse", () => {
     expect(textContent(renderer.root)).toContain("No response.");
     expect(
       renderer.root.findAll(
-        (node) => node.type === "details" && node.props["data-turn-run-details"] === true,
+        (node) => node.type === "div" && node.props["data-turn-run-details"] === true,
       ),
     ).toHaveLength(4);
   });
@@ -1457,7 +1456,7 @@ describe("StreamingTurnResponse", () => {
     expect(textContent(renderer.root)).toContain("anthropic/claude-sonnet-4-6 · pending confirmation");
     expect(
       renderer.root.findAll(
-        (node) => node.type === "details" && node.props["data-turn-run-details"] === true,
+        (node) => node.type === "div" && node.props["data-turn-run-details"] === true,
       ),
     ).toHaveLength(1);
   });
@@ -1572,7 +1571,7 @@ describe("StreamingTurnResponse", () => {
       role: "group",
       "aria-label": "Response actions",
     });
-    expect(actions.findAllByProps({ "aria-label": "Retry response" })).toHaveLength(1);
+    expect(actions.findAll((node) => node.type === "button" && node.props["aria-label"] === "Retry response")).toHaveLength(1);
     expect(actions.findAll((node) => node.type === "button" && node.props["aria-expanded"] === true)).toHaveLength(1);
     expect(
       actions.findAll(

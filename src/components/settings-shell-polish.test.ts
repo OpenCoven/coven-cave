@@ -484,9 +484,9 @@ assert.doesNotMatch(
   "the unused dedicated mobile switch chrome stays removed",
 );
 assert.match(
-  phoneCss,
-  /@media \(hover: none\) and \(pointer: coarse\)[\s\S]*min-height:\s*var\(--touch-target\)/,
-  "Phone disclosures preserve native touch targets on coarse pointers",
+  readFileSync(new URL("../styles/globals/primitives.css", import.meta.url), "utf8"),
+  /button\.ui-disclosure__trigger\s*\{[^}]*min-height:\s*var\(--touch-target\)/,
+  "Phone disclosures use the shared minimum touch target",
 );
 
 

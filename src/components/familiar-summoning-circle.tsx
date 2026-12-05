@@ -1497,18 +1497,18 @@ function StageSummon({
           The daemon is asleep. The summoning still completes — your familiar appears on the roster once the daemon wakes.
         </p>
       ) : null}
-      <Button
+      <Button data-disclosure-trigger="verb"
         variant="ghost"
         size="xs"
         onClick={() => setFineTune((v) => !v)}
         aria-expanded={fineTune}
         className="w-fit text-[length:var(--text-xs)]"
-        leadingIcon={fineTune ? "ph:caret-down" : "ph:caret-right"}
+
       >
         Fine-tune (optional)
       </Button>
       {fineTune ? (
-        <div className="flex flex-col gap-3 border-l border-[var(--border-hairline)] pl-3">
+        <div data-disclosure-content="" className="flex flex-col gap-3 border-l border-[var(--border-hairline)] pl-3">
           {vessel !== "openclaw" ? (
             <div>
               <label className={labelClass} htmlFor="summon-id">id</label>

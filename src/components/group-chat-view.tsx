@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
@@ -1672,11 +1673,11 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
             {/* Header */}
             <header className="coven-tab__header">
               {renaming ? (
-                <input
+                <Input
                   autoFocus
                   defaultValue={activeGroup.name}
                   aria-label="Coven name — Enter saves, Escape cancels"
-                  className="coven-tab__title-input focus-ring-inset"
+                  className="w-56 max-w-full font-medium"
                   onBlur={(e) => {
                     renameGroup(e.target.value);
                     setRenaming(false);
@@ -1790,25 +1791,23 @@ export function GroupChatView({ familiars, onSessionStarted, onOpenUrl, onDebugS
             <div className="coven-tab__brief">
               <label className="coven-tab__brief-field">
                 <span className="coven-tab__brief-label">Topic</span>
-                <input
+                <Input
                   key={`${activeGroup.id}:topic`}
                   type="text"
                   defaultValue={activeGroup.topic ?? ""}
                   placeholder="Add a shared topic…"
                   aria-label="Shared conversation topic"
-                  className="coven-tab__brief-input focus-ring-inset"
                   onBlur={(event) => commitTopicGoal({ topic: event.target.value })}
                 />
               </label>
               <label className="coven-tab__brief-field">
                 <span className="coven-tab__brief-label">Goal</span>
-                <input
+                <Input
                   key={`${activeGroup.id}:goal`}
                   type="text"
                   defaultValue={activeGroup.goal ?? ""}
                   placeholder="Add a shared goal…"
                   aria-label="Shared conversation goal"
-                  className="coven-tab__brief-input focus-ring-inset"
                   onBlur={(event) => commitTopicGoal({ goal: event.target.value })}
                 />
               </label>

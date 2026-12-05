@@ -542,7 +542,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
             <ul className="fa-contract-card__list">
               {contractReport.properties.map((property) => (
                 <li key={property.property}>
-                  <button
+                  <button data-disclosure-trigger="verb"
                     type="button"
                     className={`fa-contract-item${property.pass ? " is-pass" : " is-fail"}${activeProperty === property.property ? " is-active" : ""} focus-ring`}
                     aria-expanded={activeProperty === property.property}
@@ -560,7 +560,6 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
                     />
                     <span className="fa-contract-item__name">{property.property}</span>
                     <span className="fa-contract-item__verdict">{property.pass ? "PASS" : "FAIL"}</span>
-                    <Icon name="ph:caret-right" className="fa-contract-item__go" width={10} aria-hidden />
                   </button>
                 </li>
               ))}

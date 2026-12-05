@@ -293,12 +293,6 @@
   max-width: none;
 }
 .journal-details { font-size: var(--text-2xs); color: var(--text-muted); }
-.journal-details summary { cursor: pointer; width: fit-content; }
-.journal-details summary:focus-visible {
-  outline: var(--ring-width, 2px) solid var(--ring-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
 .journal-details code {
   display: block;
   margin-top: var(--space-1);

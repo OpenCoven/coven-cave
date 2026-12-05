@@ -24,7 +24,7 @@ test("palette destinations expose only visible canonical destinations", () => {
   const destinations = paletteDestinations();
   assert.deepEqual(
     destinations.map(({ id }) => id),
-    ["chat", "home", "inbox", "board", "browser", "canvas", "marketplace", "grimoire"],
+    ["chat", "inbox", "board", "browser", "canvas", "marketplace", "grimoire"],
   );
   assert.ok(destinations.every(({ id, canonicalId, palette }) => id === canonicalId && palette !== "hidden"));
   assert.equal(new Set(destinations.map(({ id }) => id)).size, destinations.length);
@@ -50,17 +50,17 @@ test("every visible destination carries exactly one shared navigation metadata r
   }
 });
 
-test("the sidebar is one flat list with Chat directly under Home", () => {
+test("the sidebar starts with Chat", () => {
   const paletteIds = new Set(paletteDestinations().map(({ id }) => id));
   const ids: string[] = sidebarDestinations().map(({ id }) => id);
 
   // Chat sits immediately after Home. It used to live in a separate "Code"
   // room behind a titlebar toggle, so it was unreachable from Home entirely.
-  assert.equal(ids[0], "home");
-  assert.equal(ids[1], "chat");
+  assert.equal(ids[0], "chat");
+  assert.ok(!ids.includes("home"));
 
   // Every former Home and Code destination now appears in the same list.
-  for (const id of ["home", "chat", "board", "inbox", "grimoire"]) {
+  for (const id of ["chat", "board", "inbox", "grimoire"]) {
     assert.ok(ids.includes(id), `${id} should be present in the unified sidebar`);
   }
 

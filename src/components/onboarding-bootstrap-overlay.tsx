@@ -293,9 +293,8 @@ export function OnboardingOverlay({
         inert={diagnosticsOpen || undefined}
         aria-label="Set up Cave"
         tabIndex={-1}
-        className="max-h-full min-h-0 w-full max-w-2xl overflow-y-auto rounded-[var(--radius-panel)]"
+        className="max-h-full min-h-0 w-full max-w-2xl overflow-y-auto rounded-[var(--radius-panel)] border-[var(--border-hairline)] bg-[var(--bg-raised)]"
       >
-      <section className="w-full max-w-2xl rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] shadow-[var(--shadow-elevated)]">
         <header className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] p-5">
           <div>
             <p className="font-mono text-[length:var(--text-2xs)] uppercase tracking-[var(--tracking-eyebrow)] text-[var(--text-muted)]">
@@ -472,7 +471,6 @@ export function OnboardingOverlay({
             ) : null}
           </div>
         </footer>
-      </section>
       </DialogSurface>
       </div>
       {state.failure?.diagnostics && diagnosticsOpen ? (

@@ -359,19 +359,16 @@ assert.match(
   "ChatRouter should pass initial command controls into ChatView",
 );
 
-// ChatSurface only mounts in chat mode, so the Workspace must bridge
-// cave:agents-new-chat dispatched from non-chat surfaces (e.g. the Contract
-// tab in the Familiar Studio drawer) into the chat surface — and skip when
-// already in chat so the new chat isn't opened twice.
+// Workspace accepts launch requests even before the lazy Chat surface mounts.
 assert.match(
   workspace,
-  /addEventListener\("cave:agents-new-chat"[\s\S]*startFamiliarChat\(/,
-  "Workspace bridges cave:agents-new-chat into the chat surface from non-chat modes",
+  /const onAgentsNewChat = \(e: Event\) => \{\s*const d = \(e as CustomEvent<AgentsNewChatRequest>\)\.detail;\s*startWorkspaceChat\(d \?\? \{\}\);\s*\};\s*window\.addEventListener\("cave:agents-new-chat", onAgentsNewChat\)/,
+  "Workspace accepts new-chat requests through the actor gate regardless of the current surface",
 );
 assert.match(
-  workspace,
-  /onAgentsNewChat[\s\S]*modeRef\.current === "chat"[\s\S]*return/,
-  "Workspace skips the bridge when already in chat (ChatSurface owns it) to avoid double-open",
+  chatSurface,
+  /if \(!onRequestNewChat\) window\.addEventListener\("cave:agents-new-chat", onNewChat\)/,
+  "ChatSurface registers a fallback listener only when there is no shell launch gate",
 );
 
 // cave-b63 (2): the change-count fetch dedupe is per effect-run (local), not a

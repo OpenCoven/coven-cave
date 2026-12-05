@@ -241,7 +241,6 @@ const contracts: RouteContract[] = [
   { route: "/grimoire/graph", methods: ["GET"], kind: "json" },
   { route: "/harnesses", methods: ["GET"], kind: "json" },
   { route: "/hermes-profiles", methods: ["GET"], kind: "json" },
-  { route: "/home-tweets", methods: ["GET"], kind: "json" },
   { route: "/inbox/[id]/dismiss", methods: ["POST"], kind: "json", localOriginGuard: true },
   { route: "/inbox/[id]/done", methods: ["POST"], kind: "json", localOriginGuard: true },
   { route: "/inbox/[id]", methods: ["PATCH", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },

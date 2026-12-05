@@ -62,7 +62,11 @@ assert.match(
   /contextKey: actingFamiliarContextKey/,
   "pending actor requests capture their exact project and crew context",
 );
-assert.match(workspaceSource, /JSON\.stringify\(\[workspaceContextHydrated, workspaceFamiliarScope,[\s\S]*?eligibleFamiliarIds, homeActorId, homeDraftProjectId, homeDefaultId\]/, "actor requests are invalidated when the draft, preferred project, or eligible actors change");
+assert.match(
+  workspaceSource,
+  /actingFamiliarContextKey = JSON\.stringify\(\[workspaceContextHydrated, workspaceFamiliarScope,[\s\S]*?registeredProjects\.map\(project => \[project\.id, project\.root\]\), eligibleFamiliarIds\]\)/,
+  "actor requests are invalidated when the familiar scope, registered projects, or eligible actors change",
+);
 assert.match(
   workspaceSource,
   /pending\.contextKey !== actingFamiliarContextKey/,
@@ -167,11 +171,6 @@ assert.match(
   /workspaceChatLaunchOwnerRef\.current = \{ generation, kind: "live", request \}[\s\S]*finally \{[\s\S]{0,220}workspaceChatLaunchOwnerRef\.current = null;[\s\S]{0,120}setPendingAgentsNewChatRetryEpoch/,
   "a superseded persisted handoff retries after the newer actor request settles",
 );
-assert.match(
-  workspaceSource,
-  /<SidebarMinimal[\s\S]*onNewChat=\{startWorkspaceChat\}/,
-  "the Home rail uses the actor-gated launch",
-);
 // One sidebar now (cave-fh9so): the actor-gated launch is wired on
 // SidebarMinimal, which is the only rail workspace mounts.
 assert.match(
@@ -262,8 +261,8 @@ assert.match(
 );
 assert.match(
   chatSurfaceSource,
-  /if \(onRequestNewChat\) \{[\s\S]{0,140}onRequestNewChat\(d \?\? \{\}\);[\s\S]{0,100}return;/,
-  "mounted Chat surfaces validate all new-chat handoffs with their payload intact",
+  /if \(!onRequestNewChat\) window\.addEventListener\("cave:agents-new-chat", onNewChat\)/,
+  "a Chat surface delegates window launch ownership to the shell when it supplies the actor gate",
 );
 assert.doesNotMatch(
   workspaceSource,

@@ -1,6 +1,8 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { Icon } from "@/lib/icon";
 import { copyText } from "@/lib/clipboard";
 import { DocumentReader } from "@/components/document-reader";
 import { MarkdownReaderBlock } from "@/components/document-reader-markdown";
@@ -92,14 +94,13 @@ export function MemoryReaderPane({
           <div className="fm-reader-header shrink-0">
             <div className="flex items-start justify-between gap-2">
               {onBack ? (
-                <button
-                  type="button"
+                <IconButton
+                  icon="ph:arrow-left"
+                  size="md"
                   onClick={onBack}
                   aria-label="Back to list"
-                  className="focus-ring mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] @min-[1024px]/memview:hidden"
-                >
-                  <Icon name="ph:arrow-left" width={13} aria-hidden />
-                </button>
+                  className="@min-[1024px]/memview:hidden!"
+                />
               ) : null}
               <h3
                 className="min-w-0 flex-1 truncate text-[length:var(--text-md)] font-semibold text-[var(--text-primary)]"
@@ -108,8 +109,10 @@ export function MemoryReaderPane({
                 {row.title}
               </h3>
               <div className="fm-reader-actions flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
+                <Button
+                  size="sm"
+                  variant={editing ? "primary" : "secondary"}
+                  leadingIcon="ph:pencil-simple"
                   onClick={() => {
                     if (editing) setRefreshToken((current) => current + 1);
                     setEditingPath(editing ? null : row.contentPath);
@@ -117,43 +120,28 @@ export function MemoryReaderPane({
                   aria-pressed={editing}
                   aria-label={editing ? "Stop editing" : "Edit memory file"}
                   title={editing ? "Stop editing" : "Edit"}
-                  className={`focus-ring mr-1 inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 text-[length:var(--text-2xs)] transition-colors ${
-                    editing
-                      ? "bg-[var(--accent-presence)]/15 text-[var(--text-primary)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-                  }`}
                 >
-                  <Icon name="ph:pencil-simple" width={11} aria-hidden />
                   {editing ? "Done" : "Edit"}
-                </button>
+                </Button>
                 {!editing ? (
                   <>
-                    <div className="mr-1 inline-flex overflow-hidden rounded-md border border-[var(--border-hairline)] text-[length:var(--text-2xs)]">
-                      {(["rendered", "raw"] as const).map((nextMode) => (
-                        <button
-                          key={nextMode}
-                          type="button"
-                          aria-pressed={mode === nextMode}
-                          onClick={() => setMode(nextMode)}
-                          className={`focus-ring-inset px-2 py-1 transition-colors ${
-                            mode === nextMode
-                              ? "bg-[var(--accent-presence)]/15 text-[var(--text-primary)]"
-                              : "text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
-                          }`}
-                        >
-                          {nextMode === "rendered" ? "Rendered" : "Raw"}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
+                    <SegmentedControl
+                      aria-label="Memory display"
+                      density="compact"
+                      value={mode}
+                      onValueChange={setMode}
+                      options={[
+                        { value: "rendered", label: "Rendered" },
+                        { value: "raw", label: "Raw" },
+                      ]}
+                    />
+                    <IconButton
+                      icon="ph:arrows-out-simple"
+                      size="md"
                       onClick={() => onExpand(row)}
                       aria-label="Expand to fullscreen reader"
                       title="Fullscreen"
-                      className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-                    >
-                      <Icon name="ph:arrows-out-simple" width={12} aria-hidden />
-                    </button>
+                    />
                     <OverflowMenu ariaLabel="More memory actions" size="xs">
                       <PopoverItem onSelect={() => void copyPath()}>
                         {copied ? "Path copied" : "Copy path"}

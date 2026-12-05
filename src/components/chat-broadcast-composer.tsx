@@ -14,6 +14,7 @@
  * per-familiar resolution all live on the server — see that route.
  */
 
+import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/lib/icon";
@@ -76,11 +77,10 @@ export function ChatBroadcastComposer({
 
   return (
     <div className="chat-broadcast fixed inset-0 z-[220] flex items-center justify-center" role="presentation">
-      <button
-        type="button"
+      <DialogBackdrop
         aria-label="Cancel broadcast"
-        className="absolute inset-0 bg-[var(--backdrop-scrim)]"
-        onClick={() => (busy ? undefined : onClose())}
+        disabled={busy}
+        onClick={onClose}
       />
       <div
         ref={panelRef}

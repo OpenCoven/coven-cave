@@ -4,7 +4,7 @@ OpenCoven/ui owns the package, registry and specimen. Cave pins a release tarbal
 
 ## Local development
 
-Install each worktree’s locked dependencies. Start the specimen in OpenCoven/ui with `pnpm dev`. From Cave run `pnpm dev:ui /absolute/path/to/the/ui/worktree`. Set `COVEN_CAVE_PORT` to choose a free local port and use an isolated `COVEN_HOME` for qualification. The development command watches upstream TypeScript and CSS and stages them inside the consumer’s Turbopack root. Dependencies resolve from Cave’s own install. Changes to package dependencies require a new pack and install before restarting the preview.
+Install each worktree’s locked dependencies. Start the specimen in OpenCoven/ui with `pnpm dev`. From Cave run `pnpm dev:ui /absolute/path/to/the/ui/worktree`. Set `COVEN_CAVE_PORT` to choose a free local port and use an isolated `COVEN_HOME` for qualification. The development command watches upstream TypeScript and CSS and stages them inside the consumer’s Turbopack root. Dependencies resolve from Cave’s own install. After changing package dependencies, pack and install the new pin, then restart the preview. Startup refreshes generated dependency links that still point at an older pnpm store entry.
 
 ## Versioned consumer
 
@@ -12,7 +12,9 @@ From the UI workspace run `pnpm build`, `pnpm package:check` and `pnpm --filter 
 
 ## Releases
 
-The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync selects a stable release from the current or a newer version series. It requires GitHub’s immutable-release flag, verifies the downloaded archive against the signed release attestation, and checks its SHA-256 digest before installing it. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
+The upstream package-release workflow builds and checks an approved `ui-vVERSION` tag, then publishes the matching tarball to GitHub Releases. Cave’s scheduled sync selects a stable release from the current or a newer version series. It requires GitHub’s immutable-release flag, verifies the downloaded archive against the signed release attestation, and checks its SHA-256 digest before installing it. A repository-scoped `CANONICAL_UI_SYNC_TOKEN` with contents and pull-request write access allows the update PR to trigger normal consumer checks. Use one bot branch per release. The scheduler checks for an existing PR and an available branch slot before starting the browser suite. It uses read access for that check, then rechecks availability with the sync identity before pushing or recovering a branch. A full repository defers new proposals to a later schedule. A checked update branch can still recover its pending PR at capacity. Manual workflow dispatch runs the same path. Review and merge follow Cave’s protected-main workflow.
+
+To verify which scheduled run opened a dependency PR, run `python3 scripts/verify-canonical-ui-proposal.py VERSION PR_NUMBER RUN_ID` while its GitHub Actions logs are retained. The command uses read access through GitHub CLI. It checks the PR creation response in the successful proposal step, the consumer checks in that attempt, and the manifest, archive digest and lockfile integrity at the PR head. For a manually dispatched run, add `--event workflow_dispatch`. To inspect an earlier attempt, add `--attempt NUMBER`.
 
 To roll back, restore the previously reviewed dependency, lockfile and tarball from the earlier consumer revision, install with a frozen lockfile, and rebuild. A version change cannot alter an already-built desktop installation.
 
@@ -34,6 +36,8 @@ Cave tracks the following factory uses in #6613.
 
 The table and diagram viewers open above the shell in a native browser dialog. Their controls inherit the public button variants. Run `CI=1 pnpm exec playwright test tests/chat-response-output.spec.ts --grep @chat-feedback --project=desktop --project=composer-options-iphone` to check both viewers, keyboard focus return after Markdown rerenders, zoom, fit, touch sizing and the phone navigation layer. The test saves a screenshot of each open viewer.
 
+The inventory also reports repeated native control styling within each file. Each group includes its signature, source path and matching lines. The [file-local review](canonical-ui-local-presentations.md) records the target component or retained exception and the behavior to verify.
+
 ## Reproducing a live update
 
 Start the specimen and linked Cave preview in two terminals using the commands above. Use an upstream worktree reserved for this demonstration. The following command temporarily changes the shared button outline and the dark Coven menu surface. It opens the menu once, takes six before-and-after screenshots across both apps, verifies the restored appearance, and saves the measurements to `live-update.json`. It checks for intervening source edits before restoring either file.
@@ -41,6 +45,10 @@ Start the specimen and linked Cave preview in two terminals using the commands a
 ```sh
 node scripts/verify-linked-ui.mjs "$UI_WORKTREE" "$SPECIMEN_ORIGIN" "$CAVE_ORIGIN" "$EVIDENCE_DIR"
 ```
+
+The launcher also checks upstream file metadata periodically to recover editor saves missed by the operating system’s file watcher. The linked launcher watches the compiled Next.js stylesheet chunks. When their bytes change, the preview refreshes the corresponding stylesheet URL with its content digest. Open menus and the current document keep their state through the update. Production builds load the pinned package through Cave’s regular CSS imports.
+
+The verifier first changes an invisible button attribute and exercises the menu token with the menu closed to establish that both development servers are delivering component and stylesheet updates. A cold Cave tab can absorb the first edit while initializing Fast Refresh. The verifier tries a second marker on the same tab, then reconnects once if needed. It records those attempts in `live-update.json` and restores both sources before opening the composer menu. The measured edit updates the button first, then changes the token while the menu is open. Restoration follows the same order. Each change must reach both original documents before the verifier continues. A stalled update fails the proof and restores the source files.
 
 The release watcher requires GitHub’s immutable-release flag before proposing a stable update. It verifies the tarball digest and commits those exact bytes and the lockfile into Cave. The release flag is visible on the OpenCoven/ui release page and in the releases API.
 
@@ -59,6 +67,8 @@ CI=1 pnpm exec playwright test --grep '@composer-options|@chat-feedback|@compose
 CI=1 pnpm exec playwright test tests/familiar-studio-destinations.spec.ts --grep @canonical-file-picker --project=desktop --project=canonical-files-iphone
 ```
 
+To repeat the entire release browser check, run `node scripts/test-canonical-ui-browser.mjs`. Pass `--list` to see its selected tests. It collects the named journeys for each browser profile, removes duplicate prerequisites and builds one production server for the run. The normal Playwright configuration creates a fresh workspace and closes the server afterward.
+
 To compare two package revisions, save the first reviewed tarball outside the consumer checkout. Pack the upstream candidate under a new version, pin it with its SHA-256 digest, and repeat the frozen install, build and browser checks. Run the updater again with the archived first package and its original digest to verify rollback. The updater restores the prior manifest and lockfile if resolution fails.
 
 The role-room fixtures exercise Writing Desk draft and audience selection, the Archive’s keyboard tag submission and the Chart Room’s table search and expanded layout. The X publishing recovery fixture intercepts all drafting, publishing and OAuth requests.
@@ -72,7 +82,7 @@ The Board tests open a task from the keyboard, edit and clear a date, toggle dia
 | Buttons and icon buttons | Button and buttonVariants | Keyboard shortcuts, loading indicators, navigation targets and accessible action names |
 | Binary preferences and grants | Switch | Controlled values, read-only and busy states, persistence, descriptions and review-grid focus |
 | Text inputs and search | Input, Textarea and SearchField | Field descriptions, validation associations, clear actions and draft persistence |
-| Menus and disclosures | MenuSurface, Disclosure and Card | Positioned submenus, pointer intent, Escape ordering and focus return |
+| Menus and disclosures | MenuSurface, Disclosure, Button and Card | Positioned submenus, pointer intent, Escape ordering and focus return. GitHub review and X dispatch use the controlled disclosure adapter so their hosts retain expansion state and actions. |
 | Exclusive choices | SegmentedControl | Chart lens, filter, chain view and Settings values retain manual keyboard activation |
 | Tabs and composer modes | Tabs, TabsList and TabsTrigger | Selected destination, external panel IDs, project context and read-only Plan requests |
 | Dialogs and drawers | DialogSurface | Overlay stacking, focus trapping, focus restoration and dismissal policy |
@@ -80,7 +90,7 @@ The Board tests open a task from the keyboard, edit and clear a date, toggle dia
 | Cards and rows | Card and ListRow | Navigation, secondary actions, permissions and data loading |
 | Empty and error states | EmptyState and ErrorState | Recovery actions, local context and duplicate-announcement suppression |
 
-Home and Chat share the primary composer button for Send, Draft plan and Queue. Stop uses the destructive button and keeps its Escape shortcut. Cave controls the destination, attachments, queued messages and cancellation. The product sets the touch target and uses the package for the radius, focus and button colors. The release checks exercise queue ordering, pending file reads and cancellation.
+Chat uses the primary composer button for Send, Draft plan and Queue. Stop uses the destructive button and keeps its Escape shortcut. Cave controls the destination, attachments, queued messages and cancellation. The product sets the touch target and uses the package for the radius, focus and button colors. The release checks exercise queue ordering, pending file reads and cancellation.
 
 In role rooms, use the public Button, Input and Textarea for standard actions and text entry. Use a selected treatment and a checkmark for the current audience, reserving the accent fill for the publish action. The UI consistency scan flags new raw text fields in these rooms. Chart Room’s overlaid native select preserves the platform picker. Hidden file inputs remain native to preserve file selection and accepted types.
 
@@ -92,7 +102,7 @@ The GitHub subscription preferences in the Rituals inbox and the Settings fleet 
 
 The Chart Room and Settings use the shared segmented control for mutually exclusive choices. Arrow keys move focus and Enter or Space selects a value. Decisions can be open with every chart lens unpressed. All six X communications groups use the upstream SegmentedRadioGroup. The radio group selects immediately on arrow movement and supports Home and End. On narrow panes, the Work queue control reveals the same queue used on desktop and returns focus after a draft is selected. Quick Chat uses the content-sized package textarea. Server-rendered controlled drafts become editable after hydration. Uncontrolled native forms remain editable during startup. The delayed-script Quick Chat test exercises that boundary and stages a file after the first edit.
 
-To verify a cold start, run the Home and Quick Chat cases in `tests/chat-entry-ux.spec.ts`. They hold client scripts while the server-rendered page is visible, then exercise the first available edit or attachment action. The Settings case in `tests/canonical-ui-consumer.spec.ts` delays the preference read until the corner control is on screen and checks both the selected option and its computed radius after the response arrives. The release sync includes this test, the shared switch, Chart Room and the Board inspector on desktop Chromium and iPhone WebKit.
+To verify a cold start, run the Chat landing and Quick Chat cases in `tests/chat-entry-ux.spec.ts`. The Chat cases cover the default landing and the first send. The Quick Chat case holds client scripts while the server-rendered page is visible and exercises the first edit and attachment action. The Settings case in `tests/canonical-ui-consumer.spec.ts` delays the preference read until the corner control is on screen and checks both the selected option and its computed radius after the response arrives. The release sync includes this test, the shared switch, Chart Room and the Board inspector on desktop Chromium and iPhone WebKit.
 
 ## Search fields
 
@@ -102,7 +112,7 @@ The Chats session filter and linked-task picker use the public SearchField. The 
 
 ## Radio choice inventory
 
-Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. The Home and Chat composer options now use the same control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. Workspace setup uses an initially unanswered radio group for project access. Changing the familiar or project clears the answer. Marketplace uses the shared control for the seed destination. The remaining 13 JSX radio declarations span six files.
+Cave issue [#6613](https://github.com/OpenCoven/coven-cave/issues/6613) owns the following review. Before the X migration the inventory found 19 JSX radio declarations in 11 desktop and web source files. One declaration can produce an entire group. The migrated X communications adapter serves six groups. Chat composer options use the shared control for runtime, model, access and capability choices. Mission feedback also uses the shared radio control for its five-star rating. Workspace setup uses an initially unanswered radio group for project access. Changing the familiar or project clears the answer. Marketplace uses the shared control for the seed destination. The remaining 13 JSX radio declarations span six files.
 
 | Sources under `src/components/` | Declarations | Behavior the migration must preserve |
 | --- | ---: | --- |
@@ -124,7 +134,6 @@ Use the public `FilePickerButton` for a labeled file chooser. The input owns nat
 
 | Surface owner | Hidden native input | Reason |
 | --- | --- | --- |
-| Home composer | `src/components/home-composer.tsx` | The portaled attachment menu and shortcut invoke the same file chooser. |
 | Chat composer | `src/components/chat-view.tsx` | The attachment action takes files from the menu and dispatches them into the current draft. |
 | Tasks | `src/components/board-inspector.tsx` | The shared attachment button and drag target use the same batch handler and attachment limit. |
 | Familiar Studio | `src/components/familiar-studio-inline.tsx` | The portrait itself is a keyboard-operable replace button and image drop target. |
@@ -155,3 +164,15 @@ The release workflow runs `pnpm exec playwright test --grep @canonical-checkbox 
 ## Numeric ranges
 
 Chat pricing, Memories graph forces, appearance preferences and profile tuning use the package RangeInput. The native input keeps its accessible label, numeric step, form events and keyboard controls. Graph repel changes by 0.05 and link distance by 5. Backdrop intensity writes the preview immediately and confirms a completed edit on pointer release, key release or blur. Profile axes stay in the draft until Save changes. Chat sliders update their bound state and formatted spoken value.
+
+## Coding Desk terminal
+
+Use Cave’s upstream-backed Button for the named toolbar actions and IconButton for each pane’s split and close actions. The drawer header controls the mounted terminal session. The focus-mode pane carousel retains its native listbox options and roving focus. The terminal owns its split limits, session routing and persisted height. The release check exercises keyboard selection, touch targets and landscape dismissal.
+
+Three native inputs in `ui/beautiful/ApprovalCard.tsx`, `ui/beautiful/SearchList.tsx` and `ui/beautiful/SidebarNav.tsx` render exclusively in the vendored compatibility gallery at `/aesthetic/beautiful`. Preserve them when comparing the vendor snapshot across Cave palettes. Production approval forms, navigation and search should use the public input or search component. Cave tracks the gallery exception in #6613.
+
+### Backdrops and transcript disclosures
+
+Use the public DialogBackdrop from `@opencoven/ui/components/ui/dialog-surface` behind the Chat threads sheet, code rail, broadcast composer and Chart Room dialogs. Supply a descriptive accessible name and keep closing, focus return and pending-request guards in Cave. The broadcast backdrop remains disabled while its request is pending. The chart table scrolls horizontally within its own region so each step action stays reachable at phone widths.
+
+Use the public Disclosure for typed reasoning and grouped tool activity. Its summary props carry the spoken progress label and expanded state. Cave owns the transcript, individual expansion state and the saved Show thinking preference. On desktop that preference lives in Session options. On phones it is available in Open chat context. The release workflow exercises both paths with typed and legacy streams before and after reloading the saved history.

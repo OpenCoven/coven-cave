@@ -259,3 +259,46 @@ test("the narrow desktop tray keeps Enhance at Send's height", async ({ page }, 
   expect(enhanceBox.height).toBeLessThan(36);
   await testInfo.attach("narrow-actions", { body: await pane.locator(".quick-chat-overlay__actions").screenshot(), contentType: "image/png" });
 });
+
+test("tray messages honor the same Explore and Build choices as Chat", async ({ page }) => {
+  const { sends } = await seed(page);
+  const { pane, message } = await openQuickChat(page);
+  const access = pane.getByRole("button", { name: "Chat access", exact: true });
+  await expect(access).toContainText("Build");
+  await access.click();
+  await page.getByRole("menuitemradio", { name: /Explore/ }).click();
+  await message.fill("Inspect the workspace");
+  await message.press("Enter");
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(sends[0]).permissionMode).toBe("read");
+  await access.click();
+  await page.getByRole("menuitemradio", { name: /Build/ }).click();
+  await message.fill("Update the workspace");
+  await message.press("Enter");
+  await expect.poll(() => sends.length).toBe(2);
+  expect(JSON.parse(sends[1])).toMatchObject({ sessionId: "s-quick-chat-ux", permissionMode: "full" });
+});
+
+test("an open detached chat follows access choices from another window and sends in Build", async ({ page, context }) => {
+  await seed(page);
+  const { pane } = await openQuickChat(page);
+  const detached = await context.newPage();
+  const { sends } = await seed(detached);
+  await installCompletedFirstUse(detached, { project: PROJECT, familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full" });
+  await detached.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
+  await detached.goto("/quick-chat?view=window&familiar=nova&session=new");
+  const composer = detached.locator(".cave-composer-panel:visible");
+  await expect(composer).toHaveAttribute("data-access-mode", "full");
+  const access = pane.getByRole("button", { name: "Chat access" });
+  await access.click();
+  await page.getByRole("menuitemradio", { name: /Explore/ }).click();
+  await expect(composer).toHaveAttribute("data-access-mode", "read");
+  await access.click();
+  await page.getByRole("menuitemradio", { name: /Build/ }).click();
+  await expect(composer).toHaveAttribute("data-access-mode", "full");
+  const message = detached.getByRole("textbox", { name: "Message", exact: true });
+  await message.fill("Update the workspace");
+  await detached.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(sends[0])).toMatchObject({ familiarId: "nova", permissionMode: "full" });
+});

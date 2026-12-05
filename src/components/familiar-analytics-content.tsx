@@ -1,5 +1,6 @@
 "use client";
 
+import { FamiliarHealCard, HEAL_ACTION_ICON, HEAL_ACTION_LABEL } from "@/components/familiar-heal-card";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FamiliarAnalyticsModel } from "@/components/familiar-analytics-data";
@@ -714,29 +715,31 @@ const RecentSessionsBody = memo(function RecentSessionsBody({
       )}
       {filtered.length > SESSIONS_PAGE_SIZE ? (
         <div className="fa-pager">
-          <button
+          <Button
             type="button"
-            className="fa-pager__btn focus-ring"
+            size="xs"
+            variant="ghost"
+            leadingIcon="ph:caret-left"
             disabled={safePage === 0}
             onClick={() => setPage((p) => Math.max(0, p - 1))}
             aria-label="Previous page of sessions"
           >
-            <Icon name="ph:caret-left" width={11} aria-hidden />
             Prev
-          </button>
+          </Button>
           <span className="fa-pager__label">
             {safePage + 1} / {pageCount}
           </span>
-          <button
+          <Button
             type="button"
-            className="fa-pager__btn focus-ring"
+            size="xs"
+            variant="ghost"
+            trailingIcon="ph:caret-right"
             disabled={safePage >= pageCount - 1}
             onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
             aria-label="Next page of sessions"
           >
             Next
-            <Icon name="ph:caret-right" width={11} aria-hidden />
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
@@ -1216,14 +1219,6 @@ function StageOverlay({
 
 // ─── Action confirmation ────────────────────────────────────────────────────
 
-/** A short verb chip for the heal card, mirrored from the request's actionKind. */
-const HEAL_ACTION_LABEL: Record<SelfHealRequest["actionKind"], string> = {
-  "fix-contract": "Fix contract",
-  "write-memory": "Capture memory",
-  "request-skill": "Request skill",
-  manual: "Review",
-};
-
 type ActionKind = SelfHealRequest["actionKind"];
 
 type ActionModalData = {
@@ -1239,19 +1234,12 @@ type ActionModalData = {
   request: SelfHealRequest;
 };
 
-const ACTION_ICON: Record<ActionKind, Parameters<typeof Icon>[0]["name"]> = {
-  "fix-contract": "ph:file-text",
-  "write-memory": "ph:brain",
-  "request-skill": "ph:sparkle",
-  manual: "ph:wrench",
-};
-
 function buildActionModal(request: SelfHealRequest): ActionModalData {
   const kind = request.actionKind;
   const base = {
     kind,
     request,
-    icon: ACTION_ICON[kind],
+    icon: HEAL_ACTION_ICON[kind],
     title: request.suggestedAction || HEAL_ACTION_LABEL[kind],
     prompt: `${request.suggestedAction || HEAL_ACTION_LABEL[kind]}: ${request.title}\n\n${request.detail}`,
   };
@@ -1324,14 +1312,16 @@ function ActionModal({
       breadcrumb={["Self-heal", data.title]}
       footerActions={
         <>
-          <Button
-            variant="secondary"
-            size="sm"
-            leadingIcon="ph:tree-structure"
-            onClick={() => onTrace(data.request)}
-          >
-            Trace thread
-          </Button>
+          {data.request.traceSessionId ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              leadingIcon="ph:tree-structure"
+              onClick={() => onTrace(data.request)}
+            >
+              Trace thread
+            </Button>
+          ) : null}
           <Button variant="primary" size="sm" leadingIcon="ph:check-bold" onClick={onConfirm}>
             {data.primary}
           </Button>
@@ -1466,7 +1456,7 @@ function HealBoardModal({
           tone: groupBy === "sev" ? (key as SelfHealRequest["severity"]) : tone,
           label: meta ? meta.label : groupBy === "kind" ? HEAL_ACTION_LABEL[key as ActionKind] : key,
           note: meta ? meta.note : `${rowsInGroup.length} request${rowsInGroup.length === 1 ? "" : "s"}`,
-          icon: meta ? meta.icon : groupBy === "source" ? "ph:waveform-bold" : ACTION_ICON[key as ActionKind],
+          icon: meta ? meta.icon : groupBy === "source" ? "ph:waveform-bold" : HEAL_ACTION_ICON[key as ActionKind],
           rows: rowsInGroup,
         };
       })
@@ -1564,54 +1554,7 @@ function HealBoardModal({
             </div>
             <div className="fa-board__grid">
               {group.rows.map((request) => (
-                <article key={request.id} className={`fa-heal-card fa-heal-card--${request.severity}`}>
-                  <span className="fa-heal-card__wash" aria-hidden />
-                  <button
-                    type="button"
-                    className="fa-heal-card__open focus-ring"
-                    onClick={() => onAction(request)}
-                    title="Open request details"
-                  >
-                    <span className="fa-heal-card__crest" aria-hidden>
-                      <Icon name={ACTION_ICON[request.actionKind]} width={12} />
-                    </span>
-                    <span className="fa-heal-card__ident">
-                      <b className="fa-heal-card__title">{request.title}</b>
-                      <span className="fa-heal-card__source">{request.source}</span>
-                    </span>
-                  </button>
-                  <div className="fa-heal-card__evidence">
-                    <span>Evidence</span>
-                    <p className="fa-heal-card__detail">{request.detail}</p>
-                  </div>
-                  <div className="fa-heal-card__foot">
-                    <button
-                      type="button"
-                      className="fa-heal-card__btn focus-ring"
-                      onClick={() => onAction(request)}
-                    >
-                      <span className="fa-heal-card__next-label">Next step</span>
-                      <span>{request.suggestedAction || HEAL_ACTION_LABEL[request.actionKind]}</span>
-                    </button>
-                    {request.traceSessionId ? (
-                      <button
-                        type="button"
-                        className="fa-heal-card__trace focus-ring"
-                        title="Trace source thread"
-                        aria-label={`Trace ${request.title}`}
-                        onClick={() => onTrace(request)}
-                      >
-                        <Icon name="ph:tree-structure" width={12} aria-hidden />
-                        <span>Trace source thread</span>
-                      </button>
-                    ) : (
-                      <span className="fa-heal-card__trace-note">
-                        <Icon name="ph:info" width={12} aria-hidden />
-                        No source thread
-                      </span>
-                    )}
-                  </div>
-                </article>
+                <FamiliarHealCard key={request.id} request={request} presentation="board" onInspect={onAction} onTrace={onTrace} />
               ))}
             </div>
           </div>
@@ -2473,7 +2416,7 @@ export function FamiliarAnalyticsContent({
             </span>
             Deep dives
           </span>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className={`fa-foot__btn${deepDive === "signals" ? " is-open" : ""} focus-ring`}
             aria-expanded={deepDive === "signals"}
@@ -2484,9 +2427,8 @@ export function FamiliarAnalyticsContent({
             <span className="fa-band-count">
               {windowReports.length} · {reviewQueue.length} queued
             </span>
-            <Icon name="ph:caret-up" className="fa-foot__caret" width={11} aria-hidden />
           </button>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className={`fa-foot__btn${deepDive === "model" ? " is-open" : ""} focus-ring`}
             aria-expanded={deepDive === "model"}
@@ -2497,7 +2439,6 @@ export function FamiliarAnalyticsContent({
             <span className="fa-band-count">
               {model.executionAnalytics?.windows[windowId].attempts ?? 0} {COUNT_LABELS.runtimeAttempts.toLowerCase()}
             </span>
-            <Icon name="ph:caret-up" className="fa-foot__caret" width={11} aria-hidden />
           </button>
           <span className="fa-foot__meta">
             {updatedAt ? <>Updated <RelativeTime iso={updatedAt} /></> : "Not loaded yet"}
@@ -2533,13 +2474,14 @@ export function FamiliarAnalyticsContent({
               <CovenButton
                 variant="ghost"
                 density="compact"
-                size="icon"
                 type="button"
-                className="fa-icon-btn focus-ring"
+                className="focus-ring"
+                data-disclosure-trigger=""
+                aria-expanded={true}
                 aria-label="Collapse summary"
                 onClick={() => setDeepDive(null)}
               >
-                <Icon name="ph:caret-down" width={12} aria-hidden />
+                Hide
               </CovenButton>
             </div>
             {threadSignalsAggregate ? (
@@ -2586,13 +2528,14 @@ export function FamiliarAnalyticsContent({
               <CovenButton
                 variant="ghost"
                 density="compact"
-                size="icon"
                 type="button"
-                className="fa-icon-btn focus-ring"
+                className="focus-ring"
+                data-disclosure-trigger=""
+                aria-expanded={true}
                 aria-label="Collapse summary"
                 onClick={() => setDeepDive(null)}
               >
-                <Icon name="ph:caret-down" width={12} aria-hidden />
+                Hide
               </CovenButton>
             </div>
             <RuntimePerformanceSection

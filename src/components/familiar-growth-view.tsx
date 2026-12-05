@@ -19,6 +19,7 @@ import {
 import { FamiliarGrowthReport } from "@/components/familiar-growth-report";
 import { deriveGrowthReport, type FamiliarGrowthReport as GrowthReportModel } from "@/lib/familiar-growth-signals";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import type { RetroFamiliarState, RetroRunsSnapshot } from "@/lib/retro-runs";
 import type { Familiar, SessionRow } from "@/lib/types";
@@ -184,11 +185,11 @@ export function FamiliarGrowthView({
 
       setData(nextData);
       setNow(Date.now());
-      setUpdatedAt(new Date().toISOString());
+      if (errors.length === 0) setUpdatedAt(new Date().toISOString());
       setError(errors.length > 0 ? errors.join(" · ") : null);
       // Selection is reconciled against the attention-sorted roster below, so
       // a fresh load lands on the familiar that most needs attention.
-      if (quiet && !silent) announce("Growth data refreshed.");
+      if (quiet && !silent && errors.length === 0) announce("Growth data refreshed.");
     } catch (err) {
       if (generation.current !== gen) return;
       setError(err instanceof Error ? err.message : "growth data unavailable");
@@ -328,16 +329,16 @@ export function FamiliarGrowthView({
               Updated <RelativeTime iso={updatedAt} />
             </span>
           ) : null}
-          <button
-            type="button"
-            className="retro-icon-btn"
+          <IconButton
+            icon="ph:arrows-clockwise-bold"
+            size="lg"
+            variant="secondary"
             aria-label="Refresh familiar growth"
             title="Refresh familiar growth"
-            disabled={refreshing}
+            aria-busy={loading || refreshing}
+            disabled={loading || refreshing}
             onClick={() => void load({ quiet: true })}
-          >
-            <Icon name="ph:arrows-clockwise-bold" aria-hidden />
-          </button>
+          />
           {selected ? (
             <Link className="retro-btn" href={`/dashboard/familiars/${encodeURIComponent(selected.familiar.id)}/analytics`}>
               <Icon name="ph:chart-bar-bold" aria-hidden />

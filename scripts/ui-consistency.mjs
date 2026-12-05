@@ -1,4 +1,6 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync, statSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -114,15 +116,31 @@ const migratedAdapters = new Set([
   "select", "property-pill", "settings-controls", "drawer-layer", "lifecycle-badge", "session-status-pill",
 ].map(name => `src/components/ui/${name}.tsx`));
 migratedAdapters.add("src/components/composer-submit-button.tsx");
+migratedAdapters.add("src/components/familiar-heal-card.tsx");
+migratedAdapters.add("src/components/github-card/review-section.tsx");
+migratedAdapters.add("src/components/role-surfaces/x-comms/dispatch-card.tsx");
+for (const name of ["marketplace-card", "skill-explore-card", "marketplace-entry-button"]) {
+  migratedAdapters.add(`src/components/marketplace/${name}.tsx`);
+}
+for (const name of ["article-editor", "post-editor"]) {
+  migratedAdapters.add(`src/components/role-surfaces/x-comms/${name}.tsx`);
+}
 const nativeControls = new Set(["button", "input", "textarea", "select", "details", "summary"]);
 
 // These host-owned actions also receive dropped files or open the chooser from
 // a portaled menu. Their single hidden backing input is outside the tab order.
 const nativeFileTriggers = new Map([
-  ["src/components/home-composer.tsx", "fileInputRef"],
   ["src/components/chat-view.tsx", "fileInputRef"],
   ["src/components/board-inspector.tsx", "fileInputRef"],
   ["src/components/familiar-studio-inline.tsx", "inputRef"],
+]);
+
+const backdropLabels = new Map([
+  ["src/components/chat-broadcast-composer.tsx", "Cancel broadcast"],
+  ["src/components/chat-threads-sheet.tsx", "Close chat list"],
+  ["src/components/workspace-rail-sheet.tsx", "Close code rail"],
+  ["src/components/role-surfaces/chart-room-step-sheet.tsx", "Close step"],
+  ["src/components/role-surfaces/navigator-surface.tsx", "Close project stats"],
 ]);
 
 const checkboxSurfaces = new Set([
@@ -141,11 +159,19 @@ const checkboxSurfaces = new Set([
 ]);
 const textInputTypes = new Set(["text", "search", "email", "url", "password", "tel"]);
 
+const standardInputSurfaces = new Set([
+  "canvas-editor", "chat-settings-view", "familiar-studio-brain-tab", "github-view", "group-chat-view",
+  "settings-shell", "stitch-intake", "vault-panel", "voice-provider-settings",
+].map(name => `src/components/${name}.tsx`));
+const standardInputTypes = new Set([...textInputTypes, "number"]);
+
 const boardFieldSurfaces = new Set([
   "board-inspector", "board-inspector-debug", "board-view", "board-gantt",
   "new-card-modal", "project-settings-modal", "asana-connect-inline",
 ].map(name => `src/components/${name}.tsx`));
-const chartChoiceSurfaces = new Set([
+const segmentedChoiceSurfaces = new Set([
+  "src/components/weave-map.tsx",
+  "src/components/weave-rail.tsx",
   "src/components/role-surfaces/chart-room-chain.tsx",
   "src/components/role-surfaces/navigator-surface.tsx",
 ]);
@@ -218,9 +244,22 @@ function scanTsxSource(sourcePath, source) {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const path = toPosix(sourcePath);
       const tag = node.tagName.getText(sourceFile);
+      const attribute = name => node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === name);
+      if (tag === "button" && backdropLabels.has(path)) {
+        const classes = tsxStringValues(attribute("className")?.initializer).flatMap(value => value.split(/\s+/));
+        if (classes.includes("inset-0") || classes.includes("cr-modal__scrim") || tsxStringValues(attribute("aria-label")?.initializer).includes(backdropLabels.get(path))) {
+          addFinding("components/no-native-migrated-control", node);
+        }
+      }
+      if (tag === "details" && (path === "src/components/chat-reasoning-disclosure.tsx" ||
+        (path === "src/components/chat-view.tsx" && tsxStringValues(attribute("className")?.initializer).some(value => value.split(/\s+/).includes("cave-tool-group"))))) {
+        addFinding("components/no-native-migrated-control", node);
+      }
       if (tag === "input") {
-        const attribute = name => node.attributes.properties.find(item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === name);
         const types = tsxStringValues(attribute("type")?.initializer).map(value => value.toLowerCase());
+        if (standardInputSurfaces.has(path) && (!attribute("type") || types.some(type => standardInputTypes.has(type)))) {
+          addFinding("components/no-native-migrated-control", attribute("aria-label") ?? node);
+        }
         if (types.includes("search")) addFinding("components/no-native-search", node);
         if (types.includes("range")) addFinding("components/no-native-range", node);
         if (checkboxSurfaces.has(path) && types.includes("checkbox")) {
@@ -235,19 +274,29 @@ function scanTsxSource(sourcePath, source) {
           else addFinding("components/no-native-file-picker", node);
         }
       }
-      const isChartChoice = chartChoiceSurfaces.has(path) && tag === "button" &&
+      const isSegmentedChoice = segmentedChoiceSurfaces.has(path) && tag === "button" &&
         node.attributes.properties.some(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "aria-pressed");
       const role = node.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "role");
       const isComposerRadio = path === "src/components/composer-options-menu.tsx" && /^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("radio");
       const isXRadio = path === "src/components/role-surfaces/x-comms/segmented.tsx" && tag === "button";
       const isFeedbackControl = path === "src/components/auto-mode-feedback-modal.tsx" && (tag === "button" || tag === "textarea");
+      if (path === "src/components/chat-find-band.tsx" && (tag === "button" || tag === "input")) {
+        addFinding("components/no-native-migrated-control", node);
+      }
       const isHostField = path === "src/components/composer-host-chip.tsx" && isNativeTextField(node, sourceFile, textInputTypes);
+      // The pane carousel owns listbox option focus. The drawer header controls its mounted shell.
+      const isTerminalAction = tag === "button" && (
+        (path === "src/components/code-terminal-workspace.tsx" && !tsxStringValues(role?.initializer).includes("option")) ||
+        (path === "src/components/code-terminal-drawer.tsx" && !node.attributes.properties.some(
+          item => ts.isJsxAttribute(item) && item.name.getText(sourceFile) === "aria-controls",
+        ))
+      );
       const isSetupControl = path === "src/components/first-use-guide.tsx" &&
         (tag === "button" || isNativeTextField(node, sourceFile, setupInputTypes));
       const isSeedField = path === "src/components/marketplace/knowledge-pack-seed-modal.tsx" &&
         (isNativeTextField(node, sourceFile, seedInputTypes) || (tag === "button" && tsxStringValues(role?.initializer).includes("radio")));
       const isSubscriptionField = path === "src/components/github-subscriptions-modal.tsx" && isNativeTextField(node, sourceFile, subscriptionInputTypes);
-      if (isSetupControl || isSeedField || isSubscriptionField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isChartChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
+      if (isTerminalAction || isSetupControl || isSeedField || isSubscriptionField || isFeedbackControl || isHostField || isComposerRadio || isXRadio || isSegmentedChoice || (path === "src/components/quick-chat-controls.tsx" && tag === "textarea")) {
         addFinding("components/no-native-migrated-control", node);
       }
       if (/^[a-z]/.test(tag) && tsxStringValues(role?.initializer).includes("switch")) {
@@ -469,6 +518,60 @@ function printFindings(title, findings) {
   }
 }
 
+/** A budget belongs to one file and one exact native presentation. */
+function comparePresentations(baseline, entries) {
+  if (baseline?.version !== 1 || !baseline.files || typeof baseline.files !== "object" || Array.isArray(baseline.files)) {
+    throw new Error("Invalid native presentation baseline");
+  }
+  const files = {};
+  const increases = [];
+  const reductions = [];
+  for (const { path, signature, lines } of entries) {
+    const actual = lines.length;
+    (files[path] ??= {})[signature] = actual;
+    const allowed = baseline.files[path]?.[signature] ?? 0;
+    if (actual > allowed) increases.push({ path, signature, allowed, actual, lines });
+  }
+  for (const [path, signatures] of Object.entries(baseline.files)) {
+    if (!signatures || typeof signatures !== "object" || Array.isArray(signatures) || !Object.keys(signatures).length) {
+      throw new Error(`Invalid native presentation entries for ${path}`);
+    }
+    for (const [signature, allowed] of Object.entries(signatures)) {
+      if (!Number.isSafeInteger(allowed) || allowed < 1) {
+        throw new Error(`Invalid native presentation count for ${path}: ${signature}`);
+      }
+      const actual = files[path]?.[signature] ?? 0;
+      if (actual < allowed) reductions.push({ path, signature, allowed, actual });
+    }
+  }
+  return { increases, reductions, files };
+}
+
+export function checkPresentations(root, ratchet = false) {
+  const inventory = fileURLToPath(new URL("./inventory-canonical-ui.mjs", import.meta.url));
+  const entries = JSON.parse(execFileSync(process.execPath, [inventory, "--presentation-counts"], {
+    cwd: root, encoding: "utf8",
+  }));
+  const file = path.join(root, "scripts/native-presentation-baseline.json");
+  const baseline = JSON.parse(readFileSync(file, "utf8"));
+  const { increases, reductions, files } = comparePresentations(baseline, entries);
+  if (ratchet && !increases.length && reductions.length) {
+    const budgets = {};
+    for (const name of Object.keys(files).sort()) {
+      budgets[name] = Object.fromEntries(Object.keys(files[name]).sort().map(key => [key, files[name][key]]));
+    }
+    const temporary = `${file}.${randomUUID()}.tmp`;
+    try {
+      writeFileSync(temporary, JSON.stringify({ version: 1, files: budgets }, null, 2) + "\n", { flag: "wx" });
+      renameSync(temporary, file);
+    } finally {
+      rmSync(temporary, { force: true });
+    }
+    return { ok: true, entryCount: entries.length, increases, reductions: [], retired: reductions };
+  }
+  return { ok: !increases.length && !reductions.length, entryCount: entries.length, increases, reductions };
+}
+
 function runCli() {
   const repoRoot = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -478,11 +581,14 @@ function runCli() {
     path.join(repoRoot, "scripts/ui-consistency-baseline.json"),
   );
   const findings = scanRepository(repoRoot);
-  const result = compareFindings(
+  const existing = compareFindings(
     findings,
     baseline.findings,
     SEMANTIC_EXCEPTIONS,
   );
+
+  const presentations = checkPresentations(repoRoot, process.argv.includes("--ratchet-presentations"));
+  const result = { ...existing, presentations, ok: existing.ok && presentations.ok };
 
   if (process.argv.includes("--json")) {
     console.log(
@@ -501,9 +607,16 @@ function runCli() {
   } else if (result.ok) {
     console.log(
       `✓ UI consistency baseline matches ${result.activeFindings.length} finding(s); ` +
-        `${SEMANTIC_EXCEPTIONS.length} semantic exception(s)`,
+        `${SEMANTIC_EXCEPTIONS.length} semantic exception(s); ${presentations.entryCount} repeated native presentation entries`,
     );
   } else {
+    for (const change of presentations.increases) {
+      console.error(`New or expanded native styling at ${change.path}:${change.lines.join(",")} (${change.allowed} → ${change.actual}): ${change.signature}`);
+    }
+    if (presentations.reductions.length) {
+      console.error("Retire reduced native presentation counts with node scripts/ui-consistency.mjs --ratchet-presentations");
+      for (const change of presentations.reductions) console.error(`  ${change.path} (${change.allowed} → ${change.actual}): ${change.signature}`);
+    }
     printFindings("New findings", result.newFindings);
     printFindings(
       "Resolved baseline entries that must be removed",
@@ -526,8 +639,8 @@ function runCli() {
     if (result.outOfOrderBaseline.length) {
       console.error("\nBaseline findings must be sorted by rule, path, and excerpt.");
     }
-    process.exitCode = 1;
   }
+  if (!result.ok) process.exitCode = 1;
 }
 
 const isDirect =

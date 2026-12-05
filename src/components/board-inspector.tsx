@@ -3,7 +3,7 @@
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Textarea as CovenTextarea } from "@opencoven/ui/components/ui/textarea";
-import { Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
+import { disclosureCount, Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import { SearchInput } from "@/components/ui/search-input";
 
 import { useEffect, useRef, useState } from "react";
@@ -334,14 +334,14 @@ function GitHubAttachSection({
           GitHub
           {attachedItems.length > 0 && <span className="board-drawer-count-pill">{attachedItems.length}</span>}
         </span>
-        <CovenButton
+        <CovenButton data-disclosure-trigger=""
           variant="outline"
           density="compact"
           aria-expanded={open}
           type="button"
           onClick={() => setOpen((v) => !v)}
         >
-          <Icon name={open ? "ph:caret-up" : "ph:github-logo"} width={11} />
+          <Icon name="ph:github-logo" width={11} />
           {open ? "Hide" : "Attach"}
         </CovenButton>
       </div>
@@ -607,14 +607,14 @@ function AsanaAttachSection({
           Asana
           {attachedItems.length > 0 && <span className="board-drawer-count-pill">{attachedItems.length}</span>}
         </span>
-        <CovenButton
+        <CovenButton data-disclosure-trigger=""
           variant="outline"
           density="compact"
           aria-expanded={open}
           type="button"
           onClick={() => setOpen((v) => !v)}
         >
-          <Icon name={open ? "ph:caret-up" : "ph:check-circle"} width={11} />
+          <Icon name="ph:check-circle" width={11} />
           {open ? "Hide" : "Attach"}
         </CovenButton>
       </div>
@@ -1635,7 +1635,7 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
 
                     {proposalPatchRows(card, proposalDisplayPatch(proposal))}
 
-                    <Disclosure className="board-agentic-enhance__details" summary="Why this?">
+                    <Disclosure className="board-agentic-enhance__details" summary="Why this?" preview={disclosureCount(proposal.recommendation.rankReasons.length + 1, "reason")}>
                       <DisclosureSection>
                         <p>{proposal.recommendation.rationale}</p>
                         {proposal.recommendation.rankReasons.length > 0 ? (
@@ -2366,7 +2366,7 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
               <span className="[display:inline-flex]! [align-items:center]! [gap:5px]!">
                 Lifecycle
               </span>
-              <CovenButton
+              <CovenButton data-disclosure-trigger=""
                 variant="outline"
                 density="compact"
                 type="button"
@@ -2374,7 +2374,7 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
                 aria-expanded={lifecycleOpen}
                 title={lifecycleOpen ? "Hide lifecycle details" : "Show lifecycle details"}
               >
-                <Icon name={lifecycleOpen ? "ph:caret-up" : "ph:caret-down"} width={11} />
+
                 {lifecycleOpen ? "Hide" : "Show"}
               </CovenButton>
             </div>

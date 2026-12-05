@@ -8,7 +8,7 @@ import { projectNameForRoot, type CreateProjectOptions } from "@/lib/chat-add-pr
 import { projectErrorCode } from "@/lib/project-errors";
 import { projectTint } from "@/lib/comux-projects";
 import { normalizeGitHubRepoUrl } from "@/lib/github-repo-link";
-import type { RepoItem } from "@/lib/home-feed";
+import type { RepoItem } from "@/lib/github-repo-item";
 import {
   applyRepoSuggestion,
   filterRepoSuggestions,

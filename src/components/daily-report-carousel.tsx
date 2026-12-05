@@ -487,7 +487,7 @@ export function DayCarousel({
 
   return (
     <div className="drd-car">
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="drd-car-trigger"
         data-panel-trigger="carousel"
@@ -511,13 +511,13 @@ export function DayCarousel({
         <span className="drd-car-affordance">
           <span className="drd-car-affordance-text">
             {open ? "COLLAPSE" : "EXPAND"}
-            <Icon name={open ? "ph:caret-up" : "ph:caret-down"} aria-hidden />
+
           </span>
         </span>
       </button>
 
       {open ? (
-        <div className="drd-car-panel" data-panel="carousel" id={PANEL_ID}>
+        <div data-disclosure-content="" className="drd-car-panel" data-panel="carousel" id={PANEL_ID}>
           <div className="drd-car-panel-head">
             <span className="drd-car-kicker">{model.quiet ? "THE DAY" : "THE DAY, THREE WAYS"}</span>
             {model.quiet ? null : (

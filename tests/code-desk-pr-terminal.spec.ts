@@ -649,8 +649,6 @@ async function openRepoChat(page: Page) {
     route.fulfill({ json: { ok: true, repo: true, repoRoot: "/repo/alpha", files: [] } }),
   );
   await page.goto("/?mode=chat");
-  await page.waitForTimeout(500);
-  await page.keyboard.press("Meta+2");
   await page.waitForSelector(".chat-surface", { timeout: 30_000 });
   await page.locator(".chat-sidebar").getByText("Refactor auth flow", { exact: false }).first().click();
   await page.locator(".workspace-rail-reopen").click({ timeout: 30_000 });

@@ -174,3 +174,10 @@ for (const eventName of ["beforeunload", "pagehide"]) {
     }
   });
 }
+
+test("an unbound draft uses the resolved new-chat project after access is ready", () => {
+  assert.equal(initialComposerDraftDecision({
+    incoming: "Review this template", current: "", sessionId: null,
+    expectedProject: undefined, project: "/work/selected", ready: true,
+  }), "apply");
+});

@@ -13,43 +13,6 @@
   font-size: var(--text-xs);
 }
 
-.cave-run-details > summary {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-1);
-  max-width: 100%;
-  min-height: var(--space-6);
-  margin-inline-start: calc(-1 * var(--space-1));
-  padding: 0 var(--space-2) 0 var(--space-1);
-  line-height: 1.5;
-  cursor: pointer;
-  list-style: none;
-  border-radius: var(--radius-control);
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-.cave-run-details > summary:hover {
-  background: color-mix(in oklch, var(--foreground) 5%, transparent);
-  color: var(--text-secondary);
-}
-
-.cave-run-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.cave-run-details__caret {
-  flex: none;
-  color: var(--text-muted);
-  transition: transform var(--duration-fast) var(--ease-standard);
-}
-
-.cave-run-details[open] > summary > .cave-run-details__caret {
-  transform: rotate(90deg);
-}
-
 .cave-run-details__title {
   color: var(--text-secondary);
   font-weight: 500;
@@ -132,12 +95,5 @@
   }
   .cave-run-details__group > .cave-run-details__row:first-child > dt {
     margin-top: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cave-run-details > summary,
-  .cave-run-details__caret {
-    transition: none;
   }
 }

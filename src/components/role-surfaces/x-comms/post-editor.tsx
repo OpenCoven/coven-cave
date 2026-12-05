@@ -452,14 +452,16 @@ export function PostEditor({
                 })}
 
                 {post.poll.options.length < X_MAX_POLL_OPTIONS ? (
-                  <button
-                    type="button"
-                    className="x-comms-poll-add focus-ring"
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon="ph:plus"
+                    className="ml-6 self-start pointer-coarse:min-h-[var(--touch-target)]"
                     disabled={!editable}
                     onClick={() => actions.addPollOption(index)}
                   >
-                    + add option
-                  </button>
+                    Add option
+                  </Button>
                 ) : (
                   <span className="x-comms-poll-full">
                     {X_MAX_POLL_OPTIONS} options is X&apos;s maximum
@@ -589,15 +591,16 @@ export function PostEditor({
       })}
 
       {isThread && (
-        <button
-          type="button"
-          className="x-comms-add-post focus-ring"
+        <Button
+          variant="secondary"
+          size="sm"
+          leadingIcon="ph:plus"
+          className="self-start pointer-coarse:min-h-[var(--touch-target)]"
           disabled={!editable}
           onClick={() => actions.addPost()}
         >
-          <Icon name="ph:plus" width={12} height={12} aria-hidden /> add post{" "}
-          {posts.length + 1}/{posts.length + 1}
-        </button>
+          Add post {posts.length + 1}
+        </Button>
       )}
     </div>
   );

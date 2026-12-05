@@ -1,4 +1,5 @@
 import { replaceHistoryUrl } from "@/lib/history-url";
+import { MODE_ALIASES } from "@/lib/workspace-mode";
 import { isWorkspacePageId, type WorkspacePageId } from "@/lib/workspace-page-registry";
 
 const CHAT_HASH_PREFIX = "#chat-";
@@ -21,7 +22,7 @@ function readWorkspacePageParam(name: string): WorkspacePageId | null {
   if (typeof window === "undefined") return null;
   const raw = new URLSearchParams(window.location.search).get(name);
   if (!raw) return null;
-  return isWorkspacePageId(raw) ? raw : null;
+  return isWorkspacePageId(raw) ? raw === "home" ? MODE_ALIASES.home : raw : null;
 }
 
 export function readModeParam(): WorkspacePageId | null {

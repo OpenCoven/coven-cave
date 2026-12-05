@@ -37,8 +37,8 @@ function sidebarRow(page: Page, label: string): Locator {
     .filter({ has: page.locator(".sidebar-folder-label", { hasText: new RegExp(`^${label}$`) }) });
 }
 
-async function openHome(page: Page) {
-  await page.goto("/?demo=1");
+async function openTasks(page: Page) {
+  await page.goto("/?demo=1&mode=board");
   await expect(page.locator(".shell-frame")).toHaveAttribute("data-settled", "");
   await expectNavSettled(page, "open");
 }
@@ -77,7 +77,7 @@ test.describe("Chat list fit on a narrow desktop window", () => {
 
   test("entering Chat from the sidebar yields the nav, keeps focus in the page, and never rewrites the preference", async ({ page }) => {
     await seedOpenSidebar(page);
-    await openHome(page);
+    await openTasks(page);
 
     await enterChatByKeyboard(page);
     await expectNavSettled(page, "closed");
@@ -102,7 +102,7 @@ test.describe("Chat list fit on a narrow desktop window", () => {
 
   test("reopening the nav from the keyboard wins for the rest of the visit", async ({ page }) => {
     await seedOpenSidebar(page);
-    await openHome(page);
+    await openTasks(page);
     await enterChatByKeyboard(page);
     await expectNavSettled(page, "closed");
 
@@ -122,7 +122,7 @@ test.describe("Chat list fit on a narrow desktop window", () => {
 
   test("leaving Chat gives the nav back", async ({ page }) => {
     await seedOpenSidebar(page);
-    await openHome(page);
+    await openTasks(page);
     await enterChatByKeyboard(page);
     await expectNavSettled(page, "closed");
 
@@ -136,7 +136,7 @@ test.describe("Chat list fit on a narrow desktop window", () => {
 
   test("collapsing the Chat list gives the nav back", async ({ page }) => {
     await seedOpenSidebar(page);
-    await openHome(page);
+    await openTasks(page);
     await enterChatByKeyboard(page);
     await expectNavSettled(page, "closed");
 
@@ -152,7 +152,7 @@ test.describe("Chat list fit on a wide desktop window", () => {
 
   test("the open nav stays: it costs the reading column little or nothing here", async ({ page }) => {
     await seedOpenSidebar(page);
-    await openHome(page);
+    await openTasks(page);
     await enterChatByKeyboard(page);
     await nextFrames(page);
     await expectNavSettled(page, "open");

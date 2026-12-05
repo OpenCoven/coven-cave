@@ -181,7 +181,7 @@ test("Find navigation survives a queued tail scroll before the selected window c
   const search = main.getByRole("search", { name: "Find in conversation" });
   await composer.fill("Keep this reply while searching");
   await composer.press("ControlOrMeta+f");
-  await search.getByRole("textbox", { name: "Find in conversation" }).fill("context-a message");
+  await search.getByRole("searchbox", { name: "Find in conversation" }).fill("context-a message");
   await expect(page.locator("html")).toHaveAttribute("data-find-queued-scroll", "delivered");
   await expect(main.locator('[data-turn-id="context-a-0"]')).toBeAttached();
   await expect(main.locator("[data-turn-id]")).toHaveCount(60);
@@ -208,7 +208,7 @@ test("Escape closes find from its controls, results and paging without losing co
   for (const target of ["toggle", "result", "page"] as const) {
     await composer.focus();
     await composer.press("ControlOrMeta+f");
-    await search.getByRole("textbox", { name: "Find in conversation" }).fill("context-a message");
+    await search.getByRole("searchbox", { name: "Find in conversation" }).fill("context-a message");
     await expect(search.locator(".cave-find-hit")).toHaveCount(40);
     const control = target === "toggle" ? search.getByRole("button", { name: "Match case", exact: true })
       : target === "result" ? search.locator(".cave-find-hit").first()

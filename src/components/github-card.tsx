@@ -854,7 +854,7 @@ export function GitHubCard({
         ) : null}
       </div>
       {expandable ? (
-        <button
+        <button data-disclosure-trigger="verb"
           type="button"
           className="focus-ring mt-[2px] inline-flex shrink-0 rounded text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
           aria-expanded={expanded}
@@ -862,7 +862,6 @@ export function GitHubCard({
           title={expanded ? "Hide checks" : "Show checks"}
           onClick={() => setExpanded((v) => !v)}
         >
-          <Icon name={expanded ? "ph:caret-up" : "ph:caret-down"} width={13} />
         </button>
       ) : null}
       <span aria-hidden className="mt-[3px] inline-flex shrink-0 text-[var(--text-secondary)]">

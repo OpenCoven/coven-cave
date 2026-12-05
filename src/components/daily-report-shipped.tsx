@@ -110,7 +110,7 @@ export function ShippedPanel({
 
   return (
     <>
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="drd-ship-trigger"
         data-panel-trigger="shipped"
@@ -139,12 +139,12 @@ export function ShippedPanel({
         </span>
         <span className="drd-ship-affordance">
           {open ? "COLLAPSE" : "EXPAND"}
-          <Icon name={open ? "ph:caret-up" : "ph:caret-down"} aria-hidden />
+
         </span>
       </button>
 
       {open ? (
-        <div className="drd-ship-panel" data-panel="shipped" id={PANEL_ID}>
+        <div data-disclosure-content="" className="drd-ship-panel" data-panel="shipped" id={PANEL_ID}>
           <div className="drd-ship-controls">
             <span className="drd-ship-kicker">FILTER</span>
             <div className="drd-ship-facets" role="group" aria-label="Filter by project">

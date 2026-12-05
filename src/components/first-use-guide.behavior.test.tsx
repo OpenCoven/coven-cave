@@ -143,7 +143,11 @@ test("an uncertain familiar creation waits for authoritative refresh before retr
     throw new Error(`Unexpected request: ${url}`);
   });
   await act(async () => { renderer = create(createElement(LiveRegionProvider, null, createElement(FirstUseAssistantPicker, { familiars: [], selectedId: "", busy: false, onSelect() {}, onCreated: created, onRefresh: refreshed, onAdvanced() {} }))); });
-  await act(async () => { const action = button("Create with Codex").props.onClick; action(); action(); });
+  const submit = renderer!.root.findByType("form").props.onSubmit;
+  await act(async () => {
+    submit({ preventDefault() {} });
+    submit({ preventDefault() {} });
+  });
   expect(creates).toBe(1); expect(created).not.toHaveBeenCalled();
   expect(button("Create with Codex").props.disabled).toBe(true);
   await act(async () => button("Refresh familiars").props.onClick());

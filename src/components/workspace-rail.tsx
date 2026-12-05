@@ -1,6 +1,9 @@
 "use client";
 
 import "@/styles/cave-chat.css";
+import { Button } from "@opencoven/ui/components/ui/button";
+import { CodeRailChangeCount, describeCodeRailChanges } from "@/components/code-rail-toggle";
+import { IconButton } from "@/components/ui/icon-button";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { SessionChangesPanel } from "@/components/session-changes-panel";
@@ -74,73 +77,73 @@ export function WorkspaceRail({
       data-fullscreen={isFullscreen ? "true" : undefined}
     >
       <nav className="workspace-rail__strip" aria-label="Code rail tabs">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon"
           aria-label="Changes"
+          aria-description={describeCodeRailChanges(changeCount)}
           aria-pressed={activeTab === "changes"}
-          className={`workspace-rail__tab focus-ring${activeTab === "changes" ? " is-active" : ""}`}
+          className="workspace-rail__tab"
           onClick={() => onSelectTab("changes")}
         >
           <Icon name="ph:git-diff" width={16} aria-hidden />
-          {changeCount > 0 ? <span className="workspace-rail__badge">{changeCount}</span> : null}
-        </button>
-        <button
-          type="button"
+          <CodeRailChangeCount count={changeCount} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           aria-label="Files"
           aria-pressed={activeTab === "files"}
-          className={`workspace-rail__tab focus-ring${activeTab === "files" ? " is-active" : ""}`}
+          className="workspace-rail__tab"
           onClick={() => onSelectTab("files")}
         >
           <Icon name="ph:folder" width={16} aria-hidden />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           aria-label="Terminal"
           aria-pressed={activeTab === "terminal"}
-          className={`workspace-rail__tab focus-ring${activeTab === "terminal" ? " is-active" : ""}`}
+          className="workspace-rail__tab"
           onClick={() => {
             focusTerminalHostRef.current = activeTab !== "terminal";
             onSelectTab("terminal");
           }}
         >
           <Icon name="ph:terminal-window" width={16} aria-hidden />
-        </button>
+        </Button>
       </nav>
       <div className="workspace-rail__body">
         <header className="workspace-rail__head">
           <span className="workspace-rail__title">{title}</span>
           <span className="workspace-rail__actions">
             {!hidePin && (
-              <button
-                type="button"
-                className={`workspace-rail__btn focus-ring${pinned ? " is-on" : ""}`}
+              <IconButton
+                icon={pinned ? "ph:push-pin-fill" : "ph:push-pin"}
+                size="sm"
                 aria-label={pinned ? "Unpin code rail" : "Pin code rail open"}
                 title={pinned ? "Unpin code rail" : "Pin code rail open"}
+                active={pinned}
                 aria-pressed={pinned}
                 onClick={onTogglePin}
-              >
-                <Icon name={pinned ? "ph:push-pin-fill" : "ph:push-pin"} width={13} aria-hidden />
-              </button>
+              />
             )}
-            <button
-              type="button"
-              className={`workspace-rail__btn focus-ring${isFullscreen ? " is-on" : ""}`}
+            <IconButton
+              icon={isFullscreen ? "ph:arrows-in-simple" : "ph:arrows-out-simple"}
+              size="sm"
               aria-label={isFullscreen ? "Exit code rail fullscreen" : "Expand code rail fullscreen"}
               title={isFullscreen ? "Exit code rail fullscreen" : "Expand code rail fullscreen"}
+              active={isFullscreen}
               aria-pressed={isFullscreen}
               onClick={() => setIsFullscreen((value) => !value)}
-            >
-              <Icon name={isFullscreen ? "ph:arrows-in-simple" : "ph:arrows-out-simple"} width={13} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="workspace-rail__btn focus-ring"
+            />
+            <IconButton
+              icon="ph:caret-right"
+              size="sm"
               aria-label="Collapse code rail"
               title="Collapse code rail"
               onClick={onCollapse}
-            >
-              <Icon name="ph:caret-right" width={13} aria-hidden />
-            </button>
+            />
           </span>
         </header>
         <div className="workspace-rail__pane">

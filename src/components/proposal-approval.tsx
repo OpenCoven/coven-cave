@@ -9,6 +9,9 @@
 // is in front of you at a time, with its authority envelope, its full desired
 // contents, and — pinned to the bottom of the pane — the decision itself, so
 // the buttons never scroll away from the evidence they act on.
+import { ListRow } from "@opencoven/ui/components/ui/list-row";
+import { Button as CovenButton, buttonVariants } from "@opencoven/ui/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ProposalSubmission } from "@/components/proposal-submission";
 import { Icon } from "@/lib/icon";
@@ -124,18 +127,19 @@ function AuthorityEnvelope({ proposal }: { proposal: ProposalView }) {
             {authority.approvalPath.vetoDeadline}
           </span>
         ) : null}
-        <button
+        <button data-disclosure-trigger="verb"
           type="button"
           className="wv-disclose focus-ring"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          <Icon name="ph:caret-right" className="wv-disclose__caret" aria-hidden />
+
           Authority details
+          <span className="ui-disclosure__preview">{authority.lifecycle}</span>
         </button>
       </div>
       {open ? (
-        <dl aria-label="Daemon authority trace" className="wv-authority">
+        <dl data-disclosure-content="" aria-label="Daemon authority trace" className="wv-authority">
           <dt>approval path</dt>
           <dd>{authority.approvalPath.label}</dd>
           <dt>lifecycle</dt>
@@ -188,7 +192,7 @@ function StagedContents({ proposal }: { proposal: ProposalView }) {
           const lines = edit.preview.split("\n").length;
           return (
             <div key={edit.surface} className="wv-edit">
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 className="wv-edit__btn focus-ring-inset"
                 aria-expanded={open}
@@ -196,7 +200,7 @@ function StagedContents({ proposal }: { proposal: ProposalView }) {
                   setOpenSurfaces((current) => ({ ...current, [edit.surface]: !open }))
                 }
               >
-                <Icon name="ph:caret-right" className="wv-edit__caret" aria-hidden />
+
                 <span className="wv-edit__surface">{edit.surface}</span>
                 <span className="wv-edit__meta">
                   full desired contents ({edit.encoding}) · {lines} line{lines === 1 ? "" : "s"}
@@ -298,14 +302,9 @@ function ProposalDetail({
   return (
     <section aria-label="Proposal decision" className="wv-pane-detail">
       <div className="wv-detail-body wv-detail-body--proposal">
-        <button
-          type="button"
-          className="wv-ghost wv-only-narrow wv-back-narrow focus-ring"
-          onClick={onBack}
-        >
-          <Icon name="ph:arrow-left" aria-hidden />
+        <Button variant="ghost" size="sm" leadingIcon="ph:arrow-left" className="wv-only-narrow wv-back-narrow" onClick={onBack}>
           Back to queue
-        </button>
+        </Button>
 
         {/* Not .wv-detail-head__main: that carries flex-grow for the weave
             header's ROW layout, and in this column it would swallow the free
@@ -524,7 +523,7 @@ export function ProposalApproval() {
           rule="Decisions stay disabled while the queue is unverifiable. Anything already staged remains staged."
           onRetry={() => void load()}
         >
-          <a className="wv-ghost focus-ring" href="/weaves">
+          <a className={buttonVariants({ variant: "outline", density: "compact", className: "focus-ring" })} href="/weaves">
             Inspect weaves
           </a>
         </BlockedSurface>
@@ -550,7 +549,7 @@ export function ProposalApproval() {
               No write is waiting on your decision. The daemon answered and the queue is empty —
               Verified empty, not an error.
             </p>
-            <a className="wv-ghost focus-ring" href="/weaves">
+            <a className={buttonVariants({ variant: "outline", density: "compact", className: "focus-ring" })} href="/weaves">
               <Icon name="ph:arrow-left" aria-hidden />
               Inspect weaves
             </a>
@@ -593,12 +592,10 @@ export function ProposalApproval() {
                 const row = proposalRow(proposal);
                 const isSelected = proposal.file === selected.file;
                 return (
-                  <li
-                    key={row.key}
-                    className={`wv-row${isSelected ? " wv-row--sel" : ""}`}
+                  <ListRow key={row.key} selected={isSelected} className="wv-row"
                   >
-                    <button
-                      type="button"
+                    <CovenButton
+                      variant="ghost"
                       className="wv-row__btn focus-ring-inset"
                       aria-current={isSelected ? "true" : undefined}
                       onClick={() => {
@@ -617,8 +614,8 @@ export function ProposalApproval() {
                         <Icon name="ph:clock" aria-hidden />
                         staged {row.stagedAt ?? "(time not reported)"}
                       </span>
-                    </button>
-                  </li>
+                    </CovenButton>
+                  </ListRow>
                 );
               })}
             </ul>

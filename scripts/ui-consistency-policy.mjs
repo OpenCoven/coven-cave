@@ -138,6 +138,12 @@ export const FUTURE_RULE_IDS = Object.freeze([
 
 export const SEMANTIC_EXCEPTIONS = Object.freeze([
   {
+    rule: "components/no-native-migrated-control",
+    path: "src/components/settings-shell.tsx",
+    excerpt: 'aria-label="Add stop phrase"',
+    reason: "The stop-phrase editor embeds a borderless entry beside its removable chips. The group owns the field outline and preserves comma, Enter and Backspace editing.",
+  },
+  {
     rule: "components/no-native-select",
     path: "src/components/familiar-tab-settings.tsx",
     excerpt:

@@ -41,7 +41,7 @@ function SkillOutcome({ name, note }: Pick<SkillStageUpdate, "name" | "note">) {
     <Disclosure
       summary="Execution detail"
       className="cave-skill-run__disclosure"
-      aria-label={`Execution detail for ${name}`}
+      triggerProps={{ "aria-label": `Execution detail for ${name}` }}
     >
       <DisclosureSection><p className="cave-skill-run__note">{note}</p></DisclosureSection>
     </Disclosure>
