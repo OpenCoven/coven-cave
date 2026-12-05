@@ -21,7 +21,7 @@ import { formatCovenDuration, type CovenRunPill } from "@/lib/coven-run";
  */
 
 export type StatusBarProps = {
-  terminal?: { sessionId: string | null; projectRoot: string | null };
+  terminal?: { sessionId: string | null; projectRoot: string | null; mobileSlot?: HTMLElement | null };
   /** Registered-project display name for the active session's root, if any. */
   projectName?: string | null;
   model?: string | null;

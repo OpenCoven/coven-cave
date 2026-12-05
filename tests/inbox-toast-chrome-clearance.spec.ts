@@ -66,7 +66,7 @@ async function hitTest(page: Page, x: number, y: number, selector: string) {
       const el = document.elementFromPoint(x, y);
       return {
         matched: !!el?.closest(selector),
-        describe: el ? `${el.tagName}.${el.className}`.slice(0, 160) : "none",
+        describe: el ? `${el.tagName} ${el.getAttribute("aria-label") ?? el.textContent?.trim()} in ${el.parentElement?.className}`.slice(0, 200) : "none",
       };
     },
     { x, y, selector },
@@ -237,7 +237,7 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
     localStorage.setItem("cave:first-use:suppressed", "1");
     localStorage.setItem("cave:shell:right-chat-open", "0");
   });
-  // The offline banner wraps above Relations on short phone viewports.
+  // A daemon notice and a milestone toast can be visible at the same time.
   await page.route("**/api/daemon/connection**", (route) => route.fulfill({
     json: { availability: "offline", running: false, target: { mode: "local" } },
   }));
@@ -253,6 +253,11 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
   await page.goto("/?mode=grimoire");
   await expect(page.getByText("Daemon offline — open setup to get connected.", { exact: true })).toBeVisible();
   await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
+  if (testInfo.project.use.isMobile) {
+    const tabs = page.locator(".mobile-bottom-tabs");
+    await expect(tabs).toBeVisible();
+    await expect.poll(async () => (await tabs.boundingBox())?.height ?? Infinity).toBeLessThan(90);
+  }
   const explore = page.getByRole("button", { name: "Explore", exact: true });
   await expect(explore).toBeVisible();
   releaseMilestone();

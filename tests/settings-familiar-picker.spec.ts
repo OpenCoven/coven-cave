@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openPrimaryDestination } from "./fixtures/primary-navigation";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
 test.use({ serviceWorkers: "block" });
@@ -31,10 +32,7 @@ async function gotoFamiliarSettings(page: Page) {
   );
   await installCompletedFirstUse(page, { project: { id: "alpha", root: "/repo/alpha", name: "Alpha" }, familiarIds: [FAMILIARS[0].id], actingFamiliarId: FAMILIARS[0].id });
   await page.goto("/?mode=chat");
-  const primary = page.getByRole("navigation", { name: "Primary", exact: true });
-  await expect(page.locator(".shell-frame")).toBeVisible();
-  if (page.viewportSize()!.width < 1024) await page.getByRole("button", { name: /^Open navigation/ }).click();
-  await primary.getByRole("button", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
   const settingsTab = familiarSections.getByRole("tab", { name: "Settings", exact: true });

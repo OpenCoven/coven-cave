@@ -408,6 +408,7 @@ export function Workspace() {
   // a browser (a popup). The Tauri mobile shells have neither, even on a wide
   // iPad, so the control is not offered there.
   const isMobile = useIsMobile();
+  const [mobileTerminalSlot, setMobileTerminalSlot] = useState<HTMLDivElement | null>(null);
   const [codeHeaderTarget, setCodeHeaderTarget] = useState<HTMLDivElement | null>(null);
   const canPopOutChat =
     !isMobile && (tauriPlatform === "desktop" || tauriPlatform === "browser");
@@ -4327,7 +4328,7 @@ export function Workspace() {
       ? null
       : statusBarVisibility === "persistent" || (statusBarVisibility === "contextual" && statusBarHasContext) ? (
       <StatusBar
-        terminal={mode === "chat" ? { sessionId: statusSessionId, projectRoot: statusSession?.project_root ?? null } : undefined}
+        terminal={mode === "chat" ? { sessionId: statusSessionId, projectRoot: statusSession?.project_root ?? null, mobileSlot: mobileTerminalSlot } : undefined}
         projectName={mode === "chat" ? null : statusProject?.name ?? null}
         branch={statusSession ? statusSession.workBranch ?? statusSession.git?.branch ?? null : null}
         cwd={statusSession?.project_root ?? null}
@@ -4494,11 +4495,14 @@ export function Workspace() {
     .filter((tile) => tile.content != null);
 
   const mobileTabs = (
-    <MobileBottomTabs
-      mode={mode}
-      onSelect={(id) => setMode(id as WorkspaceMode)}
-      inboxBadgeCount={inboxBadgeCount}
-    />
+    <div className="workspace-mobile-footer">
+      <MobileBottomTabs
+        mode={mode}
+        onSelect={(id) => setMode(id as WorkspaceMode)}
+        inboxBadgeCount={inboxBadgeCount}
+      />
+      {isMobile && mode === "chat" && <div className="workspace-mobile-footer__terminal" ref={setMobileTerminalSlot} />}
+    </div>
   );
   const rightChat = (
     <RightChatPanel
