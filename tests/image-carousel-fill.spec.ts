@@ -117,11 +117,16 @@ test("carousel images fill the frame while the lightbox stays uncropped", async 
   await expect(lightbox.locator("img")).toHaveCSS("object-fit", "contain");
 });
 
-test("image and attachment previews close back to their trigger @canonical-dialog", async ({ page }) => {
+test("image previews close back to their trigger @canonical-dialog", async ({ page }) => {
   await setup(page);
   await page.goto("/?mode=chat#chat-s-image-carousel", { waitUntil: "domcontentloaded" });
   const deck = page.getByRole("group", { name: "Image carousel, 2 images" });
   const image = deck.locator('button[title^="View"][tabindex="0"]');
   await checkDialogClose(image, page.getByRole("dialog", { name: /Landscape sample/ }), "Close");
+});
+
+test("attachment previews close back to their trigger @canonical-dialog", async ({ page }) => {
+  await setup(page);
+  await page.goto("/?mode=chat#chat-s-image-carousel", { waitUntil: "domcontentloaded" });
   await checkDialogClose(page.getByTitle("View notes.txt"), page.getByRole("dialog", { name: "Preview notes.txt" }), "Close");
 });
