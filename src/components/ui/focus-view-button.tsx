@@ -13,6 +13,7 @@ export const FocusViewButton = forwardRef<HTMLButtonElement, Props>(function Foc
   return (
     <IconButton
       ref={ref}
+      size="lg"
       variant={expanded ? "secondary" : "ghost"}
       icon={expanded ? "ph:arrows-in" : "ph:arrows-out"}
       {...props}

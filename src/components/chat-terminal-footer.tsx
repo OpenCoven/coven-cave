@@ -2,16 +2,19 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { RailTerminalPanel } from "@/components/lazy-surfaces";
-import { Icon } from "@/lib/icon";
+import { createPortal } from "react-dom";
+import { Button } from "@/components/ui/button";
 import "@/styles/chat-terminal-footer.css";
 
 export function ChatTerminalFooter({
   sessionId,
   projectRoot,
+  mobileSlot,
   footer,
 }: {
   sessionId: string | null;
   projectRoot: string | null;
+  mobileSlot?: HTMLElement | null;
   footer: (trigger: ReactNode) => ReactNode;
 }) {
   const id = useId();
@@ -64,6 +67,23 @@ export function ChatTerminalFooter({
     window.addEventListener("keydown", shortcut, true);
     return () => window.removeEventListener("keydown", shortcut, true);
   }, [toggle]);
+  const terminalButton = (
+    <Button
+      ref={trigger}
+      variant="ghost"
+      size="sm"
+      leadingIcon="ph:terminal-window"
+      className="chat-terminal-footer__tab status-bar__chip status-bar__chip--action focus-ring"
+      aria-label="Terminal"
+      aria-expanded={open}
+      aria-controls={id}
+      aria-keyshortcuts="Control+`"
+      title="Toggle terminal (Ctrl+`)"
+      onClick={toggle}
+    >
+      {mobileSlot ? null : "Terminal"}
+    </Button>
+  );
   return (
     <>
       <section
@@ -79,21 +99,8 @@ export function ChatTerminalFooter({
           <RailTerminalPanel key={sessionId} sessionId={sessionId} projectRoot={projectRoot} active={open} />
         )}
       </section>
-      {footer(
-        <button
-          ref={trigger}
-          type="button"
-          className="chat-terminal-footer__tab status-bar__chip status-bar__chip--action focus-ring"
-          aria-expanded={open}
-          aria-controls={id}
-          aria-keyshortcuts="Control+`"
-          title="Toggle terminal (Ctrl+`)"
-          onClick={toggle}
-        >
-          <Icon name="ph:terminal-window" width={14} aria-hidden />
-          Terminal
-        </button>,
-      )}
+      {footer(mobileSlot ? null : terminalButton)}
+      {mobileSlot && createPortal(terminalButton, mobileSlot)}
     </>
   );
 }
