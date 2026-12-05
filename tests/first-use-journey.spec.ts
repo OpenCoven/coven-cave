@@ -82,7 +82,10 @@ test("short onboarding resumes and opens an editable real-chat draft without aut
   expect(f.getState().step).toBe("project");
   await page.reload();
   await page.getByRole("button", { name: "Continue setup", exact: true }).click();
-  await guide.getByRole("button", { name: "Project", exact: true }).click();
+  await expect(guide.getByRole("button", { name: "Choose a project to continue" })).toBeDisabled();
+  await expect(guide.getByRole("complementary", { name: "Project preview" })).toHaveCount(0);
+  await page.screenshot({ animations: "disabled", path: testInfo.outputPath("project-choice.png") });
+  await guide.getByRole("button", { name: "Saved projects", exact: true }).click();
   await page.getByRole("menuitemradio", { name: `${PROJECT.name} ${PROJECT.root}`, exact: true }).click();
   await guide.getByRole("button", { name: "README.md", exact: true }).click();
   await expect(guide).toContainText("A synthetic project for reviewing onboarding");
