@@ -452,22 +452,22 @@ test("Memories views share keyboard selection and fit the header @canonical-memo
     localStorage.setItem("cave:first-use:suppressed", "1");
   });
   await page.goto("/?mode=grimoire&demo=1");
-  const views = page.getByRole("group", { name: "Memories view" });
-  await expect(views).toHaveAttribute("data-slot", "segmented-control");
-  const library = views.getByRole("button", { name: "Library", exact: true });
-  const journal = views.getByRole("button", { name: "Journal", exact: true });
-  const relations = views.getByRole("button", { name: "Relations", exact: true });
+  const views = page.getByRole("tablist", { name: "Memories view" });
+  await expect(views).toHaveAttribute("data-slot", "tabs-list");
+  const library = views.getByRole("tab", { name: "Library", exact: true });
+  const journal = views.getByRole("tab", { name: "Journal", exact: true });
+  const relations = views.getByRole("tab", { name: "Relations", exact: true });
   await library.click();
   await library.press("ArrowRight");
   await expect(journal).toBeFocused();
-  await expect(library).toHaveAttribute("aria-pressed", "true");
+  await expect(library).toHaveAttribute("aria-selected", "true");
   await journal.press("Space");
-  await expect(journal).toHaveAttribute("aria-pressed", "true");
+  await expect(journal).toHaveAttribute("aria-selected", "true");
   await journal.press("ArrowRight");
   await relations.press("Enter");
-  await expect(relations).toHaveAttribute("aria-pressed", "true");
+  await expect(relations).toHaveAttribute("aria-selected", "true");
   await library.click();
-  await expect(views.getByRole("button", { pressed: true })).toHaveText("Library");
+  await expect(views.getByRole("tab", { selected: true })).toHaveText("Library");
   await expect(page.getByRole("button", { name: "More Memories actions" })).toBeVisible();
 
   const box = await views.boundingBox();
@@ -495,6 +495,10 @@ test("opening a collapsed Memories section moves keyboard focus to its heading",
     await expect(heading).toBeFocused();
     await heading.press("ArrowDown");
     const sectionRows = page.getByRole("region", { name: section, exact: true }).locator("[data-rail-item]");
+    await expect(sectionRows.nth(1)).toBeFocused();
+    // Direct focus (pointer or assistive technology) can differ from the stored tab stop.
+    await heading.focus();
+    await page.keyboard.press("ArrowDown");
     await expect(sectionRows.nth(1)).toBeFocused();
   }
 });

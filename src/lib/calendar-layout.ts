@@ -5,7 +5,28 @@ import type { InboxItem } from "@/lib/cave-inbox";
 export function itemDate(item: InboxItem): Date | null {
   const iso = item.fireAt ?? item.firedAt ?? item.createdAt;
   if (!iso) return null;
-  return new Date(iso);
+  const date = new Date(iso);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+/** Older records represented all-day entries with local midnight. */
+export function isAllDay(item: InboxItem): boolean {
+  if (typeof item.allDay === "boolean") return item.allDay;
+  const iso = item.fireAt ?? item.firedAt;
+  if (!iso) return true; // no time → all-day
+  const d = new Date(iso);
+  return d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0;
+}
+
+/** A repeated wall time can represent two instants. Moving an existing event
+ * within that hour keeps its original offset whenever the target allows it. */
+export function calendarSlot(day: Date, minutes: number, original?: Date | null): Date {
+  const slot = new Date(day);
+  slot.setHours(0, minutes, 0, 0);
+  if (!original || original.getTimezoneOffset() === slot.getTimezoneOffset()) return slot;
+  const alternate = new Date(slot.getTime() + (original.getTimezoneOffset() - slot.getTimezoneOffset()) * 60_000);
+  return alternate.getDate() === slot.getDate() && alternate.getHours() === slot.getHours()
+    && alternate.getMinutes() === slot.getMinutes() ? alternate : slot;
 }
 
 /** InboxItems carry no end time, so each occupies a nominal slot. */
@@ -70,7 +91,7 @@ export function packEventColumnsWithOverflow(
       return d ? { item, start: d.getHours() * 60 + d.getMinutes() } : null;
     })
     .filter((e): e is { item: InboxItem; start: number } => e !== null)
-    .map((e) => ({ ...e, end: e.start + DEFAULT_EVENT_MIN }))
+    .map((e) => ({ ...e, end: Math.min(24 * 60, e.start + DEFAULT_EVENT_MIN) }))
     .sort((a, b) => a.start - b.start || a.end - b.end);
 
   const events: PlacedEvent[] = [];

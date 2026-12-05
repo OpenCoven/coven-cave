@@ -5,7 +5,7 @@ import { openChatFilter } from "./fixtures/chat-filter";
 const bar = (page: import("@playwright/test").Page) => page.locator(".workspace-titlebar-context");
 test("Chat and Tasks share familiar selection in both directions", async ({ page }) => {
   await setup(page);
-  const navigation = page.getByRole("region", { name: "Navigation", exact: true });
+  const navigation = page.getByRole("navigation", { name: "Primary", exact: true });
   await navigation.getByRole("button", { name: "Chat", exact: true }).click();
   await expect(page.locator(".chat-surface")).toBeVisible();
   await bar(page).getByRole("button", { name: /^Switch familiar/ }).click();
@@ -34,9 +34,9 @@ test("selecting a familiar sends from a fresh chat owned by that familiar", asyn
   const sent = page.waitForRequest(request => new URL(request.url()).pathname === "/api/chat/send" && request.method() === "POST");
   await page.getByTestId("chat-main").getByRole("button", { name: "Send message", exact: true }).click();
   const body = (await sent).postDataJSON();
-  expect(body.familiarId).toBe("sage");
+  expect(body).toMatchObject({ familiarId: "sage", projectRoot: "/context/beta" });
   expect(body.sessionId).not.toBe("context-b");
-  await page.getByRole("region", { name: "Navigation", exact: true }).getByRole("button", { name: "Tasks", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Tasks", exact: true }).click();
   await expect(bar(page).getByRole("button", { name: /Switch familiar — current: Sage/ })).toBeVisible();
 });
 
@@ -47,11 +47,11 @@ test("multi-familiar and All scope remain shared after page changes", async ({ p
   await page.getByRole("option").filter({ hasText: "Sage" }).locator(".familiar-switcher__checkbox").click();
   await page.keyboard.press("Escape");
   await expect(bar(page).getByRole("button", { name: "Switch familiar — scope: 2 familiars", exact: true })).toBeVisible();
-  await page.getByRole("region", { name: "Navigation", exact: true }).getByRole("button", { name: "Tasks", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Tasks", exact: true }).click();
   await expect(bar(page).getByRole("button", { name: "Switch familiar — scope: 2 familiars", exact: true })).toBeVisible();
   await bar(page).getByRole("button", { name: /^Switch familiar/ }).click();
   await page.getByRole("option").filter({ hasText: "All familiars" }).click();
-  await page.getByRole("region", { name: "Navigation", exact: true }).getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Chat", exact: true }).click();
   await expect(bar(page).getByRole("button", { name: "Switch familiar — scope: all familiars", exact: true })).toBeVisible();
 });
 
@@ -63,7 +63,7 @@ test("narrow Chat controls update the same familiar shown by the desktop title b
   await page.getByRole("option").filter({ hasText: "Sage" }).click();
   await filter.close();
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole("region", { name: "Navigation", exact: true }).getByRole("button", { name: "Tasks", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Tasks", exact: true }).click();
   await expect(bar(page).getByRole("button", { name: /Switch familiar — current: Sage/ })).toBeVisible();
 });
 

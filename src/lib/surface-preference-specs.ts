@@ -76,6 +76,11 @@ export const surfacePreferenceSpecs = {
     groupBy: enumSpec("schedules.groupBy", "attention", ["attention", "kind", "familiar"] as const),
   },
   calendar: {
+    railState: enumSpec("calendar.railState", "open", ["open", "pinned", "closed"] as const),
+    railWidth: {
+      key: "calendar.railWidth", defaultValue: null as number | null,
+      parse: (value: unknown) => value === null || (typeof value === "number" && Number.isInteger(value) && value >= 160 && value <= 480) ? value : undefined,
+    },
     viewMode: enumSpec("calendar.viewMode", "week", ["agenda", "day", "week", "month"] as const),
     anchorDate: stringSpec("calendar.anchorDate", ""),
   },
@@ -112,7 +117,7 @@ export const surfacePreferenceSpecs = {
     selected: nullableStringSpec("grimoire.selected"),
   },
   browser: {
-    activeTabId: stringSpec("browser.activeTabId", "home"),
+    activeTabId: stringSpec("browser.activeTabId", "browser-start"),
     address: stringSpec("browser.address", ""),
   },
   codeRail: {

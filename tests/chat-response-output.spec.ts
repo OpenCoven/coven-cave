@@ -596,7 +596,14 @@ test("response table and diagram actions follow shared sizing and restore focus"
   const reply = page.locator('.cave-bubble-assistant[data-state="complete"]').last();
   const expandTable = reply.getByRole("button", { name: "Expand table" });
   await expandTable.focus();
-  await expandTable.press("Enter");
+  // Highlighting can replace the focused opener between Tab and Enter.
+  // Use the keyboard itself so Playwright cannot re-focus the replacement.
+  await expandTable.evaluate(button => {
+    const block = button.closest(".cave-table-block")!;
+    block.replaceWith(block.querySelector(".cave-table-scroll")!.cloneNode(true));
+  });
+  await expect(expandTable).toBeFocused();
+  await page.keyboard.press("Enter");
   const table = page.getByRole("dialog", { name: "Expanded table" });
   const closeTable = table.getByRole("button", { name: "Close" });
   await expect(closeTable).toBeFocused();
@@ -615,6 +622,7 @@ test("response table and diagram actions follow shared sizing and restore focus"
   const expandDiagram = reply.getByRole("button", { name: "Expand diagram" });
   // Reproduce the padded viewBox observed in a live iPhone WebKit transcript.
   // Swap the rendered block the same way a completed Markdown render does.
+  await expandDiagram.focus();
   await expandDiagram.evaluate(button => {
     const previous = button.closest(".cm-mermaid-diagram")!;
     const rendered = previous.cloneNode(true) as HTMLElement;
@@ -622,7 +630,8 @@ test("response table and diagram actions follow shared sizing and restore focus"
     rendered.querySelector("svg")!.setAttribute("viewBox", "-8 -8 2211 2039");
     previous.replaceWith(rendered);
   });
-  await expandDiagram.click();
+  await expect(expandDiagram).toBeFocused();
+  await page.keyboard.press("Enter");
   const viewer = page.getByRole("dialog", { name: "Diagram viewer" });
   const close = viewer.getByRole("button", { name: "Close diagram viewer" });
   await expect(close).toBeFocused();
@@ -665,4 +674,16 @@ test("response table and diagram actions follow shared sizing and restore focus"
   }
   await page.keyboard.press("Escape");
   await expect(expandDiagram).toBeFocused();
+
+  // Repainting a reply after the user leaves it must keep focus in the composer.
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  await composer.focus();
+  await expandDiagram.evaluate(button => {
+    const block = button.closest(".cm-mermaid-diagram")!;
+    const replacement = block.cloneNode(true) as HTMLElement;
+    replacement.querySelector(".cm-mermaid-expand")!.remove();
+    block.replaceWith(replacement);
+  });
+  await expect(expandDiagram).toBeVisible();
+  await expect(composer).toBeFocused();
 });

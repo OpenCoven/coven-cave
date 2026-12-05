@@ -446,6 +446,15 @@ test("Open projects works from the Chat panel beside Tasks", async ({ page, base
   } } }));
   // The document chooses between the workspace and first-run setup on the server.
   // Match this established workspace fixture before holding its client scripts.
+  // Keep the latest edit out of storage until navigation finishes, as when the side panel's debounced save is pending.
+  await page.addInitScript(() => {
+    sessionStorage.setItem("hold-side-draft-write", "1");
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (sessionStorage.getItem("hold-side-draft-write") && key.includes(":scoped:") && value === "newer draft while fixing access") return;
+      save.call(this, key, value);
+    };
+  });
   await page.context().addCookies([{ name: "cave_setup_suppressed", value: "1", url: new URL("/", baseURL).href }]);
   await page.addInitScript(() => localStorage.setItem("cave:setup:suppressed", "1"));
   const scripts = Promise.withResolvers<void>();
@@ -480,6 +489,7 @@ test("Open projects works from the Chat panel beside Tasks", async ({ page, base
   const main = page.getByTestId("chat-main");
   await expect(main.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
   await expect(main.locator(".cave-composer-input")).toHaveValue("newer draft while fixing access");
+  await page.evaluate(() => sessionStorage.removeItem("hold-side-draft-write"));
   await main.getByRole("button", { name: "Retry", exact: true }).click();
   await expect.poll(() => sends.length).toBe(2);
   expect(sends[1].attachments).toEqual(sends[0].attachments);

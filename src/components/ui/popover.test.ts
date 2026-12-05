@@ -98,7 +98,7 @@ assert.match(src, /removeEventListener\("keydown", onKey, true\)/, "popover keyd
 // overflows the viewport (the color picker overflowed at laptop height before).
 assert.match(src, /scrollHeight/, "measures the popover's natural content height for fit checks");
 assert.match(src, /spaceBelow|spaceAbove/, "compares room below vs above the anchor to decide flip");
-assert.match(src, /Math\.min\(r\.left/, "clamps the left edge within the viewport");
+assert.match(src, /Math\.max\(viewLeft \+ MARGIN, Math\.min\(anchorLeft, viewLeft \+ viewW - popW - MARGIN\)\)/, "clamps the left edge within the viewport");
 assert.match(src, /maxHeight/, "caps height (with overflowY:auto) so neither side overflows");
 
 // Complex pickers can keep their own header/footer fixed and give scrolling to

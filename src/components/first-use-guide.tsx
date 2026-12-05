@@ -9,8 +9,6 @@ import { Textarea } from "@opencoven/ui/components/ui/textarea";
 import { Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { OverflowMenu } from "@/components/ui/overflow-menu";
-import { PopoverItem } from "@/components/ui/popover";
 import { Modal } from "@/components/ui/modal";
 import { StandardSelect } from "@/components/ui/select";
 import { DirectoryPickerModal } from "@/components/directory-picker-modal";
@@ -55,11 +53,12 @@ export function FirstUseNudge() {
   );
 }
 
-export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, onUseDefaults, onStartChat, onFamiliarsChange }: {
+export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, onUseDefaults, onStartChat, onFamiliarsChange, onOpenCommands }: {
   familiars: Familiar[]; canShow?: boolean; onManageFamiliars: () => void;
   onUseDefaults: (defaults: FirstUseDefaults) => void;
   onStartChat?: (defaults: FirstUseDefaults, draft: string) => boolean | void | Promise<boolean | void>;
   onFamiliarsChange?: () => void;
+  onOpenCommands?: () => void;
 }) {
   const firstUse = useFirstUse();
   const { payload, busy, open, mutate, refresh } = firstUse;
@@ -234,9 +233,8 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
       <header className="first-use-header">
         <strong><Icon name="ph:compass" width={20} aria-hidden />Workspace setup</strong>
         <div className="first-use-header-actions">
-          <OverflowMenu ariaLabel="Setup options" disabled={disabled}>
-            <PopoverItem onSelect={firstUse.suppressGuide}>Don’t show again</PopoverItem>
-          </OverflowMenu>
+          <Button variant="ghost" size="sm" leadingIcon="ph:eye-slash" title="Hide automatic workspace setup"
+            aria-label="Hide automatic workspace setup" disabled={disabled} onClick={firstUse.suppressGuide}>Hide</Button>
           <Button variant="ghost" size="sm" aria-label="Close" title="Close setup" disabled={disabled} onClick={firstUse.closeGuide}><Icon name="ph:x" width={16} aria-hidden /></Button>
         </div>
       </header>
@@ -351,6 +349,7 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
               <label className="first-use-field first-use-draft" htmlFor="first-use-draft">Message draft
                 <Textarea id="first-use-draft" value={draft} disabled={disabled} onChange={(event) => setDraft(event.target.value)} rows={3} aria-describedby="first-use-launch-note" />
               </label>
+              <p className="first-use-fine first-use-draft-note" id="first-use-launch-note">Opens as a draft. You choose when to send.</p>
             </> : null}
           </div>
           {view === "project" && project ? <aside className="first-use-preview" aria-label="Project preview">
@@ -385,7 +384,7 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
             <Button variant="primary" disabled={disabled || stale || !project || !actor || !accessChoice || !effective || !scopeReady || !ready} onClick={() => void saveProject()}>{!project ? "Choose a project to continue" : !accessChoice ? "Choose access to continue" : grantNeeded ? `Allow ${accessLabel} and continue` : `Continue with ${accessLabel}`}<Icon name="ph:arrow-right" width={16} aria-hidden /></Button>
           </div>
         </> : <>
-          <p className="first-use-fine" id="first-use-launch-note">You can edit this in Chat before sending.</p>
+          {onOpenCommands && <Button variant="ghost" size="sm" leadingIcon="ph:terminal-window" disabled={disabled || stale} onClick={onOpenCommands}>Open command menu</Button>}
           <Button variant="primary" onClick={openChat} loading={working} disabled={disabled || stale || payload.resolution.kind !== "ready" || !draft.trim()} trailingIcon={working ? undefined : "ph:arrow-right"}>{working ? "Opening draft…" : "Open in Chat"}</Button>
         </>}
       </footer>}

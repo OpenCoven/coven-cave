@@ -10,7 +10,7 @@ const rail = await readFile(new URL("./workspace-rail.tsx", import.meta.url), "u
 const combined = `${chat}\n${task}\n${controller}\n${sheet}`;
 const css = (
   await Promise.all(
-    ["cave-md", "cave-composer", "chat-list", "calendar", "cave-chat"].map((name) =>
+    ["cave-md", "cave-composer", "chat-list", "calendar", "cave-chat", "cave-chat/auxiliary-surfaces"].map((name) =>
       readFile(new URL(`../styles/${name}.css`, import.meta.url), "utf8"),
     ),
   )

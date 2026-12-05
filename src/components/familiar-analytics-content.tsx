@@ -1424,7 +1424,7 @@ function HealBoardModal({
   const [severityFilter, setSeverityFilter] = useState<"all" | SelfHealRequest["severity"]>("all");
 
   const groups = useMemo(() => {
-    let rows = severityFilter === "all"
+    let rows = requests.length <= 1 || severityFilter === "all"
       ? [...requests]
       : requests.filter((request) => request.severity === severityFilter);
     rows = rows.sort((a, b) => {
@@ -1476,9 +1476,9 @@ function HealBoardModal({
     <Modal open wide onClose={onClose} breadcrumb={["Self-heal", "Board"]}>
       <div className="fa-board__summary">
         <div className="fa-board__summary-copy">
-          <span>Intervention queue</span>
+
           <b>{requests.length === 0 ? "No repairs waiting" : `${requests.length} open repair${requests.length === 1 ? "" : "s"}`}</b>
-          <p>Resolve the highest-impact issue first. Thread evidence appears only when the request came from a real session report.</p>
+          <p>Review the evidence and next step for each request.</p>
         </div>
         <div className="fa-board__summary-stats">
           <span className="fa-board__summary-stat fa-board__summary-stat--crit"><b>{criticalCount}</b> critical</span>
@@ -1486,7 +1486,7 @@ function HealBoardModal({
           <span className="fa-board__summary-stat"><b>{traceableCount}</b> traceable</span>
         </div>
       </div>
-      <div className="fa-board__toolbar">
+      {requests.length > 1 && <div className="fa-board__toolbar">
         <div className="fa-board-tools">
           <span className="fa-board-tools__count">
             <b>{shown}</b>
@@ -1542,7 +1542,7 @@ function HealBoardModal({
             );
           })}
         </div>
-      </div>
+      </div>}
       <div className="fa-board">
         {groups.map((group) => (
           <div key={group.key} className="fa-board__group">
@@ -1864,44 +1864,19 @@ function RenownModal({
 }) {
   const { renown, renownInputs, memoryAvailability } = progression;
   const rows = [
-    { key: "sessions", label: "Unarchived runs, all time (automatic runs included)", value: renownInputs.sessions, weight: 1 },
+    { key: "sessions", label: "Unarchived runs", value: renownInputs.sessions, weight: 1 },
     { key: "memories", label: "Workspace memory files", value: renownInputs.memories, weight: 3 },
   ];
   return (
     <Modal open onClose={onClose} wide breadcrumb={["Renown", `How ${memoryAvailability === "ready" ? renown.score : "renown"} is computed`]}>
       {memoryAvailability === "ready" ? (
         <>
-          <div className="fa-trust-modal__rows">
-            <div className="fa-trust-row fa-trust-row--head" aria-hidden>
-              <span>Earns points</span>
-              <span />
-              <span>Count × weight</span>
-              <span>Points</span>
-              <span />
-            </div>
-            {rows.map((row) => (
-              <div key={row.key} className="fa-trust-row">
-                <span className="fa-trust-row__label">{row.label}</span>
-                <span className="fa-trust-row__bar" aria-hidden>
-                  <i style={{ width: `${renown.score > 0 ? Math.round((row.value * row.weight * 100) / renown.score) : 0}%` }} />
-                </span>
-                <span className="fa-trust-row__value">{row.value} × {row.weight}</span>
-                <span className="fa-trust-row__contribution">{row.value * row.weight} pts</span>
-                <span />
-              </div>
-            ))}
-            <div className="fa-trust-modal__equation">
-              <span>Sum</span>
-              <b>
-                {rows.map((row) => `${row.value} × ${row.weight}`).join(" + ")}
-                {" = "}{renown.score}
-              </b>
-              <p>
-                A memory weighs three sessions: curating what a familiar keeps is rarer than running it.
-                Renown only accumulates; a quiet week never lowers it.
-              </p>
-            </div>
-          </div>
+          <table className="fa-renown-table">
+            <caption>All-time contributions, including automatic runs</caption>
+            <thead><tr><th scope="col">Source</th><th scope="col">Count</th><th scope="col">Weight</th><th scope="col">Points</th></tr></thead>
+            <tbody>{rows.map((row) => <tr key={row.key}><th scope="row">{row.label}</th><td>{row.value}</td><td>× {row.weight}</td><td>{row.value * row.weight}</td></tr>)}</tbody>
+            <tfoot><tr><th scope="row" colSpan={3}>Total renown</th><td>{renown.score}</td></tr></tfoot>
+          </table>
           <div className="fa-trust-bands fa-trust-bands--ladder">
             {RENOWN_TIERS.map((tier, index) => {
               const nextMin = RENOWN_TIERS[index + 1]?.min;
@@ -1920,7 +1895,7 @@ function RenownModal({
           <p className="fa-renown-modal__position">
             {renown.next
               ? `${renown.score} renown: ${renown.next.remaining} more to reach ${renown.next.tier.label} at ${renown.next.tier.min}.`
-              : `${renown.score} renown: past ${renown.tier.min}, the top rung. The score keeps counting, but there is no higher tier.`}
+              : `${renown.tier.label} is the highest tier. Your score continues to grow.`}
           </p>
         </>
       ) : (
@@ -2259,7 +2234,7 @@ export function FamiliarAnalyticsContent({
           onViewAll={() => setBoardOpen(true)}
         />
 
-        <div className="fa-stage-grid">
+        <div className="fa-stage-grid" data-empty={!windowConfidence.hasData && windowSessions.length === 0}>
           <FlipPanel
             id="fa-confidence"
             flipped={confidenceFlipped}

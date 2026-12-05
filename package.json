@@ -239,6 +239,6 @@
     }
   },
   "optionalDependencies": {
-    "@opencoven/research": "https://github.com/OpenCoven/research/releases/download/v0.2.0/opencoven-research-0.2.0.tgz"
+    "@opencoven/research": "https://github.com/OpenCoven/research/releases/download/v0.2.1/opencoven-research-0.2.1.tgz"
   }
 }

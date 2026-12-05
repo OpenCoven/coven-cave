@@ -82,7 +82,7 @@ assert.match(
 assert.match(
   mobileTabs,
   /PRIMARY_WORKSPACE_NAV_ITEMS\.map/,
-  "Mobile bottom tabs should derive from the shared primary navigation cluster, inheriting canonical names (Rituals included) by construction",
+  "Mobile bottom tabs should derive from the shared primary navigation cluster, inheriting canonical names (Routines included) by construction",
 );
 assert.match(
   mobileTabs,

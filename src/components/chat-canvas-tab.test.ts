@@ -250,8 +250,8 @@ assert.match(
 );
 assert.match(
   viewer,
-  /handleFrameLoad\(\)[\s\S]{0,1000}?commentModeRef\.current = false[\s\S]{0,500}?reload or reopen/i,
-  "artifact-initiated iframe navigation closes the channel, disables comments, and instructs recovery",
+  /handleFrameLoad\(\)[\s\S]{0,1000}?commentModeRef\.current = false[\s\S]*?setCommentMode\(false\)[\s\S]*?disableInspection\(\)/,
+  "artifact-initiated iframe navigation disables inspection and comments",
 );
 assert.match(
   viewer,

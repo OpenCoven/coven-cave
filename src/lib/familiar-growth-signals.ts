@@ -92,14 +92,13 @@ function deriveHealth(args: {
   const hasRetroSignal = totalRuns >= GROWTH_THRESHOLDS.lowAcceptMinimumRuns;
 
   if (
-    sessionGapDays == null ||
-    sessionGapDays >= GROWTH_THRESHOLDS.sessionGapCriticalDays ||
+    (sessionGapDays != null && sessionGapDays >= GROWTH_THRESHOLDS.sessionGapCriticalDays) ||
     (hasRetroSignal && retroAcceptRate != null && retroAcceptRate < 0.35)
   ) {
     return "stalled";
   }
 
-  if (sessionGapDays >= GROWTH_THRESHOLDS.sessionGapWarnDays || stats.sessionsLast7d === 0) {
+  if (!stats.hasActiveSession && (sessionGapDays == null || sessionGapDays >= GROWTH_THRESHOLDS.sessionGapWarnDays || stats.sessionsLast7d === 0)) {
     return "quiet";
   }
 
@@ -143,9 +142,9 @@ export function deriveGrowthReport(args: {
   if (sessionGapDays == null) {
     signals.push({
       kind: "session-gap",
-      label: "No recent sessions",
-      detail: "No session activity is available for this familiar.",
-      severity: "crit",
+      label: "No sessions recorded",
+      detail: "Activity will appear after the first recorded session.",
+      severity: "info",
     });
   } else if (sessionGapDays >= GROWTH_THRESHOLDS.sessionGapCriticalDays) {
     signals.push({

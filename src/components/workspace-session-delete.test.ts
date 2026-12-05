@@ -56,11 +56,10 @@ assert.match(
 )
 assert.match(workspace, /onSessionsDeleted=\{handleSessionsDeleted\}/, "nested chat surfaces receive the shared boundary");
 
-assert.equal(
-  chatSurface.match(/onSessionsDeleted=\{onSessionsDeleted\}/g)?.length,
-  2,
-  "ChatSurface threads the boundary to both Projects and ChatRouter",
-);
+for (const component of ["ChatProjectWorkspace", "ProjectsView", "ChatRouter"]) {
+  const invocation = chatSurface.match(new RegExp(`<${component}\\s[\\s\\S]*?/>`))?.[0] ?? "";
+  assert.ok(invocation.includes("onSessionsDeleted={onSessionsDeleted}"), component + " must reconcile deleted sessions");
+}
 assert.equal(
   chatRouter.match(/onSessionsDeleted=\{onSessionsDeleted\}/g)?.length,
   3,

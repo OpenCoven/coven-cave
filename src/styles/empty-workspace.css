@@ -1,0 +1,11 @@
+/* A low-contrast field around the task at hand. All ink follows Appearance. */
+.workspace-empty-field {
+  background-color: var(--bg-base);
+  background-image:
+    radial-gradient(ellipse at 50% 47%, var(--bg-base) 2%, transparent 59%),
+    radial-gradient(ellipse at 13% 106%, color-mix(in oklch, var(--accent-presence) 13%, transparent), transparent 51%),
+    repeating-radial-gradient(ellipse at 93% -43%, transparent 0 3.75rem, color-mix(in oklch, var(--accent-presence) 8%, transparent) calc(3.75rem + 1px), transparent calc(3.75rem + 2px) 4rem);
+}
+@media (forced-colors: active) {
+  .workspace-empty-field { background-image: none; }
+}

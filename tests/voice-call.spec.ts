@@ -32,7 +32,7 @@ async function openVoiceCall(page: Page, failFirst = false) {
   await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [
     { id: "voice-acceptance", display_name: "Voice acceptance", role: "Builder", status: "active", icon: "ph:sparkle-fill", voiceProvider: "elevenlabs" },
   ] } }));
-  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Queue", root: "/repo/queue", access: "write" }] } }));
+  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Queue", root: "/repo/queue", access: "write", workspaceFamiliarIds: ["voice-acceptance"] }] } }));
   await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/board**", route => route.fulfill({ json: { ok: true, cards: [] } }));
   await page.route("**/api/inbox**", route => route.fulfill({ json: { ok: true, items: [] } }));

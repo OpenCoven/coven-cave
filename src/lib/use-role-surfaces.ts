@@ -195,6 +195,8 @@ export function useRoleSurfaceSession(input: {
   activeSessionId: string | null;
   daemonRunning: boolean;
   daemonStatusUnknown?: boolean;
+  sessionsLoading?: boolean;
+  sessionsFailed?: boolean;
   openUrl: (url: string) => void;
   openSession: (sessionId: string, familiarId?: string) => void;
   focusCard: (cardId: string) => void;
@@ -208,6 +210,7 @@ export function useRoleSurfaceSession(input: {
     activeSessionId,
     daemonRunning,
     daemonStatusUnknown = false,
+    sessionsLoading, sessionsFailed,
     openUrl,
     openSession,
     focusCard,
@@ -341,7 +344,7 @@ export function useRoleSurfaceSession(input: {
         activeFamiliar: candidate,
         activePerson: null, // the Cave has no person model yet — honest null
         currentThread,
-        runtimeState: { daemonRunning, daemonStatusUnknown, sessions: scoped, activeSessionId: currentThread?.id ?? null },
+        runtimeState: { daemonRunning, daemonStatusUnknown, sessionsLoading, sessionsFailed, sessions: scoped, activeSessionId: currentThread?.id ?? null },
         memory: createMemoryAccess(candidate.id),
         tools,
         plugins,
@@ -360,6 +363,7 @@ export function useRoleSurfaceSession(input: {
     activeSessionId,
     daemonRunning,
     daemonStatusUnknown,
+    sessionsLoading, sessionsFailed,
     openUrlStable,
     openSessionStable,
     focusCardStable,

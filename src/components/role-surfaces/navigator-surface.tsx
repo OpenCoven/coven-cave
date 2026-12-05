@@ -168,7 +168,7 @@ const HELP: Record<ChartRoomLens, Array<[IconName, string, string]>> = {
     ["ph:cursor-click", "Trace a chain", "Hover a step to light its whole chain; click to open it."],
     ["ph:arrows-left-right", "Move it", "Inside a step, walk the lane carousel. Every move writes the real card."],
     ["ph:caret-down", "See more", "Every step has a more toggle — what to do with it, without leaving the board."],
-    ["ph:corners-out", "Run it wide", "Expand hides the briefing and gives the chart the whole room."],
+    ["ph:arrows-out", "Run it wide", "Expand hides the briefing and gives the chart the whole room."],
     ["ph:arrow-arc-left", "Take it back", "Undo reverses the last chart edit or lane move. ⌘Z works too."],
   ],
   graph: [
@@ -177,7 +177,7 @@ const HELP: Record<ChartRoomLens, Array<[IconName, string, string]>> = {
     ["ph:steps", "Break it into steps", "The strip above shows the route root-first, and where it is held."],
     ["ph:hand-grabbing", "Pan and zoom", "Drag the background; Fit re-centres the whole graph."],
     ["ph:arrow-u-up-left", "Backwards edges", "A dotted edge means the flow runs the wrong way — a planning smell."],
-    ["ph:arrows-out-simple", "Open a step", "Open step in the chain strip pulls up the full sheet."],
+    ["ph:arrows-out", "Open a step", "Open step in the chain strip pulls up the full sheet."],
   ],
   orch: [
     ["ph:lock-simple", "Lock the map", "Click any node — familiar, step, capability, or something owed — to focus on it."],
@@ -190,7 +190,7 @@ const HELP: Record<ChartRoomLens, Array<[IconName, string, string]>> = {
     ["ph:arrows-down-up", "Sort", "Click a column header to sort; click again to reverse it."],
     ["ph:funnel", "Filter", "By text, or narrow to what needs you, what's linked, late, or running."],
     ["ph:pencil-simple", "Edit in place", "Every column writes the real card — Waits on included, as canonical dependencies."],
-    ["ph:arrows-out-simple", "Open a step", "The expand icon on a row opens the full step."],
+    ["ph:arrows-out", "Open a step", "The expand icon on a row opens the full step."],
   ],
   decisions: [
     ["ph:scales", "What lands here", "Every card flagged as needing a human, most-blocking first."],
@@ -1731,7 +1731,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 title={focusMode ? "Bring the briefing back" : "Hide the briefing and run the chart full width"}
                 onClick={() => setFocusMode((mode) => !mode)}
               >
-                <Icon name={focusMode ? "ph:corners-in" : "ph:corners-out"} width={11} height={11} aria-hidden />
+                <Icon name={focusMode ? "ph:arrows-in" : "ph:arrows-out"} width={11} height={11} aria-hidden />
                 {focusMode ? "Exit" : "Expand"}
               </CovenButton>
             </div>

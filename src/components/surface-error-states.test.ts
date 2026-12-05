@@ -24,7 +24,7 @@ assert.match(
 assert.match(
   inbox,
   /const visibleError = error \?\? \(daemonBannerVisible \? null : loadError\);/,
-  "Rituals hides only its load failure while the daemon banner is up",
+  "Routines hides only its load failure while the daemon banner is up",
 );
 
 const chatList = read("./chat-list.tsx");

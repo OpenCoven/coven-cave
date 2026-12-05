@@ -20,7 +20,7 @@ assert.doesNotMatch(chatView, /function ChatFindBar/, "the inline find bar is re
 assert.doesNotMatch(css, /\.cave-chat-find\b/, "and so is its CSS, exclusions included");
 assert.match(
   chatView,
-  /<\/header>[\s\S]{0,600}?<ChatFindBand/,
+  /<\/header>\s*\)\}[\s\S]*?<ChatFindBand/,
   "the band renders under the title row, not inside the action cluster",
 );
 assert.match(
