@@ -813,18 +813,13 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
             return (
               <section key={lane.key} className={`fwq-lane fwq-lane--${LANE_TONE[lane.key]}`} aria-label={lane.title}>
                 <header className="fwq-lane-head">
-                  <button
+                  <button data-disclosure-trigger="verb"
                     type="button"
                     className="fwq-lane-toggle focus-ring-inset"
                     aria-expanded={!collapsed}
                     onClick={() => toggleLane(lane.key)}
                   >
-                    <Icon
-                      name="ph:caret-right-bold"
-                      width={11}
-                      className={`fwq-lane-caret${collapsed ? "" : " is-open"}`}
-                      aria-hidden
-                    />
+
                     <Icon name={LANE_ICON[lane.key]} width={14} className="fwq-lane-icon" aria-hidden />
                     <span className="fwq-lane-title">{lane.title}</span>
                     <span className="fwq-lane-count">{lane.items.length}</span>

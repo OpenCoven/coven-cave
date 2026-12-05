@@ -305,7 +305,7 @@ test.describe("Chat agentic prompt enhancement", () => {
     expect(enhancementPrompt).not.toContain("Composer model scope");
     expect(fixture.modelPatches).toEqual([]);
 
-    const why = applied.locator("summary").filter({ hasText: "Why this?" });
+    const why = applied.locator("button.ui-disclosure__trigger").filter({ hasText: "Why this?" });
     await why.click();
     await expect(applied.getByText("Smart enhance was selected to improve the current draft without changing its objective.")).toBeVisible();
     await expect(applied.getByLabel("Evidence")).toContainText("Recent chat message");
@@ -377,7 +377,7 @@ test.describe("Chat agentic prompt enhancement", () => {
     await expect(draft).toHaveValue("fix login bug on Safari");
     const apply = suggested.getByRole("button", { name: "Apply enhanced prompt" });
     const dismiss = suggested.getByRole("button", { name: "Dismiss enhanced prompt" });
-    const why = suggested.locator("summary").filter({ hasText: "Why this?" });
+    const why = suggested.locator("button.ui-disclosure__trigger").filter({ hasText: "Why this?" });
     await apply.focus();
     await page.keyboard.press("Tab");
     await expect(dismiss).toBeFocused();
@@ -529,7 +529,7 @@ for (const variant of [
     await clickChatEnhance(page, chat);
     const strip = chatEnhanceStatus(chat, "Prompt improved.");
     await expect(strip).toBeVisible();
-    await strip.locator("summary").filter({ hasText: "Why this?" }).click();
+    await strip.locator("button.ui-disclosure__trigger").filter({ hasText: "Why this?" }).click();
     const message = strip.getByText("Prompt improved.", { exact: true });
     const revert = strip.getByRole("button", { name: "Revert enhanced prompt" });
     await expect(message).toBeVisible();

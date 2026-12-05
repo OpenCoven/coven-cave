@@ -95,7 +95,7 @@ describe("Familiar growth view", () => {
 
   it("keeps the triage surface live with a silent pausable poll", () => {
     assert.match(view, /usePausablePoll\(\(\) => void load\(\{ quiet: true, silent: true \}\), 60_000\)/);
-    assert.match(view, /if \(quiet && !silent\) announce\("Growth data refreshed\."\)/, "polls refresh without announcing; manual refresh still announces");
+    assert.match(view, /if \(quiet && !silent && errors\.length === 0\) announce\("Growth data refreshed\."\)/, "polls refresh without announcing; manual refresh still announces");
   });
 
   it("reads workspace memory without reporting false zeroes", () => {

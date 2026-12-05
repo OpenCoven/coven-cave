@@ -68,7 +68,7 @@ test("Flow runs stay separate until an explicit discussion is created", async ({
   await expect(dialog).toContainText("Research · mission");
   await expect(dialog).toContainText("Iteration 2");
   await page.screenshot({ path: testInfo.outputPath("flow-run-history.png"), fullPage: true, animations: "disabled" });
-  await dialog.locator("summary").filter({ hasText: "Iteration 2" }).click();
+  await dialog.locator("button.ui-disclosure__trigger").filter({ hasText: "Iteration 2" }).click();
   await dialog.getByRole("button", { name: "View transcript" }).first().click();
   await expect(dialog).toContainText("A retained execution finding.");
   expect(discussionsCreated).toBe(0);
@@ -89,7 +89,7 @@ test("Flow runs stay separate until an explicit discussion is created", async ({
   await page.goto("/?mode=chat&flowRun=engine&flowFamiliar=nova&keep=one", { waitUntil: "domcontentloaded" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Sessionless batch");
-  await expect(dialog.locator("details[open]")).toHaveCount(1);
+  await expect(dialog.locator('.ui-disclosure[data-expanded="true"]')).toHaveCount(1);
   expect(discussionsCreated).toBe(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

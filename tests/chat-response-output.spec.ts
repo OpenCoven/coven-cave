@@ -204,7 +204,10 @@ test("completed assistant responses render editorial Markdown and accessible con
     bubble.getByRole("button", { name: "Copy completed response" }),
   ).toBeVisible();
   await expect(bubble.getByRole("button", { name: "Retry response" })).toBeVisible();
-  await bubble.getByRole("button", { name: "Collapse", exact: true }).click();
+  await expect(bubble.getByRole("button", { name: "Retry response" })).toHaveText("Retry");
+  const collapse = bubble.getByRole("button", { name: "Collapse", exact: true });
+  await expect(collapse).toHaveAttribute("data-slot", "button");
+  await collapse.click();
   await expect(bubble.getByText("Response collapsed")).toBeVisible();
   await bubble.getByRole("button", { name: "Expand", exact: true }).click();
 
@@ -215,6 +218,59 @@ test("completed assistant responses render editorial Markdown and accessible con
     "aria-checked",
     "false",
   );
+});
+
+test("reply and edit keep the transcript actions reachable and preserve an existing draft", async ({ page, isMobile }) => {
+  await setup(page);
+  await page.goto("/?mode=chat#chat-s-response-complete", { waitUntil: "domcontentloaded" });
+
+  const main = page.getByTestId("chat-main");
+  const reply = main.getByRole("button", { name: "Reply to message", exact: true });
+  const edit = main.getByRole("button", { name: "Edit message", exact: true });
+  const composer = main.getByRole("textbox", { name: "Message", exact: true });
+  await expect(reply).toBeEnabled({ timeout: 30_000 });
+  if (isMobile) {
+    const minSize = await edit.evaluate((button) => parseFloat(getComputedStyle(button).getPropertyValue("--touch-target")));
+    const box = await edit.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(minSize);
+    expect(box?.height).toBeGreaterThanOrEqual(minSize);
+    await reply.tap();
+  } else {
+    await reply.focus();
+    await expect(reply).toBeFocused();
+    await reply.press("Enter");
+  }
+  await expect(main.getByRole("button", { name: "Cancel reply" })).toBeVisible();
+  await main.getByRole("button", { name: "Cancel reply" }).click();
+  await edit.focus();
+  await edit.press("Enter");
+  await expect(composer).toHaveValue("Show response output");
+  await composer.fill("Keep my draft");
+  await edit.click();
+  await expect(composer).toHaveValue("Keep my draft");
+  await expect(main.getByRole("button", { name: "Read response aloud", includeHidden: true })).toHaveCount(0);
+});
+
+test("dismissing a reflection error leaves the active conversation and draft intact", async ({ page, isMobile }) => {
+  // Reflection starts in the wide header. Its error can outlive a viewport resize.
+  const originalViewport = page.viewportSize();
+  if (isMobile) await page.setViewportSize({ width: 1100, height: 800 });
+  await setup(page);
+  await page.route("**/api/chat/generate/enhance", (route) => route.fulfill({ status: 503, body: "" }));
+  await page.goto("/?mode=chat#chat-s-response-complete", { waitUntil: "domcontentloaded" });
+  const main = page.getByTestId("chat-main");
+  await expect(main.getByText("Show response output", { exact: true })).toBeVisible({ timeout: 30_000 });
+  const composer = main.getByRole("textbox", { name: "Message", exact: true });
+  await composer.fill("Keep this draft");
+  await main.getByRole("button", { name: "Session options" }).click();
+  await page.getByRole("menuitem", { name: "Reflect on this thread" }).click();
+  const alert = main.getByRole("alert").filter({ hasText: "chat bridge 503" });
+  await expect(alert).toBeVisible();
+  if (isMobile && originalViewport) await page.setViewportSize(originalViewport);
+  await alert.getByRole("button", { name: "Dismiss reflection error" }).press("Enter");
+  await expect(alert).toHaveCount(0);
+  await expect(composer).toHaveValue("Keep this draft");
+  await expect(main.getByText("Show response output", { exact: true })).toBeVisible();
 });
 
 test("wide code, tables and URLs scroll inside the reply instead of widening it", async ({ page }) => {
@@ -410,7 +466,7 @@ test(`${surface}: Run activity keeps the execution record compact and keyboard r
   await expect(dialog.getByText(shortNote, { exact: true })).toBeVisible();
   await expect(dialog.getByText(/No execution detail reported/)).toBeVisible();
   await expect(dialog.getByText(longName, { exact: true })).toBeVisible();
-  const detail = dialog.locator("summary").filter({ hasText: "Execution detail" });
+  const detail = dialog.getByRole("button", { name: `Execution detail for ${longName}` });
   await expect(detail).toBeVisible();
   await expect(dialog.getByText(longNote, { exact: true })).toBeHidden();
   await page.keyboard.press("Tab");

@@ -479,12 +479,6 @@
   font-size: var(--text-xs);
 }
 
-.settings-phone-technical summary {
-  display: inline-flex;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-}
-
 .settings-phone-technical code {
   display: block;
   max-height: 8rem;
@@ -822,13 +816,6 @@
     > span:last-child
     > span:not(.sr-only):last-child {
     max-width: none;
-  }
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .settings-phone-details > summary,
-  .settings-phone-technical summary {
-    min-height: var(--touch-target);
   }
 }
 

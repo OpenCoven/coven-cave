@@ -175,7 +175,7 @@ assert.match(
 // The editor is a full-surface takeover with the agreed prop contract.
 assert.match(
   view,
-  /<CanvasEditor\s+artifact=\{editing\}\s+familiarId=\{familiarId\}\s+onClose=\{\(\) => setEditorId\(null\)\}\s+onArtifactUpdated=\{handleArtifactUpdated\}/,
+  /<CanvasEditor\s+artifact=\{editing\}\s+familiarId=\{familiarId\}\s+onClose=\{\(\) => \{\s*returnToSketch\.current = editing\.id;\s*setEditorId\(null\);\s*\}\}\s+onArtifactUpdated=\{handleArtifactUpdated\}/,
   "the editor takeover receives the artifact, familiar, close, and update contract",
 );
 assert.doesNotMatch(view, /<ChatArtifactViewer/, "the old viewer-in-Modal path is fully replaced");
@@ -601,7 +601,7 @@ assert.match(
 );
 assert.match(
   addTile,
-  /\{canStopGeneration \? \([\s\S]{0,500}?onClick=\{stop\}>Stop<\/button>[\s\S]{0,100}?\) : null\}/,
+  /\{canStopGeneration \? \([\s\S]{0,500}?onClick=\{stop\}>Stop<\/Button>[\s\S]{0,100}?\) : null\}/,
   "saving presents its status without an enabled Stop action",
 );
 const terminalAdoption = addTile.indexOf("onArtifactsChanged([...generation.artifacts], generation.savedId)");
@@ -620,7 +620,7 @@ assert.match(addTile, /<CanvasGitHubImportModal/, "the GitHub route opens the pr
 assert.match(addTile, /pendingSource \? \{ source: pendingSource \}/, "imported repository provenance is saved with the sketch");
 assert.match(
   addTile,
-  /onArtifactsChanged\(data\.artifacts \?\? \[\], data\.savedId \?\? artifact\.id\)/,
+  /onArtifactsChanged\(data\.artifacts, data\.savedId\)/,
   "a deduplicated imported sketch highlights the server-settled artifact id",
 );
 assert.match(addTile, /Blank HTML/, "explicit blank HTML remains available");

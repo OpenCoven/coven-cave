@@ -15,6 +15,7 @@
  * editor (chips link back to sources; keyboard-first, no hover-only reveals).
  */
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import { useEffect, useState } from "react";
 import "@/styles/stitch-intake.css";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
@@ -326,12 +327,11 @@ export function StitchIntake({
         <section className="stitch-intake__section" aria-label="Stitch details">
           <label className="block">
             <span className="mb-1 block text-[length:var(--text-xs)] text-[var(--text-secondary)]">Working title</span>
-            <input
+            <Input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="What should this stitch capture?"
-              className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </label>
 
@@ -451,7 +451,7 @@ export function StitchIntake({
               </select>
             )
           ) : (
-            <input
+            <Input
               type="text"
               value={ref}
               onChange={(e) => setRef(e.target.value)}
@@ -460,7 +460,6 @@ export function StitchIntake({
               }}
               placeholder={KIND_PLACEHOLDER[kind]}
               aria-label={`${pinKindLabel(kind)} source`}
-              className="focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           )}
 

@@ -786,6 +786,41 @@ test.describe("chat threads on mobile", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("a pending broadcast holds its backdrop until the request settles", async ({ page }) => {
+    await gotoChat(page, { expectRail: false });
+    await page.getByRole("button", { name: "Show chat list" }).click();
+    const sheet = page.getByRole("dialog", { name: "Chat threads" });
+    await sheet.getByRole("button", { name: "Select", exact: true }).click();
+    await sheet.getByRole("checkbox", { name: /Refactor auth flow/ }).click();
+    await sheet.getByRole("button", { name: "Broadcast", exact: true }).click();
+    const composer = page.getByRole("dialog", { name: "Broadcast to 1 chat" });
+    const backdrop = page.getByRole("button", { name: "Cancel broadcast" });
+    await expect(backdrop).toHaveAttribute("data-slot", "dialog-backdrop");
+    await composer.getByRole("textbox").fill("Review the notes");
+    let settle!: () => void;
+    const release = new Promise<void>(resolve => { settle = resolve; });
+    const requests: unknown[] = [];
+    await page.route("**/api/chat/broadcast", async route => {
+      requests.push(route.request().postDataJSON());
+      await release;
+      await route.fulfill({ status: 503, json: { ok: false, error: "Sample delivery unavailable" } });
+    });
+    try {
+      await composer.getByRole("button", { name: "Send to 1", exact: true }).click();
+      await expect(backdrop).toBeDisabled();
+      await page.keyboard.press("Escape");
+      await expect(composer).toBeVisible();
+    } finally {
+      settle();
+    }
+    await expect(composer.getByRole("alert")).toContainText("Sample delivery unavailable");
+    await expect(backdrop).toBeEnabled();
+    await backdrop.click({ position: { x: 4, y: 8 } });
+    await expect(composer).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    expect(requests).toEqual([{ text: "Review the notes", targets: [{ sessionId: "s1" }] }]);
+  });
+
   test("the sheet closes from its own header and from the backdrop", async ({ page }) => {
     await gotoChat(page, { expectRail: false });
 
@@ -804,6 +839,11 @@ test.describe("chat threads on mobile", () => {
 
     await page.getByRole("button", { name: "Show chat list" }).click();
     await expect(page.getByRole("dialog", { name: "Chat threads" })).toBeVisible();
+    const backdrop = page.locator('[data-slot="dialog-backdrop"][aria-label="Close chat list"]');
+    const bounds = await backdrop.boundingBox();
+    await backdrop.click({ position: { x: bounds!.width - 4, y: 8 } });
+    await expect(page.getByRole("dialog", { name: "Chat threads" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Show chat list" }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Chat threads" })).toHaveCount(0);
   });

@@ -536,7 +536,7 @@ function TimelineRow({ entry, onTrace }: { entry: AfsTimelineEntry; onTrace: () 
       {entry.toolCallId == null ? (
         <p className="pl-12 text-[var(--color-warning)]">unlinked</p>
       ) : entry.toolCall ? (
-        <Disclosure className="mt-1 pl-12 text-[var(--text-secondary)]" summary={<>Tool: {entry.toolCall.name}</>}>
+        <Disclosure className="mt-1 pl-12 text-[var(--text-secondary)]" summary={entry.toolCall.name} preview={`${entry.toolCall.durationMs} ms`}>
           <DisclosureSection>
             <div className="mt-1 grid gap-1">
               <ToolField label="Parameters" value={entry.toolCall.parameters} />

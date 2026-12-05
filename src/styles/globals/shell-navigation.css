@@ -1078,6 +1078,7 @@
 }
 
 .right-chat__rail {
+  box-sizing: content-box;
   display: flex;
   flex: 0 0 var(--touch-target);
   width: var(--touch-target);
@@ -1121,26 +1122,19 @@
   gap: 0;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-secondary);
 }
 
 .right-chat__icon-button {
-  display: inline-grid;
   flex: 0 0 var(--touch-target);
   width: 100%;
   height: var(--touch-target);
-  place-items: center;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-secondary);
 }
 
-.right-chat__thread-switcher:hover,
-.right-chat__icon-button:hover {
-  background: var(--bg-hover);
+.right-chat__thread-switcher:hover {
+  background: var(--muted);
   color: var(--text-primary);
 }
 

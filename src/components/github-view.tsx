@@ -4,6 +4,7 @@
 // here so the surface is styled even when it loads before the Board surface —
 // both views are code-split, and board.css was previously only pulled in by
 // board-view, so opening GitHub first left this surface unstyled.
+import { Input } from "@opencoven/ui/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
 import "@/styles/board.css";
 import {
@@ -240,7 +241,7 @@ function PatSetupModal({
             <label htmlFor="gh-pat-username" className="block text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] mb-1.5">
               GitHub username
             </label>
-            <input
+            <Input
               id="gh-pat-username"
               ref={inputRef}
               type="text"
@@ -249,7 +250,6 @@ function PatSetupModal({
               value={usernameInput}
               onChange={(e) => setUsernameInput(e.target.value)}
               placeholder="your-username"
-              className="gh-input"
             />
           </div>
 
@@ -257,7 +257,7 @@ function PatSetupModal({
             <label htmlFor="gh-pat-token" className="block text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] mb-1.5">
               Personal Access Token <span className="font-normal text-[var(--text-muted)]">(optional — for private repos)</span>
             </label>
-            <input
+            <Input
               id="gh-pat-token"
               type="password"
               name="github-pat"
@@ -265,7 +265,6 @@ function PatSetupModal({
               value={pat}
               onChange={(e) => setPat(e.target.value)}
               placeholder="ghp_…"
-              className="gh-input"
             />
           </div>
 
@@ -1514,9 +1513,8 @@ function GitHubComments({
                   type="button"
                   className="gh-threads-toggle"
                   onClick={() => setShowResolved((v) => !v)}
-                  aria-pressed={showResolved}
+                  aria-expanded={showResolved} data-disclosure-trigger=""
                 >
-                  <Icon name={showResolved ? "ph:caret-up" : "ph:caret-down"} width={11} />
                   {showResolved
                     ? `Hide ${resolvedThreads.length} resolved`
                     : `Show ${resolvedThreads.length} resolved`}
@@ -1801,13 +1799,13 @@ function GitHubChecks({ item, state }: { item: GitHubItem; state: ChecksState })
         <p className="gh-glass-muted">No CI checks reported on the latest commit.</p>
       ) : (
         <>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="gh-checks-toggle"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
           >
-            <Icon name={open ? "ph:caret-down" : "ph:caret-right"} width={11} />
+
             {summary || `${total} check${total === 1 ? "" : "s"}`}
           </button>
           {open && (
@@ -2006,13 +2004,12 @@ function GhWorkspace({ detail, children }: { detail: ReactNode; children: ReactN
       <div ref={measureRef} className="gh-workspace gh-workspace--stacked">
         {children}
         {collapsed ? (
-          <button
+          <button data-disclosure-trigger=""
             type="button"
             className="gh-detail-toggle-bar"
             aria-expanded={false}
             onClick={toggleCollapsed}
           >
-            <Icon name="ph:caret-down-bold" width={11} aria-hidden />
             Show details
           </button>
         ) : (
@@ -2333,17 +2330,14 @@ function GhSection({
 }) {
   return (
     <section data-gh-section={id} className={`gh-section gh-tone--${tone}`}>
-      <button type="button" className="gh-section-head focus-ring" aria-expanded={open} onClick={onToggle}>
+      <button data-disclosure-trigger="verb" type="button" className="gh-section-head focus-ring" aria-expanded={open} onClick={onToggle}>
         <span className="gh-section-edge" aria-hidden />
         <span className="gh-section-title">{title}</span>
         {count != null ? <span className="gh-section-count">{count}</span> : null}
         <span className="gh-section-spacer" />
         {summary ? <span className="gh-section-summary">{summary}</span> : null}
-        <span className={`gh-section-caret${open ? "" : " is-collapsed"}`} aria-hidden>
-          <Icon name="ph:caret-down" width={9} />
-        </span>
       </button>
-      {open ? <div className="gh-section-body">{children}</div> : null}
+      {open ? <div data-disclosure-content="" className="gh-section-body">{children}</div> : null}
     </section>
   );
 }
@@ -2563,13 +2557,13 @@ function GitHubItemGlassPanel({
               familiars={familiars}
             />
           ) : null}
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="gh-detail-facts-toggle focus-ring"
             aria-expanded={factsOpen}
             onClick={() => setFactsOpen((v) => !v)}
           >
-            <Icon name={factsOpen ? "ph:caret-up" : "ph:caret-down"} width={9} aria-hidden />
+
             Facts
           </button>
         </div>
@@ -2675,15 +2669,13 @@ function GitHubItemGlassPanel({
       </div>
 
       <div className={`gh-next${nextOpen ? " is-open" : ""}`}>
-        <button
+        <button data-disclosure-trigger="verb"
           type="button"
           className="gh-next-head focus-ring"
           aria-expanded={nextOpen}
           onClick={() => setNextOpen((v) => !v)}
         >
-          <span className={`gh-next-caret${nextOpen ? " is-open" : ""}`} aria-hidden>
-            <Icon name="ph:caret-up" width={9} />
-          </span>
+
           <span className="gh-next-title">what to do next</span>
           <span className="gh-detail-spacer" />
           {isPull ? (
@@ -2698,7 +2690,7 @@ function GitHubItemGlassPanel({
         </button>
 
         {nextOpen ? (
-          <div className="gh-next-body">
+          <div data-disclosure-content="" className="gh-next-body">
             <p className={`gh-next-card gh-tone--${stage.tone}`}>{GH_NEXT_STEP[stage.key]}</p>
 
             <div className="gh-next-verbs">

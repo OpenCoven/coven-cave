@@ -1806,6 +1806,16 @@
 
 /* ── Table lens ──────────────────────────────────────────────────────────── */
 
+.cr-table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  flex: none;
+}
+
+.cr-table .cr-node__top {
+  padding-inline-end: 0;
+}
+
 .cr-table {
   width: 100%;
   border-collapse: collapse;
@@ -2425,14 +2435,6 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-6);
-}
-
-.cr-modal__scrim {
-  position: absolute;
-  inset: 0;
-  background: var(--backdrop-scrim);
-  border: 0;
-  cursor: default;
 }
 
 .cr-modal__dialog {

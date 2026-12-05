@@ -23,7 +23,9 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
+import { useMeasuredHeight } from "@/lib/use-measured-width";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { CodeTerminalWorkspace } from "@/components/code-terminal-workspace";
 import { terminalThreadMounted } from "@/components/bottom-terminal";
@@ -170,9 +172,8 @@ export type CodeTerminalDrawerProps = {
   running: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Measured height of the column body the drawer shares its space with;
-   *  null until measured. */
-  bodyHeightPx?: number | null;
+  /** Measured height of the columns, drawer and terminal toggle together. */
+  workAreaHeightPx?: number | null;
   /** The bound toggle, as display chips (e.g. ⌘ \`). Empty when unbound. */
   toggleHint?: readonly string[];
   /** The toggle's key test, so a focused terminal hands it to the desk. */
@@ -185,7 +186,7 @@ export function CodeTerminalDrawer({
   running,
   open,
   onOpenChange,
-  bodyHeightPx = null,
+  workAreaHeightPx = null,
   toggleHint = ["⌃", "`"],
   releaseKey,
 }: CodeTerminalDrawerProps) {
@@ -229,10 +230,10 @@ export function CodeTerminalDrawer({
     wasOpenRef.current = open;
     if (opened && !hostRef.current?.contains(document.activeElement)) barRef.current?.focus();
   }, [open]);
-  // The region the drawer and the columns share: the body plus the drawer's
-  // own height while open. Opening or resizing moves height between the two,
-  // so their sum is stable and the 70% ceiling cannot chase itself.
-  const roomHeightPx = bodyHeightPx == null ? null : bodyHeightPx + (open ? heightPx : 0);
+  const barHeight = useMeasuredHeight(barRef);
+  const roomHeightPx = workAreaHeightPx === null || barHeight === null
+    ? null
+    : Math.max(0, workAreaHeightPx - barHeight);
   const dragRef = useRef<{ startY: number; startHeight: number; controller: AbortController } | null>(null);
 
   // Read the remembered height after mount — the server render and the first
@@ -449,18 +450,21 @@ export function CodeTerminalDrawer({
             // this worktree" bar above it repeated the status strip and cost
             // the shell a row (#5718).
             trailingActions={
-              <button
-                type="button"
-                className="focus-ring code-terminal-workspace__action"
+              <Button
                 // One name, and the state in aria-pressed (#5781): the label
                 // also flipped to "Shorter", so a pressed "Shorter" read as two
                 // states at once. The caret and the pressed style show it.
                 aria-pressed={tall}
+                disabled={maxHeightPx <= CODE_TERMINAL_MIN_HEIGHT_PX}
+                title={maxHeightPx <= CODE_TERMINAL_MIN_HEIGHT_PX ? "No resizing space at this window height" : undefined}
+                variant="ghost"
+                size="sm"
+                leadingIcon={tall ? "ph:caret-down" : "ph:caret-up"}
+                className="code-terminal-workspace__action"
                 onClick={() => commitHeight(toggleCodeTerminalHeight(heightPx, roomHeightPx))}
               >
-                <Icon name={tall ? "ph:caret-down" : "ph:caret-up"} width={12} height={12} aria-hidden />
                 Taller
-              </button>
+              </Button>
             }
           />
           ) : null}

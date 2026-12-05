@@ -222,7 +222,7 @@ Use an issue-based name such as `fix/issue-123-example`. Record its path,
 purpose, owner, and starting commit on the issue. `--no-track` prevents a
 feature branch from inheriting `origin/main` as its upstream.
 
-The working budget remains 28 registered worktrees. Count the whole checkout,
+The working budget remains 50 registered worktrees. Count the whole checkout,
 including its primary worktree. At the limit, preserve existing units and
 obtain an attributed, scoped exception on the issue before creating another;
 do not remove somebody else's unit to make room.

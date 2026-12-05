@@ -759,7 +759,7 @@ export function DocumentReader<TBlock, TLede = TBlock>({
                         id: section.id,
                       },
                       collapsibleSections ? (
-                        <button
+                        <button data-disclosure-trigger="verb"
                           type="button"
                           className="document-reader__section-toggle rr-h2-btn focus-ring"
                           data-open={open}
@@ -767,12 +767,6 @@ export function DocumentReader<TBlock, TLede = TBlock>({
                           onClick={() => toggleSection(section.id)}
                         >
                           <span>{section.heading}</span>
-                          <Icon
-                            name="ph:caret-down"
-                            width={13}
-                            className="document-reader__section-caret rr-sec-caret"
-                            aria-hidden
-                          />
                         </button>
                       ) : (
                         section.heading

@@ -86,22 +86,18 @@ export function RecentActivityRollup({ sessions, selectedFamiliarIds, activeSess
 
   return (
     <section className="recent-activity">
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="recent-activity__head"
         aria-expanded={open}
         onClick={toggleOpen}
       >
         <span className="recent-activity__label">Recent</span>
-        <Icon
-          name="ph:caret-down-bold"
-          width="0.7rem"
-          className={`recent-activity__chevron${open ? "" : " recent-activity__chevron--collapsed"}`}
-        />
+        <span className="ui-disclosure__preview">{rows.length} {rows.length === 1 ? "session" : "sessions"}</span>
       </button>
 
       {open ? (
-        <ul className="recent-activity__list">
+        <ul data-disclosure-content="" className="recent-activity__list">
           {rows.map((s) => {
             const active = activeSessionId != null && s.id === activeSessionId;
             const add = s.diff?.additions ?? 0;

@@ -1,5 +1,13 @@
 # Claude Design — implementation ledger
 
+## Current workspace landing · 4 December 2026
+
+Chat is the default workspace on desktop and phone. Older Home links and saved Home panes open Chat. Users can explicitly recover legacy drafts. Direct conversation links, setup and the user-initiated Board handoff remain available. The November dashboard walkthrough documents the earlier Home implementation. The rebased Chat-first change has production-browser coverage. Its isolated macOS qualification used an earlier candidate. [Chat-first delivery and verification](https://github.com/OpenCoven/coven-cave/pull/6656) · [Owner closeout](https://github.com/OpenCoven/coven-cave/issues/6651)
+
+The June [command-center plan](../superpowers/plans/2026-06-30-home-chat-code-command-center.md) and its [approved design](../superpowers/specs/2026-06-30-home-chat-code-command-center-design.md) are historical. The Chat-first decision supersedes their choice of Home as the primary launch surface. [Current room contract](../core-contract-and-room-boundaries.md)
+
+Run skills uses a compact execution record in Main Chat and Quick Chat. The delivery evidence covers keyboard navigation, focus return, announcements and failure recovery. The separate human screen-reader acceptance remains tracked in [#5840](https://github.com/OpenCoven/coven-cave/issues/5840). [Run skills closeout](https://github.com/OpenCoven/coven-cave/issues/6647#issuecomment-7418319368)
+
 > Retirement (#5412): Review Desk and generic Comms Operations are removed.
 > Their handoffs below are historical. X Comms remains, including the confirmed
 > live X publishing panel; do not recreate either retired room from a snapshot.

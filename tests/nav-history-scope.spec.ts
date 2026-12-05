@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // Back and Forward step in-surface navigation one level at a time.
 //
@@ -26,6 +27,11 @@ async function gotoChat(page: Page) {
   });
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: FAMILIARS }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
+  await installCompletedFirstUse(page, {
+    project: { id: "alpha", name: "Alpha", root: "/repo/alpha" },
+    familiarIds: ["nova"],
+    actingFamiliarId: "nova",
+  });
   await page.goto("/?mode=chat");
   await page.waitForSelector(".shell-frame", { timeout: 30_000 });
   await page.locator(".chat-surface").waitFor({ state: "visible", timeout: 30_000 });
@@ -42,7 +48,7 @@ async function expectTab(page: Page, name: string) {
 }
 
 test.describe("scope strip history", () => {
-  test("Back steps up one tab at a time, and Forward retraces", async ({ page }) => {
+  test("Back steps up one tab at a time, and Forward retraces @canonical-history", async ({ page }) => {
     await gotoChat(page);
     await expectTab(page, "Chats");
 
@@ -51,7 +57,14 @@ test.describe("scope strip history", () => {
     await scopeTab(page, "Familiar").click();
     await expectTab(page, "Familiar");
 
-    await backButton(page).click();
+    await expect(backButton(page)).toHaveAttribute("data-slot", "button");
+    await expect(forwardButton(page)).toHaveAttribute("data-slot", "button");
+    await page.keyboard.press("Tab");
+    await backButton(page).focus();
+    await expect(backButton(page)).toHaveCSS("outline-style", "solid");
+    const history = page.getByRole("group", { name: "History", exact: true });
+    await history.screenshot({ path: test.info().outputPath("desktop-history.png"), animations: "disabled" });
+    await backButton(page).press("Enter");
     await expectTab(page, "Projects");
     await backButton(page).click();
     await expectTab(page, "Chats");
@@ -90,4 +103,25 @@ test.describe("scope strip history", () => {
     await backButton(page).click();
     await expectTab(page, "Projects");
   });
+});
+
+test("standalone Settings traverses browser history @canonical-history", async ({ page }) => {
+  const specimen = page.getByRole("heading", { name: /Coven aesthetic/ });
+  await page.goto("/aesthetic");
+  await expect(specimen).toBeVisible();
+  await page.goto("/settings#general");
+  const settings = page.getByRole("searchbox", { name: "Search settings" });
+  await expect(settings).toBeVisible();
+  await expect(backButton(page)).toHaveAttribute("data-slot", "button");
+  await backButton(page).click();
+  await expect(specimen).toBeVisible();
+
+  await page.goForward();
+  await expect(settings).toBeVisible();
+  await page.goto("/aesthetic");
+  await page.goBack();
+  await expect(settings).toBeVisible();
+  await expect(forwardButton(page)).toHaveAttribute("data-slot", "button");
+  await forwardButton(page).click();
+  await expect(specimen).toBeVisible();
 });

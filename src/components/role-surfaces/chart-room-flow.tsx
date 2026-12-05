@@ -218,7 +218,7 @@ export function ChartRoomFlow({
                           </span>
                         </div>
                       ) : null}
-                      <button
+                      <button data-disclosure-trigger="verb"
                         type="button"
                         className="cr-node__more focus-ring"
                         aria-expanded={isExpanded}
@@ -229,7 +229,6 @@ export function ChartRoomFlow({
                         }}
                       >
                         {isExpanded ? "less" : "more"}
-                        <Icon name={isExpanded ? "ph:caret-up" : "ph:caret-down"} width={9} height={9} aria-hidden />
                       </button>
                     </div>
                   </li>

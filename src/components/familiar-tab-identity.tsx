@@ -19,7 +19,6 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Icon } from "@/lib/icon";
 import type { FamiliarSectionData } from "@/lib/familiar-tab-section-model";
 import type { ContractReport } from "@/lib/familiar-contract";
 import type { RoleEntry } from "@/app/api/roles/route";
@@ -216,15 +215,13 @@ function RoleRow({ role }: { role: RoleEntry }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="familiar-identity__role">
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="familiar-tab__row-toggle focus-ring"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="familiar-identity__caret" data-open={open} aria-hidden>
-          <Icon name="ph:caret-right" width={12} />
-        </span>
+
         <span className="familiar-tab__row-name">{role.name}</span>
         <span className="familiar-tab__row-meta font-mono">
           {role.skills.length} skill{role.skills.length === 1 ? "" : "s"}

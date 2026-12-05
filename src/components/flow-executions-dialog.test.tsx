@@ -186,9 +186,9 @@ describe("Flow execution history", () => {
       ok: true, runs: [run("unrelated"), run("target", { sessionId: undefined })],
     })));
     const renderer = await mount({ initialRunId: "target" });
-    const disclosures = renderer.root.findAllByType("details");
+    const disclosures = renderer.root.findAllByType("button").filter(node => node.props["aria-controls"] && "aria-expanded" in node.props);
     expect(disclosures).toHaveLength(1);
-    expect(disclosures[0].props.open).toBe(true);
+    expect(disclosures[0].props["aria-expanded"]).toBe(true);
     expect(textOf(renderer.toJSON())).toContain("Run target");
     expect(textOf(renderer.toJSON())).not.toContain("Run unrelated");
   });
@@ -198,7 +198,7 @@ describe("Flow execution history", () => {
     const renderer = await mount({ initialRunId: "evicted-run" });
     expect(textOf(renderer.toJSON())).toContain("Flow run unavailable");
     expect(textOf(renderer.toJSON())).toContain("evicted-run");
-    expect(renderer.root.findAllByType("details")).toHaveLength(0);
+    expect(renderer.root.findAllByType("button").filter(node => node.props["aria-controls"] && "aria-expanded" in node.props)).toHaveLength(0);
   });
 
   test("a direct session target remains readable when its run history is gone", async () => {

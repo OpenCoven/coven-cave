@@ -111,7 +111,7 @@ gh pr merge <#> --squash --match-head-commit "$expected_head" --subject "$squash
 
 Do not pass `--delete-branch`; it also deletes the local branch. The
 repository's `delete_branch_on_merge` setting is on, so GitHub deletes a
-same-repository head branch when its PR merges (the 40-branch cap in
+same-repository head branch when its PR merges (the 100-branch cap in
 `.github/workflows/branch-cap.yml` relies on it); `refs/pull/<#>/head` keeps
 the merged head. Local retirement requires separate evidence and authority;
 any other remote deletion remains proposal-only. Preserve human numeric
