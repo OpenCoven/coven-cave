@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
+test.beforeEach(async ({ page }) => {
+  // This suite starts after installation. The server and client both restore this preference.
+  await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" }]);
+  await page.addInitScript(() => localStorage.setItem("cave:onboarding:dismissed", "1"));
+});
+
 test("project panes send through their own familiar and retain the focused conversation's terminal", async ({
   page,
 }) => {
