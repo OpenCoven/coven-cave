@@ -29,7 +29,7 @@ for (const status of [401, 403]) {
     assert.deepEqual(f.ownedTurns, [], "refused content cannot survive in the ownership ref");
     assert.equal(f.activeLeafId, "");
     assert.equal(f.context, null);
-    assert.notEqual(f.state, "offline", "refusal is not a network outage");
+    assert.equal(f.state, "denied", "refusal has a distinct recovery state");
     assert.equal(f.writes.length, 0);
     f.cancel();
   });
@@ -74,7 +74,7 @@ function fixture({ memory = null, switched = true, flow = false, waitForSettleme
   const sources: ChatHistorySources = {
     waitForSettlement: waitForSettlement ?? (async () => { throw new Error("unexpected live run"); }),
     subscribeInvalidation: (sessionId, invalidate) => subscribeChatAccessInvalidation((change) => {
-      if (invalidatesChatSession(change, sessionId)) invalidate(change.reason === "missing");
+      if (invalidatesChatSession(change, sessionId)) invalidate(change.reason);
     }),
     readMemory: () => memory,
     loadNetwork: (id) => {
@@ -408,7 +408,7 @@ test("revocation while reattached aborts the wait and prevents a late transcript
     await flush();
     assert.deepEqual(f.turns, []);
     assert.deepEqual(f.ownedTurns, []);
-    assert.equal(f.state, "error");
+    assert.equal(f.state, "denied");
     assert.equal(f.writes.length, 0);
     assert.equal(f.events.filter(event => event === "network").length, 1);
   } finally { f.cancel(); }
@@ -470,7 +470,7 @@ for (const status of [401, 403]) {
       assert.deepEqual(f.turns, []);
       assert.deepEqual(f.ownedTurns, []);
       assert.equal(f.context, null);
-      assert.equal(f.state, "error");
+      assert.equal(f.state, "denied");
       assert.equal(f.writes.length, 0);
       assert.deepEqual(f.events.filter(event => event.startsWith("reply:")), []);
     } finally { f.cancel(); }

@@ -150,16 +150,17 @@ test("ChatView binds saved-history loading to current owner refs and keeps all r
   assert.equal(captured?.isThreadSwitch, true);
   assert.equal(captured?.flowBackedSession, false);
   const boundSources = captured?.sources as typeof sources & {
-    subscribeInvalidation: (id: string, invalidate: (missing: boolean) => void) => () => void;
+    subscribeInvalidation: import("./chat/history-load.ts").ChatHistorySources["subscribeInvalidation"];
   };
   assert.equal(boundSources.loadNetwork, sources.loadNetwork, "transport identity remains unchanged");
-  const invalidations: boolean[] = [];
-  assert.equal(boundSources.subscribeInvalidation("chat", (missing) => invalidations.push(missing)), cleanup);
+  const invalidations: string[] = [];
+  assert.equal(boundSources.subscribeInvalidation("chat", (reason) => invalidations.push(reason)), cleanup);
   invalidateListener?.({ sessionId: "other", reason: "denied" });
   assert.deepEqual(invalidations, [], "foreign-session invalidation is ignored");
   invalidateListener?.({ sessionId: "chat", reason: "missing" });
   invalidateListener?.({ reason: "policy" });
-  assert.deepEqual(invalidations, [true, false], "the owner injects scoped invalidation without importing runtime state into history");
+  invalidateListener?.({ sessionId: "chat", reason: "denied" });
+  assert.deepEqual(invalidations, ["missing", "policy", "denied"], "the owner injects scoped invalidation without importing runtime state into history");
   const view = captured?.view as import("./chat/history-load.ts").ChatHistoryView;
   view.setFollowingRun({ runId: "owned-run" });
   view.setFollowingRun(null);
