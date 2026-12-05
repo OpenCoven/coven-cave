@@ -5,7 +5,7 @@ import "@/styles/dash-act.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { InboxItem, InboxMedia, LinkRef } from "@/lib/cave-inbox";
 import { IconButton } from "@/components/ui/icon-button";
-import { Button } from "@/components/ui/button";
+import { Button } from "@opencoven/ui/components/ui/button";
 import { SnoozeMenu } from "@/components/snooze-menu";
 import { normalizeInboxTitle } from "@/lib/inbox-title";
 import { groupToasts, MAX_VISIBLE_TOAST_GROUPS } from "@/lib/toast-groups";
@@ -169,7 +169,15 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
               triggerClassName="focus-ring rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             />
             {onOpen ? (
-              <Button size="sm" onClick={() => onOpen(t)}>Open</Button>
+              <Button
+                type="button"
+                variant="outline"
+                density="compact"
+                onClick={() => onOpen(t)}
+                className="rounded-full border border-[color-mix(in_oklch,var(--toast-accent)_35%,transparent)] bg-[color-mix(in_oklch,var(--toast-accent)_12%,transparent)] text-[var(--toast-accent)] hover:bg-[color-mix(in_oklch,var(--toast-accent)_18%,transparent)]"
+              >
+                Open
+              </Button>
             ) : null}
           </div>
         </div>
