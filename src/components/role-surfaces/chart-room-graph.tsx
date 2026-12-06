@@ -149,6 +149,25 @@ export function ChartRoomGraph({
                   ...(projectColor(step.project) ? { "--cr-dot": projectColor(step.project) as string } : {}),
                 } as CSSProperties
               }
+              data-step-id={step.id}
+              onKeyDown={event => {
+                const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+                if (!horizontal && event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                event.preventDefault();
+                const direction = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+                const candidates = steps.flatMap(candidate => {
+                  const pos = layout.positions[candidate.id];
+                  if (!pos) return [];
+                  const dx = pos.x - at.x, dy = pos.y - at.y;
+                  const forward = direction * (horizontal ? dx : dy);
+                  return forward > 0 ? [{ id: candidate.id, forward, offset: Math.abs(horizontal ? dy : dx) }] : [];
+                });
+                candidates.sort((a, b) => a.offset - b.offset || a.forward - b.forward || a.id.localeCompare(b.id));
+                const next = candidates[0];
+                if (next) event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+                  `button[data-step-id="${CSS.escape(next.id)}"]`
+                )?.focus();
+              }}
               onClick={() => onTrace(step.id)}
             >
               <span className="cr-node__title">{step.title}</span>

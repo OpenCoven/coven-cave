@@ -154,3 +154,36 @@ test("retained history begins at its actual revision and cannot seek earlier", a
   await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 42 · /);
   await expect(replay.getByRole("button", { name: "Previous change" })).toBeDisabled();
 });
+
+test("arrow keys traverse a branched graph without changing selection", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  const createdAt = "2026-12-01T12:00:00Z";
+  const cards = ["Prepare", "Review", "Submit"].map((title, index) => ({
+    id: title, title, createdAt, updatedAt: createdAt, projectId: "room", familiarId: "navigator",
+    status: "backlog", priority: "medium", notes: "", labels: [], steps: [], links: [], github: [], asana: [],
+    dependencies: index ? [{ id: "requires-draft", kind: "task", taskId: "Prepare", label: "Draft",
+      origin: "human", state: "unresolved", createdAt }] : [],
+  }));
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  const root = page.locator('button[data-step-id="Prepare"]');
+  const branches = page.locator('button[data-step-id="Review"], button[data-step-id="Submit"]');
+  await root.press("ArrowRight");
+  const upper = branches.and(page.locator(":focus"));
+  await expect(upper).toHaveCount(1);
+  const upperId = await upper.getAttribute("data-step-id");
+  await page.keyboard.press("ArrowDown");
+  const lower = branches.and(page.locator(":focus"));
+  await expect(lower).toHaveCount(1);
+  const lowerId = await lower.getAttribute("data-step-id");
+  expect(lowerId).not.toBe(upperId);
+  await page.keyboard.press("ArrowDown");
+  await expect(lower).toHaveAttribute("data-step-id", lowerId!);
+  await expect(lower).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("ArrowUp");
+  await expect(upper).toHaveAttribute("data-step-id", upperId!);
+  await page.keyboard.press("ArrowLeft");
+  await expect(root).toBeFocused();
+  await root.press("Enter");
+  await expect(root).toHaveAttribute("aria-pressed", "true");
+});
