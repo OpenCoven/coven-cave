@@ -111,8 +111,8 @@ export function ChartRoomDecisions({
                   <div className="cr-decision__blocking">
                     <span className="cr-eyebrow">
                       {decision.blocking.length === 0
-                        ? "No linked downstream steps"
-                        : `${decision.blocking.length} downstream step${decision.blocking.length > 1 ? "s" : ""}`}
+                        ? "No open tasks waiting directly on this step"
+                        : `${decision.blocking.length} open task${decision.blocking.length > 1 ? "s" : ""} waiting directly on this step`}
                     </span>
                     {decision.blocking.map((step) => (
                       <button

@@ -89,7 +89,7 @@ export function DecisionEvidence({ decision, ownerName }: { decision: ChartDecis
     <details>
       <summary className="focus-ring">Why this?</summary>
       <ul>{decision.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>
-      <p>Ranked by linked downstream tasks in this scope, then oldest task update, then task ID.</p>
+      <p>Each open task in this scope with an unresolved dependency on this step counts once, even if it also has other blockers. Decisions with more waiting tasks rank first. Ties use the oldest task update, then task ID.</p>
       <p>Board task <code>{decision.stepId}</code></p>
     </details>
   </div>;

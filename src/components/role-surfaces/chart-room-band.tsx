@@ -257,8 +257,8 @@ export function ChartRoomBand({
                   <div className="cr-owed__impact">
                     <span className="cr-eyebrow">
                       {owed.blocking.length === 0
-                        ? "No linked downstream steps"
-                        : `${owed.blocking.length} downstream step${owed.blocking.length > 1 ? "s" : ""}`}
+                        ? "No open tasks waiting directly on this step"
+                        : `${owed.blocking.length} open task${owed.blocking.length > 1 ? "s" : ""} waiting directly on this step`}
                     </span>
                     {owed.blocking.slice(0, 3).map((step) => (
                       <span key={step.id} className="cr-node__top">
