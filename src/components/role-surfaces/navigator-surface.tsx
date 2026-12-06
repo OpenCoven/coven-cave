@@ -1747,7 +1747,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 variant="outline"
                 density="compact"
                 type="button"
-                className="focus-ring"
+                className="cr-lens__undo focus-ring"
                 disabled={history.length === 0}
                 title={
                   history.length > 0

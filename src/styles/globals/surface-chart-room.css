@@ -2788,6 +2788,10 @@
 }
 
 @container role-surface-room (max-width: 640px) {
+  .cr-lens__undo:disabled {
+    display: none;
+  }
+
   .cr-head {
     flex-wrap: wrap;
     gap: var(--space-2);
