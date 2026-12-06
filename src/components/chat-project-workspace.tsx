@@ -16,11 +16,12 @@ import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { resolveFamiliar } from "@/lib/familiar-resolve";
 import { ChatView } from "@/components/chat-view";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { CollapsedInnerRail } from "@/components/ui/collapsed-inner-rail";
 import { FocusViewButton } from "@/components/ui/focus-view-button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
-import { Tabs } from "@/components/ui/tabs";
+import { nextRovingId } from "@/lib/roving-list";
 import { StandardSelect } from "@/components/ui/select";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { deriveChatProjectGroups } from "@/lib/chat-projects";
@@ -155,6 +156,7 @@ export function ChatProjectWorkspace({
   onFocusedSessionChange,
   ...chat
 }: Props) {
+  const confirm = useConfirm();
   const [layout, setLayout] = useState<Layout>(empty);
   const [ready, setReady] = useState(false);
   const [previews, setPreviews] = useState<Record<string, Record<string, string>>>({});
@@ -236,8 +238,8 @@ export function ChatProjectWorkspace({
     if (visible) onFocusedSessionChange(focusedSession);
   }, [visible, focusedSession, onFocusedSessionChange]);
 
-  function openProject(id: string, paneId?: string) {
-    if (compactRail) setRailOverride(false);
+  function openProject(id: string, paneId?: string, keepRailOpen = false) {
+    if (compactRail && railOpen && !keepRailOpen) toggleRail(false);
     setLayout((previous) => ({
       rooms: previous.rooms.some((r) => r.projectId === id)
         ? previous.rooms.map(room => room.projectId === id && paneId ? { ...room, focus: paneId } : room)
@@ -245,7 +247,15 @@ export function ChatProjectWorkspace({
       active: id,
     }));
   }
-  function closeProject(id: string) {
+  async function closeProject(room: Room, projectName: string) {
+    const id = room.projectId;
+    const count = room.panes.length;
+    if (count && !(await confirm({
+      title: `Close ${projectName} in CMUX?`,
+      body: `This closes ${count} open ${count === 1 ? "pane" : "panes"} in this group. Save any unsent drafts before closing. Saved conversations stay in Chat.`,
+      confirmLabel: "Close group",
+      danger: true,
+    }))) return;
     setPreviews(previous => {
       const next = { ...previous };
       delete next[id];
@@ -292,7 +302,7 @@ export function ChatProjectWorkspace({
                     aria-label={label} title={project?.root ?? label} onClick={() => openProject(room.projectId)}>
                     <span>{label}</span><small>{room.panes.length}</small>
                   </Button>
-                  {project && <IconButton size="sm" icon="ph:x" aria-label={`Close ${label} group`} onClick={() => closeProject(room.projectId)} />}
+                  {project && <IconButton size="sm" icon="ph:x" aria-label={`Close ${label} group`} onClick={() => void closeProject(room, label)} />}
                 </div>
                 {room.panes.length > 0 && <ul>
                   {room.panes.map((pane, index) => {
@@ -300,6 +310,16 @@ export function ChatProjectWorkspace({
                     const name = workspaceCrew.familiars.find(f => f.id === pane.familiarId)?.display_name ?? session?.familiarId ?? pane.familiarId;
                     const title = session ? sessionRailTitle(session) : previews[room.projectId]?.[`split-view:${pane.id}`] || "New chat";
                     return <li key={pane.id}><Button variant="ghost" aria-current={active && room.focus === pane.id ? "true" : undefined}
+                      id={`${prefix}-nav-${room.projectId}-${pane.id}`}
+                      onKeyDown={(event) => {
+                        const key = event.key;
+                        if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Home" && key !== "End") return;
+                        event.preventDefault();
+                        const nextId = nextRovingId(room.panes.map(p => p.id), pane.id, key);
+                        if (!nextId) return;
+                        openProject(room.projectId, nextId, true);
+                        document.getElementById(`${prefix}-nav-${room.projectId}-${nextId}`)?.focus();
+                      }}
                       onClick={() => openProject(room.projectId, pane.id)}>
                       <small>{index + 1}</small><span className="chat-project-nav__identity"><strong>{title}</strong><small>{name}</small></span>
                     </Button></li>;
@@ -357,7 +377,6 @@ export function ChatProjectWorkspace({
               visible={visible}
               sessions={sessions}
               chat={chat}
-              excerpts={previews[room.projectId] ?? {}}
               setPanePreview={setPanePreview}
               update={(change) =>
                 setLayout((previous) => ({
@@ -393,7 +412,6 @@ function ProjectRoom({
   sessions,
   chat,
   update,
-  excerpts,
   setPanePreview,
 }: {
   room: Room;
@@ -406,7 +424,6 @@ function ProjectRoom({
   tabPrefix: string;
   sessions: SessionRow[];
   chat: ChatProps;
-  excerpts: Record<string, string>;
   setPanePreview: (roomId: string, key: string, text: string) => void;
   update: (change: (room: Room) => Room) => void;
 }) {
@@ -600,6 +617,12 @@ function ProjectRoom({
         ]}
         onChange={add}
       />}
+      {room.panes.length > 1 && !overGrid && (
+        <IconButton size="sm" icon={single ? "ph:squares-four" : "ph:arrows-out"}
+          aria-label={single ? "Show all panes" : `Expand pane ${room.panes.findIndex(p => p.id === room.focus) + 1}`}
+          title={single ? "Show all panes" : "Isolate selected pane"}
+          onClick={event => expand(single ? "grid" : "single", event.currentTarget)} />
+      )}
     </div>
   );
   return (
@@ -699,7 +722,7 @@ function ProjectRoom({
                     <span>{!session && name}<span className="chat-project-pane__ordinal">Pane {i + 1}</span></span>
                     <h2 title={title}>{session ? name : title}</h2>
                   </div>
-                  {pane.id === room.focus && workspaceFocus}
+                  {pane.id === room.focus && <>{controls}{workspaceFocus}</>}
                   <IconButton
                     hidden={expanded && !overGrid}
                     icon="ph:x"
@@ -742,46 +765,7 @@ function ProjectRoom({
             );
           })}
         </div>
-        {room.panes.length > 0 && (
-          <aside className="chat-project-thumbnails" aria-label="Pane navigator">
-            {controls}
-            <Tabs
-              ariaLabel="Chat pane previews"
-              orientation="vertical"
-              activateOnFocus
-              idPrefix={panePrefix}
-              bordered={false}
-              value={room.focus}
-              onChange={focus}
-              items={room.panes.map((pane, i) => {
-                const name = paneName(pane);
-                const session = sessions.find((s) => s.id === pane.sessionId);
-                const title =
-                  excerpts[`split-view:${pane.id}`] || (session ? sessionRailTitle(session) : "New chat");
-                return {
-                  id: pane.id,
-                  title: `Pane ${i + 1} · ${name} · ${title}`,
-                  label: (
-                    <span className="chat-project-thumbnail">
-                      <span className="chat-project-thumbnail__index">
-                        <span>{i + 1}</span>
-                      </span>
-                      <span className="chat-project-thumbnail__text"><strong>{title}</strong><small>{name}</small></span>
-                    </span>
-                  ),
-                };
-              })}
-            />
-            {room.panes.length > 1 && !overGrid && (
-              <Button size="sm" variant="ghost" className="chat-project-room__view" leadingIcon={single ? "ph:squares-four" : "ph:arrows-out"}
-                aria-label={single ? "Show all panes" : `Expand pane ${room.panes.findIndex(p => p.id === room.focus) + 1}`}
-                title={single ? "Show all panes" : "Isolate selected pane"}
-                onClick={event => expand(single ? "grid" : "single", event.currentTarget)}>
-                <span>{single ? "Show grid" : "Isolate pane"}</span>
-              </Button>
-            )}
-          </aside>
-        )}
+
       </div>
     </div>
   );

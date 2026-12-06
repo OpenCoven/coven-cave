@@ -95,11 +95,19 @@ test("project panes send through their own familiar and retain the focused conve
   await add.click();
   await page.getByRole("menuitemradio", { name: "Sage", exact: true }).click();
   const sage = page.getByRole("region", { name: "Pane 1, Sage", exact: true });
+  await expect(sage.locator(".cave-chat-transcript")).toHaveCSS("background-image", /repeating-radial-gradient/);
   await sage.locator("textarea.cave-composer-input").fill("Draft a proposal");
   await add.click();
   await page.getByRole("menuitemradio", { name: /Existing proposal/ }).click();
   const nova = page.getByRole("region", { name: "Pane 2, Nova", exact: true });
   await expect(nova.getByText("Existing proposal notes.", { exact: true })).toBeVisible();
+  await expect(nova.locator(".cave-chat-transcript")).toHaveCSS("background-image", "none");
+  const closeGroup = workspace.getByRole("button", { name: "Close Alpha group" });
+  await closeGroup.click();
+  const confirmation = page.getByRole("dialog", { name: "Close Alpha in CMUX?" });
+  await expect(confirmation.getByText(/2 open panes/)).toBeVisible();
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await expect(sage.locator("textarea.cave-composer-input")).toHaveValue("Draft a proposal");
   const novaInput = nova.locator("textarea.cave-composer-input");
   await novaInput.fill("Review the notes");
   const focusGrid = page.getByRole("button", { name: "Focus panes", exact: true });
@@ -158,9 +166,20 @@ test("project panes send through their own familiar and retain the focused conve
   await expect.poll(() => sends.length).toBe(2);
   expect(sends[1]).toMatchObject({ familiarId: "sage", projectRoot: project.root });
   expect(sends[1].sessionId).toBeFalsy();
+  const deleteRequests: string[] = [];
+  page.on("request", req => { if (req.method() === "DELETE") deleteRequests.push(req.url()); });
+  await closeGroup.click();
+  await confirmation.press("Escape");
+  await expect(closeGroup).toBeFocused();
+  await closeGroup.click();
+  await confirmation.getByRole("button", { name: "Close group" }).click();
+  await expect(closeGroup).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "Sage workspace", exact: true })).toBeVisible();
+  expect(deleteRequests).toEqual([]);
+
 });
 
-test("project rail preserves drafts across twelve panes and uses the carousel above four", async ({ page }) => {
+test("one project rail switches twelve panes and preserves drafts in focused view", async ({ page }) => {
   const project = { id: "alpha", name: "Alpha", root: "/tmp/cave-pane-alpha", access: "write" };
   const crew = ["Sage", "Nova"].map((name) => ({
     id: name.toLowerCase(),
@@ -261,45 +280,51 @@ test("project rail preserves drafts across twelve panes and uses the carousel ab
   await page.keyboard.press("Meta+Shift+d");
   const dialog = workspace.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  const rail = dialog.getByRole("tablist", { name: "Chat pane previews" });
-  const tabs = rail.getByRole("tab");
-  await expect(tabs).toHaveCount(5);
+  await expect(workspace.getByRole("complementary", { name: "Pane navigator", includeHidden: true })).toHaveCount(0);
+  await expect(workspace.getByRole("tablist", { name: "Chat pane previews", includeHidden: true })).toHaveCount(0);
+  const projectRail = dialog.getByRole("complementary", { name: "Projects and panes" });
+  const paneLinks = projectRail.getByRole("listitem").getByRole("button");
+
+  await expect(paneLinks).toHaveCount(5);
   for (let count = 6; count <= 12; count++) {
     await page.keyboard.press("Meta+Shift+d");
-    await expect(tabs).toHaveCount(count);
+    await expect(paneLinks).toHaveCount(count);
+    if (count === 7) {
+      await expect(panes.getByRole("button", { name: "Add chat pane" })).toBeVisible();
+      if (process.env.CAVE_PANE_SCREENSHOTS)
+        await page.screenshot({ path: process.env.CAVE_PANE_SCREENSHOTS + "/seven-pane-focus.png", animations: "disabled" });
+    }
   }
   await page.keyboard.press("Meta+Shift+d");
-  await expect(tabs).toHaveCount(12);
-  await expect(tabs.nth(0)).toContainText("Sage draft");
-  await expect(tabs.nth(11)).toHaveAttribute("aria-selected", "true");
+  await expect(paneLinks).toHaveCount(12);
+  await expect(paneLinks.nth(0)).toContainText("Sage draft");
+  await expect(paneLinks.nth(11)).toHaveAttribute("aria-current", "true");
   await expect(panes).toHaveCount(1);
-  await tabs.nth(2).click();
+  await paneLinks.nth(2).click();
   await expect(composer(0)).toHaveValue("Nova draft");
-  await tabs.nth(2).press("Home");
+  await paneLinks.nth(2).press("Home");
   await expect(composer(0)).toHaveValue("Sage draft");
-  const railBounds = await rail.boundingBox();
-  expect(railBounds!.x).toBeGreaterThan((await rects())[0].x + (await rects())[0].width - 1);
   if (process.env.CAVE_PANE_SCREENSHOTS)
     await page.screenshot({ path: process.env.CAVE_PANE_SCREENSHOTS + "/pane-carousel.png" });
   for (const width of [1908, 1180, 1024, 820]) {
     await page.setViewportSize({ width, height: 900 });
     const stage = dialog.locator(".chat-project-room__stage:visible");
     const paneHeader = stage.locator(".chat-project-pane:visible > header");
-    const railHeader = stage.getByRole("group", { name: "CMUX controls" });
+    const toolbar = paneHeader.getByRole("group", { name: "CMUX controls" });
     const projectHeader = dialog.getByRole("button", { name: "Collapse project rail" });
     const header = (await paneHeader.boundingBox())!;
-    expect((await railHeader.boundingBox())!.y).toBe(header.y);
+    await expect(toolbar).toHaveCount(1);
+    const bounds = (await stage.boundingBox())!;
+    expect(header.x + header.width).toBeCloseTo(bounds.x + bounds.width, 0);
     if (await projectHeader.isVisible()) expect((await projectHeader.boundingBox())!.y).toBe(header.y);
     await expect(paneHeader.getByRole("button", { name: "Exit focus" })).toBeVisible();
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await dialog.getByRole("button", { name: "Open project rail" }).click();
-  const projectRail = dialog.getByRole("complementary", { name: "Projects and panes" });
   await expect(projectRail.getByRole("listitem")).toHaveCount(12);
   await projectRail.getByRole("listitem").nth(1).getByRole("button").click();
   await expect(projectRail).toBeHidden();
-  await tabs.nth(1).click();
   await expect(composer(0)).toHaveValue("Third pane");
   expect(await dialog.evaluate((el) => el.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.CAVE_PANE_SCREENSHOTS)
@@ -312,7 +337,7 @@ test("project rail preserves drafts across twelve panes and uses the carousel ab
   await expect(dialog).toHaveCount(0);
   await page.keyboard.press("Meta+Shift+d");
   await expect(dialog).toBeVisible();
-  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(composer(0)).toHaveValue("Third pane");
   const sent: { familiarId: string; noProject?: boolean; projectRoot?: string }[] = [];
   await page.route("**/api/chat/send", (route) => {
     sent.push(route.request().postDataJSON());
@@ -322,7 +347,8 @@ test("project rail preserves drafts across twelve panes and uses the carousel ab
     [0, "sage"],
     [2, "nova"],
   ] as const) {
-    await tabs.nth(index).click();
+    await dialog.getByRole("button", { name: "Open project rail" }).click();
+    await paneLinks.nth(index).click();
     await composer(0).press("Enter");
     await expect.poll(() => sent.at(-1)?.familiarId).toBe(familiarId);
     expect(sent.at(-1)).toMatchObject({ familiarId, projectRoot: homeProject.root });

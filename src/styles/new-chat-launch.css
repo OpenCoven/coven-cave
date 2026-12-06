@@ -6,7 +6,6 @@
   min-width: 0;
   min-height: 0;
   padding: clamp(var(--space-6), 8vh, var(--space-12)) var(--space-4);
-  background: var(--bg-base);
   overflow: auto;
 }
 
