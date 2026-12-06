@@ -345,7 +345,24 @@
 .chat-inner-rail__resize:is(:hover, :focus-visible, [data-dragging])::after {
   background: var(--ring-focus);
 }
-.chat-surface { container: chat-surface / inline-size; }
+.chat-surface {
+  container: chat-surface / inline-size;
+  --chat-header-height: calc(var(--space-8) + 2px);
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .chat-surface { --chat-header-height: calc(var(--touch-target) + var(--space-1)); }
+}
+.chat-surface .chat-scope-tabs,
+.chat-inner-rail .workspace-sidebar.cnav .cnav__header,
+.chat-project-nav .chat-project-nav__heading {
+  box-sizing: border-box;
+  height: var(--chat-header-height);
+  min-height: var(--chat-header-height);
+  flex-shrink: 0;
+}
+.chat-inner-rail .workspace-sidebar.cnav .cnav__title-row {
+  height: 100%;
+}
 @container chat-surface (max-width: 679px) {
   .chat-inner-rail, .chat-surface > .chat-inner-rail__spine { display: none; }
   .mobile-threads-toggle { display: inline-grid; }
