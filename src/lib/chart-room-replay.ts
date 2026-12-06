@@ -101,9 +101,17 @@ export type ReplayEventKind = "Task" | "Status" | "Owner" | "Approval" | "Schedu
 type ReplayEvent = { kind: ReplayEventKind; text: string };
 
 export function replayEvents(previous: ReplayStep | undefined, step: ReplayStep): ReplayEvent[] {
-  if (!previous) return [{ kind: "Task", text: "Added task" }];
   const events: ReplayEvent[] = [];
   function add(kind: ReplayEventKind, text: string) { events.push({ kind, text }); }
+  if (!previous) {
+    add("Task", "Added task");
+    if (step.requiresApproval) add("Approval", "Created with approval required");
+    if (step.needsHuman) add("Status", "Created with human attention requested");
+    for (const dep of step.dependencies) {
+      add("Dependency", `Created with ${dep.kind} dependency “${dep.label}” (${dep.state})`);
+    }
+    return events;
+  }
   if (previous.title !== step.title) add("Task", `Renamed from “${previous.title}”`);
   if (previous.status !== step.status) add("Status", `${previous.status} → ${step.status}`);
   if (previous.owner !== step.owner) add("Owner", `Owner: ${previous.owner ?? "unassigned"} → ${step.owner ?? "unassigned"}`);
