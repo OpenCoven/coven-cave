@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@opencoven/ui/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { Disclosure } from "@/components/ui/disclosure";
+import { Disclosure, DisclosureNote, DisclosureSection } from "@/components/ui/disclosure";
 import { IconButton } from "@/components/ui/icon-button";
 import { SearchInput } from "@/components/ui/search-input";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -604,7 +604,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
             actions={
               <div className="fwq-recovery-actions">
                 {readinessUnavailable && readinessFailure && (
-                  <Disclosure summary="Connection details"><p>{readinessFailure}</p></Disclosure>
+                  <Disclosure summary="Connection details"><DisclosureNote>{readinessFailure}</DisclosureNote></Disclosure>
                 )}
                 {readinessUnavailable || sourcesUnavailable || projectUnavailable ? null : (
                   // Queue setup happens here, on the tab itself — selection
@@ -701,81 +701,83 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
       {q.total > 0 && (
         <div className="fwq-filter-panel">
           <Disclosure summary="Filters" preview={filterCount ? `${filterCount} active` : "All work"}>
-            <div className="fwq-filter-groups">
-              {/* Scope segment — All vs. Unassigned (whole-queue split, unfiltered). */}
-              <div className="fwq-scope-row">
-                <span className="fwq-filter-caption">Assignment</span>
-                <div className="fwq-seg" role="group" aria-label="Filter by scope">
-                  {(
-                    [
-                      ["all", "All", scopeCounts.all],
-                      ["unassigned", "Unassigned", scopeCounts.unassigned],
-                    ] as const
-                  ).map(([value, label, count]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`fwq-seg-btn${scope === value ? " is-active" : ""}`}
-                      aria-pressed={scope === value}
-                      onClick={() => setScope(value)}
-                    >
-                      <span>{label}</span>
-                      <span className="fwq-seg-count">{count}</span>
-                    </button>
-                  ))}
+            <DisclosureSection>
+              <div className="fwq-filter-groups">
+                {/* Scope segment — All vs. Unassigned (whole-queue split, unfiltered). */}
+                <div className="fwq-scope-row">
+                  <span className="fwq-filter-caption">Assignment</span>
+                  <div className="fwq-seg" role="group" aria-label="Filter by scope">
+                    {(
+                      [
+                        ["all", "All", scopeCounts.all],
+                        ["unassigned", "Unassigned", scopeCounts.unassigned],
+                      ] as const
+                    ).map(([value, label, count]) => (
+                      <Button variant="ghost" size="sm"
+                        key={value}
+                        type="button"
+                        className={`fwq-seg-btn${scope === value ? " is-active" : ""}`}
+                        aria-pressed={scope === value}
+                        onClick={() => setScope(value)}
+                      >
+                        <span>{label}</span>
+                        <span className="fwq-seg-count">{count}</span>
+                      </Button>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              {q.byFamiliar.length > 0 ? (
-                <div className="fwq-familiars" role="group" aria-label="Filter by familiar">
-                  <span className="fwq-filter-caption">Familiar</span>
-                  <button
-                    type="button"
-                    className={`fwq-chip${familiarFilter === null ? " is-active" : ""}`}
-                    aria-pressed={familiarFilter === null}
-                    onClick={() => setFamiliarFilter(null)}
-                  >
-                    All <span className="fwq-chip-count">{q.total}</span>
-                  </button>
-                  {q.byFamiliar.map((r) => (
-                    <button
-                      key={r.familiar}
+                {q.byFamiliar.length > 0 ? (
+                  <div className="fwq-familiars" role="group" aria-label="Filter by familiar">
+                    <span className="fwq-filter-caption">Familiar</span>
+                    <Button variant="ghost" size="sm"
                       type="button"
-                      className={`fwq-chip${familiarFilter === r.familiar ? " is-active" : ""}`}
-                      aria-pressed={familiarFilter === r.familiar}
-                      onClick={() => setFamiliarFilter((cur) => (cur === r.familiar ? null : r.familiar))}
-                      title={`${r.actionable} actionable of ${r.total}`}
+                      className={`fwq-chip${familiarFilter === null ? " is-active" : ""}`}
+                      aria-pressed={familiarFilter === null}
+                      onClick={() => setFamiliarFilter(null)}
                     >
-                      {familiarName(r.familiar)}
-                      <span className="fwq-chip-count">{r.actionable}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              <div className="fwq-priority-row">
-                <span className="fwq-filter-caption">Priority</span>
-                <div className="fwq-seg" role="group" aria-label="Filter by priority">
-                  {(
-                    [
-                      ["all", "All"],
-                      ["p0", "P0"],
-                      ["p1", "P1"],
-                      ["p2plus", "P2+"],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`fwq-seg-btn fwq-seg-btn--sm${priorityFilter === value ? " is-active" : ""}`}
-                      aria-pressed={priorityFilter === value}
-                      onClick={() => setPriorityFilter(value)}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                      All <span className="fwq-chip-count">{q.total}</span>
+                    </Button>
+                    {q.byFamiliar.map((r) => (
+                      <Button variant="ghost" size="sm"
+                        key={r.familiar}
+                        type="button"
+                        className={`fwq-chip${familiarFilter === r.familiar ? " is-active" : ""}`}
+                        aria-pressed={familiarFilter === r.familiar}
+                        onClick={() => setFamiliarFilter((cur) => (cur === r.familiar ? null : r.familiar))}
+                        title={`${r.actionable} actionable of ${r.total}`}
+                      >
+                        {familiarName(r.familiar)}
+                        <span className="fwq-chip-count">{r.actionable}</span>
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="fwq-priority-row">
+                  <span className="fwq-filter-caption">Priority</span>
+                  <div className="fwq-seg" role="group" aria-label="Filter by priority">
+                    {(
+                      [
+                        ["all", "All"],
+                        ["p0", "P0"],
+                        ["p1", "P1"],
+                        ["p2plus", "P2+"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <Button variant="ghost" size="sm"
+                        key={value}
+                        type="button"
+                        className={`fwq-seg-btn fwq-seg-btn--sm${priorityFilter === value ? " is-active" : ""}`}
+                        aria-pressed={priorityFilter === value}
+                        onClick={() => setPriorityFilter(value)}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
+            </DisclosureSection>
           </Disclosure>
         </div>
       )}

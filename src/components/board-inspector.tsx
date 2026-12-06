@@ -2305,77 +2305,81 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
           </section>
 
           <Disclosure summary="Links and files" preview={referenceSummary || "None"} defaultOpen={Boolean(referenceSummary)}>
-            <div className="board-drawer-reference-list">
-              <LinksSection card={card} onPatch={onPatch} onOpenUrl={onOpenUrl} />
+            <DisclosureSection>
+              <div className="board-drawer-reference-list">
+                <LinksSection card={card} onPatch={onPatch} onOpenUrl={onOpenUrl} />
 
-              <GitHubAttachSection card={card} familiars={familiars} onPatch={onPatch} onOpenUrl={onOpenUrl} />
+                <GitHubAttachSection card={card} familiars={familiars} onPatch={onPatch} onOpenUrl={onOpenUrl} />
 
-              <AsanaAttachSection card={card} onPatch={onPatch} onOpenUrl={onOpenUrl} />
+                <AsanaAttachSection card={card} onPatch={onPatch} onOpenUrl={onOpenUrl} />
 
-              <AttachmentsSection card={card} onPatch={onPatch} />
-            </div>
+                <AttachmentsSection card={card} onPatch={onPatch} />
+              </div>
+            </DisclosureSection>
           </Disclosure>
 
           <Disclosure summary="Runtime model" preview={card.modelOverride || "Familiar default"}>
-            <div className="board-drawer-field">
-              <div className="board-drawer-field-label">Model · {inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading)}</div>
-              {runtimeModelInventory.loading ? (
-                <p className="board-drawer-field-hint" role="status">Loading model inventory…</p>
-              ) : (runtimeModelOptions.length > 0 || (taskModelIsCustom && !allowCustomModel)) &&
-                !modelCustomMode &&
-                (!taskModelIsCustom || !allowCustomModel) &&
-                (!hasUnsavedCustomModelDraft || !allowCustomModel) ? (
-                <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
-                  <span className="board-drawer-project-icon" aria-hidden>
-                    <Icon name="ph:brain" width={12} className="text-[var(--text-muted)]" />
-                  </span>
-                  <StandardSelect
-                    label="Model"
-                    className="board-drawer-field-select board-drawer-field-select--styled"
-                    value={card.modelOverride ?? ""}
-                    onChange={(next) => {
-                      if (next === "__custom__") {
-                        setModelCustomMode(true);
-                        setCustomModelDraft("");
-                        return;
-                      }
-                      persistTaskModelPatch(taskModelPatch(next || null));
+            <DisclosureSection>
+              <div className="board-drawer-field">
+                <div className="board-drawer-field-label">Model · {inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading)}</div>
+                {runtimeModelInventory.loading ? (
+                  <p className="board-drawer-field-hint" role="status">Loading model inventory…</p>
+                ) : (runtimeModelOptions.length > 0 || (taskModelIsCustom && !allowCustomModel)) &&
+                  !modelCustomMode &&
+                  (!taskModelIsCustom || !allowCustomModel) &&
+                  (!hasUnsavedCustomModelDraft || !allowCustomModel) ? (
+                  <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
+                    <span className="board-drawer-project-icon" aria-hidden>
+                      <Icon name="ph:brain" width={12} className="text-[var(--text-muted)]" />
+                    </span>
+                    <StandardSelect
+                      label="Model"
+                      className="board-drawer-field-select board-drawer-field-select--styled"
+                      value={card.modelOverride ?? ""}
+                      onChange={(next) => {
+                        if (next === "__custom__") {
+                          setModelCustomMode(true);
+                          setCustomModelDraft("");
+                          return;
+                        }
+                        persistTaskModelPatch(taskModelPatch(next || null));
+                      }}
+                      options={taskModelOptions}
+                      disabled={!currentFamiliar || Boolean(card.sessionId)}
+                      title={card.sessionId ? "Unlink work before changing the task model" : undefined}
+                      showCaret={false}
+                    />
+                    <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
+                  </div>
+                ) : allowCustomModel ? (
+                  <CovenInput
+                    density="compact"
+                    aria-label="Custom model"
+                    className="board-drawer-field-input"
+                    value={customModelDraft}
+                    onChange={(event) => setCustomModelDraft(event.target.value)}
+                    onBlur={() => {
+                      setModelCustomMode(false);
+                      persistTaskModelPatch(taskModelPatch(customModelDraft || null));
                     }}
-                    options={taskModelOptions}
+                    placeholder={currentFamiliar ? "provider/model (optional)" : "Assign a familiar first"}
                     disabled={!currentFamiliar || Boolean(card.sessionId)}
-                    title={card.sessionId ? "Unlink work before changing the task model" : undefined}
-                    showCaret={false}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                   />
-                  <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
-                </div>
-              ) : allowCustomModel ? (
-                <CovenInput
-                  density="compact"
-                  aria-label="Custom model"
-                  className="board-drawer-field-input"
-                  value={customModelDraft}
-                  onChange={(event) => setCustomModelDraft(event.target.value)}
-                  onBlur={() => {
-                    setModelCustomMode(false);
-                    persistTaskModelPatch(taskModelPatch(customModelDraft || null));
-                  }}
-                  placeholder={currentFamiliar ? "provider/model (optional)" : "Assign a familiar first"}
-                  disabled={!currentFamiliar || Boolean(card.sessionId)}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                />
-              ) : (
-                <p className="board-drawer-field-hint" role="status">
-                  No selectable models are available.
+                ) : (
+                  <p className="board-drawer-field-hint" role="status">
+                    No selectable models are available.
+                  </p>
+                )}
+                <p className="board-drawer-field-hint">
+                  {card.sessionId
+                    ? "This task's linked work session keeps its current model."
+                    : "Leave blank to use the familiar's configured default."}
                 </p>
-              )}
-              <p className="board-drawer-field-hint">
-                {card.sessionId
-                  ? "This task's linked work session keeps its current model."
-                  : "Leave blank to use the familiar's configured default."}
-              </p>
-            </div>
+              </div>
+            </DisclosureSection>
           </Disclosure>
 
           <div className="board-drawer-field">

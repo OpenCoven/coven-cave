@@ -168,6 +168,19 @@ test("icon actions stay named and clearing Done affects only its project lane", 
     await expect(action).toBeVisible();
     await expect(action).toHaveText("");
   }
+  const newTask = header.getByRole("button", { name: "New task", exact: true });
+  const fillAlpha = () => newTask.evaluate(button => {
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.fillStyle = getComputedStyle(button).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    return context.getImageData(0, 0, 1, 1).data[3];
+  });
+  const restingAlpha = await fillAlpha();
+  expect(restingAlpha).toBeGreaterThan(0);
+  expect(restingAlpha).toBeLessThan(255);
+  await newTask.hover();
+  await expect.poll(fillAlpha).toBeLessThan(restingAlpha);
+  await expect(newTask).toHaveCSS("opacity", "1");
   await header.getByRole("button", { name: "Select tasks" }).press("Enter");
   await expect(header.getByRole("button", { name: "Stop selecting" })).toHaveAttribute("aria-pressed", "true");
   await header.getByRole("button", { name: "Stop selecting" }).press("Enter");

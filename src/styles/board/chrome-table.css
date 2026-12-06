@@ -300,6 +300,14 @@
   }
 }
 
+.board-header .ui-icon-btn--primary {
+  background-color: color-mix(in oklch, var(--accent-presence) 20%, transparent);
+  color: var(--text-primary);
+}
+.board-header .ui-icon-btn--primary:hover {
+  background-color: color-mix(in oklch, var(--accent-presence) 10%, transparent);
+  color: var(--text-primary);
+}
 .board-header .ui-surface-toolbar__visible-actions .ui-icon-btn,
 .board-header [data-surface-focus-toggle],
 .board-header [aria-label^="Filter tasks"] {
