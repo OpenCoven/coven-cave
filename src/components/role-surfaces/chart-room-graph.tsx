@@ -35,6 +35,7 @@ export function ChartRoomGraph({
   onZoomIn,
   onZoomOut,
   onFit,
+  fittedFrame,
   onReset,
 }: {
   steps: readonly ChartStep[];
@@ -55,7 +56,8 @@ export function ChartRoomGraph({
   onZoomIn: () => void;
   onZoomOut: () => void;
   onReset: () => void;
-  onFit: (zoom: number, pan: { x: number; y: number }) => void;
+  fittedFrame?: { width: number; height: number };
+  onFit: (zoom: number, pan: { x: number; y: number }, frame: { width: number; height: number }) => void;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const selectedNode = useRef<HTMLButtonElement>(null);
@@ -73,10 +75,15 @@ export function ChartRoomGraph({
     onFit(scale, {
       x: 16 + (availableWidth - width * scale) / 2 - (node?.offsetLeft ?? 0) * scale,
       y: 16 + (availableHeight - height * scale) / 2 - (node?.offsetTop ?? 0) * scale,
-    });
+    }, { width: frame.clientWidth, height: frame.clientHeight });
   }
 
-  const fitViewport = useEffectEvent(() => fit(false, 1));
+  const fitViewport = useEffectEvent(() => {
+    const frame = viewport.current;
+    if (!frame || steps.length === 0) return;
+    if (fittedFrame?.width === frame.clientWidth && fittedFrame.height === frame.clientHeight) return;
+    fit(false, 1);
+  });
   useEffect(() => {
     const frame = viewport.current;
     if (!frame) return;

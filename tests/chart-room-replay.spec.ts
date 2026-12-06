@@ -245,6 +245,12 @@ test("an isolated graph task opens its inspector and returns keyboard focus", as
   await expect(page.getByRole("dialog", { name: "Step — Review independent proposal" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(task).toBeFocused();
+  const canvas = page.locator(".cr-graph__canvas");
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  const saved = await canvas.getAttribute("style");
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await expect(task).toBeVisible();
+  await expect(canvas).toHaveAttribute("style", saved!);
 });
 
 test("arrow keys traverse a branched graph without changing selection", async ({ page }) => {

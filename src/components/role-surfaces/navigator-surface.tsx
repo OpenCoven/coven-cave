@@ -103,6 +103,7 @@ export type NavigatorState = {
   inactivityDays?: Record<string, number>;
   lens: ChartRoomLens;
   replayCursor?: ReplayCursor | null;
+  graphFrame?: { width: number; height: number };
   graphViewport: { zoom: number; pan: { x: number; y: number } };
   tableMode: TableMode;
   selectedId: string | null;
@@ -1090,7 +1091,8 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
           }}
           onZoomIn={() => patch({ graphViewport: { zoom: Math.min(1.6, graphZoom + 0.15), pan: graphPan } })}
           onZoomOut={() => patch({ graphViewport: { zoom: Math.max(Math.min(graphZoom, 0.1), graphZoom - 0.15), pan: graphPan } })}
-          onFit={(zoom, pan) => patch({ graphViewport: { zoom, pan } })}
+          fittedFrame={state.graphFrame}
+          onFit={(zoom, pan, graphFrame) => patch({ graphViewport: { zoom, pan }, graphFrame })}
           onReset={() => patch({ graphViewport: NAVIGATOR_INITIAL_STATE.graphViewport })}
           onPanStart={(event) => {
             if (typeof window === "undefined") return;
