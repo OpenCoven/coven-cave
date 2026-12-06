@@ -19,14 +19,7 @@ assert.match(source, /useWorkspaceRailController/);
 assert.match(source, /<WorkspaceRail/);
 assert.match(source, /<WorkspaceRailSheet/);
 assert.doesNotMatch(source, /ChatRouter|ChatList/);
-// The resizable Group must remount per pane set: the library retains a layout
-// per panel-id set, and without the key a collapsed code rail left the
-// conversation panel at its stale two-panel width beside dead space.
-assert.match(
-  source,
-  /<Group\s*\n(?:\s*(?:className|orientation)=[^\n]*\n|\s*\/\/[^\n]*\n)*\s*key=\{railController\.showInline \? "conversation-rail" : "conversation"\}/,
-  "cockpit Group is keyed by the visible pane set so a solo conversation fills the cockpit",
-);
+assert.doesNotMatch(source, /key=\{railController.showInline/, "toggling Code keeps the live chat mounted");
 // ChatView's root carries no width of its own; inside the conversation
 // Panel (a horizontal flex row) it shrink-wrapped to content and the thread
 // sat left-crammed beside dead space. The cockpit CSS must stretch it.
@@ -51,9 +44,7 @@ assert.match(
   "the cockpit body opens straight into the resizable Group for both paths",
 );
 
-// The Group is keyed by the pane set, so toggling the rail REMOUNTS ChatView.
-// The auto-send guard is an instance ref, so without a remount-proof latch that
-// remount re-sent the task's first prompt. The handoff id is what survives it.
+// Keep the handoff latch for other remounts, including reopening a task.
 assert.match(
   source,
   /initialPromptHandoffId=\{conversation\.handoffId\}/,

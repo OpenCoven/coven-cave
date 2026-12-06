@@ -7,6 +7,7 @@ import { visibleStatusSections } from "@/lib/board-sections";
 import { scheduleLabel, scheduleUrgency } from "@/lib/board-schedule";
 import { useDateTimePrefs } from "@/lib/datetime-format";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
@@ -35,6 +36,7 @@ type Props = {
   selectedCardId: string | null;
   onSelect: (id: string) => void;
   onMoveStatus: (id: string, status: CardStatus) => void;
+  onClearDone?: (cards: Card[]) => void;
   onNewCard: (status: CardStatus) => void;
   onOpenTaskChat: (id: string) => Promise<void>;
   chatLinkingId?: string | null;
@@ -58,6 +60,7 @@ export function BoardCardStack({
   onSelect,
   onMoveStatus,
   onNewCard,
+  onClearDone,
   onOpenTaskChat,
   chatLinkingId,
   hiddenStatuses,
@@ -127,6 +130,10 @@ export function BoardCardStack({
           <header className="board-card-stack__section-header">
             <span className="board-card-stack__section-label">{label}</span>
             <span className="board-card-stack__section-count">{sectionCards.length}</span>
+            {id === "done" && onClearDone && (
+              <IconButton icon="ph:trash" aria-label="Clear done tasks" title="Clear done tasks"
+                disabled={sectionCards.length === 0} onClick={() => onClearDone(sectionCards)} />
+            )}
             <button
               type="button"
               className="board-card-stack__section-add"

@@ -4,29 +4,14 @@ import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("./board-view.tsx", import.meta.url), "utf8");
 
-// doneCards is derived from the CURRENT-SCOPE filtered list (not all cards).
-assert.match(
-  source,
-  /const doneCards = useMemo\(\s*\(\) => filtered\.filter\(\(c\) => c\.status === "done"\)/,
-  "doneCards memo filters the current-scope `filtered` list by status done",
-);
-
-// Shared toolbar action + gating + inline confirm. The bounded overflow action
-// owns both destructive verbs: outside select mode it is Clear done, gated on
-// the done-card count; inside select mode it becomes Delete selected.
-assert.match(source, /Clear done/, "Clear done control label present");
-assert.match(
-  source,
-  /id: "clear-or-delete-tasks",[\s\S]*?label: cardSelect\.selectMode \? "Delete selected" : "Clear done",[\s\S]*?placement: "overflow"/,
-  "the overflow action reads Clear done outside select mode, Delete selected inside",
-);
-assert.match(
-  source,
-  /disabled: cardSelect\.selectMode \? !hasSelection : doneCards\.length === 0/,
-  "Clear done gated on done-card count; Delete selected on the selection",
-);
-assert.match(source, /setClearConfirm\(true\)/, "clicking the control opens an inline confirm");
-assert.match(source, /Clear \{doneCards\.length\} done/, "confirm names the count");
+const kanban = await readFile(new URL("./board-kanban.tsx", import.meta.url), "utf8");
+const stack = await readFile(new URL("./board-card-stack.tsx", import.meta.url), "utf8");
+assert.match(kanban, /col.id === "done" && onClearDone && [\s\S]*?onClearDone\(rows\)/);
+assert.match(stack, /id === "done" && onClearDone && [\s\S]*?onClearDone\(sectionCards\)/);
+assert.match(source, /const snapshot = columnCards.filter\(card => card.status === "done"\)/);
+assert.match(source, /approved = await confirm\(/);
+assert.match(source, /if \(!approved\) return;/);
+assert.doesNotMatch(source, /id: "clear-or-delete-tasks"/);
 
 // handleClearDone: optimistic remove + per-card DELETE + failure resync.
 const clearFn = source.match(/const handleClearDone = async[\s\S]*?\n {2}\};/)?.[0] ?? "";

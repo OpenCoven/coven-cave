@@ -184,7 +184,7 @@ test.describe("Task work handoff (#6562)", () => {
     expect(log.sendSessions).toEqual(["s-reserved"]);
   });
 
-  test("a reserved task with no project still opens when the server refuses the reopen", async ({ page, baseURL, isMobile }) => {
+  test("a reserved task with no project still opens when the server refuses the reopen", async ({ page, baseURL }) => {
     const log: Log = { starts: 0, sends: 0, sendSessions: [] };
     const { projectId: _projectId, ...unscoped } = RESERVED;
     await mockApp(page, log, baseURL, [RESERVED_CHAT], unscoped);
@@ -194,23 +194,18 @@ test.describe("Task work handoff (#6562)", () => {
       return route.fulfill({ status: 409, json: { ok: false, error: "This familiar's runtime can't open task chats" } });
     });
     await page.goto(`/?mode=board#work-${RESERVED.id}`);
-    if (isMobile) await expect.poll(() => log.openedConversationId).toBe("s-reserved");
-    else {
-      await expect(page.getByRole("heading", { name: RESERVED.title, level: 1 })).toBeVisible();
-      await expect(page.getByText("Task work", { exact: true })).toBeVisible();
-    }
+    await expect(page.getByRole("heading", { name: RESERVED.title, level: 1 })).toBeVisible();
     expect(log.starts, "the reopen asked the server first").toBe(1);
     await expect(page.getByText("can't open task chats")).toHaveCount(0);
     expect(log.sends, "no prompt without the server's hand-back").toBe(0);
   });
 
-  test("a legacy unscoped task without the reservation marker keeps the direct path", async ({ page, baseURL, isMobile }) => {
+  test("a legacy unscoped task without the reservation marker keeps the direct path", async ({ page, baseURL }) => {
     const log: Log = { starts: 0, sends: 0, sendSessions: [] };
     const { projectId: _projectId, nativeSessionId: _nativeSessionId, ...legacy } = RESERVED;
     await mockApp(page, log, baseURL, [RESERVED_CHAT], legacy);
     await page.goto(`/?mode=board#work-${RESERVED.id}`);
-    if (isMobile) await expect.poll(() => log.openedConversationId).toBe("s-reserved");
-    else await expect(page.getByText("Task work", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: RESERVED.title, level: 1 })).toBeVisible();
     await page.waitForTimeout(1_500);
     expect(log.starts, "no new server round-trip for a legacy card").toBe(0);
     expect(log.sends).toBe(0);
