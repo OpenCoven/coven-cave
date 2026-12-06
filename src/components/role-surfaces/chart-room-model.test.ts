@@ -533,10 +533,15 @@ test("decisionsOwed reads real needsHuman cards, most-blocking first", () => {
     step("quiet", { needsHuman: true, updatedAt: "2026-07-30T00:00:00.000Z" }),
     step("loud", { needsHuman: true, notes: "  which way?  " }),
     step("waiting", { needs: ["loud"] }),
+    step("finished", { needs: ["quiet"], stage: "done" }),
+    ...(["resolved", "waived"] as const).map(state => step(state, {
+      edges: [{ needs: "quiet", origin: "human", state, primary: false, pinned: false }],
+    })),
     step("normal"),
   ];
   const owed = decisionsOwed(steps);
   assert.deepEqual(owed.map((d) => d.stepId), ["loud", "quiet"]);
+  assert.deepEqual(owed.map(item => item.blocking.map(child => child.id)), [["waiting"], []]);
   assert.equal(owed[0].framing, "which way?");
   assert.equal(owed[1].framing, null, "a card with no notes carries no framing, and says so");
 });

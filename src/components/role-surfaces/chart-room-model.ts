@@ -830,7 +830,8 @@ export function decisionsOwed(steps: readonly ChartStep[]): ChartDecision[] {
       framing: step.notes.trim() === "" ? null : step.notes.trim(),
       project: step.project,
       stage: step.stage,
-      blocking: dependants(steps, step.id),
+      blocking: steps.filter(other => other.id !== step.id && other.state !== "done" && other.stage !== "done" &&
+        other.edges.some(edge => edge.needs === step.id && edge.state === "unresolved")),
       updatedAt: step.updatedAt,
     }))
     .sort((a, b) => b.blocking.length - a.blocking.length || a.updatedAt.localeCompare(b.updatedAt) || a.stepId.localeCompare(b.stepId));
