@@ -5,7 +5,7 @@
  *
  * Columns represent dependency depth in the visible graph.
  *
- * A click here traces; it does not open. The chain strip above is the drilldown.
+ * Selecting a linked task traces its chain. An isolated task opens its inspector.
  */
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";

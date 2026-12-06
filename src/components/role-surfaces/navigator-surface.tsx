@@ -1106,7 +1106,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
           projectName={projectName}
           onTrace={(id) => {
             patch({ selectedId: state.selectedId === id ? null : id });
-            setTraceOnly(true);
+            setTraceOnly(chainOf(scoped, id).length > 1);
             setChainOpen(true);
           }}
           onZoomIn={() => patch({ graphViewport: { zoom: Math.min(1.6, graphZoom + 0.15), pan: graphPan } })}

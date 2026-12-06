@@ -219,6 +219,23 @@ test("retained history begins at its actual revision and cannot seek earlier", a
   await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 46 · /);
 });
 
+test("an isolated graph task opens its inspector and returns keyboard focus", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  const at = "2026-12-01T12:00:00Z";
+  const card = {
+    id: "independent", title: "Review independent proposal", projectId: "room", status: "backlog",
+    priority: "medium", familiarId: "navigator", createdAt: at, updatedAt: at,
+    notes: "", labels: [], steps: [], links: [], github: [], asana: [], dependencies: [],
+  };
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [card] } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  const task = page.locator('button[data-step-id="independent"]');
+  await task.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Step — Review independent proposal" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(task).toBeFocused();
+});
+
 test("arrow keys traverse a branched graph without changing selection", async ({ page }) => {
   await prepareRoom(page, "navigator");
   const createdAt = "2026-12-01T12:00:00Z";
