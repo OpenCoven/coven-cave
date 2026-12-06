@@ -84,6 +84,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     rows.flatMap(row => row.events.map(event => event.kind))))).sort(), [entries]);
   const startTime = since ? Date.parse(since + "T00:00:00") : -Infinity;
   const endTime = until ? Date.parse(until + "T23:59:59.999") : Infinity;
+  const coverageLabel = stream.baseline.sequence > 0 ? "Earliest retained snapshot" : "Coverage begins";
   const filteredLog = revisions.flatMap((item, i) => {
     const recordedAt = Date.parse(item.at);
     if (recordedAt < startTime || recordedAt > endTime) return [];
@@ -91,12 +92,12 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       const events = row.events.filter(event => !eventFilter || event.kind === eventFilter);
       return events.length ? [row.step.title + " · " + events.map(event => event.text).join(" · ")] : [];
     });
-    if (i === 0 && !eventFilter) lines.push("Coverage begins");
+    if (i === 0 && !eventFilter) lines.push(coverageLabel);
     return lines.length ? [{ i, lines }] : [];
   });
   const nextPlanningChange = entries.findIndex((rows, i) => i > index && rows.some(row =>
     row.events.some(event => event.kind !== "Task")));
-  const currentSummary = index === 0 ? "Coverage begins" : entries[index].map(row =>
+  const currentSummary = index === 0 ? coverageLabel : entries[index].map(row =>
     row.step.title + " · " + row.events.map(event => event.text).join(" · ")).join(" · ");
   // Assign slots once in order of first appearance. Seeking never moves a surviving node.
   const positions = useMemo(() => {
@@ -154,6 +155,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
   }, [playing, index, revisions.length]);
   return <>
     <p>Historical view · Read only · Coverage from {new Date(stream.baseline.at).toLocaleString()}</p>
+    {stream.baseline.sequence > 0 && <p>Earlier revisions have expired. Replay starts at revision {stream.baseline.sequence}.</p>}
     {cursor && cursor.project === stream.projectId && savedIndex < 0 && <p role="status">Your saved revision is outside the retained history.</p>}
     {liveError && <p role="alert">{liveError}</p>}
     <div className="cr-replay-controls">

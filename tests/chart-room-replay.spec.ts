@@ -135,3 +135,22 @@ test("replay distinguishes unavailable and empty history and rejects a wrong-pro
   await expect(replay).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Replay", exact: true })).toBeFocused();
 });
+
+test("retained history begins at its actual revision and cannot seek earlier", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  const at = "2026-12-01T12:00:00Z";
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [] } }));
+  await page.route("**/api/board/replay?project=room", route => route.fulfill({ json: { stream: {
+    epoch: "retained", projectId: "room", baseline: { sequence: 42, at, steps: [] },
+    changes: [{ sequence: 43, at, steps: [] }],
+  } } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  const replay = page.getByRole("region", { name: "Chart Room replay" });
+  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  await expect(replay.getByText("Earlier revisions have expired. Replay starts at revision 42.")).toBeVisible();
+  await replay.getByRole("slider").press("Home");
+  await expect(replay.getByText("Earliest retained snapshot", { exact: true })).toBeVisible();
+  await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 42 · /);
+  await expect(replay.getByRole("button", { name: "Previous change" })).toBeDisabled();
+});
