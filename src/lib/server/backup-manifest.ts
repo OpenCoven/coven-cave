@@ -68,6 +68,7 @@ const CAVE_FILES = [
   "projects.json",
   "queue-project.json",
   "project-permissions.json",
+  "group-chat-rooms.json",
   "permission-config.json",
   "removed-familiars.json",
   "preferences.json",
@@ -142,7 +143,7 @@ const EXCLUDED_NAMES = new Set([
 const EXCLUDED_SUFFIXES = [".sock", ".lock", ".log", ".tmp", ".bak"];
 
 export const BACKUP_KNOWN_GAPS = [
-  "Browser-profile state (avatar/backdrop IndexedDB images, localStorage preferences, group-chat definitions and assembled group history) is outside Cave's on-disk stores and is not included in P1 backups. Individual group replies remain in on-disk per-familiar conversations.",
+  "Browser-profile state (avatar/backdrop IndexedDB images, localStorage preferences, device-local Group Chat rooms and history) is outside Cave's on-disk stores and is not included in P1 backups. Shared desktop rooms and individual replies are included from the Cave store.",
 ];
 
 export function backupRoots(): Record<BackupRoot, string> {

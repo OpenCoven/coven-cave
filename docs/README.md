@@ -83,6 +83,8 @@ transport reuses the existing authenticated cache and revision/write guards.
 
 When you reload a Chat with a reply in progress, Chat shows the running turn and reads the saved reply when it is ready. Reloading does not send the message again. If Chat access is denied, the transcript clears and the composer is hidden. Check your sign-in and project access, then select **Retry** or **Back to chats**. [Chat reload recovery and browser checks](https://github.com/OpenCoven/coven-cave/pull/6598)
 
+For a new Group Chat on desktop, choose a project all members can access. Other local browser clients connected to that Cave can then open the same room. The room keeps a running reply visible while the attempt is active and reads completed replies from each familiar’s saved conversation. Reopening the room never starts another provider run. If a reply’s outcome cannot be confirmed, review the interruption and use **Retry** to start a new attempt for that familiar. Losing project access hides the room and its transcript. Existing conversations with browser-only group history stay in their original browser. [Group Chat recovery](https://github.com/OpenCoven/coven-cave/issues/6669)
+
 - [`thread-self-reports.md`](thread-self-reports.md) — familiar/session ownership, atomic automatic admission, manual repeats, and the persisted-report generation precheck
 - [`familiar-identity-context.md`](familiar-identity-context.md) — how a familiar's declared identity reaches the model, and what the injection may not do
 - [`local-models.md`](local-models.md) — Codex local mode on Ollama and LM Studio: setup, addresses, what stays on this computer, how Full access relates to Codex's own sandbox (cloud Codex too), limitations and troubleshooting
