@@ -255,6 +255,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
         return <li key={dep.id}>{dep.kind} · {dep.label} · {dep.state}
           {dep.kind === "external" && ` · Waiting since ${dep.waitStartedAt ?? "unknown"} · Follow up ${dep.followUpAt ?? "unscheduled"}`}
           {dep.evidence && ` · ${dep.evidence}`}
+          {dep.kind === "task" && !prerequisite && <span> · Prerequisite details are unavailable at this revision.</span>}
           {prerequisite && <Button onClick={() => inspectRelated(prerequisite.id)}>Inspect prerequisite · {prerequisite.title}</Button>}
         </li>;
       })}</ul>

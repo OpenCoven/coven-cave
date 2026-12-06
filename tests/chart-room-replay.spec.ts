@@ -59,10 +59,16 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(slider).toHaveAttribute("aria-valuetext", /^Revision 0 · /);
   await expect(replay.locator("svg").getByText("Referenced before first appearance · unresolved", { exact: true })).toHaveCount(0);
   await expect(replay.getByText(/Arrows point to dependent tasks/)).toHaveCount(0);
+  const picker = replay.getByLabel("Inspect a step");
+  await picker.selectOption(review.id);
+  const unavailable = replay.getByText(/Prerequisite details are unavailable at this revision/);
+  await expect(unavailable).toBeVisible();
+  await expect(replay.getByRole("button", { name: /^Inspect prerequisite/ })).toHaveCount(0);
   await slider.press("ArrowRight");
+  await expect(unavailable).toHaveCount(0);
+  await expect(replay.getByRole("button", { name: "Inspect prerequisite · Submit proposal" })).toBeVisible();
   await expect(replay.locator("svg").getByText("Referenced before first appearance · unresolved", { exact: true })).toHaveCount(1);
   await expect(slider).toHaveAttribute("aria-valuetext", /^Revision 1 · /);
-  const picker = replay.getByLabel("Inspect a step");
   const graph = replay.getByRole("group", { name: "Historical graph with 2 tasks" });
   await graph.getByRole("button", { name: "Inspect Review proposal" }).press("ArrowRight");
   const submitNode = graph.getByRole("button", { name: "Inspect Submit proposal" });
