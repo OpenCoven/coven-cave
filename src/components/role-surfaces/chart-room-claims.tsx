@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartRoomClaimRecord } from "./chart-room-claim-record";
 import { useState, type FormEvent } from "react";
 import { Button } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -50,7 +51,7 @@ export function ChartRoomClaims({ step, refresh }: { step: ChartStep; refresh: (
   }
   return <details className="cr-claim-list"><summary className="focus-ring">Evidence ({step.claims?.length ?? 0})</summary>
     {step.claims?.map(claim => <div key={claim.id}>
-      <strong>{claim.subject}</strong><p>{claim.state} · {claim.source} · Observed by {claim.observer} · Recorded <time dateTime={claim.observedAt}>{new Date(claim.observedAt).toLocaleString()}</time></p>
+      <ChartRoomClaimRecord claim={claim}/>
       <Button disabled={busy} onClick={() => edit(claim)}>Update evidence</Button>
     </div>)}
     {!editing && <Button onClick={() => edit("new")}>Record a claim</Button>}
