@@ -27,6 +27,7 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   };
   const submit: ReplayStep = {
     ...review, id: "submit", title: "Submit proposal", startDate: "2026-12-16", endDate: "2027-01-13",
+    handoff: { id: "proposal-handoff", sender: "Planner", recipient: "Reviewer", state: "prepared", instruction: "Review the proposal", preparedAt: at },
     dependencies: [{
       id: "approval", kind: "task", state: "unresolved", taskId: review.id,
       primary: true, label: "Proposal review", evidence: null,
@@ -52,12 +53,15 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await replay.getByRole("button", { name: "Retry history" }).click();
   const picker = replay.getByLabel("Inspect a step");
   await picker.selectOption(submit.id);
+  await replay.getByText("Handoff reference", { exact: true }).click();
+  await expect(replay.getByText("proposal-handoff", { exact: true })).toBeVisible();
   const schedule = replay.getByLabel("Recorded schedule");
   await expect(schedule.locator("time")).toHaveText(["2026-12-16", "2027-01-13"]);
   await replay.getByRole("button", { name: "Inspect prerequisite · Review proposal" }).press("Enter");
   await expect(picker).toBeFocused();
   await expect(picker).toHaveValue(review.id);
   await expect(schedule).toHaveCount(0);
+  await expect(replay.getByText("Handoff reference", { exact: true })).toHaveCount(0);
   await replay.getByText("Dependent tasks (1)").press("Enter");
   await page.keyboard.press("Tab");
   await expect(replay.getByRole("button", { name: submit.title })).toBeFocused();

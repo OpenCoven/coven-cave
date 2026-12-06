@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartRoomHandoffReference } from "./chart-room-handoff-reference";
 import { ChartRoomSchedule } from "./chart-room-schedule";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@opencoven/ui/components/ui/button";
@@ -193,7 +194,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     </select></label>
     {chosen && <section aria-label="Recorded step"><h3>{chosen.title}</h3><Button disabled={openingLive} onClick={() => void returnLive(true)}>Return to live step</Button><p>{chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
       <ChartRoomSchedule label="Recorded schedule" startDate={chosen.startDate} endDate={chosen.endDate}/>
-      {chosen.handoff && <p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p>}
+      {chosen.handoff && <><p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p><ChartRoomHandoffReference handoff={chosen.handoff}/></>}
       {chosen.claims?.map(claim => <p key={claim.id}><strong>{claim.subject}</strong> · {claim.state} · {claim.source} · Observed by {claim.observer} · Recorded <time dateTime={claim.observedAt}>{new Date(claim.observedAt).toLocaleString()}</time></p>)}
       <ul aria-label="Dependencies">{chosen.dependencies.map(dep => {
         const prerequisite = dep.taskId && stepsById.get(dep.taskId);

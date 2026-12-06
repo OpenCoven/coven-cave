@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartRoomHandoffReference } from "./chart-room-handoff-reference";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -41,7 +42,8 @@ export function ChartRoomHandoff({ step, refresh }: { step: ChartStep; refresh: 
   const handoff = step.handoff;
   return <details className="cr-claim-list" open={handoff ? true : undefined}>
     <summary className="focus-ring">{handoff ? "Handoff · Prepared, unsent" : "Prepare a handoff"}</summary>
-    {handoff ? <div><strong>{handoff.instruction}</strong><p>Next move: {handoff.sender} sends to {handoff.recipient}.</p></div> :
+    {handoff ? <div><strong>{handoff.instruction}</strong><p>Next move: {handoff.sender} sends to {handoff.recipient}.</p>
+      <ChartRoomHandoffReference handoff={handoff}/></div> :
       <form onSubmit={prepare}>
         <label>Sender <input name="sender" defaultValue={step.owner ?? ""} maxLength={160} required /></label>
         <label>Recipient <input name="recipient" maxLength={160} required /></label>
