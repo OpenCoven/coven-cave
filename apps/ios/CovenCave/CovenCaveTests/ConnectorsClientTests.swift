@@ -141,6 +141,47 @@ final class ConnectorsClientTests: XCTestCase {
         XCTAssertEqual(status(connected: false, account: "BunsDev").statusText, "Not connected")
     }
 
+    // MARK: - A chat's Connectors sheet
+
+    func testAConnectorCanBeTurnedOnOnlyWhileTheDesktopIsConnected() {
+        let rows = ConnectorChoiceRow.rows(
+            statuses: [
+                status(connected: true, account: "BunsDev"),
+                ConnectorStatus(id: "asana", name: "Asana", connected: false, account: nil,
+                                setupHint: "Connect Asana on your desktop."),
+            ],
+            enabledIds: [])
+
+        XCTAssertEqual(rows.map(\.id), ["github", "asana"])
+        XCTAssertEqual(rows[0].detail, "Connected as BunsDev")
+        XCTAssertTrue(rows[0].canTurnOn)
+        XCTAssertFalse(rows[0].isOn)
+        XCTAssertEqual(rows[1].detail, "Connect Asana on your desktop.")
+        XCTAssertFalse(rows[1].canTurnOn)
+    }
+
+    func testAConnectorThatIsOnStaysVisibleSoItCanBeTurnedOff() {
+        let disconnected = ConnectorChoiceRow.rows(
+            statuses: [status(connected: false, account: nil)], enabledIds: ["github"])
+        XCTAssertEqual(disconnected.first?.isOn, true)
+        XCTAssertEqual(disconnected.first?.canTurnOn, false)
+
+        let unreported = ConnectorChoiceRow.rows(statuses: [], enabledIds: ["linear"])
+        XCTAssertEqual(unreported.map(\.name), ["linear"])
+        XCTAssertEqual(unreported.first?.detail, "This desktop doesn’t report this connector.")
+
+        let unknown = ConnectorChoiceRow.rows(statuses: nil, enabledIds: ["github"])
+        XCTAssertEqual(unknown.map(\.name), ["GitHub"])
+        XCTAssertEqual(unknown.first?.detail, "Couldn’t check this connector on your desktop.")
+        XCTAssertEqual(unknown.first?.isOn, true)
+    }
+
+    func testChipNamesMatchTheDesktopsNames() {
+        XCTAssertEqual(ConnectorStatus.displayName(for: "github"), "GitHub")
+        XCTAssertEqual(ConnectorStatus.displayName(for: "asana"), "Asana")
+        XCTAssertEqual(ConnectorStatus.displayName(for: "linear"), "linear")
+    }
+
     private func status(connected: Bool, account: String?) -> ConnectorStatus {
         ConnectorStatus(
             id: "github", name: "GitHub", connected: connected,
