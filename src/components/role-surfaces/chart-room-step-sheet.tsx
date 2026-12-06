@@ -9,6 +9,7 @@
  * dependency is a place something goes, and it should look like one.
  */
 
+import { ChartRoomSchedule } from "./chart-room-schedule";
 import { ChartRoomHandoff } from "./chart-room-handoff";
 import { ChartRoomClaims } from "./chart-room-claims";
 import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
@@ -186,6 +187,7 @@ export function ChartRoomStepSheet({
             ) : null}
           </div>
 
+          <ChartRoomSchedule label="Task schedule" startDate={step.startDate} endDate={step.endDate}/>
           <ChartRoomHandoff key={"handoff-" + step.id} step={step} refresh={refresh}/>
           <ChartRoomClaims key={step.id} step={step} refresh={refresh}/>
           <div className="cr-sheet__fields">

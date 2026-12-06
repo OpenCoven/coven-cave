@@ -134,6 +134,7 @@ export type ChartStep = {
   nextActor?: string | null;
   nextInstruction?: string | null;
   labels: string[];
+  startDate?: string | null;
   endDate: string | null;
   updatedAt: string;
 };
@@ -232,6 +233,7 @@ export function toChartSteps(cards: readonly Card[], today: string): ChartStep[]
       needsHuman: card.needsHuman === true,
       requiresApproval: card.nextStep?.requiresApproval === true,
       labels: card.labels ?? [],
+      startDate: card.startDate ?? null,
       endDate: card.endDate ?? null,
       updatedAt: card.updatedAt,
     };
