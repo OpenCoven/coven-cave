@@ -51,6 +51,11 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(replay.getByRole("slider")).toHaveCount(0);
   gap = false;
   await replay.getByRole("button", { name: "Retry history" }).click();
+  const slider = replay.getByRole("slider", { name: "Replay position" });
+  await slider.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", /^Revision 0 · /);
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuetext", /^Revision 1 · /);
   const picker = replay.getByLabel("Inspect a step");
   await picker.selectOption(submit.id);
   await replay.getByText("Handoff reference", { exact: true }).click();
@@ -117,6 +122,7 @@ test("replay distinguishes unavailable and empty history and rejects a wrong-pro
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   const replay = page.getByRole("region", { name: "Chart Room replay" });
+  await expect(replay.getByRole("heading", { name: "Chart Room replay" })).toBeFocused();
   for (const next of [1, 2, 3]) {
     await expect(replay.getByRole("alert")).toContainText("could not be verified");
     await expect(replay.getByRole("slider")).toHaveCount(0);
@@ -127,4 +133,5 @@ test("replay distinguishes unavailable and empty history and rejects a wrong-pro
   await expect(replay.getByRole("alert")).toHaveCount(0);
   await replay.getByRole("button", { name: "Return to live" }).click();
   await expect(replay).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Replay", exact: true })).toBeFocused();
 });

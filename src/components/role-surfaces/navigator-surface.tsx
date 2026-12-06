@@ -370,6 +370,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
 
   // ── Ephemeral room state ───────────────────────────────────────────────────
 
+  const restoreReplayFocus = useRef(false);
   const [replaying, setReplaying] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [drag, setDrag] = useState<FlowDrag | null>(null);
@@ -1240,6 +1241,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       if (stepError) return stepError;
       patch({ replayCursor: cursor, ...(inspect && cursor ? { selectedId: cursor.stepId, lens: "graph" as const } : {}) });
       if (inspect) setTraceOnly(false);
+      restoreReplayFocus.current = !inspect;
       setReplaying(false);
       return null;
     }} />;
@@ -1645,7 +1647,12 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 value={lens === "decisions" ? null : lens}
                 onValueChange={next => patch({ lens: next })}
               />
-              <CovenButton variant="outline" density="compact" onClick={() => setReplaying(true)}>Replay</CovenButton>
+              <CovenButton variant="outline" density="compact" ref={button => {
+                if (button && restoreReplayFocus.current) {
+                  restoreReplayFocus.current = false;
+                  button.focus();
+                }
+              }} onClick={() => setReplaying(true)}>Replay</CovenButton>
               <CovenButton
                 type="button"
                 variant={lens === "decisions" ? "secondary" : "outline"}

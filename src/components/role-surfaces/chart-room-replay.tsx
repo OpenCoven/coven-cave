@@ -19,6 +19,8 @@ export function ChartRoomReplay({ projects, initialProject, cursor, onLive }: {
   cursor: ReplayCursor | null;
   onLive: ReturnLive;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   const [project, setProject] = useState(initialProject ?? "");
   const [returnError, setReturnError] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -37,7 +39,7 @@ export function ChartRoomReplay({ projects, initialProject, cursor, onLive }: {
     load, scopeKey: project, errorMessage: "Board history could not be verified.",
   });
   return <section className="cr-replay" aria-label="Chart Room replay">
-    <header><h2>Chart Room replay</h2>
+    <header><h2 ref={heading} tabIndex={-1}>Chart Room replay</h2>
       <label>Project <select value={project} onChange={e => setProject(e.target.value)}>
         <option value="">Unassigned work</option>
         {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -64,6 +66,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState<string | null>(savedIndex >= 0 ? cursor?.stepId ?? null : null);
   const revision = revisions[index];
+  const revisionLabel = `Revision ${revision.sequence} · ${new Date(revision.at).toLocaleString()}`;
   const frame = useMemo(() => replayFrame(stream, revision.sequence), [stream, revision.sequence]);
   const [eventFilter, setEventFilter] = useState("");
   const [since, setSince] = useState("");
@@ -162,8 +165,8 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       }}>{playing ? "Pause" : "Play"}</Button>
       <Button disabled={index + 1 >= revisions.length} onClick={() => seek(index + 1)}>Next change</Button>
       <Button disabled={nextPlanningChange < 0} title="Skip task additions and renames" onClick={() => seek(nextPlanningChange)}>Next planning change</Button>
-      <input type="range" aria-label="Replay position" min={0} max={revisions.length - 1} value={index} onChange={e => seek(Number(e.target.value))}/>
-      <output>Revision {revision.sequence} · {new Date(revision.at).toLocaleString()}</output>
+      <input type="range" aria-label="Replay position" aria-valuetext={revisionLabel} min={0} max={revisions.length - 1} value={index} onChange={e => seek(Number(e.target.value))}/>
+      <output>{revisionLabel}</output>
     </div>
     <p aria-live={playing ? "off" : "polite"}>{currentSummary}</p>
     <div className="cr-replay-map" tabIndex={0} aria-label="Scrollable historical graph">
