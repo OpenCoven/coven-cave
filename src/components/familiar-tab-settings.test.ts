@@ -66,4 +66,6 @@ assert.match(
   /\.familiar-tab__settings-body\s*\{[^}]*flex:\s*1;[^}]*min-width:\s*0;[^}]*min-height:\s*0;/,
   "the nested settings body owns the remaining scrollable height",
 );
+assert.match(settings, /displayedTab === "chat" \? "Entire workspace" : familiar\.display_name/, "each editor identifies its scope");
+assert.match(styles, /@container \(max-width: 480px\)/, "small panes reserve a full line for identity inputs");
 console.log("familiar-tab-settings.test.ts: ok");

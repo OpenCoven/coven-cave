@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import "@/styles/familiar-settings-navigation.css";
 
 /** Mount optional editors on first intent; collapsing keeps their draft intact. */
@@ -12,7 +13,6 @@ export function FamiliarSettingsDisclosure({ title, description, reveal = false,
 }) {
   const [open, setOpen] = useState(reveal);
   const [visited, setVisited] = useState(reveal);
-  const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   useEffect(() => {
     if (reveal) { setVisited(true); setOpen(true); }
@@ -23,13 +23,13 @@ export function FamiliarSettingsDisclosure({ title, description, reveal = false,
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);
-      trigger.current?.focus();
+      event.currentTarget.querySelector<HTMLButtonElement>(".familiar-settings-disclosure__trigger")?.focus();
     }}>
-      <button data-disclosure-trigger="verb" ref={trigger} type="button" className="familiar-settings-disclosure__trigger focus-ring-inset"
+      <Button variant="ghost" size="sm" trailingIcon={open ? "ph:minus" : "ph:plus"} type="button" className="familiar-settings-disclosure__trigger focus-ring-inset"
         aria-expanded={open} aria-controls={id} aria-label={title}
         onClick={() => { setVisited(true); setOpen(value => !value); }}>
         <span><span className="familiar-settings-disclosure__title">{title}</span><span className="familiar-settings-disclosure__description">{description}</span></span>
-      </button>
+      </Button>
       <div data-disclosure-content="" id={id} hidden={!open} className="familiar-settings-disclosure__body">
         {visited ? children : null}
       </div>

@@ -41,7 +41,7 @@ test("optional editor does no mount work until intent and retains its draft acro
 
 test("Escape closes the group and returns focus, but honors a child consuming Escape", () => {
   render(true);
-  const key = (defaultPrevented: boolean) => ({ key: "Escape", defaultPrevented, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+  const key = (defaultPrevented: boolean) => ({ key: "Escape", currentTarget: { querySelector: () => ({ focus }) }, defaultPrevented, preventDefault: vi.fn(), stopPropagation: vi.fn() });
   act(() => tree.root.findByType("section").props.onKeyDown(key(true)));
   expect(tree.root.findByType("button").props["aria-expanded"]).toBe(true);
   act(() => tree.root.findByType("section").props.onKeyDown(key(false)));
