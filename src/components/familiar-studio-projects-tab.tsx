@@ -1,5 +1,6 @@
 "use client";
 
+import { ExactPathGrants } from "@/components/exact-path-grants";
 import { SearchInput } from "@/components/ui/search-input";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -408,6 +409,7 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
 
   return (
     <div className="space-y-4">
+      {showMatrix ? <ExactPathGrants familiarId={familiar.id} /> : null}
       {showMatrix ? (
         <p className="px-1 text-[length:var(--text-sm)] text-[var(--text-muted)]">
           Choose which projects <span className="text-[var(--text-secondary)]">{familiar.display_name}</span>{" "}

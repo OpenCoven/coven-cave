@@ -56,6 +56,7 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { StandardSelect } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { AccessGroupsSection } from "@/components/access-groups-section";
+import { ExactPathGrants } from "@/components/exact-path-grants";
 import { FamiliarStudioProjectsTab } from "@/components/familiar-studio-projects-tab";
 import { ProjectSettingsModal } from "@/components/project-settings-modal";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
@@ -149,7 +150,7 @@ const VIEW_STORAGE_KEY = "cave:projects:view";
  * — against /api/project-grants. Effective levels fold in access-group grants
  * (union-max), and the supreme familiar renders locked at Full everywhere.
  */
-export function ProjectsView({ familiars = [], activeFamiliarId = null }: ProjectsViewProps) {
+export function ProjectsView({ familiars = [], activeFamiliarId = null, sessions = [] }: ProjectsViewProps) {
   const { announce } = useAnnouncer();
   const confirm = useConfirm();
   // Unscoped: access is managed over EVERY registered project, not just the
@@ -1400,7 +1401,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
           aria-labelledby={`projects-pane-tab-${pane}`}
           className="projects-access-pane"
         >
-          {pane === "access" ? body : null}
+          {pane === "access" ? <>{body}{resolvedFamiliar ? <ExactPathGrants key={resolvedFamiliar.id} familiarId={resolvedFamiliar.id} sessions={sessions} /> : null}</> : null}
           {pane === "groups" ? <AccessGroupsSection familiars={resolvedFamiliars} /> : null}
           {pane === "activity" ? (
             resolvedFamiliar ? (

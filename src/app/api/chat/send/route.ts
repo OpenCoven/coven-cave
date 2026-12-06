@@ -297,6 +297,10 @@ import {
   listAccessibleProjects,
 } from "@/lib/project-permissions";
 import type { ProjectAccessLevel } from "@/lib/project-access-levels";
+import { caveHome } from "@/lib/coven-paths";
+import { loadPathGrant, assertPathGrantCurrent, RuntimePathGrantError, type PathGrantSnapshot } from "@/lib/runtime-path-grants";
+import { verifyExactPathPolicy } from "@/lib/server/exact-path-policy-probe";
+import { buildExactPathCodexPolicy, checkCodexProfileConfig, canonicalPolicyRoots } from "@/lib/server/exact-path-codex-policy";
 import {
   buildTaskContext,
   buildTaskAwarePrompt,
@@ -3190,6 +3194,39 @@ async function postAdmittedChat(
       });
   // The selected project is always the runtime root. Familiar identity files
   // are injected separately and remain an allowed side directory below.
+  let exactPathSnapshot: PathGrantSnapshot | null = null;
+  let exactPathPolicyArgs: string[] = [];
+  let exactPathFilesystem: Record<string, "read" | "write" | "deny"> | null = null;
+  if (body.familiarId === "charm" && body.sessionId && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(body.sessionId)) {
+    try {
+      exactPathSnapshot = await loadPathGrant(body.familiarId, body.sessionId);
+      if (!exactPathSnapshot.revision && existingConversation?.runtimeAccessFingerprint?.includes('"exactPathGrantRevision"')) {
+        throw new RuntimePathGrantError("This conversation's runtime path policy is missing. Review its file access before continuing.");
+      }
+      if (exactPathSnapshot.revision) {
+        if (sshRuntime || !codexDirect || !codexDirectCapabilities?.config || (codexResumeTarget && !codexDirectCapabilities.resumeConfig)) {
+          throw new RuntimePathGrantError("This conversation has exact-path grants, but its runtime cannot enforce them. Select a supported local Codex runtime or revoke the file grants.");
+        }
+        await assertPathGrantCurrent(exactPathSnapshot);
+        await checkCodexProfileConfig(cwd, codexSpawnEnv ?? process.env);
+        const policyRoots = await canonicalPolicyRoots([
+          ...grantedProjectRoots.map(root => ({ path: root, access: grantedProjectRootAccess[root] ?? "read" as const })),
+          ...runtimeResourceRoots.map(root => ({ path: root, access: "read" as const })),
+          ...(resolvedFamiliarWorkspace ? [{ path: resolvedFamiliarWorkspace, access: "write" as const }] : []),
+        ]);
+        const exactPolicy = buildExactPathCodexPolicy({
+          version: codexRouting.mode === "direct" ? codexRouting.report.version : null,
+          configSupported: codexDirectCapabilities.config, primaryRoot: cwd, homeRoot: await realpath(homedir()),
+          roots: policyRoots, paths: exactPathSnapshot.paths,
+          readOnly: body.permissionMode === "read", protectedRoots: [await realpath(caveHome())],
+        });
+        exactPathPolicyArgs = exactPolicy.args;
+        exactPathFilesystem = exactPolicy.filesystem;
+      }
+    } catch (error) {
+      return Response.json({ ok: false, code: "exact_path_grants_unavailable", error: error instanceof RuntimePathGrantError ? error.message : "The runtime path policy could not be verified. Review access before retrying." }, { status: 409 });
+    }
+  }
   const runtimeScope: RuntimeScope = sshRuntime
     ? { kind: "ssh", host: sshRuntime.host, root: sshRuntime.cwd }
     : {
@@ -3199,6 +3236,8 @@ async function postAdmittedChat(
         allowedProjectRoots: grantedProjectRoots,
         projectRootAccess: grantedProjectRootAccess,
         readOnlyResourceRoots: runtimeResourceRoots,
+        exactPathGrants: exactPathSnapshot?.paths,
+        deniedPathRoots: exactPathFilesystem ? [caveHome()] : undefined,
       };
   // Boundary sentinel: watches the harness's streamed tool calls for paths
   // outside the granted roots. Never blocks the stream — violations surface
@@ -3213,6 +3252,7 @@ async function postAdmittedChat(
           ...grantedProjectRoots,
           ...(resolvedFamiliarWorkspace ? [resolvedFamiliarWorkspace] : []),
           ...runtimeResourceRoots,
+          ...(exactPathSnapshot?.paths.map(entry => entry.path) ?? []),
         ],
       });
   // Describe this selected Cave adapter, never a provider's latent abilities.
@@ -3525,6 +3565,7 @@ async function postAdmittedChat(
     grantedProjectRoots,
     projectRootAccess: grantedProjectRootAccess,
     additionalRoots: resolvedFamiliarWorkspace ? [resolvedFamiliarWorkspace] : [],
+    exactPathGrantRevision: exactPathSnapshot?.revision,
   });
   // The accepted Hermes 1.0.3 adapter binds prompts natively with `--query`.
   // Cave still spawns Hermes directly for local chats because this path owns
@@ -3683,6 +3724,7 @@ async function postAdmittedChat(
         reasoningEffort: forwardReasoning,
         // Codex local mode: keep this turn on its server, fresh or resumed.
         localConfigArgs: localCodexConfigArgs,
+        exactPathPolicyArgs,
       });
     }
     const a = ["run", binding.harness, "--stream-json"];
@@ -5410,11 +5452,13 @@ async function postAdmittedChat(
       // run as user-cancelled. A bare transport abort no longer kills — the
       // turn finishes and persists, bounded by the detach cap.
       let currentChild: ReturnType<typeof spawn> | null = null;
+      let currentExactPolicyAbort: AbortController | null = null;
       let currentHermesAbort: AbortController | null = null;
       const killCurrentChild = () => {
         try {
           currentChild?.kill("SIGTERM");
           currentHermesAbort?.abort();
+          currentExactPolicyAbort?.abort();
         } catch {
           /* ignore */
         }
@@ -5700,15 +5744,43 @@ async function postAdmittedChat(
         }
       };
 
-      const runAttempt = (spawnArgs: string[], apiPrompt = harnessPrompt, authorityVerified = false): Promise<void> => {
+      const runAttempt = (spawnArgs: string[], apiPrompt = harnessPrompt, authorityVerified = false, exactPathsVerified = false): Promise<void> => {
         if (runHandle.stopRequested) return Promise.resolve();
         if (hermesApi) return runHermesApiAttempt(apiPrompt);
+        if (exactPathSnapshot && !exactPathsVerified) {
+          return assertPathGrantCurrent(exactPathSnapshot).then(async () => {
+            if (runHandle.stopRequested) return;
+            if (exactPathFilesystem && codexDirectLaunch) {
+              await checkCodexProfileConfig(cwd, codexSpawnEnv ?? process.env);
+              if (runHandle.stopRequested) return;
+              const abort = new AbortController();
+              currentExactPolicyAbort = abort;
+              try {
+                await verifyExactPathPolicy({ command: codexDirectLaunch.command, fixedArgs: codexDirectLaunch.fixedArgs ?? [], cwd, env: codexSpawnEnv ?? process.env, filesystem: exactPathFilesystem, readOnly: body.permissionMode === "read", signal: abort.signal });
+              } finally {
+                if (currentExactPolicyAbort === abort) currentExactPolicyAbort = null;
+              }
+              await assertPathGrantCurrent(exactPathSnapshot!);
+            }
+          }).then(
+            () => runAttempt(spawnArgs, apiPrompt, authorityVerified, true),
+            (error) => {
+              if (runHandle.stopRequested) return;
+              const failure = { code: "exact_path_grants_unavailable", message: error instanceof RuntimePathGrantError ? error.message : "Runtime path access could not be verified. Start a fresh turn." };
+              launchFailure = failure;
+              result.is_error = true;
+              pushProgress("runtime-path-policy", "Runtime file access unavailable", "error", failure.message);
+              push({ kind: "error", ...failure, harness: binding.harness });
+            },
+          );
+        }
+
         // These files decide what a launch may write and what it starts outside
         // the sandbox. A retry reuses them, so each attempt checks them first,
         // then re-enters above so a Stop during the check still prevents the launch.
         if (writeScopeFile && !authorityVerified) {
           return writeScopeFile.assertIntact().then(
-            () => runAttempt(spawnArgs, apiPrompt, true),
+            () => runAttempt(spawnArgs, apiPrompt, true, exactPathsVerified),
             () => {
               if (runHandle.stopRequested) return;
               console.warn("Refused a launch: this turn's write access files changed or went missing.");

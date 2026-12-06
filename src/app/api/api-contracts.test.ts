@@ -333,6 +333,7 @@ const contracts: RouteContract[] = [
   { route: "/roles/crafts", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/roles/workflows", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/runtime-models/[runtime]", methods: ["GET"], kind: "json", localOriginGuard: true },
+  { route: "/runtime-path-grants", methods: ["GET", "POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/runtime-models/opencode", methods: ["GET"], kind: "json", localOriginGuard: true },
   { route: "/research/capability", methods: ["GET", "POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/research/autoloop/document", methods: ["GET"], kind: "json", localOriginGuard: true },
@@ -496,6 +497,9 @@ function effectiveRouteSource(file: string, source: string): string {
   const parts = [source];
   if (source.includes('from "@/lib/server/salem-retired"')) {
     parts.push(readFileSync(path.join(root, "src", "lib", "server", "salem-retired.ts"), "utf8"));
+  }
+  if (source.includes('from "@/lib/server/runtime-path-grant-handler"')) {
+    parts.push(readFileSync(path.join(root, "src", "lib", "server", "runtime-path-grant-handler.ts"), "utf8"));
   }
   const reexport = source.match(/from\s+"(\.[^"]+\/route)";/);
   if (reexport) {

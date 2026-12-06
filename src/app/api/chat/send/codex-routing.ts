@@ -189,6 +189,8 @@ export function buildCodexExecArgs(input: {
   /** Codex local mode's `-c` overrides from the local preflight, passed on
    *  fresh and resumed turns alike so a session never leaves its server. */
   localConfigArgs?: readonly string[];
+  /** Server-negotiated exact-path policy; never supplied by the chat body. */
+  exactPathPolicyArgs?: readonly string[];
 }): string[] {
   const caps = input.capabilities;
   // Routing already refused unsafe resume tokens; this second check keeps the
@@ -208,6 +210,10 @@ export function buildCodexExecArgs(input: {
     if (input.model && caps.resumeModel) a.push("--model", input.model);
     if (reasoningEffort && caps.resumeConfig) a.push("-c", `model_reasoning_effort=${reasoningEffort}`);
     if (input.localConfigArgs?.length && caps.resumeConfig) a.push(...input.localConfigArgs);
+    if (input.exactPathPolicyArgs?.length) {
+      if (!caps.resumeConfig) throw new Error("Exact-path policy cannot be applied on resume.");
+      a.push(...input.exactPathPolicyArgs);
+    }
     if (caps.resumeSkipGitRepoCheck) a.push("--skip-git-repo-check");
     a.push("--", input.prompt);
     return a;
@@ -219,8 +225,12 @@ export function buildCodexExecArgs(input: {
   // Cave's Read-only chip maps onto Codex's native sandbox exactly like
   // `coven run --permission read-only` does; "full" stays implicit so the
   // harness keeps its own default sandbox rather than being widened.
-  if (input.readOnly && caps.sandbox) a.push("--sandbox", "read-only");
-  if (caps.addDir) {
+  if (input.exactPathPolicyArgs?.length) {
+    if (!caps.config) throw new Error("Exact-path policy cannot be applied on this runtime.");
+    a.push(...input.exactPathPolicyArgs);
+  }
+  if (!input.exactPathPolicyArgs?.length && input.readOnly && caps.sandbox) a.push("--sandbox", "read-only");
+  if (!input.exactPathPolicyArgs?.length && caps.addDir) {
     for (const dir of input.addDirs) a.push("--add-dir", dir);
   }
   if (caps.skipGitRepoCheck) a.push("--skip-git-repo-check");

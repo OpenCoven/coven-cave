@@ -26,6 +26,10 @@ import { fileURLToPath } from "node:url";
 /** Suite name -> ordered list of repo-relative test file paths. */
 export const SUITES = {
   app: [
+    "src/components/exact-path-grants.behavior.test.tsx",
+    "src/lib/runtime-path-grants.test.ts",
+    "src/lib/server/runtime-path-grant-handler.test.ts",
+    "src/lib/server/exact-path-policy-probe.test.ts",
     "src/lib/signal-sweep-identity.test.ts",
     "src/lib/signal-sweep-launch.test.ts",
     "src/lib/first-use-execution.test.ts",
@@ -2844,6 +2848,7 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/components/exact-path-grants.behavior.test.tsx",
   "src/lib/signal-sweep-launch.test.ts",
   "src/components/thread-signal-card.behavior.test.tsx",
   "src/components/notification-bell.behavior.test.tsx",

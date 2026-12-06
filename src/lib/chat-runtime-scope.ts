@@ -41,6 +41,8 @@ export type RuntimeScope =
       /** Narrow instruction/asset roots advertised by the runtime. These are
        * readable so a skill can be followed, but never writable project roots. */
       readOnlyResourceRoots?: string[];
+      exactPathGrants?: Array<{ path: string; access: "read" | "write" }>;
+      deniedPathRoots?: string[];
     }
   | { kind: "ssh"; host: string; root: string };
 
@@ -51,6 +53,7 @@ export type RuntimeAccessFingerprintInput = {
   grantedProjectRoots: readonly string[];
   projectRootAccess?: Readonly<Record<string, ProjectAccessLevel>>;
   additionalRoots?: readonly string[];
+  exactPathGrantRevision?: string | null;
 };
 
 function canonicalFingerprintRoot(value: string): string {
@@ -79,6 +82,7 @@ export function buildRuntimeAccessFingerprint(input: RuntimeAccessFingerprintInp
   }
   return JSON.stringify({
     version: 2,
+    ...(input.exactPathGrantRevision ? { exactPathGrantRevision: input.exactPathGrantRevision } : {}),
     primaryRoot,
     permissionMode: input.permissionMode === "read" ? "read" : "full",
     readOnlyResourceRoots: [...new Set((input.readOnlyResourceRoots ?? [])
@@ -224,6 +228,8 @@ export function buildRuntimeScopePreamble(scope: RuntimeScope): string {
   if (scope.kind === "local") {
     const allowedProjectRoots = uniqueAllowedProjectRoots(scope.root, scope.allowedProjectRoots);
     const readOnlyResourceRoots = uniqueAllowedProjectRoots(scope.root, scope.readOnlyResourceRoots);
+    const protectedPathLines = (scope.deniedPathRoots ?? []).map(root => `- Protected runtime state: ${root} (no access, including through a broader project grant)`);
+    const exactPathLines = (scope.exactPathGrants ?? []).map(entry => `- Exact path: ${entry.path} (${scope.permissionMode === "read" || entry.access === "read" ? "read-only" : "read + write; creation allowed"}; descendants only if this path is a directory)`);
     if (scope.permissionMode === "read") {
       return [
         "Runtime filesystem boundary:",
@@ -231,12 +237,14 @@ export function buildRuntimeScopePreamble(scope: RuntimeScope): string {
         `- Primary root: ${scope.root} (read-only)`,
         ...allowedProjectRoots.map(({ root, spellings }) => `- Granted project root: ${root} (${mergedAccessLevel(spellings, scope.projectRootAccess) === "read" ? "read-only; no shell commands" : "read-only"})`),
         ...readOnlyResourceRoots.map(({ root }) => `- Runtime resource: ${root} (read-only; no shell commands)`),
+        ...exactPathLines,
+        ...protectedPathLines,
         "- Project grants identify readable locations; they do not enable writes in this turn.",
         "- Do not edit, create, delete, commit, or push, or run commands that change files. Preserve any stricter project or resource restrictions on running commands.",
-        "- Do not access files outside the listed roots.",
+        exactPathLines.length ? "- Do not access files outside the listed roots or exact paths." : "- Do not access files outside the listed roots.",
       ].join("\n");
     }
-    if (allowedProjectRoots.length > 0 || readOnlyResourceRoots.length > 0) {
+    if (allowedProjectRoots.length > 0 || readOnlyResourceRoots.length > 0 || exactPathLines.length > 0 || protectedPathLines.length > 0) {
       const access = scope.projectRootAccess;
       // Only annotate when the caller actually threaded per-root levels
       // through — omitting `projectRootAccess` keeps prior behavior (and
@@ -279,7 +287,10 @@ export function buildRuntimeScopePreamble(scope: RuntimeScope): string {
               "- Runtime resources are read-only — read their instructions and assets, but do not edit, create, delete, commit, push, or run commands inside them.",
             ]
           : []),
-        "- Do not read, edit, create, delete, commit, push, or run commands against files outside those listed roots.",
+        ...exactPathLines,
+        ...protectedPathLines,
+        ...(exactPathLines.length ? ["- Exact paths add only the names shown; sibling paths and symlink targets outside the policy are not granted."] : []),
+        exactPathLines.length ? "- Do not read, edit, create, delete, commit, push, or run commands against files outside those listed roots or exact paths." : "- Do not read, edit, create, delete, commit, push, or run commands against files outside those listed roots.",
       ].join("\n");
     }
   }
