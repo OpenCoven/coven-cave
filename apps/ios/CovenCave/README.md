@@ -194,3 +194,13 @@ which can only be enabled on the desktop itself: the server refuses its PATCH
 from any non-loopback origin, so a phone (or anything else on the tailnet) can
 never widen its own authority. Until the opt-in is enabled the iOS console
 renders read-only with a banner pointing at the desktop setting.
+
+## Connectors
+
+Settings → **Connectors** shows whether the paired desktop can lend GitHub and
+Asana to a chat (#5845). It reads `GET /api/connectors` and is read-only: the
+desktop holds every credential, and the phone never stores or asks for a
+token. A connector that isn't connected shows the desktop's own setup hint.
+A desktop older than #5989 has no such route, and the screen asks for a
+desktop update instead. A connected desktop is not consent for any chat:
+turning a connector on stays a per-chat choice.
