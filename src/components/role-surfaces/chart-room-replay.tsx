@@ -103,15 +103,14 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
   const startTime = since ? Date.parse(since + "T00:00:00") : -Infinity;
   const endTime = until ? Date.parse(until + "T23:59:59.999") : Infinity;
   const coverageLabel = stream.baseline.sequence > 0 ? "Earliest retained snapshot" : "Coverage begins";
-  const filteredLog = revisions.flatMap((item, i) => {
+  const filteredLog = revisions.flatMap<{ i: number; stepId: string | null; text: string }>((item, i) => {
     const recordedAt = Date.parse(item.at);
     if (recordedAt < startTime || recordedAt > endTime) return [];
-    const lines = entries[i].flatMap(row => {
+    if (i === 0 && !eventFilter) return [{ i, stepId: null, text: coverageLabel }];
+    return entries[i].flatMap(row => {
       const events = row.events.filter(event => !eventFilter || event.kind === eventFilter);
-      return events.length ? [row.step.title + " · " + events.map(event => event.text).join(" · ")] : [];
+      return events.length ? [{ i, stepId: row.step.id, text: row.step.title + " · " + events.map(event => event.text).join(" · ") }] : [];
     });
-    if (i === 0 && !eventFilter) lines.push(coverageLabel);
-    return lines.length ? [{ i, lines }] : [];
   });
   const nextPlanningChange = entries.findIndex((rows, i) => i > index && rows.some(row =>
     row.events.some(event => event.kind !== "Task")));
@@ -285,8 +284,12 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       </div>
       {invalidRange && <p role="status">Choose an end date on or after the start date.</p>}
       {!invalidRange && filteredLog.length === 0 && <p>No changes match these filters.</p>}
-      <ol>{filteredLog.map(({ i, lines }) => <li key={revisions[i].sequence}><button type="button" className="focus-ring" aria-current={i === index ? "step" : undefined} onClick={() => seek(i)}>
-        Revision {revisions[i].sequence} · {lines.join(" · ")}
+      <ol>{filteredLog.map(({ i, stepId, text }) => <li key={JSON.stringify([i, stepId])}><button type="button" className="focus-ring" aria-current={i === index && selected === stepId ? "step" : undefined} onClick={() => {
+        seek(i);
+        setSelected(stepId);
+        if (stepId) inspectorSelect.current?.focus();
+      }}>
+        Revision {revisions[i].sequence} · {text}
       </button></li>)}</ol>
     </details>
   </>;

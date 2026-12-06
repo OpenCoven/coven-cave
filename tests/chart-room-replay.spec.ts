@@ -39,7 +39,7 @@ test("replay recovers from a history gap and follows recorded dependencies with 
       id: "future", kind: "task", state: "unresolved", taskId: submit.id,
       primary: false, label: "Referenced before first appearance", evidence: null,
     }] }] },
-    changes: [{ sequence: 1, at, steps: [submit] }],
+    changes: [{ sequence: 1, at, steps: [submit, { ...review, owner: "Reviewer", dependencies: [{ id: "future", kind: "task", state: "unresolved", taskId: submit.id, primary: false, label: "Referenced before first appearance", evidence: null }] }] }],
   };
   let gap = true;
   await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [] } }));
@@ -86,6 +86,13 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await page.keyboard.press("Enter");
   await expect(picker).toHaveValue(submit.id);
   await expect(picker).toBeFocused();
+  await slider.press("Home");
+  await replay.getByText("Voyage log", { exact: true }).click();
+  await replay.getByRole("button", { name: /^Revision 1 · Review proposal · Owner/ }).click();
+  await expect(picker).toHaveValue(review.id);
+  await replay.getByRole("button", { name: /^Revision 1 · Submit proposal · Added task/ }).click();
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveValue(submit.id);
   await expect(replay.locator("output")).toContainText("Revision 1");
 });
 
