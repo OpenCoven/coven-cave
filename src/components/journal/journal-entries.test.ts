@@ -20,9 +20,9 @@ assert.match(
 // ── The journal day rail collapses to a persistent, reachable spine ──────────
 assert.match(entries, /JOURNAL_RAIL_COLLAPSED_KEY = "cave:journal:rail-collapsed:v1"/, "journal rail collapse uses a versioned preference");
 assert.match(entries, /railCollapsed,\s*setRailCollapsed/, "JournalEntries tracks the day rail's collapsed state");
-assert.match(entries, /aria-expanded=\{!railCollapsed\}/, "the rail disclosure exposes its current state");
-assert.match(entries, /aria-controls="journal-day-rail-content"/, "the rail disclosure names the controlled content");
-assert.match(entries, /aria-label=\{railCollapsed \? "Expand journal entries" : "Collapse journal entries"\}/, "the rail disclosure names the next action");
+assert.match(entries, /aria-expanded\s+aria-controls=\{railContentId\}/, "the rail disclosure exposes its current state");
+assert.match(entries, /aria-controls=\{railContentId\}/, "the rail disclosure names the controlled content");
+assert.match(entries, /<CollapsedInnerRail[^>]+action="Expand journal entries"[^>]+controls=\{railContentId\}[\s\S]+?aria-label="Collapse journal entries"/, "the rail disclosure names the next action");
 assert.match(entries, /data-collapsed=\{railCollapsed \? "true" : undefined\}/, "the rail publishes collapsed layout state");
 assert.match(entries, /window\.localStorage\.setItem\(JOURNAL_RAIL_COLLAPSED_KEY, String\(next\)\)/, "rail collapse persists locally");
 assert.match(css, /\.journal-list__rail\[data-collapsed="true"\] \{[\s\S]*?flex-basis:/, "the collapsed rail becomes a narrow spine");
@@ -188,7 +188,7 @@ assert.match(
 // Mutation failures stay visible even when the independently collapsible rail
 // content is hidden.
 {
-  const railContentStart = entries.indexOf('<div id="journal-day-rail-content"');
+  const railContentStart = entries.indexOf('<div id={railContentId}');
   const asideEnd = entries.indexOf("</aside>", railContentStart);
   const mutationError = entries.indexOf('{error ? (', railContentStart);
   assert.ok(railContentStart >= 0 && asideEnd > railContentStart, "the collapsible rail subtree is present");

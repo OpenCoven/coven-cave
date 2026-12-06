@@ -9,6 +9,7 @@ export function shortProjectRoot(root: string): string {
 
 function browseGroup(row: PaletteGroupingRow): string {
   switch (row.kind) {
+    case "create-task": return "Actions";
     case "session": return "Recent chats";
     case "command":
       if (row.id.startsWith("surface:")) return "Go to";

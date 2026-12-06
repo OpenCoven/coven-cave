@@ -32,11 +32,11 @@ test("host status reports daemon readiness together with the last live-run count
     tone: "ok",
   });
   assert.deepEqual(statusModule.researchEngineStatus(false, 2), {
-    label: "research engine offline · 2 runs live",
+    label: "Last known activity · 2 runs active at last sync",
     tone: "warn",
   });
   assert.deepEqual(statusModule.researchEngineStatus(false, 0), {
-    label: "research engine offline · 0 runs live",
+    label: "Last known activity · 0 runs active at last sync",
     tone: "warn",
   });
 });

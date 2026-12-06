@@ -39,6 +39,8 @@ type ModalProps = {
   ariaDescribedBy?: string;
   /** Explicit keyboard cycle for dialogs made entirely of standard controls. */
   cycleTabFocus?: boolean;
+  /** Preferred first control for keyboard entry when the dialog opens. */
+  initialFocusRef?: RefObject<HTMLElement | null>;
   returnFocusTo?: RefObject<HTMLElement | null>;
   /** Called with the complete backdrop layer once mounted, and null on
    *  unmount. This lets a caller register the whole Modal — including backdrop
@@ -60,6 +62,7 @@ export function Modal({
   ariaLabel,
   ariaDescribedBy,
   cycleTabFocus = false,
+  initialFocusRef,
   returnFocusTo,
   onLayerElement,
 }: ModalProps) {
@@ -106,6 +109,7 @@ export function Modal({
     portalLayers,
     portalRootId: portalLayerRootId,
     cycleTabFocus,
+    initialFocusRef,
   });
 
   if (!open || typeof document === "undefined") return null;

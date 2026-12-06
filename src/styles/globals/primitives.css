@@ -1421,6 +1421,7 @@ html[data-backdrop-on] .glass-overlay {
 }
 .ui-popover-item {
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: var(--space-2);
   padding: 6px 10px;

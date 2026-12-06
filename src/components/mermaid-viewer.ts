@@ -23,7 +23,7 @@ const MAX_SCALE = 12;
 const ZOOM_STEP = 1.25; // per button click / keyboard +/-
 const WHEEL_SENSITIVITY = 0.0015;
 
-const EXPAND_ICON = staticPhosphorIcon("arrows-out-simple", 12);
+const EXPAND_ICON = staticPhosphorIcon("arrows-out", 12);
 const PLUS_ICON = staticPhosphorIcon("plus", 13);
 const MINUS_ICON = staticPhosphorIcon("minus", 13);
 const FIT_ICON = staticPhosphorIcon("frame-corners", 13);

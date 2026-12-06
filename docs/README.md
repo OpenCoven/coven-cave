@@ -81,6 +81,9 @@ Cancellation suppresses publication without aborting shared requests. A 404 is
 authoritative absence; only a network failure can use offline history. The
 transport reuses the existing authenticated cache and revision/write guards.
 
+When you reload a Chat with a reply in progress, Chat shows the running turn and reads the saved reply when it is ready. Reloading does not send the message again. If Chat access is denied, the transcript clears and the composer is hidden. Check your sign-in and project access, then select **Retry** or **Back to chats**. [Chat reload recovery and browser checks](https://github.com/OpenCoven/coven-cave/pull/6598)
+
+For a new Group Chat on desktop, choose a project all members can access. Other local browser clients connected to that Cave can then open the same room. The room keeps a running reply visible while the attempt is active and reads completed replies from each familiar’s saved conversation. Reopening the room never starts another provider run. If a reply’s outcome cannot be confirmed, review the interruption and use **Retry** to start a new attempt for that familiar. Losing project access hides the room and its transcript. Existing conversations with browser-only group history stay in their original browser. [Group Chat recovery](https://github.com/OpenCoven/coven-cave/issues/6669)
 
 - [`thread-self-reports.md`](thread-self-reports.md) — familiar/session ownership, atomic automatic admission, manual repeats, and the persisted-report generation precheck
 - [`familiar-identity-context.md`](familiar-identity-context.md) — how a familiar's declared identity reaches the model, and what the injection may not do
@@ -88,6 +91,7 @@ transport reuses the existing authenticated cache and revision/write guards.
 - [`auto-mission-mode.md`](auto-mission-mode.md) — `/auto`, its status blocks, and the closing questionnaire
 - [`orchestration-ready-tasks.md`](orchestration-ready-tasks.md) — the shared task contract every familiar and orchestrator reads and writes
 - [`role-surfaces.md`](role-surfaces.md) — role-aware rooms, and why the Cave is not role-hardcoded
+- [GitHub OAuth](github-oauth.md) — connect a GitHub account to the Coding Desk with device sign-in
 - [`chat-github-integration.md`](chat-github-integration.md) — the shipped GitHub integration and its turn-marker protocol
 - [`chat-image-carousel.md`](chat-image-carousel.md) — image carousel markers, reusing the protocol above
 - [`chat-proposal-review-card.md`](chat-proposal-review-card.md) — proposal-review receipt marker and evidence-only card (#5520)

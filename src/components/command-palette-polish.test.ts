@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("./command-palette.tsx", import.meta.url), "utf8");
-const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const css = ["calendar-agenda", "primitives"].map(name => readFileSync(new URL(`../styles/globals/${name}.css`, import.meta.url), "utf8")).join("\n");
 
 // ── Zero-count scope tabs hide (except "all" and the active scope) ──────────
 assert.match(
@@ -18,7 +18,7 @@ assert.match(
 // ── Right-edge affordance labels render on the active row only ──────────────
 // "memory" left with the canonical-vault row that carried it; the file-memory
 // row's affordance label is "file", which is still here.
-for (const label of ["switch", "card", "file", "open", "run", "create"]) {
+for (const label of ["switch", "card", "file", "open", "run", "↵"]) {
   assert.match(
     source,
     new RegExp(`\\{active \\? <span className="text-\\[length:var\\(--text-2xs\\)\\] text-\\[var\\(--text-muted\\)\\]">${label}</span> : null\\}`),

@@ -34,12 +34,10 @@ function openMarketplace() {
   window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "marketplace" } }));
 }
 
-/** Route "Manage skills" to Chat's Skills tab (familiar scope). Latch-then-
- *  event, same shape as the Workspace's coven-tab handoff, so a fresh-mounting
- *  ChatSurface still lands on the right tab. */
+/** Keep the destination pending while the Familiar page mounts. */
 function openSkillsTab() {
   markSkillsTabPending();
-  window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
+  window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "familiar" } }));
   window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_SKILLS_EVENT)), 0);
 }
 

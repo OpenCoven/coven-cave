@@ -31,7 +31,7 @@ assert.match(
 );
 
 // ── Counter buttons carry sighted tooltips, not just aria-labels ────────────
-// Both of the desktop bar's counter buttons — Tasks and Rituals — were removed
+// Both of the desktop bar's counter buttons — Tasks and Routines — were removed
 // in cave-l9slw, so this rule now has no subject on that surface. It is kept as
 // a NEGATIVE: if a counted destination ever returns to the bar it must arrive
 // with the tooltip, and this fails until the assertion above it is restored.

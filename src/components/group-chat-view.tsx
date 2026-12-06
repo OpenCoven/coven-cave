@@ -12,8 +12,8 @@ import "@/styles/coven-tab.css";
  * A coven is a saved set of familiars you talk to together. Broadcast mode fans
  * a prompt out in parallel; Round robin follows the selected order and relays settled
  * peer replies before the next familiar takes its turn. Each familiar still has
- * its own resumable `/api/chat/send` session because there is no server-side
- * group-session primitive.
+ * its own resumable `/api/chat/send` session. Shared rooms correlate those
+ * sessions and runs on the server so another local client can read progress.
  */
 
 import {
@@ -129,6 +129,18 @@ import {
   type ActiveGroupReplyRun,
 } from "@/lib/group-chat-stop";
 import { useGroupProjects } from "@/lib/use-group-projects";
+import type { AccessibleCaveProject } from "@/lib/group-chat-projects";
+import {
+  deleteSharedGroup,
+  listSharedGroups,
+  loadSharedGroup,
+  loadSharedGroupIds,
+  rememberSharedGroups,
+  reserveSharedGroupRetry,
+  reserveSharedGroupTurn,
+  saveSharedGroup,
+  SharedGroupError,
+} from "@/lib/group-chat-shared";
 
 type Props = {
   familiars: ResolvedFamiliar[];
@@ -249,6 +261,11 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
   // authoritative.
   const draftTargetsByRoom = useRef(new Map<string, MentionableFamiliar[]>());
   const completedMentionsRef = useRef<MentionCompletion[]>([]);
+  const sharedGroupIds = useRef(new Set<string>());
+  const sharedRevisions = useRef(new Map<string, number>());
+  const sharedWrites = useRef(new Map<string, Promise<void>>());
+  const sharedSupport = useRef<"unknown" | "available" | "local-only">("unknown");
+  const [sharedRoomError, setSharedRoomError] = useState<string | null>(null);
   const groupsRef = useRef<CovenGroup[]>(groups);
   groupsRef.current = groups;
   // Live mirror of the transcript so retry can read the answered user turn
@@ -280,7 +297,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
     }
     const pending = pendingSaveRef.current;
     pendingSaveRef.current = null;
-    if (pending) saveTranscript(pending.groupId, pending.turns);
+    if (pending && !sharedGroupIds.current.has(pending.groupId)) saveTranscript(pending.groupId, pending.turns);
   }, []);
 
   const byId = useMemo(() => {
@@ -324,7 +341,8 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
 
   // --- load persisted groups once -----------------------------------------
   useEffect(() => {
-    const loaded = loadGroups();
+    sharedGroupIds.current = new Set(loadSharedGroupIds());
+    const loaded = loadGroups().filter(group => !sharedGroupIds.current.has(group.id));
     setGroups(loaded);
     // A chat promoted from the title row (cave-9xadi) names the coven it just
     // created. Honour that explicitly rather than leaning on the most-recently-
@@ -334,6 +352,73 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
     const target = requested && loaded.some((g) => g.id === requested) ? requested : loaded[0]?.id;
     if (target) setActiveId(target);
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number;
+    async function refresh() {
+      try {
+        const rooms = await listSharedGroups(controller.signal);
+        if (controller.signal.aborted) return;
+        sharedSupport.current = "available";
+        for (const entry of rooms) {
+          sharedGroupIds.current.add(entry.group.id);
+          if (!sharedWrites.current.has(entry.group.id) &&
+              (sharedRevisions.current.get(entry.group.id) ?? 0) <= entry.revision) {
+            sharedRevisions.current.set(entry.group.id, entry.revision);
+          }
+        }
+        rememberSharedGroups(sharedGroupIds.current);
+        setGroups(previous => {
+          const next = previous.filter(group =>
+            !sharedGroupIds.current.has(group.id) || sharedWrites.current.has(group.id) ||
+            rooms.some(entry => entry.group.id === group.id && (sharedRevisions.current.get(group.id) ?? 0) > entry.revision));
+          for (const entry of rooms) {
+            if (!sharedWrites.current.has(entry.group.id) &&
+                (sharedRevisions.current.get(entry.group.id) ?? 0) <= entry.revision) next.push(entry.group);
+          }
+          return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+        });
+        if (!activeId) {
+          if (rooms[0]) setActiveId(current => current ?? rooms[0].group.id);
+          return;
+        }
+        if (!sharedGroupIds.current.has(activeId) || sharedWrites.current.has(activeId)) return;
+        if (!rooms.some(entry => entry.group.id === activeId)) {
+          setTranscript([]);
+          setSharedRoomError("Chat access changed. Choose another room or check project access.");
+          return;
+        }
+        const room = await loadSharedGroup(activeId, controller.signal);
+        if (controller.signal.aborted || transcriptOwnerRef.current !== activeId ||
+            (sharedRevisions.current.get(activeId) ?? 0) > room.revision) return;
+        setSharedRoomError(null);
+        if (abortRef.current) return;
+        setTranscript(previous => JSON.stringify(previous) === JSON.stringify(room.transcript) ? previous : room.transcript);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        if (error instanceof SharedGroupError && error.status === 403 && (!activeId || !sharedGroupIds.current.has(activeId))) {
+          sharedSupport.current = "local-only";
+        }
+        if (activeId && sharedGroupIds.current.has(activeId)) {
+          setTranscript([]);
+          setSharedRoomError(error instanceof SharedGroupError && (error.status === 403 || error.status === 404)
+            ? "Chat access changed. Choose another room or check project access."
+            : "The room could not load. It will retry automatically.");
+        }
+      } finally {
+        if (!controller.signal.aborted && sharedSupport.current !== "local-only") {
+          timer = window.setTimeout(refresh, activeId ? 1_500 : 4_000);
+        }
+      }
+    }
+    setSharedRoomError(null);
+    void refresh();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [activeId]);
 
   // --- swap transcript when the active group changes ----------------------
   useEffect(() => {
@@ -390,7 +475,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       setTranscript([]);
       return;
     }
-    setTranscript(loadTranscript(activeId));
+    setTranscript(sharedGroupIds.current.has(activeId) ? [] : loadTranscript(activeId));
   }, [activeId, flushPendingSave]);
 
   // --- persist transcript (throttled) --------------------------------------
@@ -403,7 +488,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
   // sees the PREVIOUS coven's transcript against the new activeId (writing
   // it would clobber the new coven's stored transcript).
   useEffect(() => {
-    if (!activeId || transcriptOwnerRef.current !== activeId) return;
+    if (!activeId || transcriptOwnerRef.current !== activeId || sharedGroupIds.current.has(activeId)) return;
     pendingSaveRef.current = { groupId: activeId, turns: transcript };
     if (saveTimerRef.current == null) {
       saveTimerRef.current = window.setTimeout(() => {
@@ -468,10 +553,63 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [draft]);
 
-  const persistGroups = useCallback((next: CovenGroup[]) => {
-    setGroups(next);
-    saveGroups(next);
+  const publishGroup = useCallback((group: CovenGroup) => {
+    if (!group.projectId || sharedSupport.current === "local-only") return Promise.resolve();
+    if (!sharedGroupIds.current.has(group.id) && loadTranscript(group.id).length) return Promise.resolve();
+    const previous = sharedWrites.current.get(group.id) ?? Promise.resolve();
+    const writing = previous.catch(() => {}).then(async () => {
+      try {
+        const result = await saveSharedGroup(group, sharedRevisions.current.get(group.id) ?? null);
+        sharedRevisions.current.set(group.id, result.revision);
+        sharedGroupIds.current.add(group.id);
+        rememberSharedGroups(sharedGroupIds.current);
+        saveGroups(groupsRef.current.filter(item => !sharedGroupIds.current.has(item.id)));
+      } catch (error) {
+        if (error instanceof SharedGroupError && error.status === 403 && !sharedGroupIds.current.has(group.id)) {
+          sharedSupport.current = "local-only";
+          return;
+        }
+        throw error;
+      }
+    });
+    sharedWrites.current.set(group.id, writing);
+    const release = () => {
+      if (sharedWrites.current.get(group.id) === writing) sharedWrites.current.delete(group.id);
+    };
+    void writing.then(release, release);
+    return writing;
   }, []);
+
+  const persistGroups = useCallback((next: CovenGroup[]) => {
+    const previous = groupsRef.current;
+    setGroups(next);
+    saveGroups(next.filter(group => !sharedGroupIds.current.has(group.id)));
+    for (const group of next) {
+      if (group.projectId && !previous.includes(group)) {
+        void publishGroup(group).catch(() => announce("Could not save the room. Reload it and try again.", "assertive"));
+      }
+    }
+  }, [announce, publishGroup]);
+
+  const prepareGroupTurn = useCallback(async (group: CovenGroup, user: GroupUserTurn, replies: GroupReply[]) => {
+    if (sharedSupport.current === "local-only" || (!sharedGroupIds.current.has(group.id) && loadTranscript(group.id).length)) {
+      return replies;
+    }
+    await (sharedWrites.current.get(group.id) ??
+      (sharedGroupIds.current.has(group.id) ? Promise.resolve() : publishGroup(group)));
+    const revision = sharedRevisions.current.get(group.id);
+    if (revision === undefined) {
+      if (!sharedGroupIds.current.has(group.id)) return replies;
+      throw new Error("Room unavailable");
+    }
+    const result = await reserveSharedGroupTurn(group.id, revision, user, replies);
+    sharedRevisions.current.set(group.id, result.revision);
+    return replies.map(reply => {
+      const reserved = result.replies.find(entry => entry.replyId === reply.id);
+      if (!reserved) throw new Error("Group Chat reply unavailable");
+      return { ...reply, runId: reserved.runId, sessionId: reserved.sessionId };
+    });
+  }, [publishGroup]);
 
   const changeGroupProject = useCallback(
     (projectId: string) => {
@@ -490,7 +628,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
   // stale choice and its cwd-scoped session pins before another send.
   useEffect(() => {
     const group = activeGroupRef.current;
-    if (!groupProjectsLoadedSuccessfully || !group?.projectId || selectedGroupProject) return;
+    if (!groupProjectsLoadedSuccessfully || !group?.projectId || selectedGroupProject || sharedGroupIds.current.has(group.id)) return;
     const next = setGroupProject(group, null, nowIso());
     persistGroups(upsertGroup(groupsRef.current, next));
     announce("Choose another project before sending to this coven.", "assertive");
@@ -525,7 +663,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         const current = prev.find((g) => g.id === groupId);
         if (!current || current.sessions[familiarId] === sessionId) return prev;
         const next = upsertGroup(prev, setGroupSession(current, familiarId, sessionId, nowIso()));
-        saveGroups(next);
+        saveGroups(next.filter(group => !sharedGroupIds.current.has(group.id)));
         return next;
       });
       onSessionStarted?.(sessionId);
@@ -543,7 +681,17 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
   }, [byId, persistGroups, selectedFamiliarId]);
 
   const deleteGroup = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      if (sharedGroupIds.current.has(id)) {
+        const revision = sharedRevisions.current.get(id);
+        if (revision === undefined) return;
+        try {
+          await deleteSharedGroup(id, revision);
+        } catch {
+          announce("Could not delete the room. Reload it and try again.", "assertive");
+          return;
+        }
+      }
       const next = removeGroup(groupsRef.current, id);
       persistGroups(next);
       // Drop any throttled save queued for this coven — flushing it later
@@ -571,7 +719,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       }
       if (activeId === id) setActiveId(next[0]?.id ?? null);
     },
-    [persistGroups, activeId],
+    [announce, persistGroups, activeId],
   );
 
   // Deleting a coven drops its transcript irreversibly, so confirm first.
@@ -583,7 +731,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         confirmLabel: "Delete coven",
         danger: true,
       });
-      if (ok) deleteGroup(id);
+      if (ok) await deleteGroup(id);
     },
     [confirm, deleteGroup],
   );
@@ -819,14 +967,14 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       group: CovenGroup,
       reply: GroupReply,
       prompt: string,
-      projectRoot: string,
+      project: AccessibleCaveProject,
       scopeId: number,
       signal: AbortSignal,
     ): Promise<GroupReply> => {
       // `settled` mirrors the live React state so callers can await the final
       // reply state without waiting for React to render. Apply every update to both.
       let settled = reply;
-      const replyRunId = newGroupReplyRunId();
+      const replyRunId = reply.runId ?? newGroupReplyRunId();
       let readingReply = false;
       const responseText = createCanonicalResponseBuffer(reply.text);
       const attentionText = createAttentionSafeTextAccumulator();
@@ -845,7 +993,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         scopeId,
         controller: replyController,
       });
-      if (!projectRoot) {
+      if (!project.root) {
         apply((current) =>
           applyGroupEvent(current, {
             kind: "error",
@@ -863,13 +1011,17 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
             familiarId: reply.familiarId,
             prompt,
             sessionId: reply.sessionId,
-            projectRoot,
+            projectRoot: project.root,
+            ...(project.access === "read" ? { permissionMode: "read" } : {}),
             runId: replyRunId,
+            ...(sharedGroupIds.current.has(group.id) ? { groupRoomId: group.id } : {}),
           }),
           signal: AbortSignal.any([signal, replyController.signal]),
         });
         if (!res.ok || !res.body) {
-          apply((r) => applyGroupEvent(r, { kind: "error", message: `request failed (${res.status})` }));
+          const failure = !res.ok ? await res.json().catch(() => null) : null;
+          const message = typeof failure?.error === "string" ? failure.error : `Request failed (${res.status}).`;
+          apply((r) => applyGroupEvent(r, { kind: "error", message }));
           return settled;
         }
         readingReply = true;
@@ -990,7 +1142,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         responseMode: group.responseMode,
         createdAt: at,
       };
-      const replies: GroupReply[] = orderedTargetIds.map((fid, index) => ({
+      let replies: GroupReply[] = orderedTargetIds.map((fid, index) => ({
         id: newId(),
         role: "assistant",
         familiarId: fid,
@@ -1004,6 +1156,14 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
             : undefined,
         createdAt: at,
       }));
+      const scopeBeforeReservation = runScopeRef.current;
+      try {
+        replies = await prepareGroupTurn(group, userTurn, replies);
+      } catch {
+        announce("Could not start the group turn. Reload the room and try again.", "assertive");
+        return;
+      }
+      if (scopeBeforeReservation !== runScopeRef.current || activeGroupRef.current?.id !== group.id || abortRef.current) return;
       const priorTurns = transcriptRef.current;
       // The user just sent — snap them to the bottom regardless of prior scroll.
       stickToBottomRef.current = true;
@@ -1059,7 +1219,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
                 topic: group.topic,
                 goal: group.goal,
               });
-          return streamOne(group, reply, prompt, projectRoot, scopeId, controller.signal);
+          return streamOne(group, reply, prompt, selectedGroupProject, scopeId, controller.signal);
         },
       });
       // A familiar can PROPOSE a handoff by emitting a validated delegation
@@ -1176,14 +1336,22 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
               status: "queued",
               createdAt: at,
             };
+            let prepared: GroupReply;
+            try {
+              [prepared] = await prepareGroupTurn(group, delegatedTurn, [delegatedReply]);
+            } catch {
+              announce("Could not start the delegated turn. Reload the room to continue.", "assertive");
+              return;
+            }
+            if (runScopeRef.current !== scopeId || controller.signal.aborted) return;
             delivered.add(dedupeKey);
             delegationCount += 1;
-            setTranscript((prev) => [...prev, delegatedTurn, delegatedReply]);
+            setTranscript((prev) => [...prev, delegatedTurn, prepared]);
             const child = await streamOne(
               group,
-              delegatedReply,
+              prepared,
               handoffPrompt,
-              projectRoot,
+              selectedGroupProject,
               scopeId,
               controller.signal,
             );
@@ -1222,6 +1390,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       operatorDisplayName,
       projectLaunchMessage,
       projectLaunchReady,
+      prepareGroupTurn,
       selectedGroupProject,
       turnGate,
       updateReply,
@@ -1326,7 +1495,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         { id: "__human__", name: operatorDisplayName, role: "", kind: "human" as const },
       ];
       // Reset the failed bubble in place so it re-enters the streaming state.
-      const fresh: GroupReply = {
+      let fresh: GroupReply = {
         ...reply,
         sessionId: group.sessions[reply.familiarId] ?? reply.sessionId ?? null,
         text: "",
@@ -1341,6 +1510,20 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         ? byId.get(userTurn.delegatedByFamiliarId)?.display_name ?? userTurn.delegatedByFamiliarId
         : null;
       const retryText = delegator ? `Delegated by @${delegator}:\n${userTurn.text}` : userTurn.text;
+      const scopeBeforeRetry = runScopeRef.current;
+      if (sharedGroupIds.current.has(group.id)) {
+        const revision = sharedRevisions.current.get(group.id);
+        if (!revision || !reply.runId) return;
+        try {
+          const retry = await reserveSharedGroupRetry(group.id, revision, reply.id, reply.runId);
+          sharedRevisions.current.set(group.id, retry.revision);
+          fresh = { ...fresh, runId: retry.reply.runId, sessionId: retry.reply.sessionId };
+        } catch {
+          announce("Could not retry the reply. Reload the room and check its outcome.", "assertive");
+          return;
+        }
+      }
+      if (scopeBeforeRetry !== runScopeRef.current || activeGroupRef.current?.id !== group.id || abortRef.current) return;
       updateReply(reply.id, () => fresh);
       setBusy(true);
       runScopeRef.current += 1;
@@ -1376,7 +1559,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
               topic: group.topic,
               goal: group.goal,
             }),
-        selectedGroupProject.root,
+        selectedGroupProject,
         scopeId,
         controller.signal,
       );
@@ -1745,8 +1928,8 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
           <div className="grid flex-1 place-items-center">
             <EmptyState
               icon="ph:users-three"
-              headline="No coven selected"
-              subtitle="Create a coven to chat with several familiars at once. Each one answers in its own session, attributed inline."
+              headline={sharedRoomError ? "Room unavailable" : "No coven selected"}
+              subtitle={sharedRoomError ?? "Create a coven to chat with several familiars at once. Each one answers in its own session, attributed inline."}
               actions={
                 <Button variant="primary" leadingIcon="ph:plus-bold" onClick={createGroup}>
                   New coven
@@ -1756,6 +1939,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
           </div>
         ) : (
           <>
+            {sharedRoomError ? <p role="status">{sharedRoomError}</p> : null}
             {/* Header */}
             <header className="coven-tab__header">
               {renaming ? (

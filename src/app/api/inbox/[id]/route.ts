@@ -20,7 +20,7 @@ startScheduler();
 // shapes the scheduler can't handle.
 const PATCHABLE_FIELDS = [
   "title", "body", "status", "fireAt", "snoozeUntil", "recurrence", "whenText", "familiarId", "link",
-  "readAt", "muted",
+  "readAt", "muted", "allDay",
 ] as const;
 
 export async function PATCH(
@@ -40,6 +40,9 @@ export async function PATCH(
   const body: Partial<Omit<InboxItem, "id" | "createdAt">> = {};
   for (const key of PATCHABLE_FIELDS) {
     if (!(key in raw)) continue;
+    if (key === "allDay" && typeof raw.allDay !== "boolean") {
+      return NextResponse.json({ ok: false, error: "allDay must be a boolean" }, { status: 400 });
+    }
     // whenText is free text persisted verbatim — reject non-string shapes so
     // a malformed client can't store an object/number on the item.
     if (key === "whenText" && raw.whenText !== null && typeof raw.whenText !== "string") {

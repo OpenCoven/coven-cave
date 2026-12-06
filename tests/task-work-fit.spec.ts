@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // Task Work cockpit fit: the conversation must fill the cockpit at any width,
 // and the collapsed code rail must be a full-height strip on the RIGHT edge.
@@ -89,14 +90,9 @@ async function openBoard(page: Page, cards: unknown[], sessions: unknown[], send
   // ChatView refuses to auto-send until the card's root resolves to a project
   // this familiar can access (`projectLaunchReady`). Without this the bridge
   // handoff silently never sends — and a re-send assertion would be vacuous.
-  await page.route("**/api/projects**", (route) =>
-    route.fulfill({
-      json: {
-        ok: true,
-        projects: [{ id: "repo-alpha", name: "alpha", root: "/repo/alpha", access: "write", createdAt: ISO, updatedAt: ISO }],
-      },
-    }),
-  );
+  const project = { id: "repo-alpha", name: "alpha", root: "/repo/alpha", access: "write", workspaceFamiliarIds: ["nova"], createdAt: ISO, updatedAt: ISO };
+  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [project] } }));
+  await installCompletedFirstUse(page, { project, actingFamiliarId: "nova", familiarIds: ["nova"], permissionMode: "full" });
   await page.route("**/api/board", (route) =>
     route.request().method() === "GET"
       ? route.fulfill({ json: { ok: true, cards } })

@@ -49,7 +49,7 @@ function session(over: Partial<SessionRow> = {}): SessionRow {
 function card(over: Partial<Card> = {}): Card {
   return {
     id: `c-${Math.random().toString(36).slice(2)}`,
-    title: "ritual scheduler rework",
+    title: "routine scheduler rework",
     notes: "",
     status: "running",
     priority: "medium",
@@ -94,7 +94,7 @@ function ghItem(over: Partial<GitHubItem> = {}): GitHubItem {
   return {
     kind: "pr",
     id: `gh-${Math.random().toString(36).slice(2)}`,
-    title: "ritual scheduler rework",
+    title: "routine scheduler rework",
     repo: "OpenCoven/coven-cave",
     number: 142,
     url: "https://github.com/OpenCoven/coven-cave/pull/142",
@@ -244,7 +244,7 @@ describe("activityFeed", () => {
     assert.deepEqual(rows.map((r) => r.id), ["inbox:i1", "session:s1", "card:c1", "gh:g1"]);
     assert.equal(rows[0].href, "/#chat-s1");
     assert.equal(rows[1].text, "wisp finished · moon-phase digest");
-    assert.equal(rows[2].text, "onyx · ritual scheduler rework → done");
+    assert.equal(rows[2].text, "onyx · routine scheduler rework → done");
     assert.ok(rows[3].text.includes("coven-cave #142"));
   });
 

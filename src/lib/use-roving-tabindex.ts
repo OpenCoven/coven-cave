@@ -97,7 +97,9 @@ export function useRovingTabIndex({
     function move(delta: number) {
       const items = getItems();
       if (items.length === 0) return;
-      let next = activeRef.current + delta;
+      // Pointer focus and freshly revealed sections can move before React updates the tab stop.
+      const focused = items.findIndex(item => item.contains(document.activeElement));
+      let next = (focused >= 0 ? focused : activeRef.current) + delta;
       if (loop) {
         next = (next + items.length) % items.length;
       } else if (columns && Math.abs(delta) > 1 && (next < 0 || next >= items.length)) {

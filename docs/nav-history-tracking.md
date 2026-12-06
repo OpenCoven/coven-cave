@@ -67,7 +67,7 @@ L2  Per-surface tab strip / section picker
     │   Tasks · Queue  (alias `familiar-work-queue` → Queue)     [U]
     │   ├── L3 Card stack filter (board-card-stack.tsx:61)       [X] filter
     │   └── L3 Card detail / task-work cockpit                   [U]
-    ├── Inbox (Rituals) → src/components/automations-view.tsx:83
+    ├── Inbox (Routines) → src/components/automations-view.tsx:83
     │   Overview · Calendar · Crons (alias `calendar` → Calendar) [U]
     │   └── L3 Overview pane (`overviewPane`, :142) log/…         [U]
     ├── Marketplace → src/components/marketplace-view.tsx:702
@@ -173,7 +173,7 @@ Pushing history for them makes Back feel broken in the other direction.
 >    `hashchange` listener at line 192 restore without re-pushing).
 > 4. Make alias modes land on the right entry: `MODE_ALIASES` in
 >    `src/lib/workspace-mode.ts` already maps `groupchat`→Chat Group tab,
->    `calendar`→Rituals Calendar, `familiar-work-queue`→Board Queue,
+>    `calendar`→Routines Calendar, `familiar-work-queue`→Board Queue,
 >    `roles`/`capabilities`→Marketplace sections. Those should produce a
 >    `{ mode, tab }` entry directly instead of a mode entry plus a silent tab
 >    set.
