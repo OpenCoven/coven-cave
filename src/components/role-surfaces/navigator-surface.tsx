@@ -66,6 +66,7 @@ import {
   chartProposals,
   decisionsOwed,
   earliestDueFollowUp,
+  inactiveProjectSteps,
   dependencyDepth,
   filterSteps,
   flowLayout,
@@ -99,6 +100,7 @@ export type ChartRoomLens = "flow" | "graph" | "orch" | "list" | "decisions";
 export type NavigatorState = {
   /** Project ids the room is scoped to; empty means every project. */
   scope: string[];
+  inactivityDays?: Record<string, number>;
   lens: ChartRoomLens;
   replayCursor?: ReplayCursor | null;
   graphViewport: { zoom: number; pan: { x: number; y: number } };
@@ -350,6 +352,9 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
     [scoped, state.dismissedProposals],
   );
   const decisions = useMemo(() => decisionsOwed(scoped), [scoped]);
+  const monitoredProjects = projects.filter(project => (!state.scope.length || state.scope.includes(project.id)) && state.inactivityDays?.[project.id]);
+  const inactivity = useMemo(() => snapshot ? inactiveProjectSteps(scoped,
+    new Map(Object.entries(state.inactivityDays ?? {})), Date.parse(snapshot.refreshedAt)) : [], [scoped, snapshot, state.inactivityDays]);
   const followUp = useMemo(() => snapshot ? earliestDueFollowUp(scoped, Date.parse(snapshot.refreshedAt)) : null, [scoped, snapshot]);
   const overdueCount = useMemo(() => scoped.filter((step) => step.state === "overdue").length, [scoped]);
 
@@ -1342,6 +1347,30 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       }
       drawer={
         <div className="cr-log">
+          <details className="cr-log__section">
+            <summary className="focus-ring">Inactive work{snapshot && !boardError && monitoredProjects.length > 0 ? ` (${inactivity.length})` : ""}</summary>
+            {state.scope.length === 1 ? <form key={state.scope[0]} onSubmit={event => {
+              event.preventDefault();
+              const value = new FormData(event.currentTarget).get("days");
+              const thresholds = { ...state.inactivityDays };
+              if (value) thresholds[state.scope[0]] = Number(value);
+              else delete thresholds[state.scope[0]];
+              patch({ inactivityDays: thresholds });
+              announce("Inactivity preference saved.");
+            }}>
+              <label>Days without an update in {projectName(state.scope[0])}
+                <input type="number" name="days" min={1} step={1} defaultValue={state.inactivityDays?.[state.scope[0]] ?? ""}/>
+              </label>
+              <CovenButton type="submit">Save threshold</CovenButton>
+            </form> : <p>Select one project to set its inactivity threshold.</p>}
+            {boardError ? <p>Inactivity could not be evaluated. Refresh the Board.</p> : !snapshot ? <p>Loading Board…</p> :
+              !monitoredProjects.length ? <p>No inactivity threshold set for this scope.</p> :
+              !inactivity.length ? <p>No dated open tasks meet the configured thresholds.</p> :
+              inactivity.map(({ step, ageDays, thresholdDays }) => <div key={step.id}>
+                <CovenButton onClick={() => { patch({ selectedId: step.id }); setTraceOnly(false); }}>{step.title}</CovenButton>
+                <span>{ageDays} days since update · {thresholdDays}-day threshold</span>
+              </div>)}
+          </details>
           <section className="cr-log__section" data-open={logSection === "done"}>
             <button data-disclosure-trigger="verb"
               type="button"

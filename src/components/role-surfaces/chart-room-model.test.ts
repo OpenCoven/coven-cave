@@ -11,6 +11,7 @@ import {
   chartProposals,
   decisionsOwed,
   earliestDueFollowUp,
+  inactiveProjectSteps,
   dependants,
   dependencyDepth,
   cycleFor,
@@ -811,4 +812,17 @@ test("follow-up priority uses the earliest outstanding external wait as of the s
   const rows = [wait("future", "2026-12-07"), wait("closed", "2026-12-01", true), wait("today", "2026-12-06"), wait("older", "2026-12-03")];
   assert.equal(earliestDueFollowUp(rows, now)?.step.id, "older");
   assert.equal(earliestDueFollowUp(rows.slice(0, 2), now), null);
+});
+
+test("inactivity uses each project's threshold at the evaluation time", () => {
+  const asOf = Date.parse("2026-08-07T00:00:00Z");
+  const thresholds = new Map([["weekly", 7], ["monthly", 30]]);
+  const steps = [
+    step("review", { project: "weekly" }), step("other", { project: "monthly" }),
+    step("unknown", { project: "unset" }), step("no-project"),
+    step("closed", { project: "weekly", stage: "done" }),
+    step("undated", { project: "weekly", updatedAt: "" }),
+  ];
+  assert.deepEqual(inactiveProjectSteps(steps, thresholds, asOf).map(({ step, ageDays }) => [step.id, ageDays]), [["review", 7]]);
+  assert.deepEqual(inactiveProjectSteps(steps, thresholds, asOf - 1), []);
 });

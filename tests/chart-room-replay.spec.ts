@@ -66,3 +66,34 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(picker).toBeFocused();
   await expect(replay.locator("output")).toContainText("Revision 1");
 });
+
+test("project inactivity threshold persists and opens the matching task", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  const at = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  const card = {
+    id: "draft", title: "Review synthetic draft", projectId: "room", status: "backlog",
+    priority: "medium", familiarId: "navigator", createdAt: at, updatedAt: at,
+    notes: "", labels: [], steps: [], links: [], github: [], asana: [], dependencies: [],
+  };
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [card] } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  const scope = page.getByRole("navigation", { name: "Project scope" });
+  await scope.getByRole("button").first().click();
+  await scope.getByRole("option", { name: /Room/ }).click();
+  await page.getByRole("button", { name: "Voyage log", exact: true }).click();
+  await page.getByText("Inactive work", { exact: true }).click();
+  await expect(page.getByText("No inactivity threshold set for this scope.")).toBeVisible();
+  const days = page.getByLabel("Days without an update in Room");
+  await days.fill("30");
+  await page.getByRole("button", { name: "Save threshold" }).click();
+  await expect(page.getByText("No dated open tasks meet the configured thresholds.")).toBeVisible();
+  await days.fill("7");
+  await page.getByRole("button", { name: "Save threshold" }).click();
+  await expect(page.getByText("10 days since update · 7-day threshold")).toBeVisible();
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await page.getByText("Inactive work (1)", { exact: true }).click();
+  await expect(days).toHaveValue("7");
+  const drawer = page.locator(".role-surface-drawer-body");
+  await drawer.getByRole("button", { name: card.title }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});

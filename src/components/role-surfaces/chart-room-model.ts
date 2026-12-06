@@ -764,6 +764,16 @@ export function stepRecommendation(
 }
 
 /** The earliest recorded outstanding follow-up in the displayed project scope. */
+export function inactiveProjectSteps(steps: readonly ChartStep[], thresholds: ReadonlyMap<string, number>, asOf: number) {
+  return steps.flatMap(step => {
+    const days = step.project ? thresholds.get(step.project) : undefined;
+    if (step.stage === "done" || days === undefined || !Number.isSafeInteger(days) || days < 1) return [];
+    const updated = Date.parse(step.updatedAt);
+    const ageDays = Math.floor((asOf - updated) / 86_400_000);
+    return ageDays >= days ? [{ step, ageDays, thresholdDays: days, updated }] : [];
+  }).sort((a, b) => a.updated - b.updated || a.step.id.localeCompare(b.step.id));
+}
+
 export function earliestDueFollowUp(steps: readonly ChartStep[], asOf: number) {
   let first: { step: ChartStep; label: string; at: string; time: number } | null = null;
   for (const step of steps) {
