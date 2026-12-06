@@ -89,6 +89,8 @@ async function openCrafts(page: Page, plugin = craftPlugin()) {
   await page.route("**/api/marketplace", (route) => route.fulfill({ json: { ok: true, plugins: [plugin] } }));
   await page.route(`**/api/marketplace/crafts/plan?id=${CRAFT_ID}`, (route) => route.fulfill({ json: { ok: true, plan } }));
   await page.addInitScript(() => window.localStorage.setItem("cave:onboarding:dismissed", "1"));
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await page.addLocatorHandler(guide, () => guide.getByRole("button", { name: "Don’t show again" }).click());
   await page.goto("/?mode=marketplace");
   await expect(page.getByRole("heading", { name: "Marketplace" }).first()).toBeVisible({ timeout: 30_000 });
   await page.locator("#marketplace-tab-crafts").click();

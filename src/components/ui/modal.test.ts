@@ -8,19 +8,20 @@ const src = readFileSync(new URL("./modal.tsx", import.meta.url), "utf8");
 // no ariaLabel, so the breadcrumb header has to name the dialog via aria-labelledby
 // (fall back to aria-label only when there's no breadcrumb). Without this, screen
 // readers announce those dialogs with no title.
+assert.match(src, /const useHeadingLabel = hasHeading && !\(presentation === "sheet-right" && ariaLabel\)/);
 assert.match(
   src,
-  /aria-labelledby=\{breadcrumb \? headingId : undefined\}/,
+  /aria-labelledby=\{useHeadingLabel \? headingId : undefined\}/,
   "dialog names itself from the breadcrumb header when present",
 );
 assert.match(
   src,
-  /aria-label=\{breadcrumb \? undefined : ariaLabel\}/,
-  "dialog falls back to ariaLabel only when there's no breadcrumb",
+  /aria-label=\{useHeadingLabel \? undefined : ariaLabel\}/,
+  "dialog uses the explicit accessible name when the heading does not label it",
 );
 assert.match(
   src,
-  /aria-describedby=\{ariaDescribedBy\}/,
+  /aria-describedby=\{description \? descriptionId : ariaDescribedBy\}/,
   "dialog can expose a useful body description",
 );
 assert.match(src, /const headingId = useId\(\)/, "modal mints a stable id via useId");
@@ -39,7 +40,7 @@ assert.match(src, /dismissOnEscape = true/, "dismissOnEscape defaults to true");
 assert.match(src, /cycleTabFocus = false/, "existing Modal callers retain the ordinary native focus behavior unless explicitly opted in");
 assert.match(
   src,
-  /useFocusTrap\(open, dialogRef, \{\s*onEscape: dismissOnEscape \? onClose : undefined,\s*portalLayers,\s*portalRootId: portalLayerRootId,\s*cycleTabFocus,\s*\}\)/,
+  /useFocusTrap\(open, dialogRef, \{\s*onEscape: !busy && dismissOnEscape \? onClose : undefined,\s*portalLayers,\s*portalRootId: portalLayerRootId,\s*cycleTabFocus,\s*\}\)/,
   "the trap stays active while busy; only the Esc dismissal callback is gated",
 );
 assert.match(

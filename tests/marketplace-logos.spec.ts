@@ -53,6 +53,8 @@ async function openMarketplace(page: Page) {
     },
   }));
   await page.addInitScript(() => window.localStorage.setItem("cave:onboarding:dismissed", "1"));
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await page.addLocatorHandler(guide, () => guide.getByRole("button", { name: "Don’t show again" }).click());
   await page.goto("/?mode=marketplace");
   await expect(page.getByRole("heading", { name: "Marketplace" }).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: /GitHub/ }).first()).toBeVisible({ timeout: 30_000 });

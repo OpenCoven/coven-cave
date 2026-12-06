@@ -14,6 +14,12 @@ import {
 type ModalProps = {
   open: boolean;
   onClose: () => void;
+  presentation?: "dialog" | "sheet-right";
+  title?: ReactNode;
+  description?: ReactNode;
+  headerIcon?: ReactNode;
+  closeLabel?: string;
+  busy?: boolean;
   /** Breadcrumb-style header. Final segment renders bold. */
   breadcrumb?: ReactNode[];
   /** Footer pills row (left side). Use PropertyPill instances. */
@@ -43,6 +49,12 @@ type ModalProps = {
 export function Modal({
   open,
   onClose,
+  presentation = "dialog",
+  title,
+  description,
+  headerIcon,
+  closeLabel = "Close",
+  busy = false,
   breadcrumb,
   footerPills,
   footerActions,
@@ -60,6 +72,9 @@ export function Modal({
   const ownerLayerDepth = useContext(PortalLayerDepthContext);
   const portalLayerRootId = usePortalLayerRootId();
   const headingId = useId();
+  const descriptionId = useId();
+  const hasHeading = Boolean(breadcrumb || title);
+  const useHeadingLabel = hasHeading && !(presentation === "sheet-right" && ariaLabel);
   const setLayerElement = useCallback(
     (el: HTMLDivElement | null) => {
       onLayerElement?.(el);
@@ -92,7 +107,7 @@ export function Modal({
   // Keep the trap active regardless of dismissability — an undefined onEscape
   // makes Esc a no-op without releasing Tab cycling or focus return.
   useFocusTrap(open, dialogRef, {
-    onEscape: dismissOnEscape ? onClose : undefined,
+    onEscape: !busy && dismissOnEscape ? onClose : undefined,
     portalLayers,
     portalRootId: portalLayerRootId,
     cycleTabFocus,
@@ -104,7 +119,8 @@ export function Modal({
     <div
       ref={setLayerElement}
       className="ui-modal-backdrop"
-      onClick={dismissOnBackdrop ? onClose : undefined}
+      data-presentation={presentation === "sheet-right" ? presentation : undefined}
+      onClick={!busy && dismissOnBackdrop ? onClose : undefined}
       role="presentation"
     >
       <div
@@ -113,37 +129,42 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        // Prefer naming the dialog from its breadcrumb header (the common case —
-        // most call sites pass a breadcrumb and no ariaLabel). Without this the
-        // dialog announces with no accessible name. Fall back to ariaLabel only
-        // when there's no breadcrumb to point at.
-        aria-labelledby={breadcrumb ? headingId : undefined}
-        aria-label={breadcrumb ? undefined : ariaLabel}
-        aria-describedby={ariaDescribedBy}
+        // Migrated sheets can retain their existing accessible names.
+        aria-labelledby={useHeadingLabel ? headingId : undefined}
+        aria-label={useHeadingLabel ? undefined : ariaLabel}
+        aria-describedby={description ? descriptionId : ariaDescribedBy}
+        aria-busy={busy || undefined}
         tabIndex={-1}
       >
         <FocusTrapPortalLayersContext.Provider value={portalLayers}>
           <PortalLayerRootContext.Provider value={portalLayerRootId}>
             <PortalLayerDepthContext.Provider value={ownerLayerDepth + 1}>
-              {breadcrumb ? (
+              {hasHeading ? (
                 <header className="ui-modal-header">
-                  <div className="ui-modal-header-breadcrumb" id={headingId}>
-                    {breadcrumb.map((segment, i) => (
-                      <span key={i} className="contents">
-                        {i > 0 ? (
-                          <span className="ui-modal-header-breadcrumb-sep" aria-hidden>
-                            ›
+                  {headerIcon}
+                  <div className="ui-modal-heading">
+                    {breadcrumb ? (
+                      <div className="ui-modal-header-breadcrumb" id={headingId}>
+                        {breadcrumb.map((segment, i) => (
+                          <span key={i} className="contents">
+                            {i > 0 ? (
+                              <span className="ui-modal-header-breadcrumb-sep" aria-hidden>
+                                ›
+                              </span>
+                            ) : null}
+                            {i === breadcrumb.length - 1 ? <strong>{segment}</strong> : <span>{segment}</span>}
                           </span>
-                        ) : null}
-                        {i === breadcrumb.length - 1 ? <strong>{segment}</strong> : <span>{segment}</span>}
-                      </span>
-                    ))}
+                        ))}
+                      </div>
+                    ) : <h2 id={headingId} className="ui-modal-title">{title}</h2>}
+                    {description ? <p id={descriptionId} className="ui-modal-description">{description}</p> : null}
                   </div>
                   <button
                     type="button"
                     className="ui-modal-close focus-ring"
                     onClick={onClose}
-                    aria-label="Close"
+                    aria-label={closeLabel}
+                    disabled={busy}
                   >
                     <Icon name="ph:x" width={14} />
                   </button>
