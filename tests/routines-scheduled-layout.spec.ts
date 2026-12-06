@@ -12,6 +12,7 @@ async function openJobs(page: Page) {
     localStorage.setItem("cave:shell:right-chat-open", "0");
   });
   await page.route(/\/api\/inbox(\?.*)?$/, route => route.fulfill({ json: { ok: true, items: [] } }));
+  await page.route("**/api/milestones", route => route.fulfill({ json: { ok: true, awarded: [] } }));
   const familiars = ["Nova", "Sage"].map(display_name => ({
     id: display_name.toLowerCase(), display_name, role: "Coding familiar", status: "active", icon: "ph:sparkle-fill",
   }));
@@ -65,13 +66,14 @@ for (const width of [1440, 390]) {
     await expect(search).toHaveValue("");
     await expect(scopes.getByRole("button", { name: /^All familiars/ })).toHaveAttribute("aria-pressed", "true");
     await expect(row).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "reduce" });
     for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
       }, [theme, mode]);
       await expect(row.getByText("Daily at 11:30")).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath(`jobs-${width}-${theme}-${mode}.png`) });
+      await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`jobs-${width}-${theme}-${mode}.png`) });
     }
   });
 }
