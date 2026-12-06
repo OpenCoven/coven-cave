@@ -109,3 +109,9 @@ A claim invites the Navigator to attach evidence. Acknowledged intake becomes el
 Next-step instructions enter replay prospectively from the Board next-step summary. Changing only that summary creates a revision. The historical inspector uses the instruction and actor recorded in the selected frame. Older frames may contain an actor without a recorded instruction.
 
 Board generates a receipt marker when it first persists a handoff preparation. Retries return the same marker. Live and replay references show the saved value, including an explicit absence on older records. The marker correlates a future acknowledgment with its preparation. Sender possession of the marker establishes no delivery or acceptance.
+
+### Which Board record proves approval?
+
+The Board inspector offers **Apply proposal** for a specific Enhance recommendation. Its audit record identifies the proposal, action, actor, time and context. The dependency resolution record identifies a dependency, resolver, time and evidence. The next-step record carries a separate `requiresApproval` boolean. The inspector suppresses dispatch while that gate is active. Each record answers a different historical question. [Board inspector](../../src/components/board-inspector.tsx) · [Board record types](../../src/lib/cave-board-types.ts)
+
+Chart Room can report an applied proposal, a resolved dependency or a change in the recorded gate when it has evidence for that particular event. The reviewed Board paths did not establish a human decision record bound to a specific next-step revision. The acceptance check for a human-approved next step remains open pending identification of its authoritative flow by the maintainer. [Enhance operations](../../src/app/api/board/%5Bid%5D/enhance/route.ts) · [Replay event projection](../../src/lib/chart-room-replay.ts)
