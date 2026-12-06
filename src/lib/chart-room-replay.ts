@@ -16,8 +16,10 @@ export function projectReplaySteps(cards: readonly Card[]) {
     nextActor: card.nextStep?.actorFamiliarId ?? null,
     startDate: card.startDate ?? null,
     endDate: card.endDate ?? null,
-    dependencies: (card.dependencies ?? [])
-      .filter(dep => dep.kind !== "task" || (dep.taskId && projects.get(dep.taskId) === (card.projectId ?? null)))
+    ...(card.dependencies != null && (!Array.isArray(card.dependencies) || card.dependencies.some(dep => !dep || typeof dep !== "object"))
+      ? { incompleteDependencies: true } : {}),
+    dependencies: (Array.isArray(card.dependencies) ? card.dependencies : [])
+      .filter(dep => dep && typeof dep === "object" && (dep.kind !== "task" || (dep.taskId && projects.get(dep.taskId) === (card.projectId ?? null))))
       .map(dep => ({ id: dep.id, kind: dep.kind, state: dep.state, taskId: dep.taskId ?? null,
         ...(dep.waitStartedAt ? { waitStartedAt: dep.waitStartedAt } : {}),
         ...(dep.followUpAt ? { followUpAt: dep.followUpAt } : {}),

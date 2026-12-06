@@ -254,6 +254,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       <ChartRoomSchedule label="Recorded schedule" startDate={chosen.startDate} endDate={chosen.endDate}/>
       {chosen.handoff && <><p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p><ChartRoomHandoffReference handoff={chosen.handoff}/></>}
       {chosen.claims?.map(claim => <ChartRoomClaimRecord key={claim.id} claim={claim}/>)}
+      {chosen.incompleteDependencies && <p>Some dependency records were unreadable at this revision.</p>}
       <ul aria-label="Dependencies">{chosen.dependencies.map(dep => {
         const prerequisite = dep.taskId && stepsById.get(dep.taskId);
         return <li key={dep.id}>{dep.kind} · {dep.label} · {dep.state}
