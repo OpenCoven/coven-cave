@@ -204,8 +204,8 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       <output>{revisionLabel}</output>
     </div>
     <p aria-live={playing ? "off" : "polite"}>{currentSummary}</p>
-    <div className="cr-replay-map" tabIndex={0} aria-label="Scrollable historical graph">
-      <svg width={size.width} height={size.height} role="group" aria-label={`Historical graph with ${frame.length} tasks`}>
+    <div className="cr-replay-map" tabIndex={0} onFocusCapture={() => setPlaying(false)} aria-label="Scrollable historical graph">
+      <svg width={size.width} height={size.height} role="group" aria-label={`Historical graph with ${frame.length} ${frame.length === 1 ? "task" : "tasks"}`}>
         <defs><marker id={arrowId} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto">
           <path d="M0 0 L10 5 L0 10 Z" fill="var(--muted-foreground)"/>
         </marker></defs>

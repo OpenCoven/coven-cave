@@ -104,6 +104,15 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(picker).toBeFocused();
   await expect(picker).toHaveValue(submit.id);
   await expect(replay.locator("output")).toContainText("Revision 1");
+  await page.clock.install();
+  await replay.getByRole("button", { name: "Play", exact: true }).press("Enter");
+  await expect(replay.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  const firstNode = replay.getByRole("group", { name: "Historical graph with 1 task" }).getByRole("button");
+  await firstNode.focus();
+  await expect(replay.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await page.clock.runFor(1200);
+  await expect(slider).toHaveAttribute("aria-valuetext", /^Revision 0 · /);
+  await expect(firstNode).toBeFocused();
 });
 
 test("project inactivity threshold persists and opens the matching task", async ({ page }) => {
