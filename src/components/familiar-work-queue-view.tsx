@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@opencoven/ui/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { Disclosure } from "@/components/ui/disclosure";
+import { IconButton } from "@/components/ui/icon-button";
 import { SearchInput } from "@/components/ui/search-input";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
@@ -194,6 +196,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
   // priority band filter, and an in-lane sort toggle. All client-side over
   // the already-fetched queue.
   const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [priorityFilter, setPriorityFilter] = useState<"all" | "p0" | "p1" | "p2plus">("all");
   const [sortMode, setSortMode] = useState<"priority" | "recent">("priority");
   // Scope segment (queue redesign): All vs. Unassigned. "Unassigned" narrows to
@@ -597,9 +600,12 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
           <EmptyState
             icon="ph:warning-circle"
             headline={readinessUnavailable ? "Queue check unavailable" : sourcesUnavailable ? "Queue sources unavailable" : needsGitHub ? "Queue needs GitHub" : projectUnavailable ? "Queue project needs attention" : "Queue needs a project"}
-            subtitle={readinessUnavailable ? readinessFailure : error}
+            subtitle={readinessUnavailable ? "Retry the connection to check this project’s queue." : error}
             actions={
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="fwq-recovery-actions">
+                {readinessUnavailable && readinessFailure && (
+                  <Disclosure summary="Connection details"><p>{readinessFailure}</p></Disclosure>
+                )}
                 {readinessUnavailable || sourcesUnavailable || projectUnavailable ? null : (
                   // Queue setup happens here, on the tab itself — selection
                   // publishes, the subscription resets state, and load()
@@ -618,17 +624,32 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
   }
 
   const q = queue!;
+  const filterCount = Number(Boolean(familiarFilter)) + Number(scope !== "all") + Number(priorityFilter !== "all");
+  const isFiltered = filterCount > 0 || Boolean(search.trim());
+  const resultCount = visibleLanes.reduce((total, lane) => total + lane.items.length, 0);
+  const resetFilters = () => {
+    setFamiliarFilter(null);
+    setScope("all");
+    setSearch("");
+    setPriorityFilter("all");
+    (searchRef.current ?? queueSurfaceRef.current)?.focus({ preventScroll: true });
+  };
 
   return (
-    <div ref={queueSurfaceRef} className="fwq" tabIndex={-1}>
+    <div ref={queueSurfaceRef} className="fwq fwq--results" tabIndex={-1}>
       {/* Meta row (queue redesign) — the live summary with a truthful
           "updated Xm ago" readout, Refresh on the right. The surface title +
           Tasks/Queue tabs live in the hosting board header (embedded). */}
       <header className="fwq-meta">
-        {embedded ? null : <h1 className="fwq-meta-title">Queue</h1>}
+        {embedded ? (
+          <h2 className="fwq-project-name" title={readiness?.project?.root}>
+            <Icon name="ph:git-branch" width={16} aria-hidden />
+            <span>{readiness?.project?.name || "Queue"}</span>
+          </h2>
+        ) : <h1 className="fwq-meta-title">Queue</h1>}
         <p className="fwq-meta-summary">
           {q.total === 0 ? (
-            "No open PRs or ready issues."
+            "0 queue items"
           ) : (
             <>
               <span className="fwq-meta-strong">{q.actionable}</span> actionable
@@ -648,107 +669,122 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
             </>
           ) : null}
         </p>
-        <button
-          type="button"
-          className="fwq-refresh"
-          onClick={() => void load()}
-          aria-label="Refresh queue"
-        >
-          <Icon name="ph:arrow-clockwise" width={14} className="fwq-refresh-icon" aria-hidden />
-          Refresh
-        </button>
+        <IconButton icon="ph:arrow-clockwise" variant="secondary" className="fwq-refresh"
+          aria-label="Refresh queue" title="Refresh queue" onClick={() => void load()} />
       </header>
 
-      {/* Scope segment — All vs. Unassigned (whole-queue split, unfiltered). */}
-      <div className="fwq-scope-row">
-        <div className="fwq-seg" role="group" aria-label="Filter by scope">
-          {(
-            [
-              ["all", "All", scopeCounts.all],
-              ["unassigned", "Unassigned", scopeCounts.unassigned],
-            ] as const
-          ).map(([value, label, count]) => (
-            <button
-              key={value}
-              type="button"
-              className={`fwq-seg-btn${scope === value ? " is-active" : ""}`}
-              aria-pressed={scope === value}
-              onClick={() => setScope(value)}
-            >
-              <span>{label}</span>
-              <span className="fwq-seg-count">{count}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {q.byFamiliar.length > 0 ? (
-        <div className="fwq-familiars" role="group" aria-label="Filter by familiar">
+      {/* Triage toolbar (cave-u2p1): search · priority bands · sort. */}
+      {q.total > 0 && (
+        <div className="fwq-toolbar" role="group" aria-label="Queue triage tools">
+          <SearchInput
+            ref={searchRef}
+            value={search}
+            onValueChange={setSearch}
+            onClear={() => setSearch("")}
+            placeholder="Search title, issue id, PR #…"
+            aria-label="Search the queue"
+            containerClassName="fwq-toolbar-search"
+          />
           <button
             type="button"
-            className={`fwq-chip${familiarFilter === null ? " is-active" : ""}`}
-            aria-pressed={familiarFilter === null}
-            onClick={() => setFamiliarFilter(null)}
+            className="fwq-sort"
+            aria-pressed={sortMode === "recent"}
+            onClick={() => setSortMode((cur) => (cur === "priority" ? "recent" : "priority"))}
+            title={sortMode === "priority" ? "Sort by recently updated" : "Sort by priority and oldest"}
           >
-            All <span className="fwq-chip-count">{q.total}</span>
+            <Icon name={sortMode === "priority" ? "ph:sort-ascending" : "ph:clock"} width={14} aria-hidden />
+            {sortMode === "priority" ? "Priority · oldest" : "Recently updated"}
           </button>
-          {q.byFamiliar.map((r) => (
-            <button
-              key={r.familiar}
-              type="button"
-              className={`fwq-chip${familiarFilter === r.familiar ? " is-active" : ""}`}
-              aria-pressed={familiarFilter === r.familiar}
-              onClick={() => setFamiliarFilter((cur) => (cur === r.familiar ? null : r.familiar))}
-              title={`${r.actionable} actionable of ${r.total}`}
-            >
-              {familiarName(r.familiar)}
-              <span className="fwq-chip-count">{r.actionable}</span>
-            </button>
-          ))}
         </div>
-      ) : null}
+      )}
 
-      {/* Triage toolbar (cave-u2p1): search · priority bands · sort. */}
-      <div className="fwq-toolbar" role="group" aria-label="Queue triage tools">
-        <SearchInput
-          value={search}
-          onValueChange={setSearch}
-          onClear={() => setSearch("")}
-          placeholder="Search title, issue id, PR #…"
-          aria-label="Search the queue"
-          containerClassName="fwq-toolbar-search"
-        />
-        <div className="fwq-seg" role="group" aria-label="Filter by priority">
-          {(
-            [
-              ["all", "All"],
-              ["p0", "P0"],
-              ["p1", "P1"],
-              ["p2plus", "P2+"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className={`fwq-seg-btn fwq-seg-btn--sm${priorityFilter === value ? " is-active" : ""}`}
-              aria-pressed={priorityFilter === value}
-              onClick={() => setPriorityFilter(value)}
-            >
-              {label}
-            </button>
-          ))}
+      {q.total > 0 && (
+        <div className="fwq-filter-panel">
+          <Disclosure summary="Filters" preview={filterCount ? `${filterCount} active` : "All work"}>
+            <div className="fwq-filter-groups">
+              {/* Scope segment — All vs. Unassigned (whole-queue split, unfiltered). */}
+              <div className="fwq-scope-row">
+                <span className="fwq-filter-caption">Assignment</span>
+                <div className="fwq-seg" role="group" aria-label="Filter by scope">
+                  {(
+                    [
+                      ["all", "All", scopeCounts.all],
+                      ["unassigned", "Unassigned", scopeCounts.unassigned],
+                    ] as const
+                  ).map(([value, label, count]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`fwq-seg-btn${scope === value ? " is-active" : ""}`}
+                      aria-pressed={scope === value}
+                      onClick={() => setScope(value)}
+                    >
+                      <span>{label}</span>
+                      <span className="fwq-seg-count">{count}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {q.byFamiliar.length > 0 ? (
+                <div className="fwq-familiars" role="group" aria-label="Filter by familiar">
+                  <span className="fwq-filter-caption">Familiar</span>
+                  <button
+                    type="button"
+                    className={`fwq-chip${familiarFilter === null ? " is-active" : ""}`}
+                    aria-pressed={familiarFilter === null}
+                    onClick={() => setFamiliarFilter(null)}
+                  >
+                    All <span className="fwq-chip-count">{q.total}</span>
+                  </button>
+                  {q.byFamiliar.map((r) => (
+                    <button
+                      key={r.familiar}
+                      type="button"
+                      className={`fwq-chip${familiarFilter === r.familiar ? " is-active" : ""}`}
+                      aria-pressed={familiarFilter === r.familiar}
+                      onClick={() => setFamiliarFilter((cur) => (cur === r.familiar ? null : r.familiar))}
+                      title={`${r.actionable} actionable of ${r.total}`}
+                    >
+                      {familiarName(r.familiar)}
+                      <span className="fwq-chip-count">{r.actionable}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <div className="fwq-priority-row">
+                <span className="fwq-filter-caption">Priority</span>
+                <div className="fwq-seg" role="group" aria-label="Filter by priority">
+                  {(
+                    [
+                      ["all", "All"],
+                      ["p0", "P0"],
+                      ["p1", "P1"],
+                      ["p2plus", "P2+"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`fwq-seg-btn fwq-seg-btn--sm${priorityFilter === value ? " is-active" : ""}`}
+                      aria-pressed={priorityFilter === value}
+                      onClick={() => setPriorityFilter(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </Disclosure>
         </div>
-        <button
-          type="button"
-          className="fwq-sort"
-          aria-pressed={sortMode === "recent"}
-          onClick={() => setSortMode((cur) => (cur === "priority" ? "recent" : "priority"))}
-          title={sortMode === "priority" ? "Sort by recently updated" : "Sort by priority and oldest"}
-        >
-          <Icon name={sortMode === "priority" ? "ph:sort-ascending" : "ph:clock"} width={14} aria-hidden />
-          {sortMode === "priority" ? "Priority · oldest" : "Recently updated"}
-        </button>
-      </div>
+      )}
+      {isFiltered && (
+        <div className="fwq-results-line">
+          <span role="status">{resultCount} of {q.total} items</span>
+          <Button size="xs" variant="ghost" onClick={resetFilters}>Clear filters</Button>
+        </div>
+      )}
 
       {/* Truthful-degradation banners. Text is static (only the tooltip carries
           the raw error) so role=alert doesn't re-announce every failing poll. */}
@@ -797,6 +833,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
             subtitle={
               issuesDegraded
                 ? "No open PRs need attention. Issue lanes are unavailable right now."
+                : prsDegraded ? "No ready issues. Pull request status is unavailable."
                 : "No open PRs need attention and no ready issues are waiting to ship."
             }
           />
@@ -808,19 +845,6 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
               search.trim()
                 ? `No queue item matches “${search.trim()}”.`
                 : "Clear the filters to see the whole queue."
-            }
-            actions={
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setFamiliarFilter(null);
-                  setScope("all");
-                  setSearch("");
-                  setPriorityFilter("all");
-                }}
-              >
-                Clear filters
-              </Button>
             }
           />
         ) : (
@@ -842,6 +866,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
                     <Icon name={LANE_ICON[lane.key]} width={14} className="fwq-lane-icon" aria-hidden />
                     <span className="fwq-lane-title">{lane.title}</span>
                     <span className="fwq-lane-count">{lane.items.length}</span>
+                    <Icon name="ph:caret-right" width={12} className={`fwq-lane-caret${collapsed ? "" : " is-open"}`} aria-hidden />
                   </button>
                 </header>
                 {collapsed ? null : (

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // #6561: a status excluded in the Tasks Filter menu is not drawn at all. Its
 // Kanban column leaves the board instead of staying as an empty column, and
@@ -14,7 +15,12 @@ const card = (id: string, title: string, status: string, lifecycle = "queued", c
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [] } }));
+  const familiar = { id: "sage", display_name: "Sage", status: "active", harness: "codex" };
+  await installCompletedFirstUse(page, {
+    project: { id: "alpha", name: "Alpha", root: "/workspace/alpha" },
+    familiarIds: [familiar.id], actingFamiliarId: familiar.id,
+  });
+  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [familiar] } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/escalations**", (route) => route.fulfill({ json: { ok: true, count: 0 } }));
   await page.route("**/api/board", (route) => route.fulfill({ json: { ok: true, cards: [
@@ -82,7 +88,7 @@ test("Project grouping keeps status filters reachable and hides the No project l
   await page.getByRole("button", { name: "Project", exact: true }).click();
 
   // The hidden status is still listed, still counted, and still hidden.
-  await expect(filter).toContainText("1");
+  await expect(filter).toHaveAccessibleName("Filter tasks · 1 section hidden");
   await expect(page.locator('[data-kanban-column="done"]')).toHaveCount(0);
   await filter.click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Done" })).toHaveAttribute("aria-checked", "false");
@@ -108,6 +114,7 @@ test.describe("phone width", () => {
     const tabs = page.getByRole("tablist", { name: "Filter by status" });
     await tabs.getByRole("tab", { name: /^Done/ }).click();
     await expect(page.getByRole("button", { name: "New Done task" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Clear done tasks" })).toBeVisible();
 
     await page.getByRole("button", { name: /^Filter/ }).click();
     const menu = page.getByRole("menu", { name: "Filter sections" });
@@ -133,4 +140,46 @@ test.describe("phone width", () => {
     await expect(page.getByRole("button", { name: "New Backlog task" })).toBeVisible();
     await expect(page.getByText("Draft the plan")).toBeVisible();
   });
+});
+
+test("icon actions stay named and clearing Done affects only its project lane", async ({ page }) => {
+  const completed = [
+    { ...card("alpha-done", "Alpha shipped", "done"), projectId: "alpha" },
+    { ...card("beta-done", "Beta shipped", "done"), projectId: "beta" },
+  ];
+  const deletes: string[] = [];
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: completed.filter(item => !deletes.includes(item.id)) } }));
+  await page.route("**/api/board/*", route => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    const id = new URL(route.request().url()).pathname.split("/").pop()!;
+    deletes.push(id);
+    return route.fulfill({ json: { ok: true, card: completed.find(item => item.id === id) } });
+  });
+  await page.goto("/?mode=board");
+  const header = page.locator(".board-header");
+  expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBeLessThanOrEqual(50);
+  const tabs = header.getByRole("tablist", { name: "Tasks tabs" });
+  const search = header.locator(".board-token-search input").first();
+  const tabBox = await tabs.boundingBox();
+  const searchBox = await search.boundingBox();
+  expect(tabBox && searchBox && tabBox.x + tabBox.width <= searchBox.x).toBeTruthy();
+  for (const label of ["New task", "Filter tasks", "Select tasks"]) {
+    const action = header.getByRole("button", { name: label, exact: true });
+    await expect(action).toBeVisible();
+    await expect(action).toHaveText("");
+  }
+  await header.getByRole("button", { name: "Select tasks" }).press("Enter");
+  await expect(header.getByRole("button", { name: "Stop selecting" })).toHaveAttribute("aria-pressed", "true");
+  await header.getByRole("button", { name: "Stop selecting" }).press("Enter");
+  await header.getByRole("button", { name: "Project", exact: true }).click();
+  const lane = page.locator('[data-kanban-column="done"]').filter({ hasText: "Alpha shipped" });
+  const trash = lane.getByRole("button", { name: "Clear done tasks" });
+  await trash.press("Enter");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(deletes).toEqual([]);
+  await trash.press("Enter");
+  await page.getByRole("button", { name: "Clear done", exact: true }).click();
+  await expect.poll(() => deletes).toEqual(["alpha-done"]);
+  await expect(page.getByText("Beta shipped", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo", exact: true }).first()).toBeVisible();
 });
