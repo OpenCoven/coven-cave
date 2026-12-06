@@ -140,3 +140,60 @@ test("open native rail survives a fullscreen-sized window restoration", async ({
   await expectExpandedRail(nav);
   await expect(page.getByRole("button", { name: "Close navigation", exact: true })).toHaveAttribute("aria-expanded", "true");
 });
+
+test("collapsed rail sits one step below the panel floor in dark, light and a non-default palette", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  const compact = page.getByRole("complementary", { name: "Compact sidebar" });
+  // Paint a computed colour and read it back, so color-mix() and oklch()
+  // values compare as the sRGB the browser actually renders.
+  const read = () => compact.evaluate((rail) => {
+    const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+    const luminance = (color: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const probe = document.body.appendChild(document.createElement("span"));
+    probe.style.background = "var(--bg-panel)";
+    const panel = luminance(getComputedStyle(probe).backgroundColor);
+    probe.remove();
+    const surface = luminance(getComputedStyle(rail).backgroundColor);
+    const contrast = (color: string) => {
+      const other = luminance(color);
+      return (Math.max(surface, other) + 0.05) / (Math.min(surface, other) + 0.05);
+    };
+    return {
+      panel,
+      surface,
+      idle: contrast(getComputedStyle(rail.querySelector(".sidebar-folder-row:not(.sidebar-folder-row--active)")!).color),
+      active: contrast(getComputedStyle(rail.querySelector(".sidebar-folder-row--active")!).color),
+    };
+  });
+
+  for (const appearance of ["dark", "light", "tide"]) {
+    await page.evaluate((appearance) => {
+      document.documentElement.dataset.mode = appearance === "light" ? "light" : "dark";
+      document.documentElement.dataset.theme = appearance === "tide" ? "tide" : "coven";
+    }, appearance);
+    await expect(page.locator(".shell-nav-panel")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath(`rail-expanded-${appearance}.png`) });
+
+    await page.getByRole("button", { name: "Close navigation", exact: true }).click();
+    await expect.poll(async () => Math.round((await compact.boundingBox())?.width ?? 0)).toBe(48);
+    const colors = await read();
+    expect(colors.surface, `${appearance}: the rail is darker than the panel floor`).toBeLessThan(colors.panel);
+    // Icons are the rail's only content: keep them at the non-text minimum.
+    expect(colors.idle, `${appearance}: idle icons stay legible`).toBeGreaterThanOrEqual(3);
+    expect(colors.active, `${appearance}: the current destination stays legible`).toBeGreaterThanOrEqual(4.5);
+    await page.screenshot({ path: test.info().outputPath(`rail-collapsed-${appearance}.png`) });
+
+    await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
+    await expect(compact).toBeHidden();
+  }
+});
