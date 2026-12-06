@@ -61,7 +61,9 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
   const arrowId = useId();
   const revisions = useMemo(() => [stream.baseline, ...stream.changes], [stream]);
   const savedIndex = cursor?.project === stream.projectId && cursor.epoch === stream.epoch ? revisions.findIndex(r => r.sequence === cursor.sequence) : -1;
-  const [index, setIndex] = useState(savedIndex >= 0 ? savedIndex : revisions.length - 1);
+  const expiredCursor = cursor?.project === stream.projectId && cursor.epoch === stream.epoch &&
+    cursor.sequence < stream.baseline.sequence;
+  const [index, setIndex] = useState(savedIndex >= 0 ? savedIndex : expiredCursor ? 0 : revisions.length - 1);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [openingLive, setOpeningLive] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -176,7 +178,9 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
   return <>
     <p>Historical view · Read only · Coverage from {new Date(stream.baseline.at).toLocaleString()}</p>
     {stream.baseline.sequence > 0 && <p>Earlier revisions have expired. Replay starts at revision {stream.baseline.sequence}.</p>}
-    {cursor && cursor.project === stream.projectId && savedIndex < 0 && <p role="status">Your saved revision is outside the retained history.</p>}
+    {cursor && cursor.project === stream.projectId && savedIndex < 0 && <p role="status">{expiredCursor
+      ? `Your saved revision ${cursor.sequence} has expired. The earliest retained revision is ${stream.baseline.sequence}.`
+      : "Your saved revision is outside the retained history."}</p>}
     <details>
       <summary className="focus-ring">Review progress</summary>
       <p role="status">{reviewed === null ? "Choose a revision to remember where you finished reviewing this project." :

@@ -263,9 +263,10 @@ test("returning to a historical step rechecks its live project and preserves the
     };
     return route.fulfill({ json: { ok: true, cards: liveState === "missing" ? [] : [card] } });
   });
+  let firstRetained = 7;
   await page.route("**/api/board/replay?project=room", route => route.fulfill({ json: { stream: {
-    projectId: "room", epoch: "deleted", baseline: { sequence: 7, at, steps: [step] },
-    changes: [{ sequence: 8, at, steps: [{ ...step, title: "Later brief" }] }],
+    projectId: "room", epoch: "deleted", baseline: { sequence: firstRetained, at, steps: [step] },
+    changes: [{ sequence: firstRetained + 1, at, steps: [{ ...step, title: "Later brief" }] }],
   } } }));
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
@@ -295,5 +296,10 @@ test("returning to a historical step rechecks its live project and preserves the
   await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 7 · /);
   await expect(replay.getByLabel("Inspect a step")).toHaveValue(step.id);
   await expect(replay.getByRole("region", { name: "Recorded step" }).getByRole("heading")).toHaveText(step.title);
+  await replay.getByRole("button", { name: "Return to live", exact: true }).click();
+  firstRetained = 10;
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  await expect(replay.getByText("Your saved revision 7 has expired. The earliest retained revision is 10.")).toBeVisible();
+  await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 10 · /);
   expect(boardWrites).toEqual([]);
 });
