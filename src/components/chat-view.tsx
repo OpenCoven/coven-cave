@@ -9033,7 +9033,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       <div
         ref={scrollRef}
         tabIndex={0}
-        className={`cave-chat-transcript relative h-full min-h-0 overflow-y-auto${showEmptyBackground ? " workspace-empty-field" : ""}`}
+        className="cave-chat-transcript relative h-full min-h-0 overflow-y-auto"
+        data-empty-workspace={showEmptyBackground || undefined}
         onDragOver={!offlineReadOnly && familiarDrag ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setDropHover(true); } : undefined}
         onDragLeave={!offlineReadOnly && familiarDrag ? () => setDropHover(false) : undefined}
         onDrop={!offlineReadOnly && familiarDrag ? handleFamiliarDrop : undefined}

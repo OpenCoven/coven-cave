@@ -46,7 +46,7 @@ export function NewChatLaunch({
     id ? resolved.find((f) => f.id === id)?.display_name : undefined;
 
   return (
-    <section className="cave-launch workspace-empty-field" aria-label="Start a new chat">
+    <section className="cave-launch" data-empty-workspace aria-label="Start a new chat">
       <div className="cave-launch__shell">
         <header className="cave-launch__hero">
           <h2 className="cave-launch__title">Start a new chat</h2>

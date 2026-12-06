@@ -627,7 +627,8 @@ function ProjectRoom({
   );
   return (
     <div
-      className={room.panes.length ? "chat-project-room" : "chat-project-room workspace-empty-field"}
+      className="chat-project-room"
+      data-empty-workspace={!room.panes.length || undefined}
       ref={host}
       role="region"
       data-focus-mode={single ? "single" : expanded ? focusMode : undefined}
