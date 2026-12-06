@@ -80,10 +80,10 @@ export function RowActionButton({ icon, label, text, onClick, disabled }: { icon
  * shape, never the thing that distinguishes it — `prefers-reduced-motion`
  * removes the pulse and the states must still be told apart.
  */
-function CronStatusGlyph({ health, label = cronHealthLabel(health) }: { health: CronHealth; label?: string }) {
+function CronStatusGlyph({ health, label = health === "unverified" ? "Not verified" : cronHealthLabel(health) }: { health: CronHealth | "unverified"; label?: string }) {
   return (
     <span role="img" aria-label={label} title={label} className="rituals-cron-row__status">
-      <span aria-hidden className={`rituals-cron-row__glyph--${health}`} />
+      {health === "unverified" ? <Icon name="ph:question" width={14} aria-hidden /> : <span aria-hidden className={`rituals-cron-row__glyph--${health}`} />}
     </span>
   );
 }
@@ -105,9 +105,8 @@ function AutomationScheduleRow({
   const lifecycle = actions?.lifecycleOf(auto.id) ?? null;
   const isActive = lifecycle?.state === "active";
   const known = lifecycle !== null && lifecycle.state !== "unknown";
-  // An unverified row draws the "off" glyph but names its real state, so the
-  // shape never claims a pause Coven did not report.
-  const health = cronHealth({ status: isActive ? "ACTIVE" : "PAUSED" }, lastRun);
+  const runHealth = cronHealth({ status: "ACTIVE" }, lastRun);
+  const health = known ? (isActive ? runHealth : "paused") : "unverified";
   const glyphLabel = known ? undefined : lifecycle ? lifecycleStateLabel(lifecycle) : "Not verified";
   const freshnessNote = lifecycle ? lifecycleFreshnessNote(lifecycle, (iso) => formatTimestamp(iso, readDateTimePrefs())) : null;
   const control = lifecycle ? lifecycleControl(lifecycle) : null;
@@ -120,7 +119,7 @@ function AutomationScheduleRow({
   const tag = auto.tags[0];
   return (
     <li
-      className={`automation-list-row rituals-cron-row${isActive ? "" : " rituals-cron-row--paused"}`}
+      className={`automation-list-row rituals-cron-row${health === "paused" ? " rituals-cron-row--paused" : ""}`}
       aria-current={selected ? "true" : undefined}
       onClick={() => onSelect(auto)}
     >
@@ -129,7 +128,7 @@ function AutomationScheduleRow({
       <span className="rituals-cron-row__name">
         <button
           type="button"
-          onClick={() => onSelect(auto)}
+          onClick={(event) => { event.stopPropagation(); onSelect(auto); }}
           aria-label={`Open ${auto.name} details`}
           className="rituals-cron-row__label focus-ring"
         >
@@ -160,6 +159,9 @@ function AutomationScheduleRow({
             <FamiliarAvatar key={fid} familiar={familiar} size="md" title={familiar.display_name} />
           ) : null;
         })}
+        {auto.familiars.length === 1 && (
+          <span className="rituals-cron-row__owner">{familiarsById.get(auto.familiars[0])?.display_name ?? auto.familiars[0]}</span>
+        )}
       </span>
 
       <span
@@ -169,7 +171,7 @@ function AutomationScheduleRow({
         style={lastRun ? { color: runStatusColor(lastRun.status, { quietSuccess: true }) } : undefined}
         title={lastRun?.startedAt ? formatTimestamp(lastRun.startedAt, readDateTimePrefs()) : undefined}
       >
-        {lastRun ? `${cronRunVerb(health)} ${relTime(lastRun.startedAt)}` : "—"}
+        {lastRun ? `${cronRunVerb(runHealth)} ${relTime(lastRun.startedAt)}` : "No run recorded"}
       </span>
 
       <span className="rituals-cron-row__sched">
@@ -302,7 +304,7 @@ export function AutomationsPanel({
   return (
     <>
       {inFlightNote ? (
-        <p className="px-1 pb-2 text-[length:var(--text-xs)] [color:var(--text-muted)]!" role="note">{inFlightNote}</p>
+        <p className="rituals-crons-availability" role="note"><Icon name="ph:info" width={14} aria-hidden />{inFlightNote}</p>
       ) : null}
       <AutomationScheduleSection title="Active" items={active}
         failingCount={failingCount}

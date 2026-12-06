@@ -1,8 +1,13 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback, useImperativeHandle } from "react";
+import "@/styles/browser-page.css";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import { BrowserQuickOpen } from "@/components/browser-quick-open";
+import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { useTauriPlatform } from "@/lib/tauri-platform";
 import { withNativeBrowserSequence } from "@/lib/native-browser-lifecycle";
 import {
@@ -27,7 +32,9 @@ import {
 import { registerSurfaceHistoryDelegate } from "@/lib/surface-history";
 import { TabFavicon } from "./browser-tab-favicon";
 import {
+  DOCS_URL,
   HOME_URL,
+  HOME_TAB,
   browserTabTitle,
   loadPinnedTabs,
   loadRailPinned,
@@ -39,9 +46,16 @@ import {
 } from "./browser-tab-state";
 import { useSurfacePreference } from "@/lib/surface-preferences";
 import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
-import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 
 export type { BrowserTab } from "./browser-tab-state";
+
+const browserSites = [
+  { name: "OpenCoven on GitHub", title: "OpenCoven on GitHub", icon: "ph:github-logo", url: "https://github.com/OpenCoven", external: "GitHub" },
+  { name: "OpenCoven docs", title: "OpenCoven docs", icon: "ph:book-open", url: DOCS_URL },
+  { name: "OpenCoven on Discord", title: "OpenCoven on Discord", icon: "ph:discord-logo", url: "https://discord.gg/OpenCoven", external: "Discord" },
+  { name: "OpenCoven on X", title: "OpenCoven on X", icon: "ph:x-logo-bold", url: "https://x.com/OpenCvn", external: "X" },
+] as const;
+
 
 // Browser pane — uses Tauri's child WebviewBuilder under the hood. A real
 // Chromium webview is overlaid on top of the placeholder <div> below; we
@@ -77,11 +91,11 @@ export type BrowserPaneHandle = {
 // BrowserPane loads through next/dynamic (lazy-surfaces), whose wrapper does
 // not forward element refs — a plain prop crosses the boundary losslessly.
 export function BrowserPane({ label = "default", active = true, handleRef, navigationRequest = null, onNavigationConsumed }: { label?: string; active?: boolean; handleRef?: React.Ref<BrowserPaneHandle>; navigationRequest?: BrowserNavigationRequest | null; onNavigationConsumed?: (request: BrowserNavigationRequest) => void }) {
-  const keys = useKeySymbols();
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
   const [bridge, setBridge] = useState<TauriBrowserBridge | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const keys = useKeySymbols();
   const platform = useTauriPlatform();
   const nativeBrowserAvailable = platform === "desktop";
   useEffect(() => {
@@ -98,7 +112,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   const [tabs, setTabs] = useState<BrowserTab[]>(() => loadPinnedTabs());
   const [storedActiveTabId, setStoredActiveTabId, preferencesHydrated] = useSurfacePreference(surfacePreferenceSpecs.browser.activeTabId);
   const [storedAddress, setStoredAddress] = useSurfacePreference(surfacePreferenceSpecs.browser.address);
-  const [activeTabId, setActiveTabId] = useState<string>(() => loadPinnedTabs()[0]?.id ?? "home");
+  const [activeTabId, setActiveTabId] = useState<string>(() => loadPinnedTabs()[0]?.id ?? HOME_TAB.id);
   const [tabTitles, setTabTitles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [addressBar, setAddressBar] = useState<string>(HOME_URL);
@@ -136,23 +150,14 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   const [quickOpen, setQuickOpen] = useState(false);
   const quickOpenRef = useRef(false);
   quickOpenRef.current = quickOpen;
-  const [railHover, setRailHover] = useState(false);
   const [railPinned, setRailPinned] = useState(loadRailPinned);
-  // Rail expands on hover/focus and stays expanded while the quick-open
-  // palette is up so users can verify the active tab visually.
-  const railExpanded = railPinned || railHover || quickOpen;
+  const sitesId = React.useId();
+  const sitesToggle = useRef<HTMLButtonElement>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     saveRailPinned(railPinned);
   }, [railPinned]);
 
-  // Collapsible toolbar. The native page webview is an OS-level overlay that
-  // always renders above the DOM, so the toolbar and the page can never
-  // coexist in the same space. Default collapsed: the page gets the whole
-  // pane. When the toolbar is opened (rail button / Cmd+L) we hide the webview
-  // so the toolbar shows cleanly, then restore the full-pane page on close.
-  const [toolbarOpen, setToolbarOpen] = useState(false);
-  const toolbarOpenRef = useRef(false);
-  toolbarOpenRef.current = toolbarOpen;
   const addressInputRef = useRef<HTMLInputElement | null>(null);
 
   // History per-tab
@@ -168,6 +173,16 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
 
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
   const activeUrl = activeTab?.url ?? HOME_URL;
+  const openTabs = tabs.filter(tab => tab.kind !== "home");
+
+  const externalSite = unavailable && browserSites.find((site) =>
+    "external" in site && site.url === activeUrl.replace(/[?#].*$/, "").replace(/\/$/, ""),
+  );
+  function openInSystemBrowser() {
+    const openWindow = () => window.open(activeUrl, "_blank", "noopener");
+    if (bridge) void bridge.invoke("shell_open", { url: activeUrl }).catch(openWindow);
+    else openWindow();
+  }
 
   function tabLabel(tabId: string) {
     return `${label}-tab-${tabId}`;
@@ -357,12 +372,12 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       if (document.visibilityState !== "visible") return;
       const startedAt = performance.now();
       const rect = surface.getBoundingClientRect();
-      // Hide every webview when the panel is collapsed, the toolbar is open,
+      // Hide every webview when the panel is collapsed, the tab picker is open,
       // OR a DOM overlay (onboarding, a modal, the palette…) renders above
       // the pane. All of those are DOM and the webview is an OS-level overlay
       // that would cover them, so the page yields while any of them shows.
       if (
-        toolbarOpenRef.current ||
+        quickOpenRef.current ||
         rect.width <= 1 ||
         rect.height <= 1 ||
         surfaceIsCovered(surface, rect)
@@ -518,7 +533,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       // — and the bounds loop above only issues IPC on transitions, so it
       // would never re-hide it. The page still loads; the loop re-seats it
       // at the live rect once the cover lifts.
-      const covered = toolbarOpenRef.current || surfaceIsCovered(surface, rect);
+      const covered = quickOpenRef.current || surfaceIsCovered(surface, rect);
       const navigationArgs = withNativeBrowserSequence({
         label: tabLabel(activeTab.id),
         url: activeTab.url,
@@ -549,58 +564,48 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   }, [active, bridge, nativeBrowserAvailable, activeTab?.url, activeTab?.id, acknowledgePendingNavigation, commitAddress]);
 
   // ── Tab actions ───────────────────────────────────────────────────
-  const switchTab = useCallback((id: string) => {
+  const switchTab = useCallback((id: string, availableTabs = tabs) => {
+    const tab = availableTabs.find((candidate) => candidate.id === id);
+    if (!tab) return;
     transientNavigationUrlRef.current = null;
     selectActiveTab(id);
-    const tab = tabs.find((t) => t.id === id);
-    if (tab) {
-      commitAddress(tab.url);
-      historyRef.current[id] ??= { stack: [tab.url], idx: 0 };
-    }
+    commitAddress(tab.url);
+    historyRef.current[id] ??= { stack: [tab.url], idx: 0 };
     setLoading(false);
-    setToolbarOpen(false);
   }, [tabs, selectActiveTab, commitAddress]);
 
-  // Clicking the pane's empty chrome — anything that isn't an interactive
-  // control — toggles the rail pinned-open, giving the pin button a large,
-  // forgiving hit target. The page is a native overlay that never delivers
-  // clicks to the DOM, so in practice this fires on the rail, the footer, and
-  // the toolbar background (when open) — never the page itself.
-  const handleChromeClick = useCallback((e: React.MouseEvent) => {
-    if (quickOpen) return;
-    const target = e.target as HTMLElement;
-    if (target.closest('button, a, input, textarea, select, form, [role="button"]')) return;
-    setRailPinned((v) => !v);
-  }, [quickOpen]);
-
-  const pinCurrentPage = () => {
-    const newId = `pin-${Date.now()}`;
-    const newTab: BrowserTab = {
-      id: newId,
-      url: activeUrl,
-      title: tabTitles[activeTabId] ?? "",
-      pinned: true,
-      kind: "pinned",
-    };
-    const next = [...tabs, newTab];
+  const addTab = () => {
+    const id = crypto.randomUUID();
+    const next: BrowserTab[] = [...openTabs, { id, url: HOME_URL, title: HOME_TAB.title, pinned: true, kind: "pinned" }];
+    if (bridge && !openTabs.length) {
+      void bridge.invoke("browser_close", withNativeBrowserSequence({ label: tabLabel(HOME_TAB.id) }));
+    }
     setTabs(next);
     savePinnedTabs(next);
+    switchTab(id, next);
+    addressInputRef.current?.focus();
+    addressInputRef.current?.select();
   };
 
   const removeTab = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const tab = tabs.find((t) => t.id === id);
-    if (!tab) return;
-    if (bridge) void bridge.invoke("browser_close", withNativeBrowserSequence({ label: tabLabel(id) }));
-    const next = tabs.filter((t) => t.id !== id);
+    const index = openTabs.findIndex((tab) => tab.id === id);
+    if (index < 0) return;
+    const remaining = openTabs.filter((tab) => tab.id !== id);
+    const next = remaining.length ? remaining : [HOME_TAB];
+    if (bridge && !next.some((tab) => tab.id === id)) {
+      void bridge.invoke("browser_close", withNativeBrowserSequence({ label: tabLabel(id) }));
+    }
     setTabs(next);
     savePinnedTabs(next);
     delete historyRef.current[id];
     delete expectedPageLoadRef.current[id];
-    // Closing the ACTIVE tab must fully activate the replacement: setting the
-    // id alone left the address bar, loading state, and history pointing at
-    // the closed tab until the user manually switched (cave-5hnh).
-    if (activeTabId === id) switchTab(next[0]?.id ?? "home");
+    setTabTitles((current) => {
+      const titles = { ...current };
+      delete titles[id];
+      return titles;
+    });
+    if (activeTabId === id) switchTab(next[Math.min(index, next.length - 1)].id, next);
   };
 
   // ── Per-tab navigation ────────────────────────────────────────────
@@ -609,16 +614,19 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     if (persist) transientNavigationUrlRef.current = null;
     expectedPageLoadRef.current[activeTabId] = createExpectedBrowserNavigation(next);
     const nextTabs = tabs.map((t) =>
-      t.id === activeTabId ? { ...t, url: next } : t,
+      t.id === activeTabId ? { ...t, url: next, title: "",
+        ...(persist && next.replace(/\/$/, "") !== HOME_URL ? { pinned: true, kind: "pinned" as const } :
+          !persist && t.kind === "home" ? { kind: "transient" as const } : {}) } : t,
     );
     setTabs(nextTabs);
+    setTabTitles(current => ({ ...current, [activeTabId]: "" }));
     if (persist) commitAddress(next);
     else {
       transientNavigationUrlRef.current = next;
       setAddressBar(next);
     }
 
-    if (!bridge) {
+    if (!bridge || unavailable) {
       const h = historyRef.current[activeTabId] ?? { stack: [activeUrl], idx: 0 };
       if (h.stack[h.idx] !== next) {
         const stack = [...h.stack.slice(0, h.idx + 1), next];
@@ -630,8 +638,6 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     if (persist && updatedActiveTab) {
       savePinnedTabs(nextTabs);
     }
-    // Reveal the page again now that the user has committed a destination.
-    setToolbarOpen(false);
   };
 
   useImperativeHandle(handleRef, () => ({ navigateTo }), [navigateTo]);
@@ -727,302 +733,138 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "[") return;
+      if (e.repeat || e.isComposing || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!paneRef.current?.contains(e.target as Node)) return;
       const target = e.target as HTMLElement;
       const tag = target.tagName?.toLowerCase();
       if (["input", "textarea", "select"].includes(tag) || target.isContentEditable) return;
       e.preventDefault();
+      sitesToggle.current?.focus({ preventScroll: true });
       setRailPinned((v) => !v);
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, []);
 
-  // Cmd/Ctrl+L → open the toolbar & focus the address bar; Escape → close it.
-  // (While the page webview holds focus the main window can't see these keys —
-  // the rail's address button is the always-available trigger.)
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const inPane = !!paneRef.current?.contains(e.target as Node);
-      if ((e.metaKey || e.ctrlKey) && (e.key === "l" || e.key === "L")) {
-        if (!inPane) return;
-        e.preventDefault();
-        hideAllNativeTabsNow();
-        setToolbarOpen(true);
-      } else if (e.key === "Escape" && toolbarOpenRef.current && inPane) {
-        e.preventDefault();
-        setToolbarOpen(false);
-      }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "l") return;
+      if (!paneRef.current?.contains(event.target as Node)) return;
+      event.preventDefault();
+      addressInputRef.current?.focus();
+      addressInputRef.current?.select();
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [hideAllNativeTabsNow]);
-
-  // Focus the address bar when the toolbar opens (after the slide-down).
-  useEffect(() => {
-    if (!toolbarOpen) return;
-    const t = setTimeout(() => addressInputRef.current?.focus(), 60);
-    return () => clearTimeout(t);
-  }, [toolbarOpen]);
+  }, []);
 
   return (
-    <div ref={paneRef} onClick={handleChromeClick} className="browser-pane flex h-full flex-row [background:var(--bg-base)]!">
-      {/* ── Vertical tab rail (auto-hide) ─────────────────────── */}
-      {/* Collapsed by default to a 6px edge handle so the page gets the
-         full viewport width; expands to 48px on hover or keyboard focus.
-         No right border — the rail's oklch(0.11 0.022 293) already provides enough
-         contrast against oklch(0.13 0.022 293) without a hairline.
-         Cmd+K (handled below) remains the primary tab-switcher. */}
-      <div
-        className={[
-          "browser-tab-rail group/rail relative flex flex-col items-center bg-[var(--bg-panel)] py-1.5",
-          "transition-[width] duration-150 ease-out",
-          "w-3.5 hover:w-12 focus-within:w-12",
-          railExpanded ? "!w-12" : "",
-        ].join(" ")}
-        style={{ minWidth: railExpanded ? 48 : 14 }}
-        onMouseEnter={() => setRailHover(true)}
-        onMouseLeave={() => setRailHover(false)}
-        aria-label="Browser tabs"
-      >
-        {/* Tabs only render their content when the rail is expanded so
-            collapsed-state mouse targets stay tiny and the page is not
-            visually crowded. The rail itself remains hoverable in both
-            states because the parent <div> keeps its full height. */}
-        <div
-          className={[
-            "flex w-full flex-1 flex-col items-center transition-opacity duration-150",
-            railExpanded ? "opacity-100" : "pointer-events-none opacity-0",
-          ].join(" ")}
+    <div ref={paneRef} className="browser-pane">
+      <header className="browser-toolbar" aria-label="Browser controls">
+        <h1 className="sr-only">Browser</h1>
+        <IconButton icon="ph:arrow-left-bold" aria-label="Back" title="Back" disabled={!canBack} onClick={goBack} />
+        <IconButton icon="ph:arrow-right-bold" aria-label="Forward" title="Forward" disabled={!canForward} onClick={goForward} />
+        <IconButton icon="ph:arrows-clockwise-bold" aria-label="Reload" title="Reload" onClick={() => {
+          if (bridge && !unavailable) void bridge.invoke("browser_reload", withNativeBrowserSequence({ label: tabLabel(activeTabId) }));
+          else setReloadKey(key => key + 1);
+        }} />
+        {/* Address bar */}
+        <form
+          onSubmit={(e) => { e.preventDefault(); navigateTo(addressBar); }}
+          className="browser-address-form flex flex-1 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-2 py-1 focus-within:border-[var(--accent-presence)]"
         >
-          {/* Pin/unpin toggle at the very top of the rail */}
-          <button
-            type="button"
-            onClick={() => setRailPinned((v) => !v)}
-            title={railPinned ? "Auto-hide tabs" : "Pin tabs open"}
-            className={[
-              "focus-ring mb-1 grid h-7 w-7 shrink-0 place-items-center rounded transition-colors",
-              railPinned
-                ? "text-[var(--accent-presence)] hover:text-[var(--accent-presence)]"
-                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-            ].join(" ")}
-          >
-            <Icon name={railPinned ? "ph:sidebar-simple-fill" : "ph:sidebar-simple"} width={13} />
-          </button>
-          {/* Address bar / toolbar toggle. Lives in the rail because the page
-              webview covers the rest of the pane; this strip never is. */}
-          <button
-            type="button"
-            onClick={() => {
-              if (!toolbarOpenRef.current) hideAllNativeTabsNow();
-              setToolbarOpen((v) => !v);
-            }}
+          {activeUrl.startsWith("https://") && (
+            <Icon name="ph:lock-simple-bold" width={11} className="shrink-0 text-[var(--fg-muted)]" />
+          )}
+          <input
+            ref={addressInputRef}
+            type="text"
+            value={addressBar}
+            onChange={(e) => setAddressBar(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            aria-label="Address bar"
             title={platformizeHint("Address bar (⌘L)", keys)}
-            aria-label="Toggle address bar"
-            className={[
-              "focus-ring mb-1 grid h-7 w-7 shrink-0 place-items-center rounded transition-colors",
-              toolbarOpen
-                ? "text-[var(--accent-presence)] hover:text-[var(--accent-presence)]"
-                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-            ].join(" ")}
-          >
-            <Icon name="ph:magnifying-glass" width={13} />
-          </button>
-        <div role="tablist" aria-orientation="vertical" aria-label="Browser tabs" className="flex w-full flex-col items-center">
-        {tabs.map((tab) => {
-          const isActive = tab.id === activeTabId;
-          const title = browserTabTitle(tab.url, tabTitles[tab.id] ?? tab.title);
-          return (
-            <div
-              key={tab.id}
-              role="tab"
-              tabIndex={0}
-              aria-label={tabTitles[tab.id] ?? tab.title ?? tab.url}
-              aria-selected={isActive}
-              onClick={() => switchTab(tab.id)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  switchTab(tab.id);
-                }
-              }}
-              title={tabTitles[tab.id] ?? tab.title ?? tab.url}
-              className={[
-                "focus-ring-inset browser-tab group relative flex flex-col items-center justify-center gap-0.5 w-full cursor-pointer select-none transition-colors py-2.5",
-                isActive
-                  ? "bg-[var(--bg-elevated)] text-[var(--fg-base)]"
-                  : "text-[var(--fg-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--fg-base)]",
-              ].join(" ")}
-            >
-              {/* Active indicator bar */}
-              {isActive && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 rounded-r-full bg-[var(--accent-presence)]" />
-              )}
-              {/* Favicon / indicator */}
-              <span className="relative flex shrink-0 items-center justify-center">
-                <TabFavicon url={tab.url} title={tabTitles[tab.id] ?? tab.title ?? title} size={20} />
-              </span>
-              {/* Label — only when rail is expanded; favicon-only when collapsed */}
-              {railExpanded ? (
-                <span className="w-[44px] truncate text-center text-[length:var(--text-2xs)] leading-tight">{title}</span>
-              ) : null}
-              {/* Close on hover */}
-              {tabs.length > 1 && (
-                <button
-                  onClick={(e) => removeTab(tab.id, e)}
-                  className="touch-always-visible focus-ring absolute top-1 right-1 rounded opacity-0 group-hover:opacity-60 hover:!opacity-100 focus-visible:opacity-100 text-[var(--fg-muted)] transition-opacity"
-                  aria-label={`Close tab: ${title}`}
-                  title="Close tab"
-                >
-                  <Icon name="ph:x-bold" width={7} />
-                </button>
-              )}
-            </div>
-          );
-        })}
+            placeholder="Search or enter address"
+            className="browser-address-input focus-ring-inset flex-1 rounded bg-transparent text-[length:var(--text-sm)] text-[var(--fg-base)]"
+          />
+          <IconButton className="browser-address-external" icon="ph:arrow-square-out" aria-label="Open in system browser" title="Open in system browser" onClick={openInSystemBrowser} />
+        </form>
+        <div className="browser-shortcuts" role="group" aria-label="OpenCoven sites">
+          <CovenButton size="icon" density="compact" variant="ghost" className="ui-icon-btn" aria-label="Home" title="OpenCoven home" onClick={() => navigateTo(HOME_URL)}>
+            <span className="browser-opencoven-crown" aria-hidden="true" />
+          </CovenButton>
+          {browserSites.map((site) => (
+            <IconButton key={site.url} icon={site.icon} aria-label={site.name} title={site.title} onClick={() => navigateTo(site.url)} />
+          ))}
         </div>
-        {/* Spacer */}
-        <div className="flex-1" />
-        {/* Pin current page */}
-        <button
-          onClick={pinCurrentPage}
-          className="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded text-[var(--fg-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)] transition-colors"
-          title="Pin current page as a tab"
-        >
-          <Icon name="ph:plus" width={13} />
-        </button>
-        </div>{/* end rail content (collapsible) */}
-      </div>
-
-      {/* ── Main area (toolbar + viewport) ──────────────────────── */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* ── Viewport (full-pane webview target) + collapsible toolbar ── */}
-        <div className="relative min-h-0 flex-1 overflow-hidden [background:var(--bg-base)]!">
-          {/* Toolbar — absolute overlay that slides down when open. The page
-              webview is hidden while it's open (see the bounds sync), so the
-              DOM toolbar and the native overlay never fight for the same space. */}
-          {/* The summoned toolbar wears the shared .surface-compact chrome
-              (40px band, hairline, 26px controls) so the browser matches the
-              header family when its chrome IS visible — while staying
-              chromeless (full-viewport page) the rest of the time. It keeps
-              its opaque raised bg since it overlays the page. */}
-          <header
-          className={[
-            "browser-toolbar surface-compact-header absolute inset-x-0 top-0 z-30",
-            "bg-[var(--bg-raised)]",
-            "transition-transform duration-150 ease-out",
-            toolbarOpen ? "translate-y-0" : "pointer-events-none -translate-y-full",
-          ].join(" ")}
-          aria-hidden={!toolbarOpen}
-          inert={!toolbarOpen || undefined}
-        >
-          <h1 className="surface-compact-title">Browser</h1>
-          {/* Back */}
-          <button type="button" onClick={goBack} disabled={!canBack}
-            className="browser-toolbar-button focus-ring grid h-[26px] w-[26px] place-items-center rounded text-[var(--fg-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)] disabled:opacity-30 disabled:cursor-default"
-            title="Back" aria-label="Back">
-            <Icon name="ph:arrow-left-bold" width={13} />
-          </button>
-          {/* Forward */}
-          <button type="button" onClick={goForward} disabled={!canForward}
-            className="browser-toolbar-button focus-ring grid h-[26px] w-[26px] place-items-center rounded text-[var(--fg-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)] disabled:opacity-30 disabled:cursor-default"
-            title="Forward" aria-label="Forward">
-            <Icon name="ph:arrow-right-bold" width={13} />
-          </button>
-          {/* Reload */}
-          <button type="button"
-            onClick={() => {
-              if (bridge) void bridge.invoke("browser_reload", withNativeBrowserSequence({ label: tabLabel(activeTabId) }));
-              else navigateTo(activeUrl);
-            }}
-            className="browser-toolbar-button focus-ring grid h-[26px] w-[26px] place-items-center rounded text-[var(--fg-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)]"
-            title={loading ? "Stop" : "Reload"} aria-label={loading ? "Stop" : "Reload"}>
-            {loading
-              ? <Icon name="ph:x-bold" width={12} />
-              : <Icon name="ph:arrows-clockwise-bold" width={12} />}
-          </button>
-          {/* Address bar */}
-          <form
-            onSubmit={(e) => { e.preventDefault(); navigateTo(addressBar); }}
-            className="browser-address-form flex flex-1 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-2 py-1 focus-within:border-[var(--accent-presence)]"
-          >
-            {activeUrl.startsWith("https://") && (
-              <Icon name="ph:lock-simple-bold" width={11} className="shrink-0 text-[var(--fg-muted)]" />
-            )}
-            <input
-              ref={addressInputRef}
-              type="text"
-              value={addressBar}
-              onChange={(e) => setAddressBar(e.target.value)}
-              onFocus={(e) => e.currentTarget.select()}
-              aria-label="Address bar"
-              placeholder="Search or enter address"
-              className="browser-address-input focus-ring-inset flex-1 rounded bg-transparent text-[length:var(--text-sm)] text-[var(--fg-base)]"
-            />
-          </form>
-          {/* Home */}
-          <button type="button" onClick={() => navigateTo(HOME_URL)}
-            className="browser-toolbar-button focus-ring grid h-[26px] w-[26px] place-items-center rounded text-[var(--fg-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)]"
-            title="Home" aria-label="Home">
-            <Icon name="ph:house-bold" width={13} />
-          </button>
-          {/* Open in system browser */}
-          <button type="button"
-            onClick={() => {
-              if (bridge) {
-                void bridge.invoke("shell_open", { url: activeUrl }).catch(() => {
-                  window.open(activeUrl, "_blank", "noopener");
-                });
-              } else {
-                window.open(activeUrl, "_blank", "noopener");
-              }
-            }}
-            className="browser-toolbar-button focus-ring grid h-[26px] w-[26px] place-items-center rounded text-[var(--fg-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)]"
-            title="Open in system browser" aria-label="Open in system browser">
-            <Icon name="ph:arrow-square-out" width={13} />
-          </button>
-          {/* Close toolbar — restores the full-pane page */}
-          <button type="button" onClick={() => setToolbarOpen(false)}
-            className="browser-toolbar-button browser-toolbar-close focus-ring grid h-[26px] w-[26px] place-items-center rounded text-[var(--fg-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)]"
-            title="Close (Esc)" aria-label="Close address bar">
-            <Icon name="ph:x-bold" width={12} />
-          </button>
-        </header>
-
-        {/* Loading bar — sits just under the toolbar while it's open */}
-        {loading && toolbarOpen && (
-          <div className="absolute inset-x-0 top-10 z-30 h-0.5 overflow-hidden bg-[var(--bg-raised)]">
-            <div
-              className="h-full animate-[browser-progress_1.4s_ease-in-out_infinite] bg-[var(--accent-presence)] [width:60%]!"
-            />
+      </header>
+      <div className="browser-page-body">
+        <aside className="browser-sites" data-open={railPinned} aria-label="Sites">
+          <Button ref={sitesToggle} variant="ghost" className="browser-sites-toggle" aria-label={railPinned ? "Hide sites" : "Show sites"}
+            title={railPinned ? "Hide sites" : "Show sites"} aria-expanded={railPinned} aria-controls={sitesId}
+            aria-keyshortcuts="[" onClick={() => setRailPinned(v => !v)}>
+            <span className="browser-sites-heading">
+              {railPinned && <span>Open tabs</span>}<Icon name="ph:sidebar-simple" width={16} aria-hidden />
+            </span>
+          </Button>
+          <div className="browser-sites-list" id={sitesId} hidden={!railPinned} role="tablist" aria-orientation="vertical" aria-label="Open tabs"
+            onKeyDown={event => {
+              const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+              const current = tabs.indexOf(event.target as HTMLButtonElement);
+              if (current < 0) return;
+              const targets: Record<string, number> = { ArrowDown: (current + 1) % tabs.length, ArrowUp: (current + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 };
+              const next = targets[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              tabs[next].focus();
+              tabs[next].click();
+            }}>
+            {openTabs.map(tab => {
+              const title = browserTabTitle(tab.url, tabTitles[tab.id] || tab.title);
+              const isActive = tab.id === activeTabId;
+              return (
+                <div className="browser-site" data-active={isActive} data-tab-id={tab.id} key={tab.id}>
+                  <Button variant="ghost" role="tab" id={`${sitesId}-tab-${tab.id}`} aria-controls={`${sitesId}-panel`} aria-label={title} aria-selected={isActive} tabIndex={isActive ? 0 : -1} title={tab.url} onClick={() => switchTab(tab.id)}>
+                    <TabFavicon url={tab.url} title={title} size={16} /><span>{title}</span>
+                  </Button>
+                  <IconButton size="xs" icon="ph:x" aria-label={`Close tab: ${title}`} onClick={event => removeTab(tab.id, event)} />
+                </div>
+              );
+            })}
           </div>
-        )}
-
-        {quickOpen && (
-          <BrowserQuickOpen
-            tabs={tabs}
-            activeId={activeTabId}
-            onSelect={switchTab}
-            onClose={() => setQuickOpen(false)}
-          />
-        )}
-        {unavailable ? (
-          <iframe
-            src={activeUrl}
-            title="Browser"
-            className="absolute inset-0 h-full w-full border-0 bg-[var(--bg-base)]"
-            sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
-          />
-        ) : (
-          <div ref={surfaceRef} data-native-browser-viewport className="absolute inset-0" />
-        )}
+          <footer className="browser-sites-footer"><Button variant="ghost" className="browser-sites-new" aria-label="New tab" title="New tab" onClick={addTab}>
+            <Icon name="ph:plus" width={16} aria-hidden />{railPinned && <span>New tab</span>}
+          </Button></footer>
+        </aside>
+        <div className="browser-page-viewport" id={`${sitesId}-panel`} role={openTabs.length ? "tabpanel" : undefined} aria-labelledby={openTabs.length ? `${sitesId}-tab-${activeTabId}` : undefined} aria-busy={loading || undefined}>
+          {quickOpen && (
+            <BrowserQuickOpen
+              tabs={openTabs}
+              activeId={activeTabId}
+              onSelect={switchTab}
+              onClose={() => setQuickOpen(false)}
+            />
+          )}
+          {externalSite && "external" in externalSite ? (
+            <section className="browser-site-handoff" aria-label={externalSite.name}>
+              <Icon name={externalSite.icon} width={24} aria-hidden />
+              <h2>{externalSite.name}</h2>
+              <p>{externalSite.external} requires a separate browser window.</p>
+              <Button size="sm" trailingIcon="ph:arrow-square-out" onClick={openInSystemBrowser}>Open {externalSite.external}</Button>
+            </section>
+          ) : unavailable ? (
+            <iframe
+              key={`${activeTabId}-${reloadKey}`}
+              src={activeUrl}
+              title="Browser"
+              className="absolute inset-0 h-full w-full border-0 bg-[var(--bg-base)]"
+              sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
+            />
+          ) : (
+            <div ref={surfaceRef} data-native-browser-viewport className="absolute inset-0" />
+          )}
+        </div>
       </div>
-      <footer
-        className="shrink-0 border-t border-[var(--border-hairline)] px-3 py-1.5 text-center text-[length:var(--text-2xs)] text-[var(--text-muted)]"
-      >
-        {platformizeHint("⌘L address · ⌘K tabs · ⌘[ back · ⌘] forward · ⌘R reload", keys)} · [ pin rail
-      </footer>
-      </div>{/* end main area */}
     </div>
   );
 }

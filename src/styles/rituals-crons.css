@@ -145,295 +145,115 @@
   border-left: 4px solid transparent;
 }
 
-/* ── Familiar carousel (FamiliarPicker · carousel density) ─────────────────
-   Full-bleed strip that bleeds past the list gutter, so the cards run edge to
-   edge. Cards grow from a 124x56 resting size to 200x84 while the pointer is
-   anywhere in the row — one hover state for the whole strip, not per card, so
-   the row does not reflow under the cursor. */
-/* One gutter, named once. The carousel bleeds past it by exactly the amount the
-   list is inset, so the strip runs edge to edge without either value being
-   hand-copied into the other. */
+/* Keep the header actions together, including the page-focus control. */
+.rituals-crons-header .rituals-search-actions {
+  flex-wrap: nowrap;
+  flex: 0 1 auto;
+}
+.rituals-crons-header .surface-compact-search {
+  flex: 1 1 auto;
+  width: clamp(8rem, 18cqi, 14rem);
+  min-width: 0;
+}
+@container (max-width: 700px) {
+  .rituals-crons-header .rituals-search-actions { flex: 1 0 100%; }
+}
+
 .rituals-crons-panel {
   --rituals-crons-gutter: clamp(var(--space-3), 4vw, var(--space-6));
-
-  padding: var(--space-3) var(--rituals-crons-gutter) var(--space-8);
+  padding: var(--space-4) var(--rituals-crons-gutter) var(--space-8);
 }
 
-/* The strip reserves 76px and the open cards are 84px, so they float over the
-   first group head rather than shoving the whole list down every time the
-   pointer crosses the row. That only reads as deliberate if the raised cards
-   are unambiguously above it — hence the z-index, not just the stacking order
-   a positioned element happens to get. */
 .rituals-fam-carousel {
   position: relative;
-  z-index: 1;
-  height: 76px;
-  margin: 0 calc(-1 * var(--rituals-crons-gutter, var(--space-6))) var(--space-3);
-}
-
-.rituals-fam-carousel--open {
-  z-index: 4;
+  margin-bottom: var(--space-4);
 }
 
 .rituals-fam-carousel__scroll {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
   display: flex;
-  align-items: center;
   gap: var(--space-2);
   overflow-x: auto;
-  overflow-y: visible;
-  padding: 0 var(--rituals-crons-gutter, var(--space-6));
+  padding: var(--space-1);
   scroll-snap-type: x proximity;
   scrollbar-width: none;
-  transition: padding var(--duration-base) var(--ease-standard);
-  user-select: none;
 }
-
-.rituals-fam-carousel__scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.rituals-fam-carousel--open .rituals-fam-carousel__scroll {
-  padding-block: var(--space-2);
-}
-
-.rituals-fam-carousel__fade {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  bottom: var(--space-2);
-  width: 52px;
-  pointer-events: none;
-  transition: opacity var(--duration-base) var(--ease-standard);
-}
-
-.rituals-fam-carousel__fade--left {
-  left: 0;
-  background: linear-gradient(90deg, var(--bg-base) 15%, transparent);
-}
-
-.rituals-fam-carousel__fade--right {
-  right: 0;
-  background: linear-gradient(270deg, var(--bg-base) 15%, transparent);
-}
+.rituals-fam-carousel__scroll::-webkit-scrollbar { display: none; }
 
 .rituals-fam-carousel__nav {
   position: absolute;
-  z-index: 3;
   top: 50%;
-  display: grid;
-  width: 32px;
-  height: 32px;
-  margin-top: calc(-1 * var(--space-4));
+  transform: translateY(-50%);
+  z-index: 2;
+  width: var(--space-8);
+  height: var(--space-8);
+  padding: 0;
+  background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-elevated) 85%, transparent);
-  backdrop-filter: blur(var(--glass-blur));
-  box-shadow:
-    0 4px 14px color-mix(in oklch, var(--shadow-color) 35%, transparent),
-    inset 0 1px 0 color-mix(in oklch, var(--foreground) 7%, transparent);
-  color: var(--text-primary);
-  cursor: pointer;
-  place-items: center;
-  transition:
-    opacity var(--duration-base) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard);
 }
-
-.rituals-fam-carousel__nav:hover {
-  background: var(--bg-hover);
+.rituals-fam-carousel__nav--prev,
+.rituals-fam-carousel__fade--left { left: 0; }
+.rituals-fam-carousel__nav--next,
+.rituals-fam-carousel__fade--right { right: 0; }
+.rituals-fam-carousel__fade {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: var(--space-10);
+  pointer-events: none;
 }
-
-.rituals-fam-carousel__nav--prev {
-  left: var(--space-2);
-}
-
-.rituals-fam-carousel__nav--next {
-  right: var(--space-2);
-}
-
+.rituals-fam-carousel__fade--left { background: linear-gradient(to right, var(--bg-base), transparent); }
+.rituals-fam-carousel__fade--right { background: linear-gradient(to left, var(--bg-base), transparent); }
 .rituals-fam-carousel__nav[hidden],
-.rituals-fam-carousel__fade[hidden] {
-  display: none;
-}
+.rituals-fam-carousel__fade[hidden] { display: none; }
 
 .rituals-fam-card {
-  position: relative;
-  display: flex;
-  width: 124px;
-  height: 56px;
   flex: none;
-  align-items: stretch;
+  max-width: min(17rem, 75%);
+  min-height: var(--space-8);
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
-  background: color-mix(in oklch, var(--bg-raised) 55%, transparent);
-  cursor: pointer;
-  overflow: hidden;
+  background: var(--bg-raised);
+  color: var(--text-secondary);
   scroll-snap-align: start;
-  text-align: left;
-  transform-origin: center center;
-  transition:
-    width var(--duration-base) var(--ease-emphasized),
-    height var(--duration-base) var(--ease-emphasized),
-    transform var(--duration-base) var(--ease-standard),
-    box-shadow var(--duration-base) var(--ease-standard),
-    border-color var(--duration-base) var(--ease-standard),
-    background var(--duration-base) var(--ease-standard);
 }
-
-.rituals-fam-carousel--open .rituals-fam-card {
-  width: 200px;
-  height: 84px;
-}
-
-.rituals-fam-card:hover {
-  transform: scale(1.05);
-}
-
+.rituals-fam-card:hover { background: var(--bg-hover); }
 .rituals-fam-card[aria-pressed="true"] {
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, transparent);
-  background: color-mix(in oklch, var(--accent-presence) 14%, var(--bg-raised));
-  box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent-presence) 30%, transparent);
+  border-color: var(--accent-presence);
+  background: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-raised));
+  color: var(--text-primary);
 }
-
-.rituals-fam-card__art {
-  position: relative;
-  display: grid;
-  width: 56px;
-  height: 56px;
-  flex: none;
-  background: color-mix(in oklch, var(--accent-presence) 13%, var(--bg-raised));
-  overflow: hidden;
-  place-items: center;
-  transition:
-    width var(--duration-base) var(--ease-emphasized),
-    height var(--duration-base) var(--ease-emphasized);
-}
-
-.rituals-fam-carousel--open .rituals-fam-card__art {
-  width: 84px;
-  height: 84px;
-}
-
-/* Only the avatar image fills the art box. A bare `> span` also matched the
-   check badge and the combine card's plus wrapper, and — being more specific
-   than their own class rules — blew both up to fill the whole tile. */
-.rituals-fam-card__art > img {
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-  object-fit: cover;
-  object-position: center 22%;
-}
-
-.rituals-fam-card__check {
-  position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
-  display: grid;
-  width: 15px;
-  height: 15px;
-  border: 2px solid var(--bg-base);
-  border-radius: var(--radius-sm);
-  background: var(--accent-presence);
-  color: var(--accent-presence-foreground);
-  place-items: center;
-}
-
-.rituals-fam-card__body {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-}
-
 .rituals-fam-card__name {
   overflow: hidden;
-  color: var(--text-primary);
-  font-size: var(--text-base);
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* Role + count only exist while the strip is open; they collapse to zero
-   height rather than unmounting so the card's growth stays one transition. */
-.rituals-fam-card__meta {
-  display: flex;
-  min-width: 0;
-  max-height: 0;
-  flex-direction: column;
-  gap: var(--space-1);
-  opacity: 0;
-  overflow: hidden;
-  transition:
-    max-height var(--duration-base) var(--ease-emphasized),
-    opacity var(--duration-fast) var(--ease-standard);
-}
-
-.rituals-fam-carousel--open .rituals-fam-card__meta {
-  max-height: 40px;
-  opacity: 1;
-}
-
-/* A role is free text ("Research familiar", "Memory / reflection"), so it has to
-   ellipsis inside the card rather than run under the next one. */
-.rituals-fam-card__role {
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-wide);
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 .rituals-fam-card__count {
-  align-self: flex-start;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
-  background: color-mix(in oklch, var(--bg-base) 60%, transparent);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
   color: var(--text-secondary);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+}
+.rituals-fam-card--combine { background: transparent; }
+@media (pointer: coarse) {
+  .rituals-fam-card, .rituals-fam-carousel__nav { min-height: var(--touch-target); }
+  .rituals-fam-carousel__nav { min-width: var(--touch-target); }
 }
 
-.rituals-fam-card--combine {
-  border-style: dashed;
-  border-color: var(--border-strong);
-  background: none;
-  color: var(--text-secondary);
-  transition:
-    color var(--duration-base) var(--ease-standard),
-    background var(--duration-base) var(--ease-standard);
-}
-
-.rituals-fam-card--combine:hover {
-  background: color-mix(in oklch, var(--foreground) 5%, transparent);
-  color: var(--text-primary);
-}
-
-.rituals-fam-card--combine .rituals-fam-card__art {
-  background: none;
-}
-
-.rituals-fam-card__plus {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  border: 1px dashed var(--border-strong);
+.rituals-crons-availability {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
-  place-items: center;
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
 }
-
+.rituals-crons-availability svg { flex: none; align-self: center; }
 /* ── Group heads + rows ────────────────────────────────────────────────────
    ACTIVE · 13   1 failing  ────────────────────────────────────────────────── */
 .rituals-crons-group {
@@ -470,6 +290,8 @@
   margin: 0 0 var(--space-5);
   padding: 0;
   list-style: none;
+  display: grid;
+  gap: var(--space-1);
 }
 
 /* The column set is MEASURED, not assumed: the row drops familiars, then the
@@ -482,8 +304,11 @@
   align-items: center;
   grid-template-columns: 22px minmax(0, 1fr) var(--rituals-cron-tail);
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control);
+  background: var(--bg-raised);
   cursor: pointer;
   transition: background var(--duration-fast) var(--ease-standard);
 }
@@ -736,22 +561,35 @@
   }
 }
 
-/* Reduced motion: the row glyph is not the only thing that moves. The carousel
-   animates width, height, transform, opacity and padding, and its nav buttons
-   scroll smoothly — all of it is enhancement, none of it carries meaning. */
 @media (prefers-reduced-motion: reduce) {
-  .rituals-fam-carousel__scroll,
   .rituals-fam-card,
-  .rituals-fam-card__art,
-  .rituals-fam-card__meta,
-  .rituals-fam-carousel__nav,
-  .rituals-fam-carousel__fade {
-    transition: none;
-  }
+  .rituals-fam-carousel__nav { transition: none; }
+}
 
-  .rituals-fam-card:hover {
-    transform: none;
+/* Keep the cadence readable when the detail pane or a phone narrows the list. */
+@container (width < 430px) {
+  .rituals-cron-row {
+    grid-template-columns: var(--space-5) minmax(0, 1fr) auto;
+    grid-template-areas: "status name actions" ". schedule actions";
+    row-gap: var(--space-1);
   }
+  .rituals-cron-row__status { grid-area: status; }
+  .rituals-cron-row__name { grid-area: name; flex-wrap: wrap; }
+  .rituals-cron-row__sched { grid-area: schedule; display: flex; justify-content: start; }
+  .rituals-cron-row__actions { grid-area: actions; }
+  .rituals-cron-row__hover-actions { display: none; }
+}
+.rituals-cron-row__owner {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.rituals-cron-row__avatars { align-items: center; }
+.rituals-cron-row__avatars > .rituals-cron-row__owner {
+  outline: none;
+  margin-left: var(--space-2);
 }
 
 /* Rituals · Overview · Needs you — the Finished group (#5873). Every

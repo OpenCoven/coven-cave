@@ -81,7 +81,7 @@ const BOARD = {
 const ACCESSIBLE_PROJECT = {
   ok: true,
   projects: [
-    { id: "p1", name: "Queue", root: "/repo/queue", access: "write" },
+    { id: "p1", name: "Queue", root: "/repo/queue", access: "write", workspaceFamiliarIds: ["nova"] },
   ],
 };
 
@@ -150,6 +150,7 @@ test.describe("chat boot landing", () => {
     // renders its own ChatNewDashboard while unopened, so an unscoped
     // page-wide `chat-new-dashboard` query now matches two elements.
     await expect(page.getByTestId("chat-main").getByTestId("chat-new-dashboard")).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByTestId("chat-main").locator(".cave-chat-transcript")).toHaveCSS("background-image", /repeating-radial-gradient/);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
@@ -332,6 +333,7 @@ test("booting with no active familiar asks which one instead of picking", async 
   // shut, not merely not-yet-open.
   await expect(launch).toBeVisible();
   await expect(page.getByRole("heading", { name: "Start a new chat" })).toBeVisible();
+  await expect(launch).toHaveCSS("background-image", /repeating-radial-gradient/);
 
   // The launcher no longer lists familiars inline — it delegates actor choice to
   // the shared acting-familiar gate, and that wiring is pinned separately by

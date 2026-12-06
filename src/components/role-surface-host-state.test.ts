@@ -40,7 +40,11 @@ Module._resolveFilename = function resolveTypeScript(request, parent, isMain, op
   return originalResolveFilename.call(this, request, parent, isMain, options);
 };
 
+// The renderer exercises React state. The production bundler handles the focus stylesheet.
+const focusSheet = require.resolve("../styles/surface-focus.css");
+require.cache[focusSheet] = { id: focusSheet, filename: focusSheet, loaded: true, exports: {} };
 const { RoleSurfaceHost } = require("./role-surface-host.tsx");
+delete require.cache[focusSheet];
 const {
   clearRoleSurfacesForTest,
   registerRoleSurface,

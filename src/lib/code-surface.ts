@@ -83,6 +83,9 @@ export const CODE_STEP_ANNOUNCEMENT: Record<CodeWorkbenchStep, string> = {
   review: "Review shown.",
 };
 
+/** Keep aligned with the Coding Desk inspector container query. */
+export const CODE_TRACKER_DETAIL_MIN_WIDTH_PX = 768;
+
 /**
  * Does a measured box have room for a zone that needs `minWidth`?
  *

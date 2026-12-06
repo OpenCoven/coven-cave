@@ -915,7 +915,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
         {/* Compact session toolbar — search, counted status filters, and sort
             stay on one line. Work-kind and view controls live in the overflow
             menu so adding a filter cannot wrap the primary reading path. */}
-        <div className="chat-sessions-toolbar mt-3 flex flex-wrap items-center gap-2 px-4 pb-3">
+        <div className={`chat-sessions-toolbar mt-3 flex items-center gap-2 px-4 pb-3 ${compact ? "flex-wrap" : "flex-nowrap"}`}>
           <div
             role="search"
             aria-label="Sessions"
@@ -962,7 +962,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
 
           {!compact && (
             <>
-              <span role="group" aria-label="Filter sessions by status" className="flex flex-wrap items-center gap-0.5">
+              <span role="group" aria-label="Filter sessions by status" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
                 <Button
                   variant="ghost"
                   size="sm"

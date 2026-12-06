@@ -130,7 +130,7 @@ export function useComposerContextActions(config: ComposerContextProps) {
     ? "Project unavailable"
     : config.projectRoot && config.projectValue === NO_PROJECT_ID
       ? chatProjectName(config.projectRoot, config.projects)
-      : config.allowNoProject || config.projectValue === NO_PROJECT_ID ? "Familiar workspace" : "Choose project";
+      : "Choose project";
   const selectedProjectLabel = selectedProject
     ? `${selectedProject.name}${
         selectedProject.access ? ` · ${projectAccessLabel(selectedProject.access)}` : ""

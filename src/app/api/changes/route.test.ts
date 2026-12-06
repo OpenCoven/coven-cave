@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("./route.ts", import.meta.url), "utf8");
+assert.match(source, /const staticAllowed = resolveAllowedProjectSubpath\(candidate\)[\s\S]*?resolveSessionRootSubpath\(candidate, sessionRoots\)/,
+  "Changes keeps the trusted root and relative path for both allow-lists");
+assert.match(source, /const relative = path\.relative\(\/\* turbopackIgnore: true \*\/ root, resolved\);\s*if \(relative === "\.\." \|\| relative\.startsWith\("\.\." \+ path\.sep\) \|\| path\.isAbsolute\(relative\)\) return null;\s*return path\.join\(\/\* turbopackIgnore: true \*\/ root, relative\) as TrustedRepoRoot;/,
+  "Changes rebuilds a branded working directory only after canonical containment passes");
+assert.match(source, /const allowedTop = await allowedDirectory\(fs\.realpathSync\(\/\* turbopackIgnore: true \*\/ top\)\);\s*const repoRoot = allowedTop && canonicalRepoDirectory\(allowedTop\);/,
+  "Git's repository toplevel must pass the same containment check as the requested directory");
 assert.match(source, /await stampChangedFiles\(files, containedMetadata\(repoRoot\)\)/, "metadata reads are awaited through the bounded, failure-isolated helper");
 // One real path per folder per pass over the list (#5795), not one per file.
 assert.match(source, /function containedMetadata\(repoRoot: string\)[\s\S]{0,200}const realpaths = new Map<string, Promise<string>>\(\);\s*return \(relPath\) => resolveContainedFileMetadata\(repoRoot, relPath, realpaths\);/);
@@ -261,7 +267,7 @@ assert.match(
 // A commit can name the list it was reviewed against (#5745). Under the
 // repository lock, before anything is staged, the tree's current stamps are
 // compared with it and a mismatch is a 409, so nothing is committed unseen.
-assert.match(source, /async function changeSnapshot\(repoRoot: string\)[\s\S]{0,400}stampChangedFiles\(files[\s\S]{0,300}\.sort\(\)/, "the precondition reads the same stamps the status list carries");
+assert.match(source, /async function changeSnapshot\(repoRoot: TrustedRepoRoot\)[\s\S]{0,400}stampChangedFiles\(files[\s\S]{0,300}\.sort\(\)/, "the precondition reads the same stamps the status list carries");
 assert.match(
   source,
   /const expectedChanges = expectedChangeKeys\(body\.expectedChanges\);[\s\S]*?withRepositoryMutation\(root\.repoRoot[\s\S]*?if \(expectedChanges && !targetedPaths\) \{\s*const snapshot = await changeSnapshot\(root\.repoRoot\);\s*if \(!sameChangeKeys\(snapshot\.keys, expectedChanges\)\) return staleCommit\(\);/,

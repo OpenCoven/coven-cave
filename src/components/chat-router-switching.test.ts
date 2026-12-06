@@ -53,7 +53,7 @@ assert.match(
 
 assert.match(
   source,
-  /const chatFamiliar = boundFamiliarId\s*\? sessionFamiliar \?\? selectedViewFamiliar[\s\S]*?retainedFamiliarRef\.current\?\.id === boundFamiliarId/,
+  /const chatFamiliar = boundFamiliarId\s*\? familiars\.find\(\(entry\) => entry\.id === boundFamiliarId\)[\s\S]*?retainedFamiliarRef\.current\?\.id === boundFamiliarId/,
   "An opened session keeps its own familiar even if the current browse roster temporarily omits it",
 );
 
@@ -314,7 +314,7 @@ assert.deepEqual(
 // moving find out of the cluster entirely instead of squeezing it in.
 assert.match(
   chatViewSource,
-  /<\/header>[\s\S]{0,600}?<ChatFindBand/,
+  /<\/header>\s*\)\}[\s\S]*?<ChatFindBand/,
   "the find band renders under the title row, outside the action cluster",
 );
 assert.doesNotMatch(chatViewSource, /<ChatFindBar/, "the inline find widget is retired");

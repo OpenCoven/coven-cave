@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 import {
   runtimeModelInventoryAvailability,
   runtimeModelInventoryFreshness,
@@ -42,7 +43,9 @@ async function failFirstClaudeSend(page: Page, isMobile: boolean) {
     if (mobile) localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("p1"));
   }, isMobile);
   await page.route("**/api/daemon/connection**", (route) => route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }));
-  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Cave", root: "/tmp/cave-retry-fixture", access: "full", familiarIds: ["nova"], defaultFamiliarId: "nova" }] } }));
+  const project = { id: "p1", name: "Cave", root: "/tmp/cave-retry-fixture", access: "write", workspaceFamiliarIds: ["nova"] };
+  await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full" });
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [project] } }));
   await page.route("**/api/familiars**", (route) => route.fulfill({
     json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", icon: "ph:sparkle-fill", harness: state.harness }] },
   }));

@@ -3,7 +3,7 @@
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Textarea as CovenTextarea } from "@opencoven/ui/components/ui/textarea";
 import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Familiar, SessionRow } from "@/lib/types";
 import { useProjects } from "@/lib/use-projects";
 import { useProjectFamiliars } from "@/lib/use-project-familiars";
@@ -62,6 +62,7 @@ export function NewCardModal({
   defaultLabels,
   onCreate,
 }: Props) {
+  const formId = useId();
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [status, setStatus] = useState<CardStatus>(defaultStatus);
@@ -219,7 +220,8 @@ export function NewCardModal({
           </Button>
           <Button
             variant="primary"
-            onClick={create}
+            type="submit"
+            form={formId}
             disabled={!title.trim() || busy || !projectSelectionValid}
           >
             {busy ? "Creating…" : "Create task"}
@@ -227,7 +229,7 @@ export function NewCardModal({
         </>
       }
     >
-      <div className="grid gap-5">
+      <form id={formId} className="grid gap-5" onSubmit={(event) => { event.preventDefault(); void create(); }}>
         <div className="grid gap-3">
           <Field label="Title">
             <CovenInput
@@ -366,7 +368,7 @@ export function NewCardModal({
             {error}
           </div>
         ) : null}
-      </div>
+      </form>
     </Modal>
   );
 }

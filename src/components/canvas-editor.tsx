@@ -1,5 +1,7 @@
 "use client";
 
+import { SurfaceFocusButton } from "@/components/ui/surface-focus";
+
 // Full-surface sketch editor for the Canvas tab (design-handoff redesign).
 // Four modes over the sandboxed sketch iframe: Interact (use the sketch),
 // Select (inspect a component), Comment (pin persisted annotations to
@@ -423,10 +425,12 @@ export function CanvasEditor(props: {
         expanded: expandedRef.current,
       });
       if (action === "clear-selection") {
+        event.preventDefault();
         selectionRef.current = null;
         setSelection(null);
         setAnnouncement("Selection cleared.");
       } else if (action === "exit-expand") {
+        event.preventDefault();
         setExpanded(false);
         setAnnouncement("Sketch restored.");
       }
@@ -988,8 +992,9 @@ export function CanvasEditor(props: {
           {viewportCaption && <span className="canvas-editor__viewport-size" aria-hidden>{viewportCaption}</span>}
         </div>
         <div className="canvas-editor__window-actions" role="group" aria-label="Sketch view">
+          <SurfaceFocusButton />
           <IconButton
-            icon={expanded ? "ph:arrows-in-simple" : "ph:arrows-out-simple"}
+            icon={expanded ? "ph:arrows-in" : "ph:arrows-out"}
             size="lg"
             title="Expand sketch"
             aria-label="Expand sketch"
@@ -999,7 +1004,7 @@ export function CanvasEditor(props: {
           />
           {fullscreenAvailable ? (
             <IconButton
-              icon="ph:frame-corners"
+              icon={nativeFullscreen ? "ph:arrows-in" : "ph:arrows-out"}
               size="lg"
               title={nativeFullscreen ? "Exit full screen" : "Enter full screen"}
               aria-label={nativeFullscreen ? "Exit full screen" : "Enter full screen"}

@@ -27,7 +27,7 @@ async function fixture(page: Page) {
     return route.fulfill({ json: { ok: true, sessions } });
   });
   await page.reload();
-  await page.getByRole("region", { name: "Navigation", exact: true }).getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Chat", exact: true }).click();
   // The title bar renders before the lazily mounted Chat surface, so wait for
   // the surface's own rows, not just the filter control.
   await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
@@ -37,10 +37,16 @@ async function fixture(page: Page) {
 }
 
 /** Leaves the narrow-width popover open, so callers can assert on it. */
-async function filterFamiliar(page: Page, name: string) {
+async function filterFamiliar(page: Page, name: string, multi = false) {
   const filter = await openChatFilter(page);
   await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
-  await page.getByRole("option").filter({ hasText: name }).click();
+  const option = page.getByRole("option").filter({ hasText: name });
+  if (multi) {
+    await option.locator(".familiar-switcher__checkbox").click();
+    await page.keyboard.press("Escape");
+  } else {
+    await option.click();
+  }
   return filter;
 }
 
@@ -63,7 +69,7 @@ test("Chat's filter sits in the title bar at desktop widths, uses shared All sco
   await composer.fill("Draft belongs to B");
   const hash = await page.evaluate(() => location.hash);
   await expect(page.getByTestId("chat-main").getByRole("button", { name: /^Project: Context beta/ })).toBeVisible();
-  await filterFamiliar(page, "Sage");
+  await filterFamiliar(page, "Sage", true);
   await expect(titleBar.getByRole("button", { name: /Switch familiar — current: Sage/ })).toBeVisible();
   await titleBar.getByRole("button", { name: /^Switch familiar/ }).click();
   await expect(page.getByRole("option", { name: /Cody/ })).toBeVisible();
@@ -92,7 +98,7 @@ test("Chat's title-bar selection stays synchronized on other pages", async ({ pa
   const titleBar = chatFilterTitleBar(page);
   await expect(titleBar.getByRole("button", { name: /Switch familiar — current: Sage/ })).toBeVisible();
 
-  const navigation = page.getByRole("region", { name: "Navigation", exact: true });
+  const navigation = page.getByRole("navigation", { name: "Primary", exact: true });
   await navigation.getByRole("button", { name: "Tasks", exact: true }).click();
   const shared = page.locator(".workspace-titlebar-context");
   await expect(titleBar).toHaveCount(0);
@@ -118,7 +124,7 @@ for (const appearance of ["dark", "light", "tide"] as const) {
     const closeNavigation = page.getByRole("button", { name: "Close navigation", exact: true });
     if (await closeNavigation.isVisible()) await closeNavigation.click();
     await page.getByRole("button", { name: "Show chat list", exact: true }).click();
-    await filterFamiliar(page, "Sage");
+    await filterFamiliar(page, "Sage", true);
     const panel = page.getByRole("dialog", { name: "Filter chats", exact: true });
     await expect(panel).toBeVisible();
     const box = await panel.boundingBox();

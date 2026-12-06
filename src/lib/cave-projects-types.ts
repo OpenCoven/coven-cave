@@ -13,6 +13,10 @@ export type CaveProject = {
   name: string;
   root: string;
   color?: string;
+  /** Set by the server when registering a familiar's own directory. */
+  workspaceOwnerId?: string;
+  /** Current workspace associations, resolved on project list reads. */
+  workspaceFamiliarIds?: string[];
   /** Effective familiar access on familiar-scoped reads; absent on the operator registry view. */
   access?: ProjectAccessLevel;
   /** Canonical GitHub repository link (https://github.com/owner/repo), when tied to one. */
@@ -51,6 +55,11 @@ export type CaveProject = {
   createdAt: string;
   updatedAt: string;
 };
+
+export function defaultFamiliarProject(projects: readonly CaveProject[], familiarId?: string | null, preferredId?: string | null) {
+  return projects.find(project => project.id === preferredId)
+    ?? (familiarId ? projects.find(project => project.workspaceFamiliarIds?.includes(familiarId)) : undefined);
+}
 
 /** Normalise a project root path to a canonical forward-slash, no-trailing-slash form. */
 export function normalizeProjectRoot(root: string | null | undefined): string {

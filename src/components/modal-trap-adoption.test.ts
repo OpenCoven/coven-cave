@@ -8,10 +8,13 @@ const FILES = [
   "onboarding-overlay.tsx",
   "github-view.tsx",
   "github-action-popover.tsx",
-  "new-reminder-modal.tsx",
+  "ui/modal.tsx",
   "notification-bell.tsx",
   "message-reader.tsx",
 ];
+
+const reminder = readFileSync(new URL("./new-reminder-modal.tsx", import.meta.url), "utf8");
+assert.match(reminder, /<Modal[\s\S]*?initialFocusRef=\{coarse \? undefined : titleRef\}/, "the reminder uses the shared trapped modal and focuses the title on desktop");
 
 for (const file of FILES) {
   const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");

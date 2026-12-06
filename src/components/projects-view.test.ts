@@ -333,7 +333,7 @@ test("the settings modal also renames and removes from the registry (issue #3710
 // familiars at once) were buried two levels inside that settings tab.
 test("Access, Groups, and Activity are three peer panes", () => {
   assert.match(view, /type ProjectsPane = "access" \| "groups" \| "activity"/, "the surface names its three panes");
-  assert.match(view, /<Tabs<ProjectsPane>/, "the panes use the shared tabs primitive");
+  assert.match(view, /<PageTabs<ProjectsPane>/, "the panes use the shared tabs primitive");
   assert.match(view, /id: "access", label: "Access"/, "Access is a named tab");
   assert.match(view, /id: "groups",\s*label: "Groups",/, "Groups is a named tab, not a section scrolled past");
   assert.match(view, /id: "activity",\s*label: "Activity",/, "Activity is a named tab");

@@ -330,17 +330,11 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
     [familiars, archivedFamiliars],
   );
   const fallbackFamiliar = visibleFamiliars[0] ?? null;
-  const selectedViewFamiliar = view.kind === "chat" && view.familiarId
-    ? familiars.find((entry) => entry.id === view.familiarId) ?? null
-    : null;
-  const sessionFamiliar = activeSession?.familiarId
-    ? familiars.find((entry) => entry.id === activeSession.familiarId) ?? null
-    : null;
   const retainedFamiliarRef = useRef<Familiar | null>(null);
   const boundFamiliarId = activeSession?.familiarId
     ?? (view.kind === "chat" ? view.familiarId : null);
   const chatFamiliar = boundFamiliarId
-    ? sessionFamiliar ?? selectedViewFamiliar
+    ? familiars.find((entry) => entry.id === boundFamiliarId)
       ?? (retainedFamiliarRef.current?.id === boundFamiliarId ? retainedFamiliarRef.current : null)
     : familiar ?? null;
   retainedFamiliarRef.current = chatFamiliar;
@@ -1029,7 +1023,11 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
       }
       const paneSession = sessions.find((entry) => entry.id === paneId);
       if (!paneSession) return [];
-      const paneFamiliar = familiars.find((entry) => entry.id === paneSession.familiarId) ?? chatFamiliar;
+      const paneFamiliar = paneSession.familiarId
+        ? familiars.find((entry) => entry.id === paneSession.familiarId)
+          ?? (chatFamiliar.id === paneSession.familiarId ? chatFamiliar : null)
+        : chatFamiliar;
+      if (!paneFamiliar) return [];
       return [
         {
           id: paneId,

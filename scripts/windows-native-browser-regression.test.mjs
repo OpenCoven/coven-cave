@@ -172,14 +172,14 @@ assert.match(keyInputFunction, /Assert-MainWindowNotGhosted \$MainWindow[\s\S]*A
 assert.match(keyInputFunction, /finally \{[\s\S]*if \(\$keyDown\)[\s\S]*if \(\$controlDown\)[\s\S]*AttachThreadInput\(\$currentThreadId, \[uint32\]\$threadId, \$false\)/);
 assert.match(source, /Invoke-PhysicalDomClick \$MainWindow \$MainTarget "any-inactive-tab" "inactive-tab"/);
 assert.match(source, /Invoke-KeyChord \$MainWindow \(\[byte\]\$VK_K\) -Control/);
-assert.match(source, /Invoke-PhysicalDomClick \$MainWindow \$MainTarget "Toggle address bar" "aria"/);
+assert.match(source, /Invoke-PhysicalDomClick \$MainWindow \$MainTarget "Hide sites" "aria"/);
 assert.match(source, /Invoke-PhysicalDomClick \$MainWindow \$MainTarget "Reload" "aria"/);
 assert.match(source, /Invoke-PhysicalWindowResize/);
 assert.match(source, /inactiveTabCount -ge 1/);
 assert.match(source, /activeTabLabel -and \$s\.activeTabLabel -ne \$activeTabBefore/);
 assert.match(source, /\$s\.quickOpenVisible[\s\S]*\$transition\.quickOpenShown = \$true[\s\S]*-not \$s\.quickOpenVisible[\s\S]*\$transition\.quickOpenHidden = \$true/);
-assert.match(source, /\$s\.addressOverlayVisible[\s\S]*\$transition\.addressOverlayShown = \$true[\s\S]*-not \$s\.addressOverlayVisible[\s\S]*\$transition\.addressOverlayHidden = \$true/);
-assert.match(source, /reloadControl -eq "Reload" -and -not \$s\.loading[\s\S]*reloadControl -eq "Stop" -and \$s\.loading[\s\S]*reloadStarted = \$true[\s\S]*-not \$s\.loading[\s\S]*reloadCompleted = \$true/);
+assert.match(source, /-not \$s\.sitesVisible[\s\S]*\$transition\.sitesCollapsed = \$true[\s\S]*\$s\.sitesVisible[\s\S]*\$transition\.sitesExpanded = \$true/);
+assert.match(source, /reloadControl -eq "Reload" -and -not \$s\.loading[\s\S]*\$s\.toolbarVisible -and \$s\.loading[\s\S]*reloadStarted = \$true[\s\S]*-not \$s\.loading[\s\S]*reloadCompleted = \$true/);
 assert.doesNotMatch(source, /scrollIntoView/, "CDP geometry reads must not mutate the document scroll position");
 assert.match(source, /\[aria-label="Settings"\], \[aria-label="Account \/ settings"\]/);
 assert.match(source, /link\[rel="manifest"\]\[href="\/manifest\.webmanifest"\]/);

@@ -16,8 +16,8 @@ assert.doesNotMatch(workspace, /projectCrew: resolvedProjectCrew/,
   "Global chat browsing is independent of project access");
 assert.doesNotMatch(workspace, /setChatFilterProjectId|setChatFilterFamiliarIds/,
   "Chat does not retain a second unsynchronized selection");
-assert.match(workspace, /preserveSurface: modeRef\.current === "chat"/,
-  "shared Chat browsing preserves the open conversation");
+assert.match(workspace, /onSelectFamiliar: selectFamiliarScope/,
+  "the shared familiar control routes explicit picks to Chat");
 assert.match(workspace, /<ChatSurface[\s\S]*?browseScope=\{chatBrowseScope\}/);
 assert.doesNotMatch(workspace, /composeProjectRoot=\{selectedWorkspaceProject\?\.root \?\? null\}/);
 assert.match(surface, /<SidebarChatsSection[\s\S]*?sessions=\{browseSessions\}/);
@@ -42,21 +42,22 @@ assert.match(router, /key=\{`chat-compose-\$\{viewComposerDraftKey\}-\$\{compose
 const paletteSwitch = workspace.slice(workspace.indexOf('if (intent.kind === "switch-familiar")'), workspace.indexOf('if (intent.kind === "open-session")'));
 assert.match(paletteSwitch, /selectFamiliarScope\(intent\.familiarId\)/);
 assert.doesNotMatch(paletteSwitch, /showFamiliarChatList|goToList/);
-assert.doesNotMatch(workspace, /!opts\?\.multi && !opts\?\.preserveSurface[\s\S]*?routerRef\.current\?\.newChat\(undefined, undefined, id\)/);
+assert.match(workspace, /!opts\?\.multi && !opts\?\.preserveSurface[\s\S]*?router\.goToList\(\);[\s\S]*?quickChatLaunchRef\.current\(\{ familiarId: id \}\)/,
+  "a single explicit switch withdraws the previous composer and launches the chosen actor through the workspace gate");
 assert.doesNotMatch(surface, /onSelectFamiliar=/,
   "Chat has no familiar picker of its own; the top-of-page switcher and the command palette share selectFamiliarScope (#5565)");
 assert.match(surface, /const onFamiliarSelect =[\s\S]*?routerRef\.current\?\.newChat\(undefined, undefined, d\.familiarId\)/,
   "inline familiar Switch also opens a blank compose, not the list");
-assert.match(sidebar, /if \(selectMode\) return;\s*cancelHoverPrefetch\(\);\s*void prefetchConversation\(sessionId\)/);
-assert.match(sidebar, /if \(!selectMode\) hoverPrefetchConversation\(sessionId\)/);
+assert.match(sidebar, /cancelHoverPrefetch\(\);\s*void prefetchConversation\(sessionId\)/);
+assert.match(sidebar, /hoverPrefetchConversation\(sessionId\)/);
 assert.match(sidebar, /onPointerLeave: cancelHoverPrefetch,[\s\S]*?onPointerDown: prefetch,[\s\S]*?onFocus: prefetch,[\s\S]*?onBlur: cancelHoverPrefetch/);
-assert.match(sidebar, /if \(selectMode\) cancelHoverPrefetch\(\);\s*return cancelHoverPrefetch;/,
-  "selection transitions and unmount cancel pending hover intent");
+assert.match(sidebar, /return cancelHoverPrefetch;/,
+  "row replacement and unmount cancel pending hover intent");
 // Pinned and ordinary rows now share ThreadRow. Their actual event behavior is
 // exercised for both placements in chat-sidebar-wiring.behavior.test.ts.
 assert.match(sidebar, /function ThreadRow\([\s\S]*?\{\.\.\.prefetchHandlers\}/,
   "the shared thread button receives prefetch handlers");
-assert.match(sidebar, /if \(selectMode\) return;\s*if \(e\.key === "Enter" && e\.altKey && onOpenInSplit\)/,
+assert.match(sidebar, /if \(e\.key === "Enter" && e\.altKey && onOpenInSplit\)/,
   "keyboard split navigation remains unchanged outside select mode");
 // #5584: the inline card's Switch takes the same eligibility-gated path as
 // "New chat", and its thread links carry the card's own familiar.

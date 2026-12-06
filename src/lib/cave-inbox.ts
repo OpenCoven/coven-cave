@@ -60,6 +60,7 @@ export type InboxItem = {
   createdAt: string;
   updatedAt: string;
   fireAt?: string | null;
+  allDay?: boolean;
   firedAt?: string | null;
   snoozeUntil?: string | null;
   recurrence: Recurrence;
@@ -203,6 +204,7 @@ export type NewItemInput = {
   title: string;
   body?: string;
   fireAt?: string | null;
+  allDay?: boolean;
   recurrence?: Recurrence;
   whenText?: string | null;
   source?: "user" | "agent" | "system";
@@ -233,6 +235,7 @@ export async function createItem(input: NewItemInput): Promise<InboxItem> {
       fireAt: input.fireAt ?? null,
       firedAt: status === "fired" ? now : null,
       snoozeUntil: null,
+      ...(input.allDay !== undefined ? { allDay: input.allDay } : {}),
       recurrence: input.recurrence ?? { type: "none" },
       whenText: input.whenText ?? null,
       source: input.source ?? "user",

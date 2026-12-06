@@ -24,6 +24,7 @@ import { ProjectAvatar } from "@/components/project-avatar";
 import { addChatProject, type CreateProjectOptions } from "@/lib/chat-add-project";
 import { NO_PROJECT_ID } from "@/lib/chat-projects";
 import {
+  defaultFamiliarProject,
   projectForPickerQuery,
   sortProjectsAlphabetically,
   type CaveProject,
@@ -203,7 +204,7 @@ export function ProjectPickerPopover({
   const { announce } = useAnnouncer();
   const pinned = useMemo(() => visible.filter(project => pinnedIds.includes(project.id)), [visible, pinnedIds]);
   const unpinned = useMemo(() => visible.filter(project => !pinnedIds.includes(project.id)), [visible, pinnedIds]);
-  const effectiveDefault = projects.some(project => project.id === defaultId) ? defaultId : null;
+  const effectiveDefault = defaultFamiliarProject(projects, preferenceFamiliarId, defaultId)?.id ?? null;
   function defaultButton(id: string | null, name: string) {
     if (!preferenceFamiliarId) return null;
     const active = effectiveDefault === id;
@@ -375,7 +376,7 @@ export function ProjectPickerPopover({
             {allProjectsLabel}
           </PopoverItem>
         ) : null}
-        {allowNoProject ? (
+        {allowNoProject && !preferenceFamiliarId ? (
           <div className="cave-project-picker__row">
             <PopoverItem
               icon="ph:folder"
@@ -386,9 +387,8 @@ export function ProjectPickerPopover({
                 close();
               }}
             >
-              {preferenceFamiliarId ? "Familiar workspace" : "No project"}
+              No project
             </PopoverItem>
-            {defaultButton(null, "Familiar workspace")}
           </div>
         ) : null}
         {/* cave-ow9f: a capped Recent section pins on top. The A-Z list below

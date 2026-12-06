@@ -682,7 +682,7 @@ describe("FamiliarAnalyticsView", () => {
     const faCss = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
     assert.match(contentSource, /className="fa-stage-grid"/, "the two panels share the stage grid");
     assert.match(faCss, /\.fa-stage-grid \{/, ".fa-stage-grid rule exists");
-    assert.match(faCss, /@media \(max-width: 1180px\)/, "tablet tier folds the stage grid to one column");
+    assert.match(faCss, /@media \(max-width: 1180px\)/, "tablet tier adapts the dock");
     assert.match(faCss, /@media \(max-width: 900px\)/, "narrow tier stacks the whole frame");
     // The rail is a different tree than the expanded dock, so the fold has to
     // be real state — CSS cannot hide a branch that was never rendered.
@@ -701,9 +701,9 @@ describe("FamiliarAnalyticsView", () => {
       "the fixed-height tablet stage provides a scroll path for both stacked evidence panels",
     );
     assert.match(
-      tablet,
-      /\.fa-stage-grid \{[^}]*flex: 0 0 auto/,
-      "the stacked tablet grid keeps its content height instead of shrinking two 320px panels into the viewport",
+      faCss,
+      /\.fa-stage-grid \{[^}]*flex: 0 0 auto[^}]*grid-template-columns: minmax\(0, 1fr\)/,
+      "the evidence panels occupy separate full-width rows at every viewport size",
     );
     // It is a BAND, not a ceiling. Below 900px the frame stacks into a page, so
     // the rail saves nothing — and a rail stretched across the width turns the

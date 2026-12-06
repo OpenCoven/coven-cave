@@ -1,5 +1,5 @@
 // @ts-nocheck
-// The Rituals surface (nav id `inbox`, formerly "Schedules") is the
+// The Routines surface (nav id `inbox`, formerly "Schedules") is the
 // unified schedule home: a week ribbon, Needs-you queue, and manual Log/Agenda
 // switch. Full Calendar and Crons remain secondary operational destinations.
 import assert from "node:assert/strict";
@@ -22,16 +22,16 @@ const mobileTabs = readFileSync(new URL("./mobile-bottom-tabs.tsx", import.meta.
 const notificationBell = readFileSync(new URL("./notification-bell.tsx", import.meta.url), "utf8");
 const slashCommands = readFileSync(new URL("../lib/slash-commands.ts", import.meta.url), "utf8");
 
-// ── The surface is "Rituals" everywhere it's named ──────────────────────────
+// ── The surface is "Routines" everywhere it's named ──────────────────────────
 assert.match(
   navigation,
-  /\{ id: "inbox", label: "Rituals", iconName: "ph:calendar-check"/,
-  "The navigation registry should label the slim surface Rituals",
+  /\{ id: "inbox", label: "Routines", iconName: "ph:calendar-check"/,
+  "The navigation registry should label the slim surface Routines",
 );
 assert.match(
   pageRegistry,
-  /inbox: \{\s*id: "inbox",\s*title: "Rituals",/,
-  "The page registry should call the surface Rituals",
+  /inbox: \{\s*id: "inbox",\s*title: "Routines",/,
+  "The page registry should call the surface Routines",
 );
 assert.match(
   mobileTabs,
@@ -40,12 +40,12 @@ assert.match(
 );
 assert.match(
   notificationBell,
-  /Open Rituals/,
-  "Notification bell routes users to the renamed Rituals surface",
+  /Open Routines/,
+  "Notification bell routes users to the renamed Routines surface",
 );
-// The desktop menu bar dropped its Rituals button (cave-l9slw); the surface is
+// The desktop menu bar dropped its Routines button (cave-l9slw); the surface is
 // reached from the home dashboard, the mobile bottom tabs, the ⌘K palette, the
-// /rituals slash command below and the tray. What still matters here is the
+// /routines slash command below and the tray. What still matters here is the
 // naming rule that button used to carry: nothing may advertise an "Inbox"
 // surface, because none exists — inbox items live in the notification bell.
 assert.doesNotMatch(
@@ -55,61 +55,61 @@ assert.doesNotMatch(
 );
 assert.match(
   slashCommands,
-  /name: "\/rituals", hint: "Rituals", description: "Open Rituals — calendar and scheduled jobs\."/,
-  "A /rituals slash command opens the surface",
+  /name: "\/routines", aliases: \["\/rituals"\], hint: "Routines", description: "Open reminders and scheduled jobs\."/,
+  "The /routines slash command opens the surface",
 );
 assert.match(
   workspace,
-  /case "\/rituals":\s*\n\s*case "\/schedules":\s*\n\s*case "\/automations":\s*\n\s*case "\/inbox":/,
+  /case "\/routines":\s*case "\/rituals":\s*\n\s*case "\/schedules":\s*\n\s*case "\/automations":\s*\n\s*case "\/inbox":/,
   "/rituals plus legacy /schedules, /automations and /inbox aliases route to the inbox mode",
 );
 
 // ── Unified overview model ──────────────────────────────────────────────────
 assert.match(
   automations,
-  /type AutomationTab = "overview" \| "calendar" \| "crons"/,
-  "Surface exposes Overview, Calendar, and Crons modes",
+  /type AutomationTab = "overview" \| "crons"/,
+  "Surface exposes Overview and scheduled jobs",
 );
 assert.match(
   automations,
-  /import\s+\{\s*Tabs,\s*type\s+TabItem\s*\}\s+from\s+"@\/components\/ui\/tabs";/,
-  "Rituals imports the shared Tabs primitive",
+  /import\s+\{\s*PageTabs,\s*type\s+TabItem\s*\}\s+from\s+"@\/components\/ui\/tabs";/,
+  "Routines imports the shared Tabs primitive",
 );
 assert.match(
   automations,
-  /const\s+RITUAL_TABS\s*=\s*\[[\s\S]{0,300}\{\s*id:\s*"overview",\s*label:\s*"Overview"\s*\}[\s\S]{0,160}\{\s*id:\s*"calendar",\s*label:\s*"Calendar"\s*\}[\s\S]{0,160}\{\s*id:\s*"crons",\s*label:\s*"Scheduled jobs"\s*\}[\s\S]{0,240}satisfies\s+ReadonlyArray<TabItem<AutomationTab>>/,
-  "RITUAL_TABS should define Overview, Calendar, and Crons as typed shared tab items",
+  /const\s+RITUAL_TABS\s*=\s*\[[\s\S]{0,300}\{\s*id:\s*"overview",\s*label:\s*"Overview"\s*\}[\s\S]{0,160}\{\s*id:\s*"crons",\s*label:\s*"Scheduled jobs"\s*\}[\s\S]{0,240}satisfies\s+ReadonlyArray<TabItem<AutomationTab>>/,
+  "RITUAL_TABS should define Overview and Scheduled jobs as typed shared tab items",
 );
 assert.match(
   automations,
-  /<Tabs[\s\S]{0,200}items=\{RITUAL_TABS\}[\s\S]{0,120}value=\{activeTab\}[\s\S]{0,120}onChange=\{selectTabTracked\}[\s\S]{0,120}ariaLabel="Rituals sections"[\s\S]{0,120}idPrefix="automations"/,
-  "Rituals tabs should be driven by the shared Tabs component with accessible wiring",
+  /<PageTabs[\s\S]{0,200}items=\{RITUAL_TABS\}[\s\S]{0,120}value=\{activeTab\}[\s\S]{0,120}onChange=\{selectTabTracked\}[\s\S]{0,120}ariaLabel="Routines sections"[\s\S]{0,120}idPrefix="automations"/,
+  "Routines tabs should be driven by the shared Tabs component with accessible wiring",
 );
 // The header keeps the shared compact chrome on every tab and layers the
-// Rituals Redesign glass band on Crons only, so the class list is composed
+// Routines Redesign glass band on Crons only, so the class list is composed
 // rather than literal — match the stable prefix, not the whole string.
 const ritualsHeaderStart = automations.search(
   /<div className=\{?`?surface-compact-header rituals-overview__header/,
 );
-const ritualsTabsStart = automations.indexOf("<Tabs", ritualsHeaderStart);
+const ritualsTabsStart = automations.indexOf("<PageTabs", ritualsHeaderStart);
 const hiddenPanelsStart = automations.indexOf(
   "{RITUAL_TABS.filter((tab) => tab.id !== activeTab)",
   ritualsHeaderStart,
 );
-assert.ok(ritualsHeaderStart >= 0, "Rituals compact header must exist");
+assert.ok(ritualsHeaderStart >= 0, "Routines compact header must exist");
 assert.ok(
   ritualsTabsStart > ritualsHeaderStart && ritualsTabsStart < hiddenPanelsStart,
-  "Rituals tabs live inside the compact header instead of consuming a second chrome row",
+  "Routines tabs live inside the compact header instead of consuming a second chrome row",
 );
 assert.match(
   automations.slice(ritualsTabsStart, hiddenPanelsStart),
-  /bordered=\{false\}[\s\S]{0,120}className="rituals-command-tabs"/,
-  "Inline Rituals tabs reuse the header divider for a flush active indicator",
+  /className="rituals-command-tabs"/,
+  "Inline Routines tabs reuse the header divider for a flush active indicator",
 );
 assert.match(
   compactCalendarStyles,
   /\.rituals-command-tabs\s*\{[^}]*margin-bottom:\s*-5px;/,
-  "Inline Rituals tabs offset the compact header inset so their indicator meets the divider",
+  "Inline Routines tabs offset the compact header inset so their indicator meets the divider",
 );
 assert.doesNotMatch(
   automations,
@@ -138,13 +138,13 @@ assert.doesNotMatch(
 );
 assert.match(
   automations,
-  /const \[storedActiveTab, setStoredActiveTab\] = useSurfacePreference\(surfacePreferenceSpecs\.schedules\.activeTab\);[\s\S]*const activeTab = deepLinkTab \?\? storedActiveTab/,
+  /const \[storedActiveTab, setStoredActiveTab\] = useSurfacePreference\(surfacePreferenceSpecs\.schedules\.activeTab\);[\s\S]*const activeTab = deepLinkTab \?\? \(storedActiveTab === "crons" \? "crons" : "overview"\)/,
   "Surface restores the unified overview tab preference unless a deep link asks otherwise",
 );
-assert.match(automations, /<h1[\s\S]*?>\s*Rituals\s*<\/h1>/, "Surface header reads Rituals");
+assert.match(automations, /<h1[\s\S]*?>\s*Routines\s*<\/h1>/, "Surface header reads Routines");
 assert.match(
   automations,
-  /aria-label="Toggle events ribbon"[\s\S]*Needs you · \{needs\.asks\.length\}[\s\S]*aria-label="Show ritual log"[\s\S]*aria-label="Show agenda thread"/,
+  /aria-label="Toggle events ribbon"[\s\S]*Needs you · \{needs\.asks\.length\}[\s\S]*aria-label="Show routine log"[\s\S]*aria-label="Show agenda thread"/,
   "overview follows the handoff hierarchy: week ribbon, Needs-you queue, then Log/Agenda",
 );
 assert.match(
@@ -159,14 +159,14 @@ assert.match(
 );
 assert.match(
   workspace,
-  /initialTab=\{mode === "calendar" \|\| variant === "calendar" \? "calendar" : "overview"\}/,
-  "Workspace lands on the overview unless the mode or page variant asks for Calendar",
+  /mode === "calendar" \|\| \(mode === "inbox" && variant === "calendar"\) \? \(\s*<CalendarView/,
+  "Direct Calendar and saved Routines Calendar panes mount CalendarView",
 );
-assert.match(automations, /sessionStorage\.setItem\("cave:calendar:pending-open-date", day\.key\)[\s\S]{0,100}selectTab\("calendar"\)/, "a ribbon day queues its date before Calendar mounts");
+assert.match(automations, /sessionStorage\.setItem\("cave:calendar:pending-open-date", day\.key\)[\s\S]{0,140}"cave:navigate-mode"[\s\S]{0,35}mode: "calendar"/, "a ribbon day queues its date before Calendar mounts");
 assert.match(calendar, /sessionStorage\.getItem\("cave:calendar:pending-open-date"\)[\s\S]{0,180}openDateValue\(pendingDate\)/, "Calendar consumes a queued ribbon date on mount");
 assert.match(calendar, /addEventListener\("cave:calendar:open-date", openDate\)/, "Calendar accepts a day selected from the overview ribbon");
 assert.match(calendar, /setDeepLinkAnchor\(next\);[\s\S]{0,140}setDeepLinkViewMode\("day"\)/, "a ribbon day opens the matching single-day calendar without overwriting saved navigation preferences");
-assert.match(calendar, /mobileRibbonDayOpen && viewMode === "day"/, "mobile preserves an explicitly selected ribbon day instead of forcing Agenda");
+assert.match(calendar, /phoneView \?\? \(viewMode === "day"/, "mobile preserves an explicitly selected ribbon day instead of forcing Agenda");
 assert.doesNotMatch(
   compactCalendarStyles,
   /\.rituals-overview__events,\s*\.rituals-overview__lower\s*\{[^}]*width:\s*min\(920px,\s*100%\)/,
@@ -231,11 +231,11 @@ assert.match(automations, /function useRitualNow\(\): Date \| null[\s\S]{0,560}s
 assert.match(automations, /ritualNow \? buildRitualWeek\(inboxVisible, ritualNow\) : \[\]/, "the week ribbon waits for the browser-local date before derivation");
 assert.doesNotMatch(navigation, /\{ id: "flow", label: "Flow"/, "Flow nav is hidden from the active branch");
 
-assert.doesNotMatch(automations, /listFlows\(\)/, "Rituals does not load flow docs");
-assert.doesNotMatch(automations, /runFlow\(flow\.id\)/, "Rituals does not run flows");
-assert.doesNotMatch(automations, /navigateToMode\("flow"\)/, "Rituals does not route into Flow");
+assert.doesNotMatch(automations, /listFlows\(\)/, "Routines does not load flow docs");
+assert.doesNotMatch(automations, /runFlow\(flow\.id\)/, "Routines does not run flows");
+assert.doesNotMatch(automations, /navigateToMode\("flow"\)/, "Routines does not route into Flow");
 assert.doesNotMatch(workspace, /mode === "flow" \?\s*\(\s*<FlowView/, "Persisted Flow mode does not render FlowView on the active branch");
-assert.match(workspace, /if \(next === "flow"\) \{[\s\S]{0,600}?commitMode\("inbox"\)/, "Flow navigation events normalize to Rituals via setMode's alias funnel (cave-m4ih.3)");
+assert.match(workspace, /if \(next === "flow"\) \{[\s\S]{0,600}?commitMode\("inbox"\)/, "Flow navigation events normalize to Routines via setMode's alias funnel (cave-m4ih.3)");
 
 // ── Crons tab · `Rituals Redesign.dc.html` ──────────────────────────────────
 // The frame's own annotations scope it: the sidebar is "out of scope" and the
@@ -304,7 +304,7 @@ assert.doesNotMatch(
 );
 assert.match(
   scheduleList,
-  /\$\{cronRunVerb\(health\)\} \$\{relTime\(lastRun\.startedAt\)\}/,
+  /\$\{cronRunVerb\(runHealth\)\} \$\{relTime\(lastRun\.startedAt\)\}/,
   "the last-run cell reads verb + state — a bare \"Run <date>\" is the ambiguity the handoff spec files as a P1",
 );
 assert.doesNotMatch(
@@ -340,7 +340,7 @@ assert.match(
 );
 assert.match(
   familiarCarousel,
-  /role="group"[\s\S]{0,120}aria-label="Filter crons by familiar"/,
+  /role="group"[\s\S]{0,120}aria-label="Filter jobs by familiar"/,
   "the familiar carousel is a toggle GROUP, not a listbox — the strip also carries the non-option combine action",
 );
 assert.match(

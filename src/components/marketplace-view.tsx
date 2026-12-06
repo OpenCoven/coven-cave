@@ -18,7 +18,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
-import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { PageTabs, type TabItem } from "@/components/ui/tabs";
 import { StandardSelect } from "@/components/ui/select";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { MarketplaceCard } from "@/components/marketplace/marketplace-card";
@@ -633,7 +633,7 @@ export function MarketplaceViewSurface({
     // on a wide screen (same pattern as chat's chatlist/composer containers).
     <section className="marketplace-view @container/marketplace flex min-h-0 flex-1 flex-col bg-[var(--bg-base)]">
       {/* Compact header — one slim topmost band (shared .surface-compact
-          chrome with Rituals and the GitHub surface): small title, size-sm
+          chrome with Routines and the GitHub surface): small title, size-sm
           segment section tabs (live counts, subtitle as tooltip), scoped
           search on the right. The shared Tabs primitive supplies
           role=tablist/tab, roving tabindex, and the marketplace-tab / panel
@@ -646,14 +646,12 @@ export function MarketplaceViewSurface({
         )}
         className="surface-compact-header"
         filters={(
-          <Tabs
+          <PageTabs
             items={sectionTabs}
             value={section}
             onChange={selectSectionTracked}
             ariaLabel="Marketplace sections"
             idPrefix="marketplace"
-            variant="segment"
-            size="sm"
             className="surface-compact-tabs"
           />
         )}

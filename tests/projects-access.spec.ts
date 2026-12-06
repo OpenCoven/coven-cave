@@ -140,7 +140,7 @@ test("the ledger, the views, and the bulk band all drive the same map", { tag: "
   await expect(key.nth(2)).toHaveText(/1 No access/);
 
   // Rows view floats granted projects to the top of one dense list.
-  await page.getByRole("button", { name: "Rows" }).click();
+  await page.getByRole("button", { name: "Rows", exact: true }).click();
   await expect(page.locator(".projects-access-tr").first()).toContainText("nova");
   await expect(page.locator(".projects-access-card")).toHaveCount(0);
 

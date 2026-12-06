@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { sidebarSectionFor } from "../lib/workspace-navigation.ts";
 import {
   paletteDestinations,
   sidebarDestinations,
@@ -17,8 +18,8 @@ const sidebarFooter = readFileSync(new URL("./sidebar-footer.tsx", import.meta.u
 
 assert.deepEqual(
   sidebarDestinations().map(({ id }) => id),
-  ["chat", "board", "inbox", "canvas", "grimoire"],
-  "sidebar destinations stay policy-driven, in one flat list with Chat first",
+  ["chat", "familiar", "board", "calendar", "inbox", "browser", "canvas", "grimoire"],
+  "sidebar destinations stay policy-driven, with Chat first",
 );
 assert.match(
   sidebar,
@@ -30,18 +31,14 @@ assert.match(
   /const allDestinations = sidebarDestinations\(\);/,
   "SidebarMinimal takes its rows from the shared sidebarDestinations() policy",
 );
-// The list is split into Navigation and Explore on the registry's own `quiet`
-// flag — not by naming destinations in the component (cave-fh9so).
-assert.match(
-  sidebar,
-  /primaryDestinations = allDestinations\.filter\(\(entry\) => entry\.nav !== "quiet"\)/,
-  "Navigation holds every non-quiet destination",
-);
-assert.match(
-  sidebar,
-  /exploreDestinations = allDestinations\.filter\(\(entry\) => entry\.nav === "quiet"\)/,
-  "Explore holds the quiet destinations, split on the registry flag",
-);
+for (const [section, expected] of Object.entries({
+  workspace: ["chat", "familiar"],
+  planning: ["board", "calendar", "inbox"],
+  explore: ["browser", "canvas", "grimoire"],
+})) {
+  const rows = sidebarDestinations().filter(row => sidebarSectionFor(row.id, row.nav === "quiet") === section);
+  assert.deepEqual(rows.map(row => row.id), expected);
+}
 assert.doesNotMatch(
   sidebar,
   /"marketplace"|"grimoire"/,
@@ -75,7 +72,7 @@ assert.doesNotMatch(
 
 assert.deepEqual(
   paletteDestinations().map(({ id }) => id),
-  ["chat", "inbox", "board", "browser", "canvas", "marketplace", "grimoire"],
+  ["browser", "calendar", "chat", "familiar", "inbox", "board", "canvas", "marketplace", "grimoire"],
   "Palette destinations stay policy-driven",
 );
 assert.match(

@@ -3,7 +3,7 @@
 /**
  * ChatFamiliarView — the chat surface's Familiar tab.
  *
- * Skills-page design handoff (cave-moig), scoped to the ACTIVE familiar
+ * Familiar page (cave-moig), scoped to the ACTIVE familiar
  * (cave-k8b0a): the tab describes who you're chatting with — the app-wide
  * scope dropdown at the top-left of the sidebar is the ONLY place a familiar
  * is switched, so the tab hosts no roster of its own. An identity hero
@@ -21,13 +21,13 @@
 // sheet ships with this chunk rather than with every route.
 import "@/styles/settings-familiars.css";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVisualViewport } from "@/lib/use-viewport";
 import type { Familiar } from "@/lib/types";
 import { Icon } from "@/lib/icon";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
-import { Tabs } from "@/components/ui/tabs";
+import { PageTabs } from "@/components/ui/tabs";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import { Button } from "@/components/ui/button";
 import { StandardSelect, type StandardSelectOption } from "@/components/ui/select";
@@ -42,7 +42,7 @@ import {
   isBindableRuntimeChoice,
   type AdapterReport,
 } from "@/lib/harness-adapters";
-import { consumeFamiliarSettingsPending, type FamiliarSettingsTab } from "@/lib/chat-tab-events";
+import { CHAT_OPEN_SKILLS_EVENT, consumeSkillsTabPending, consumeFamiliarSettingsPending, type FamiliarSettingsTab } from "@/lib/chat-tab-events";
 import { openFamiliarStudioSettingsTab } from "@/lib/familiar-studio-context";
 import { listVoiceProviders } from "@/lib/voice/registry";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
@@ -51,8 +51,6 @@ import { relativeTime } from "@/lib/relative-time";
 import { FamiliarSkillsSection } from "@/components/familiar-tab-skills";
 import { FamiliarIdentitySection } from "@/components/familiar-tab-identity";
 import { FamiliarMcpSection } from "@/components/familiar-tab-mcp";
-import { FamiliarAnalyticsSection } from "@/components/familiar-tab-analytics";
-import { FamiliarMemorySection } from "@/components/familiar-tab-memory";
 import { FamiliarSettingsSection } from "@/components/familiar-tab-settings";
 import "@/styles/familiar-tab.css";
 import { whenStartupSettled } from "@/lib/startup-gate";
@@ -487,7 +485,7 @@ function FamiliarScopeOverview({
 
 // ── Section tabs ─────────────────────────────────────────────────────────────
 
-type FamiliarSectionId = "identity" | "skills" | "mcp" | "analytics" | "memory" | "settings";
+type FamiliarSectionId = "identity" | "skills" | "mcp" | "settings";
 
 function revealPanelFocus(panel: HTMLElement | null, target: Element | null, visualViewport: { height: number; offsetTop: number }) {
   if (!panel || !(target instanceof HTMLElement) || !panel.contains(target)) return;
@@ -516,15 +514,14 @@ function FamiliarCapabilityPanel({
 }) {
   const harnessId = familiar.harness ?? "codex";
   const snapshot = useCapabilitySnapshot(harnessId);
-  // Skills is the section this handoff is named for — it opens first.
-  // Identity / Skills / MCP / Analytics / Memory are a level below the chat
-  // scope strip, and the composer's "Manage skills" lands straight on one.
+  // Visiting Familiar starts on Identity. Explicit Skills and Settings handoffs select their destination.
   const {
     value: section,
     select: selectSection,
     show: setSection,
-  } = useSurfaceHistory<FamiliarSectionId>({ id: "familiar:capability", initial: "skills" });
+  } = useSurfaceHistory<FamiliarSectionId>({ id: "familiar:capability", initial: "identity" });
   const [settingsTab, setSettingsTab] = useState<FamiliarSettingsTab | undefined>();
+  const sectionTabPrefix = useId();
   const sectionTabsRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const viewport = useVisualViewport();
@@ -545,6 +542,13 @@ function FamiliarCapabilityPanel({
     observer?.observe(panel.parentElement ?? panel);
     return () => { observer?.disconnect(); panel.style.removeProperty("max-height"); };
   }, [shortViewport, viewport.height, viewport.offsetTop]);
+
+  useEffect(() => {
+    const openSkills = () => { if (consumeSkillsTabPending()) setSection("skills"); };
+    openSkills();
+    window.addEventListener(CHAT_OPEN_SKILLS_EVENT, openSkills);
+    return () => window.removeEventListener(CHAT_OPEN_SKILLS_EVENT, openSkills);
+  }, [setSection]);
 
   useEffect(() => {
     const target = consumeFamiliarSettingsPending();
@@ -596,6 +600,21 @@ function FamiliarCapabilityPanel({
   return (
     <div ref={panelRef} className="familiar-tab__main" data-short-viewport={shortViewport ? "true" : undefined}
       onFocusCapture={event => { if (shortViewport) revealPanelFocus(panelRef.current, event.target, viewport); }}>
+      <div ref={sectionTabsRef} className="familiar-tab__tabs">
+        <PageTabs<FamiliarSectionId>
+          items={[
+            { id: "identity", label: "Identity" },
+            { id: "skills", label: "Skills", count: snapshot.loading ? undefined : data.skillCount },
+            { id: "mcp", label: "MCP" },
+            { id: "settings", label: "Settings" },
+          ]}
+          value={section}
+          onChange={selectSection}
+          idPrefix={sectionTabPrefix}
+          ariaLabel="Familiar sections"
+        />
+      </div>
+
       <FamiliarIdentityHero
         familiar={familiar}
         harnesses={snapshot.harnesses}
@@ -618,25 +637,7 @@ function FamiliarCapabilityPanel({
         </div>
       ) : null}
 
-      <div ref={sectionTabsRef} className="familiar-tab__tabs">
-        <Tabs<FamiliarSectionId>
-          items={[
-            { id: "identity", label: "Identity" },
-            { id: "skills", label: "Skills", count: snapshot.loading ? undefined : data.skillCount },
-            { id: "mcp", label: "MCP" },
-            { id: "analytics", label: "Analytics" },
-            { id: "memory", label: "Memory" },
-            { id: "settings", label: "Settings" },
-          ]}
-          value={section}
-          onChange={selectSection}
-          idPrefix="familiar-section"
-          bordered={false}
-          ariaLabel="Familiar sections"
-        />
-      </div>
-
-      <div className="familiar-tab__section" data-section={section}>
+      <div className="familiar-tab__section" data-section={section} role="tabpanel" id={`${sectionTabPrefix}-panel-${section}`} aria-labelledby={`${sectionTabPrefix}-tab-${section}`}>
         {sectionNeedsSnapshot && snapshot.loading ? (
           <div aria-hidden>
             <SkeletonRows count={6} className="p-3" />
@@ -648,8 +649,6 @@ function FamiliarCapabilityPanel({
             {section === "mcp" ? <FamiliarMcpSection data={data} /> : null}
           </>
         )}
-        {section === "analytics" ? <FamiliarAnalyticsSection familiar={familiar} /> : null}
-        {section === "memory" ? <FamiliarMemorySection familiar={familiar} /> : null}
         {section === "settings" ? (
           <FamiliarSettingsSection
             familiar={familiar}

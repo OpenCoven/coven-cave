@@ -176,16 +176,31 @@ export function chatProjectLaunchRefusalBody(error: ChatProjectLaunchError): {
   };
 }
 
+/** A unique registration for the actor's exact directory uses normal project authorization. */
+export function exactFamiliarWorkspaceProject<T extends { root: string }>(
+  workspace: string,
+  projects: readonly T[],
+): T | undefined {
+  const matches = projects.filter(project => realpathNativeOrResolve(project.root) === workspace);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 /** An untagged chat runs only in its actor's workspace. A project that
  * overlaps that directory must go through the ordinary project grant checks. */
 export function assertUntaggedWorkspace(
   workspace: string,
-  projects: readonly { root: string; rootRealpath?: string | null }[],
+  projects: readonly { id?: string; root: string; rootRealpath?: string | null }[],
+  authorizedExactId?: string,
 ): void {
   const root = realpathNativeOrResolve(workspace);
-  if (root !== workspace || projects.some(project =>
-    [realpathNativeOrResolve(project.root), project.rootRealpath].some(folder =>
-      folder && (isInsideRoot(root, folder) || isInsideRoot(folder, root))))) {
+  const conflicts = projects.some(project => {
+    if (authorizedExactId && project.id === authorizedExactId) return false;
+    // A grant on this exact directory already bounds the turn inside a larger
+    // registered parent. Other registrations inside the directory still overlap.
+    return [realpathNativeOrResolve(project.root), project.rootRealpath].some(folder =>
+      folder && (isInsideRoot(root, folder) || (!authorizedExactId && isInsideRoot(folder, root))));
+  });
+  if (root !== workspace || conflicts) {
     throw new ChatProjectLaunchError("project_access_denied", 403, "The familiar workspace overlaps a registered project. Select the project to continue.");
   }
 }
