@@ -494,7 +494,7 @@ test("replay distinguishes waiving a prerequisite from resolving it across revis
     ...parent, id: "submit", title: "Submit proposal",
     nextActor: "Reviewer", nextInstruction: state === "waived" ? "Record the waiver" : null,
     dependencies: [{ id: "approval", kind: "task", state, taskId: parent.id,
-      primary: true, label: "Proposal review", evidence: null }],
+      primary: true, label: "Proposal review", evidence: null, ...(state === "waived" ? { resolvedBy: "Review coordinator", resolvedAt: at } : {}) }],
   });
   const stream: ProjectReplay = {
     projectId: "room", epoch: "waiver-review",
@@ -516,6 +516,7 @@ test("replay distinguishes waiving a prerequisite from resolving it across revis
   await expect(replay.locator('line[data-state="waived"]')).toHaveCSS("stroke-dasharray", "1px, 4px");
   await expect(waiverLegend).toBeVisible();
   await replay.getByLabel("Inspect a step").selectOption("submit");
+  await expect(replay.getByRole("list", { name: "Dependencies", exact: true })).toContainText("Resolution recorded by Review coordinator");
   const nextStep = replay.getByRole("group", { name: "Recorded next step" });
   await expect(nextStep).toContainText("Record the waiver");
   await expect(nextStep).toContainText("Assigned to: Reviewer");

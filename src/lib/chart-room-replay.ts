@@ -22,6 +22,8 @@ export function projectReplaySteps(cards: readonly Card[]) {
     dependencies: (Array.isArray(card.dependencies) ? card.dependencies : [])
       .filter(dep => dep && typeof dep === "object" && (dep.kind !== "task" || (dep.taskId && projects.get(dep.taskId) === (card.projectId ?? null))))
       .map(dep => ({ id: dep.id, kind: dep.kind, state: dep.state, taskId: dep.taskId ?? null,
+        ...(dep.resolvedBy ? { resolvedBy: dep.resolvedBy } : {}),
+        ...(dep.resolvedAt ? { resolvedAt: dep.resolvedAt } : {}),
         ...(dep.waitStartedAt ? { waitStartedAt: dep.waitStartedAt } : {}),
         ...(dep.followUpAt ? { followUpAt: dep.followUpAt } : {}),
         primary: dep.id === card.primaryBlockerId, label: dep.label, evidence: dep.evidence ?? null })),
@@ -61,6 +63,8 @@ export function replayMatchesProject(stream: ProjectReplay, projectId: string | 
           ["task", "github", "human", "credential", "service", "execution", "external"].includes(dep.kind) &&
           ["unresolved", "resolved", "waived"].includes(dep.state) &&
           (dep.taskId == null || typeof dep.taskId === "string") &&
+          (dep.resolvedBy == null || typeof dep.resolvedBy === "string") &&
+          (dep.resolvedAt == null || (typeof dep.resolvedAt === "string" && Number.isFinite(Date.parse(dep.resolvedAt)))) &&
           (dep.evidence == null || typeof dep.evidence === "string"))));
 }
 
@@ -169,6 +173,9 @@ export function replayEvents(previous: ReplayStep | undefined, step: ReplayStep)
     }
     if (before?.waitStartedAt !== dep.waitStartedAt) add("Schedule", `“${dep.label}” waiting since ${dep.waitStartedAt ?? "unknown"}`);
     if (before?.followUpAt !== dep.followUpAt) add("Schedule", `“${dep.label}” follow-up: ${before?.followUpAt ?? "unscheduled"} → ${dep.followUpAt ?? "unscheduled"}`);
+    if ((before?.resolvedBy !== dep.resolvedBy || before?.resolvedAt !== dep.resolvedAt) && (dep.resolvedBy || dep.resolvedAt)) {
+      add("Evidence", `“${dep.label}” resolution recorded by ${dep.resolvedBy ?? "unknown"} · ${dep.resolvedAt ?? "time unknown"}`);
+    }
     if ((before?.evidence ?? null) !== (dep.evidence ?? null)) add("Evidence", `“${dep.label}”: ${dep.evidence ?? "evidence removed"}`);
   }
   for (const dep of old.values()) add("Dependency", `Removed ${dep.kind} dependency “${dep.label}”`);

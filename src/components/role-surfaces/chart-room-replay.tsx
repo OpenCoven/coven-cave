@@ -282,6 +282,9 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
         const prerequisite = dep.taskId && stepsById.get(dep.taskId);
         return <li key={dep.id}>{dep.kind} · {dep.label} · {dep.state}
           {dep.kind === "external" && ` · Waiting since ${dep.waitStartedAt ?? "unknown"} · Follow up ${dep.followUpAt ?? "unscheduled"}`}
+          {dep.state !== "unresolved" && <span> · Resolution recorded by {dep.resolvedBy ?? "unknown"}
+            {dep.resolvedAt && <> · <time dateTime={dep.resolvedAt}>{new Date(dep.resolvedAt).toLocaleString()}</time></>}
+          </span>}
           {dep.evidence && ` · ${dep.evidence}`}
           {dep.kind === "task" && !prerequisite && <span> · Prerequisite details are unavailable at this revision.</span>}
           {prerequisite && <Button onClick={() => inspectRelated(prerequisite.id)}>Inspect prerequisite · {prerequisite.title}</Button>}
