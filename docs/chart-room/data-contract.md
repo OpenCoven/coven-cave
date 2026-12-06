@@ -35,6 +35,8 @@ The loader currently maps read failures and invalid top-level JSON to an empty B
 | Unsent handoff | Prepared record without a confirmed receipt | Show sender's next move. Sending and accepting require distinct authoritative records. |
 | Approaching deadline | Explicit open/close window or follow-up deadline with source | Show recorded date, responsible party and evidence. No implied authority to move the date. |
 
+The live briefing selects the current decision first, followed by a due external follow-up, a prepared handoff, a closing schedule window, a graph proposal, and finally an inactive task. Inactivity uses whole elapsed 24-hour periods between the recorded card update and snapshot refresh. Only open tasks with a valid update and a configured positive whole-day project threshold qualify. The oldest update wins, with task ID breaking ties. The briefing shows the elapsed days and configured threshold. Inspecting the task leaves the record untouched. This ordering awaits Astra’s review.
+
 All counts and explanations must use only records available in the selected project and actor scope. An inaccessible record cannot contribute a leaked title, count, historic label, or relationship. Historical inspection is read-only. Recheck the authorized live revision before committing a decision.
 
 ## Still to verify
