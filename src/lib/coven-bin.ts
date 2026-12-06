@@ -1235,6 +1235,18 @@ export async function refreshCovenSpawnEnvAsync(
   return spawnEnv(await started);
 }
 
+let pendingChatRuntimeRecheck: Promise<void> | undefined;
+
+/** Share concurrent Chat rechecks. A later click starts fresh discovery. */
+export function recheckChatRuntimeDiscovery(): Promise<void> {
+  pendingChatRuntimeRecheck ??= refreshCovenSpawnEnvAsync({
+    discoveryDeadline: Date.now() + 2_500,
+  }).then(() => undefined).finally(() => {
+    pendingChatRuntimeRecheck = undefined;
+  });
+  return pendingChatRuntimeRecheck;
+}
+
 /**
  * Opt one exact Cave-owned Coven CLI invocation into the npm wrapper's native
  * no-window policy. Call this only at a call site whose resolved command is

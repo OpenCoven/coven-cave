@@ -182,6 +182,8 @@ Codex is the only harness Cave runs on a local server today.
 
 ## Troubleshooting
 
+When Chat offers **Recheck and retry**, it resends the saved message and attachments in the same conversation. It preserves the original permission mode and uses the original runtime and model choices unless you explicitly change them. For a local runtime, Cave refreshes executable discovery before launching. If the runtime exited without a clear cause, check whether the first attempt already acted before choosing to resend. For a Daybreak conflict, select a compatible Codex model and send again.
+
 | Message | What to do |
 |---|---|
 | Choose a model for Codex · Ollama… | Pick a model in the composer's model menu. |

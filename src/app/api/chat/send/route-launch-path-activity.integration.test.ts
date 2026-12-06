@@ -192,7 +192,7 @@ test("Hermes on the direct CLI without a Responses endpoint reports tools and re
 
 test("the SSH relay reports every activity detail as unverified and never a local version", { skip: process.platform === "win32" }, async () => {
   const before = (await calls()).length;
-  const response = await send({ familiarId: "remote" });
+  const response = await send({ familiarId: "remote", recheckLocalRuntime: true });
   assert.equal(response.status, 200, await response.clone().text());
   const { done } = await readSse(response);
   const identity = done.responseMetadata?.runtimeIdentity;
@@ -241,4 +241,11 @@ test("OpenCode read-only is refused with 501 before its capability probe or laun
   assert.equal(body.ok, false);
   assert.match(body.error, /OpenCode does not support Cave's Read-only mode yet/);
   assert.equal((await calls()).length, before, "refusal happens before the opencode shim is ever executed");
+});
+
+test("runtime recheck cannot fall back to local for a removed host", async () => {
+  const before = (await calls()).length;
+  const response = await send({ familiarId: "remote", runtimeHost: "removed-fixture-host", recheckLocalRuntime: true });
+  assert.equal(response.status, 400);
+  assert.equal((await calls()).length, before, "no local or remote runtime launches");
 });

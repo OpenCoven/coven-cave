@@ -63,3 +63,7 @@ assert.match(
   /\) : \(\s*<div key=\{p\.id\}>\s*<div className=\{kicker\}>step failure<\/div>\s*<pre className=\{pre\}>\{safeRuntimeProcessDetail\(p\) \?\? "A runtime step failed\. Its detail is withheld to protect project data\."\}<\/pre>/,
   "every other step, and every other refusal, keeps the withheld fallback",
 );
+
+assert.match(errorStrip, /canRecheckRuntime\(code\) \? "Recheck and retry" : "Retry"/);
+assert.match(source, /function retryLastSend\(\) \{\s*retryFailedSend\(\{ recheckLocalRuntime: canRecheckRuntime\(debugError\?\.code\) \}\)/);
+assert.match(source, /lastFailedSend\.attachments,[\s\S]{0,250}lastFailedSend\.controls/);

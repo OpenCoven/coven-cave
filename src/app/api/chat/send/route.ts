@@ -52,6 +52,7 @@ import {
 import {
   COVEN_WINDOWS_NOT_FOUND_DIAGNOSTIC,
   covenLaunchCommand,
+  recheckChatRuntimeDiscovery,
   covenWrapperSpawnEnv,
   type CovenLaunchCommand,
 } from "@/lib/coven-bin";
@@ -489,6 +490,7 @@ type SendBody = {
    *  a conversation recorded on an ssh host stays pinned there, else the
    *  familiar's own runtime binding decides. */
   runtimeHost?: string;
+  recheckLocalRuntime?: boolean;
   attachments?: ChatAttachment[];
   /** Connectors the user turned on for this chat (allowlisted ids such as
    *  "github"). Credentials never travel in the body; see
@@ -2243,6 +2245,11 @@ async function postAdmittedChat(
   }
   const effectiveRuntime = runtimeSelection.runtime ?? binding.runtime;
   const sshRuntime = isSshRuntime(effectiveRuntime) ? effectiveRuntime : null;
+  if (body.recheckLocalRuntime === true && !sshRuntime && !req.signal.aborted) {
+    // Rebuild discovery before selecting the executable or constructing the
+    // familiar-scoped environment. Normal admission still owns this send.
+    await recheckChatRuntimeDiscovery();
+  }
   if (binding.hasInvalidHermesProfileBinding) {
     return new Response(
       JSON.stringify({
@@ -6501,7 +6508,7 @@ async function postAdmittedChat(
           : binding.harness === "claude"
             ? "claude"
             : "coven";
-        const emittedDiagnostic = stderrTail.length > 0 || stdoutErrTail.length > 0;
+        const emittedDiagnostic = stderrTail.length > 0 || stdoutErrTail.length > 0 || relayedErrTail.length > 0;
         const detail = covenBackedExitCode == null
           ? emittedDiagnostic
             ? "Runtime diagnostic output was withheld to protect local data."

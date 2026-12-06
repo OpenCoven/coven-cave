@@ -539,6 +539,8 @@ try {
     ["Your input exceeds the context window of this model.", "context_exhausted"],
     ["Error loading configuration: TOML parse error /private/secret", "configuration"],
     ["error: unexpected argument '--private-option' found", "cli_arguments"],
+    ["Error: Daybreak is unavailable for model gpt-6.1-sol", "model_feature_conflict"],
+    ["The documentation says Daybreak is unavailable for model example.", "unknown"],
     ["error reading /private/context-window/config.toml", "unknown"],
     ["The documentation says unexpected argument and context window.", "unknown"],
     ["failed reading /private/secret", "unknown"],

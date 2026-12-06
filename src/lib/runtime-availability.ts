@@ -225,7 +225,7 @@ export function localRuntimeLaunchError(
 /** A process that did start but exited unsuccessfully is distinct from a
  * missing or unlaunchable CLI. Its copy is safe to surface without provider
  * output, executable paths, or scoped environment values. */
-export type RuntimeProcessFailureReason = "context_exhausted" | "configuration" | "cli_arguments" | "unknown";
+export type RuntimeProcessFailureReason = "context_exhausted" | "configuration" | "cli_arguments" | "model_feature_conflict" | "unknown";
 
 /** Classify private process diagnostics into fixed support-safe categories.
  * Never return a matched substring: paths, options and config values stay private.
@@ -233,6 +233,7 @@ export type RuntimeProcessFailureReason = "context_exhausted" | "configuration" 
 export function classifyRuntimeProcessFailure(text: unknown): RuntimeProcessFailureReason {
   if (typeof text !== "string") return "unknown";
   const bounded = text.slice(-16_384);
+  if (/(?:^|\n)\s*(?:error:\s*)?Daybreak is unavailable for model [\w./-]+(?:[.!]|\s*)$/im.test(bounded)) return "model_feature_conflict";
   if (/\b(?:ran out of (?:room|space) in (?:the )?(?:model['’]s )?context window|context[_ ]length[_ ]exceeded|(?:maximum )?context (?:window|length) (?:has been |is |was )?exceeded|input exceeds (?:the )?(?:maximum )?context (?:window|length))\b/i.test(bounded)) return "context_exhausted";
   if (/(?:^|\n)\s*(?:error:\s*)?(?:error loading (?:configuration|config)\b|failed to load (?:configuration|config)\b|TOML parse error\b)/i.test(bounded)) return "configuration";
   if (/(?:^|\n)\s*(?:error:\s*)?(?:unexpected argument|unrecognized (?:option|subcommand)|unknown option)\b/i.test(bounded)) return "cli_arguments";
@@ -240,7 +241,7 @@ export function classifyRuntimeProcessFailure(text: unknown): RuntimeProcessFail
 }
 
 function safeRuntimeProcessFailureReason(value: unknown): RuntimeProcessFailureReason {
-  return value === "context_exhausted" || value === "configuration" || value === "cli_arguments" ? value : "unknown";
+  return value === "context_exhausted" || value === "configuration" || value === "cli_arguments" || value === "model_feature_conflict" ? value : "unknown";
 }
 
 export function runtimeProcessFailure(
@@ -258,7 +259,9 @@ export function runtimeProcessFailure(
   }
   const label = runner === "hermes" ? "Hermes" : RUNNER_LABELS[runner];
   const reason = safeRuntimeProcessFailureReason(options.reason);
-  const guidance = reason === "context_exhausted"
+  const guidance = reason === "model_feature_conflict"
+    ? "Codex could not use Daybreak with the selected model. Select a Daybreak-compatible Codex model, then retry."
+    : reason === "context_exhausted"
     ? `${label} reached its context limit. Start a new chat with a shorter message or less attached context.`
     : reason === "configuration"
       ? `${label}'s configuration could not be loaded. Check its local configuration in a terminal, then retry.`

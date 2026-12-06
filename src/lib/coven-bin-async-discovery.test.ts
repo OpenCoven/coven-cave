@@ -14,6 +14,7 @@ import {
   covenSpawnEnvAsync,
   refreshCovenSpawnEnv,
   refreshCovenSpawnEnvAsync,
+  recheckChatRuntimeDiscovery,
   runnableNodeToolchainDirsAsync,
 } from "./coven-bin.ts";
 
@@ -287,6 +288,12 @@ if (process.platform === "win32") {
     assert.ok(Date.now() - syncReadStart < 150, "warm readers stay nonblocking while overlapping refreshes run");
     await Promise.all([olderRefresh, newerRefresh]);
     assert.equal(await invocations(), before + 2, "two async refreshes never cause a third synchronous discovery");
+
+    const beforeChat = await invocations();
+    await Promise.all([recheckChatRuntimeDiscovery(), recheckChatRuntimeDiscovery()]);
+    assert.equal(await invocations(), beforeChat + 1, "overlapping Chat retries share one discovery");
+    await recheckChatRuntimeDiscovery();
+    assert.equal(await invocations(), beforeChat + 2, "a later retry discovers again");
 
   } finally {
     for (const key of Object.keys(process.env)) {

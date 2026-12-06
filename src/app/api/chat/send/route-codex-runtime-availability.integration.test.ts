@@ -51,7 +51,7 @@ const shim = [
   "const { appendFileSync } = require('node:fs');",
   "appendFileSync(process.env.COVEN_TEST_LOG, `${JSON.stringify(process.argv.slice(2))}\\n`);",
   "if (process.argv[2] === 'adapter' && process.argv[3] === 'list' && process.argv[4] === '--json') {",
-  "  process.stdout.write(JSON.stringify([{ id: 'codex', executable: 'codex', available: ['post-start', 'silent-exit', 'silent-stderr', 'auth-stderr', 'auth-key', 'result-auth-login', 'result-auth-key', 'result-error', 'result-config', 'result-cli-arguments', 'result-unknown', 'result-context-exit-0', 'result-error-exit-0', 'result-bare-exit', 'result-model-rejected', 'result-usage-limit', 'assistant-envelope', 'assistant-envelope-exit-1', 'assistant-envelope-multi', 'assistant-envelope-reasoning', 'cancel', 'cancel-partial-attention'].includes(process.env.COVEN_TEST_MODE) }]));",
+  "  process.stdout.write(JSON.stringify([{ id: 'codex', executable: 'codex', available: ['post-start', 'silent-exit', 'silent-stderr', 'auth-stderr', 'auth-key', 'result-auth-login', 'result-auth-key', 'result-error', 'result-config', 'result-feature-conflict', 'result-cli-arguments', 'result-unknown', 'result-context-exit-0', 'result-error-exit-0', 'result-bare-exit', 'result-model-rejected', 'result-usage-limit', 'assistant-envelope', 'assistant-envelope-exit-1', 'assistant-envelope-multi', 'assistant-envelope-reasoning', 'cancel', 'cancel-partial-attention'].includes(process.env.COVEN_TEST_MODE) }]));",
   "  process.exit(0);",
   "}",
   "if (process.argv[2] === 'run' && process.argv[3] === '--help') {",
@@ -67,6 +67,7 @@ const shim = [
   "    'result-auth-login': 'Not logged in. Run codex login. /private/fixture/secret',",
   "    'result-auth-key': 'Invalid API key: /private/fixture/secret',",
   "    'result-error': \"Codex ran out of room in the model's context window at /private/fixture/secret\",",
+  "    'result-feature-conflict': 'Codex exited with 1: Error: Daybreak is unavailable for model private-model-fixture',",
   "    'result-config': 'Codex exited with 1: Error loading configuration: TOML parse error at /private/fixture/secret SYNTHETIC_PRIVATE_DIAGNOSTIC_SENTINEL',",
   "    'result-cli-arguments': \"Codex exited with 2: error: unexpected argument '--private-fixture-option' found at /private/fixture/secret\",",
   "    'result-unknown': 'Codex exited with 1: failed reading /private/fixture/secret SYNTHETIC_PRIVATE_DIAGNOSTIC_SENTINEL',",
@@ -489,6 +490,7 @@ try {
   }
   for (const [mode,reason,copy] of [
     ["result-config","configuration",/configuration could not be loaded/],
+    ["result-feature-conflict","model_feature_conflict",/could not use Daybreak with the selected model/],
     ["result-cli-arguments","cli_arguments",/rejected its launch arguments/],
     ["result-unknown","unknown",/diagnostic output, which Cave withheld/],
     ["result-context-exit-0","context_exhausted",/reached its context limit/],
@@ -498,11 +500,11 @@ try {
     assert.equal(error?.code,"runtime_process_failed");
     assert.match(error?.message??"",copy);
     assert.equal(JSON.parse(progressDetail(events,"runtime-launch-diagnostics")).failure.reason,reason);
-    assert.doesNotMatch(body,/SYNTHETIC_PRIVATE_DIAGNOSTIC_SENTINEL|private-fixture-option|\/private\/fixture|TOML parse error/);
+    assert.doesNotMatch(body,/SYNTHETIC_PRIVATE_DIAGNOSTIC_SENTINEL|private-fixture-option|private-model-fixture|\/private\/fixture|TOML parse error/);
     const done=events.findLast(event=>event.kind==="done");
     assert.equal(done?.isError,true);
     const saved=await loadConversation(done.sessionId);
-    assert.doesNotMatch(JSON.stringify(saved),/SYNTHETIC_PRIVATE_DIAGNOSTIC_SENTINEL|private-fixture-option|\/private\/fixture|TOML parse error/);
+    assert.doesNotMatch(JSON.stringify(saved),/SYNTHETIC_PRIVATE_DIAGNOSTIC_SENTINEL|private-fixture-option|private-model-fixture|\/private\/fixture|TOML parse error/);
     assert.equal(saved?.turns.findLast(turn=>turn.role==="assistant")?.isError,true);
     if (mode === "result-config") {
       process.env.COVEN_TEST_MODE = "assistant-envelope";
@@ -513,6 +515,8 @@ try {
           familiarId: "opal",
           sessionId: done.sessionId,
           prompt: "retry the controlled startup failure",
+          recheckLocalRuntime: true,
+          attachments: [{ name: "retry-notes.txt", type: "text/plain", size: 12, text: "retry marker" }],
           modelOverride: "openai/gpt-5.6-sol",
           modelOverrideScope: "next-message",
           projectRoot: familiarWorkspace,
@@ -522,6 +526,7 @@ try {
       assert.equal(retryDone?.isError, false);
       assert.equal(retryDone?.sessionId, done.sessionId, "retry retains the conversation identity");
       const retried = await loadConversation(done.sessionId);
+      assert.ok(retried.turns.some(turn => turn.role === "user" && turn.attachments?.some(attachment => attachment.name === "retry-notes.txt")));
       const assistantTurns = retried.turns.filter((turn) => turn.role === "assistant");
       assert.deepEqual(assistantTurns.map((turn) => turn.isError), [true, false]);
       assert.match(assistantTurns[0].text, /configuration could not be loaded/);
@@ -691,6 +696,7 @@ try {
       projectRoot: familiarWorkspace,
       sessionId: "cancelled-partial-attention-session",
       runId: cancelledPartialRunId,
+      recheckLocalRuntime: true,
     }),
   }));
   await waitForText(cancelReady);

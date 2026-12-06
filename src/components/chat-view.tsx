@@ -625,6 +625,7 @@ export function discardProjectsRetry(): void {
 }
 
 type ChatSendOptions = {
+  recheckLocalRuntime?: boolean;
   promptOverride?: string;
   parentTurnId?: string | null;
   /** Explicit queue-time metadata. `undefined` keeps the direct-send default;
@@ -881,6 +882,13 @@ function safeRuntimeProcessDetail(step: ErrorStripStep): string | null {
   }
 }
 
+function canRecheckRuntime(code: string | undefined): boolean {
+  return code === "runtime_process_failed" || code === "runtime_probe_failed" ||
+    code === "runtime_launch_failed" || code === "runtime_missing" ||
+    code === "runtime_unlaunchable" || code === "runtime_coven_missing" ||
+    code === "runtime_claude_missing";
+}
+
 /** Inline error/debug strip between the transcript and the composer. Shows the
  *  latest chat error message + code plus metadata-only failure diagnostics.
  *  Tool input/output and step detail can contain project content, paths, or
@@ -1111,7 +1119,7 @@ function ChatErrorStrip({
           {canRetry && !usageLimit ? (
             <button type="button" onClick={onRetry} disabled={busy} className={btn}>
               <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-              Retry
+              {canRecheckRuntime(code) ? "Recheck and retry" : "Retry"}
             </button>
           ) : null}
           <button type="button" onClick={onDismiss} aria-label="Dismiss error" className={btn}>
@@ -5437,12 +5445,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     // immediate send can launch the old harness even though the chip already
     // shows the new one.
     if (text.trim() || outgoingAttachments.length > 0) freezeComposeContext();
-    const runtimeMutation = runtimeMutationRef.current;
-    if (runtimeMutation) {
+    while (runtimeMutationRef.current) {
+      const runtimeMutation = runtimeMutationRef.current;
       const runtimeSaved = await runtimeMutation;
-      if (runtimeMutationRef.current === runtimeMutation && runtimeSaved) {
-        runtimeMutationRef.current = null;
-      }
       // New Chat can remount the same draft scope. The old instance must not
       // start a run after its cleanup has already revoked display ownership.
       if (!viewMountedRef.current || currentDraftKeyRef.current !== scopedDraftKey) {
@@ -5450,10 +5455,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         announce("Chat changed while saving runtime settings. Your message was kept as a draft.", "assertive");
         return;
       }
+      // Another selection may have started while this save was pending.
+      // Only the current selection can admit or refuse the send.
+      if (runtimeMutationRef.current !== runtimeMutation) continue;
       if (!runtimeSaved) {
         setError("Runtime selection could not be saved; message not sent.");
         return;
       }
+      runtimeMutationRef.current = null;
     }
     // A card may become stale while the runtime binding is being saved.
     if (submission && !submission.canSend()) return;
@@ -5523,6 +5532,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       !projectsError &&
       requestProject?.access !== undefined &&
       Boolean(requestedProjectRoot);
+    // A queued message must retain even an automatic (null) host choice. The
+    // regular controls override remains optional for existing direct sends.
+    const fleetHost =
+      controlsOverride && "queuedRuntimeHost" in controlsOverride
+        ? controlsOverride.queuedRuntimeHost
+        : (controlsOverride?.runtimeHost ?? runtimeHost);
     if (!projectLaunchReadyForRequest) {
       setError(projectLaunchMessage);
       setProjectRootRequired(true);
@@ -5538,7 +5553,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           responseSpeed: controlsOverride?.responseSpeed ?? responseSpeed,
           modelControls: controlsOverride?.modelControls ?? modelControls,
           permissionMode: controlsOverride?.permissionMode ?? permissionMode,
-          ...(controlsOverride?.runtimeHost ?? runtimeHost ? { runtimeHost: (controlsOverride?.runtimeHost ?? runtimeHost) ?? undefined } : {}),
+          queuedRuntimeHost: fleetHost ?? null,
         },
       });
       announce(projectLaunchMessage, "assertive");
@@ -5578,12 +5593,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
     // Omnigent fleet host chip: create a session on the control plane and open
     // it in Omnigent (does not stream into Cave chat transcript).
-    // A queued message must retain even an automatic (null) host choice. The
-    // regular controls override remains optional for existing direct sends.
-    const fleetHost =
-      controlsOverride && "queuedRuntimeHost" in controlsOverride
-        ? controlsOverride.queuedRuntimeHost
-        : (controlsOverride?.runtimeHost ?? runtimeHost);
     if (isOmnigentHostOptionId(fleetHost) && submitPrompt) {
       const systemBrowserReservation = reserveSystemBrowserUrlWindow();
       let systemBrowserReservationConsumed = false;
@@ -5838,6 +5847,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           familiarId: familiar.id,
           prompt: submitPrompt,
           runId,
+          ...(opts?.recheckLocalRuntime ? { recheckLocalRuntime: true } : {}),
           ...(outgoingAttachments.length ? { attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(outgoingAttachments) } : {}),
           ...(origin ? { origin } : {}),
           sessionId: liveGeneration.sessionId,
@@ -6267,10 +6277,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }
   };
 
+  const retryInFlight = useRef(false);
   function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>) {
-    if (!lastFailedSend || busy) return;
-    setError(null);
-    setLastFailedSend(null);
+    if (!lastFailedSend || busy || abortRef.current || retryInFlight.current) return;
+    retryInFlight.current = true;
+    // sendRaw consumes the saved failure once it admits a new run. Before
+    // then, a changed view or rejected runtime setting must preserve it.
     const savedOptions = lastFailedSend.options ??
       (lastFailedSend.promptOverride
         ? { promptOverride: lastFailedSend.promptOverride }
@@ -6281,11 +6293,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       lastFailedSend.mentionedFiles ?? [],
       optionOverrides ? { ...savedOptions, ...optionOverrides } : savedOptions,
       lastFailedSend.controls,
-    );
+    ).finally(() => { retryInFlight.current = false; });
   }
 
   function retryLastSend() {
-    retryFailedSend();
+    retryFailedSend({ recheckLocalRuntime: canRecheckRuntime(debugError?.code) });
   }
 
   // Recovery for a harness/runtime failure: before a session exists, rebind

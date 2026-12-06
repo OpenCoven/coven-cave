@@ -26,7 +26,7 @@ type State = {
 
 const streamed = (events: unknown[]) => events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 
-async function failFirstClaudeSend(page: Page, isMobile: boolean) {
+async function failFirstClaudeSend(page: Page, isMobile: boolean, waitForRuntimeSave?: () => Promise<void>) {
   const state: State = {
     harness: "claude",
     effectiveModel: CLAUDE_MODEL,
@@ -93,11 +93,14 @@ async function failFirstClaudeSend(page: Page, isMobile: boolean) {
       },
     });
   });
-  await page.route("**/api/config", (route) => {
+  await page.route("**/api/config", async (route) => {
     if (route.request().method() === "PATCH") {
       const body = route.request().postDataJSON() as { familiars?: Record<string, { harness?: string; model?: string }> };
       const familiar = body?.familiars?.nova;
-      if (familiar?.harness) state.harness = familiar.harness;
+      if (familiar?.harness) {
+        await waitForRuntimeSave?.();
+        state.harness = familiar.harness;
+      }
       if (familiar && Object.prototype.hasOwnProperty.call(familiar, "model")) {
         state.effectiveModel = familiar.model ?? "";
         state.source = familiar.model ? "familiar-default" : "runtime-default";
@@ -184,6 +187,48 @@ test.describe("Retry after the runtime or model changed (#6419)", () => {
     await expect.poll(() => state.sends.length).toBe(2);
     expect(state.sends[1].modelOverride ?? "").toBe("");
     expect(state.sends[1].prompt).toBe(state.sends[0].prompt);
+  });
+
+  test("an immediate retry waits for the selected runtime to save", async ({ page, isMobile }) => {
+    const saveStarted = Promise.withResolvers<void>();
+    const releaseSave = Promise.withResolvers<void>();
+    const { state, chat, retry } = await failFirstClaudeSend(page, isMobile, () => {
+      saveStarted.resolve();
+      return releaseSave.promise;
+    });
+    try {
+      await switchToCodex(page, chat);
+      await saveStarted.promise;
+      await page.keyboard.press("Escape");
+      await retry.click();
+      expect(state.sends).toHaveLength(1);
+    } finally {
+      releaseSave.resolve();
+    }
+    await expect.poll(() => state.sends.length).toBe(2);
+    expect(state.sends[1].modelOverride ?? "").toBe("");
+    expect(state.sends[1].prompt).toBe(state.sends[0].prompt);
+  });
+
+  test("leaving Chat during a runtime save prevents the pending retry", async ({ page, isMobile }) => {
+    const saveStarted = Promise.withResolvers<void>();
+    const releaseSave = Promise.withResolvers<void>();
+    const { state, chat, retry } = await failFirstClaudeSend(page, isMobile, () => {
+      saveStarted.resolve();
+      return releaseSave.promise;
+    });
+    try {
+      await switchToCodex(page, chat);
+      await saveStarted.promise;
+      await page.keyboard.press("Escape");
+      await retry.click();
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "home" } })));
+      await expect(retry).toHaveCount(0);
+    } finally {
+      releaseSave.resolve();
+    }
+    await expect(page.getByText("Chat changed while saving runtime settings. Your message was kept as a draft.", { exact: true })).toBeAttached();
+    expect(state.sends).toHaveLength(1);
   });
 
   test("a model the server refused isn't sent again", async ({ page, isMobile }) => {

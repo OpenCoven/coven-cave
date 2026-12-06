@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const ISO = "2026-10-03T00:00:00.000Z";
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-async function setup(page: Page, configuration: boolean) {
+async function setup(page: Page, configuration: boolean | "process-exit") {
   const sends: Array<Record<string, unknown>> = [];
   await page.addInitScript(() => {
     localStorage.setItem("cave:active-familiar", "nova");
@@ -28,6 +28,16 @@ async function setup(page: Page, configuration: boolean) {
   await page.route("**/api/vault**", (route) => route.fulfill({ json: { ok: true, mappings: [] } }));
   await page.route("**/api/chat/send", (route) => {
     sends.push(route.request().postDataJSON());
+    if (configuration === "process-exit") {
+      const events = sends.length === 1 ? [
+        { kind: "error", code: "runtime_process_failed", message: "Codex exited before returning a response.", harness: "codex" },
+        { kind: "done", sessionId: "auth-recovery", isError: true },
+      ] : [
+        { kind: "assistant_chunk", text: "Recovered on retry." },
+        { kind: "done", sessionId: "auth-recovery", isError: false },
+      ];
+      return route.fulfill({ contentType: "text/event-stream", body: events.map(event => `data: ${JSON.stringify(event)}\n\n`).join("") });
+    }
     const code = configuration ? "harness_auth_configuration_required" : "harness_auth_required";
     const message = configuration ? "Codex needs its API key repaired in this familiar's Vault." : "Codex needs sign-in. Connect it, then retry.";
     return route.fulfill({ contentType: "text/event-stream", body: [
@@ -38,6 +48,10 @@ async function setup(page: Page, configuration: boolean) {
   await page.goto("/?mode=chat#chat-auth-recovery", { waitUntil: "domcontentloaded" });
   const chat = page.getByTestId("chat-main");
   await expect(chat.locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
+  if (configuration === "process-exit") {
+    await chat.locator('input[type="file"]').setInputFiles({ name: "retry-notes.txt", mimeType: "text/plain", buffer: Buffer.from("Synthetic retry notes") });
+    await expect(chat.getByText("retry-notes.txt", { exact: true })).toBeVisible();
+  }
   await chat.locator(".cave-composer-input").fill("Keep this exact message for retry.");
   await chat.getByRole("button", { name: "Send message" }).click();
   await expect.poll(() => sends.length).toBe(1);
@@ -96,3 +110,22 @@ for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "da
     expect(sends[1].prompt).toBe(sends[0].prompt);
   });
 }
+
+test("Recheck and retry preserves the failed send and requires an explicit click", async ({ page }) => {
+  const { chat, sends } = await setup(page, "process-exit");
+  const retry = chat.getByRole("button", { name: "Recheck and retry", exact: true });
+  await expect(retry).toBeVisible();
+  expect(sends).toHaveLength(1);
+  expect(sends[0].attachments).toEqual([expect.objectContaining({ name: "retry-notes.txt" })]);
+  await retry.evaluate(button => {
+    if (!(button instanceof HTMLButtonElement)) throw new Error("Retry control is not a button");
+    button.click();
+    button.click();
+  });
+  await expect(chat.getByText("Recovered on retry.", { exact: true })).toBeVisible();
+  expect(sends).toHaveLength(2);
+  for (const key of ["attachments", "sessionId", "prompt", "permissionMode", "runtimeHost", "modelOverride", "modelOverrideScope"]) {
+    expect(sends[1][key], key).toEqual(sends[0][key]);
+  }
+  expect(sends[1].recheckLocalRuntime).toBe(true);
+});
