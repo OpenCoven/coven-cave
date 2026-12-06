@@ -10,7 +10,7 @@
 .cr-replay-map rect { fill: var(--bg-raised); stroke: var(--border); }
 .cr-replay-map [data-changed="true"] rect { stroke: var(--foreground); stroke-width: 2; }
 .cr-replay-map g[role="button"] { cursor: pointer; }
-.cr-replay-map g[aria-pressed="true"] rect { stroke: var(--accent); stroke-width: 3; }
+.cr-replay-map g[aria-pressed="true"] rect { stroke: var(--foreground); stroke-width: 3; fill: color-mix(in oklch, var(--foreground) 12%, var(--bg-raised)); }
 .cr-replay-map g:focus-visible rect { stroke: var(--foreground); stroke-width: 3; stroke-dasharray: 5 2; }
 .cr-replay-map text { fill: var(--foreground); font-size: var(--text-sm); }
 .cr-replay section { display: grid; justify-items: start; gap: var(--space-2); }
@@ -19,4 +19,4 @@
 .cr-replay input[type="range"] { accent-color: var(--accent); }
 .cr-replay-transport { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .cr-replay-node-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--foreground); font-size: var(--text-sm); line-height: var(--space-4); }
-.cr-replay-map { background: var(--background); }
+.cr-replay-map { background: var(--bg-base); min-block-size: min(8rem, 40vh); }
