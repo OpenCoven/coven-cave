@@ -829,20 +829,19 @@ assert.doesNotMatch(flatMoreBlock, /13px/, "flat show-more padding should not us
 console.log("workspace-sidebar-attention: ok");
 
 
-test("pinned settled chats appear once and remain individually selectable", async () => {
+test("pinned settled chats appear once and open directly", async () => {
   const session = makeSession({ id: "pinned-settled", title: "Pinned settled", attention: { state: "none", since: null, reason: null } });
   const other = makeSession({ id: "other", title: "Another chat", attention: { state: "none", since: null, reason: null } });
   sidebarPrefs.pinnedIds = [session.id];
+  const open = vi.fn();
   let renderer!: ReactTestRenderer;
   await act(async () => { renderer = create(createElement(SidebarChatsSection, {
-    sessions: [session, other], onOpenSession: vi.fn(), onDeleteSession: async () => undefined,
+    sessions: [session, other], onOpenSession: open, onDeleteSession: async () => undefined,
   })); });
-  const buttons = () => renderer.root.findAll((n) => n.type === "button" && n.props.className === "cnav__thread-main focus-ring");
-  expect(buttons()).toHaveLength(2);
-  await act(async () => renderer.root.find((n) => n.type === "button" && n.props.className === "cnav__select-enter focus-ring").props.onClick());
-  const pinned = buttons().find((n) => textContent(n.children).includes("Pinned settled"));
-  expect(pinned.props.role).toBe("checkbox");
-  await act(async () => pinned.props.onClick({}));
-  expect(buttons().find((n) => textContent(n.children).includes("Pinned settled")).props["aria-checked"]).toBe(true);
+  const rows = renderer.root.findAll((n) => n.type === "button" && n.props.className === "cnav__thread-main focus-ring");
+  expect(rows).toHaveLength(2);
+  expect(renderer.root.findAllByProps({ role: "checkbox" })).toHaveLength(0);
+  await act(async () => rows.find(n => textContent(n.children).includes("Pinned settled")).props.onClick({}));
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: session.id }));
   await act(async () => renderer.unmount());
 });

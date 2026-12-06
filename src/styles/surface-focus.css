@@ -1,0 +1,40 @@
+.workspace-surface-focus {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.workspace-surface-focus__corner {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: 1;
+}
+
+/* Expand the existing pane. Its queries resolve against the new width and
+   body-portaled dialogs and menus keep their normal stacking order. */
+.workspace-pane-page:has(.workspace-surface-focus[data-expanded]) {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: var(--bg-base);
+  padding: var(--sai-top) var(--sai-right) var(--sai-bottom) var(--sai-left);
+}
+
+/* Remove the surrounding controls from keyboard navigation as well as view.
+   Leave page-owned dialogs, banners within the page, and global overlays live. */
+.shell-frame:has(.workspace-surface-focus[data-expanded]) :is(
+  .shell-top, .shell-window-titlebar, .shell-nav-panel, .shell-list-panel,
+  .shell-right-chat-panel, .shell-bottom-panel, .shell-banner-strip, .skip-link, .mobile-bottom-tabs,
+  .split-host__pane-head, .split-host__mobile-switcher, .status-bar
+) { display: none; }
+
+.shell-frame:has(.workspace-surface-focus[data-expanded]) :is(.shell-separator, .shell-separator-h):not(.workspace-surface-focus *) {
+  visibility: hidden;
+}
+.shell-frame:has(.workspace-surface-focus[data-expanded]) .workspace-pane-page:not(:has(.workspace-surface-focus[data-expanded])) {
+  visibility: hidden;
+}

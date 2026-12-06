@@ -1,5 +1,7 @@
 "use client";
 
+import { SurfaceFocusButton } from "@/components/ui/surface-focus";
+
 /**
  * Grimoire — the Cave's dedicated markdown-document surface.
  *
@@ -35,6 +37,8 @@ import Link from "next/link";
 import { Icon, type IconName } from "@/lib/icon";
 import { MdEditor, type MdEditorSaveResult } from "@/components/md-editor/md-editor";
 import { MemoryMdEditor } from "@/components/md-editor/memory-md-editor";
+import { Modal } from "@/components/ui/modal";
+import { FamiliarMemorySection } from "@/components/familiar-tab-memory";
 import { JournalEntries } from "@/components/journal/journal-entries";
 import "@/styles/journal.css";
 import "@/styles/grimoire-launcher.css";
@@ -42,7 +46,7 @@ import "@/styles/memory-exploration.css";
 import { GrimoireLauncher } from "@/components/grimoire-launcher";
 import type { GraphNavigation } from "@/components/grimoire-graph-view";
 import { GrimoireDocReader, JournalDocReader, MemoryDocReader } from "@/components/grimoire-doc-reader";
-import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
+import { PageTabs } from "@/components/ui/tabs";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { StandardSelect } from "@/components/ui/select";
@@ -800,6 +804,9 @@ export function GrimoireView({
     () => selectedFamiliarId ? new Set([selectedFamiliarId]) : shellScope,
     [selectedFamiliarId, shellScope],
   );
+  const [memoryInspectorId, setMemoryInspectorId] = useState<string | null>(null);
+  const scopedFamiliars = familiars.filter(familiar => familiarInScope(memoryScope, familiar.id));
+  const inspectedFamiliar = scopedFamiliars.find(familiar => familiar.id === memoryInspectorId);
   const graphScopeKey = JSON.stringify([...memoryScope].sort());
   const [graphNavigation, setGraphNavigation] = useState<{ scope: string; navigation: GraphNavigation } | null>(null);
   const rememberGraphNavigation = useCallback((navigation: GraphNavigation) => {
@@ -2126,27 +2133,26 @@ export function GrimoireView({
             Edit
           </Button>
           <IconButton
-            icon="ph:arrows-in-simple"
+            icon="ph:arrows-in"
             size="md"
             onClick={leaveFocus}
             aria-label="Exit focus reading"
             title="Exit focus reading (Esc)"
           />
+          <SurfaceFocusButton />
         </header>
       ) : (
         <header className="surface-compact-header grimoire-header">
           <h1 className="surface-compact-title">Memories</h1>
-          <SegmentedControl<GrimoireViewKind>
-            aria-label="Memories view"
+          <PageTabs<GrimoireViewKind>
+            ariaLabel="Memories view"
             className="grimoire-tabs"
-            density="compact"
-            equalWidth
             value={view}
-            onValueChange={setView}
-            options={[
-              { value: "docs", label: "Library" },
-              { value: "journal", label: "Journal" },
-              { value: "graph", label: "Relations" },
+            onChange={setView}
+            items={[
+              { id: "docs", label: "Library" },
+              { id: "journal", label: "Journal" },
+              { id: "graph", label: "Relations" },
             ]}
           />
           <div className="surface-compact-actions">
@@ -2212,6 +2218,12 @@ export function GrimoireView({
               {view === "docs" ? (
                 <>
                   <PopoverSeparator />
+                  <PopoverItem icon="ph:brain" disabled={!scopedFamiliars.length} onSelect={() => {
+                    const initial = scopedFamiliars.find(familiar => familiar.id === activeFamiliarId) ?? scopedFamiliars[0];
+                    if (initial) setMemoryInspectorId(initial.id);
+                  }}>
+                    Familiar memory
+                  </PopoverItem>
                   <PopoverItem icon="ph:push-pin" onSelect={() => openStitchNew()}>
                     New stitch
                   </PopoverItem>
@@ -2222,7 +2234,7 @@ export function GrimoireView({
                     <>
                       <PopoverSeparator />
                       {focusEligible ? (
-                        <PopoverItem icon="ph:arrows-out-simple" onSelect={() => setFocusMode(true)}>
+                        <PopoverItem icon="ph:arrows-out" onSelect={() => setFocusMode(true)}>
                           Focus reading
                         </PopoverItem>
                       ) : null}
@@ -2245,8 +2257,27 @@ export function GrimoireView({
                 </>
               ) : null}
             </OverflowMenu>
+            <SurfaceFocusButton />
           </div>
         </header>
+      )}
+      {inspectedFamiliar && (
+        <Modal open wide title="Familiar memory" onClose={() => setMemoryInspectorId(null)}>
+          <div className="flex min-w-0 flex-col gap-3">
+            {scopedFamiliars.length > 1 ? (
+              <StandardSelect label="Memory familiar" value={inspectedFamiliar.id} onChange={setMemoryInspectorId}
+                options={scopedFamiliars.map(familiar => ({ value: familiar.id, label: familiar.display_name || familiar.id }))} />
+            ) : <span className="text-sm text-muted-foreground">{inspectedFamiliar.display_name || inspectedFamiliar.id}</span>}
+            <FamiliarMemorySection
+              key={inspectedFamiliar.id}
+              familiar={inspectedFamiliar}
+              onSaved={path => {
+                bumpReader(selectionKey({ kind: "memory", path }));
+                void load(true);
+              }}
+            />
+          </div>
+        </Modal>
       )}
       <div className={`grimoire-workspace flex min-h-0 flex-1${selection || view !== "docs" ? " grimoire-workspace--document" : ""}${focusMode ? " grimoire-workspace--reader" : ""}`}>
         <aside

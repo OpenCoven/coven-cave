@@ -3,15 +3,11 @@
 import { Button as CaveAction } from "@/components/ui/button";
 import "@/styles/workspace-sidebar.css";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState, type Ref } from "react";
 import { cancelHoverPrefetch, hoverPrefetchConversation, prefetchConversation } from "@/lib/conversation-cache";
 import { chatBrowseEmptyMessage, effectiveChatBrowseScope, scopeChatBrowseSessions, type ChatBrowseScope } from "@/lib/chat-browse-scope";
 import { useMinuteTick } from "@/lib/use-minute-tick";
-import { useMultiSelect } from "@/lib/use-multi-select";
 import { useThreadWarmup } from "@/lib/thread-warmup";
-import { SelectionToolbar } from "@/components/ui/selection-toolbar";
-import { failedTargets, type BroadcastResult } from "@/lib/chat-broadcast";
-import { ChatBroadcastComposer } from "@/components/chat-broadcast-composer";
 import { Icon, type IconName } from "@/lib/icon";
 import { ProjectAvatar } from "@/components/project-avatar";
 import { sessionRailTitle } from "@/lib/session-rail-title";
@@ -23,6 +19,7 @@ import { useProjects } from "@/lib/use-projects";
 import { useProjectOverrides } from "@/lib/use-project-overrides";
 import { applyProjectOverrides } from "@/lib/chat-project-overrides";
 import {
+  chatProjectIdentityKey,
   deriveChatProjectGroups,
   threadReflectionSessions,
   type ChatProjectGroup,
@@ -86,6 +83,7 @@ type Props = {
    *  the rail toggle would silently flip the desktop preference as a side
    *  effect of dismissing a sheet. */
   onCollapse?: () => void;
+  headerRef?: Ref<HTMLButtonElement>;
   /** Overrides the collapse control's label for hosts where "collapse" is the
    *  wrong verb (the mobile sheet closes). */
   collapseLabel?: string;
@@ -93,19 +91,17 @@ type Props = {
 
 const THREADS_PREVIEW = 6;
 
-function useThreadPrefetch(sessionId: string, selectMode: boolean) {
+function useThreadPrefetch(sessionId: string) {
   useEffect(() => {
-    if (selectMode) cancelHoverPrefetch();
     return cancelHoverPrefetch;
-  }, [selectMode, sessionId]);
+  }, [sessionId]);
   const prefetch = () => {
-    if (selectMode) return;
     cancelHoverPrefetch();
     void prefetchConversation(sessionId);
   };
   return {
     onPointerEnter: () => {
-      if (!selectMode) hoverPrefetchConversation(sessionId);
+      hoverPrefetchConversation(sessionId);
     },
     onPointerLeave: cancelHoverPrefetch,
     onPointerDown: prefetch,
@@ -200,18 +196,12 @@ function sessionWorkBranch(session: SessionRow): string | null {
     (session.git?.isWorktree ? session.git.branch : null) ?? null;
 }
 
-function sessionProjectName(session: SessionRow, project?: { name: string } | null): string {
-  return project?.name || session.project_root?.split(/[\\/]/).filter(Boolean).pop() || "No project";
-}
-
-function ThreadSummary({ session, title, project, prStatus, now, attentionLabel, broadcast, confirming = false }: {
+function ThreadSummary({ session, title, prStatus, now, attentionLabel, confirming = false }: {
   session: SessionRow;
   title: string;
-  project?: { name: string; color?: string | null } | null;
   prStatus: SessionPrStatus | null;
   now: number;
   attentionLabel: string | null;
-  broadcast?: "sent" | "failed" | null;
   confirming?: boolean;
 }) {
   const running = session.status === "running";
@@ -227,18 +217,6 @@ function ThreadSummary({ session, title, project, prStatus, now, attentionLabel,
           displayTitle={stripLeadingTrailingEmoji(session.title || "(untitled chat)")}
           truncate="end"
         />
-      </span>
-      <span className="cnav__thread-head">
-        <ProjectAvatar
-          name={sessionProjectName(session, project)}
-          root={session.project_root}
-          color={project?.color ?? null}
-          size="sm"
-          className="cnav__thread-avatar"
-        />
-        <span className="cnav__thread-project" title={session.project_root || undefined}>
-          {sessionProjectName(session, project)}
-        </span>
         {!confirming ? <span className="cnav__time" title={`Last active ${relativeTime(session.updated_at || session.created_at, now)}`}>{lastActive}</span> : null}
       </span>
       <span className="cnav__thread-context">
@@ -259,7 +237,6 @@ function ThreadSummary({ session, title, project, prStatus, now, attentionLabel,
             <RuntimeLogo runtime={session.harness} size={13} />
             <span className="sr-only">Runtime: {runtimeDisplayName(session.harness)}</span>
           </span>
-          {broadcast ? <span className="cnav__broadcast" data-state={broadcast}>{broadcast === "sent" ? "Sent" : "Failed"}</span> : null}
           <ThreadAttentionCue label={attentionLabel} />
         </span>
       </span>
@@ -303,11 +280,6 @@ type ThreadRowProps = {
   pinned: boolean;
   confirming: boolean;
   deleting: boolean;
-  /** "folder" indents under a project folder; "flat" aligns with section headers. */
-  indent: "folder" | "flat";
-  /** Shown in the time-bucketed Recent view, where rows from every project
-   *  interleave — the folder view already says this via the group header. */
-  project?: { root: string; name: string; color: string | null } | null;
   /** PR/branch glyph from threadLeadingIcon — shown instead of the status dot when truthy. */
   glyph?: IconName | null;
   /** In-app URL opener for the PR badge (new-tab fallback without it). */
@@ -315,14 +287,6 @@ type ThreadRowProps = {
   onOpen: () => void;
   /** ⌥↵ / ⌥-click / drag: open beside the current chat in a split pane. */
   onOpenInSplit?: () => void;
-  /** Broadcast select mode (cave-g7yg6). The row becomes a checkbox and its
-   *  click picks instead of opens. Both split-pane affordances stand down —
-   *  ⌥-click and drag-to-split would otherwise fire from inside a picker. */
-  selectMode?: boolean;
-  selected?: boolean;
-  onToggleSelect?: () => void;
-  /** Transient per-row outcome after a broadcast: "sent" | "failed". */
-  broadcast?: "sent" | "failed" | null;
   /** Omitted where pinning has no home (reflection rows: Pinned only lists
    *  live chats), so the row offers no dead Pin button. */
   onTogglePin?: () => void;
@@ -342,16 +306,10 @@ function ThreadRow({
   pinned,
   confirming,
   deleting,
-  indent,
-  project = null,
   glyph,
   onOpenUrl,
   onOpen,
   onOpenInSplit,
-  selectMode = false,
-  selected = false,
-  onToggleSelect,
-  broadcast = null,
   onTogglePin,
   onToggleArchive,
   archiving,
@@ -361,7 +319,7 @@ function ThreadRow({
   now,
 }: ThreadRowProps) {
   const attentionDescriptionId = useId();
-  const prefetchHandlers = useThreadPrefetch(session.id, selectMode);
+  const prefetchHandlers = useThreadPrefetch(session.id);
   const archived = Boolean(session.archived_at);
   const title = sidebarThreadTitle(session, archived);
   // Real PR context beats the title-heuristic glyph — when the thread's work
@@ -378,7 +336,7 @@ function ThreadRow({
   const leadGlyph = archived ? ("ph:archive" as IconName) : glyph;
   return (
     <div
-      className={`cnav__thread${indent === "flat" ? " cnav__thread--flat" : ""}${prStatus ? " cnav__thread--pr" : ""}${active ? " is-active" : ""}${archived ? " is-archived" : ""}`}
+      className={`cnav__thread cnav__thread--flat${prStatus ? " cnav__thread--pr" : ""}${active ? " is-active" : ""}${archived ? " is-archived" : ""}`}
       data-status={session.status}
       data-attention={attentionState}
       data-attention-kind={attentionKind ?? undefined}
@@ -397,21 +355,10 @@ function ThreadRow({
       {prStatus ? <ThreadPrBadge prStatus={prStatus} onOpenUrl={onOpenUrl} /> : null}
       <button
         type="button"
-        // Same markup contract the board and the chat list already use for
-        // select mode, so assistive tech reads one pattern across surfaces.
-        role={selectMode ? "checkbox" : undefined}
-        aria-checked={selectMode ? selected : undefined}
-        aria-current={!selectMode && active ? "page" : undefined}
+        aria-current={active ? "page" : undefined}
         aria-describedby={attentionDescription ? attentionDescriptionId : undefined}
         {...prefetchHandlers}
         onClick={(e) => {
-          // Select mode intercepts FIRST. This row's click is overloaded —
-          // ⌥-click opens a split pane — so without this the modifier path
-          // would still fire from inside a picker.
-          if (selectMode) {
-            onToggleSelect?.();
-            return;
-          }
           // ⌥-click opens beside the current chat instead of replacing it.
           if (e.altKey && onOpenInSplit) {
             onOpenInSplit();
@@ -422,7 +369,6 @@ function ThreadRow({
         onKeyDown={(e) => {
           // ⌥↵ opens in a split pane (keyboard twin of drag-to-split); stop
           // the native button activation so onClick doesn't also fire.
-          if (selectMode) return;
           if (e.key === "Enter" && e.altKey && onOpenInSplit) {
             e.preventDefault();
             onOpenInSplit();
@@ -430,7 +376,7 @@ function ThreadRow({
         }}
         // Dragging the row onto the chat surface snaps it into a split pane
         // (chat-split-host's drop zone; same protocol as the project rail).
-        draggable={Boolean(onOpenInSplit) && !selectMode}
+        draggable={Boolean(onOpenInSplit)}
         onDragStart={(e) => {
           if (!onOpenInSplit) return;
           e.dataTransfer.setData(CHAT_SESSION_DRAG_MIME, session.id);
@@ -443,33 +389,17 @@ function ThreadRow({
         }}
         className="cnav__thread-main focus-ring"
       >
-        {/* In select mode the leading slot IS the checkbox — the status dot,
-            PR badge and heuristic glyph all describe the thread, and none of
-            them says whether it is picked. Colour is not the only channel:
-            role=checkbox + aria-checked carry the same state (cave-g7yg6). */}
-        {selectMode ? (
-          <span
-            aria-hidden
-            className={`cnav__lead cnav__select-box${selected ? " is-on" : ""}`}
-          >
-            <Icon name="ph:check-bold" width={9} aria-hidden />
-          </span>
-        ) : prStatus ? null : leadGlyph ? (
+        {prStatus ? null : leadGlyph ? (
           <Icon name={leadGlyph} width={13} className="cnav__lead" aria-hidden />
         ) : (
           <span className={`cnav__dot ${statusDotClass(session.status)}`} aria-hidden />
         )}
-        {project ? (
-          <span className="cnav__thread-proj" title={project.name}>
-            <ProjectAvatar name={project.name} root={project.root} color={project.color} size="sm" />
-          </span>
-        ) : null}
-        <ThreadSummary session={session} title={title} project={project} prStatus={prStatus} now={now} attentionLabel={attentionLabel} broadcast={broadcast} confirming={confirming} />
+        <ThreadSummary session={session} title={title} prStatus={prStatus} now={now} attentionLabel={attentionLabel} confirming={confirming} />
       </button>
       {attentionDescription ? (
         <span id={attentionDescriptionId} className="sr-only">{attentionDescription}</span>
       ) : null}
-      {selectMode ? null : confirming ? (
+      {confirming ? (
         <span className="cnav__confirm">
           <button type="button" onClick={onCancelDelete} className="cnav__confirm-cancel focus-ring">
             Cancel
@@ -531,6 +461,7 @@ export function SidebarChatsSection({
   onSessionsChanged,
   onOpenUrl,
   onCollapse,
+  headerRef,
   collapseLabel = "Collapse chat list",
 }: Props) {
   const { projects, loading: projectsLoading, loadedSuccessfully: projectsLoaded, error: projectsError } =
@@ -609,17 +540,10 @@ export function SidebarChatsSection({
     [visibleSessions, overrides, projects],
   );
 
-  // Session → project identity for the Recent view, derived from the SAME
-  // override-aware grouping the folder view renders — a chat dragged into
-  // another folder shows that folder's tile, not its recorded cwd's.
   const sessionProjectById = useMemo(() => {
-    const byId = new Map<string, { root: string; name: string; color: string | null }>();
+    const byId = new Map<string, ChatProjectGroup>();
     for (const group of groups) {
-      if (!group.projectRoot) continue;
-      const name = folderLabel(group);
-      for (const session of group.sessions) {
-        byId.set(session.id, { root: group.projectRoot, name, color: group.projectColor });
-      }
+      for (const session of group.sessions) byId.set(session.id, group);
     }
     return byId;
   }, [groups]);
@@ -659,12 +583,6 @@ export function SidebarChatsSection({
     () => deriveChatRecencyBuckets(recentSessions, now),
     [recentSessions, now],
   );
-  // ── Broadcast select mode (cave-g7yg6) ──────────────────────────────────
-  //
-  // `visibleThreads` is what select-all acts on and what the hook keys its
-  // reset to. It is the rows actually ON SCREEN — a section collapsed behind
-  // "Show N more" is excluded, so Select all can never pick a chat the user
-  // cannot see and then broadcast into it.
   const visibleThreads = useMemo(() => {
     const rows: SessionRow[] = [];
     const seen = new Set<string>();
@@ -682,34 +600,8 @@ export function SidebarChatsSection({
     return rows;
   }, [pinnedSessions, attentionSessions, recentBuckets, showAllByKey]);
 
-  const selectTrigger = useRef<HTMLButtonElement>(null);
-  const select = useMultiSelect(visibleThreads, (session) => session.id);
-  // The rows at the top of the rail are the likeliest next click: warm their
-  // transcripts while idle so opening one paints from cache. Keyed on the rows
-  // alone, never the selection: a warmup restarting on every click would
-  // fetch and parse transcripts in the very frames the clicked one renders.
-  const warmupIds = useMemo(() => visibleThreads.map((session) => session.id), [visibleThreads]);
-  useThreadWarmup(warmupIds, !select.selectMode);
-  const [composerOpen, setComposerOpen] = useState(false);
-  const [broadcastState, setBroadcastState] = useState<Record<string, "sent" | "failed">>({});
-
-  // A broadcast's outcome is per row, and it clears itself: the markers say
-  // "this just happened", not "this is what this chat is". Failures are why the
-  // selection is not simply dropped — a retry must target only the failures,
-  // since nothing about a send is idempotent.
-  function applyBroadcastResults(results: BroadcastResult[]) {
-    const next: Record<string, "sent" | "failed"> = {};
-    for (const r of results) next[r.sessionId] = r.ok ? "sent" : "failed";
-    setBroadcastState(next);
-    const failures = failedTargets(results).map((t) => t.sessionId);
-    select.exit();
-    if (failures.length > 0) {
-      // Re-enter select mode holding exactly the failures, so the obvious next
-      // action — press Broadcast again — retries those and nothing else.
-      select.setSelectMode(true);
-      for (const id of failures) select.toggle(id);
-    }
-  }
+  const warmupIds = useMemo(() => visibleThreads.map(session => session.id), [visibleThreads]);
+  useThreadWarmup(warmupIds, true);
 
   const togglePin = (sessionId: string) => {
     toggleStoredPinnedSession(sessionId);
@@ -753,26 +645,52 @@ export function SidebarChatsSection({
     }
   }
 
+  function renderProjectRows(rows: SessionRow[], allowPin = true) {
+    // Preserve the order of first appearance and each project's existing thread order.
+    const buckets = new Map<string, { project: ChatProjectGroup; threads: SessionRow[] }>();
+    for (const session of rows) {
+      const project = sessionProjectById.get(session.id) ?? deriveChatProjectGroups([session], projects)[0];
+      if (!project) continue;
+      const key = chatProjectIdentityKey(project.projectRoot, project.runtimeHost);
+      if (!buckets.has(key)) buckets.set(key, { project, threads: [] });
+      buckets.get(key)!.threads.push(session);
+    }
+    return [...buckets].map(([key, { project, threads }]) => {
+      const name = folderLabel(project);
+      return <li className="cnav__project-group" key={key}>
+        <h3 className="cnav__project-heading" title={project.projectRoot ?? name}>
+          {project.projectRoot ? <ProjectAvatar name={name} root={project.projectRoot} color={project.projectColor} size="sm" />
+            : <Icon name="ph:folder" width={14} aria-hidden />}
+          <span>{name}</span>
+        </h3>
+        <ul aria-label={name}>
+          {threads.map(session => <li key={session.id}>
+            <ThreadRow session={session} active={session.id === activeSessionId || session.id === outOfScopeActiveSession?.id}
+              pinned={allowPin && isSessionPinned(pinnedIds, session.id)} now={now}
+              glyph={threadLeadingIcon(sessionRailTitle(session))} onOpenUrl={onOpenUrl}
+              onOpen={() => onOpenSession(session)}
+              onOpenInSplit={onOpenSessionInSplit ? () => onOpenSessionInSplit(session) : undefined}
+              onTogglePin={allowPin ? () => togglePin(session.id) : undefined}
+              onToggleArchive={() => void setSessionArchived(session, !session.archived_at)} archiving={archivingId !== null}
+              confirming={confirmingSessionId === session.id} deleting={deletingSessionId === session.id}
+              onRequestDelete={() => setConfirmingSessionId(session.id)} onCancelDelete={() => setConfirmingSessionId(null)}
+              onConfirmDelete={() => void handleDeleteSession(session)} />
+          </li>)}
+        </ul>
+      </li>;
+    });
+  }
+
   return (
     // Keep `workspace-sidebar chat-sidebar` on the root: at least eight
     // Playwright specs select `.chat-sidebar` — including warmup.setup.ts,
     // which every e2e run depends on — so dropping these class names would
     // break the suite far outside this component (cave-fh9so).
-    <div className="workspace-sidebar chat-sidebar chat-sidebar__embedded cnav" data-selecting={select.selectMode || undefined}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && select.selectMode && !composerOpen && !event.defaultPrevented) {
-          event.stopPropagation();
-          select.exit();
-          selectTrigger.current?.focus();
-        }
-      }}>
-        {/* Selection sits beside the collapse control, never nested inside it. */}
-        {/* The whole row is the control, mirroring the collapsed spine — the
-            icon is decoration inside it, not a nested <button> (which would be
-            invalid HTML and would swallow clicks aimed at the row). */}
+    <div className="workspace-sidebar chat-sidebar chat-sidebar__embedded cnav">
         <div className="cnav__header">
         <button
           type="button"
+          ref={headerRef}
           className="cnav__title-row focus-ring"
           aria-label={collapseLabel}
           aria-expanded
@@ -784,41 +702,7 @@ export function SidebarChatsSection({
             <Icon name="ph:sidebar-simple-fill" width={15} aria-hidden />
           </span>
         </button>
-        {/* Entering select mode is its own control rather than a row gesture:
-            the rows are already overloaded (⌥-click splits, drag splits), and
-            a long-press or modifier would be a fourth meaning on one target. */}
-        {select.selectMode || visibleThreads.length > 1 ? (
-          <button
-            type="button"
-            className="cnav__select-enter focus-ring"
-            ref={selectTrigger}
-            aria-pressed={select.selectMode}
-            title={select.selectMode ? "Cancel selection" : "Select chats to broadcast a message to"}
-            onClick={() => select.selectMode ? select.exit() : select.setSelectMode(true)}
-          >
-            <Icon name={select.selectMode ? "ph:x" : "ph:list-checks-bold"} width={15} aria-hidden />
-            <span>{select.selectMode ? "Cancel" : "Select"}</span>
-          </button>
-        ) : null}
         </div>
-        {select.selectMode ? (
-          <div className="cnav__select-bar">
-            <SelectionToolbar
-              allSelected={select.allSelected(visibleThreads)}
-              count={select.selectedCount}
-              onToggleSelectAll={() => select.toggleSelectAll(visibleThreads)}
-            >
-              <button
-                type="button"
-                className="focus-ring cnav__broadcast-open"
-                disabled={select.selectedCount === 0}
-                onClick={() => setComposerOpen(true)}
-              >
-                Broadcast
-              </button>
-            </SelectionToolbar>
-          </div>
-        ) : null}
         {deleteError ? (
           <div role="alert" className="cnav__error">
             <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
@@ -850,34 +734,7 @@ export function SidebarChatsSection({
                 <span className="cnav__label-rule" aria-hidden />
               </div>
               <ul>
-                <li>
-                  <ThreadRow
-                    session={outOfScopeActiveSession}
-                    active
-                    pinned={isSessionPinned(pinnedIds, outOfScopeActiveSession.id)}
-                    confirming={confirmingSessionId === outOfScopeActiveSession.id}
-                    deleting={deletingSessionId === outOfScopeActiveSession.id}
-                    indent="flat"
-                    project={null}
-                    glyph={threadLeadingIcon(sessionRailTitle(outOfScopeActiveSession))}
-                    onOpenUrl={onOpenUrl}
-                    onOpen={() => onOpenSession(outOfScopeActiveSession)}
-                    onOpenInSplit={
-                      onOpenSessionInSplit ? () => onOpenSessionInSplit(outOfScopeActiveSession) : undefined
-                    }
-                    selectMode={false}
-                    selected={false}
-                    onToggleSelect={() => undefined}
-                    broadcast={null}
-                    onTogglePin={() => togglePin(outOfScopeActiveSession.id)}
-                    onToggleArchive={() => void setSessionArchived(outOfScopeActiveSession, !outOfScopeActiveSession.archived_at)}
-                    archiving={archivingId !== null}
-                    onRequestDelete={() => setConfirmingSessionId(outOfScopeActiveSession.id)}
-                    onCancelDelete={() => setConfirmingSessionId(null)}
-                    onConfirmDelete={() => void handleDeleteSession(outOfScopeActiveSession)}
-                    now={now}
-                  />
-                </li>
+                {renderProjectRows([outOfScopeActiveSession])}
               </ul>
             </section>
           ) : null}
@@ -889,33 +746,7 @@ export function SidebarChatsSection({
                 <span className="cnav__label-rule" aria-hidden />
               </div>
               <ul>
-                {pinnedSessions.map((session) => (
-                  <li key={`pin-${session.id}`}>
-                    <ThreadRow
-                      session={session}
-                      project={sessionProjectById.get(session.id) ?? null}
-                      pinned
-                      indent="flat"
-                      confirming={confirmingSessionId === session.id}
-                      deleting={deletingSessionId === session.id}
-                      selectMode={select.selectMode}
-                      selected={select.isSelected(session.id)}
-                      onToggleSelect={() => select.toggle(session.id)}
-                      active={activeSessionId === session.id}
-                      now={now}
-                      onOpenUrl={onOpenUrl}
-                      onOpen={() => onOpenSession(session)}
-                      onOpenInSplit={onOpenSessionInSplit ? () => onOpenSessionInSplit(session) : undefined}
-                      onTogglePin={() => togglePin(session.id)}
-                      onToggleArchive={() => void setSessionArchived(session, !session.archived_at)}
-                      archiving={archivingId !== null}
-                      onRequestDelete={() => setConfirmingSessionId(session.id)}
-                      onCancelDelete={() => setConfirmingSessionId(null)}
-                      onConfirmDelete={() => void handleDeleteSession(session)}
-                      broadcast={broadcastState[session.id] ?? null}
-                    />
-                  </li>
-                ))}
+                {renderProjectRows(pinnedSessions)}
               </ul>
             </section>
           ) : null}
@@ -929,36 +760,7 @@ export function SidebarChatsSection({
                     <span className="cnav__label-rule" aria-hidden />
                   </div>
                   <ul>
-                    {(showAllByKey.has("attention") ? attentionSessions : attentionSessions.slice(0, THREADS_PREVIEW)).map((session) => (
-                      <li key={`attention:${session.id}`}>
-                        <ThreadRow
-                          session={session}
-                          active={activeSessionId === session.id}
-                          pinned={isSessionPinned(pinnedIds, session.id)}
-                          confirming={confirmingSessionId === session.id}
-                          deleting={deletingSessionId === session.id}
-                          indent="flat"
-                          project={sessionProjectById.get(session.id) ?? null}
-                          glyph={threadLeadingIcon(sessionRailTitle(session))}
-                          onOpenUrl={onOpenUrl}
-                          onOpen={() => onOpenSession(session)}
-                          onOpenInSplit={
-                            onOpenSessionInSplit ? () => onOpenSessionInSplit(session) : undefined
-                          }
-                          selectMode={select.selectMode}
-                          selected={select.isSelected(session.id)}
-                          onToggleSelect={() => select.toggle(session.id)}
-                          broadcast={broadcastState[session.id] ?? null}
-                          onTogglePin={() => togglePin(session.id)}
-                          onToggleArchive={() => void setSessionArchived(session, !session.archived_at)}
-                          archiving={archivingId !== null}
-                          onRequestDelete={() => setConfirmingSessionId(session.id)}
-                          onCancelDelete={() => setConfirmingSessionId(null)}
-                          onConfirmDelete={() => void handleDeleteSession(session)}
-                          now={now}
-                        />
-                      </li>
-                    ))}
+                    {renderProjectRows(showAllByKey.has("attention") ? attentionSessions : attentionSessions.slice(0, THREADS_PREVIEW))}
                     {attentionSessions.length > THREADS_PREVIEW && !showAllByKey.has("attention") ? (
                       <li>
                         <button
@@ -1003,36 +805,7 @@ export function SidebarChatsSection({
                       <span className="cnav__label-rule" aria-hidden />
                     </div>
                     <ul>
-                      {rows.map((session) => (
-                        <li key={session.id}>
-                          <ThreadRow
-                            session={session}
-                            active={activeSessionId === session.id}
-                            pinned={isSessionPinned(pinnedIds, session.id)}
-                            confirming={confirmingSessionId === session.id}
-                            deleting={deletingSessionId === session.id}
-                            indent="flat"
-                            project={sessionProjectById.get(session.id) ?? null}
-                            glyph={threadLeadingIcon(sessionRailTitle(session))}
-                            onOpenUrl={onOpenUrl}
-                            onOpen={() => onOpenSession(session)}
-                            onOpenInSplit={
-                              onOpenSessionInSplit ? () => onOpenSessionInSplit(session) : undefined
-                            }
-                            selectMode={select.selectMode}
-                            selected={select.isSelected(session.id)}
-                            onToggleSelect={() => select.toggle(session.id)}
-                            broadcast={broadcastState[session.id] ?? null}
-                            onTogglePin={() => togglePin(session.id)}
-                            onToggleArchive={() => void setSessionArchived(session, !session.archived_at)}
-                            archiving={archivingId !== null}
-                            onRequestDelete={() => setConfirmingSessionId(session.id)}
-                            onCancelDelete={() => setConfirmingSessionId(null)}
-                            onConfirmDelete={() => void handleDeleteSession(session)}
-                            now={now}
-                          />
-                        </li>
-                      ))}
+                      {renderProjectRows(rows)}
                       {bucket.sessions.length > THREADS_PREVIEW && !showAllByKey.has(key) && !hasSearch ? (
                         <li>
                           <button
@@ -1066,35 +839,7 @@ export function SidebarChatsSection({
               </button>
               {reflectionsExpanded ? (
                 <ul id={reflectionsListId}>
-                  {(showAllByKey.has("reflections") ? reflectionSessions : reflectionSessions.slice(0, THREADS_PREVIEW)).map((session) => (
-                    <li key={`reflection:${session.id}`}>
-                      <ThreadRow
-                        session={session}
-                        active={activeSessionId === session.id}
-                        pinned={false}
-                        confirming={confirmingSessionId === session.id}
-                        deleting={deletingSessionId === session.id}
-                        indent="flat"
-                        project={null}
-                        glyph={threadLeadingIcon(sessionRailTitle(session))}
-                        onOpenUrl={onOpenUrl}
-                        onOpen={() => onOpenSession(session)}
-                        onOpenInSplit={
-                          onOpenSessionInSplit ? () => onOpenSessionInSplit(session) : undefined
-                        }
-                        selectMode={false}
-                        selected={false}
-                        onToggleSelect={() => undefined}
-                        broadcast={null}
-                        onToggleArchive={() => void setSessionArchived(session, !session.archived_at)}
-                        archiving={archivingId !== null}
-                        onRequestDelete={() => setConfirmingSessionId(session.id)}
-                        onCancelDelete={() => setConfirmingSessionId(null)}
-                        onConfirmDelete={() => void handleDeleteSession(session)}
-                        now={now}
-                      />
-                    </li>
-                  ))}
+                  {renderProjectRows(showAllByKey.has("reflections") ? reflectionSessions : reflectionSessions.slice(0, THREADS_PREVIEW), false)}
                   {reflectionSessions.length > THREADS_PREVIEW && !showAllByKey.has("reflections") ? (
                     <li>
                       <button
@@ -1112,14 +857,6 @@ export function SidebarChatsSection({
           ) : null}
           </nav>
         </div>
-        {composerOpen ? (
-          <ChatBroadcastComposer
-            count={select.selectedCount}
-            targets={[...select.selectedIds]}
-            onClose={() => setComposerOpen(false)}
-            onSent={applyBroadcastResults}
-          />
-        ) : null}
     </div>
   );
 }

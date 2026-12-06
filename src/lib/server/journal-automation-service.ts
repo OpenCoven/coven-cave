@@ -103,7 +103,7 @@ export type JournalAutomationPut = {
   familiar: string;
   enabled: boolean;
   /** Whole hour 0–23, or null to keep an existing routine's schedule
-   *  (one set elsewhere, e.g. Rituals, that isn't a single daily hour). */
+   *  (one set elsewhere, e.g. Routines, that isn't a single daily hour). */
   hour: number | null;
   minute: number;
   familiarName: string | null;
@@ -344,7 +344,7 @@ export async function saveJournalAutomation(
           contextScriptPath,
         }),
         // An explicit choice wins; otherwise keep whatever the routine runs on
-        // (it may have been switched in Rituals), and only a new one defaults.
+        // (it may have been switched in Routines), and only a new one defaults.
         runtime: input.runtime ?? existing?.runtime ?? DEFAULT_JOURNAL_RUNTIME,
         timeoutMinutes: existing?.timeoutMinutes ?? JOURNAL_ROUTINE_TIMEOUT_MINUTES,
         tags: [...new Set([...(existing?.tags ?? []), JOURNAL_ROUTINE_TAG])],

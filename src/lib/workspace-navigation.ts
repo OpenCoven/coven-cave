@@ -16,11 +16,13 @@ export type WorkspaceNavItem = {
 
 export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   { id: "chat", label: "Chat", iconName: "ph:chats", kbd: "⌘1", description: "Talk with your familiars — 1:1 or a Group tab for a whole coven", group: "work" },
+  { id: "familiar", label: "Familiar", iconName: "ph:sparkle", description: "Identity, skills, connections, and settings for your familiar", group: "work" },
   { id: "board", label: "Tasks", iconName: "ph:kanban", kbd: "⌘2", description: "Track tasks across projects", group: "work" },
-  { id: "inbox", label: "Rituals", iconName: "ph:calendar-check", kbd: "⌘3", description: "Inbox, calendar, and scheduled jobs in one place", group: "work" },
+  { id: "calendar", label: "Calendar", iconName: "ph:calendar-blank", description: "View reminders, deadlines, and scheduled runs", group: "work" },
+  { id: "inbox", label: "Routines", iconName: "ph:calendar-check", kbd: "⌘3", description: "Manage reminders and scheduled jobs", group: "work" },
   { id: "journal", label: "Journal", iconName: "ph:book-open", description: "Your familiars' daily reflections — a tab in Memories", group: "explore", quiet: true, navHidden: true },
   { id: "grimoire", label: "Memories", iconName: "ph:books", description: "Edit memory, knowledge, and journal markdown as living documents", group: "explore", quiet: true },
-  { id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘4", description: "Built-in web browser", group: "work", navHidden: true },
+  { id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘4", description: "Built-in web browser", group: "work" },
   { id: "canvas", label: "Canvas", iconName: "ph:squares-four", description: "Browse and edit saved sketches", group: "explore", quiet: true },
   { id: "marketplace", label: "Marketplace", iconName: "ph:storefront-bold", description: "Manage installed items and author local skills", group: "explore", quiet: true, navHidden: true },
 ];
@@ -33,3 +35,9 @@ export const PRIMARY_WORKSPACE_NAV_ITEMS = VISIBLE_WORKSPACE_NAV_ITEMS.filter((i
 export const WORKSPACE_SHORTCUT_ITEMS = WORKSPACE_NAV_ITEMS.filter(
   (item): item is WorkspaceNavItem & { kbd: string } => Boolean(item.kbd),
 );
+
+/** Sections shared by the workspace and standalone desktop navigation. */
+export function sidebarSectionFor(id: string, quiet: boolean) {
+  if (id === "board" || id === "calendar" || id === "inbox") return "planning";
+  return quiet || id === "browser" ? "explore" : "workspace";
+}

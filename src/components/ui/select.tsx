@@ -36,6 +36,7 @@ export type StandardSelectProps<T extends string> = {
   groupClassName?: string;
   showCaret?: boolean;
   renderValue?: (selected: StandardSelectOption<T> | null) => ReactNode;
+  "aria-keyshortcuts"?: string;
   "aria-describedby"?: string;
   "aria-errormessage"?: string;
   "aria-invalid"?: boolean;
@@ -62,7 +63,7 @@ function defaultOptionLabel<T extends string>(selected: StandardSelectOption<T> 
 
 function OptionText({ label, detail }: Pick<StandardSelectOption<string>, "label" | "detail">) {
   return (
-    <span data-slot="select-option-text" className="flex min-w-0 flex-col">
+    <span data-slot="select-option-text" className="flex min-w-0 flex-col text-start">
       <span data-slot="select-option-label" className="truncate">{label}</span>
       {detail && (
         <span data-slot="select-option-detail" className="truncate text-[length:var(--text-2xs)] text-[var(--text-muted)]">{detail}</span>
@@ -86,6 +87,7 @@ export function StandardSelect<T extends string>({
   groupClassName,
   showCaret = true,
   renderValue,
+  "aria-keyshortcuts": ariaKeyShortcuts,
   "aria-describedby": ariaDescribedBy,
   "aria-errormessage": ariaErrorMessage,
   "aria-invalid": ariaInvalid,
@@ -131,6 +133,7 @@ export function StandardSelect<T extends string>({
         style={style}
         title={title}
         aria-label={label}
+        aria-keyshortcuts={ariaKeyShortcuts}
         aria-describedby={ariaDescribedBy}
         aria-errormessage={ariaErrorMessage}
         aria-invalid={ariaInvalid}

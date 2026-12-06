@@ -70,7 +70,7 @@ const HOUR_VALUES = Array.from({ length: 24 }, (_, hour) => String(hour));
 /** Picker value for a schedule set elsewhere that isn't one daily hour. */
 const CUSTOM_SCHEDULE = "custom";
 
-/** A routine whose rule isn't a single daily hour (e.g. edited in Rituals). */
+/** A routine whose rule isn't a single daily hour (e.g. edited in Routines). */
 function hasCustomSchedule(routine: RoutineView | null): boolean {
   return Boolean(routine) && routine!.hour === null;
 }
@@ -249,7 +249,7 @@ export function JournalAutomationCard({
         pendingSaves.current.set(familiarId, pending);
       }
       // hour null keeps a custom schedule; an omitted runtime keeps the
-      // routine's harness (which may have been picked in Rituals).
+      // routine's harness (which may have been picked in Routines).
       const res = await fetch("/api/journal/automation", {
         method: "PUT",
         headers: { "content-type": "application/json" },
@@ -475,7 +475,7 @@ export function JournalAutomationCard({
             {routine
               ? enabled
                 ? customSchedule
-                  ? `On a custom schedule set in Rituals, ${familiarName} writes the previous day's entry and fills in one recently missed day.`
+                  ? `On a custom schedule set in Routines, ${familiarName} writes the previous day's entry and fills in one recently missed day.`
                   : `Every morning at ${savedTime} (local time), ${familiarName} writes the previous day's entry and fills in one recently missed day.`
                 : `Paused — ${familiarName} won't reflect on a schedule until you turn it back on.`
               : `Off — ${familiarName} only reflects when you generate an entry.`}

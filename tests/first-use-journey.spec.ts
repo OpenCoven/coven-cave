@@ -23,7 +23,7 @@ test.afterEach(async ({ page }, info) => {
     await info.attach("browser-runtime-errors", { path: target, contentType: "application/json" });
   }
 });
-const PROJECT = { id: "first-project", name: "Practice garden", root: "/synthetic/garden", createdAt: "2026-11-11T00:00:00.000Z", updatedAt: "2026-11-11T00:00:00.000Z", access: "read" };
+const PROJECT = { workspaceFamiliarIds: ["nova"], id: "first-project", name: "Practice garden", root: "/synthetic/garden", createdAt: "2026-11-11T00:00:00.000Z", updatedAt: "2026-11-11T00:00:00.000Z", access: "read" };
 const FAMILIARS = [{ id: "nova", display_name: "Nova", role: "Planner", harness: "codex", status: "active" }];
 
 async function fixture(page: Page, initial: FirstUseState = createQuickStartState()) {
@@ -82,7 +82,10 @@ test("short onboarding resumes and opens an editable real-chat draft without aut
   expect(f.getState().step).toBe("project");
   await page.reload();
   await page.getByRole("button", { name: "Continue setup", exact: true }).click();
-  await guide.getByRole("button", { name: "Project", exact: true }).click();
+  await expect(guide.getByRole("button", { name: "Choose a project to continue" })).toBeDisabled();
+  await expect(guide.getByRole("complementary", { name: "Project preview" })).toHaveCount(0);
+  await page.screenshot({ animations: "disabled", path: testInfo.outputPath("project-choice.png") });
+  await guide.getByRole("button", { name: "Saved projects", exact: true }).click();
   await page.getByRole("menuitemradio", { name: `${PROJECT.name} ${PROJECT.root}`, exact: true }).click();
   await guide.getByRole("button", { name: "README.md", exact: true }).click();
   await expect(guide).toContainText("A synthetic project for reviewing onboarding");
@@ -107,6 +110,29 @@ test("short onboarding resumes and opens an editable real-chat draft without aut
   await chat.getByRole("button", { name: "Send message", exact: true }).click();
   await expect.poll(() => f.sends.length).toBe(1);
   expect(f.sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECT.root, permissionMode: "read" });
+});
+
+test("Close keeps setup available and Hide turns off automatic setup on this browser", async ({ page }) => {
+  const selected = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
+  const state = advanceFirstUse(selected, { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" });
+  const f = await fixture(page, state);
+  await page.goto("/?mode=chat");
+  const resume = page.getByRole("button", { name: "Continue setup", exact: true });
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await resume.click();
+  await guide.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(resume).toBeVisible();
+  await resume.click();
+  const hide = guide.getByRole("button", { name: "Hide automatic workspace setup" });
+  await expect(hide).toHaveText("Hide");
+  await expect(hide).not.toHaveAttribute("aria-haspopup");
+  await hide.press("Enter");
+  await expect(guide).toBeHidden();
+  await page.reload();
+  await expect(page.getByTestId("chat-main")).toBeVisible();
+  await expect(resume).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem("cave:first-use:suppressed"))).toBe("1");
+  expect(f.actions).toHaveLength(0);
 });
 
 test("conversation setup keeps the draft and footer available during timeout recovery", async ({ page }, info) => {
@@ -147,6 +173,13 @@ test("conversation setup keeps the draft and footer available during timeout rec
   await expect(improve).toHaveAttribute("aria-pressed", "false");
   await page.setViewportSize({ width: 320, height: 568 });
   const launch = guide.getByRole("button", { name: "Open in Chat" });
+  await expect(draft).toHaveAccessibleDescription(/Draft only.*You choose when to send/);
+  await expect(launch).toHaveAccessibleDescription(/Draft only.*You choose when to send/);
+  const footer = guide.locator("footer");
+  expect(await footer.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const commands = footer.getByRole("button", { name: "Open command menu" });
+  await expect(commands).toBeInViewport({ ratio: 1 });
+  expect(Math.abs((await commands.boundingBox())!.y - (await launch.boundingBox())!.y)).toBeLessThan(4);
   await expect(launch).toBeInViewport({ ratio: 1 });
   await page.route("**/api/onboarding/journey", async (route) => {
     await route.fulfill({ status: 503, json: { ok: false, error: "signal timed out" } });
@@ -172,7 +205,7 @@ test("conversation setup keeps the draft and footer available during timeout rec
   expect(f.sends).toEqual([]);
 });
 
-test("an empty workspace offers one keyboard-accessible familiar form and focuses its result", async ({ page }, info) => {
+test("workspace setup offers one keyboard-accessible familiar form and focuses its result", async ({ page }, info) => {
   const f = await fixture(page);
   let created = false;
   await page.route("**/api/familiars**", (route) => {
@@ -184,7 +217,6 @@ test("an empty workspace offers one keyboard-accessible familiar form and focuse
     return route.fulfill({ json: { ok: true, familiars: created ? FAMILIARS : [] } });
   });
   await page.goto("/");
-  await expect(page.getByTestId("chat-main")).toBeVisible();
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await expect(guide.getByRole("heading", { name: "Create your first familiar" })).toBeVisible();
   await expect(guide.getByRole("button", { name: "Choose a project" })).toHaveCount(0);
@@ -196,7 +228,7 @@ test("an empty workspace offers one keyboard-accessible familiar form and focuse
   const form = guide.locator(".first-use-create-form");
   await expect.poll(async () => Math.abs((await runtime.boundingBox())!.width - (await form.boundingBox())!.width)).toBeLessThanOrEqual(1);
   await guide.screenshot({ animations: "disabled", path: info.outputPath("create-familiar.png") });
-  const scroll = guide.locator(".first-use-scroll");
+  const scroll = guide;
   expect(await scroll.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await codex.focus();
   await codex.press("ArrowRight");
@@ -204,11 +236,12 @@ test("an empty workspace offers one keyboard-accessible familiar form and focuse
   await expect(claude).toBeChecked();
   await claude.press("ArrowLeft");
   await name.fill("Nova");
+  await expect(guide.locator(".setup-id-preview")).toContainText("Nova");
   await name.press("Enter");
-  const nova = guide.getByRole("button", { name: /^Nova/ });
-  await expect(nova).toBeFocused();
-  await expect(nova).toHaveAttribute("aria-pressed", "true");
-  await guide.getByRole("button", { name: "Choose a project" }).click();
+  const createdFamiliar = guide.getByRole("button", { name: /^Nova/ });
+  await expect(createdFamiliar).toBeFocused();
+  await expect(createdFamiliar).toHaveAttribute("aria-pressed", "true");
+  await createdFamiliar.press("Enter");
   await expect.poll(() => f.getState().step).toBe("project");
 });
 
@@ -572,7 +605,7 @@ for (const presentation of ["tray"] as const) {
     const f = await fixture(page, initial);
     await page.goto("/quick-chat");
     const pane = page.getByRole("tabpanel");
-    await expect(pane).toContainText("Familiar workspace");
+    await expect(pane).toContainText(PROJECT.name);
     const input = pane.getByRole("combobox", { name: "Message", exact: true });
     await input.fill("Keep this compact chat brief");
     await expect(input).toHaveValue("Keep this compact chat brief");
@@ -732,7 +765,7 @@ test("compact default-derived drafts wait when another scope member needs repair
   const f = await fixture(page, initial);
   await page.goto("/quick-chat");
   const pane = page.getByRole("tabpanel");
-  await expect(pane).toContainText("Familiar workspace");
+  await expect(pane).toContainText(PROJECT.name);
   const input = pane.getByRole("combobox", { name: "Message", exact: true });
   await input.fill("Keep the entire configured scope");
   f.revoke();
@@ -751,7 +784,7 @@ test(`a compact skill invocation preserves the ${outcome === "failed" ? "origina
   await page.route("**/api/skills/local", (route) => route.fulfill({ json: { ok: true, skills: [{ id: "review", name: "Review", description: "Review the chosen project" }] } }));
   await page.goto("/quick-chat");
   const pane = page.getByRole("tabpanel");
-  await expect(pane).toContainText("Familiar workspace");
+  await expect(pane).toContainText(PROJECT.name);
   const input = pane.getByRole("combobox", { name: "Message", exact: true });
   await input.fill("/skill review");
   await expect(pane.getByRole("listbox", { name: "Skills", exact: true })).toBeVisible();
@@ -825,7 +858,7 @@ test("host Explore restores after a bound-chat deep link writes automatic compos
   await expect(newChat.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
   await input.press("Enter");
   await expect.poll(() => f.sends.length).toBe(2);
-  expect(f.sends[1]).toMatchObject({ permissionMode: "read", noProject: true, prompt: "New work uses reviewed Explore", sessionId: null });
+  expect(f.sends[1]).toMatchObject({ permissionMode: "read", projectRoot: PROJECT.root, prompt: "New work uses reviewed Explore", sessionId: null });
 });
 
 test("a completed bound chat keeps its transcript space and opens guidance from Session options", async ({ page }) => {
@@ -871,4 +904,38 @@ test("completed setup hides the Chat nudge after conversation use and stays avai
   await page.locator(".settings-shell__sidebar").getByRole("button", { name: "General", exact: true }).click();
   await page.getByRole("link", { name: "Open assistant and project setup" }).click();
   await expect(page.getByRole("dialog", { name: "Get started with Cave" })).toBeVisible();
+});
+
+test("palette keeps the task and its named familiar through required setup", async ({ page }) => {
+  const f = await fixture(page);
+  const writes: unknown[] = [];
+  await page.route("**/api/board", async route => {
+    if (route.request().method() === "POST") {
+      writes.push(route.request().postDataJSON());
+      return route.fulfill({ json: { ok: true, card: { id: "palette-assigned" } } });
+    }
+    return route.fulfill({ json: { ok: true, cards: [] } });
+  });
+  await page.goto("/");
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await guide.getByRole("button", { name: "Close", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("combobox").fill("@nova Review deployment notes");
+  await expect(palette.getByRole("option").first()).toContainText("Assign “Review deployment notes” to Nova");
+  await palette.getByRole("combobox").press("Enter");
+  await guide.getByRole("button", { name: /^Nova/ }).click();
+  await guide.getByRole("button", { name: "Saved projects", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: `${PROJECT.name} ${PROJECT.root}`, exact: true }).click();
+  await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
+  await guide.getByRole("button", { name: "Continue with Read", exact: true }).click();
+  const assign = page.getByRole("dialog", { name: "Assign a task" });
+  await expect(assign.getByLabel("Task", { exact: true })).toBeFocused();
+  await expect(assign.getByLabel("Task", { exact: true })).toHaveValue("Review deployment notes");
+  await expect(assign.getByRole("button", { name: "Assigned familiar" })).toContainText("Nova");
+  expect(writes).toEqual([]);
+  await assign.getByRole("button", { name: "Assign task", exact: true }).click();
+  await expect.poll(() => writes).toEqual([{ title: "Review deployment notes", familiarId: "nova", projectId: PROJECT.id }]);
+  await expect(page).toHaveURL(/#card-palette-assigned$/);
+  expect(f.sends).toEqual([]);
 });

@@ -112,7 +112,7 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
   });
   await page.route("**/api/daemon/connection**", (route) => route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }));
-  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Cave", root: "/tmp/cave-models-fixture", access: "full", familiarIds: ["nova"], defaultFamiliarId: "nova" }] } }));
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "home", name: "Nova workspace", access: "write", root: "/tmp/nova", workspaceFamiliarIds: ["nova"] }, { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture", access: "full", familiarIds: ["nova"], defaultFamiliarId: "nova" }] } }));
   await page.route("**/api/familiars**", (route) => {
     state.familiarsServed += 1;
     return route.fulfill({
@@ -349,7 +349,7 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(runtime).toHaveAttribute("data-variant", "ghost");
     await expect(runtime).toHaveAttribute("data-density", "compact");
     const project = main.getByRole("button", { name: /change project/ });
-    await expect(project).toContainText("Familiar workspace");
+    await expect(project).toContainText("Nova workspace");
     await project.click();
     const filter = page.getByRole("textbox", { name: "Filter projects" });
     await filter.fill("Cave");
@@ -374,7 +374,7 @@ test.describe("composer runtime picker (context chips)", () => {
     }
     await expect(draft).toHaveValue("Project-specific draft");
     await project.click();
-    await page.getByRole("menuitemradio", { name: /Familiar workspace/ }).click();
+    await page.getByRole("menuitemradio", { name: /Nova workspace/ }).click();
     await expect(draft).toHaveValue("Keep this draft while inspecting context");
   });
 

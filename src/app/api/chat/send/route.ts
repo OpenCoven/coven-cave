@@ -217,7 +217,9 @@ import {
   projectlessGenerationLaunch,
   projectRootPinIn,
   assertUntaggedWorkspace,
+  exactFamiliarWorkspaceProject,
 } from "@/lib/server/chat-project-launch";
+import { projectsIncludingFamiliarWorkspace } from "@/lib/server/familiar-workspace-projects";
 import { overlapsCavePrivateState } from "@/lib/cave-private-state";
 import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
@@ -390,6 +392,8 @@ import {
   resolveFamiliarWorkspace,
   shouldRetryBlankCopilotResume,
 } from "./chat-send-runtime";
+import { claimGroupReply, GroupChatStoreError, recordGroupReplyRejection } from "@/lib/server/group-chat-store";
+import { isLocalOrigin } from "@/lib/server/local-origin";
 import { resolveOpenClawGatewayOutcome } from "./openclaw-gateway-outcome";
 
 export const dynamic = "force-dynamic";
@@ -475,8 +479,9 @@ type SendBody = {
   /** Per-send client token for /api/chat/stop — lets Stop target this run
    *  before the server has assigned/echoed a conversation id. */
   runId?: string;
+  groupRoomId?: string;
   sessionId?: string;
-  /** A Board native-chat handoff reserves Cave's stable id before any harness
+  /** A Board handoff or Group Chat dispatch can reserve Cave's stable id before any harness
    * session exists. Start its first turn fresh instead of treating that id as
    * a harness resume token. */
   startNewConversation?: boolean;
@@ -858,6 +863,7 @@ function finalizeRuntimeHandoff(
 }
 
 type ChatRunAdmission = {
+  groupReply?: { roomId: string; runId: string };
   handle: ChatRunHandle | null;
   streamOwnsAdmission: boolean;
   transportRegistered: boolean;
@@ -2034,7 +2040,18 @@ async function postChat(
     handle: null, streamOwnsAdmission: false, transportRegistered: false,
   };
   try {
-    return await postAdmittedChat(req, dependencies, admission, surfaceOrigin);
+    const response = await postAdmittedChat(req, dependencies, admission, surfaceOrigin);
+    if (!response.ok && admission.groupReply) {
+      const { roomId, runId } = admission.groupReply;
+      const failure = await response.clone().json().catch(() => null);
+      const message = typeof failure?.error === "string" ? failure.error.slice(0, 1_024) : "This reply could not start.";
+      try {
+        await recordGroupReplyRejection(roomId, runId, message);
+      } catch (error) {
+        console.warn("[group-chat] could not record reply refusal", error);
+      }
+    }
+    return response;
   } finally {
     if (!admission.streamOwnsAdmission && admission.handle) unregisterChatRun(admission.handle);
   }
@@ -2160,6 +2177,31 @@ async function postAdmittedChat(
       { status: 400, headers: { "content-type": "application/json" } },
     );
   }
+  let groupAdmission = false;
+  if (body.groupRoomId !== undefined) {
+    if (!isLocalOrigin(req) || surfaceOrigin) {
+      return Response.json({ ok: false, error: "Group Chat reply is unavailable." }, { status: 403 });
+    }
+    if (typeof body.groupRoomId !== "string" || !body.runId) {
+      return Response.json({ ok: false, error: "Invalid Group Chat reply." }, { status: 400 });
+    }
+    try {
+      const reserved = await claimGroupReply(body.groupRoomId, body.runId, body.familiarId);
+      body.sessionId = reserved.sessionId;
+      body.projectRoot = reserved.project.root;
+      body.permissionMode = reserved.permissionMode;
+      body.startNewConversation = true;
+      body.noProject = false;
+      groupAdmission = true;
+      admission.groupReply = { roomId: body.groupRoomId, runId: body.runId };
+    } catch (error) {
+      if (error instanceof GroupChatStoreError) {
+        return Response.json({ ok: false, error: error.message }, { status: error.status });
+      }
+      console.warn("[group-chat] reply reservation unavailable", error);
+      return Response.json({ ok: false, error: "Reload the room and check this reply." }, { status: 503 });
+    }
+  }
   if (body.sessionId != null &&
       (typeof body.sessionId !== "string" || !isSafeConversationSessionId(body.sessionId))) {
     return Response.json({ ok: false, error: "invalid session id" }, { status: 400 });
@@ -2258,14 +2300,14 @@ async function postAdmittedChat(
     );
   }
   // A submitted stable id is resume provenance even when its transcript still
-  // exists only in the daemon. Board is the sole exception: it reserves Cave's
-  // id before dispatching the first native-chat turn.
+  // exists only in the daemon. A server-owned Board or Group Chat
+  // reservation can own a fresh turn on its preassigned Cave id.
   const ownsFirstExchangeTitle =
     body.sessionId == null ||
     (
       body.startNewConversation === true &&
       existingConversation == null &&
-      taskCard != null
+      (taskCard != null || groupAdmission)
     );
   // Host picker: an explicit allowed host wins; with no request, a conversation
   // recorded on an allowed ssh host stays pinned there; only then does the
@@ -2640,8 +2682,10 @@ async function postAdmittedChat(
     (!sshRuntime && !body.projectRoot && existingConversation?.runtime == null
       ? await daemonSessionCwd(body.sessionId)
       : undefined);
-  const projectRootForLaunch = body.projectRoot ?? resumeCwd;
-  const projects = await loadProjects();
+  const freshWorkspaceChat = body.noProject !== true && !body.projectRoot && !body.sessionId && !existingConversation && !sshRuntime && !surfaceOrigin && !taskCard;
+  const projects = freshWorkspaceChat ? await projectsIncludingFamiliarWorkspace(body.familiarId) : await loadProjects();
+  const projectRootForLaunch = body.projectRoot ?? resumeCwd ?? (freshWorkspaceChat
+    ? projects.find(project => project.workspaceFamiliarIds?.includes(body.familiarId))?.root : undefined);
   const resolvedFamiliarWorkspace = !sshRuntime
     ? await resolveFamiliarWorkspace(body.familiarId)
     : undefined;
@@ -2677,11 +2721,13 @@ async function postAdmittedChat(
       (body.sessionId && (!existingConversation || resumeCwdResolved !== resolvedFamiliarWorkspace)))) {
     return Response.json({ ok: false, code: "project_root_required", error: "Use the conversation’s original project or choose a local familiar workspace." }, { status: 400 });
   }
-  const projectlessLaunch = untaggedChat && resolvedFamiliarWorkspace
+  const workspaceProject = untaggedChat && resolvedFamiliarWorkspace
+    ? exactFamiliarWorkspaceProject(resolvedFamiliarWorkspace, projects) : undefined;
+  const projectlessLaunch = untaggedChat && resolvedFamiliarWorkspace && !workspaceProject
     ? { kind: "workspace" as const, root: resolvedFamiliarWorkspace }
     : projectlessGenerationLaunch({
         origin: generationOrigin,
-        hasRequestedProjectRoot: Boolean(body.projectRoot),
+        hasRequestedProjectRoot: Boolean(body.projectRoot || workspaceProject),
         sshRuntime: Boolean(sshRuntime),
         sshHome: homedir(),
         resumeCwd,
@@ -2743,7 +2789,7 @@ async function postAdmittedChat(
         },
         {
           familiarId: body.familiarId,
-          projectRoot: projectRootForLaunch,
+          projectRoot: workspaceProject?.root ?? projectRootForLaunch,
           surface: "chat",
         },
       );
@@ -2779,7 +2825,14 @@ async function postAdmittedChat(
     if (sshRuntime) return;
     if (untaggedChat) {
       if (cwd !== authorizedProjectRoot) throw new ChatProjectLaunchError("project_root_moved", 409, "The familiar workspace moved. Retry this chat.");
-      assertUntaggedWorkspace(cwd, currentProjects);
+      if (workspaceProject && (
+        cwd !== resolvedFamiliarWorkspace ||
+        authorizedProjectId !== workspaceProject.id ||
+        exactFamiliarWorkspaceProject(cwd, currentProjects)?.id !== workspaceProject.id
+      )) {
+        throw new ChatProjectLaunchError("project_root_moved", 409, "The workspace registration changed. Retry this chat.");
+      }
+      assertUntaggedWorkspace(cwd, currentProjects, workspaceProject?.id);
     }
     if (authorizedProjectId) {
       const primary = currentProjects.find((project) => project.id === authorizedProjectId);

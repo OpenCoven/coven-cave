@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@opencoven/ui/components/ui/input";
+import { FamiliarIcon } from "@/components/familiar-icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button as CaveAction } from "@/components/ui/button";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -67,7 +68,7 @@ type PaletteIntent =
   | { kind: "go-to-surface"; mode: WorkspaceNavMode | `surface:${string}`; familiarId?: string }
   | { kind: "open-project"; root: string }
   | { kind: "focus-card"; cardId: string }
-  | { kind: "create-task"; title: string }
+  | { kind: "create-task"; title: string; familiarId?: string }
   | { kind: "open-memory-file"; path: string }
   | {
       kind: "open-setting";
@@ -134,7 +135,7 @@ type Row =
   | { id: string; kind: "fs-memory"; entry: FsMemoryEntry }
   | { id: string; kind: "command"; name: string; hint: string; intent: PaletteIntent }
   | { id: string; kind: "shortcut"; label: string; shortcut: string; action: () => void }
-  | { id: string; kind: "create-task"; title: string }
+  | { id: string; kind: "create-task"; title: string; familiarId?: string }
   | { id: string; kind: "conversation-hit"; hit: ConversationHit }
   | { id: string; kind: "setting"; entry: SettingsIndexEntry }
   | { id: string; kind: "search-result"; result: GlobalSearchHit };
@@ -758,11 +759,17 @@ export function CommandPalette({
 
     // Strip a leading "/task" so the slash command never leaks into the
     // created card's title (e.g. "/task fix login" → "fix login").
-    const trimmedTitle = query.trim().replace(/^\/task(\s+|$)/i, "").trim();
+    const trimmedTitle = rest.trim().replace(/^\/task(\s+|$)/i, "").trim();
     // A query that names a real slash command is a command invocation, not a
     // task title.
-    const createRows: Row[] = trimmedTitle && !slashCanonical
-      ? [{ id: "create-task", kind: "create-task", title: trimmedTitle }]
+    const assignCommand = /^(?:assign(?: a)? task|assign)$/i.test(trimmedTitle);
+    const assignmentTitle = assignCommand ? "" : trimmedTitle;
+    const createRows: Row[] = !slashCanonical || slashToken === "/task"
+      ? scoped
+        ? familiars.filter(f => scope?.has(f.id)).slice(0, RESULT_LIMITS.familiar).map(f => ({
+            id: `assign:${f.id}`, kind: "create-task", title: assignmentTitle, familiarId: f.id,
+          }))
+        : [{ id: "create-task", kind: "create-task", title: assignmentTitle }]
       : [];
 
     // "Go to <surface>" rows make ⌘K a launcher for every canonical workspace
@@ -860,9 +867,10 @@ export function CommandPalette({
     const browsing = !q && !scoped;
     const localRows: Row[] = browsing
       ? [
+          ...createRows,
+          ...familiarRows,
           ...sessionRows,
           ...surfaceRows,
-          ...familiarRows,
           ...cardRows,
           ...projectRows,
           ...boardViewRows,
@@ -871,6 +879,7 @@ export function CommandPalette({
           ...shortcutRows,
         ]
       : [
+          ...(scoped || assignCommand || slashToken === "/task" ? createRows : []),
           ...familiarRows,
           ...sessionRows,
           ...cardRows,
@@ -881,7 +890,7 @@ export function CommandPalette({
           ...boardViewRows,
           ...projectRows,
           ...shortcutRows,
-          ...createRows,
+          ...(!scoped && !assignCommand && slashToken !== "/task" ? createRows : []),
           ...conversationRows,
         ];
 
@@ -914,7 +923,7 @@ export function CommandPalette({
 
   useEffect(() => {
     if (activeIdx >= displayRows.length) setActiveIdx(Math.max(0, displayRows.length - 1));
-  }, [rows.length, activeIdx]);
+  }, [displayRows.length, activeIdx]);
 
   // Visible familiar-scope state. When the query carries an `@token`, surface a
   // chip below the input so the active scope is explicit (and announced) rather
@@ -956,7 +965,7 @@ export function CommandPalette({
     } else if (row.kind === "shortcut") {
       row.action();
     } else if (row.kind === "create-task") {
-      onIntent({ kind: "create-task", title: row.title });
+      onIntent({ kind: "create-task", title: row.title, familiarId: row.familiarId });
     } else if (row.kind === "conversation-hit") {
       const familiarId = sessions.find((s) => s.id === row.hit.sessionId)?.familiarId ?? null;
       // Carry the matched query so the opened chat jumps to it via in-thread find.
@@ -987,7 +996,7 @@ export function CommandPalette({
     if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIdx((i) => Math.min(i + 1, rows.length - 1));
+      setActiveIdx((i) => Math.min(i + 1, Math.max(0, displayRows.length - 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActiveIdx((i) => Math.max(i - 1, 0));
@@ -1079,7 +1088,7 @@ export function CommandPalette({
               setActiveIdx(0);
             }}
             onKeyDown={onComposerKey}
-            placeholder="Search Cave…"
+            placeholder="Search Cave or assign a task…"
             role="combobox"
             aria-label="Search and jump to anything"
             aria-expanded={displayRows.length > 0}
@@ -1318,7 +1327,7 @@ export function CommandPalette({
             // listbox option indexing that keyboard nav and activeIdx rely on.
             const group = paletteGroup(row, browsing);
             const showHeader =
-              group !== "" && (i === 0 || paletteGroup(rows[i - 1], browsing) !== group);
+              group !== "" && (i === 0 || paletteGroup(displayRows[i - 1], browsing) !== group);
             // Recency hint for session rows ("4m ago" / "just now"), honoring the
             // user's compact/verbose density pref. Right-aligned in place of the
             // redundant "open" affordance label.
@@ -1353,6 +1362,7 @@ export function CommandPalette({
                 >
                   {row.kind === "familiar" ? (
                     <>
+                      <span className="palette-familiar-glyph" aria-hidden><FamiliarIcon familiar={row.familiar} /></span>
                       <span className="flex flex-1 flex-col">
                         <span className="text-[var(--text-primary)]">{row.familiar.display_name}</span>
                         <span className="text-[length:var(--text-2xs)] uppercase tracking-widest text-[var(--text-secondary)]">
@@ -1442,12 +1452,12 @@ export function CommandPalette({
                     <>
                       <Icon name="ph:plus-bold" className="text-[var(--text-secondary)]" width="1.1rem" height="1.1rem" />
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-[var(--text-primary)]">Create task: {row.title}</span>
+                        <span className="truncate text-[var(--text-primary)]">Assign {row.title ? `“${row.title}”` : "a task"}{row.familiarId ? ` to ${familiarById.get(row.familiarId)?.display_name}` : ""}</span>
                         <span className="truncate text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                          New task in Tasks, scoped to the active familiar
+                          Choose a familiar and save to Tasks
                         </span>
                       </span>
-                      {active ? <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">create</span> : null}
+                      {active ? <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">↵</span> : null}
                     </>
                   ) : null}
                   {row.kind === "conversation-hit" ? (
@@ -1496,7 +1506,7 @@ export function CommandPalette({
             <kbd className="palette-kbd">esc</kbd> close
           </span>
           <span className="flex items-center gap-1">
-            {counts[category]} results
+            {browsing && category === "all" ? `${familiars.length} familiar${familiars.length === 1 ? "" : "s"}` : `${counts[category]} results`}
             <span className="touch-hidden flex items-center gap-1">
               {" "}· <kbd className="palette-kbd">{keys.mod}K</kbd>
             </span>

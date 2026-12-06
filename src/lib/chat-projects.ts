@@ -1,6 +1,6 @@
 import type { SessionRow } from "./types.ts";
 import type { CaveProject } from "./cave-projects.ts";
-import { compareProjectsAlphabetically, normalizeProjectRoot } from "./cave-projects-types.ts";
+import { defaultFamiliarProject, compareProjectsAlphabetically, normalizeProjectRoot } from "./cave-projects-types.ts";
 import { parseConversationRuntime } from "./chat-hosts.ts";
 import {
   NO_PROJECT_ORGANIZATION,
@@ -169,11 +169,12 @@ export type ChatProjectSelection = {
  * registered project's `.worktrees/` directory: reopened later — when the
  * view's opener root no longer matches — the chat keeps its worktree home
  * instead of degrading to a root-less No-project (cave-k0ra).
- * New chats otherwise use the acting familiar’s saved compose default, or No project.
+ * A fresh chat uses the saved override, then its familiar’s registered workspace.
  */
 export function resolveChatProjectSelection(args: {
   draftId: string | null;
   hasSession: boolean;
+  sessionUsesWorkspace?: boolean;
   sessionProjectRoot: string | null | undefined;
   fallbackProjectRoot: string | null | undefined;
   /** Project association of the chat's linked task (board card), when any:
@@ -184,6 +185,7 @@ export function resolveChatProjectSelection(args: {
   recentProjectRoot?: string | null;
   /** Explicit compose default for this familiar, after task or worktree context. */
   defaultProjectId?: string | null;
+  familiarId?: string;
   projects: CaveProject[];
 }): ChatProjectSelection {
   if (args.draftId === NO_PROJECT_ID) return { projectId: NO_PROJECT_ID, project: null };
@@ -193,6 +195,7 @@ export function resolveChatProjectSelection(args: {
       project: chatProjectById(args.draftId, args.projects),
     };
   }
+  if (args.hasSession && args.sessionUsesWorkspace) return { projectId: NO_PROJECT_ID, project: null };
   const taskProject =
     chatProjectById(args.taskProjectId, args.projects) ?? projectForRoot(args.taskCwd, args.projects);
   if (taskProject) return { projectId: taskProject.id, project: taskProject };
@@ -249,7 +252,7 @@ export function resolveChatProjectSelection(args: {
     }
   }
   if (args.hasSession) return { projectId: NO_PROJECT_ID, project: null };
-  const pinnedDefault = chatProjectById(args.defaultProjectId, args.projects);
+  const pinnedDefault = defaultFamiliarProject(args.projects, args.familiarId, args.defaultProjectId);
   if (pinnedDefault) return { projectId: pinnedDefault.id, project: pinnedDefault };
   return { projectId: NO_PROJECT_ID, project: null };
 }

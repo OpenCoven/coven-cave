@@ -206,6 +206,7 @@ function folderPin(root: string): string | undefined {
 }
 
 export function createProject(input: {
+  workspaceOwnerId?: string;
   name: string;
   root: string;
   color?: string;
@@ -223,7 +224,8 @@ export function createProject(input: {
     // server (projectById / trustedProjectCwd) can still resolve to — a
     // client/server divergence. Return the existing project idempotently instead
     // ("this folder is already a project → here it is").
-    const existing = projects.find((entry) => normalizeRootExpandingHome(entry.root) === root);
+    const existing = projects.find((entry) => normalizeRootExpandingHome(entry.root) === root)
+      ?? (input.workspaceOwnerId && pin ? projects.find(entry => entry.rootRealpath === pin && folderPin(entry.root) === pin) : undefined);
     if (existing) return existing;
     const now = new Date().toISOString();
     const project: CaveProject = {
@@ -234,6 +236,7 @@ export function createProject(input: {
       createdAt: now,
       updatedAt: now,
     };
+    if (input.workspaceOwnerId) project.workspaceOwnerId = input.workspaceOwnerId;
     if (input.repoUrl) project.repoUrl = input.repoUrl;
     if (pin) project.rootRealpath = pin;
     await saveProjects([...projects, project]);
@@ -280,6 +283,7 @@ export function patchProject(
       root: nextRoot,
       updatedAt: new Date().toISOString(),
     };
+    if (nextRoot !== current.root) delete updated.workspaceOwnerId;
     if (patch.color !== undefined) {
       if (patch.color === null) delete updated.color;
       else updated.color = patch.color;

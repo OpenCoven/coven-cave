@@ -31,9 +31,10 @@ if (args[0] === 'adapter' && args[1] === 'list') { console.log(JSON.stringify([{
 if (args[0] === 'adapter') { console.log('[]'); process.exit(0); }
 if (args[0] !== 'run') process.exit(0);
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({argv:args,cwd:process.cwd()})+'\\n');
-console.log(JSON.stringify({type:'thread.started',thread_id:'0199a213-81c0-7800-8aa1-bbab2a035a53'}));
-console.log(JSON.stringify({type:'item.completed',item:{id:'item_0',type:'agent_message',text:'Synthetic route reply'}}));
-console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1,output_tokens:1}}));
+const session = args.includes('--resume') ? args[args.indexOf('--resume')+1] : require('node:crypto').randomUUID();
+console.log(JSON.stringify({type:'system',subtype:'init',session_id:session}));
+console.log(JSON.stringify({type:'assistant',message:{content:[{type:'text',text:'Synthetic route reply'}]},session_id:session}));
+console.log(JSON.stringify({type:'result',subtype:'success',is_error:false,session_id:session}));
 `;
 const js = path.join(bin, "coven-fixture.cjs");
 await writeFile(js, script);
@@ -45,7 +46,7 @@ const { saveConfig } = await import("@/lib/cave-config");
 const { createProject } = await import("@/lib/cave-projects");
 const { grantProjectToFamiliar } = await import("@/lib/project-permissions");
 const { POST } = await import("./route.ts");
-await saveConfig({ familiars: { sage: { harness: "codex" } } });
+await saveConfig({ familiars: { sage: { harness: "codex" }, nova: { harness: "codex" } } });
 const readProject = await createProject({ name: "Read only", root: readRoot });
 const writeProject = await createProject({ name: "Writable", root: writeRoot });
 await grantProjectToFamiliar({ familiarId: "sage", projectId: readProject.id, source: "human", access: "read" });
@@ -114,4 +115,35 @@ assert.deepEqual(JSON.parse(overlapping.body), {
   error: "The familiar workspace overlaps a registered project. Select the project to continue.",
 });
 assert.equal((await calls()).length, 3, "the projectless refusal must not launch a harness");
+// A workspace registered inside a larger project still launches in the exact directory with its own grant.
+const novaDirectory = path.join(home, "relocated", "nova");
+await mkdir(novaDirectory, { recursive: true });
+await writeFile(path.join(process.env.COVEN_HOME, "familiars.toml"), `[[familiar]]\nid = "nova"\nworkspace = "${novaDirectory.replaceAll("\\", "/")}"\n`);
+await createProject({ name: "Workspace collection", root: path.dirname(novaDirectory) });
+const novaProject = await createProject({ name: "Nova workspace", root: novaDirectory });
+const novaDefault = { familiarId: "nova", permissionMode: "read", noProject: true };
+const noGrant = await send(novaDefault);
+assert.equal(noGrant.status, 403, noGrant.body);
+await grantProjectToFamiliar({ familiarId: "nova", projectId: novaProject.id, source: "human", access: "read" });
+const novaChat = await send(novaDefault);
+assert.equal(novaChat.status, 200, novaChat.body);
+assert.equal((await calls()).at(-1).cwd, await realpath(novaDirectory));
+const novaSession = novaChat.body.split("\n").filter(line => line.startsWith("data:"))
+  .map(line => JSON.parse(line.slice(5))).find(event => event.kind === "done")?.sessionId;
+assert.ok(novaSession, "the new default-workspace chat records a session");
+const resumed = await send({ ...novaDefault, sessionId: novaSession });
+assert.equal(resumed.status, 200, resumed.body);
+assert.equal((await calls()).at(-1).cwd, await realpath(novaDirectory));
+const novaBuild = await send({ ...novaDefault, permissionMode: "full" });
+assert.equal(novaBuild.status, 403, novaBuild.body);
+assert.equal(JSON.parse(novaBuild.body).code, "project_write_access_required");
+assert.equal((await calls()).length, 5);
+// A new client omits the legacy flag and receives the same registered workspace and grant.
+const defaultChat = await send({ familiarId: "nova", permissionMode: "read" });
+assert.equal(defaultChat.status, 200, defaultChat.body);
+assert.equal((await calls()).at(-1).cwd, await realpath(novaDirectory));
+const defaultBuild = await send({ familiarId: "nova", permissionMode: "full" });
+assert.equal(defaultBuild.status, 403, defaultBuild.body);
+assert.equal(JSON.parse(defaultBuild.body).code, "project_write_access_required");
+assert.equal((await calls()).length, 6);
 console.log("route-read-project-admission.integration.test.ts: ok");

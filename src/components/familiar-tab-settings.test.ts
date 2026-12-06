@@ -8,7 +8,7 @@ const identity = readFileSync(new URL("./familiar-studio-identity-tab.tsx", impo
 const styles = readFileSync(new URL("../styles/familiar-settings-navigation.css", import.meta.url), "utf8");
 
 assert.match(surface, /import \{ FamiliarSettingsSection \} from "@\/components\/familiar-tab-settings"/);
-assert.match(surface, /type FamiliarSectionId = "identity" \| "skills" \| "mcp" \| "analytics" \| "memory" \| "settings"/);
+assert.match(surface, /type FamiliarSectionId = "identity" \| "skills" \| "mcp" \| "settings"/);
 assert.match(surface, /\{ id: "settings", label: "Settings" \}/);
 assert.match(surface, /section === "settings" \? \([\s\S]{0,120}?<FamiliarSettingsSection/);
 assert.match(surface, /<FamiliarSettingsSection[\s\S]{0,500}?familiar=\{familiar\}/);

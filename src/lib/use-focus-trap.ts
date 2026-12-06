@@ -22,6 +22,7 @@ type Options = {
    *  focusable child exists, focuses the container itself — caller MUST give
    *  the container `tabIndex={-1}` so this is reachable. */
   focusFirst?: boolean;
+  initialFocusRef?: RefObject<HTMLElement | null>;
   /** Recapture native Tab focus escapes. Callers with portaled
    *  controls must register them through portalLayers. Defaults to false. */
   containTabFocus?: boolean;
@@ -219,6 +220,12 @@ function trapContains(entry: TrapEntry, node: HTMLElement): boolean {
   return entry.container.contains(node) || Boolean(entry.portalLayers?.contains(node));
 }
 
+/** Background surfaces may autofocus only while the active trap contains them. */
+export function canAutofocusElement(element: HTMLElement): boolean {
+  const trap = topmostTrap();
+  return !trap || trapContains(trap, element);
+}
+
 function focusTrap(entry: TrapEntry): void {
   const first =
     entry.container.querySelector<HTMLElement>(FOCUSABLE) ??
@@ -290,6 +297,7 @@ export function useFocusTrap(
   {
     onEscape,
     focusFirst = true,
+    initialFocusRef,
     containTabFocus = false,
     cycleTabFocus = false,
     restoreFocus = () => true,
@@ -339,7 +347,9 @@ export function useFocusTrap(
     );
 
     if (focusFirst && isTopmostTrap(trapId)) {
-      const first = container.querySelector<HTMLElement>(FOCUSABLE);
+      const preferred = initialFocusRef?.current;
+      const first = preferred && container.contains(preferred) && preferred.matches(FOCUSABLE)
+        ? preferred : container.querySelector<HTMLElement>(FOCUSABLE);
       if (first) {
         first.focus();
       } else {
@@ -494,6 +504,7 @@ export function useFocusTrap(
     containerRef,
     returnFocusTo,
     focusFirst,
+    initialFocusRef,
     containTabFocus,
     cycleTabFocus,
     portalLayers,

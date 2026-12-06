@@ -4,18 +4,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // Familiar tab bridges + ergonomics (cave-aovo → cave-moig skills-page
-// handoff). The tab must not dead-end: memory is a first-class section tab,
+// handoff). The tab must not dead-end: memory lives in Memories,
 // the Studio editor is one click away, a fresh chat starts from the hero, and
 // the voice binding is editable in place. Touch targets grow on coarse
 // pointers, and the pane is a labelled landmark.
 
 const src = readFileSync(new URL("./chat-familiar-capabilities.tsx", import.meta.url), "utf8");
-const chatSurface = readFileSync(new URL("./chat-surface.tsx", import.meta.url), "utf8");
+const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles/familiar-tab.css", import.meta.url), "utf8");
 
-test("memory bridge: the familiar's memory is a first-class section, not a redirect", () => {
-  assert.match(src, /\{ id: "memory", label: "Memory" \}/, "Memory is one of the five section tabs");
-  assert.ok(src.includes("<FamiliarMemorySection familiar={familiar} />"), "the memory section mounts in place");
+test("the scoped familiar memory editor is available in Memories Library", () => {
+  const memories = readFileSync(new URL("./grimoire-view.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /id: "(?:memory|analytics)", label:/);
+  assert.match(memories, /<FamiliarMemorySection\s+key=\{inspectedFamiliar.id\}\s+familiar=\{inspectedFamiliar\}/);
 });
 
 test("studio bridge: Edit in Studio preselects this familiar's identity tab", () => {
@@ -42,8 +43,8 @@ test("new chat is the header's primary action — the one filled-accent control"
   // The chat surface wires the seam: activate the familiar, flip to the
   // conversation tab, then open a fresh session for it.
   assert.match(
-    chatSurface,
-    /function startFamiliarHeroChat\(familiarId: string\) \{[\s\S]*?onSetActiveFamiliar\(familiarId\);[\s\S]*?setScope\("conversation"\);[\s\S]*?newChat\(undefined, undefined, familiarId\)/,
+    workspace,
+    /mode === "familiar"[\s\S]*?<ChatFamiliarView familiar=\{active\}[\s\S]*?daemonRunning=\{daemonRunning\}[\s\S]*?onStartChat=\{familiarId => startWorkspaceChat\(\{ familiarId \}\)\}/,
     "chat surface lands the hero action on a fresh conversation",
   );
 });

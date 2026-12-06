@@ -63,7 +63,7 @@ async function base(page: Page) {
 }
 
 test.describe("code surface mobile drill-in", () => {
-  test("list first (no auto-pick), tap → workbench, Back → list", async ({ page, isMobile }) => {
+  test("list first (no auto-pick), inspect a session, enter the workbench, and return to the list", async ({ page, isMobile }) => {
     test.skip(!isMobile, "mobile-only (desktop path in tests/code-surface.spec.ts)");
     await base(page);
     await page.goto("/?mode=code");
@@ -74,20 +74,21 @@ test.describe("code surface mobile drill-in", () => {
     await expect(rail).toBeVisible({ timeout: 30_000 });
     const railRow = rail.getByText("Refactor auth flow");
     await expect(railRow).toBeVisible();
-    await expect(page.getByRole("button", { name: "Back to sessions" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Back to review" })).toHaveCount(0);
     await expect(page.getByRole("tablist", { name: "Workbench step" })).toHaveCount(0);
 
-    // Drill in: the workbench replaces the list, landing on SOURCE — this is a
-    // reading surface, and the file you opened is what you came for
-    // (cave-0rcku; the previous room landed on the terminal because the
-    // terminal was a column).
+    // Inspect the session first, then open its files in the workbench.
     await railRow.click();
+    await expect(page.getByRole("heading", { name: "Refactor auth flow", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Open workbench", exact: true }).click();
     const header = page.getByTestId("code-workbench-header");
     await expect(header.getByRole("button", { name: /Refactor auth flow/ })).toBeVisible({ timeout: 15_000 });
     await expect(railRow).toBeHidden();
 
     const steps = page.getByRole("tablist", { name: "Workbench step" });
     await expect(steps).toBeVisible();
+    await expect(steps.getByRole("tab", { name: "Files" })).toHaveAttribute("aria-selected", "true");
+    await steps.getByRole("tab", { name: "Source" }).click();
     await expect(steps.getByRole("tab", { name: "Source" })).toHaveAttribute("aria-selected", "true");
     // Only one column shows at this width — three would each be ~130px.
     await expect(page.getByTestId("code-workbench-tree")).toHaveCount(0);
@@ -118,7 +119,7 @@ test.describe("code surface mobile drill-in", () => {
     await expect(steps.getByRole("tab", { name: "Source" })).toHaveAttribute("aria-selected", "true");
 
     // Back: the list returns and stays (no auto-pick re-selects the session).
-    await page.getByRole("button", { name: "Back to sessions" }).click();
+    await page.getByRole("button", { name: "Back to review" }).click();
     await expect(railRow).toBeVisible();
     await expect(steps).toHaveCount(0);
     await page.waitForTimeout(600);

@@ -7,12 +7,17 @@ import { formatClock, formatDate, useDateTimePrefs } from "@/lib/datetime-format
 import { relativeTimeSigned } from "@/lib/relative-time";
 
 /**
- * The access ledger — one row grammar for every surface that decides who may
- * reach the Cave: paired client apps (Settings → Client access), remote
- * devices (Settings → Phone → Device access) and familiar access groups
- * (Chat → Projects → Groups). A record is a divided row, not a boxed card:
- * a status seal, a title with its status word, a mono identity line, a
- * relative-time meta line, and the actions the record allows.
+ * The access ledger — one row grammar for the surfaces where a request to
+ * reach the Cave waits on the human: paired client apps (Settings → Client
+ * access) and remote devices (Settings → Phone → Device access). A record is
+ * a divided row, not a boxed card: a status seal, a title with its status
+ * word, a mono identity line, a relative-time meta line, and the actions the
+ * record allows.
+ *
+ * Familiar access groups (Chat → Projects → Groups) are standing
+ * configuration with no pending or revocation lifecycle. They keep their own
+ * rows and carry no seal, and share the named confirm dialogs and designed
+ * states instead (accepted as is, #5897).
  *
  * The seal is the one live element. It pulses only while a request waits on
  * the human — that is the single state here that is alive — and holds still

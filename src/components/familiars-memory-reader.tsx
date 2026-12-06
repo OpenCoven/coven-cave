@@ -136,7 +136,7 @@ export function MemoryReaderPane({
                       ]}
                     />
                     <IconButton
-                      icon="ph:arrows-out-simple"
+                      icon="ph:arrows-out"
                       size="md"
                       onClick={() => onExpand(row)}
                       aria-label="Expand to fullscreen reader"

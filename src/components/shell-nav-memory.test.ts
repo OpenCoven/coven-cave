@@ -49,7 +49,7 @@ assert.deepEqual(
   "first-run minimization never overwrites an existing user preference",
 );
 
-// Leaving Chat for a remembered destination (Home, Tasks, Rituals, …) must not
+// Leaving Chat for a remembered destination (Home, Tasks, Routines, …) must not
 // collapse the sidebar the user is looking at. Chat never maintains
 // cave:shell:nav-open, and first-run minimization seeds it false, so the
 // remembered path would otherwise read a `false` nobody chose.
@@ -435,7 +435,7 @@ assert.match(
 );
 assert.match(
   shell,
-  /const \[preferredNavWidth, setPreferredNavWidth\] = useState\(\(\) =>\s*resolveShellNavWidth\(readNavWidthPref\(\)\),\s*\);/,
+  /const \[savedNavWidth, setSavedNavWidth\] = useState\(readNavWidthPref\);\s*const preferredNavWidth = savedNavWidth === null \? defaultOpenNavWidth : resolveShellNavWidth\(savedNavWidth\);/,
   "the active shared width is resolved through the validated Task 2 helper",
 );
 
@@ -493,7 +493,7 @@ assert.match(
 );
 assert.match(
   destinationLayoutEffect,
-  /const rememberedNavOpen =\s*navPolicy === "remembered" \? seedNavOpenPref\(false\) : null;[\s\S]*?const commitDestinationLayout = \(\) => \{[\s\S]*?group\.setLayout\(destinationLayout\);[\s\S]*?if \(rememberedNavOpen !== null\) \{\s*railAutoCollapsedNavRef\.current = false;\s*userOverrodeNavRef\.current = false;[\s\S]{0,200}?applyPanelOpenState\(\s*navRef\.current,\s*rememberedNavOpen && !chatRailNavRef\.current\.autoCollapsed,\s*\);\s*minimizedGroupsRef\.current\.add\(groupId\);\s*markShellMinimizeApplied\(groupId\);\s*\}\s*\};/,
+  /const rememberedNavOpen =\s*navPolicy === "remembered" \? seedNavOpenPref\(false\) : null;[\s\S]*?const commitDestinationLayout = \(\) => \{[\s\S]*?group\.setLayout\(destinationLayout\);[\s\S]*?if \(rememberedNavOpen !== null\) \{\s*railAutoCollapsedNavRef\.current = false;\s*userOverrodeNavRef\.current = false;[\s\S]{0,200}?applyPanelOpenState\(\s*navRef\.current,\s*navPinned \|\| \(rememberedNavOpen && !chatRailNavRef\.current\.autoCollapsed\),\s*\);\s*minimizedGroupsRef\.current\.add\(groupId\);\s*markShellMinimizeApplied\(groupId\);\s*\}\s*\};/,
   "normal destination restoration applies the remembered state before paint (unless the nav is yielding to the chat list) while retaining the expanded layout",
 );
 assert.match(
@@ -503,12 +503,12 @@ assert.match(
 );
 assert.match(
   destinationLayoutEffect,
-  /\}, \[\s*mounted,\s*isMobile,\s*groupId,\s*chatContextual,\s*defaultLayout,\s*twoPane,\s*navPolicy,\s*desktopRightChat,\s*preferredNavWidth,\s*navOpenWidth,\s*preferredRightChatWidth,\s*rightChatOpen,\s*\]\);/,
+  /\}, \[\s*mounted,\s*isMobile,\s*groupId,\s*chatContextual,\s*defaultLayout,\s*twoPane,\s*navPolicy,\s*desktopRightChat,\s*preferredNavWidth,\s*navOpenWidth,\s*navPinned,\s*preferredRightChatWidth,\s*rightChatOpen,\s*\]\);/,
   "destination restoration reruns with the active nav policy, shared nav width, and right chat width",
 );
 assert.match(
   shell,
-  /onLayoutChanged=\{\(layout, meta\) => \{\s*if \(layoutPersistenceGroupRef\.current !== groupId\) return;[\s\S]*?onLayoutChanged\(persistedLayout, meta\);[\s\S]*?const pixelWidth = navRef\.current\?\.getSize\(\)\.inPixels;[\s\S]*?!isMobile &&\s*!iconRail &&\s*meta\.isUserInteraction &&\s*!navCollapsed &&\s*Number\.isFinite\(pixelWidth\) &&\s*!railAutoCollapsedNavRef\.current[\s\S]*?writeNavWidthPref\(normalizedWidth\);[\s\S]*?setPreferredNavWidth\(normalizedWidth\);/,
+  /onLayoutChanged=\{\(layout, meta\) => \{\s*if \(layoutPersistenceGroupRef\.current !== groupId\) return;[\s\S]*?onLayoutChanged\(persistedLayout, meta\);[\s\S]*?const pixelWidth = navRef\.current\?\.getSize\(\)\.inPixels;[\s\S]*?!isMobile &&\s*meta\.isUserInteraction &&\s*!navCollapsed &&\s*Number\.isFinite\(pixelWidth\) &&\s*!railAutoCollapsedNavRef\.current[\s\S]*?writeNavWidthPref\(normalizedWidth\);[\s\S]*?setSavedNavWidth\(String\(normalizedWidth\)\);/,
   "nav width persists only after a completed user separator interaction and retains group, desktop, open, and code-rail guards",
 );
 const navResizeHandler =
@@ -523,7 +523,7 @@ assert.doesNotMatch(
 // Boot/group-switch application: after the group settles, a saved preference
 // wins over the group's own stale layout (and over the first-run rail).
 const applyEffect =
-  shell.match(/const navPrefArmedGroupRef[\s\S]*?\}, \[settled, isMobile, groupId, navPolicy\]\);/)?.[0] ?? "";
+  shell.match(/const navPrefArmedGroupRef[\s\S]*?\}, \[settled, isMobile, groupId, navPolicy, navPinned\]\);/)?.[0] ?? "";
 assert.ok(applyEffect.length > 0, "the nav preference apply effect exists");
 assert.match(
   applyEffect,
@@ -532,7 +532,7 @@ assert.match(
 );
 assert.match(
   applyEffect,
-  /const pref = seedNavOpenPref\(false\);/,
+  /const pref = navPinned \|\| seedNavOpenPref\(false\);/,
   "boot backfills a missing collapsed default preference while preserving an existing preference",
 );
 assert.match(
@@ -552,7 +552,7 @@ assert.match(
 );
 
 const routePolicyEffect =
-  shell.match(/const previousNavPolicyRef = useRef<ShellNavPolicy>\("remembered"\);[\s\S]*?\}, \[mounted, groupId, isMobile, navPolicy\]\);/)?.[0] ?? "";
+  shell.match(/const previousNavPolicyRef = useRef<ShellNavPolicy>\("remembered"\);[\s\S]*?\}, \[mounted, groupId, isMobile, navPolicy, navPinned\]\);/)?.[0] ?? "";
 assert.ok(
   routePolicyEffect.length > 0,
   "the route-policy layout effect reruns after the real nav panel mounts",
@@ -593,10 +593,10 @@ assert.equal(
       ) {
         navPrefArmedGroupRef.current = null;
         visitCollapsedGroupRef.current = groupId;
-        navRef.current?.collapse();
+        if (!navPinned) navRef.current?.collapse();
       }
       previousNavPolicyRef.current = navPolicy;
-    }, [mounted, groupId, isMobile, navPolicy]);
+    }, [mounted, groupId, isMobile, navPolicy, navPinned]);
   `),
   "Chat opens after destination restoration without arming memory, while visit-collapsed keeps its desktop-only behavior",
 );
@@ -630,8 +630,8 @@ assert.match(
 
 assert.doesNotMatch(
   shell,
-  /navPeeking|navPeekEnabled|navPeekVisible|shell-nav--peek|shell-nav--rail/,
-  "closed navigation has no hover overlay or icon rail",
+  /navPeeking|navPeekEnabled|navPeekVisible|shell-nav--peek/,
+  "collapsed navigation has no competing hover overlay",
 );
 assert.match(
   shell,

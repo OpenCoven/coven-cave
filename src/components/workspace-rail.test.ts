@@ -12,7 +12,7 @@ for (const t of ["Changes", "Files", "Terminal"]) {
 assert.match(src, /SessionChangesPanel/, "Changes tab reuses SessionChangesPanel");
 // Files tab renders the composed tree + inline-editable file preview panel.
 assert.match(src, /RailFilesPanel/, "Files tab renders RailFilesPanel");
-assert.match(src, /activeTab === "files"/, "Files tab is branched on explicitly");
+assert.match(src, /selectedTab === "files"/, "Files tab is branched on explicitly");
 assert.match(src, /projectRoot=\{projectRoot\}/, "threads projectRoot into the files panel");
 // Terminal tab hosts RailTerminalPanel, mounted lazily (pty must not start early)
 // and kept mounted thereafter (keepalive) — gated behind terminalEverOpened.

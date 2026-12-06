@@ -372,6 +372,7 @@ export function researchDiagnosticTrace(mission: ResearchMission) {
     bounds: mission.bounds,
     outcome: {
       hasError: Boolean(mission.lastError),
+      ...(mission.lastError?.startsWith("sources.json ") ? { issue: "source-ledger-invalid" as const } : {}),
       decision: latestIteration?.decision ?? null,
     },
     latestIteration: latestIteration ? {
@@ -1563,10 +1564,11 @@ export function researchBoundReadings(
   const reportedCost = mission.iterations.reduce((sum, item) => sum + (item.costUsd ?? 0), 0);
   const hasReportedCost = mission.iterations.some((item) => item.costUsd !== undefined);
   const spendOver = hasReportedCost && bounds.maxSpendUsd !== undefined && reportedCost > bounds.maxSpendUsd;
+  const partial = mission.iterations.some((item) => item.finishedAt && item.costUsd === undefined);
   const spend: ResearchBoundReading = hasReportedCost
     ? {
       id: "spend",
-      label: "Spend",
+      label: partial ? "Reported subtotal" : "Spend",
       value: `$${reportedCost.toFixed(2)}${bounds.maxSpendUsd === undefined ? " reported" : `/$${bounds.maxSpendUsd.toFixed(2)}`}`,
       tone: spendOver ? "over" : "neutral",
       ...(spendOver ? { badge: "over" as const } : {}),
@@ -1582,9 +1584,9 @@ export function researchBoundReadings(
     : {
       id: "spend",
       label: "Spend",
-      value: "—",
+      value: bounds.maxSpendUsd === undefined ? "—" : `$${bounds.maxSpendUsd.toFixed(2)} cap`,
       tone: "neutral",
-      detail: "Cost unavailable — the harness has not reported spend.",
+      detail: "The configured cap applies to reported charges.",
     };
   return [
     {
@@ -1616,7 +1618,7 @@ export function researchBoundReadings(
       tone: "neutral",
       detail: "How often the mission pauses for review.",
     },
-    spend,
+    ...(hasReportedCost || bounds.maxSpendUsd !== undefined ? [spend] : []),
   ];
 }
 
