@@ -94,3 +94,26 @@ test("unusable recording coordinates fail validation before a frame is displayed
   assert.equal(replayMatchesProject({ ...stream, changes: [{ ...baseline, at: "missing" }] }, "p"), false);
   assert.equal(replayMatchesProject({ ...stream, epoch: "" }, "p"), false);
 });
+
+test("repairing a partial dependency list preserves the recorded link and prior frame", () => {
+  const parent = card("parent", "p", "Review proposal");
+  const task = card("child", "p", "Submit proposal");
+  const dependency = {
+    id: "review", kind: "task", label: "Review proposal", taskId: parent.id,
+    state: "unresolved", origin: "human", createdAt: at,
+  } as const;
+  const partial = { ...task, dependencies: [null, dependency] as unknown as Card["dependencies"] };
+  const repaired = { ...task, dependencies: [dependency] };
+  const initial = captureBoardReplay(undefined, [], [parent, partial], at, epoch);
+  const history = captureBoardReplay(initial, [parent, partial], [parent, repaired], at, epoch);
+  const stream = JSON.parse(JSON.stringify(history.projects[0]));
+  const readChild = (sequence: number) => replayFrame(stream, sequence).find(step => step.id === task.id)!;
+  const before = readChild(1);
+  const after = readChild(2);
+  assert.equal(before.incompleteDependencies, true);
+  assert.equal(after.incompleteDependencies, undefined);
+  assert.deepEqual(before.dependencies.map(link => link.taskId), [parent.id]);
+  assert.deepEqual(after.dependencies, before.dependencies);
+  assert.deepEqual(replayEvents(before, after), [{ kind: "Dependency", text: "Dependency records are readable again" }]);
+  assert.deepEqual(readChild(1), before);
+});
