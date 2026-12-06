@@ -128,7 +128,10 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
   const stepsById = useMemo(() => new Map(frame.map(step => [step.id, step])), [frame]);
   const chosen = selected ? stepsById.get(selected) : undefined;
   const dependentSteps = useMemo(() => selected
-    ? frame.filter(step => step.dependencies.some(dep => dep.taskId === selected))
+    ? frame.flatMap(step => {
+        const links = step.dependencies.filter(dep => dep.taskId === selected);
+        return links.length ? [{ step, links }] : [];
+      })
     : [], [frame, selected]);
   const inspectorSelect = useRef<HTMLSelectElement>(null);
   function inspectRelated(id: string) {
@@ -218,8 +221,9 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       })}</ul>
       {dependentSteps.length > 0 && <details key={chosen.id}>
         <summary>Dependent tasks ({dependentSteps.length})</summary>
-        <ul>{dependentSteps.map(step => <li key={step.id}>
+        <ul>{dependentSteps.map(({ step, links }) => <li key={step.id}>
           <Button onClick={() => inspectRelated(step.id)}>{step.title}</Button>
+          {links.map(link => <span key={link.id}> · {link.label} ({link.state})</span>)}
         </li>)}</ul>
       </details>}
       <details><summary>Step history</summary>

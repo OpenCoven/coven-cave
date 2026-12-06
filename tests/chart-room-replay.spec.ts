@@ -68,6 +68,7 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(schedule).toHaveCount(0);
   await expect(replay.getByText("Handoff reference", { exact: true })).toHaveCount(0);
   await replay.getByText("Dependent tasks (1)").press("Enter");
+  await expect(replay.getByText("· Proposal review (unresolved)", { exact: true })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(replay.getByRole("button", { name: submit.title })).toBeFocused();
   await page.keyboard.press("Enter");
