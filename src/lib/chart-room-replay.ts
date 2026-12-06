@@ -43,7 +43,7 @@ function validReplayEvidence(step: ReplayStep): boolean {
   const text = (value: unknown) => typeof value === "string" && value.trim().length > 0;
   const timestamp = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));
   const { handoff, claims } = step;
-  if (handoff != null && !(handoff.state === "prepared" && text(handoff.id) && text(handoff.sender) &&
+  if (handoff != null && !(handoff.state === "prepared" && (handoff.marker === undefined || text(handoff.marker)) && text(handoff.id) && text(handoff.sender) &&
       text(handoff.recipient) && text(handoff.instruction) && timestamp(handoff.preparedAt))) return false;
   return claims == null || (Array.isArray(claims) && claims.every(claim => claim &&
     ["claimed", "acknowledged", "verified"].includes(claim.state) && text(claim.id) &&

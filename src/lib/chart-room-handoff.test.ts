@@ -18,7 +18,7 @@ test("a corrected handoff can be retried without overwriting the original recipi
   const draft = { id: "review-brief", projectId: null, sender: "Planner", recipient: "Planner", instruction: "Check dates" };
   assert.equal((await board.prepareTaskHandoff(task.id, draft)).status, 400);
   const corrected = { ...draft, recipient: "Reviewer" };
-  for (const claim of [{ state: "sent", receipt: "sender-supplied" }, { acceptedAt: new Date().toISOString() }]) {
+  for (const claim of [{ marker: "sender-supplied" }, { state: "sent", receipt: "sender-supplied" }, { acceptedAt: new Date().toISOString() }]) {
     assert.equal((await board.prepareTaskHandoff(task.id, { ...corrected, ...claim })).status, 400);
   }
   assert.deepEqual(await board.loadProjectReplay(null), before);
@@ -27,6 +27,7 @@ test("a corrected handoff can be retried without overwriting the original recipi
     board.prepareTaskHandoff(task.id, corrected),
   ]);
   assert.equal(first.status, 200);
+  assert.match(first.handoff?.marker ?? "", /^CHART-ROOM-[a-f0-9-]{36}$/);
   assert.deepEqual(retry, first);
   assert.equal((await board.prepareTaskHandoff(task.id, { ...corrected, recipient: "Another reviewer" })).status, 409);
   // A stale full-card object can reach a typed patch through structural typing.

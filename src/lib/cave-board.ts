@@ -1628,7 +1628,7 @@ export async function prepareTaskHandoff(taskId: string, raw: unknown) {
       return { status: 409, error: "A handoff already exists for this task." } as const;
     }
     const preparedAt = new Date().toISOString();
-    card.handoff = { id, sender: sender.trim(), recipient: recipient.trim(), instruction: instruction.trim(), state: "prepared", preparedAt };
+    card.handoff = { id, marker: `CHART-ROOM-${randomUUID()}`, sender: sender.trim(), recipient: recipient.trim(), instruction: instruction.trim(), state: "prepared", preparedAt };
     card.updatedAt = preparedAt;
     await saveBoard(board, [taskId]);
     return { status: 200, handoff: card.handoff } as const;

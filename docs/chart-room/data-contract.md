@@ -107,3 +107,5 @@ A receiver-issued receipt echoes both the marker and handoff ID and establishes 
 A claim invites the Navigator to attach evidence. Acknowledged intake becomes eligible for follow-up at the saved project threshold. Verified evidence requires a primary source reference and has no pending action. An operator requesting verification without a source creates a claimed observation labeled “verified by operator, no source attached.” The Board stores the operator assertion separately from the evidence state.
 
 Next-step instructions enter replay prospectively from the Board next-step summary. Changing only that summary creates a revision. The historical inspector uses the instruction and actor recorded in the selected frame. Older frames may contain an actor without a recorded instruction.
+
+Board generates a receipt marker when it first persists a handoff preparation. Retries return the same marker. Live and replay references show the saved value, including an explicit absence on older records. The marker correlates a future acknowledgment with its preparation. Sender possession of the marker establishes no delivery or acceptance.

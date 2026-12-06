@@ -272,6 +272,7 @@ export type CardAsanaLink = {
 
 export type PreparedTaskHandoff = {
   id: string;
+  marker?: string;
   state: "prepared";
   sender: string;
   recipient: string;
