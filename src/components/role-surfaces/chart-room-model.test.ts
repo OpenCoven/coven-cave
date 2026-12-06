@@ -11,6 +11,7 @@ import {
   chartProposals,
   decisionsOwed,
   earliestDueFollowUp,
+  nextClosingWindow,
   inactiveProjectSteps,
   dependants,
   dependencyDepth,
@@ -848,4 +849,17 @@ test("inactivity uses each project's threshold at the evaluation time", () => {
   ];
   assert.deepEqual(inactiveProjectSteps(steps, thresholds, asOf).map(({ step, ageDays }) => [step.id, ageDays]), [["review", 7]]);
   assert.deepEqual(inactiveProjectSteps(steps, thresholds, asOf - 1), []);
+});
+
+test("closing windows use seven local calendar dates and stable task ordering", () => {
+  const now = new Date(2026, 11, 30, 23, 59);
+  const rows = [
+    step("done", { endDate: "2026-12-30", stage: "done" }),
+    step("expired", { endDate: "2026-12-29" }),
+    step("later", { endDate: "2027-01-06" }),
+    step("z", { endDate: "2027-01-05" }),
+    step("a", { endDate: "2027-01-05" }),
+  ];
+  assert.equal(nextClosingWindow(rows, now)?.id, "a");
+  assert.equal(nextClosingWindow(rows.slice(0, 3), now), undefined);
 });

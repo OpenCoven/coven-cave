@@ -66,6 +66,7 @@ import {
   chartProposals,
   decisionsOwed,
   earliestDueFollowUp,
+  nextClosingWindow,
   inactiveProjectSteps,
   dependencyDepth,
   filterSteps,
@@ -1010,7 +1011,8 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   const pendingHandoff = useMemo(() => scoped
     .filter(step => step.stage !== "done" && step.handoff?.state === "prepared")
     .sort((a, b) => a.handoff!.preparedAt.localeCompare(b.handoff!.preparedAt) || a.id.localeCompare(b.id))[0], [scoped]);
-  const sourceStep = followUp?.step ?? pendingHandoff;
+  const closing = useMemo(() => snapshot ? nextClosingWindow(scoped, new Date(snapshot.refreshedAt)) : undefined, [scoped, snapshot]);
+  const sourceStep = followUp?.step ?? pendingHandoff ?? closing;
   const inspectionId = sourceStep?.id ?? proposals[0]?.stepId;
   const briefLine = owed
     ? `${owed.question}${owed.blocking.length > 0 ? ` — ${owed.blocking.length} step${owed.blocking.length > 1 ? "s" : ""} behind it` : ""}`
@@ -1018,7 +1020,9 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       ? `${followUp.step.title} · Follow up on “${followUp.label}” · Due ${new Date(followUp.at).toLocaleString()}`
       : pendingHandoff?.handoff
         ? `${pendingHandoff.title} · ${ownerName(pendingHandoff.handoff.sender)} needs to send the handoff to ${ownerName(pendingHandoff.handoff.recipient)}.`
-        : proposals[0]?.text ?? "No decisions pending.";
+        : closing
+          ? `${closing.title} · Scheduled to close ${closing.endDate}`
+          : proposals[0]?.text ?? "No decisions pending.";
 
   const lensBody = () => {
     if (boardError && cards == null) {
@@ -1587,7 +1591,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
               openPanel={state.bandPanel}
               briefLine={briefLine}
               inspectAction={inspectionId ? {
-                label: followUp ? "Inspect wait" : pendingHandoff ? "Inspect handoff" : proposals[0]?.kind === "cycle" ? "Inspect cycle" : "Inspect step",
+                label: followUp ? "Inspect wait" : pendingHandoff ? "Inspect handoff" : closing ? "Inspect schedule" : proposals[0]?.kind === "cycle" ? "Inspect cycle" : "Inspect step",
                 open: () => {
                   patch({ selectedId: inspectionId, briefOpen: false });
                   setTraceOnly(false);

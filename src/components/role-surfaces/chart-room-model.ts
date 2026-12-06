@@ -782,6 +782,17 @@ export function inactiveProjectSteps(steps: readonly ChartStep[], thresholds: Re
   }).sort((a, b) => a.updated - b.updated || a.step.id.localeCompare(b.step.id));
 }
 
+/** Board schedule fields are calendar dates. Include today and the next six local dates. */
+export function nextClosingWindow(steps: readonly ChartStep[], asOf: Date) {
+  const today = Date.UTC(asOf.getFullYear(), asOf.getMonth(), asOf.getDate());
+  const end = today + 7 * 86_400_000;
+  return steps.filter(step => {
+    if (!step.endDate || step.stage === "done" || step.state === "done") return false;
+    const date = Date.parse(step.endDate + "T00:00:00Z");
+    return date >= today && date < end && new Date(date).toISOString().slice(0, 10) === step.endDate;
+  }).sort((a, b) => a.endDate!.localeCompare(b.endDate!) || a.id.localeCompare(b.id))[0];
+}
+
 export function earliestDueFollowUp(steps: readonly ChartStep[], asOf: number) {
   let first: { step: ChartStep; label: string; at: string; time: number } | null = null;
   for (const step of steps) {
