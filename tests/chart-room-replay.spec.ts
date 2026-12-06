@@ -366,3 +366,26 @@ test("the closing-date briefing opens the recorded window for the earliest open 
   await page.keyboard.press("Escape");
   await expect(inspect).toBeFocused();
 });
+
+test("a scheduled task with an unavailable prerequisite routes to Board review", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  await page.clock.setFixedTime(new Date("2026-12-30T12:00:00Z"));
+  const at = "2026-12-01T12:00:00Z";
+  const draft = {
+    id: "draft", title: "Review synthetic proposal", projectId: "room", status: "backlog", priority: "medium",
+    familiarId: "navigator", createdAt: at, updatedAt: at, endDate: "2027-01-02",
+    notes: "", labels: [], steps: [], links: [], github: [], asana: [],
+    dependencies: ["landed", "absent"].map(taskId => ({
+      id: "dependency-" + taskId, kind: "task", taskId, label: "Prerequisite", origin: "human",
+      state: "resolved", createdAt: at,
+    })),
+  };
+  const landed = { ...draft, id: "landed", title: "Prepare proposal", status: "done", dependencies: [] };
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [draft, landed] } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await page.getByRole("button", { name: "Inspect schedule" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Step — Review synthetic proposal" });
+  await expect(dialog.getByText(/A prerequisite is unavailable in this view/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Review in Board", exact: true })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Move to Inbox", exact: true })).toHaveCount(0);
+});
