@@ -481,7 +481,7 @@ type SendBody = {
   runId?: string;
   groupRoomId?: string;
   sessionId?: string;
-  /** A Board native-chat handoff reserves Cave's stable id before any harness
+  /** A Board handoff or Group Chat dispatch can reserve Cave's stable id before any harness
    * session exists. Start its first turn fresh instead of treating that id as
    * a harness resume token. */
   startNewConversation?: boolean;
@@ -2300,8 +2300,8 @@ async function postAdmittedChat(
     );
   }
   // A submitted stable id is resume provenance even when its transcript still
-  // exists only in the daemon. Board is the sole exception: it reserves Cave's
-  // id before dispatching the first native-chat turn.
+  // exists only in the daemon. A server-owned Board or Group Chat
+  // reservation can own a fresh turn on its preassigned Cave id.
   const ownsFirstExchangeTitle =
     body.sessionId == null ||
     (
