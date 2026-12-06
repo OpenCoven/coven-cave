@@ -5,7 +5,7 @@ synthetic fixtures only (`example.test`, `example.ts.net`, fixture IDs). Each
 sheet shows Client access and Device access, which use `AccessLedger`, beside
 Groups collapsed and expanded.
 
-They record that acceptance run. Later changes to these panels are not shown.
+They record that acceptance run. The recheck below shows the panels after later changes.
 
 | File | Appearance | Viewport | SHA-256 |
 | --- | --- | --- | --- |
@@ -17,3 +17,18 @@ They record that acceptance run. Later changes to these panels are not shown.
 | `side-by-side-light-520.png` | Coven light | 520 px | `64f590bba00485f4cf893eae4739945af272485b58f694bf7cf1a74d1bfde1ce` |
 
 Check them with `shasum -a 256 *.png` in this directory.
+
+## Recheck on 6 December 2026
+
+The same capture harness was rerun against a production build of main
+`c7742c5aa` plus this change (a code comment and these files), again with
+synthetic fixtures. All 40 frames passed (24 Coven, 16 Tide), and the Groups
+load-error and Retry check passed 4 of 4. The harness needed one update: it now
+suppresses the first-use Workspace setup dialog, as the Playwright specs do.
+
+Two narrow sheets from that run show the panels as they are now:
+
+| File | Appearance | Viewport | SHA-256 |
+| --- | --- | --- | --- |
+| `side-by-side-dark-520-20261206.png` | Coven dark | 520 px | `5468f309ee458382aeb460e93883cd50c0ab42211bd10e202ea672af7234d95f` |
+| `side-by-side-light-520-20261206.png` | Coven light | 520 px | `7a59e57fbf602bb30d6fa3a42e4a011e33a26dcf051f2ec1b47762d5b1f43444` |
