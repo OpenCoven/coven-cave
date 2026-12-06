@@ -146,4 +146,77 @@ const defaultBuild = await send({ familiarId: "nova", permissionMode: "full" });
 assert.equal(defaultBuild.status, 403, defaultBuild.body);
 assert.equal(JSON.parse(defaultBuild.body).code, "project_write_access_required");
 assert.equal((await calls()).length, 6);
+// Run the setup client against the actual grant handlers and the same store
+// as send. Only the roster, transport faults and recording harness are fixtures.
+const { createServer } = await import("node:http");
+const roster = createServer((req, res) => {
+  if (req.url !== "/api/v1/familiars") { res.writeHead(404).end(); return; }
+  res.setHeader("content-type", "application/json");
+  res.end(JSON.stringify([{ id: "sage", display_name: "Sage" }]));
+});
+await new Promise((resolve, reject) => roster.once("error", reject).listen(0, "127.0.0.1", resolve));
+const hubUrl = `http://127.0.0.1:${roster.address().port}`;
+const realFetch = globalThis.fetch;
+try {
+  const grantRoute = await import("../../project-grants/route.ts");
+  const groupRoute = await import("../../access-groups/[id]/route.ts");
+  const { applySetupGrants, readProjectGrantSnapshot } = await import("@/lib/projects/setup-grants");
+  const { createAccessGroup } = await import("@/lib/project-permissions");
+  const root = path.join(home, "retry-project");
+  await mkdir(root);
+  const project = await createProject({ name: "Retry project", root });
+  const group = await createAccessGroup({ name: "Reviewers", memberFamiliarIds: ["sage"],
+    projectGrants: [{ projectId: readProject.id, access: "read" }] });
+  let loseGroupResponse = true;
+  let failGrantRead = false;
+  globalThis.fetch = async (url, init) => {
+    if (url === "/api/project-grants" && !init?.method) {
+      return failGrantRead ? Response.json({}, { status: 503 }) : grantRoute.GET();
+    }
+    if (url !== "/api/project-grants" && url !== `/api/access-groups/${group.id}`) return realFetch(url, init);
+    const req = new Request(`http://localhost${url}`, { ...init, headers: { ...init.headers, host: "localhost" } });
+    if (url === "/api/project-grants") {
+      await saveConfig({ multiHost: { mode: "hub", hubUrl } });
+      try { return await grantRoute[init.method](req); }
+      finally { await saveConfig({ multiHost: { mode: "local" } }); }
+    }
+    const result = await groupRoute.PATCH(req, { params: Promise.resolve({ id: group.id }) });
+    assert.equal(result.status, 200);
+    if (loseGroupResponse) {
+      loseGroupResponse = false;
+      throw new Error("Lost group response");
+    }
+    return result;
+  };
+  const targets = level => [{ kind: "familiar", id: "sage", level }, { kind: "group", id: group.id, level }];
+  const history = new Map();
+  await assert.rejects(applySetupGrants(project.id, targets("write"), history), /Lost group response/);
+  const beforeRetry = await send({ projectRoot: root, permissionMode: "full" });
+  assert.equal(beforeRetry.status, 200, beforeRetry.body);
+  const beforeDenial = (await calls()).length;
+  await applySetupGrants(project.id, targets(null), history);
+  for (const permissionMode of ["full", "read"]) {
+    const denied = await send({ projectRoot: root, permissionMode });
+    assert.equal(denied.status, 403, denied.body);
+    assert.equal(JSON.parse(denied.body).code, "project_access_denied");
+  }
+  assert.equal((await calls()).length, beforeDenial);
+  const saved = await readProjectGrantSnapshot();
+  assert.deepEqual(saved.accessGroups.find(g => g.id === group.id).projectGrants.map(g => g.projectId), [readProject.id]);
+  // A failed editor read must leave permission unknown even while Read works.
+  await applySetupGrants(project.id, [{ kind: "familiar", id: "sage", level: "read" }], history);
+  failGrantRead = true;
+  await assert.rejects(readProjectGrantSnapshot(), /unavailable/);
+  const allowed = await send({ projectRoot: root, permissionMode: "read" });
+  assert.equal(allowed.status, 200, allowed.body);
+  assert.equal((await calls()).length, beforeDenial + 1);
+  const denied = await send({ projectRoot: root, permissionMode: "full" });
+  assert.equal(denied.status, 403, denied.body);
+  assert.equal(JSON.parse(denied.body).code, "project_write_access_required");
+  assert.equal((await calls()).length, beforeDenial + 1);
+} finally {
+  globalThis.fetch = realFetch;
+  roster.closeAllConnections();
+  await new Promise(resolve => roster.close(resolve));
+}
 console.log("route-read-project-admission.integration.test.ts: ok");

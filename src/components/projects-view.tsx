@@ -32,6 +32,7 @@ import {
   type AccessOp,
   type AccessState,
 } from "@/lib/projects/access-page";
+import { readProjectGrantSnapshot } from "@/lib/projects/setup-grants";
 import { projectOrganizationGroups } from "@/lib/project-organizations";
 import {
   accessLedger,
@@ -122,14 +123,14 @@ function familiarLabel(f: Familiar): string {
   return f.display_name || f.name || f.id;
 }
 
-async function runAccessOp(familiarId: string, op: AccessOp): Promise<void> {
+async function runAccessOp(familiarId: string, op: AccessOp, expectedAccess: ProjectAccessLevel | null): Promise<void> {
   const res = await fetch("/api/project-grants", {
     method: op.op === "grant" ? "POST" : "DELETE",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(
       op.op === "grant"
-        ? { targetFamiliarId: familiarId, projectId: op.projectId, access: op.access }
-        : { targetFamiliarId: familiarId, projectId: op.projectId },
+        ? { expectedAccess, targetFamiliarId: familiarId, projectId: op.projectId, access: op.access }
+        : { expectedAccess, targetFamiliarId: familiarId, projectId: op.projectId },
     ),
   });
   if (!res.ok) {
@@ -167,24 +168,26 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
   const [bulkNote, setBulkNote] = useState<string | null>(null);
   const [repairingOrphans, setRepairingOrphans] = useState(false);
 
+  const grantRead = useRef(0);
   const loadGrants = useCallback(async () => {
+    const sequence = ++grantRead.current;
     try {
-      const res = await fetch("/api/project-grants", { cache: "no-store" });
-      const data = await res.json();
+      const data = await readProjectGrantSnapshot();
+      if (sequence !== grantRead.current) return;
       setGrantsData({
-        grants: Array.isArray(data?.grants) ? (data.grants as ConsoleGrant[]) : [],
-        groups: Array.isArray(data?.accessGroups) ? (data.accessGroups as ConsoleAccessGroup[]) : [],
+        grants: data.grants,
+        groups: data.accessGroups,
         supremeFamiliarId:
           typeof data?.supremeFamiliarId === "string" ? data.supremeFamiliarId : null,
         integrity: {
           directGrants: Number.isSafeInteger(data?.integrity?.directGrants)
-            ? Math.max(0, data.integrity.directGrants)
+            ? Math.max(0, data.integrity!.directGrants)
             : 0,
           groupGrants: Number.isSafeInteger(data?.integrity?.groupGrants)
-            ? Math.max(0, data.integrity.groupGrants)
+            ? Math.max(0, data.integrity!.groupGrants)
             : 0,
           proposals: Number.isSafeInteger(data?.integrity?.proposals)
-            ? Math.max(0, data.integrity.proposals)
+            ? Math.max(0, data.integrity!.proposals)
             : 0,
           orphanProjectIds: Array.isArray(data?.integrity?.orphanProjectIds)
             ? data.integrity.orphanProjectIds.filter((id: unknown): id is string => typeof id === "string")
@@ -194,9 +197,11 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       });
       setGrantsError(null);
     } catch {
+      if (sequence !== grantRead.current) return;
+      setGrantsData(null);
       setGrantsError("Couldn’t load project access. Is the desktop reachable?");
     } finally {
-      setGrantsLoading(false);
+      if (sequence === grantRead.current) setGrantsLoading(false);
     }
   }, []);
 
@@ -599,12 +604,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       setPendingIds((prev) => new Set(prev).add(row.project.id));
       setOptimistic((prev) => new Map(prev).set(row.project.id, next === "none" ? null : next));
       try {
-        await runAccessOp(familiar.id, op);
+        await runAccessOp(familiar.id, op, row.direct);
         publishProjectAccessChanged(row.project.id);
         setMutateError(null);
         await loadGrants();
         announce(`${row.project.name}: ${accessStateMeta(next).label}`);
       } catch (error) {
+        await loadGrants();
         setMutateError(error instanceof AccessOpRefusal
           ? error.message
           : `Couldn’t update access for ${row.project.name}.`);
@@ -644,7 +650,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       // parallel writes could interleave.
       for (const op of ops) {
         try {
-          await runAccessOp(familiar.id, op);
+          await runAccessOp(familiar.id, op, directByProject.get(op.projectId) ?? null);
           succeededProjectIds.push(op.projectId);
         } catch (error) {
           failed += 1;
@@ -665,7 +671,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
         announce(`${doneMessage}${note ? ` ${note}` : ""}`);
       }
     },
-    [familiar, busyAll, loadGrants, announce],
+    [familiar, busyAll, loadGrants, announce, directByProject],
   );
 
   /** Says when "Set all to Full" gave a folder holding Cave's private state Read instead. */
@@ -741,7 +747,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
   }, [familiar, projects, directByProject, confirm, applyOps, announce]);
   // ── Render ─────────────────────────────────────────────────────────────
   const isLoading = (projectsLoading && projects.length === 0) || (grantsLoading && !grantsData);
-  const controlsDisabled = !familiar || busyAll;
+  const controlsDisabled = !grantsData || !familiar || busyAll;
 
   /** One project's full face: registry row + effective access + presentation. */
   const viewRows = useMemo(
@@ -1162,7 +1168,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
               It measures ONE familiar's grants, so it belongs to the Access
               pane only — beside a cross-familiar group list it would read as a
               tally of the thing on screen, which it is not. */}
-          {pane === "access" ? (
+          {pane === "access" && grantsData ? (
             <div
               className="projects-access-ledger"
               title={ledger.map((seg) => `${seg.count} ${seg.label}`).join(" · ")}

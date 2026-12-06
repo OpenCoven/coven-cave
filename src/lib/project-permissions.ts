@@ -376,10 +376,19 @@ function normalizeAccessGroup(group: Partial<FamiliarAccessGroup>): FamiliarAcce
 }
 
 async function loadProjectPermissionsUnlocked(): Promise<ProjectPermissionsFile> {
-  const parsed = await readJsonFile<
-    Partial<ProjectPermissionsFile> & { version?: number }
-  >(permissionsFilePath());
-  if (!parsed) return emptyFile();
+  let parsed: Partial<ProjectPermissionsFile>;
+  try {
+    parsed = JSON.parse(await readFile(permissionsFilePath(), "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyFile();
+    throw error;
+  }
+  // v1 predates groups. A failed read or a broken grant list must never
+  // become an empty, writable snapshot.
+  if (!Array.isArray(parsed?.projectGrants) ||
+      (parsed.accessGroups !== undefined && !Array.isArray(parsed.accessGroups))) {
+    throw new Error("Unreadable project permission store");
+  }
   const file: ProjectPermissionsFile = {
     version: 2,
     projectGrants: Array.isArray(parsed.projectGrants)
@@ -1330,6 +1339,7 @@ export async function createAccessGroup(input: {
 
 export async function updateAccessGroup(input: {
   groupId: string;
+  projectGrant?: { projectId: string; access: ProjectAccessLevel | null; expectedAccess: ProjectAccessLevel | null };
   name?: string;
   description?: string | null;
   memberFamiliarIds?: string[];
@@ -1341,11 +1351,21 @@ export async function updateAccessGroup(input: {
     const file = await loadProjectPermissionsUnlocked();
     const group = file.accessGroups.find((candidate) => candidate.id === input.groupId);
     if (!group) throw new AccessGroupNotFoundError();
+    let projectGrants = input.projectGrants;
+    if (input.projectGrant) {
+      const { projectId, expectedAccess, access } = input.projectGrant;
+      const existing = group.projectGrants.find(grant => grant.projectId === projectId);
+      const current = existing ? normalizeAccessLevel(existing.access) : null;
+      if (current !== expectedAccess) throw new StaleGrantError(current);
+      if (!projects.some(project => project.id === projectId)) throw new Error("Project no longer registered");
+      projectGrants = group.projectGrants.filter(grant => grant.projectId !== projectId);
+      if (access) projectGrants.push({ projectId, access });
+    }
     // Every project the group could grant after this edit: new members inherit
     // its existing grants too.
     const overlapping = privateStateProjects(projects, [
       ...group.projectGrants.map((grant) => grant.projectId),
-      ...(input.projectGrants ?? []).map((grant) => grant?.projectId?.trim?.() ?? ""),
+      ...(projectGrants ?? []).map((grant) => grant?.projectId?.trim?.() ?? ""),
     ]);
     // Snapshot BEFORE the in-place edit — members and grants are rewritten
     // wholesale, so the prior side is otherwise unrecoverable.
@@ -1366,7 +1386,7 @@ export async function updateAccessGroup(input: {
     if (input.memberFamiliarIds !== undefined) {
       group.memberFamiliarIds = normalizeMemberIds(input.memberFamiliarIds);
     }
-    group.projectGrants = normalizeGroupGrants(input.projectGrants, group.projectGrants);
+    group.projectGrants = normalizeGroupGrants(projectGrants, group.projectGrants);
     group.updatedAt = new Date().toISOString();
     const pairs = groupPairs(priorShape, group);
     // Recompute "before" against the pre-edit shape: swap the prior members and
