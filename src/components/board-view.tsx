@@ -745,7 +745,9 @@ export function BoardView({
 
   const removeCard = async (id: string) => {
     const card = cards.find((c) => c.id === id);
-    if (card) deleteCards([card]);
+    if (!card) return;
+    if (id === workCardId) setWorkCardId(null);
+    deleteCards([card]);
   };
 
   // ── Bulk select (kanban + table) ────────────────────────────────────────────
@@ -985,7 +987,9 @@ export function BoardView({
         // the server's "in project settings" copy.
         const message = folderProjectId
           ? confirmFolderInPlaceMessage(chatProjectById(folderProjectId, projects)?.name)
-          : json.error ?? "failed to open task work";
+          : json.code === "project_access_denied" && card?.projectId
+            ? "This familiar cannot access the project. Choose an authorized familiar or restore its grant in project settings."
+            : json.error ?? "Couldn’t open task work. Review the task’s project and familiar, then retry.";
         setChatLinkFolderConfirm(folderProjectId ? { message, projectId: folderProjectId } : null);
         // A refusal can record what the task now waits on (#6562); show it
         // without waiting for a board reload, which the open drawer defers.
@@ -1021,12 +1025,7 @@ export function BoardView({
     // a grant revoked after the session was created cannot be reopened from
     // the Board without a fresh authorization check. Unscoped legacy cards
     // have no project boundary to revalidate and can keep the direct path.
-    const openLinkedSessionDirectly = (sessionId: string) => {
-      if (isMobile) {
-        const linkedSession = sessions.find((session) => session.id === sessionId);
-        onJumpToSession?.(sessionId, linkedSession?.familiarId ?? card.familiarId ?? null);
-        return;
-      }
+    const showTaskConversation = () => {
       setSelectedCardId(null);
       pendingWorkFocusIdRef.current = id;
       setWorkCardId(id);
@@ -1038,11 +1037,11 @@ export function BoardView({
     // since, a busy start), the task opens directly, as it did before.
     const reservedUnscoped = unscopedSession !== null && card.nativeSessionId === unscopedSession;
     if (unscopedSession && !reservedUnscoped) {
-      openLinkedSessionDirectly(unscopedSession);
+      showTaskConversation();
       return;
     }
     if (unscopedSession && !card.cwd) {
-      openLinkedSessionDirectly(unscopedSession);
+      showTaskConversation();
       return;
     }
 
@@ -1052,23 +1051,14 @@ export function BoardView({
       setChatLinkError(null);
       setChatLinkErrorCardId(null);
       setChatLinkFolderConfirm(null);
-      openLinkedSessionDirectly(unscopedSession);
+      showTaskConversation();
       return;
     }
     if (!started) return;
     if (started.bridge === "native-chat" && started.initialPrompt) {
       setPendingBridgeStart({ cardId: id, sessionId: started.sessionId, initialPrompt: started.initialPrompt, initialModelOverride: started.initialModelOverride });
     }
-    // Native Chat needs TaskWorkCockpit to hand the first prompt to ChatView.
-    // Jumping straight to the mobile session view would discard that one-shot
-    // handoff before a local conversation exists.
-    if (isMobile && started.bridge !== "native-chat") {
-      onJumpToSession?.(started.sessionId, started.familiarId);
-      return;
-    }
-    setSelectedCardId(null);
-    pendingWorkFocusIdRef.current = id;
-    setWorkCardId(id);
+    showTaskConversation();
   };
 
   // Honour `#work-<id>`: Chat's start page and the GitHub view send a native
@@ -1195,41 +1185,70 @@ export function BoardView({
     ? familiars.find((familiar) => familiar.id === (workSession?.familiarId ?? workCard.familiarId)) ?? null
     : null;
 
+  const inspector = selectedCard && (
+    <BoardInspector
+      // Remount per card: the drawer's title/notes are uncontrolled
+      // (defaultValue + save-on-blur), so switching cards while open must
+      // reset them — otherwise a blur writes card A's text onto card B.
+      key={selectedCard.id}
+      card={selectedCard} familiars={familiars} sessions={sessions} projects={projects}
+      onClose={() => setSelectedCardId(null)}
+      onPatch={patchCard}
+      onMoveStatus={moveCardToStatus}
+      onDelete={removeCard}
+      onCardReplaced={(next) => setCards((prev) => prev.map((c) => (c.id === next.id ? next : c)))}
+      onOpenTaskWork={openTaskWork}
+      onOpenUrl={onOpenUrl}
+      chatLinking={chatLinkingId === selectedCard.id}
+      chatLinkError={chatLinkingId === null && chatLinkErrorCardId === selectedCard.id ? chatLinkError : null}
+      onConfirmFolder={
+        chatLinkConfirmsFolder && chatLinkErrorCardId === selectedCard.id
+          ? confirmTaskFolderAndRetry
+          : undefined
+      }
+      confirmingFolder={confirmingTaskFolder}
+      onUseHarnessFix={
+        chatLinkErrorCardId === selectedCard.id ? useHarnessForTaskChat : undefined
+      }
+    />
+  );
+
   if (workCard) {
     return (
-      <TaskWorkCockpit
-        card={workCard}
-        familiar={workFamiliar}
-        sessions={sessions}
-        daemonRunning={daemonRunning}
-        onClose={() => setWorkCardId(null)}
-        onOpenDetails={() => {
-          pendingWorkFocusIdRef.current = null;
-          setWorkCardId(null);
-          setSelectedCardId(workCard.id);
-        }}
-        onRefreshSessions={onSessionsChanged}
-        onSessionsDeleted={onSessionsDeleted}
-        onSessionDeleted={() => {
-          setCards((previous) => previous.map((card) =>
-            card.id === workCard.id ? { ...card, sessionId: null } : card));
-          setWorkCardId(null);
-        }}
-        onUnlinkSession={() => patchCard(workCard.id, { sessionId: null })}
-        initialPrompt={
-          pendingBridgeStart?.cardId === workCard.id && pendingBridgeStart.sessionId === workCard.sessionId
-            ? pendingBridgeStart.initialPrompt
-            : null
-        }
-        initialModelOverride={
-          pendingBridgeStart?.cardId === workCard.id && pendingBridgeStart.sessionId === workCard.sessionId
-            ? pendingBridgeStart.initialModelOverride
-            : undefined
-        }
-        onSlashCommand={onSlashFromChat}
-        onOpenOnboarding={onOpenOnboarding}
-        onOpenUrl={onOpenUrl}
-      />
+      <>
+        <TaskWorkCockpit
+          key={workCard.id}
+          statusLabel={STATUS_TOOLBAR_LABELS[workCard.status]}
+          card={workCard}
+          familiar={workFamiliar}
+          sessions={sessions}
+          daemonRunning={daemonRunning}
+          onClose={() => setWorkCardId(null)}
+          onOpenDetails={() => setSelectedCardId(workCard.id)}
+          onRefreshSessions={onSessionsChanged}
+          onSessionsDeleted={onSessionsDeleted}
+          onSessionDeleted={() => {
+            setCards((previous) => previous.map((card) =>
+              card.id === workCard.id ? { ...card, sessionId: null } : card));
+            setWorkCardId(null);
+          }}
+          onUnlinkSession={() => patchCard(workCard.id, { sessionId: null })}
+          initialPrompt={
+            pendingBridgeStart?.cardId === workCard.id && pendingBridgeStart.sessionId === workCard.sessionId
+              ? pendingBridgeStart.initialPrompt
+              : null
+          }
+          initialModelOverride={
+            pendingBridgeStart?.cardId === workCard.id && pendingBridgeStart.sessionId === workCard.sessionId
+              ? pendingBridgeStart.initialModelOverride
+              : undefined
+          }
+          onSlashCommand={onSlashFromChat}
+          onOpenOnboarding={onOpenOnboarding}
+          onOpenUrl={onOpenUrl}
+        />
+        {inspector}
+      </>
     );
   }
 
@@ -1774,34 +1793,7 @@ export function BoardView({
         )}
       </div>
 
-      {/* Inspector drawer */}
-      {selectedCard && (
-        <BoardInspector
-          // Remount per card: the drawer's title/notes are uncontrolled
-          // (defaultValue + save-on-blur), so switching cards while open must
-          // reset them — otherwise a blur writes card A's text onto card B.
-          key={selectedCard.id}
-          card={selectedCard} familiars={familiars} sessions={sessions} projects={projects}
-          onClose={() => setSelectedCardId(null)}
-          onPatch={patchCard}
-          onMoveStatus={moveCardToStatus}
-          onDelete={removeCard}
-          onCardReplaced={(next) => setCards((prev) => prev.map((c) => (c.id === next.id ? next : c)))}
-          onOpenTaskWork={openTaskWork}
-          onOpenUrl={onOpenUrl}
-          chatLinking={chatLinkingId === selectedCard.id}
-          chatLinkError={chatLinkingId === null && !selectedCard.sessionId ? chatLinkError : null}
-          onConfirmFolder={
-            chatLinkConfirmsFolder && chatLinkErrorCardId === selectedCard.id
-              ? confirmTaskFolderAndRetry
-              : undefined
-          }
-          confirmingFolder={confirmingTaskFolder}
-          onUseHarnessFix={
-            chatLinkErrorCardId === selectedCard.id ? useHarnessForTaskChat : undefined
-          }
-        />
-      )}
+      {inspector}
 
       {deletePending ? (
         <UndoToast

@@ -2182,7 +2182,7 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
 
           <div className="board-drawer-field">
             <div className="board-drawer-field-label">Work</div>
-            {session ? (
+            {session && !chatLinkError ? (
               <div className="board-drawer-chat-linked-row">
                 <button
                   type="button"
