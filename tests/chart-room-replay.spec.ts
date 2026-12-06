@@ -264,13 +264,15 @@ test("returning to a historical step rechecks its live project and preserves the
     return route.fulfill({ json: { ok: true, cards: liveState === "missing" ? [] : [card] } });
   });
   await page.route("**/api/board/replay?project=room", route => route.fulfill({ json: { stream: {
-    projectId: "room", epoch: "deleted", baseline: { sequence: 7, at, steps: [step] }, changes: [],
+    projectId: "room", epoch: "deleted", baseline: { sequence: 7, at, steps: [step] },
+    changes: [{ sequence: 8, at, steps: [{ ...step, title: "Later brief" }] }],
   } } }));
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   const replay = page.getByRole("region", { name: "Chart Room replay" });
   await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
   await replay.getByLabel("Inspect a step").selectOption(step.id);
+  await replay.getByRole("slider").press("Home");
   const openLive = replay.getByRole("button", { name: "Return to live step" });
   await openLive.click();
   await expect(replay.getByRole("alert")).toContainText("This step has been removed");
@@ -288,5 +290,10 @@ test("returning to a historical step rechecks its live project and preserves the
   await openLive.click();
   await expect(replay).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Step — Restored brief" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 7 · /);
+  await expect(replay.getByLabel("Inspect a step")).toHaveValue(step.id);
+  await expect(replay.getByRole("region", { name: "Recorded step" }).getByRole("heading")).toHaveText(step.title);
   expect(boardWrites).toEqual([]);
 });
