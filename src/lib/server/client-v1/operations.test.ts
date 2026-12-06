@@ -49,6 +49,7 @@ test("declares exactly the reviewed operation inventory, in order", () => {
     "conversations.list",
     "conversations.read",
     "messages.list",
+    "watch.access.read",
   ]);
 });
 
@@ -232,6 +233,7 @@ test("pins every operation's credential and authority binding", () => {
         credential: "bearer",
         binding: "hpke-bound-v1",
       },
+      "watch.access.read": { credential: "bearer", binding: "hpke-bound-v1" },
       "messages.list": { credential: "bearer", binding: "hpke-bound-v1" },
     },
   );
@@ -309,7 +311,7 @@ test("renders public JSON-safe records for the generated fixture", () => {
     binding: "none",
     families: ["health"],
   });
-  assert.deepEqual(records.at(-1), {
+  assert.deepEqual(records.find(record => record.id === "messages.list"), {
     id: "messages.list",
     method: "GET",
     path: "/api/client/v1/conversations/:id/messages",
