@@ -37,12 +37,23 @@ export type ProjectReplay = {
 };
 export type BoardReplay = { version: 1; projects: ProjectReplay[] };
 
+function validReplayEvidence(step: ReplayStep): boolean {
+  const text = (value: unknown) => typeof value === "string" && value.trim().length > 0;
+  const timestamp = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));
+  const { handoff, claims } = step;
+  if (handoff != null && !(handoff.state === "prepared" && text(handoff.id) && text(handoff.sender) &&
+      text(handoff.recipient) && text(handoff.instruction) && timestamp(handoff.preparedAt))) return false;
+  return claims == null || (Array.isArray(claims) && claims.every(claim => claim &&
+    ["claimed", "acknowledged", "verified"].includes(claim.state) && text(claim.id) &&
+    text(claim.subject) && text(claim.source) && text(claim.observer) && text(claim.revision) && timestamp(claim.observedAt)));
+}
+
 export function replayMatchesProject(stream: ProjectReplay, projectId: string | null): boolean {
   return stream.projectId === projectId && typeof stream.epoch === "string" && stream.epoch.trim().length > 0 && Array.isArray(stream.changes) &&
     [stream.baseline, ...stream.changes].every(revision => Number.isSafeInteger(revision?.sequence) && revision.sequence >= 0 &&
       typeof revision.at === "string" && Number.isFinite(Date.parse(revision.at)) && Array.isArray(revision.steps) &&
       revision.steps.every(step => step?.projectId === projectId && typeof step.id === "string" &&
-        typeof step.title === "string" && Array.isArray(step.dependencies) &&
+        typeof step.title === "string" && validReplayEvidence(step) && Array.isArray(step.dependencies) &&
         step.dependencies.every(dep => dep && typeof dep.id === "string" && typeof dep.label === "string" &&
           ["task", "github", "human", "credential", "service", "execution", "external"].includes(dep.kind) &&
           ["unresolved", "resolved", "waived"].includes(dep.state) &&

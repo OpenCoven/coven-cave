@@ -117,3 +117,20 @@ test("repairing a partial dependency list preserves the recorded link and prior 
   assert.deepEqual(replayEvents(before, after), [{ kind: "Dependency", text: "Dependency records are readable again" }]);
   assert.deepEqual(readChild(1), before);
 });
+
+test("replay verifies claim provenance and prepared handoff fields when present", () => {
+  const step = projectReplaySteps([card("a", "p", "Review")])[0];
+  const claim = { id: "review", subject: "Application", revision: "first", state: "verified", source: "Register", observer: "Reviewer", observedAt: at };
+  const handoff = { id: "next", state: "prepared", sender: "Planner", recipient: "Reviewer", instruction: "Review the record", preparedAt: at };
+  function admits(fields: Record<string, unknown>) {
+    const baseline = { at, sequence: 0, steps: [{ ...step, ...fields }] };
+    return replayMatchesProject({ projectId: "p", epoch: epoch(), baseline, changes: [] }, "p");
+  }
+  assert.equal(admits({}), true);
+  assert.equal(admits({ claims: [claim], handoff }), true);
+  for (const fields of [
+    { claims: [null] }, { claims: [{}] }, { claims: [{ ...claim, source: "" }] },
+    { claims: [{ ...claim, observedAt: "unknown" }] }, { claims: [{ ...claim, state: "accepted" }] },
+    { handoff: { ...handoff, state: "sent" } }, { handoff: { ...handoff, recipient: {} } },
+  ]) assert.equal(admits(fields), false);
+});
