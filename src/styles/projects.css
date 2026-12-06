@@ -94,42 +94,9 @@
 }
 
 .projects-access-search {
-  flex: 1 1 220px;
-  min-width: 160px;
-  max-width: 340px;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
-  height: 30px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: var(--bg-raised);
-  color: var(--text-muted);
-  transition: border-color 120ms ease;
-}
-
-.projects-access-search:focus-within {
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, var(--border-hairline));
-}
-
-.projects-access-search input {
-  flex: 1;
+  flex: 1 1 14rem;
   min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font: inherit;
-  font-size: var(--text-base);
-  color: var(--text-primary);
-}
-
-.projects-access-search input::placeholder {
-  color: var(--text-muted);
-}
-
-.projects-access-search input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
+  max-width: 100%;
 }
 
 /* Shared status dot — tinted by the enclosing .is-* state class. */
@@ -448,7 +415,7 @@
 }
 
 .projects-access-bulk-btn:hover:not(:disabled) {
-  border-color: currentColor;
+  border-color: var(--border-strong);
 }
 
 .projects-access-bulk-btn:disabled {
@@ -586,58 +553,13 @@
 
 .projects-access-check {
   position: absolute;
-  top: 9px;
-  right: 9px;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-2);
   z-index: 3;
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  border-radius: 5px;
-  cursor: pointer;
 }
 
-.projects-access-check input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.projects-access-check svg {
-  /* ::before is absolutely positioned, so it paints above non-positioned
-     content — without a stacking bump the checked fill hides the tick. */
-  position: relative;
-  z-index: 1;
-  color: var(--accent-presence-foreground);
-  opacity: 0;
-  /* The tick and the box are painted over the (visually hidden) input; without
-     this they win hit-testing and swallow the click. */
-  pointer-events: none;
-}
-
-.projects-access-check::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--border-strong, var(--border-hairline));
-  border-radius: 5px;
-  pointer-events: none;
-}
-
-.projects-access-check:has(input:checked)::before {
-  background: var(--accent-presence);
-  border-color: var(--accent-presence);
-}
-
-.projects-access-check:has(input:checked) svg {
-  opacity: 1;
-}
-
-.projects-access-check:has(input:focus-visible)::before {
-  outline: 2px solid var(--ring-focus);
-  outline-offset: 1px;
+.projects-access-card:has(.projects-access-check) .projects-access-card-head {
+  padding-inline-end: calc(var(--touch-target) + var(--space-2));
 }
 
 .projects-access-card-head {
@@ -1089,7 +1011,7 @@
 }
 
 .projects-access-pill:hover:not(:disabled) {
-  border-color: currentColor;
+  border-color: var(--border-strong);
 }
 
 .projects-access-pill:disabled {
@@ -1162,13 +1084,4 @@
   .projects-access-card:hover {
     transform: none;
   }
-}
-
-/* Search stays readable and keyboard-visible in narrow panes and on touch. */
-.projects-access-search { min-width:0; max-width:100%; min-height:var(--space-8); border-color:var(--border-strong); }
-.projects-access-search:focus-within { outline:var(--ring-width) solid var(--ring-focus); outline-offset:var(--ring-offset); }
-.projects-access-search input { min-width:0; width:100%; }
-@media (max-width:767px), (pointer:coarse) {
-  .projects-access-search { height:auto; min-height:var(--touch-target); }
-  .projects-access-search input { min-height:var(--touch-target); font-size:var(--text-lg); }
 }

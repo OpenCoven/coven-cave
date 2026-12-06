@@ -164,3 +164,4 @@ __verify-chat-detail.mjs
 # Built macOS folder-confirmation helper
 /native/confirm-project-folder
 /native/confirm-project-folder.[0-9]*
+.coven-ui-dev/

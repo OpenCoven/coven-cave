@@ -34,7 +34,7 @@ assert.match(card, /state === "added" \? "Manage" : "Preview"/, "Craft cards use
 assert.match(card, /plugin\.draft[\s\S]*"Draft"/, "local draft Crafts have a distinct card state");
 assert.match(card, /kind === "craft"[\s\S]*"Craft"/, "Craft cards have a distinct kind label");
 assert.match(card, /kind === "knowledge-pack"[\s\S]*"Knowledge pack"/, "Knowledge pack cards have a distinct kind label");
-assert.match(createDrawer, /className="craft-create-drawer__backdrop"/, "Craft create drawer keeps a stable fixed-overlay hook");
+assert.match(createDrawer, /<DrawerLayer onClose=\{onClose\}>/, "Craft authoring uses the shared modal layer");
 assert.match(createDrawer, /className="craft-create-drawer__header"/, "Craft create drawer header layout stays on semantic hooks");
 assert.match(createDrawer, /className="craft-create-drawer__actions"/, "Craft create drawer footer actions stay on semantic hooks");
 
@@ -230,10 +230,10 @@ assert.match(knowledgePackSeedModal, /\/api\/marketplace\/install[\s\S]*\/api\/k
 assert.match(knowledgePackSeedModal, /useAnnouncer/, "seed results and errors are announced through the live region");
 
 assert.match(css, /\.craft-loadout-path \{/, "Craft hierarchy has a stable visual hook");
-assert.match(css, /\.craft-create-drawer__backdrop \{/, "Craft create drawer overlay has a stable visual hook");
+assert.doesNotMatch(css, /\.craft-create-drawer__backdrop\b/, "Craft authoring leaves overlay stacking to the shared modal layer");
 assert.match(css, /\.craft-create-drawer \{/, "Craft creation drawer has stable styling hooks");
 assert.match(css, /\.craft-draft-ledger \{/, "Craft draft extraction ledger has stable styling hooks");
 assert.match(css, /\.craft-dossier__ledger \{/, "Craft grouped contents use a stable dossier ledger");
-assert.match(css, /\.craft-role-row:focus-within \{/, "Role picker has a visible keyboard focus treatment");
+assert.match(craftDetail, /className="craft-role-row__inspect focus-ring"/, "Role inspection keeps its own keyboard focus ring");
 
 console.log("crafts-marketplace.test.ts: ok");

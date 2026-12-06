@@ -18,11 +18,11 @@ assert.match(
   "WorkspaceMode union keeps \"agents\" for internal familiar detail flows",
 );
 
-// Home-first boot: the app opens on the Home overview; Chat is one step away.
+// Chat-first boot.
 assert.match(
   workspace,
-  /const \[mode, setModeRaw\] = useState<CaveMode>\("home"\)/,
-  "Default workspace mode lands on Home (home-first boot)",
+  /const \[mode, setModeRaw\] = useState<CaveMode>\("chat"\)/,
+  "Default workspace mode lands on Chat",
 );
 assert.doesNotMatch(workspace, /lastNonChatMode/, "Workspace should not track an unused chat-return surface");
 
@@ -94,10 +94,10 @@ assert.match(
   /onRightChatOpenChange=\{setRightChatOpen\}/,
   "Shell visibility reaches the persistent panel",
 );
-assert.match(
+assert.doesNotMatch(
   workspace,
   /import \{ HomeComposer \} from "@\/components\/home-composer"/,
-  "HomeComposer stays eager for the adjacent critical path",
+  "Home has no mounted composer",
 );
 for (const component of [
   "CommandPalette",
@@ -154,15 +154,15 @@ assert.match(
 
 assert.match(
   workspace,
-  /const SURFACE_ORDER: WorkspaceMode\[\] = \[\s*"home", "chat", "board", "inbox", "browser",\s*\]/,
-  "SURFACE_ORDER ascends with the merged sidebar top-to-bottom order (⌘1..⌘5)",
+  /const surfaceOrder = WORKSPACE_SHORTCUT_ITEMS\.map\(/,
+  "surfaceOrder ascends with the merged sidebar top-to-bottom order (⌘1..⌘5)",
 );
 
-// ⌘[ / ⌘] cycle to the previous / next surface through SURFACE_ORDER (wraps).
+// ⌘[ / ⌘] cycle to the previous / next surface through surfaceOrder (wraps).
 assert.match(
   workspace,
-  /e\.key === "\[" \|\| e\.key === "\]"[\s\S]{0,450}?SURFACE_ORDER\[next\]/,
-  "⌘[ / ⌘] step through SURFACE_ORDER and setMode to the neighbouring surface",
+  /e\.key === "\[" \|\| e\.key === "\]"[\s\S]{0,450}?surfaceOrder\[next\]/,
+  "⌘[ / ⌘] step through surfaceOrder and setMode to the neighbouring surface",
 );
 
 // After the top-bar streamline: no breadcrumb, no Home button, no brand
@@ -199,7 +199,7 @@ assert.match(
 
 assert.match(
   workspace,
-  /onSelectFamiliar: \(id, opts\) => selectFamiliarScope\(id, \{ \.\.\.opts, preserveSurface: modeRef\.current === "chat" \}\)/,
+  /onSelectFamiliar: selectFamiliarScope/,
   "Workspace wires the top-bar familiar switcher into nullable familiar scope state",
 );
 
@@ -229,31 +229,7 @@ assert.match(
   /const calendarFamiliarId = activeId \?\? visibleFamiliars\[0\]\?\.id \?\? null;/,
   "calendar fallback prefers the first loaded non-archived familiar",
 );
-assert.match(
-  workspace,
-  /const \{[\s\S]*open: legacyFirstProjectGateOpen,[\s\S]*familiarId: projectGateFamiliarId,[\s\S]*blockChatLaunch: chatProjectBlocked,[\s\S]*\} = resolveFirstProjectGatePolicy\(\{[\s\S]*visibleFamiliars,[\s\S]*familiarRosterLoadedSuccessfully,[\s\S]*\}\);/,
-  "the first-project gate target, visibility, and chat-block state are derived together from the loaded non-archived roster through the shared policy helper",
-);
-assert.match(
-  workspace,
-  /const chatProjectBlockedRef = useRef\(chatProjectBlocked\);[\s\S]*chatProjectBlockedRef\.current = chatProjectBlocked;/,
-  "Workspace mirrors the mode-independent chat-blocked condition into a ref for central new-chat guards",
-);
-assert.match(
-  workspace,
-  /actorHasProjectAccess === false[\s\S]*actorHasProjectAccess === undefined && chatProjectBlockedRef\.current[\s\S]*if \(familiarId\) setActiveId\(familiarId\);[\s\S]*setMode\("home"\);[\s\S]*return false;/,
-  "startFamiliarChat bounces blocked launches to Home so the first-project gate becomes visible without queuing a chat",
-);
-assert.match(
-  workspace,
-  /const addSplitTarget = useCallback\(\(target: WorkspacePaneRequest, side: "left" \| "right" = "right"\) => \{[\s\S]*if \(chatProjectBlockedRef\.current && splitTargetRendersMode\(target, "chat"\)\) \{[\s\S]*setMode\("home"\);[\s\S]*return;[\s\S]*\}[\s\S]*setSplitSide\(side\);/,
-  "Workspace blocks chat-rendering split targets under the first-project gate and reroutes the primary pane to Home",
-);
-assert.match(
-  workspace,
-  /useEffect\(\(\) => \{\s*if \(!chatProjectBlocked\) return;[\s\S]*setSplitTargets\(\(prev\) => \{[\s\S]*prev\.filter\(\(target\) => !splitTargetRendersMode\(target, "chat"\)\)[\s\S]*return next\.length === prev\.length \? prev : next;[\s\S]*\}\);\s*\}, \[chatProjectBlocked\]\);/,
-  "Workspace drops any already-open chat split tiles once the shared gate condition turns on",
-);
+assert.doesNotMatch(workspace, /chatProjectBlockedRef/);
 assert.doesNotMatch(
   workspace,
   /const activeId = scopeIds\.size === 1 \? \[\.\.\.scopeIds\]\[0\]! : null/,
@@ -286,7 +262,7 @@ assert.match(
 );
 assert.match(
   workspace,
-  /if \(!workspaceContextPersistenceBlocked\) \{[\s\S]*?try \{[\s\S]*?writeWorkspaceContext\(storage, \{[\s\S]*?projectId: selectedWorkspaceProjectId,[\s\S]*?familiarIds: \[\.\.\.scopeIds\],[\s\S]*?\}\)[\s\S]*?\} catch \(err\) \{[\s\S]*?blockWorkspaceContextPersistence\([\s\S]*?writeWorkspaceContext failed during persist:[\s\S]*?err[\s\S]*?\)/,
+  /if \(!workspaceContextPersistenceBlocked\) \{[\s\S]*?try \{[\s\S]*?writeWorkspaceContext\(storage, \{[\s\S]*?projectId: null,[\s\S]*?familiarIds: \[\.\.\.scopeIds\],[\s\S]*?\}\)[\s\S]*?\} catch \(err\) \{[\s\S]*?blockWorkspaceContextPersistence\([\s\S]*?writeWorkspaceContext failed during persist:[\s\S]*?err[\s\S]*?\)/,
   "persist still catches thrown writes and routes them through the shared blocked/announce helper",
 );
 assert.match(
@@ -294,37 +270,14 @@ assert.match(
   /setFamiliarScope\(\[\.\.\.scopeIds\]\)/,
   "persist continues setFamiliarScope even when versioned persistence is blocked (legacy mirror not suppressed)",
 );
-assert.match(
-  workspace,
-  /useProjectFamiliars\(\{ projectId: selectedWorkspaceProject\?\.id \?\? null \}\)/,
-  "workspace starts useProjectFamiliars from the verified project ID only — stale/unverified persisted IDs do not trigger a fetch",
-);
+
 
 assert.match(
   workspace,
   /resolveActingFamiliar\(workspaceFamiliarScope, eligibleFamiliarIds\)/,
   "workspace derives one actor without a first-member fallback",
 );
-assert.match(
-  workspace,
-  /let crewReadFailed = storage === null;/,
-  "selectWorkspaceProject treats a missing browser storage adapter as a read failure",
-);
-assert.match(
-  workspace,
-  /if \(storage === null\) \{[\s\S]*?setWorkspaceContextPersistenceBlocked\(true\)[\s\S]*?\} else \{[\s\S]*?readWorkspaceCrew\(storage, projectId\)/,
-  "selectWorkspaceProject blocks versioned persistence and falls back to the aggregate crew when browser storage is missing",
-);
-assert.match(
-  workspace,
-  /announce\(crewReadFailed\s*\?[\s\S]*?Couldn't restore project context[\s\S]*?: changeMessage\)/,
-  "selectWorkspaceProject emits one combined message instead of a separate restore failure announcement",
-);
-assert.match(
-  workspace,
-  /setScopeIds\(new Set\(storedCrew \?\? \[\]\)\)/,
-  "selectWorkspaceProject falls back to the aggregate crew when readWorkspaceCrew fails",
-);
+
 assert.doesNotMatch(
   workspace,
   /if \(!id\) return;[\s\S]*getLastSurface\(id\)/,
@@ -335,157 +288,18 @@ assert.doesNotMatch(
   /Applies to new chats\. This view is not filtered by project yet\./,
   "the left rail does not show the obsolete project-scope disclaimer",
 );
-// Both rail components receive the full project/crew context, with no notice, so
-// workspaceContextReady becomes true in SidebarRailHeader.
-assert.match(
-  workspace,
-  /<SidebarMinimal[\s\S]{0,3000}projectId=\{selectedWorkspaceProjectId\}/,
-  "SidebarMinimal receives selectedWorkspaceProjectId",
-);
-assert.match(
-  workspace,
-  /<SidebarMinimal[\s\S]{0,3000}project=\{selectedWorkspaceProject\}/,
-  "SidebarMinimal receives selectedWorkspaceProject",
-);
-assert.match(
-  workspace,
-  /<SidebarMinimal[\s\S]{0,3000}projects=\{registeredProjects\}/,
-  "SidebarMinimal receives registeredProjects",
-);
-assert.match(
-  workspace,
-  /<SidebarMinimal[\s\S]{0,3000}projectCrew=\{resolvedProjectCrew\}/,
-  "SidebarMinimal receives resolvedProjectCrew",
-);
-assert.match(
-  workspace,
-  /<SidebarMinimal[\s\S]{0,3000}projectId=\{selectedWorkspaceProjectId\}/,
-  "the sidebar receives selectedWorkspaceProjectId",
-);
-assert.match(
-  workspace,
-  /<SidebarMinimal[\s\S]{0,3000}project=\{selectedWorkspaceProject\}/,
-  "the sidebar receives selectedWorkspaceProject",
-);
-assert.match(
-  workspace,
-  /<SidebarMinimal[\s\S]{0,3000}projects=\{registeredProjects\}/,
-  "the sidebar receives registeredProjects",
-);
-assert.match(
-  workspace,
-  /<SidebarMinimal[\s\S]{0,3000}projectCrew=\{resolvedProjectCrew\}/,
-  "the sidebar receives resolvedProjectCrew",
-);
-const workspaceSidebarMount = workspace.match(/<SidebarMinimal[\s\S]*?\/>/)?.[0] ?? "";
-assert.match(
-  workspaceSidebarMount,
-  /selectedFamiliarIds=\{scopeIds\}[\s\S]{0,1200}projectCrew=\{resolvedProjectCrew\}/,
-  "the sidebar receives the full shell familiar set rather than a collapsed first member",
-);
-// ── effectiveProjectCrewLoading: both rails get the fail-closed value ────────
-// When a project ID is selected but the registry is still loading, has not
-// loaded successfully, has errored, or has gone stale (selected project null),
-// the raw projectCrewLoading from the hook is null/false (hook disabled), so an
-// unguarded pass-through would show the selector as idle. effectiveProjectCrewLoading
-// forces it to true (disabled) until registry and crew are both verified.
-assert.match(
-  workspace,
-  /const effectiveProjectCrewLoading/,
-  "workspace derives effectiveProjectCrewLoading for fail-closed rail behavior",
-);
-assert.match(
-  workspace,
-  /selectedWorkspaceProjectId !== null && \([\s\S]*projectsLoading[\s\S]*\|\| !projectsLoadedSuccessfully[\s\S]*\|\| projectsError !== null[\s\S]*\|\| selectedWorkspaceProject === null[\s\S]*\)/,
-  "effectiveProjectCrewLoading forces true when a selected project's registry is loading, unverified, errored, or stale",
-);
-assert.match(
-  workspace,
-  /\?\s*true\s*:\s*projectCrewLoading;/,
-  "effectiveProjectCrewLoading falls back to raw projectCrewLoading after the selected project is verified",
-);
-assert.match(
-  workspace,
-  /<SidebarMinimal[\s\S]{0,3000}projectCrewLoading=\{effectiveProjectCrewLoading\}/,
-  "SidebarMinimal receives effectiveProjectCrewLoading, not raw projectCrewLoading",
-);
-assert.match(
-  workspace,
-  /<SidebarMinimal[\s\S]{0,3000}projectCrewLoading=\{effectiveProjectCrewLoading\}/,
-  "the sidebar receives effectiveProjectCrewLoading, not raw projectCrewLoading",
-);
-assert.doesNotMatch(
-  workspace,
-  /projectCrewLoading=\{projectCrewLoading\}/,
-  "neither rail receives the raw projectCrewLoading directly — both use the effective value",
-);
-// ── eligibleFamiliarIds: fail-closed derivation ───────────────────────────────
-// No selected ID + verified roster → all familiars eligible; selected + verified
-// registry + crew → project crew; any retained-but-unverified source → [].
-assert.match(
-  workspace,
-  /const eligibleWorkspaceFamiliars = selectedWorkspaceProjectId === null[\s\S]{0,100}familiarRosterLoadedSuccessfully[\s\S]{0,100}resolvedFamiliars[\s\S]{0,40}: \[\]/,
-  "global eligibility requires a currently successful familiar roster",
-);
-assert.match(
-  workspace,
-  /projectsLoadedSuccessfully[\s\S]{0,500}selectedWorkspaceProject !== null[\s\S]{0,240}projectCrewLoadedSuccessfully[\s\S]{0,240}projectCrewError === null[\s\S]{0,160}\? resolvedProjectCrew\.filter[\s\S]{0,100}: \[\]/,
-  "project eligibility is [] unless roster, registry, and crew are currently verified",
-);
-assert.match(
-  workspace,
-  /const eligibleFamiliarIds = eligibleWorkspaceFamiliars\.map\(\(familiar\) => familiar\.id\)/,
-  "actor resolution and the chooser share one verified eligible list",
-);
-// Missing project and revoked scope repair is covered by first-use behavior tests.
-// ── required props: both sidebar components prove full wiring via tsc ─────────
-// Both only mount inside Workspace, which provides every context value, so tsc
-// can verify complete wiring. asserting the absence of `?` in the prop block
-// is the source-of-truth check that the contract has been locked down.
+
+// Global familiar eligibility comes from the verified roster.
+assert.match(workspace, /const eligibleWorkspaceFamiliars = familiarRosterLoadedSuccessfully && !familiarRosterLoading \? resolvedFamiliars : \[\]/);
+assert.match(workspace, /selectedFamiliarIds: scopeIds/);
+assert.match(workspace, /allFamiliars: resolvedFamiliars/);
+assert.match(workspace, /eligibleFamiliars=\{eligibleWorkspaceFamiliars\}/);
+assert.doesNotMatch(workspace, /selectedWorkspaceProjectId|selectWorkspaceProject|effectiveProjectCrewLoading/);
+
 const sidebarMinimalSrc = readFileSync(new URL("./sidebar-minimal.tsx", import.meta.url), "utf8");
 const workspaceSidebarSrc = readFileSync(new URL("./workspace-sidebar.tsx", import.meta.url), "utf8");
 
-// Only SidebarMinimal carries the Task 6 project/crew context now. The chat
-// list is embedded inside it and reads that context from its host rather than
-// re-declaring it (cave-fh9so).
-for (const [label, src] of [["SidebarMinimalProps", sidebarMinimalSrc]]) {
-  // Scope checks to the Task 6 props block to avoid false matches in other types.
-  const task6Block =
-    src.match(/\/\/ ── Project \/ workspace context \(Task 6\)([\s\S]*?)(?=\n\}|\n  \/\/ ─)/)?.[0] ?? src;
-  for (const required of [
-    "projects:",
-    "projectId:",
-    "project:",
-    "projectLoading:",
-    "projectError:",
-    "reloadProjects:",
-    "onProjectChange:",
-    "projectCrew:",
-    "projectCrewLoading:",
-    "projectCrewError:",
-    "reloadProjectCrew:",
-    "contextNotice:",
-  ]) {
-    const name = required.replace(":", "");
-    // The prop must appear as a required (non-optional) field: no `?:` suffix.
-    assert.match(
-      task6Block,
-      new RegExp(`  ${name}(?!\\?):`, ""),
-      `${label}.${required} is required in the Task 6 block (no ? modifier)`,
-    );
-    assert.doesNotMatch(
-      task6Block,
-      new RegExp(`  ${name}\\?:`),
-      `${label}.${required} must not be optional in the Task 6 block`,
-    );
-  }
-  // createProjectOrThrow stays optional — creation can be legitimately absent.
-  assert.match(
-    task6Block,
-    /createProjectOrThrow\?:/,
-    `${label}.createProjectOrThrow remains optional (creation not always available)`,
-  );
-}
+assert.doesNotMatch(sidebarMinimalSrc, /projectCrewLoading|onProjectChange/);
 assert.doesNotMatch(
   workspaceSidebarSrc,
   /\/\/ ── Project \/ workspace context \(Task 6\)/,
@@ -549,14 +363,14 @@ assert.doesNotMatch(
 
 assert.match(
   navigation,
-  /\{ id: "home", label: "Home", iconName: "ph:house-bold", kbd: "⌘1", description:/,
-  "Home keeps its canonical shortcut hint",
+  /\{ id: "chat", label: "Chat", iconName: "ph:chats", kbd: "⌘1", description:/,
+  "Chat uses the first shortcut",
 );
 
 assert.match(
   navigation,
-  /\{ id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘5", description: "Built-in web browser", group: "work", navHidden: true \}/,
-  "Browser is kept for ⌘5/palette but navHidden from rendered navigation rows",
+  /\{ id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘4", description: "Built-in web browser", group: "work" \}/,
+  "Browser is reachable from navigation and ⌘4",
 );
 
 assert.doesNotMatch(navigation, /id:\s*"terminal"/, "Navigation does not expose Terminal as a standalone destination");
@@ -577,7 +391,7 @@ assert.match(
 // workspaceContextPersistenceBlocked is in the persist effect's dependency array.
 assert.match(
   workspace,
-  /blockWorkspaceContextPersistence,\s*selectedWorkspaceProjectId,\s*scopeIds,\s*workspaceContextHydrated,\s*workspaceContextPersistenceBlocked/,
+  /blockWorkspaceContextPersistence,\s*scopeIds,\s*workspaceContextHydrated,\s*workspaceContextPersistenceBlocked/,
   "persist effect dependency array includes the blocked flag and shared helper",
 );
 // setFamiliarScope (legacy mirror) runs unconditionally outside the gate.
@@ -603,23 +417,7 @@ assert.match(
   /catch \(err\) \{[\s\S]*?blockWorkspaceContextPersistence\([\s\S]*?writeWorkspaceContext failed during persist:[\s\S]*?err[\s\S]*?\)/,
   "writeWorkspaceContext failure sets workspaceContextPersistenceBlocked",
 );
-// selectWorkspaceProject readWorkspaceCrew failure treats null storage as a read failure.
-assert.match(
-  workspace,
-  /let crewReadFailed = storage === null;/,
-  "selectWorkspaceProject marks a missing adapter as a crew read failure",
-);
-assert.match(
-  workspace,
-  /if \(storage === null\) \{[\s\S]*?setWorkspaceContextPersistenceBlocked\(true\)[\s\S]*?\} else \{[\s\S]*?readWorkspaceCrew\(storage, projectId\)/,
-  "selectWorkspaceProject blocks persistence and falls back to the aggregate crew when storage is missing",
-);
-// No double-announce: both callbacks now emit one combined message after branching.
-assert.match(
-  workspace,
-  /announce\(crewReadFailed\s*\?[\s\S]*?Couldn't restore project context[\s\S]*?: changeMessage\)/,
-  "selectWorkspaceProject emits a single combined project-context message",
-);
+
 
 
 console.log("workspace-familiars-landing: all assertions passed");

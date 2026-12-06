@@ -20,6 +20,7 @@ const require = createRequire(import.meta.url);
 
 export const ICON_TSX_URL = new URL("../src/lib/icon.tsx", import.meta.url);
 export const SUBSET_URL = new URL("../src/lib/ph-icons-subset.json", import.meta.url);
+export const CARET_MASK_URL = new URL("../public/icons/ph-caret-right.svg", import.meta.url);
 export const GLYPH_URL = new URL("../src/lib/ph-glyph-catalog.json", import.meta.url);
 export const FAMILIAR_GLYPH_TS_URL = new URL("../src/lib/familiar-glyph.ts", import.meta.url);
 export const FAMILIAR_CORE_URL = new URL("../src/lib/ph-familiar-core.json", import.meta.url);
@@ -125,6 +126,10 @@ export function serializeSubset(subset) {
   return JSON.stringify(subset) + "\n";
 }
 
+export function serializeCaretMask(subset) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${subset.width} ${subset.height}">${subset.icons["caret-right"].body}</svg>\n`;
+}
+
 /** Full pipeline: read icon.tsx + Phosphor, return both subsets. */
 export function generate() {
   const iconTsx = readFileSync(ICON_TSX_URL, "utf8");
@@ -166,6 +171,8 @@ if (isDirectRun(import.meta.url)) {
     process.exit(1);
   }
   writeFileSync(SUBSET_URL, serializeSubset(subset));
+  // CSS masks cannot mount the React Icon component.
+  writeFileSync(CARET_MASK_URL, serializeCaretMask(subset));
   writeFileSync(GLYPH_URL, serializeSubset(glyphs));
   writeFileSync(FAMILIAR_CORE_URL, serializeSubset(familiarCore));
   const kb = (s) => (Buffer.byteLength(serializeSubset(s)) / 1024).toFixed(1);

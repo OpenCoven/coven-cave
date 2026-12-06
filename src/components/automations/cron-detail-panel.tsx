@@ -310,7 +310,7 @@ export function CodexDetailPanel({
   // while the expanded canvas pairs them into two independent column stacks so
   // a short section never leaves a row-aligned hole beside a tall one.
   const identitySection = (
-    <CronDetailSection title="Identity" description="Name and labels used to recognize this cron in Rituals.">
+    <CronDetailSection title="Identity" description="Name and labels used to recognize this cron in Routines.">
       <div>
         <FieldLabel htmlFor={`cron-name-${auto.id}`}>Name</FieldLabel>
         <input
@@ -488,7 +488,7 @@ export function CodexDetailPanel({
       <ul className="mt-1 space-y-1">
         {runs.slice(0, 10).map((r) => (
           <li key={r.id}>
-            <Button
+            <Button data-disclosure-trigger="verb"
               variant="ghost"
               size="xs"
               onClick={() => void toggleRunLog(r.id)}
@@ -506,7 +506,7 @@ export function CodexDetailPanel({
               <span className="[color:var(--text-secondary)]!" title={r.startedAt ? formatTimestamp(r.startedAt, readDateTimePrefs()) : undefined}>{relTime(r.startedAt)}</span>
               {r.summary && <span className="truncate [color:var(--text-muted)]!">{r.summary}</span>}
               <span aria-hidden className="ml-auto shrink-0 [color:var(--text-muted)]! [line-height:0]!">
-                <Icon name={openRunId === r.id ? "ph:caret-down" : "ph:caret-right"} width={11} />
+
               </span>
             </Button>
             {openRunId === r.id && (
@@ -557,7 +557,7 @@ export function CodexDetailPanel({
               aria-label={expanded ? "Collapse to side panel" : "Expand to full width"}
               title={expanded ? "Collapse to side panel" : "Expand to full width"}
               className="cron-detail-expand-toggle rounded-[var(--radius-control)] text-[var(--text-muted)] hover:bg-[color-mix(in_oklch,var(--foreground)_6%,transparent)]"
-              leadingIcon={expanded ? "ph:arrows-in-simple" : "ph:arrows-out-simple"}
+              leadingIcon={expanded ? "ph:arrows-in" : "ph:arrows-out"}
             />
             <Button
               variant="ghost"

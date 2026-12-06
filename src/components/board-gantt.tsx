@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { DisclosureList } from "@/components/ui/disclosure";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Card, CardStatus } from "@/lib/cave-board-types";
 import type { Familiar } from "@/lib/types";
 import { useDateTimePrefs, readDateTimePrefs } from "@/lib/datetime-format";
@@ -156,7 +159,7 @@ export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelec
   const { announce } = useAnnouncer();
   // Click a group header to focus it (hide the others); click again to show all.
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
-  const [showUnscheduled, setShowUnscheduled] = useState(false);
+  const unscheduledId = useId();
   // Status-category filter: chips toggle whole categories off so a busy
   // timeline can be narrowed (e.g. only Blocked) or de-cluttered (hide Done).
   const [hiddenCats, setHiddenCats] = useState<Set<GanttCategory>>(() => new Set());
@@ -433,16 +436,6 @@ export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelec
   }, [cards, groupMode, ownerName, projectName, familiarColor]);
   const unscheduledCount = unscheduledCards.length;
 
-  // A selected card without dates lives only in the (default-closed)
-  // unscheduled tray, so the BoardView view-switch scroll pass would find no
-  // node for it (cave-iote). Reveal the tray whenever the selection lands on
-  // an unscheduled card; a manual re-collapse afterwards is left alone.
-  const selectedUnscheduled =
-    selectedCardId !== null && unscheduledCards.some((c) => c.id === selectedCardId);
-  useEffect(() => {
-    if (selectedUnscheduled) setShowUnscheduled(true);
-  }, [selectedUnscheduled]);
-
   // Auto-center on today once the timeline can be drawn (keyed on the clock +
   // zoom). centerOnTodayRef is assigned during render below; retry until it
   // succeeds (scroller mounted, today in range), then latch so we never fight a
@@ -492,48 +485,38 @@ export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelec
     onPatch(cardId, { startDate: fmtISO(start), endDate: fmtISO(end) });
   };
 
-  // The tasks the timeline can't place (no dates / no scheduled steps) used to
-  // be a dead-end count; make it an expandable tray so they can be scheduled.
   const unscheduledTray =
     unscheduledCount === 0 ? null : (
-      <div className="board-gantt-unscheduled">
-        <button
-          type="button"
-          onClick={() => setShowUnscheduled((v) => !v)}
-          aria-expanded={showUnscheduled}
-          className="[display:inline-flex]! [align-items:center]! [gap:6px]! [background:none]! [border:none]! [color:inherit]! [cursor:pointer]! [font:inherit]!"
-        >
-          <span aria-hidden>{showUnscheduled ? "▾" : "▸"}</span>
+      <section className="board-gantt-unscheduled" aria-labelledby={unscheduledId}>
+        <h3 id={unscheduledId}>
           {unscheduledCount} task{unscheduledCount === 1 ? "" : "s"} {groupMode === "task" ? "without scheduled steps" : "without dates"}
-        </button>
-        {showUnscheduled ? (
-          <ul className="[list-style:none]! [margin:6px_0_0]! [padding:0]! [display:flex]! [flex-direction:column]! [gap:var(--space-1)]!">
-            {unscheduledCards.map((c) => (
-              <li key={c.id} data-card-id={c.id} className="[display:flex]! [flex-wrap:wrap]! [align-items:center]! [gap:var(--space-2)]!">
-                <button
-                  type="button"
-                  draggable={!!onPatch}
-                  onDragStart={(e) => { e.dataTransfer.setData("text/cave-gantt-card", c.id); e.dataTransfer.effectAllowed = "move"; }}
-                  onDragEnd={() => setDropDay(null)}
-                  onClick={() => onSelect(c.id)}
-                  title={onPatch ? "Open task · drag onto the timeline to schedule" : "Open task"}
-                  style={{ flex: 1, minWidth: 120, textAlign: "left", background: "none", border: "none", color: "var(--text-secondary)", cursor: onPatch ? "grab" : "pointer", font: "inherit", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                >{c.title}</button>
-                <span className="[font-size:var(--text-xs)]! [color:var(--text-muted)]!">{ownerName(c.familiarId)}</span>
-                {onPatch ? (
-                  <span className="[display:inline-flex]! [align-items:center]! [gap:6px]! [flex-wrap:wrap]!">
-                    <button type="button" className="cg-preset-btn" disabled={todayMs === null} onClick={() => schedulePreset(c.id, 0)} title="Schedule Mon–Sun this week">This week</button>
-                    <button type="button" className="cg-preset-btn" disabled={todayMs === null} onClick={() => schedulePreset(c.id, 1)} title="Schedule Mon–Sun next week">Next week</button>
-                    <input type="date" aria-label={`Start date for ${c.title}`} value={c.startDate ?? ""} onChange={(e) => onPatch(c.id, { startDate: e.target.value || null })} className="[font-size:var(--text-xs)]! [padding:1px_var(--space-1)]! [border-radius:4px]! [border:1px_solid_var(--border-hairline)]! [background:var(--bg-base)]! [color:var(--text-secondary)]!" />
-                    <span aria-hidden className="[color:var(--text-muted)]!">→</span>
-                    <input type="date" aria-label={`End date for ${c.title}`} value={c.endDate ?? ""} onChange={(e) => onPatch(c.id, { endDate: e.target.value || null })} className="[font-size:var(--text-xs)]! [padding:1px_var(--space-1)]! [border-radius:4px]! [border:1px_solid_var(--border-hairline)]! [background:var(--bg-base)]! [color:var(--text-secondary)]!" />
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+        </h3>
+        <DisclosureList>
+          {unscheduledCards.map((c) => (
+            <li key={c.id} data-card-id={c.id} className="[display:flex]! [flex-wrap:wrap]! [align-items:center]! [gap:var(--space-2)]!">
+              <Button variant="ghost" size="sm"
+                type="button"
+                draggable={!!onPatch}
+                onDragStart={(e) => { e.dataTransfer.setData("text/cave-gantt-card", c.id); e.dataTransfer.effectAllowed = "move"; }}
+                onDragEnd={() => setDropDay(null)}
+                onClick={() => onSelect(c.id)}
+                title={onPatch ? "Open task · drag onto the timeline to schedule" : "Open task"}
+                style={{ flex: 1, minWidth: 120, textAlign: "left", background: "none", border: "none", color: "var(--text-secondary)", cursor: onPatch ? "grab" : "pointer", font: "inherit", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+              >{c.title}</Button>
+              <span className="[font-size:var(--text-xs)]! [color:var(--text-muted)]!">{ownerName(c.familiarId)}</span>
+              {onPatch ? (
+                <span className="[display:inline-flex]! [align-items:center]! [gap:6px]! [flex-wrap:wrap]!">
+                  <Button variant="ghost" size="sm" type="button" className="cg-preset-btn" disabled={todayMs === null} onClick={() => schedulePreset(c.id, 0)} title="Schedule Mon–Sun this week">This week</Button>
+                  <Button variant="ghost" size="sm" type="button" className="cg-preset-btn" disabled={todayMs === null} onClick={() => schedulePreset(c.id, 1)} title="Schedule Mon–Sun next week">Next week</Button>
+                  <CovenInput density="compact" type="date" aria-label={`Start date for ${c.title}`} value={c.startDate ?? ""} onChange={(e) => onPatch(c.id, { startDate: e.target.value || null })} className="w-auto" />
+                  <Icon name="ph:arrow-right" className="[color:var(--text-muted)]!" />
+                  <CovenInput density="compact" type="date" aria-label={`End date for ${c.title}`} value={c.endDate ?? ""} onChange={(e) => onPatch(c.id, { endDate: e.target.value || null })} className="w-auto" />
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </DisclosureList>
+      </section>
     );
 
   if (allRows.length === 0) {

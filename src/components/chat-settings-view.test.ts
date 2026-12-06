@@ -16,7 +16,7 @@ const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8
 
 assert.match(
   surface,
-  /type FamiliarsScope = "conversation" \| "projects" \| "coven" \| "familiar";/,
+  /type FamiliarsScope = "split" \| "conversation" \| "projects" \| "coven" \| "familiar";/,
   "chat surface keeps the Familiar scope while Canvas lives in Explore",
 );
 assert.doesNotMatch(
@@ -76,7 +76,7 @@ for (const field of [
 }
 assert.match(
   settingsView,
-  /role="switch"[\s\S]*?aria-checked=\{checked\}/,
+  /<Switch\b[\s\S]*?checked=\{checked\}/,
   "policy toggles are accessible switches, matching the settings shell idiom",
 );
 assert.match(

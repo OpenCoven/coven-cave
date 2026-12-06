@@ -35,11 +35,6 @@
       "rule": "components/no-native-select",
       "path": "src/components/stitch-intake.tsx",
       "excerpt": "<select value={sessionId} onChange={(e) => setSessionId(e.target.value)} aria-label=\"Chat session to pin\" className=\"focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)]\" >"
-    },
-    {
-      "rule": "components/no-native-select",
-      "path": "src/components/weave-rail.tsx",
-      "excerpt": "<select className=\"wv-select focus-ring\" value={scope.familiar ?? \"\"} onChange={(e) => onScope({ ...scope, familiar: e.target.value === \"\" ? null : e.target.value }) } >"
     }
   ]
 }

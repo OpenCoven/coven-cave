@@ -31,6 +31,17 @@ const typecheckedBeforeCompile =
 const researchPackage = researchPackageConfig();
 const submissionsBuild = submissionsBuildConfig();
 
+const uiPreviewAliases: Record<string, string> = process.env.COVEN_UI_PREVIEW === "1" && process.env.NODE_ENV !== "production" ? {
+  "@/app/linked-style-revisions.json": "./.coven-ui-dev/style-revisions.json",
+  "@/app/globals.css": "./src/app/linked-ui.css",
+  "@opencoven/ui": "./.coven-ui-dev/src/index.ts",
+  "@opencoven/ui/globals.css": "./.coven-ui-dev/src/styles/globals.css",
+  "@opencoven/ui/coven.css": "./.coven-ui-dev/src/styles/coven.css",
+  "@opencoven/ui/components/*": "./.coven-ui-dev/src/components/*",
+  "@opencoven/ui/blocks/*": "./.coven-ui-dev/src/blocks/*",
+  "@opencoven/ui/lib/*": "./.coven-ui-dev/src/lib/*",
+} : {};
+
 const nextConfig: NextConfig = {
   transpilePackages: researchPackage.available ? ["@opencoven/research"] : [],
   env: {
@@ -55,7 +66,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: process.cwd(),
   turbopack: {
     root: process.cwd(),
-    resolveAlias: { ...researchPackage.aliases, ...submissionsBuild.aliases },
+    resolveAlias: { ...researchPackage.aliases, ...submissionsBuild.aliases, ...uiPreviewAliases },
   },
   // Standalone output produces a self-contained Node server at
   // .next/standalone/ that we can bundle as a Tauri sidecar.

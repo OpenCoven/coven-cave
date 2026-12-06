@@ -128,6 +128,7 @@ test("publishes the locked v1 metadata, capabilities, scopes, error codes, and i
     "conversations",
     "conversation-messages",
     "cursors",
+    "watch-access",
   ]);
   assert.deepEqual(CLIENT_V1_OPERATIONS, [
     "health.read",
@@ -146,6 +147,7 @@ test("publishes the locked v1 metadata, capabilities, scopes, error codes, and i
     "conversations.list",
     "conversations.read",
     "messages.list",
+    "watch.access.read",
   ]);
   for (const retired of ["streaming", "revisions"]) {
     assert.equal(
@@ -166,6 +168,7 @@ test("publishes the locked v1 metadata, capabilities, scopes, error codes, and i
     "attachments:write",
     "tasks:write",
     "github:write",
+    "watch:read",
   ]);
   assert.deepEqual(CLIENT_V1_ERROR_CODES, [
     "invalid_request",
@@ -960,6 +963,7 @@ test("builds a deterministic additive Phase 1 contract fixture", () => {
           "conversations.list",
           "conversations.read",
           "messages.list",
+          "watch.access.read",
         ],
         vectorFixture: {
           fileName: "hpke-bound-v1-vectors.json",

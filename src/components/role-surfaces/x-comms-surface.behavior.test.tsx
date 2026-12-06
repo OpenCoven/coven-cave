@@ -4,6 +4,7 @@
 // see — what the room actually does when someone approves, discards, undoes, or
 // asks Trends to write something down, and the two promises the room makes in
 // its own copy: that nothing reaches X, and that Trends never touches a body.
+import { Segmented } from "./x-comms/segmented";
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -296,7 +297,7 @@ test("converting a post to a thread keeps what was already written", async () =>
   );
   await act(async () => slashThread.props.onClick());
 
-  const areas = byClass(renderer, "x-comms-textarea");
+  const areas = byClass(renderer, "x-comms-textarea").filter(node => node.type === "textarea");
   expect(areas.length).toBe(2);
   expect(areas[0].props.value).toBe(original);
   expect(areas[1].props.value).toBe("");
@@ -304,13 +305,7 @@ test("converting a post to a thread keeps what was already written", async () =>
 
 test("preview renders the draft and says it is not posted", async () => {
   const renderer = await render();
-  const preview = renderer.root.findAll(
-    (node) => node.props?.role === "radio" && node.props["aria-checked"] === false,
-  );
-  const toPreview = preview.find((node) =>
-    textOf(node).includes("Preview"),
-  );
-  await act(async () => toPreview.props.onClick());
+  await chooseSegment(renderer, "Composer view", "preview");
 
   const text = roomText(renderer);
   expect(text).toContain("rendered locally · not posted");
@@ -325,30 +320,24 @@ test("a missing alt text is quoted in the preview, where approval is being decid
   const alt = byClass(renderer, "x-comms-alt-input")[0];
   await act(async () => alt.props.onChange({ target: { value: "" } }));
 
-  const toPreview = renderer.root
-    .findAll((node) => node.props?.role === "radio")
-    .find((node) => textOf(node).includes("Preview"));
-  await act(async () => toPreview.props.onClick());
+  await chooseSegment(renderer, "Composer view", "preview");
 
   expect(roomText(renderer)).toContain("alt: missing — blocks approval");
 });
 
 // ── Account-level states ────────────────────────────────────────────────────
 
-/** Flip the demo account-state switch to one of its three values. */
-async function setAccountState(renderer, value: string) {
-  const group = byClass(renderer, "x-comms-segmented").find(
-    (node) => node.props["aria-label"] === "Demo account state",
-  );
-  const option = group.findAll((node) => node.props?.role === "radio").find(
-    (node) => textOf(node) === value,
-  );
-  await act(async () => option.props.onClick());
+// Exercise the room's response to a selection. Real keyboard and pointer events
+// are covered by x-publish-recovery.spec.ts in the packed browser consumer.
+async function chooseSegment(renderer, label: string, value: string) {
+  const group = renderer.root.findAllByType(Segmented).find(node => node.props.ariaLabel === label);
+  expect(group?.props.options).toContain(value);
+  await act(async () => group.props.onChange(value));
 }
 
 test("a disconnected account blocks approval and says what happens to the queue", async () => {
   const renderer = await render();
-  await setAccountState(renderer, "disconnected");
+  await chooseSegment(renderer, "Demo account state", "disconnected");
 
   const text = roomText(renderer);
   expect(text).toContain("X disconnected.");
@@ -371,7 +360,7 @@ test("a disconnected account blocks approval and says what happens to the queue"
 
 test("a spent API budget is shown as spent, and still does not lose the queue", async () => {
   const renderer = await render();
-  await setAccountState(renderer, "rate-limited");
+  await chooseSegment(renderer, "Demo account state", "rate-limited");
 
   const text = roomText(renderer);
   expect(text).toContain("API budget spent.");

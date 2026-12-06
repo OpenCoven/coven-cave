@@ -106,7 +106,7 @@ export type FamiliarAnalyticsModel = {
    *  thumbs votes — newest first (familiar-outcomes). */
   outcomes: FamiliarOutcome[];
   /**
-   * Renown + ritual streak — the progression system's read of this familiar
+   * Renown + routine streak — the progression system's read of this familiar
    * (same derivation as the roster cards, so the surfaces always agree).
    * Null when the familiar itself couldn't be resolved.
    */

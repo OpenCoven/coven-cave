@@ -506,62 +506,6 @@ ol.chat-ui-list { list-style-type: decimal; }
   font-variant-numeric: tabular-nums;
 }
 
-.chat-ui-range {
-  width: 100%;
-  min-height: var(--space-6);
-  margin: 0;
-  border-radius: var(--radius-control);
-  accent-color: var(--accent-presence);
-  cursor: pointer;
-}
-
-.chat-ui-toggle {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--text-sm);
-  text-align: start;
-  cursor: pointer;
-}
-
-.chat-ui-toggle__track {
-  display: flex;
-  flex: none;
-  align-items: center;
-  width: calc(var(--space-8) + var(--space-1));
-  height: var(--space-5);
-  padding: 0 var(--space-1);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
-  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
-}
-
-.chat-ui-toggle__knob {
-  width: var(--space-3);
-  height: var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--text-secondary);
-  transition: transform var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
-}
-
-.chat-ui-toggle__track[data-on="true"] {
-  border-color: var(--accent-presence);
-  background: var(--accent-presence);
-}
-
-.chat-ui-toggle__track[data-on="true"] .chat-ui-toggle__knob {
-  background: var(--accent-presence-foreground);
-  transform: translateX(calc(var(--space-3) + var(--space-1) / 2));
-}
-
 /* ── states ─────────────────────────────────────────────────────────────── */
 
 .chat-ui-pending {

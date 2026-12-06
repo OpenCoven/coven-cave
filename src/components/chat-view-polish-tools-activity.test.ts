@@ -50,7 +50,7 @@ assert.match(
 const reasoningDisclosure = readFileSync(new URL("./chat-reasoning-disclosure.tsx", import.meta.url), "utf8");
 assert.match(source, /function ReasoningBlock[\s\S]*<ChatReasoningDisclosure pending=\{pending\}[\s\S]*<RichText text=\{reasoning\}/,
   "reasoning keeps its existing presentation through the shared disclosure");
-assert.match(reasoningDisclosure, /useShowThinking\(\)[\s\S]*if \(!ready\) return null[\s\S]*open=\{open \|\| undefined\}/,
+assert.match(reasoningDisclosure, /useShowThinking\(\)[\s\S]*if \(!ready\) return null[\s\S]*open=\{open\}/,
   "reasoning waits for the saved preference and keeps local expansion state");
 assert.doesNotMatch(reasoningDisclosure, /open=\{pending \|\|/,
   "pending reasoning cannot override an explicit opt-out");
@@ -109,7 +109,7 @@ assert.match(
 
 assert.match(
   source,
-  /function toolGroupAriaLabel[\s\S]*?rejected \? `\$\{rejected\} rejected` : ""[\s\S]*?cancelled \? `\$\{cancelled\} cancelled` : ""[\s\S]*?aria-label=\{toolGroupAriaLabel\(summary, running, errors, requested, unknown, rejected, cancelled\)\}/,
+  /function toolGroupAriaLabel[\s\S]*?rejected \? `\$\{rejected\} rejected` : ""[\s\S]*?cancelled \? `\$\{cancelled\} cancelled` : ""[\s\S]*?"aria-label": toolGroupAriaLabel\(summary, running, errors, requested, unknown, rejected, cancelled\)/,
   "the group's accessible name speaks the rejected and cancelled counts its chips show",
 );
 
@@ -121,7 +121,7 @@ assert.match(
 
 assert.match(
   source,
-  /function ToolGroup[\s\S]*<details[\s\S]*data-default-collapsed="true"[\s\S]*aria-label=\{toolGroupAriaLabel\(summary, running, errors, requested, unknown, rejected, cancelled\)\}[\s\S]*<ToolRuns tools=\{tools\}/,
+  /function ToolGroup[\s\S]*<DisclosurePanel[\s\S]*data-default-collapsed="true"[\s\S]*"aria-label": toolGroupAriaLabel\(summary, running, errors, requested, unknown, rejected, cancelled\)[\s\S]*<ToolRuns tools=\{tools\}/,
   "ToolGroup wraps ONE collapsed disclosure — named by toolGroupAriaLabel — around ToolRuns per assistant turn",
 );
 const toolGroup = source.match(/function ToolGroup[\s\S]*?function ToolRuns/)?.[0] ?? "";
@@ -153,7 +153,7 @@ assert.match(
 );
 assert.match(
   toolRunDisclosureSource,
-  /"details"[\s\S]*ref: disclosure\.detailsRef[\s\S]*open: disclosure\.open[\s\S]*onToggle:[\s\S]*disclosure\.onToggle[\s\S]*onBlurCapture: disclosure\.onBlurCapture/,
+  /"div"[\s\S]*ref: disclosure\.detailsRef[\s\S]*"data-expanded": disclosure\.open[\s\S]*onBlurCapture: disclosure\.onBlurCapture[\s\S]*onClick:.*disclosure\.onToggle/,
   "the stable run shell controls its details element and defers focused collapse",
 );
 assert.match(
@@ -170,10 +170,10 @@ assert.match(
 // Task 3 cont.: Status spans are scoped to their <summary> and wrap the chip markup.
 // Narrow to just the <summary> block so neither assertion can cross </summary>
 // or reach into ToolRuns / ToolRunGroup.
-const toolGroupSummary = toolGroup.match(/<summary[\s\S]*?<\/summary>/)?.[0] ?? "";
+const toolGroupSummary = toolGroup.match(/summary=\{<>[\s\S]*?<\/>\}>/)?.[0] ?? "";
 assert.match(
   toolGroupSummary,
-  /cave-work-line__status">[^]*?cave-tool-count--running[^]*?cave-tool-count--error[^]*?<\/span>\s*<\/summary>/,
+  /cave-work-line__status">[^]*?cave-tool-count--running[^]*?cave-tool-count--error[^]*?<\/span>\s*<\/>\}>/,
   "ToolGroup summary: cave-work-line__status span contains the running/error chips before the span closes",
 );
 
@@ -186,7 +186,7 @@ assert.match(
 
 assert.match(
   source,
-  /function ToolBlock[\s\S]*<details[\s\S]*data-default-collapsed="true"[\s\S]*<summary[\s\S]*tool\.name[\s\S]*<ToolInputView input=\{tool\.input\}[\s\S]*<SyntaxBlock text=\{prettyToolOutput\(output\)\}/,
+  /function ToolBlock[\s\S]*<DisclosurePanel[\s\S]*data-default-collapsed="true"[\s\S]*summary=[\s\S]*tool\.name[\s\S]*<ToolInputView input=\{tool\.input\}[\s\S]*<SyntaxBlock text=\{prettyToolOutput\(output\)\}/,
   "ToolBlock keeps payloads collapsed, renders readable input fields, and pretty-prints output",
 );
 assert.match(
@@ -216,18 +216,11 @@ assert.match(
   "ToolBlock should color-code by tool category (data-tool-category + per-category icon)",
 );
 
-// Both ToolBlock <summary> variants must carry focus-ring so keyboard nav
-// can reach the disclosure without custom :focus-visible overrides.
-assert.match(
-  source,
-  /cave-edit-card__summary focus-ring/,
-  "edit-card summary (isEditTool path) must carry focus-ring",
-);
-assert.match(
-  source,
-  /className="cave-tool-block"[\s\S]{0,200}<summary[^>]*focus-ring/,
-  "generic ToolBlock summary (non-edit path) must carry focus-ring",
-);
+// Both tool card variants inherit the visible focus ring from DisclosureButton.
+const disclosurePrimitive = readFileSync(new URL("./ui/disclosure.tsx", import.meta.url), "utf8");
+assert.match(disclosurePrimitive, /ui-disclosure__trigger focus-ring/);
+assert.match(source, /triggerProps=\{\{ className: "cave-edit-card__summary"/);
+assert.match(source, /triggerProps=\{\{ className: "cave-tool-summary cave-tool-block__summary"/);
 
 // Tool-use disclosures must never default open (the transcript stays clean).
 // ReasoningBlock and ChatToolRunDisclosure are the two exceptions — each open
@@ -237,12 +230,12 @@ assert.doesNotMatch(
     source.match(/function ToolGroup[\s\S]*?function ToolRunGroup/)?.[0] ?? "",
     source.match(/function ToolBlock[\s\S]*?function ToolInputView/)?.[0] ?? "",
   ].join("\n"),
-  /<details[^>]*\sopen(?:=|\s|>)/,
+  /<DisclosurePanel[^>]*\s(?:open|defaultOpen)(?:=\{true\}|\s|>)/,
   "Tool-use disclosures must not default open",
 );
 assert.match(
   toolRunDisclosureSource,
-  /open: disclosure\.open/,
+  /"data-expanded": disclosure\.open/,
   "ChatToolRunDisclosure uses only the hook-controlled open state",
 );
 // A hardcoded `open` (open with no binding) on the reasoning block would defeat
@@ -354,9 +347,9 @@ assert.doesNotMatch(
 );
 
 assert.match(
-  styles,
-  /\.cave-tool-group\.cave-work-line > \.cave-tool-summary\s*\{[^}]*min-height:\s*var\(--space-8\)/,
-  "compact work-line summary must have min-height: var(--space-8) for 32px touch target",
+  readFileSync(new URL("../styles/globals/primitives.css", import.meta.url), "utf8"),
+  /button\.ui-disclosure__trigger\s*\{[^}]*min-height:\s*var\(--touch-target\)/,
+  "Work summaries inherit the shared disclosure touch target",
 );
 
 // Base standalone framing: ToolRunGroup outside .cave-work-line keeps card framing.
@@ -388,13 +381,5 @@ const reducedMotionBlocks = Array.from(
   activityCss.matchAll(reducedMotionBlockRe),
   (m) => m[0],
 ).join("\n");
-assert.match(
-  activityCss,
-  /\.cave-tool-summary::before\s*\{[^}]*transition:\s*transform\s+var\(--duration-fast\)\s+var\(--ease-standard\)/,
-  "chevron transition must use design motion tokens, not hardcoded values",
-);
-assert.match(
-  reducedMotionBlocks,
-  /\.cave-tool-summary::before\s*\{[^}]*transition:\s*none/,
-  "reduced-motion must disable the .cave-tool-summary::before chevron transition",
-);
+assert.doesNotMatch(activityCss, /mask-image:[^;]*caret/, "tool summaries use the shared text action");
+assert.match(reducedMotionBlocks, /\.cave-tool-summary, \.cave-tool-block \{ transition: none;/);

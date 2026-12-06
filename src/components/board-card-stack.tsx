@@ -6,6 +6,7 @@ import type { Card, CardStatus } from "@/lib/cave-board-types";
 import { visibleStatusSections } from "@/lib/board-sections";
 import { scheduleLabel, scheduleUrgency } from "@/lib/board-schedule";
 import { useDateTimePrefs } from "@/lib/datetime-format";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
@@ -35,8 +36,7 @@ type Props = {
   onSelect: (id: string) => void;
   onMoveStatus: (id: string, status: CardStatus) => void;
   onNewCard: (status: CardStatus) => void;
-  onJumpToSession?: (sessionId: string, familiarId: string | null) => void;
-  onOpenTaskChat?: (id: string) => Promise<void>;
+  onOpenTaskChat: (id: string) => Promise<void>;
   chatLinkingId?: string | null;
   /** Statuses the toolbar Filter excludes: no section and no tab (#6561). */
   hiddenStatuses?: ReadonlySet<CardStatus>;
@@ -58,7 +58,6 @@ export function BoardCardStack({
   onSelect,
   onMoveStatus,
   onNewCard,
-  onJumpToSession,
   onOpenTaskChat,
   chatLinkingId,
   hiddenStatuses,
@@ -152,7 +151,6 @@ export function BoardCardStack({
                   onSelect={() => onSelect(card.id)}
                   onMoveStatus={(status) => onMoveStatus(card.id, status)}
                   todayMs={todayMs}
-                  onJumpToSession={onJumpToSession}
                   onOpenTaskChat={onOpenTaskChat}
                   chatLinking={chatLinkingId === card.id}
                 />
@@ -173,7 +171,6 @@ function BoardCardStackRow({
   onSelect,
   onMoveStatus,
   todayMs,
-  onJumpToSession,
   onOpenTaskChat,
   chatLinking,
 }: {
@@ -184,8 +181,7 @@ function BoardCardStackRow({
   todayMs: number | null;
   onSelect: () => void;
   onMoveStatus: (status: CardStatus) => void;
-  onJumpToSession?: (sessionId: string, familiarId: string | null) => void;
-  onOpenTaskChat?: (id: string) => Promise<void>;
+  onOpenTaskChat: (id: string) => Promise<void>;
   chatLinking: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -206,11 +202,13 @@ function BoardCardStackRow({
           content — title/notes/footer — and real, focusable action buttons as
           descendants, mirroring the accessible KanbanCard idiom. */}
       <div
+        data-card-id={card.id}
         className="board-card-stack__row-main"
         role="button"
         tabIndex={0}
         onClick={onSelect}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(); }
         }}
       >
@@ -276,33 +274,38 @@ function BoardCardStackRow({
             </span>
           ) : null}
           {session ? (
-            <button
+            <Button
               type="button"
-              className="board-card-stack__row-action board-card-stack__row-action--chat"
+              size="xs"
+              variant="ghost"
+              leadingIcon="ph:arrow-square-out"
+              className="ms-auto"
               aria-label={`Open linked session for ${card.title}`}
+              disabled={chatLinking}
               onClick={(e) => {
                 e.stopPropagation();
-                onJumpToSession?.(session.id, session.familiarId ?? null);
+                if (!chatLinking) void onOpenTaskChat(card.id);
               }}
             >
-              <Icon name="ph:arrow-square-out" width={11} />
-              Open
-            </button>
+              {chatLinking ? "Opening…" : "Open"}
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
-              className="board-card-stack__row-action board-card-stack__row-action--chat"
+              size="xs"
+              variant="ghost"
+              leadingIcon="ph:chat-circle-dots"
+              className="ms-auto"
               disabled={chatLinking}
               title="Start work"
               aria-label={`Start work for ${card.title}`}
               onClick={(e) => {
                 e.stopPropagation();
-                if (!chatLinking) void onOpenTaskChat?.(card.id);
+                if (!chatLinking) void onOpenTaskChat(card.id);
               }}
             >
-              <Icon name="ph:chat-circle-dots" width={11} />
               {chatLinking ? "Starting…" : "Start"}
-            </button>
+            </Button>
           )}
         </div>
       </div>

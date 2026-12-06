@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openPrimaryDestination } from "./fixtures/primary-navigation";
 
 // Production's service worker can bypass route fixtures after a document handoff.
 test.use({ serviceWorkers: "block" });
@@ -19,6 +20,9 @@ const CONTRACT = {
 };
 
 async function installFixtures(page: Page) {
+  await page.context().addCookies([
+    { name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" },
+  ]);
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["nova"]));
@@ -56,20 +60,13 @@ function waitForChatDocumentHandoff(page: Page) {
     (request) => {
       if (request.resourceType() !== "document") return false;
       const url = new URL(request.url());
-      return url.pathname === "/" && url.searchParams.get("mode") === "chat";
+      return url.pathname === "/" && url.searchParams.get("mode") === "familiar";
     },
     { timeout: 30_000 },
   );
 }
 
 async function expectFamiliarSettings(page: Page) {
-  const chatSections = page.getByRole("tablist", { name: "Chat sections" });
-  await expect(chatSections).toBeVisible({ timeout: 60_000 });
-  await expect(chatSections.getByRole("tab", { name: "Familiar", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
   await expect(familiarSections.getByRole("tab", { name: "Settings", exact: true })).toHaveAttribute(
@@ -99,7 +96,7 @@ test("Familiar profile Edit in Studio reaches Chat Familiar Settings Identity", 
   await options.getByRole("menuitem", { name: "Edit in Studio", exact: true }).click();
   const request = await handoff;
   expect(new URL(request.url()).pathname).toBe("/");
-  expect(new URL(request.url()).searchParams.get("mode")).toBe("chat");
+  expect(new URL(request.url()).searchParams.get("mode")).toBe("familiar");
 
   await expectFamiliarSettings(page);
 });
@@ -111,7 +108,7 @@ test("Familiar Identity Open Contract reaches the focused Grimoire section", asy
 
   const chatSections = page.getByRole("tablist", { name: "Chat sections" });
   await expect(chatSections).toBeVisible({ timeout: 60_000 });
-  await chatSections.getByRole("tab", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
   await familiarSections.getByRole("tab", { name: "Identity", exact: true }).click();
@@ -124,7 +121,7 @@ test("Familiar Identity Open Contract reaches the focused Grimoire section", asy
   await contract.getByRole("button", { name: "Open contract →", exact: true }).click();
   const request = await handoff;
   expect(new URL(request.url()).pathname).toBe("/");
-  expect(new URL(request.url()).searchParams.get("mode")).toBe("chat");
+  expect(new URL(request.url()).searchParams.get("mode")).toBe("familiar");
 
   const settings = await expectFamiliarSettings(page);
   const grimoire = settings.locator(".familiar-studio-grimoire");
@@ -144,7 +141,7 @@ test("settings defers identity details and retains a draft through section histo
     if (new URL(request.url()).pathname === "/api/familiars/nova/contract") completedContracts += 1;
   });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
-  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
   const settings = await expectFamiliarSettings(page);
   const name = settings.getByRole("textbox", { name: /^Display name/i });
@@ -181,7 +178,7 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await page.addInitScript(() => window.localStorage.setItem("cave:glyph-overrides:v1", JSON.stringify({ nova: "ph:moon" })));
   await page.setViewportSize({ width: 760, height: 940 });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
-  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("region", { name: "Settings for Nova" });
   const section = settings.getByRole("combobox", { name: "Settings section" });
@@ -235,4 +232,113 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await expect(identityTab).toBeInViewport({ ratio: 0.99 });
   await expect(identityTab).toBeFocused();
   await expect(familiarTabs.getByRole("tab", { name: "Settings", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+test("Appearance opens the portrait and backdrop choosers from the keyboard", { tag: "@canonical-file-picker" }, async ({ page }) => {
+  await installFixtures(page);
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await openPrimaryDestination(page, "Familiar");
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("region", { name: "Settings for Nova" });
+  const appearance = settings.getByRole("button", { name: "Appearance", exact: true });
+  await appearance.click();
+  const avatar = settings.getByLabel("Choose file", { exact: true });
+  const backdrop = settings.getByLabel("Choose image", { exact: true });
+  const backdropSwitch = settings.getByRole("switch", { name: "Show backdrop while this familiar is active" });
+  for (const [previous, picker] of [[appearance, avatar], [backdropSwitch, backdrop]]) {
+    await expect(picker).toBeEnabled();
+    await previous.focus();
+    await page.keyboard.press("Tab");
+    await expect(picker).toBeFocused();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), picker.press("Space")]);
+    expect(await chooser.element().getAttribute("accept")).toContain("image/png");
+    await chooser.setFiles([]);
+    await expect(picker).toHaveValue("");
+  }
+});
+
+test("Vault stages the required flag and preserves it on a failed save", { tag: "@canonical-checkbox" }, async ({ page }) => {
+  await installFixtures(page);
+  const writes: unknown[] = [];
+  await page.route("**/api/vault", async route => {
+    if (route.request().method() === "POST") {
+      writes.push(route.request().postDataJSON());
+      if (writes.length === 1) return route.fulfill({ status: 503, json: { ok: false, error: "Please retry." } });
+    }
+    await route.fulfill({ json: { ok: true, mappings: [] } });
+  });
+  await page.goto("/?mode=chat");
+  await openPrimaryDestination(page, "Familiar");
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("region", { name: "Settings for Nova" });
+  const compact = settings.getByRole("combobox", { name: "Settings section" });
+  if (await compact.isVisible()) await compact.selectOption("vault");
+  else await settings.getByRole("tab", { name: "Vault", exact: true }).click();
+  const vault = settings.getByRole("tabpanel", { name: "Vault" });
+  await vault.getByRole("button", { name: "Add environment variable", exact: true }).first().click();
+  await vault.getByText("Storage and other options (optional)", { exact: true }).click();
+  await vault.getByRole("button", { name: "Environment", exact: true }).click();
+  await vault.getByRole("textbox", { name: "Variable name" }).fill("CAVE_FIXTURE_REQUIRED");
+  const required = vault.getByRole("checkbox", { name: "Required", exact: true });
+  await expect(required).toHaveAttribute("data-slot", "checkbox");
+  await required.focus();
+  await required.press("Space");
+  await expect(required).toBeChecked();
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+    expect(await required.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  }
+  expect(writes).toEqual([]);
+  const save = vault.getByRole("button", { name: "Save variable", exact: true });
+  await save.click();
+  await expect(vault.getByRole("alert")).toHaveText("Please retry.");
+  await expect(required).toBeChecked();
+  await save.click();
+  await expect(save).toBeHidden();
+  const entry = { key: "CAVE_FIXTURE_REQUIRED", storage: "environment", required: true, scope: ["nova"] };
+  expect(writes).toEqual([entry, entry]);
+});
+
+test("familiar memory preserves the selected file through pagination, display changes and fullscreen reading", async ({ page }) => {
+  await installFixtures(page);
+  const root = "/workspace/nova/memory";
+  const text = "## Field observations\n\nA durable note for Nova.";
+  const entries = Array.from({ length: 81 }, (_, index) => {
+    const relPath = `note-${String(index).padStart(2, "0")}.md`;
+    return {
+      root, rootPath: root, rootLabel: "Nova", relPath, fullPath: `${root}/${relPath}`,
+      sourceId: "nova", sourceKind: "coven-origin", sourceKindLabel: "Coven", familiarId: "nova",
+      size: text.length, modified: "2026-01-01T12:00:00Z",
+    };
+  });
+  await page.route("**/api/memory", route => route.fulfill({ json: { ok: true, entries } }));
+  await page.route("**/api/memory/file?*", route => route.fulfill({ json: { ok: true, text, mtimeMs: 1 } }));
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await openPrimaryDestination(page, "Familiar");
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("region", { name: "Settings for Nova" });
+  const section = settings.getByRole("combobox", { name: "Settings section" });
+  if (await section.isVisible()) {
+    await section.selectOption("memory");
+  } else {
+    await settings.getByRole("tab", { name: "Memory", exact: true }).click();
+  }
+  const more = settings.getByRole("button", { name: /Show more.*80 of 81/ });
+  await more.click();
+  await expect(more).toHaveCount(0);
+  const row = settings.getByRole("button", { name: /^note-80\.md/ });
+  await row.click();
+  const display = settings.getByRole("group", { name: "Memory display" });
+  await display.getByRole("button", { name: "Raw" }).click();
+  await expect(settings.locator("pre").filter({ hasText: "## Field observations" })).toBeVisible();
+  await display.getByRole("button", { name: "Rendered" }).click();
+  await expect(settings.getByRole("heading", { name: "Field observations" })).toBeVisible();
+  const expand = settings.getByRole("button", { name: "Expand to fullscreen reader" });
+  await expand.focus();
+  await expand.press("Enter");
+  const reader = page.getByRole("dialog", { name: "Memory reader: note-80.md" });
+  await expect(reader.getByRole("heading", { name: "Field observations" })).toBeVisible();
+  await reader.getByRole("button", { name: "Close memory reader" }).press("Escape");
+  await expect(reader).toHaveCount(0);
+  await expect(expand).toBeFocused();
+  await expect(settings.getByRole("heading", { name: "note-80.md", level: 3 })).toBeVisible();
 });

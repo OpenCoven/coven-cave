@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { CodeReviewQueueControls } from "@/components/code-review-queue-controls";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import { Popover, usePopoverInitialFocus } from "@/components/ui/popover";
 import { relativeTime } from "@/lib/relative-time";
@@ -60,7 +61,7 @@ function SessionRowButton({
   const activity = codeSessionActivity(row);
   const branch = codeSessionBranch(row);
   return (
-    <button
+    <Button size="sm" variant="ghost"
       type="button"
       role="option"
       id={id}
@@ -87,7 +88,7 @@ function SessionRowButton({
         </span>
         {current ? <span className="sr-only">, current session</span> : null}
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -211,7 +212,7 @@ export function CodeSessionPicker({
   const chipButton = (chip: CodeSessionPickerChip) => {
     const on = chip.key === groupKey || (chip.key === null && groupKey === null);
     return (
-      <button
+      <Button size="sm" variant="ghost"
         key={chip.id}
         type="button"
         aria-pressed={on}
@@ -221,7 +222,7 @@ export function CodeSessionPicker({
       >
         {chip.label}
         <span className="code-picker__chip-count">{chip.count}</span>
-      </button>
+      </Button>
     );
   };
 
@@ -233,7 +234,7 @@ export function CodeSessionPicker({
 
   return (
     <>
-      <button
+      <Button size="sm" variant="ghost"
         ref={anchorRef}
         type="button"
         aria-expanded={open}
@@ -243,7 +244,7 @@ export function CodeSessionPicker({
       >
         <span className="code-picker__trigger-title"><HiddenUnicodeText text={triggerTitle} /></span>
         <Icon name="ph:caret-down" width={11} height={11} aria-hidden />
-      </button>
+      </Button>
       <Popover
         open={open}
         onOpenChange={setOpen}
@@ -272,14 +273,14 @@ export function CodeSessionPicker({
               data-code-session-search=""
             />
             {query ? (
-              <button
+              <Button size="sm" variant="ghost"
                 type="button"
                 className="focus-ring code-picker__search-clear"
                 aria-label="Clear the search"
                 onClick={() => setQuery("")}
               >
                 <Icon name="ph:x" width={10} height={10} aria-hidden />
-              </button>
+              </Button>
             ) : null}
           </div>
           <CodeReviewQueueControls
@@ -325,9 +326,9 @@ export function CodeSessionPicker({
                   No session matches <strong>{query.trim()}</strong>.
                 </p>
                 {onCreate ? (
-                  <button type="button" className="focus-ring code-picker__empty-action" onClick={create}>
+                  <Button size="sm" variant="ghost" type="button" className="focus-ring code-picker__empty-action" onClick={create}>
                     Start a new session about “{query.trim()}”
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             ) : null}
@@ -339,9 +340,9 @@ export function CodeSessionPicker({
                   No session in this group matches.{" "}
                   {result.hiddenByGroup === 1 ? "1 match is" : `${result.hiddenByGroup} matches are`} in other groups.
                 </p>
-                <button type="button" className="focus-ring code-picker__empty-action" onClick={() => setGroupKey(null)}>
+                <Button size="sm" variant="ghost" type="button" className="focus-ring code-picker__empty-action" onClick={() => setGroupKey(null)}>
                   Show all groups
-                </button>
+                </Button>
               </div>
             ) : null}
             {!result.offersCreate && result.count === 0 && result.hiddenByGroup === 0 ? (

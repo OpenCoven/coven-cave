@@ -26,7 +26,7 @@ const boardView = readFileSync(
 // Input is labelled.
 assert.match(
   source,
-  /<input[\s\S]*?(aria-label|aria-labelledby)=/,
+  /<Input[\s\S]*?(aria-label|aria-labelledby)=/,
   "command palette input has an accessible name",
 );
 
@@ -68,10 +68,10 @@ assert.match(source, /aria-live="polite"/, "result summaries are announced witho
 assert.match(source, /recentSearches\.map/, "empty-query browse mode exposes recent searches");
 assert.match(source, /Clear recent searches/, "recent search history is explicitly clearable");
 assert.match(source, /aria-label="Clear search query"/, "the palette offers a visible clear-query action");
-assert.match(source, /placeholder="Search Cave…"/, "the palette uses concise search-first placeholder copy");
+assert.match(source, /placeholder="Search Cave or assign a task…"/, "the palette uses concise search-first placeholder copy");
 assert.match(
   source,
-  /ph:magnifying-glass[\s\S]*?<input/,
+  /ph:magnifying-glass[\s\S]*?<Input/,
   "the compact search beam leads with a stable search icon",
 );
 assert.match(
@@ -129,7 +129,7 @@ assert.match(
 );
 assert.match(
   source,
-  /kind:\s*"create-task"[\s\S]{0,200}title:\s*trimmedTitle/,
+  /kind:\s*"create-task"[\s\S]{0,200}title:\s*assignmentTitle/,
   "a create-task row is appended when the query has a non-empty trimmed title",
 );
 assert.match(

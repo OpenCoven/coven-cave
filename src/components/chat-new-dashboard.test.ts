@@ -15,14 +15,11 @@
 //       and offers the trimmed All/Needs-you filter tabs;
 //   (5) self-contained navigation: the component reaches other surfaces
 //       through the established window-event bridges, not prop drilling;
-//   (6) Home is the hearth again — home-composer neither renders the
-//       dashboard nor imports its sheet.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const dash = await readFile(new URL("./chat-new-dashboard.tsx", import.meta.url), "utf8");
 const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
-const homeComposer = await readFile(new URL("./home-composer.tsx", import.meta.url), "utf8");
 const boardHook = await readFile(new URL("./home/use-dashboard-board.ts", import.meta.url), "utf8");
 const bands = await readFile(new URL("./chat-start-from-bands.tsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../styles/home-dashboard.css", import.meta.url), "utf8");
@@ -84,7 +81,7 @@ assert.match(
 );
 assert.match(
   css,
-  /\.home-dash__board-inner \{[\s\S]{0,180}?width: 100%;[\s\S]{0,140}?max-width: min\(calc\(var\(--space-10\) \* 24\), 100%\);[\s\S]{0,100}?margin: 0 auto;/,
+  /\.home-dash__board-inner \{[\s\S]{0,180}?width: 100%;[\s\S]{0,140}?max-width: 56rem;[\s\S]{0,100}?margin: 0 auto;/,
   "the new-session heading, composer, and launcher share one readable measure",
 );
 assert.doesNotMatch(css, /home-dash__chrome/, "the retired chrome styles are gone");
@@ -141,12 +138,12 @@ assert.doesNotMatch(
   /\.home-dash__composer-trail\s*\{[^}]*display:\s*none/,
   "short panes must not remove project defaults",
 );
-assert.match(dash, /label="Pick up existing work"/, "dashboard describes its actual navigation");
-assert.match(dash, /note="Resume a chat, open a task, or start a follow-up\."/);
+assert.match(dash, /label="Continue working"/, "dashboard describes its actual navigation");
+assert.match(dash, /note=""/);
 assert.doesNotMatch(dash, /No open work — start something below/, "empty-state direction must match composer placement");
 assert.match(
   css,
-  /\.home-dash__board-inner \{[\s\S]{0,220}?padding: var\(--space-5\) 0/,
+  /\.home-dash__board-inner \{[\s\S]{0,220}?padding: clamp\(var\(--space-5\), 6cqh, var\(--space-12\)\) 0/,
   "vertical board padding lives on the inner wrapper so tiers can shrink it",
 );
 
@@ -186,7 +183,7 @@ assert.match(
 );
 assert.match(
   dash,
-  /scopedNeedsYou\.length > 0 \? "All in Rituals" : "All in Tasks"/,
+  /scopedNeedsYou\.length > 0 \? "All in Routines" : "All in Tasks"/,
   "the Tasks band's overflow tile must use the familiar-scoped needs-you count",
 );
 assert.match(
@@ -206,10 +203,10 @@ assert.doesNotMatch(
 // the headline no longer duplicates a number that is on screen four times.
 assert.match(
   dash,
-  /bands\.length > 0 \? "What should we begin\?" : "A clean slate/,
-  "the hero asks the design's question, and falls back to the clean-slate line",
+  /Chat with \{familiar\.display_name\}/,
+  "the greeting identifies the recipient",
 );
-assert.match(dash, /badge: "resume"/, "resumable threads keep a Resume affordance, now as a tile badge");
+assert.match(dash, /ariaLabel: `Resume '/, "resume cards announce their action");
 // Chat.dc.html 2b turned the board into a "Start from" launcher: the sections
 // are now named after the SOURCE of the work (Tasks / Chats) and each states
 // how much of that source is on screen, from the shared pure model.
@@ -244,17 +241,13 @@ assert.ok(
   order.every((at) => at > 0) && order.every((at, i) => i === 0 || at > order[i - 1]),
   "bands are pushed in the design's source order: Chats, Tasks, Queue, Reviews",
 );
-assert.match(
-  dash,
-  /home-dash__meta">[\s\S]*?\{familiar\.harness\}[\s\S]*?\{modelId \? <span>\{modelId\}<\/span> : null\}/,
-  "the board head carries the harness · model identity meta (runtime-chip probe)",
-);
+assert.doesNotMatch(dash, /home-dash__meta/, "the composer owns the model selection on a new chat");
 
 // ── (5) Self-contained navigation — window-event bridges ─────────────────
 assert.match(
   dash,
   /new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode \} \}\)/,
-  "surface jumps (Tasks, Rituals) go through the navigate-mode bridge",
+  "surface jumps (Tasks, Routines) go through the navigate-mode bridge",
 );
 assert.match(
   dash,
@@ -265,13 +258,4 @@ assert.match(
   dash,
   /action: "read", ids: \[id\]/,
   "opening a needs-you item read-stamps it like the workspace bell",
-);
-
-// ── (6) Home is the hearth again ─────────────────────────────────────────
-assert.match(homeComposer, /home-hearth-card/, "Home renders the centered hearth card");
-assert.doesNotMatch(homeComposer, /home-dash/, "Home no longer renders the dashboard shell");
-assert.doesNotMatch(
-  homeComposer,
-  /home-dashboard\.css/,
-  "Home no longer imports the dashboard sheet (it ships with the new-chat view)",
 );

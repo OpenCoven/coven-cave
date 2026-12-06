@@ -298,7 +298,7 @@ assert.equal(
 // progress detail uses the Claude Code `Name(arg)` shape.
 assert.match(
   source,
-  /function ToolBlock[\s\S]*?const argSummary = toolArgSummary\(tool\.name, tool\.input\)[\s\S]*?<summary[\s\S]*?\{tool\.name\}[\s\S]*?\{argSummary \?[\s\S]*?truncate[\s\S]*?\{argSummary\}/,
+  /function ToolBlock[\s\S]*?const argSummary = toolArgSummary\(tool\.name, tool\.input\)[\s\S]*?summary=\{<>[\s\S]*?\{tool\.name\}[\s\S]*?\{argSummary &&[\s\S]*?truncate[\s\S]*?\{argSummary\}/,
   "ToolBlock collapsed summary renders the one-line arg summary next to the name",
 );
 assert.match(

@@ -60,7 +60,10 @@ export function deriveStatus(facts) {
   if (!newest) return { phase: "rc", summary: `v${mainVersion} is stamped on main and has no release-candidate tag.` };
   const run = facts.candidateRun;
   if (run?.status === "completed" && run.conclusion === "success") {
-    return { phase: "final", summary: `${newest} is validated; the final tag goes on the same commit.` };
+    if (!/^[0-9a-f]{40}$/.test(run.commit) || run.commit !== facts.candidateCommit) {
+      throw new Error(`Cannot verify the candidate commit for ${newest}. Check its annotated tag and validation run before promotion.`);
+    }
+    return { phase: "final", commit: run.commit, summary: `${newest} passed validation at ${run.commit}.` };
   }
   if (run?.status === "completed") {
     const next = Number(newest.split("-rc.")[1]) + 1;
@@ -126,9 +129,9 @@ function compareCandidates(a, b) {
 
 // The commit a release tag points at. Release tags are annotated, so the
 // peeled `^{}` line is the commit and the plain line is the tag object.
-function peeledTag(tag) {
+function peeledTag(tag, { annotated = false } = {}) {
   const lines = attempt(() => git(["ls-remote", "origin", `refs/tags/${tag}`, `refs/tags/${tag}^{}`]), "").split("\n").filter(Boolean);
-  const peeled = lines.find((line) => line.endsWith("^{}")) ?? lines[0];
+  const peeled = lines.find((line) => line.endsWith("^{}")) ?? (annotated ? null : lines[0]);
   return peeled ? peeled.split(/\s+/)[0] : null;
 }
 
@@ -168,7 +171,7 @@ export function gatherFacts() {
       { workflow_runs: [] },
     );
     const run = runs.workflow_runs[0];
-    if (run) candidateRun = { status: run.status, conclusion: run.conclusion, url: run.html_url };
+    if (run) candidateRun = { status: run.status, conclusion: run.conclusion, commit: run.head_sha, url: run.html_url };
   }
 
   const records = path.join(ROOT, "docs", "release-acceptance-results");
@@ -180,6 +183,7 @@ export function gatherFacts() {
     stampPull,
     candidateTags,
     candidateRun,
+    candidateCommit: candidateTags.length ? peeledTag(candidateTags.at(-1), { annotated: true }) : null,
     finalTag,
     acceptance: readAcceptance(records, published, releaseCommit),
     openPulls: pulls.map((pull) => ({ number: pull.number, title: pull.title, draft: pull.draft })),
@@ -262,7 +266,7 @@ const RUNNERS = {
       return false;
     }
     log("\nAt the same commit as the validated candidate, run:");
-    for (const command of tagCommands({ version: facts.mainVersion, commit: facts.commit })) log(`  ${command}`);
+    for (const command of tagCommands({ version: facts.mainVersion, commit: status.commit })) log(`  ${command}`);
     nextLine(log, "wait for the Release workflow, then `pnpm release:train publish-check`.");
     return true;
   },

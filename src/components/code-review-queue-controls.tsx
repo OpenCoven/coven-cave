@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "./ui/button";
 import type { CodeQueueMode } from "../lib/code-review-queue";
 
 const OPTIONS: ReadonlyArray<{
@@ -34,7 +35,7 @@ export function CodeReviewQueueControls({
         {OPTIONS.map((option) => {
           const on = mode === option.id;
           return (
-            <button
+            <Button size="xs" variant="ghost"
               key={option.id}
               type="button"
               aria-pressed={on}
@@ -44,7 +45,7 @@ export function CodeReviewQueueControls({
             >
               <span className="code-queue-filter__label">{option.label}</span>
               <span className="code-queue-filter__count">{counts[option.countKey]}</span>
-            </button>
+            </Button>
           );
         })}
       </div>

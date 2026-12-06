@@ -9,6 +9,7 @@
  * it keeps its membership, its place in the order and its pinned session.
  */
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { Icon } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
@@ -83,21 +84,16 @@ export function CovenRosterPopover({
                 </button>
               </>
             ) : null}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={entry.included}
-              className="coven-roster__switch focus-ring"
+            <Switch
+              checked={entry.included}
               aria-label={`Include ${entry.familiar.display_name} in the next run`}
               title={
                 entry.included
                   ? "Included in the next run — click to sit out"
                   : "Sitting out — click to include"
               }
-              onClick={() => onToggleIncluded(entry.familiar.id, !entry.included)}
-            >
-              <span className="coven-roster__knob" aria-hidden />
-            </button>
+              onCheckedChange={() => onToggleIncluded(entry.familiar.id, !entry.included)}
+            />
             <button
               type="button"
               className="coven-roster__remove focus-ring"

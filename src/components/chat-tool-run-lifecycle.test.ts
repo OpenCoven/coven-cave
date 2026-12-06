@@ -86,7 +86,7 @@ test("one call becoming a repeated run preserves the first focused tool instance
         }),
         {
           createNodeMock(element) {
-            if (element.type === "details") return detailsNode;
+            if (element.type === "div" && "data-expanded" in element.props) return detailsNode;
             if (element.type === "tool-control") {
               toolNodeCreations[element.props.toolId] =
                 (toolNodeCreations[element.props.toolId] ?? 0) + 1;
@@ -120,8 +120,8 @@ test("one call becoming a repeated run preserves the first focused tool instance
       ["read-1", "read-2"],
       "the repeated subgroup keeps transcript order",
     );
-    assert.equal(renderer.root.findByType("summary").props.hidden, false);
-    assert.equal(renderer.root.findByType("details").props.open, true);
+    assert.equal(renderer.root.findByType("button").props.hidden, false);
+    assert.equal(renderer.root.findByType("button").props["aria-expanded"], true);
 
     await act(async () => {
       renderer.update(createElement(ToolRunsProbe, {
@@ -133,12 +133,12 @@ test("one call becoming a repeated run preserves the first focused tool instance
         lifecycle,
       }));
     });
-    assert.equal(renderer.root.findByType("details").props.open, true, "focused settlement stays open");
+    assert.equal(renderer.root.findByType("button").props["aria-expanded"], true, "focused settlement stays open");
 
     await act(async () => {
-      renderer.root.findByType("details").props.onBlurCapture({ relatedTarget: outside });
+      renderer.root.find(node => node.type === "div" && "data-expanded" in node.props).props.onBlurCapture({ relatedTarget: outside });
     });
-    assert.equal(renderer.root.findByType("details").props.open, false, "the settled subgroup collapses after blur");
+    assert.equal(renderer.root.findByType("button").props["aria-expanded"], false, "the settled subgroup collapses after blur");
   } finally {
     await act(async () => { renderer?.unmount(); });
     if (originalDocument === undefined) delete globalThis.document;

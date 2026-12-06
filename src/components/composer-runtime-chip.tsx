@@ -142,6 +142,7 @@ export function ComposerRuntimePopover({
   runtime,
   onPickRuntime,
   executionRuntime,
+  neutralRuntimeIcon,
   disabled = false,
 }: {
   open: boolean;
@@ -151,6 +152,7 @@ export function ComposerRuntimePopover({
   runtime: string;
   onPickRuntime: (runtime: string) => void;
   executionRuntime?: string | null;
+  neutralRuntimeIcon?: boolean;
   disabled?: boolean;
 }) {
   const [switchingAccount, setSwitchingAccount] = useState(false);
@@ -176,7 +178,7 @@ export function ComposerRuntimePopover({
               key={catalog.runtime}
               leading={
                 <span className="cave-runtime-chip__logo" aria-hidden>
-                  <RuntimeLogo runtime={catalog.runtime} size={13} />
+                  <RuntimeLogo runtime={catalog.runtime} size={13} neutral={neutralRuntimeIcon} />
                 </span>
               }
               checked={catalog.runtime === runtime}

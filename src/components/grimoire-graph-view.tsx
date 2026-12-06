@@ -1,5 +1,9 @@
 "use client";
 
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+import { SearchField } from "@opencoven/ui/components/search-field";
+import { Button as CaveAction } from "@/components/ui/button";
 // The Grimoire graph: a force-directed constellation over every doc the Cave
 // keeps (cave-hand). Nodes are docs (and tags), sized by connection count;
 // edges carry their generator: solid = explicit [[wiki-link]], dashed =
@@ -1452,20 +1456,16 @@ export function GrimoireGraphView({
     count?: number,
     help?: string,
   ) => (
-    <label
+    <Checkbox
       title={help}
-      className="grimoire-graph-check flex cursor-pointer items-center gap-1.5 py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]"
+      checked={checked}
+      onCheckedChange={onChange}
+      className="w-full justify-start"
     >
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="focus-ring h-3 w-3 accent-[var(--accent-presence)]"
-      />
       {dotClass ? <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} /> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined ? <span className="shrink-0 text-[length:var(--text-2xs)] text-[var(--text-muted)]">{count}</span> : null}
-    </label>
+    </Checkbox>
   );
 
   const nodeButton = (node: DocGraphNode, onClick: () => void, extra?: string) => (
@@ -1506,10 +1506,8 @@ export function GrimoireGraphView({
         className="grimoire-graph-toolbar"
       >
         <div className="grimoire-graph-search">
-          <Icon name="ph:magnifying-glass" width={12} aria-hidden className="shrink-0 text-[var(--text-muted)]" />
-          <input
+          <SearchField
             ref={searchRef}
-            type="search"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setResultLimit(40); setStickyId(null); setExplorerOpen(true); }}
             onKeyDown={(e) => {
@@ -1526,7 +1524,7 @@ export function GrimoireGraphView({
             }}
             placeholder="Search documents…"
             aria-label="Highlight graph nodes"
-            className="ui-search-field focus-ring min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="min-w-0 flex-1"
           />
           <button
             type="button"
@@ -1542,9 +1540,9 @@ export function GrimoireGraphView({
             <Icon name="ph:sliders-horizontal" width={12} aria-hidden />
           </button>
         </div>
-        <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" aria-expanded={explorerOpen} onClick={() => setExplorerOpen((v) => !v)}>
+        <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" aria-expanded={explorerOpen} onClick={() => setExplorerOpen((v) => !v)}>
           <Icon name="ph:list" width={14} aria-hidden /> {explorerOpen ? "Hide explorer" : "Explore"}
-        </button>
+        </CaveAction>
         {queryMatches ? (
           <p className="border-t border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] text-[var(--text-muted)]">
             {queryMatches.size === 0 ? "No matching nodes" : `${queryMatches.size} match${queryMatches.size === 1 ? "" : "es"} · Enter to fly to the best connected`}
@@ -1564,10 +1562,10 @@ export function GrimoireGraphView({
                 options={[{ value: "3", label: "3D constellation" }, { value: "2", label: "2D map" }]} />
             </div>
             {three && !reducedMotion ? checkboxRow("Slow rotation", prefs.drift, (drift) => setPrefs((p) => ({ ...p, drift }))) : null}
-            <div>
-              <p className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            <fieldset className="min-w-0">
+              <legend className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                 Groups
-              </p>
+              </legend>
               {checkboxRow(
                 "Knowledge",
                 prefs.groups.knowledge,
@@ -1600,11 +1598,11 @@ export function GrimoireGraphView({
                 counts.tag,
                 "Each tag is its own node, connected to the docs that carry it",
               )}
-            </div>
-            <div>
-              <p className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            </fieldset>
+            <fieldset className="min-w-0">
+              <legend className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                 Connections
-              </p>
+              </legend>
               {checkboxRow(
                 "Links",
                 prefs.edgeTypes.link,
@@ -1637,38 +1635,38 @@ export function GrimoireGraphView({
                 undefined,
                 "Docs with no connections at all — hide them to see only the web",
               )}
-            </div>
-            <div>
-              <p className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            </fieldset>
+            <fieldset className="min-w-0">
+              <legend className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                 Forces
-              </p>
+              </legend>
               <label className="block py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
                 Repel
-                <input
-                  type="range"
+                <RangeInput
+                  density="compact"
                   min={0.25}
                   max={3}
                   step={0.05}
                   value={prefs.repel}
                   onChange={(e) => setPrefs((p) => ({ ...p, repel: Number(e.target.value) }))}
                   aria-label="Repel force"
-                  className="focus-ring mt-0.5 w-full accent-[var(--accent-presence)]"
+                  className="mt-0.5"
                 />
               </label>
               <label className="block py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
                 Link distance
-                <input
-                  type="range"
+                <RangeInput
+                  density="compact"
                   min={40}
                   max={240}
                   step={5}
                   value={prefs.linkDistance}
                   onChange={(e) => setPrefs((p) => ({ ...p, linkDistance: Number(e.target.value) }))}
                   aria-label="Link distance"
-                  className="focus-ring mt-0.5 w-full accent-[var(--accent-presence)]"
+                  className="mt-0.5"
                 />
               </label>
-            </div>
+            </fieldset>
             {scopeLabel ? (
               <p className="text-[length:var(--text-sm)] leading-snug text-[var(--text-muted)]">
                 Memory and journal days are scoped to {scopeLabel}. Stitches stay coven-wide.
@@ -1731,7 +1729,7 @@ export function GrimoireGraphView({
       {visible.nodes.length === 0 ? <div className="grimoire-graph-empty">
         <EmptyState icon="ph:graph" headline={scanning ? "Loading connections…" : graph.nodes.length ? "No documents in this view" : scopeLabel ? `No relations for ${scopeLabel}` : "Nothing to graph yet"}
           subtitle={graph.nodes.length ? "Show unconnected documents or reset the filters to explore this collection." : "Choose another familiar or add a memory, stitch, or journal entry."}
-          actions={graph.nodes.length ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => { setQuery(""); setPrefs((p) => ({ ...p, groups: DEFAULT_PREFS.groups, edgeTypes: DEFAULT_PREFS.edgeTypes, orphans: true })); }}>Show all documents</button> : undefined} />
+          actions={graph.nodes.length ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => { setQuery(""); setPrefs((p) => ({ ...p, groups: DEFAULT_PREFS.groups, edgeTypes: DEFAULT_PREFS.edgeTypes, orphans: true })); }}>Show all documents</CaveAction> : undefined} />
       </div> : null}
       </div>
 
@@ -1797,7 +1795,7 @@ export function GrimoireGraphView({
                     </p>
                     {rows.slice(0, relationLimit).map((r) => nodeButton(r.node, () => selectNode(r.node.id), `:${group.key}`))}
                     {rows.length > relationLimit ? (
-                      <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => setRelationLimit((n) => n + 40)}>Show more connections ({rows.length - relationLimit})</button>
+                      <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setRelationLimit((n) => n + 40)}>Show more connections ({rows.length - relationLimit})</CaveAction>
                     ) : null}
                   </div>
                 );
@@ -1832,8 +1830,8 @@ export function GrimoireGraphView({
               {query.trim() ? `${searchResults.length} matching documents` : "Choose a document to follow its connections."}
             </p>
             {hubs.map((n) => nodeButton(n, () => selectNode(n.id)))}
-            {searchResults.length > resultLimit ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => setResultLimit((n) => n + 40)}>Show more documents</button> : null}
-            {query.trim() && !searchResults.length ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => setQuery("")}>Clear search</button> : null}
+            {searchResults.length > resultLimit ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setResultLimit((n) => n + 40)}>Show more documents</CaveAction> : null}
+            {query.trim() && !searchResults.length ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setQuery("")}>Clear search</CaveAction> : null}
           </div>
         )}
       </section> : null}
@@ -1859,7 +1857,7 @@ export function GrimoireGraphView({
       </div>
       {scanError ? <div className="grimoire-graph-notice" role="alert">
         <span>Couldn't refresh all connections. Showing the available documents.</span>
-        {onRetry ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={onRetry}>Retry</button> : null}
+        {onRetry ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={onRetry}>Retry</CaveAction> : null}
       </div> : null}
       {/* Status line. */}
       <div className="grimoire-graph-status" role="status">

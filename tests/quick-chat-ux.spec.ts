@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
-// Quick Chat tray UX (#6421): a held send explains itself, the project pick
+// Quick Chat tray UX (#6421): each familiar has a workspace project, a project pick
 // hands focus back to the waiting message, the composer controls share one
-// height in the narrow desktop tray, the cold thread shows keycap hints, and
+// height in the narrow desktop tray, the empty thread shows keycap hints, and
 // the footer only shows controls that can act.
 //
 // Daemon-less: every API the tray touches is mocked, including the chat stream.
@@ -12,7 +12,6 @@ test.use({ serviceWorkers: "block" });
 
 const FAMILIAR = { id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "codex", icon: "ph:sparkle-fill" };
 const PROJECT = { id: "qc-project", name: "Cave", root: "/tmp/quick-chat-ux", access: "write" };
-const HELD_REASON = "Choose a project this familiar can access before starting chat.";
 
 type Seed = { sends: string[] };
 
@@ -21,23 +20,9 @@ async function seed(page: Page): Promise<Seed> {
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "nova");
-    // The shared announcer clears its polite region 250ms after each message,
-    // so record every announcement as it lands instead of racing the clear.
-    const announcements: string[] = [];
-    const current = new WeakMap<Element, string>();
-    Object.assign(window, { caveAnnouncements: announcements });
-    new MutationObserver(() => {
-      for (const region of document.querySelectorAll('[aria-live="polite"]')) {
-        const text = region.textContent?.trim() ?? "";
-        // A message counts each time it is (re)written; the clear in between
-        // resets the region so an identical repeat still registers.
-        if (text && current.get(region) !== text) announcements.push(text);
-        current.set(region, text);
-      }
-    }).observe(document, { subtree: true, childList: true, characterData: true });
   });
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [FAMILIAR] } }));
-  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT] } }));
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT, { id: "nova", name: "Nova", root: "/tmp/nova", access: "write", workspaceFamiliarIds: ["nova"] }] } }));
   await page.route("**/api/queue/project", (route) => route.fulfill({ json: { ok: true, projectId: PROJECT.id, project: PROJECT } }));
   await page.route("**/api/daemon/connection**", (route) => route.fulfill({ json: { ok: true, running: true, connected: true, target: { mode: "local" } } }));
   await page.route("**/api/chat/model-state**", (route) => route.fulfill({
@@ -58,14 +43,10 @@ async function seed(page: Page): Promise<Seed> {
       body: frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(""),
     });
   });
-  // A removed saved project leaves this already-introduced installation in
-  // repair. The held-project cases make a fresh, explicit actor choice below.
+  // Exercise a fresh draft on an installation with a retired saved project.
   await installCompletedFirstUse(page, { project: { id: "retired-qc-project", name: "Previous project", root: "/tmp/retired-quick-chat" }, familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full", repairReason: "project" });
   return { sends };
 }
-
-const announcementsOf = (page: Page, text: string) =>
-  page.evaluate((needle) => (window as unknown as { caveAnnouncements: string[] }).caveAnnouncements.filter((entry) => entry === needle).length, text);
 
 async function openQuickChat(page: Page) {
   await page.goto("/quick-chat", { waitUntil: "domcontentloaded" });
@@ -81,75 +62,29 @@ async function openQuickChat(page: Page) {
   return { pane, message };
 }
 
-test("a starter waiting on a project names why, then sends after the pick", async ({ page }, testInfo) => {
+test("a fresh tray draft can switch projects and return to its workspace before sending", async ({ page }) => {
   const { sends } = await seed(page);
   const { pane, message } = await openQuickChat(page);
-  const send = pane.getByRole("button", { name: "Send", exact: true });
-  const projectPicker = page.getByRole("button", { name: "Project", exact: true });
-
-  // Nothing to send yet: no reason, no attention on the picker.
-  await expect(pane.locator(".quick-chat-send-hint")).toHaveCount(0);
-  await expect(projectPicker).not.toHaveClass(/quick-chat-select--attention/);
-
-  // A starter fills the composer, but no project is chosen: the held send says
-  // why, and the reason describes Send, the message field and the picker.
+  const picker = pane.getByRole("button", { name: "Project", exact: true });
+  const menu = page.getByRole("menu", { name: "Project options" });
   await pane.getByRole("button", { name: "Summarize what needs my attention", exact: true }).click();
+  await expect(picker).toContainText("Nova");
+  await picker.click();
+  await menu.getByText("Cave · Full", { exact: true }).click();
   await expect(message).toHaveValue("Summarize what needs my attention");
-  const hint = pane.locator(".quick-chat-send-hint");
-  await expect(hint).toHaveText(HELD_REASON);
-  const hintId = await hint.getAttribute("id");
-  expect(hintId).toBeTruthy();
-  await expect(send).toBeDisabled();
-  await expect(send).toHaveAttribute("aria-describedby", hintId!);
-  await expect(message).toHaveAttribute("aria-describedby", hintId!);
-  await expect(projectPicker).toHaveAttribute("aria-describedby", hintId!);
-  await expect(projectPicker).toHaveClass(/quick-chat-select--attention/);
-  // Announced once when it appears, not again for every further keystroke.
-  await expect.poll(() => announcementsOf(page, HELD_REASON)).toBe(1);
-  await message.press("End");
-  await message.pressSequentially(" now");
-  await message.press("Backspace");
-  await message.press("Backspace");
-  await message.press("Backspace");
-  await message.press("Backspace");
-  expect(await announcementsOf(page, HELD_REASON)).toBe(1);
-  await testInfo.attach("held-send", { body: await page.screenshot(), contentType: "image/png" });
-
-  // Enter on the held message keeps the draft, sends nothing, and repeats the
-  // reason for anyone who pressed it without seeing the text. The shared
-  // announcer holds a message for 250ms, and an identical re-announcement
-  // inside that window is (correctly) a no-op, so wait for the clear first.
-  await expect.poll(() => page.evaluate(() =>
-    [...document.querySelectorAll('[aria-live="polite"]')].every((region) => !region.textContent?.trim()),
-  )).toBe(true);
-  await message.focus();
-  await message.press("Enter");
-  await expect(message).toHaveValue("Summarize what needs my attention");
-  await expect.poll(() => announcementsOf(page, HELD_REASON)).toBe(2);
-  expect(sends).toHaveLength(0);
-
-  // A local /command is never held by the project gate.
-  await message.fill("/help");
-  await expect(hint).toHaveCount(0);
-  await expect(projectPicker).not.toHaveClass(/quick-chat-select--attention/);
-  await message.fill("Summarize what needs my attention");
-  await expect(hint).toHaveText(HELD_REASON);
-
-  // Choosing the project releases the hold and hands focus back to the
-  // waiting message, so one Enter sends it.
-  await projectPicker.click();
-  await page.getByRole("menu", { name: "Project options" }).getByText("Cave · Full", { exact: true }).click();
-  await expect(hint).toHaveCount(0);
+  await picker.click();
+  await expect(menu.getByText("Familiar workspace", { exact: true })).toHaveCount(0);
+  await menu.getByText("Nova · Full", { exact: true }).click();
   await expect(message).toBeFocused();
-  await expect(message).toHaveValue("Summarize what needs my attention");
-  await expect(send).toBeEnabled();
-  await page.keyboard.press("Enter");
+  await message.press("Enter");
   await expect.poll(() => sends.length).toBe(1);
-  expect(sends[0]).toContain("Summarize what needs my attention");
+  const body = JSON.parse(sends[0]);
+  expect(body).toMatchObject({ familiarId: "nova", projectRoot: "/tmp/nova" });
+  expect(body.noProject).toBeUndefined();
   await expect(pane.locator(".quick-chat-turn--familiar").last()).toContainText("Two reviews are waiting on you.");
 });
 
-test("an attachment-only message held on a project points the picker at the same hint", async ({ page }) => {
+test("an attachment-only message can send with Familiar workspace once reading finishes", async ({ page }) => {
   const { sends } = await seed(page);
   const { pane, message } = await openQuickChat(page);
   const send = pane.getByRole("button", { name: "Send", exact: true });
@@ -182,19 +117,12 @@ test("an attachment-only message held on a project points the picker at the same
   await expect(projectPicker).not.toHaveClass(/quick-chat-select--attention/);
   await expect(projectPicker).not.toHaveAttribute("aria-describedby", /.+/);
 
-  // Read settles: a file with no text is something to send, held by the
-  // project gate — the hint shows and the picker is marked and described by it.
   await page.evaluate(() => window.dispatchEvent(new Event("release-attachment-read")));
   const remove = pane.getByRole("button", { name: "Remove notes.txt", exact: true });
   await expect(remove).toBeVisible();
   await expect(message).toHaveValue("");
-  await expect(hint).toHaveText(HELD_REASON);
-  const hintId = await hint.getAttribute("id");
-  expect(hintId).toBeTruthy();
-  await expect(send).toBeDisabled();
-  await expect(send).toHaveAttribute("aria-describedby", hintId!);
-  await expect(projectPicker).toHaveAttribute("aria-describedby", hintId!);
-  await expect(projectPicker).toHaveClass(/quick-chat-select--attention/);
+  await expect(send).toBeEnabled();
+  await expect(hint).toHaveCount(0);
 
   // Removing the only file leaves nothing to send: hint and attention go together.
   await remove.click();
@@ -205,8 +133,7 @@ test("an attachment-only message held on a project points the picker at the same
   expect(sends).toHaveLength(0);
 });
 
-// Design language §9: the new hint, the picker's attention ring and the
-// labelled chips must hold in dark and light and on a non-default palette.
+// Check the project picker and composer chips across the supported palettes.
 const PALETTES: ReadonlyArray<{ theme: string; mode: "dark" | "light" }> = [
   { theme: "coven", mode: "dark" },
   { theme: "coven", mode: "light" },
@@ -214,13 +141,12 @@ const PALETTES: ReadonlyArray<{ theme: string; mode: "dark" | "light" }> = [
   { theme: "ember", mode: "light" },
 ];
 
-test("the held hint, picker attention and chips stay legible across palettes", async ({ page }, testInfo) => {
+test("the composer project control and chips stay legible across palettes", async ({ page }, testInfo) => {
   await seed(page);
   await page.setViewportSize({ width: 580, height: 640 });
   const { pane } = await openQuickChat(page);
   await pane.getByRole("button", { name: "Summarize what needs my attention", exact: true }).click();
-  await expect(pane.locator(".quick-chat-send-hint")).toHaveText(HELD_REASON);
-  await expect(page.locator(".quick-chat-select--attention")).toBeVisible();
+  await expect(pane.getByRole("button", { name: "Project", exact: true })).toContainText("Nova");
 
   for (const { theme, mode } of PALETTES) {
     await page.evaluate(({ theme, mode }) => {
@@ -264,15 +190,13 @@ test("the held hint, picker attention and chips stay legible across palettes", a
         return (light + 0.05) / (dark + 0.05);
       };
       return {
-        hint: ratio(".quick-chat-send-hint", "color"),
-        attention: ratio(".quick-chat-select--attention", "borderTopColor"),
+        project: ratio('button[aria-label="Project"]', "color"),
         chipKey: ratio(".quick-chat-meta-chip__key", "color"),
         chipValue: ratio(".quick-chat-meta-chip__value", "color"),
       };
     });
     const label = `${theme}/${mode}`;
-    expect(contrast.hint, `${label}: hint text`).toBeGreaterThanOrEqual(4.5);
-    expect(contrast.attention, `${label}: attention border (non-text)`).toBeGreaterThanOrEqual(3);
+    expect(contrast.project, `${label}: project control text`).toBeGreaterThanOrEqual(4.5);
     expect(contrast.chipKey, `${label}: chip key`).toBeGreaterThanOrEqual(4.5);
     expect(contrast.chipValue, `${label}: chip value outranks its key`).toBeGreaterThan(contrast.chipKey);
     await testInfo.attach(`palette-${theme}-${mode}`, { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
@@ -335,4 +259,47 @@ test("the narrow desktop tray keeps Enhance at Send's height", async ({ page }, 
   expect(Math.abs(enhanceBox.height - sendBox.height)).toBeLessThanOrEqual(2);
   expect(enhanceBox.height).toBeLessThan(36);
   await testInfo.attach("narrow-actions", { body: await pane.locator(".quick-chat-overlay__actions").screenshot(), contentType: "image/png" });
+});
+
+test("tray messages honor the same Explore and Build choices as Chat", async ({ page }) => {
+  const { sends } = await seed(page);
+  const { pane, message } = await openQuickChat(page);
+  const access = pane.getByRole("button", { name: "Chat access", exact: true });
+  await expect(access).toContainText("Build");
+  await access.click();
+  await page.getByRole("menuitemradio", { name: /Explore/ }).click();
+  await message.fill("Inspect the workspace");
+  await message.press("Enter");
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(sends[0]).permissionMode).toBe("read");
+  await access.click();
+  await page.getByRole("menuitemradio", { name: /Build/ }).click();
+  await message.fill("Update the workspace");
+  await message.press("Enter");
+  await expect.poll(() => sends.length).toBe(2);
+  expect(JSON.parse(sends[1])).toMatchObject({ sessionId: "s-quick-chat-ux", permissionMode: "full" });
+});
+
+test("an open detached chat follows access choices from another window and sends in Build", async ({ page, context }) => {
+  await seed(page);
+  const { pane } = await openQuickChat(page);
+  const detached = await context.newPage();
+  const { sends } = await seed(detached);
+  await installCompletedFirstUse(detached, { project: PROJECT, familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full" });
+  await detached.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
+  await detached.goto("/quick-chat?view=window&familiar=nova&session=new");
+  const composer = detached.locator(".cave-composer-panel:visible");
+  await expect(composer).toHaveAttribute("data-access-mode", "full");
+  const access = pane.getByRole("button", { name: "Chat access" });
+  await access.click();
+  await page.getByRole("menuitemradio", { name: /Explore/ }).click();
+  await expect(composer).toHaveAttribute("data-access-mode", "read");
+  await access.click();
+  await page.getByRole("menuitemradio", { name: /Build/ }).click();
+  await expect(composer).toHaveAttribute("data-access-mode", "full");
+  const message = detached.getByRole("textbox", { name: "Message", exact: true });
+  await message.fill("Update the workspace");
+  await detached.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(sends[0])).toMatchObject({ familiarId: "nova", permissionMode: "full" });
 });

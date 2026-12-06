@@ -182,6 +182,22 @@ test("workspace browse changes and delayed familiar hydration preserve the open 
   expect(chatView.latestProps!.composeInstance).toBeGreaterThan(composeInstance);
 });
 
+test("a late session owner supersedes a different route hint even while the owner is absent from the roster", async () => {
+  const cody = familiar("cody");
+  const sage = familiar("sage");
+  const session = sessionRow("late-owner", sage.id, "2026-09-01T00:00:00Z");
+  const ref = { current: null as ChatRouterHandle | null };
+  const props = { ref, familiar: cody, familiars: [cody], sessions: [], onSessionsDeleted: vi.fn() };
+  await act(async () => { renderer = create(<ChatRouter {...props} />); });
+  await act(async () => { ref.current!.openSession(session.id, undefined, undefined, cody.id); });
+  expect(ref.current!.currentFamiliarId()).toBe(cody.id);
+  await act(async () => { renderer.update(<ChatRouter {...props} sessions={[session]} />); });
+  expect(ref.current!.currentFamiliarId()).toBeNull();
+  await act(async () => { renderer.update(<ChatRouter {...props} sessions={[session]} familiars={[cody, sage]} />); });
+  expect(chatView.latestProps!.familiar).toBe(sage);
+  expect(chatView.latestProps!.session).toBe(session);
+});
+
 test("global projects update a mounted blank compose, but never rebind an open or newly promoted chat", async () => {
   const cody = familiar("cody");
   const ref = { current: null as ChatRouterHandle | null };
@@ -764,7 +780,7 @@ describe("ChatRouter reports every distinct compose attempt even when sessionId 
 
 console.log("chat-router-removal-race.test.tsx wired");
 
-test("a project switch rebinds an unsent compose to the project's familiar, never a started one (#5584)", async () => {
+test("changing the global familiar filter preserves the recipient of an open draft and a started chat", async () => {
   const cody = familiar("cody");
   const sage = familiar("sage");
   const ref = { current: null as ChatRouterHandle | null };
@@ -773,28 +789,27 @@ test("a project switch rebinds an unsent compose to the project's familiar, neve
     familiar: cody,
     familiars: [cody, sage],
     sessions: [],
-    browseScope: { selection: "alpha", ready: true },
-    composeProjectRoot: "/alpha",
+    browseScope: { selection: "all", familiarIds: ["cody"], ready: true },
     onSessionsDeleted: vi.fn(),
   };
   await act(async () => { renderer = create(<ChatRouter {...props} />); });
   expect(chatView.latestProps!.familiar).toBe(cody);
   const mounts = chatView.mounts;
   const composeInstance = chatView.latestProps!.composeInstance;
-  // Project beta's crew is sage: the unsent compose follows it in place.
+  // Browsing another familiar keeps the current draft attached to Cody.
   await act(async () => {
-    renderer.update(<ChatRouter {...props} familiar={sage} browseScope={{ selection: "beta", ready: true }} composeProjectRoot="/beta" />);
+    renderer.update(<ChatRouter {...props} familiar={sage} browseScope={{ selection: "all", familiarIds: ["sage"], ready: true }} />);
   });
-  expect(chatView.latestProps!.familiar).toBe(sage);
-  expect(chatView.latestProps!.projectRoot).toBe("/beta");
+  expect(chatView.latestProps!.familiar).toBe(cody);
+  expect(chatView.latestProps!.projectRoot).toBeUndefined();
   expect(chatView.latestProps!.composeInstance).toBe(composeInstance);
   expect(chatView.mounts).toBe(mounts, "the draft is not remounted");
   // Once the compose has started (first send), a later switch leaves it alone.
   await act(async () => { chatView.latestProps!.onComposeStarted?.(); });
   await act(async () => {
-    renderer.update(<ChatRouter {...props} familiar={cody} browseScope={{ selection: "alpha", ready: true }} composeProjectRoot="/alpha" />);
+    renderer.update(<ChatRouter {...props} familiar={cody} browseScope={{ selection: "all", familiarIds: ["cody"], ready: true }} />);
   });
-  expect(chatView.latestProps!.familiar).toBe(sage);
+  expect(chatView.latestProps!.familiar).toBe(cody);
 });
 
 test("openSession opens an unlisted thread under the familiar the caller names (#5584)", async () => {

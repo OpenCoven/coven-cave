@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
+import { Button } from "@/components/ui/button";
 import { Icon, type IconName } from "@/lib/icon";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import type { Familiar } from "@/lib/types";
@@ -21,7 +22,9 @@ import {
   detectPastedKind,
   focusTargetForState,
   generationStatusText,
+  sameCodeDraft,
   type AddTileMode,
+  type AddTileState,
 } from "@/lib/canvas-add";
 import {
   consumeCanvasGeneration,
@@ -114,7 +117,8 @@ export function CanvasAddTile({
   const [pendingSource, setPendingSource] = useState<CanvasArtifactSource | null>(null);
   const [familiarMenuOpen, setFamiliarMenuOpen] = useState(false);
   const [codeSaving, setCodeSaving] = useState(false);
-  const [codeSaveError, setCodeSaveError] = useState<string | null>(null);
+  const codeSaveAttempt = useRef<{ draft: AddTileState; artifact: CanvasArtifact; saving: boolean } | null>(null);
+  const [codeSaveError, setCodeSaveError] = useState<{ draft: AddTileState; message: string } | null>(null);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const [hiddenRunId, setHiddenRunId] = useState<string | null>(null);
@@ -435,39 +439,51 @@ export function CanvasAddTile({
   }, [announce, onArtifactsChanged, state.identity, state.result]);
 
   const saveCode = useCallback(async () => {
-    if (!state.pastedCode.trim() || codeSaving) return;
-    const kind = detectPastedKind(state.pastedCode);
-    const artifact = buildAddArtifact({
+    if (!state.pastedCode.trim() || codeSaveAttempt.current?.saving) return;
+    const previous = codeSaveAttempt.current;
+    // A dropped response can follow a successful write. Retry the same artifact
+    // so the server can reconcile it without overwriting a later revision.
+    const retry = previous && sameCodeDraft(previous.draft, state) && previous.artifact.source === (pendingSource ?? undefined);
+    const artifact = retry ? previous.artifact : buildAddArtifact({
       id: `art-${crypto.randomUUID()}`,
       now: new Date().toISOString(),
       mode: state.mode,
       prompt: "",
       pastedTitle: state.pastedTitle,
       code: state.pastedCode,
-      kind,
+      kind: detectPastedKind(state.pastedCode),
       ...(pendingSource ? { source: pendingSource } : {}),
     });
+    const attempt = { draft: state, artifact, saving: true };
+    codeSaveAttempt.current = attempt;
     setCodeSaving(true);
     setCodeSaveError(null);
     try {
       const response = await fetch("/api/canvas", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ artifact }),
+        body: JSON.stringify({ artifact, expectedAbsent: true }),
       });
+      if (response.status === 409) {
+        setCodeSaveError({ draft: state, message: "This sketch changed in Canvas. Open the saved sketch to review it." });
+        return;
+      }
       if (!response.ok) throw new Error(String(response.status));
       const data = (await response.json()) as { artifacts?: CanvasArtifact[]; savedId?: string };
-      onArtifactsChanged(data.artifacts ?? [], data.savedId ?? artifact.id);
-      dispatch({ type: "code-saved" });
-      setPendingSource(null);
+      if (!data.savedId || !Array.isArray(data.artifacts) || !data.artifacts.some(saved => saved.id === data.savedId)) {
+        throw new Error("Canvas did not confirm the saved sketch.");
+      }
+      codeSaveAttempt.current = null;
+      onArtifactsChanged(data.artifacts, data.savedId);
+      dispatch({ type: "code-saved", draft: state });
       announce(`Saved '${artifact.title}' to Canvas.`);
     } catch {
-      setCodeSaveError("Couldn’t save this code to Canvas. Try again.");
-      announce("Couldn’t save this code to Canvas.", "assertive");
+      setCodeSaveError({ draft: state, message: "Couldn’t save this code to Canvas. Try again." });
     } finally {
+      attempt.saving = false;
       setCodeSaving(false);
     }
-  }, [announce, codeSaving, onArtifactsChanged, pendingSource, state.mode, state.pastedCode, state.pastedTitle]);
+  }, [announce, onArtifactsChanged, pendingSource, state]);
 
   const chooseCodeMode = useCallback((mode: AddTileMode | "github") => {
     setCodeMenuOpen(false);
@@ -572,7 +588,7 @@ export function CanvasAddTile({
             <div className="chat-canvas-add__row">
               <span className="chat-canvas-add__spacer" />
               {canStopGeneration ? (
-                <button ref={stopRef} type="button" className="chat-canvas-add__ghost-btn focus-ring" onClick={stop}>Stop</button>
+                <Button ref={stopRef} type="button" variant="secondary" size="sm" onClick={stop}>Stop</Button>
               ) : null}
             </div>
           </>
@@ -596,7 +612,7 @@ export function CanvasAddTile({
             </div>
             {generation.authFailure?.loginCommand ? (
               <>
-                <button type="button" className="chat-canvas-add__go focus-ring" onClick={() => setSignInOpen(true)}>Sign in to {generation.authFailure.harnessLabel}</button>
+                <Button type="button" variant="primary" size="sm" onClick={() => setSignInOpen(true)}>Sign in to {generation.authFailure.harnessLabel}</Button>
                 {signInOpen ? <HarnessAuthTerminal failure={generation.authFailure} onClose={() => setSignInOpen(false)} /> : null}
               </>
             ) : null}
@@ -604,28 +620,30 @@ export function CanvasAddTile({
               <p className="chat-canvas-add__subheading">Request: {generation.originalIntent}</p>
             ) : null}
             <div className="chat-canvas-add__row">
-              <button type="button" className="chat-canvas-add__ghost-btn focus-ring" onClick={dismissGeneration}>
+              <Button type="button" variant="secondary" size="sm" onClick={dismissGeneration}>
                 Dismiss
-              </button>
+              </Button>
               <span className="chat-canvas-add__spacer" />
               {generation.saveFailure === "ambiguous" ? (
-                <button
+                <Button
                   ref={retryRef}
                   type="button"
-                  className="chat-canvas-add__go focus-ring"
+                  variant="primary"
+                  size="sm"
                   onClick={() => retrySave(generation)}
                 >
                   Retry save
-                </button>
+                </Button>
               ) : generation.artifact ? null : (
-                <button
+                <Button
                   ref={retryRef}
                   type="button"
-                  className="chat-canvas-add__go focus-ring"
+                  variant="primary"
+                  size="sm"
                   onClick={() => retryGeneration(generation)}
                 >
                   Try again
-                </button>
+                </Button>
               )}
             </div>
           </>
@@ -633,13 +651,13 @@ export function CanvasAddTile({
           <>
             <div className="chat-canvas-add__error" role="alert">{state.error}</div>
             <div className="chat-canvas-add__row">
-              <button type="button" className="chat-canvas-add__ghost-btn focus-ring" onClick={() => dispatch({ type: "edit-description" })}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => dispatch({ type: "edit-description" })}>
                 Edit description
-              </button>
+              </Button>
               <span className="chat-canvas-add__spacer" />
-              <button ref={retryRef} type="button" className="chat-canvas-add__go focus-ring" disabled={!activeFamiliar} onClick={createPreview}>
+              <Button ref={retryRef} type="button" variant="primary" size="sm" disabled={!activeFamiliar} onClick={createPreview}>
                 Try again
-              </button>
+              </Button>
             </div>
           </>
         ) : state.phase === "result" && state.result ? (
@@ -689,13 +707,13 @@ export function CanvasAddTile({
                 }
               }}
             />
-            {codeSaveError ? <div className="chat-canvas-add__error" role="alert">{codeSaveError}</div> : null}
             <div className="chat-canvas-add__suggestions" aria-label="Suggested changes">
               {refineSuggestions.map((suggestion) => (
-                <button
+                <Button
                   key={suggestion}
                   type="button"
-                  className="chat-canvas-add__suggestion focus-ring"
+                  variant="secondary"
+                  size="xs"
                   aria-label={`Use suggested change: ${suggestion}`}
                   onClick={() => {
                     setRefineText(suggestion);
@@ -704,23 +722,25 @@ export function CanvasAddTile({
                   }}
                 >
                   {suggestion}
-                </button>
+                </Button>
               ))}
             </div>
             <div className="chat-canvas-add__row">
-              <button type="button" className="chat-canvas-add__ghost-btn focus-ring" disabled={discarding || state.saveState === "saving"} onClick={() => void discard()}>
+              <Button type="button" variant="secondary" size="sm" disabled={discarding || state.saveState === "saving"} onClick={() => void discard()}>
                 {discarding ? "Discarding…" : "Discard"}
-              </button>
+              </Button>
               <span className="chat-canvas-add__spacer" />
-              <button
+              <Button
                 type="button"
-                className="chat-canvas-add__go focus-ring"
+                variant="primary"
+                size="sm"
+                leadingIcon="ph:sparkle"
                 disabled={!refineText.trim() || !activeFamiliar || state.saveState === "saving"}
                 title={activeFamiliar ? platformizeHint("Refine preview (⌘↵)", keys) : "Choose a familiar first"}
                 onClick={refine}
               >
-                <Icon name="ph:sparkle" aria-hidden /> Refine preview
-              </button>
+                Refine preview
+              </Button>
             </div>
           </>
         ) : state.mode === "describe" ? (
@@ -742,10 +762,11 @@ export function CanvasAddTile({
             {hero ? (
               <div className="chat-canvas-add__suggestions" aria-label="Starting suggestions">
                 {CREATE_SUGGESTIONS.map((suggestion) => (
-                  <button
+                  <Button
                     key={suggestion}
                     type="button"
-                    className="chat-canvas-add__suggestion focus-ring"
+                    variant="secondary"
+                    size="xs"
                     aria-label={`Use starting suggestion: ${suggestion}`}
                     onClick={() => {
                       dispatch({ type: "set-prompt", prompt: suggestion });
@@ -754,7 +775,7 @@ export function CanvasAddTile({
                     }}
                   >
                     {suggestion}
-                  </button>
+                  </Button>
                 ))}
               </div>
             ) : null}
@@ -813,10 +834,11 @@ export function CanvasAddTile({
                   ))}
                 </PopoverBody>
               </Popover>
-              <button
+              <Button
                 ref={codeMenuRef}
                 type="button"
-                className="chat-canvas-add__start-code focus-ring"
+                variant="secondary"
+                size="sm"
                 aria-haspopup="menu"
                 aria-expanded={codeMenuOpen}
                 onClick={() => setCodeMenuOpen((open) => !open)}
@@ -825,7 +847,7 @@ export function CanvasAddTile({
                 <span className="chat-canvas-add__caret" data-open={codeMenuOpen || undefined} aria-hidden>
                   <Icon name="ph:caret-down" width={10} />
                 </span>
-              </button>
+              </Button>
               {/* Each route says what it costs you: paste needs code in hand,
                   the blanks hand you an editor instead of a familiar. */}
               <Popover open={codeMenuOpen} onOpenChange={setCodeMenuOpen} anchorRef={codeMenuRef} placement="bottom-start" minWidth={296} ariaLabel="Start from code">
@@ -841,15 +863,17 @@ export function CanvasAddTile({
                 </PopoverBody>
               </Popover>
               <span className="chat-canvas-add__spacer" />
-              <button
+              <Button
                 type="button"
-                className="chat-canvas-add__go focus-ring"
+                variant="primary"
+                size="sm"
+                leadingIcon="ph:sparkle"
                 disabled={!state.prompt.trim() || !activeFamiliar}
                 title={activeFamiliar ? platformizeHint("Create preview (⌘↵)", keys) : "Choose a familiar first"}
                 onClick={createPreview}
               >
-                <Icon name="ph:sparkle" aria-hidden /> Create preview
-              </button>
+                Create preview
+              </Button>
             </div>
             {/* Exactly one line under the controls. The missing-familiar case
                 owns it outright — otherwise the tip, this warning and the
@@ -872,25 +896,27 @@ export function CanvasAddTile({
         ) : (
           <>
             <div className="chat-canvas-add__code-head">
-              <button
+              <Button
                 type="button"
-                className="chat-canvas-add__start-code focus-ring"
+                variant="secondary"
+                size="sm"
+                leadingIcon="ph:arrow-left"
                 onClick={() => {
                   setPendingSource(null);
                   dispatch({ type: "set-mode", mode: "describe" });
                 }}
               >
-                <Icon name="ph:arrow-left" aria-hidden /> Back to description
-              </button>
+                Back to description
+              </Button>
               <span className="chat-canvas-add__kind">{pastedKind === "react" ? "React" : "HTML"}</span>
             </div>
             {pendingSource ? (
               <div className="chat-canvas-add__provenance" aria-label="Connected sketch source">
                 <Icon name="ph:github-logo" width={13} aria-hidden />
                 <span>{pendingSource.repoUrl.replace("https://github.com/", "")}</span>
-                <span aria-hidden>→</span>
+                <Icon name="ph:arrow-right" />
                 <span>{pendingSource.filePath}</span>
-                <span aria-hidden>→</span>
+                <Icon name="ph:arrow-right" />
                 <span>Cave project</span>
               </div>
             ) : null}
@@ -909,6 +935,9 @@ export function CanvasAddTile({
                 }
               }}
             />
+            {codeSaveError && sameCodeDraft(codeSaveError.draft, state) ? (
+              <div className="chat-canvas-add__error" role="alert">{codeSaveError.message}</div>
+            ) : null}
             <div className="chat-canvas-add__row">
               <input
                 className="chat-canvas-add__title focus-ring"
@@ -918,9 +947,9 @@ export function CanvasAddTile({
                 onChange={(event) => dispatch({ type: "set-pasted-title", title: event.target.value })}
               />
               <span className="chat-canvas-add__spacer" />
-              <button type="button" className="chat-canvas-add__go focus-ring" disabled={!state.pastedCode.trim() || codeSaving} onClick={() => void saveCode()}>
-                <Icon name="ph:check-bold" aria-hidden /> {codeSaving ? "Saving…" : "Add to Canvas"}
-              </button>
+              <Button type="button" variant="primary" size="sm" leadingIcon="ph:check-bold" disabled={!state.pastedCode.trim() || codeSaving} onClick={() => void saveCode()}>
+                {codeSaving ? "Saving…" : "Add to Canvas"}
+              </Button>
             </div>
           </>
         )}

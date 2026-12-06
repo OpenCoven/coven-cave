@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CaveAction } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { ChatMarkdownReader } from "@/components/chat-markdown-reader";
@@ -88,14 +89,14 @@ export function ChatFileReader({
   };
 
   const codeButton = (
-    <button
+    <CaveAction
       type="button"
-      className="ui-btn ui-btn--ghost ui-btn--sm focus-ring"
+      variant="ghost" size="sm" className="focus-ring"
       onClick={openInCode}
     >
       <Icon name="ph:code" width={14} aria-hidden />
       Open in Code
-    </button>
+    </CaveAction>
   );
 
   return (

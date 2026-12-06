@@ -908,10 +908,14 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   const constrainedChat = await requiredBounds(page, ".chat-surface");
   const constrainedRail = await requiredBounds(page, ".workspace-rail");
   const shellDetail = await requiredBounds(page, ".shell-detail");
-  expectBoundsNear(constrainedChat, { x: 9, y: 43, width: 1102, height: 680 });
+  expectBoundsNear(constrainedChat, await requiredBounds(page, ".workspace-detail-content"));
   // Desktop familiar selection belongs to the shell titlebar, so the code rail
   // begins immediately below the Chat tabs instead of reserving a duplicate row.
-  expectBoundsNear(constrainedRail, { x: 831, y: 77, width: 280, height: 646 });
+  const tabs = await requiredBounds(page, ".chat-scope-tabs");
+  const railTop = tabs.y + tabs.height;
+  expectBoundsNear(constrainedRail, {
+    x: constrainedChat.x + constrainedChat.width - 280, y: railTop, width: 280, height: constrainedChat.y + constrainedChat.height - railTop,
+  });
   const shellContract = await page.locator(".shell-detail").evaluate((element) => {
     const style = getComputedStyle(element);
     const rootStyle = getComputedStyle(document.documentElement);
@@ -942,7 +946,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await finishAnimations(page, '[role="dialog"][aria-label="Code rail"]');
   const tabletChat = await requiredBounds(page, ".chat-surface");
   const tabletSheet = await requiredBounds(page, '[role="dialog"][aria-label="Code rail"]');
-  expectBoundsNear(tabletChat, { x: 0, y: 52, width: 820, height: 787 });
+  expectBoundsNear(tabletChat, await requiredBounds(page, ".workspace-detail-content"));
   expectBoundsNear(tabletSheet, { x: 400, y: 0, width: 420, height: 900 });
   measurements.tablet = {
     viewport: page.viewportSize(),
@@ -955,7 +959,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await expect(sheet).toBeVisible();
   const narrowChat = await requiredBounds(page, ".chat-surface");
   const narrowSheet = await requiredBounds(page, '[role="dialog"][aria-label="Code rail"]');
-  expectBoundsNear(narrowChat, { x: 0, y: 52, width: 390, height: 731 });
+  expectBoundsNear(narrowChat, await requiredBounds(page, ".workspace-detail-content"));
   expectBoundsNear(narrowSheet, { x: 31, y: 0, width: 359, height: 844 });
   measurements.narrow = {
     viewport: page.viewportSize(),

@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { installCompletedFirstUse } from "./fixtures/first-use";
+import { checkDialogClose } from "./fixtures/dialog-close";
+
+// These previews use a fully routed session. Service worker fetches can
+// bypass Playwright routes and replace that session with an empty roster.
+test.use({ serviceWorkers: "block" });
+
 const ISO = "2026-08-14T10:00:00.000Z";
 const LANDSCAPE = "https://images.example/landscape.png";
 const PORTRAIT = "https://images.example/portrait.png";
@@ -59,7 +66,7 @@ async function setup(page: Page) {
         conversation: {
           activeLeafId: "a1",
           turns: [
-            { id: "u1", role: "user", text: "Show the images", createdAt: ISO },
+            { id: "u1", role: "user", text: "Show the images", createdAt: ISO, attachments: [{ name: "notes.txt", type: "text/plain", size: 5, text: "Notes" }] },
             {
               id: "a1",
               parentId: "u1",
@@ -73,6 +80,7 @@ async function setup(page: Page) {
       },
     }),
   );
+  await installCompletedFirstUse(page, { project: { id: "cave", name: "Cave", root: SESSION.project_root }, familiarIds: ["nova"], actingFamiliarId: "nova", harness: SESSION.harness });
   await page.route(LANDSCAPE, (route) =>
     route.fulfill({ contentType: "image/svg+xml", body: svg(1200, 600, "LANDSCAPE", "#8f80c9") }),
   );
@@ -81,10 +89,12 @@ async function setup(page: Page) {
   );
 }
 
-test("carousel images fill the frame while the lightbox stays uncropped", async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   await setup(page);
   await page.goto("/?mode=chat#chat-s-image-carousel", { waitUntil: "domcontentloaded" });
+});
 
+test("carousel images fill the frame while the lightbox stays uncropped", async ({ page }) => {
   const carousel = page.getByRole("group", { name: "Image carousel, 2 images" });
   await expect(carousel).toBeVisible({ timeout: 30_000 });
   const slide = carousel.locator('button[title^="View"]').first();
@@ -107,4 +117,14 @@ test("carousel images fill the frame while the lightbox stays uncropped", async 
   const lightbox = page.getByRole("dialog", { name: /Portrait sample/ });
   await expect(lightbox).toBeVisible();
   await expect(lightbox.locator("img")).toHaveCSS("object-fit", "contain");
+});
+
+test("the image preview returns focus to its active slide", { tag: "@canonical-dialog" }, async ({ page }) => {
+  const deck = page.getByRole("group", { name: "Image carousel, 2 images" });
+  const image = deck.locator('button[title^="View"][tabindex="0"]');
+  await checkDialogClose(image, page.getByRole("dialog", { name: /Landscape sample/ }), "Close");
+});
+
+test("the attachment preview returns focus to its file", { tag: "@canonical-dialog" }, async ({ page }) => {
+  await checkDialogClose(page.getByTitle("View notes.txt"), page.getByRole("dialog", { name: "Preview notes.txt" }), "Close");
 });

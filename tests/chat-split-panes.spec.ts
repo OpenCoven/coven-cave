@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // Route fixtures must also own requests after a production-page reload.
 test.use({ serviceWorkers: "block" });
@@ -43,6 +44,11 @@ const SESSIONS = [
 ];
 
 async function setup(page: Page) {
+  await installCompletedFirstUse(page, {
+    project: { id: "split-project", name: "Cave", root: SESSIONS[0].project_root },
+    familiarIds: ["nova"],
+    actingFamiliarId: "nova",
+  });
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     // Both split candidates must stay visible across projects.
@@ -80,8 +86,6 @@ async function setup(page: Page) {
 
 async function openChatSurface(page: Page) {
   await page.goto("/?mode=chat");
-  await page.waitForTimeout(500);
-  await page.keyboard.press("Meta+2");
   await page.waitForSelector(".chat-surface", { timeout: 30_000 });
 }
 
@@ -190,5 +194,5 @@ test("split-pane headers keep metadata readable and actions separate at 320–60
     await header.screenshot({ animations: "disabled", path: testInfo.outputPath(`header-${width}.png`) });
   }
   await header.getByRole("button", { name: "Find in conversation", exact: true }).click();
-  await expect(chat.getByRole("textbox", { name: /Find in conversation/ })).toBeVisible();
+  await expect(chat.getByRole("searchbox", { name: /Find in conversation/ })).toBeVisible();
 });

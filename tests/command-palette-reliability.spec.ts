@@ -1,10 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
+test.use({ serviceWorkers: "block" });
+
 async function openPalette(page: Page) {
   await page.context().addCookies([
     { name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" },
   ]);
-  await page.addInitScript(() => localStorage.setItem("cave:onboarding:dismissed", "1"));
+  await page.addInitScript(() => {
+    localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
+  });
   await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [] } }));
   await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [] } }));
@@ -20,7 +25,7 @@ async function openPalette(page: Page) {
   return { palette, input };
 }
 
-test("failed chat search recovers with Retry and Escape returns focus", async ({ page }) => {
+test("failed chat search recovers with Retry and Escape returns focus", { tag: "@canonical-search" }, async ({ page }) => {
   let attempts = 0;
   await page.route("**/api/chat/search?**", route => {
     attempts += 1;
@@ -84,13 +89,13 @@ test("structured search recovers without an unused parallel chat search", async 
   expect(chatRequests).toBe(0);
 });
 
-test("Tab cycles inside the palette and never lands on the results scroller or the page", async ({ page }) => {
+test("Tab cycles inside the palette and never lands on the results scroller or the page", { tag: "@canonical-search" }, async ({ page }) => {
   const { palette } = await openPalette(page);
   // Walk well past the palette's tab stops; every stop must stay inside the
   // aria-modal dialog. Chromium made the scrollable results list a Tab stop
   // the trap did not know about, and the next Tab left the modal (#5527).
   for (let step = 0; step < 24; step += 1) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(step < 12 ? "Tab" : "Shift+Tab");
     const where = await page.evaluate(() => {
       const active = document.activeElement;
       const dialog = document.querySelector('[role="dialog"][aria-label="Command palette"]');

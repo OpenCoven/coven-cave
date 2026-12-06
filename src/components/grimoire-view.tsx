@@ -1,5 +1,7 @@
 "use client";
 
+import { SurfaceFocusButton } from "@/components/ui/surface-focus";
+
 /**
  * Grimoire — the Cave's dedicated markdown-document surface.
  *
@@ -35,6 +37,8 @@ import Link from "next/link";
 import { Icon, type IconName } from "@/lib/icon";
 import { MdEditor, type MdEditorSaveResult } from "@/components/md-editor/md-editor";
 import { MemoryMdEditor } from "@/components/md-editor/memory-md-editor";
+import { Modal } from "@/components/ui/modal";
+import { FamiliarMemorySection } from "@/components/familiar-tab-memory";
 import { JournalEntries } from "@/components/journal/journal-entries";
 import "@/styles/journal.css";
 import "@/styles/grimoire-launcher.css";
@@ -42,6 +46,8 @@ import "@/styles/memory-exploration.css";
 import { GrimoireLauncher } from "@/components/grimoire-launcher";
 import type { GraphNavigation } from "@/components/grimoire-graph-view";
 import { GrimoireDocReader, JournalDocReader, MemoryDocReader } from "@/components/grimoire-doc-reader";
+import { PageTabs } from "@/components/ui/tabs";
+import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { StandardSelect } from "@/components/ui/select";
 import {
@@ -497,6 +503,7 @@ function readNavigatorCollapsed(): boolean {
 /** One navigator source group: a collapsible header (kind icon + count) over
  *  its rows. An active search overrides collapse — matches must be reachable. */
 function RailSection({
+  sectionId,
   ariaLabel,
   icon,
   label,
@@ -506,6 +513,7 @@ function RailSection({
   onToggle,
   children,
 }: {
+  sectionId: RailSectionId;
   ariaLabel: string;
   icon: IconName;
   label: string;
@@ -523,6 +531,7 @@ function RailSection({
         <button
           type="button"
           data-rail-item
+          data-rail-section={sectionId}
           aria-expanded={!collapsed}
           title={description}
           onClick={onToggle}
@@ -795,6 +804,9 @@ export function GrimoireView({
     () => selectedFamiliarId ? new Set([selectedFamiliarId]) : shellScope,
     [selectedFamiliarId, shellScope],
   );
+  const [memoryInspectorId, setMemoryInspectorId] = useState<string | null>(null);
+  const scopedFamiliars = familiars.filter(familiar => familiarInScope(memoryScope, familiar.id));
+  const inspectedFamiliar = scopedFamiliars.find(familiar => familiar.id === memoryInspectorId);
   const graphScopeKey = JSON.stringify([...memoryScope].sort());
   const [graphNavigation, setGraphNavigation] = useState<{ scope: string; navigation: GraphNavigation } | null>(null);
   const rememberGraphNavigation = useCallback((navigation: GraphNavigation) => {
@@ -840,8 +852,11 @@ export function GrimoireView({
     () => setNavigatorCollapsedPreference(!navigatorCollapsed),
     [navigatorCollapsed, setNavigatorCollapsedPreference],
   );
+  const pendingRailFocus = useRef<RailSectionId | null>(null);
+  const railToggleRef = useRef<HTMLButtonElement>(null);
   const revealNavigatorSection = useCallback(
     (id: RailSectionId) => {
+      pendingRailFocus.current = id;
       setNavigatorCollapsedPreference(false);
       setCollapsedSections((prev) => {
         if (!prev[id]) return prev;
@@ -1533,18 +1548,43 @@ export function GrimoireView({
   });
   const selectedTabIndex = openTabs.findIndex((t) => selectionKey(t) === selectedKey);
   useEffect(() => {
-    if (selectedTabIndex >= 0) setTabStopIndex(selectedTabIndex);
+    if (selectedTabIndex < 0) return;
+    setTabStopIndex(selectedTabIndex);
+    const strip = tabStripRef.current;
+    const tab = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (strip && tab && strip.scrollWidth > strip.clientWidth) {
+      const bounds = strip.getBoundingClientRect();
+      const active = tab.parentElement!.getBoundingClientRect();
+      if (active.right > bounds.right) strip.scrollLeft += active.right - bounds.right;
+      else if (active.left < bounds.left) strip.scrollLeft += active.left - bounds.left;
+    }
   }, [selectedTabIndex, setTabStopIndex]);
 
   // Roving focus for the navigator rail (↑/↓ across section headers, memory
   // group toggles, and document rows — one tab stop), so reaching Journal
   // never means tabbing through hundreds of memory rows.
   const railListRef = useRef<HTMLDivElement | null>(null);
-  useRovingTabIndex({
+  const { setActiveIndex: setRailTabStop } = useRovingTabIndex({
     containerRef: railListRef,
     itemSelector: "[data-rail-item]",
     orientation: "vertical",
+    itemsVersion: navigatorCollapsedForDisplay || loading,
   });
+  useEffect(() => {
+    const section = pendingRailFocus.current;
+    if (navigatorCollapsedForDisplay || !section) return;
+    pendingRailFocus.current = null;
+    const items = Array.from(railListRef.current?.querySelectorAll<HTMLButtonElement>("[data-rail-item]") ?? [])
+      .filter(item => !item.disabled && item.offsetParent !== null);
+    const index = items.findIndex(item => item.dataset.railSection === section);
+    if (index >= 0) {
+      setRailTabStop(index);
+      items[index].focus();
+    } else {
+      railToggleRef.current?.focus();
+    }
+  }, [navigatorCollapsedForDisplay, setRailTabStop]);
+
 
   // Index of every loaded doc, used to resolve a doc's outgoing [[wiki-links]].
   const docIndex = useMemo<WikiDocIndex>(
@@ -1984,7 +2024,7 @@ export function GrimoireView({
           ref={tabStripRef}
           role="tablist"
           aria-label="Open documents"
-          className={focusMode ? "hidden" : "flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--border-hairline)] px-2 py-1"}
+          className={focusMode ? "hidden" : "memory-document-tabs"}
         >
           {openTabs.map((tab, i) => {
             const key = selectionKey(tab);
@@ -1992,11 +2032,8 @@ export function GrimoireView({
             return (
               <span
                 key={key}
-                className={`inline-flex max-w-52 shrink-0 items-center overflow-hidden rounded-md border text-[length:var(--text-xs)] transition-colors ${
-                  active
-                    ? "border-[var(--accent-presence)]/40 bg-[var(--accent-presence)]/12 text-[var(--text-primary)]"
-                    : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
-                }`}
+                className="memory-document-tab"
+                data-active={active}
               >
                 <button
                   type="button"
@@ -2021,7 +2058,7 @@ export function GrimoireView({
                   type="button"
                   aria-label={`Close ${tabTitle(tab)}${dirtyTabs[key] ? " (unsaved changes)" : ""}`}
                   onClick={() => void requestCloseTab(key, tabTitle(tab))}
-                  className="focus-ring-inset shrink-0 px-1.5 py-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  className="memory-document-tab__close focus-ring-inset"
                 >
                   <Icon name="ph:x" width={9} aria-hidden />
                 </button>
@@ -2086,55 +2123,38 @@ export function GrimoireView({
           <span className="hidden text-[length:var(--text-2xs)] text-[var(--text-muted)] @min-[480px]/grimoire:inline">
             Esc to exit focus
           </span>
-          <button
-            type="button"
+          <Button
+            size="sm"
+            leadingIcon="ph:pencil-simple"
             onClick={() => {
               if (selectedKey) startEditing(selectedKey);
             }}
-            className="focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
           >
-            <Icon name="ph:pencil-simple" width={11} aria-hidden />
             Edit
-          </button>
-          <button
-            type="button"
+          </Button>
+          <IconButton
+            icon="ph:arrows-in"
+            size="md"
             onClick={leaveFocus}
             aria-label="Exit focus reading"
             title="Exit focus reading (Esc)"
-            className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-          >
-            <Icon name="ph:arrows-in-simple" width={12} aria-hidden />
-          </button>
+          />
+          <SurfaceFocusButton />
         </header>
       ) : (
         <header className="surface-compact-header grimoire-header">
           <h1 className="surface-compact-title">Memories</h1>
-          <div role="group" aria-label="Memories view" className="grimoire-tabs">
-            <button
-              type="button"
-              aria-pressed={view === "docs"}
-              onClick={() => setView("docs")}
-              className="focus-ring grimoire-tab"
-            >
-              Library
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === "journal"}
-              onClick={() => setView("journal")}
-              className="focus-ring grimoire-tab"
-            >
-              Journal
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === "graph"}
-              onClick={() => setView("graph")}
-              className="focus-ring grimoire-tab"
-            >
-              Relations
-            </button>
-          </div>
+          <PageTabs<GrimoireViewKind>
+            ariaLabel="Memories view"
+            className="grimoire-tabs"
+            value={view}
+            onChange={setView}
+            items={[
+              { id: "docs", label: "Library" },
+              { id: "journal", label: "Journal" },
+              { id: "graph", label: "Relations" },
+            ]}
+          />
           <div className="surface-compact-actions">
             <div className="memories-familiar-filter">
               <span>Familiar</span>
@@ -2147,14 +2167,14 @@ export function GrimoireView({
                   announce(familiarId ? `Showing memories for ${familiarLabel(familiarId)}` : "Showing memories in the current familiar scope", "polite");
                 }}
                 options={[
-                  { value: "", label: shellScope.size ? "Selected familiars" : "All familiars" },
+                  { value: "", label: shellScope.size === 1 ? `Following ${familiarLabel([...shellScope][0])}` : shellScope.size ? `Following ${shellScope.size} familiars` : "All familiars" },
                   ...familiars.filter((f) => shellScope.size === 0 || shellScope.has(f.id)).map((f) => ({ value: f.id, label: f.display_name || f.id })),
                 ]}
               />
             </div>
             {/* The wide landing owns Recall. Narrow panes show only the
                 navigator, so retain its search even with no document open. */}
-            {view === "docs" ? <div className={openTabs.length > 0 ? "contents" : "memories-mobile-search"}>
+            {view === "docs" ? <div className={openTabs.length > 0 ? "contents" : "memories-mobile-search"} data-document-open={Boolean(selection)}>
               <SearchInput
                 value={query}
                 onValueChange={setQuery}
@@ -2167,30 +2187,25 @@ export function GrimoireView({
             {readerEligible && selectedKey ? (
               // Reading is the default; this one stable control toggles the
               // open document between reading and editing (E / Esc).
-              <button
+              <Button
                 ref={docModeTriggerRef}
-                type="button"
+                size="sm"
+                leadingIcon={selectedEditing ? "ph:check" : "ph:pencil-simple"}
                 onClick={() => (selectedEditing ? stopEditing(selectedKey) : startEditing(selectedKey))}
                 title={selectedEditing ? "Done editing — back to reading (Esc)" : "Edit this document (E)"}
-                className={`focus-ring inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[length:var(--text-xs)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] ${
-                  selectedEditing
-                    ? "border-[color-mix(in_oklch,var(--accent-presence)_45%,var(--border-hairline))] bg-[color-mix(in_oklch,var(--accent-presence)_14%,transparent)] text-[var(--text-primary)]"
-                    : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                }`}
               >
-                <Icon name={selectedEditing ? "ph:check" : "ph:pencil-simple"} width={11} aria-hidden />
                 {selectedEditing ? "Done" : "Edit"}
-              </button>
+              </Button>
             ) : null}
-            {view === "docs" ? (
-              <button
-                type="button"
+            {view === "docs" && !readerEligible ? (
+              <Button
+                size="sm"
+                leadingIcon="ph:push-pin"
                 onClick={() => openStitchNew()}
-                className="focus-ring grimoire-newstitch"
+                className="grimoire-newstitch"
               >
-                <Icon name="ph:push-pin" width={11} aria-hidden />
                 New stitch
-              </button>
+              </Button>
             ) : null}
             <OverflowMenu ariaLabel="More Memories actions">
               <Link
@@ -2203,6 +2218,12 @@ export function GrimoireView({
               {view === "docs" ? (
                 <>
                   <PopoverSeparator />
+                  <PopoverItem icon="ph:brain" disabled={!scopedFamiliars.length} onSelect={() => {
+                    const initial = scopedFamiliars.find(familiar => familiar.id === activeFamiliarId) ?? scopedFamiliars[0];
+                    if (initial) setMemoryInspectorId(initial.id);
+                  }}>
+                    Familiar memory
+                  </PopoverItem>
                   <PopoverItem icon="ph:push-pin" onSelect={() => openStitchNew()}>
                     New stitch
                   </PopoverItem>
@@ -2213,7 +2234,7 @@ export function GrimoireView({
                     <>
                       <PopoverSeparator />
                       {focusEligible ? (
-                        <PopoverItem icon="ph:arrows-out-simple" onSelect={() => setFocusMode(true)}>
+                        <PopoverItem icon="ph:arrows-out" onSelect={() => setFocusMode(true)}>
                           Focus reading
                         </PopoverItem>
                       ) : null}
@@ -2236,8 +2257,27 @@ export function GrimoireView({
                 </>
               ) : null}
             </OverflowMenu>
+            <SurfaceFocusButton />
           </div>
         </header>
+      )}
+      {inspectedFamiliar && (
+        <Modal open wide title="Familiar memory" onClose={() => setMemoryInspectorId(null)}>
+          <div className="flex min-w-0 flex-col gap-3">
+            {scopedFamiliars.length > 1 ? (
+              <StandardSelect label="Memory familiar" value={inspectedFamiliar.id} onChange={setMemoryInspectorId}
+                options={scopedFamiliars.map(familiar => ({ value: familiar.id, label: familiar.display_name || familiar.id }))} />
+            ) : <span className="text-sm text-muted-foreground">{inspectedFamiliar.display_name || inspectedFamiliar.id}</span>}
+            <FamiliarMemorySection
+              key={inspectedFamiliar.id}
+              familiar={inspectedFamiliar}
+              onSaved={path => {
+                bumpReader(selectionKey({ kind: "memory", path }));
+                void load(true);
+              }}
+            />
+          </div>
+        </Modal>
       )}
       <div className={`grimoire-workspace flex min-h-0 flex-1${selection || view !== "docs" ? " grimoire-workspace--document" : ""}${focusMode ? " grimoire-workspace--reader" : ""}`}>
         <aside
@@ -2273,41 +2313,34 @@ export function GrimoireView({
                 Navigator
               </h2>
             )}
-            <button
-              type="button"
+            <IconButton
+              ref={railToggleRef}
+              icon="ph:sidebar-simple"
               onClick={toggleNavigator}
+              aria-expanded={!navigatorCollapsed}
               aria-label={navigatorCollapsed ? "Expand Memories sidebar" : "Collapse Memories sidebar"}
               title={navigatorCollapsed ? "Expand Memories sidebar" : "Collapse Memories sidebar"}
-              className="focus-ring-inset inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            >
-              <Icon name="ph:sidebar-simple" width={14} aria-hidden />
-            </button>
+            />
           </div>
         ) : null}
         {navigatorCollapsedForDisplay ? (
           <nav aria-label="Collapsed Memories navigator" className="flex min-h-0 flex-1 flex-col items-center gap-1 px-1 pb-2">
-            <button
-              type="button"
+            <IconButton
+              icon="ph:book-open"
               onClick={() => revealNavigatorSection("knowledge")}
               aria-label="Open Stitches navigator"
               title="Open Stitches navigator"
-              className="focus-ring-inset inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            >
-              <Icon name="ph:book-open" width={14} aria-hidden />
-            </button>
-            <button
-              type="button"
+            />
+            <IconButton
+              icon="ph:brain"
               onClick={() => revealNavigatorSection("memory")}
               aria-label="Open Memory files navigator"
               title="Open Memory files navigator"
-              className="focus-ring-inset inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            >
-              <Icon name="ph:brain" width={14} aria-hidden />
-            </button>
+            />
           </nav>
-        ) : (
-        <div ref={railListRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2">
-          {loadError ? (
+        ) : null}
+        <div ref={railListRef} hidden={navigatorCollapsedForDisplay} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2">
+          {navigatorCollapsedForDisplay ? null : loadError ? (
             <ErrorState compact headline="Couldn't load documents" subtitle={loadError} live={false} actions={<Button size="sm" onClick={() => void load(true)}>Retry</Button>} />
           ) : loading ? (
             <div className="space-y-2 p-2" aria-label="Loading documents" aria-busy="true">
@@ -2320,6 +2353,7 @@ export function GrimoireView({
               {/* An active search auto-expands every section — matches must be
                   reachable regardless of collapse state. */}
               <RailSection
+                sectionId="knowledge"
                 ariaLabel="Stitches"
                 icon="ph:book-open"
                 label="Stitches"
@@ -2330,7 +2364,7 @@ export function GrimoireView({
               >
                 {visibleKnowledge.length === 0 ? (
                   <p className="px-2 py-1 text-[length:var(--text-xs)] text-[var(--text-muted)]">
-                    {q ? "No matches." : "No stitches yet — pin sources and sew your first entry."}
+                    {q ? "No matches." : "No stitches yet."}
                   </p>
                 ) : (
                   <>
@@ -2364,6 +2398,7 @@ export function GrimoireView({
                 )}
               </RailSection>
               <RailSection
+                sectionId="memory"
                 ariaLabel="Memory files"
                 icon="ph:brain"
                 label="Memory"
@@ -2381,7 +2416,7 @@ export function GrimoireView({
                     {q
                       ? "No matches."
                       : memoryScoped
-                        ? `No memory for ${memoryScopeLabel} yet — clear the familiar filter to see everything.`
+                        ? `No memory files for ${memoryScopeLabel}.`
                         : "No memory yet — it fills in as your familiars work and remember."}
                   </p>
                 ) : (
@@ -2452,7 +2487,6 @@ export function GrimoireView({
             </>
           )}
         </div>
-        )}
       </aside>
       <main
         className={`grimoire-document-pane h-full min-h-0 min-w-0 flex-1 border border-[var(--border-hairline)] bg-[var(--bg-raised)]/30 ${
@@ -2473,14 +2507,12 @@ export function GrimoireView({
                 aside condition above), so give an explicit way back to the list
                 — mirrors the document view's back header. */}
             <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border-hairline)] px-3 py-1.5 @min-[880px]/grimoire:hidden">
-              <button
-                type="button"
+              <IconButton
+                icon="ph:arrow-left"
+                size="md"
                 onClick={() => setView("docs")}
                 aria-label="Back to document list"
-                className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-              >
-                <Icon name="ph:arrow-left" width={13} aria-hidden />
-              </button>
+              />
               <span className="text-[length:var(--text-xs)] text-[var(--text-secondary)]">Documents</span>
             </div>
             <div className="min-h-0 flex-1">
@@ -2511,14 +2543,13 @@ export function GrimoireView({
           <div className={view === "docs" ? "flex h-full min-h-0 flex-col" : "hidden"}>
             {selection && !focusMode ? (
               <div className="grimoire-mobile-back shrink-0 items-center gap-2 border-b border-[var(--border-hairline)] px-2 py-1">
-              <button
-                type="button"
+              <IconButton
+                icon="ph:arrow-left"
+                size="md"
                 onClick={() => setTabState((prev) => ({ ...prev, selection: null }))}
                 aria-label="Back to document list"
-                className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] @min-[880px]/grimoire:hidden"
-              >
-                <Icon name="ph:arrow-left" width={13} aria-hidden />
-              </button>
+                className="@min-[880px]/grimoire:hidden!"
+              />
               <span className="text-[length:var(--text-xs)] text-[var(--text-secondary)] @min-[880px]/grimoire:hidden">Documents</span>
               <span className="min-w-0 flex-1" />
               </div>

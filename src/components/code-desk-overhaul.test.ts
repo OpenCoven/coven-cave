@@ -86,8 +86,8 @@ assert.match(drawer, /if \(!open\) return;\s*setHeightPx\(\(current\) => clampCo
 assert.match(drawer, /writeCodeTerminalHeight\(safeStorage\(\), clamped\);/, "commits persist the clamped height");
 assert.match(drawer, /aria-valuemin=\{clampCodeTerminalHeight\(CODE_TERMINAL_MIN_HEIGHT_PX, roomHeightPx\)\}/, "the accessible minimum respects an undersized room's ceiling");
 assert.match(drawer, /visible=\{open\}/, "the workspace still hides via its keepalive prop, never by unmounting");
-assert.match(workbench, /const bodyHeight = useMeasuredHeight\(roomRef\);[\s\S]*bodyHeightPx=\{bodyHeight\}/, "the drawer is bounded by the column body it shares space with, not the whole desk");
-assert.match(drawer, /const roomHeightPx = bodyHeightPx == null \? null : bodyHeightPx \+ \(open \? heightPx : 0\);/, "the ceiling is 70% of the body plus the drawer — the region they share");
+assert.match(workbench, /className="code-room__work-area" ref=\{workAreaRef\}[\s\S]*workAreaHeightPx=\{workAreaHeight\}/, "the terminal and columns share one measured work area");
+assert.match(drawer, /Math\.max\(0, workAreaHeightPx - barHeight\)/, "the available terminal region excludes the toggle and remains stable while resizing");
 assert.match(roomCss, /\.code-room__body \{[^}]*overflow: hidden;/, "the columns clip to their box, so nothing paints over the drawer");
 
 // 6. Review progress: viewed state is the workbench's, the rail is controlled.

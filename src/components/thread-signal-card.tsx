@@ -10,7 +10,6 @@ import { launchSignalSweep } from "@/lib/signal-sweep-launch";
 import { useSignalSweepAccess } from "@/lib/use-signal-sweep-access";
 import { signalReportScope, signalSweepIdentity } from "@/lib/signal-sweep-identity";
 import { publishBoardChanged } from "@/lib/board-cache-events";
-import { Icon } from "@/lib/icon";
 import { relativeTime } from "@/lib/relative-time";
 import {
   buildThreadSignalBatchResolutionPrompt,
@@ -361,7 +360,7 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
               const tone = row.severity === "critical" ? "crit" : "warn";
               return (
                 <div className="tsc-row" key={key}>
-                  <button
+                  <button data-disclosure-trigger="verb"
                     type="button"
                     className="tsc-row-btn focus-ring-inset"
                     aria-expanded={open}
@@ -372,15 +371,9 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
                       <span className={`tsc-row-kind tsc-tone--${tone}`}>{row.kindLabel}</span>
                       <span className="tsc-row-title">{row.title}</span>
                     </span>
-                    <Icon
-                      name="ph:caret-right"
-                      width={10}
-                      className={`tsc-caret${open ? " tsc-caret--open" : ""}`}
-                      aria-hidden
-                    />
                   </button>
                   {open ? (
-                    <div className="tsc-pop" role="group" aria-label={row.title}>
+                    <div data-disclosure-content="" className="tsc-pop" role="group" aria-label={row.title}>
                       <div className={`tsc-pop-meta tsc-tone--${tone}`}>{row.meta}</div>
                       <p className="tsc-pop-detail">{row.detail}</p>
                       {row.resolution ? (

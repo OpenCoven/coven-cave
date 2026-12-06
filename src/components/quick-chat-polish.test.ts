@@ -55,7 +55,7 @@ assert.match(
 );
 assert.match(
   thread,
-  /onStop=\{streaming \? onStop : undefined\}[\s\S]*onRetry=\{message\.error && isLastAssistant \? onRegenerate : undefined\}[\s\S]*canContinue=\{false\}/,
+  /const retryResponse = message\.error && isLastAssistant \? onRegenerate : undefined;[\s\S]*onRetryResponse=\{retryFromSkillRun\}[\s\S]*onStop=\{streaming \? onStop : undefined\}[\s\S]*onRetry=\{retryFromSkillRun \? undefined : retryResponse\}[\s\S]*canContinue=\{false\}/,
   "Quick Chat exposes shared Stop and Retry without claiming unsupported continuation",
 );
 assert.doesNotMatch(
@@ -82,11 +82,7 @@ assert.match(
 );
 
 // ── The composer input keeps its visible focus treatment ────────────────────
-assert.match(
-  overlayStyles,
-  /\.quick-chat-overlay__input:focus \{\s*\n\s*border-color: var\(--accent-presence\);/,
-  "Composer input keeps the accent focus treatment",
-);
+assert.match(controls, /<Textarea\s+autoGrow/, "the composer uses the shared growing field and focus treatment");
 
 // ── The --bg-subtle token is actually defined ────────────────────────────────
 // Chips, keycaps, and recent-search pills referenced --bg-subtle while no

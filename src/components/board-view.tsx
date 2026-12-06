@@ -1,5 +1,9 @@
 "use client";
 
+import { SurfaceFocusButton } from "@/components/ui/surface-focus";
+
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import "@/styles/board.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { replaceHistoryUrl } from "@/lib/history-url";
@@ -30,7 +34,7 @@ import { BoardTable, type GroupBy } from "@/components/board-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { SurfaceToolbar } from "@/components/ui/surface-toolbar";
-import { Tabs } from "@/components/ui/tabs";
+import { PageTabs } from "@/components/ui/tabs";
 import { StandardSelect } from "@/components/ui/select";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { BoardCardStack } from "@/components/board-card-stack";
@@ -60,6 +64,8 @@ type Props = {
    *  Schedules calendar-slot pattern), and `initialTab` lets the legacy
    *  familiar-work-queue mode deep-link straight onto the tab. */
   queueSlot?: ReactNode;
+  requestedCardId?: string | null;
+  onRequestedCardHandled?: () => void;
   initialTab?: "tasks" | "queue";
   sessions: SessionRow[];
   activeFamiliarId: string | null;
@@ -88,6 +94,8 @@ export function BoardView({
   onOpenOnboarding,
   onOpenUrl,
   queueSlot,
+  requestedCardId,
+  onRequestedCardHandled,
   initialTab,
 }: Props) {
   const isMobile = useIsMobile();
@@ -375,6 +383,13 @@ export function BoardView({
     },
   );
 
+  useEffect(() => {
+    if (!requestedCardId || !cards.some(card => card.id === requestedCardId)) return;
+    setDeepLinkTab("tasks");
+    setSelectedCardId(requestedCardId);
+    onRequestedCardHandled?.();
+  }, [cards, requestedCardId, onRequestedCardHandled]);
+
   // Honour `#card-<id>` in the URL: workspace's `focus-card` palette intent
   // (e.g. the Task chip in chat-view) routes to /?…#card-<id>; we pick that
   // up here and open the inspector for the matching card. We wait until the
@@ -445,6 +460,10 @@ export function BoardView({
     setExcludedProject(new Set());
   }, []);
   const newTaskStatus = defaultNewTaskStatus(STATUSES, excludedStatus);
+  const newTaskAction = {
+    id: "new-task", label: "New task", placement: "primary", icon: "ph:plus",
+    onSelect: () => { setModalDefaultStatus(newTaskStatus); setModalOpen(true); },
+  } as const;
   const toggleStatusFilter = useCallback((id: CardStatus) => {
     setExcludedStatus((prev) => {
       const next = new Set(prev);
@@ -522,7 +541,7 @@ export function BoardView({
     prevViewModeRef.current = viewMode;
     if (!switched || !selectedCardId) return;
     // Two-frame retry: the mounted view may still be revealing the
-    // default-collapsed group / unscheduled tray that holds the selection
+    // default-collapsed table group that holds the selection
     // (cave-iote), so a missing node gets exactly one more frame to appear.
     let attempts = 0;
     let frame = requestAnimationFrame(function locate() {
@@ -926,20 +945,20 @@ export function BoardView({
       setChatLinkErrorCardId(id);
       return null;
     }
-    if (!card?.projectId && !card?.cwd && !projectRoot) {
-      const defaults = await firstUse.refresh();
-      if (defaults?.resolution.kind !== "ready" || !defaults.project) {
-        firstUse.openGuide();
-        setChatLinkError("Review the default project before starting work.");
-        setChatLinkErrorCardId(id);
-        return null;
-      }
-      projectRoot = defaults.project.root;
-    }
     setChatLinkingId(id);
     setChatLinkError(null);
     setChatLinkErrorCardId(null);
     try {
+      if (!card?.projectId && !card?.cwd && !projectRoot) {
+        const defaults = await firstUse.refresh();
+        if (defaults?.resolution.kind !== "ready" || !defaults.project) {
+          firstUse.openGuide();
+          setChatLinkError("Review the default project before starting work.");
+          setChatLinkErrorCardId(id);
+          return null;
+        }
+        projectRoot = defaults.project.root;
+      }
       const res = await fetch(`/api/board/${id}/chat`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -1028,11 +1047,6 @@ export function BoardView({
     }
 
     const project = card?.projectId ? chatProjectById(card.projectId, projects) : null;
-    if (!project && !card.cwd) {
-      setChatLinkError("Choose a project for this task before starting work, or open Projects to create one.");
-      return;
-    }
-
     const started = await startTaskChat(id, project?.root);
     if (!started && unscopedSession) {
       setChatLinkError(null);
@@ -1062,10 +1076,13 @@ export function BoardView({
   // is what sends it once and dispatches the task (#6562). A parked prompt for
   // the card's current session opens directly; otherwise the normal start
   // runs, and the server hands the prompt back if it is still unsent.
+  // The link waits for the first-use state: a start before it loads reads as
+  // an unfinished introduction and falls back without asking the server.
   const openTaskWorkRef = useRef(openTaskWork);
   openTaskWorkRef.current = openTaskWork;
+  const firstUseLoaded = firstUse.loaded;
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !firstUseLoaded) return;
     const apply = () => {
       const id = taskWorkCardIdFromHash(window.location.hash);
       if (!id) return;
@@ -1098,7 +1115,7 @@ export function BoardView({
     apply();
     window.addEventListener("hashchange", apply);
     return () => window.removeEventListener("hashchange", apply);
-  }, [cards]);
+  }, [cards, firstUseLoaded]);
 
   // Recovery for a harness/runtime failure while starting a task chat: rebind
   // the card's familiar to the chosen adapter via /api/config, then re-run the
@@ -1233,10 +1250,9 @@ export function BoardView({
         filters={(
           <>
             {queueSlot ? (
-              <Tabs
+              <PageTabs
                 className="board-header-tabs"
-                variant="segment"
-                size="sm"
+
                 ariaLabel="Tasks tabs"
                 idPrefix="tasks"
                 value={activeTab}
@@ -1352,21 +1368,23 @@ export function BoardView({
           />
           {clearConfirm ? (
             <div className="board-clear-confirm" role="group" aria-label="Confirm clear done tasks">
-              <button
+              <CovenButton
+                variant="destructive"
+                density="compact"
                 type="button"
-                className="board-toolbar-btn board-toolbar-btn--danger"
                 onClick={() => void handleClearDone()}
               >
                 <Icon name="ph:trash" width={13} />
                 Clear {doneCards.length} done
-              </button>
-              <button
+              </CovenButton>
+              <CovenButton
+                variant="outline"
+                density="compact"
                 type="button"
-                className="board-toolbar-btn"
                 onClick={() => setClearConfirm(false)}
               >
                 Cancel
-              </button>
+              </CovenButton>
             </div>
           ) : null}
           {toolbarDeleteConfirm && hasSelection ? (
@@ -1376,8 +1394,8 @@ export function BoardView({
                 <div className="board-confirm-title">Delete {selectionCount} {selectionCount === 1 ? "task" : "tasks"}?</div>
                 <div className="board-confirm-desc">This removes them from the queue. Undo is available briefly.</div>
                 <div className="board-confirm-actions">
-                  <button type="button" className="board-toolbar-btn" onClick={() => setToolbarDeleteConfirm(false)}>Cancel</button>
-                  <button type="button" className="board-confirm-delete" onClick={() => { bulkDelete(); setToolbarDeleteConfirm(false); }}>Delete</button>
+                  <CovenButton variant="outline" density="compact" type="button" onClick={() => setToolbarDeleteConfirm(false)}>Cancel</CovenButton>
+                  <CovenButton variant="destructive" density="compact" type="button" onClick={() => { bulkDelete(); setToolbarDeleteConfirm(false); }}>Delete</CovenButton>
                 </div>
               </div>
             </div>
@@ -1386,14 +1404,9 @@ export function BoardView({
             ) : null}
           </>
         )}
+        trailingControl={<SurfaceFocusButton />}
         actions={activeTab === "tasks" ? [
-          {
-            id: "new-task",
-            label: "New task",
-            placement: "primary",
-            icon: "ph:plus",
-            onSelect: () => { setModalDefaultStatus(newTaskStatus); setModalOpen(true); },
-          },
+          newTaskAction,
           ...(!isMobile && (viewMode === "kanban" || viewMode === "table") ? [{
             id: "select-tasks",
             label: cardSelect.selectMode ? "Stop selecting" : "Select tasks",
@@ -1416,7 +1429,7 @@ export function BoardView({
               }
             },
           },
-        ] : []}
+        ] : [newTaskAction]}
         overflowAriaLabel="More task actions"
       />
 
@@ -1599,14 +1612,14 @@ export function BoardView({
                 className="inline-flex items-center gap-1"
                 onSubmit={(e) => { e.preventDefault(); void bulkAddLabel(labelDraft); }}
               >
-                <input
+                <CovenInput
+                  density="compact"
                   list="board-bulk-label-options"
                   value={labelDraft}
                   onChange={(e) => setLabelDraft(e.target.value)}
                   placeholder="Add label…"
                   aria-label="Add a label to selected tasks"
-                  disabled={bulkBusy || cardSelect.selectedCount === 0}
-                  className="focus-ring h-6 box-border w-24 rounded border border-[var(--border-hairline)] bg-[var(--bg-base)] px-1.5 text-[length:var(--text-xs)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-50"
+                  disabled={bulkBusy || cardSelect.selectedCount === 0} className="w-24"
                 />
                 <datalist id="board-bulk-label-options">
                   {bulkLabelOptions.map((l) => <option key={l} value={l} />)}
@@ -1722,7 +1735,6 @@ export function BoardView({
             onSelect={setSelectedCardId}
             onMoveStatus={moveCardToStatus}
             onNewCard={(status) => { setModalDefaultStatus(status); setModalOpen(true); }}
-            onJumpToSession={onJumpToSession}
             onOpenTaskChat={openTaskWork}
             chatLinkingId={chatLinkingId} />
         ) : viewMode === "kanban" ? (
@@ -1791,10 +1803,6 @@ export function BoardView({
         />
       )}
 
-      <NewCardModal open={modalOpen} onClose={() => setModalOpen(false)}
-        familiars={familiars} sessions={sessions}
-        defaultStatus={modalDefaultStatus} defaultFamiliarId={activeFamiliarId}
-        onCreate={create} />
       {deletePending ? (
         <UndoToast
           key={deletePending.id}
@@ -1805,6 +1813,13 @@ export function BoardView({
         />
       ) : null}
       </div>
+      <NewCardModal open={modalOpen} onClose={() => setModalOpen(false)}
+        familiars={familiars} sessions={sessions}
+        defaultStatus={modalDefaultStatus} defaultFamiliarId={activeFamiliarId}
+        onCreate={async (draft) => {
+          await create(draft);
+          if (activeTab === "queue") selectActiveTab("tasks");
+        }} />
     </section>
   );
 }

@@ -1,4 +1,6 @@
+import { installOfflineDaemon } from "./fixtures/daemon-connection";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // Verifies the chat threads rail. Until cave-fh9so this list REPLACED
 // SidebarMinimal in the Shell nav whenever Chat was active; it is now a rail
@@ -130,7 +132,7 @@ async function ensureChatSurface(page: Page, { expectRail = true } = {}) {
   if (expectRail) await page.waitForSelector(RAIL, { timeout: 30_000 });
 }
 
-async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, sessionsFail = false } = {}) {
+async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, sessionsFail = false, projects = PROJECTS } = {}) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     // This session-list fixture browses across projects, independent of saved defaults.
@@ -148,8 +150,9 @@ async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, se
       : route.fulfill({ json: { ok: true, sessions } }),
   );
   await page.route("**/api/projects**", (route) =>
-    route.fulfill({ json: { ok: true, projects: PROJECTS } }),
+    route.fulfill({ json: { ok: true, projects } }),
   );
+  await installCompletedFirstUse(page, { project: PROJECTS[0], familiarIds: ["nova"], actingFamiliarId: "nova" });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
   await ensureChatSurface(page, { expectRail });
 }
@@ -253,7 +256,7 @@ test.describe("chat threads rail", () => {
         // The title bar carries Chat's filter, as on every other page (#6478).
         // Its familiar matches the shared Nova selection (#6495).
         const titleBar = page.getByRole("group", { name: "Filter chats", exact: true });
-        await expect(titleBar.getByRole("button", { name: "Switch project: All projects", exact: true })).toBeVisible();
+        await expect(titleBar.getByRole("button", { name: /Switch project/ })).toHaveCount(0);
         await expect(titleBar.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
         await expect(visibleTrigger(page.locator("body")), `one familiar filter at ${viewport.width}px`).toHaveCount(1);
         await expect(page.getByRole("button", { name: /^Filter chats:/ })).toBeHidden();
@@ -379,6 +382,7 @@ test.describe("chat threads rail", () => {
   });
 
   test("rail titles retain their start while session-list titles retain their tail", async ({ page }) => {
+    await installOfflineDaemon(page);
     const title = "Investigate a shared deployment prefix and keep the distinguishing release suffix";
     const pinnedTitle = "Review a second shared deployment prefix and preserve the production suffix";
     await page.addInitScript(() => {
@@ -463,7 +467,7 @@ test.describe("chat threads rail", () => {
       await assertTailVisible(list, title);
       await assertTailVisible(list, pinnedTitle);
     }
-    await list.getByRole("textbox", { name: "Filter sessions", exact: true }).fill("distinguishing");
+    await list.getByRole("searchbox", { name: "Filter sessions", exact: true }).fill("distinguishing");
     await assertTailVisible(list, title);
     await expect(list.locator(`.chat-row-title[title="${pinnedTitle}"]`)).toHaveCount(0);
   });
@@ -635,10 +639,11 @@ test.describe("chat threads rail", () => {
       if (narrow) await narrowChatRail(page);
       await expect(rail.locator('section[aria-label="Awaiting you"]')).toBeVisible();
       await expect(railTitle(row, "Approve release checklist")).toBeVisible();
-      await expect(row.locator(".cnav__thread-project")).toBeVisible();
+      const project = rail.getByRole("list", { name: "alpha", exact: true }).filter({ has: page.getByRole("button", { name: /^Approve release checklist/ }) });
+      await expect(project).toBeVisible();
       await expect(row.locator(".cnav__attention")).toBeVisible();
       await expect(row.locator(".cnav__attention")).toHaveText("Blocked");
-      await expect(button).toHaveAccessibleName(/^Approve release checklist.*alpha.*Runtime: Codex.*Blocked$/);
+      await expect(button).toHaveAccessibleName(/^Approve release checklist.*Runtime: Codex.*Blocked$/);
       await expect(button).toHaveAttribute("aria-describedby", /.+/);
       await expect(button).toHaveAccessibleDescription(/.+/);
     }
@@ -784,6 +789,17 @@ test.describe("chat threads on mobile", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("the sheet distinguishes projects from conversations and opens chats directly", async ({ page }) => {
+    await gotoChat(page, { expectRail: false });
+    await page.getByRole("button", { name: "Show chat list" }).click();
+    const sheet = page.getByRole("dialog", { name: "Chat threads" });
+    await expect(sheet.getByRole("button", { name: "Select", exact: true })).toHaveCount(0);
+    await expect(sheet.getByRole("checkbox")).toHaveCount(0);
+    const project = sheet.getByRole("list", { name: "alpha", exact: true }).filter({ hasText: "Refactor auth flow" });
+    await project.locator(".cnav__thread-main").filter({ hasText: "Refactor auth flow" }).click();
+    await expect(sheet).toHaveCount(0);
+  });
+
   test("the sheet closes from its own header and from the backdrop", async ({ page }) => {
     await gotoChat(page, { expectRail: false });
 
@@ -802,6 +818,11 @@ test.describe("chat threads on mobile", () => {
 
     await page.getByRole("button", { name: "Show chat list" }).click();
     await expect(page.getByRole("dialog", { name: "Chat threads" })).toBeVisible();
+    const backdrop = page.locator('[data-slot="dialog-backdrop"][aria-label="Close chat list"]');
+    const bounds = await backdrop.boundingBox();
+    await backdrop.click({ position: { x: bounds!.width - 4, y: 8 } });
+    await expect(page.getByRole("dialog", { name: "Chat threads" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Show chat list" }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Chat threads" })).toHaveCount(0);
   });
@@ -833,3 +854,89 @@ test.describe("chat threads on mobile", () => {
     await expect(page.locator(".mobile-drawer-backdrop")).toHaveCount(0);
   });
 });
+
+for (const [name, width, height, touch] of [
+  ["desktop", 1440, 900, false],
+  ["landscape tablet", 1024, 768, true],
+  ["split window", 740, 820, false],
+] as const) {
+  test.describe(name, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch });
+
+    test("Chats rail keeps the selected thread and keyboard focus", async ({ page }, info) => {
+      await gotoChat(page, { expectRail: width >= 1024 });
+      const rail = width >= 1024 ? page.locator(RAIL) : page.getByRole("dialog", { name: "Chat threads" });
+      const toggle = page.getByRole("button", { name: width >= 1024 ? "Expand chat list" : "Show chat list", exact: true });
+      if (width < 1024) await toggle.click();
+      const thread = rail.locator(".cnav__thread-main").filter({ hasText: "Refactor auth flow" }).first();
+      await thread.click();
+      if (width < 1024) await toggle.click();
+      await expect(thread).toHaveAttribute("aria-current", "page");
+      if (width >= 1024) {
+        const bottom = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().bottom);
+        expect(await bottom(rail.locator(".cnav__header"))).toBe(await bottom(page.locator(".chat-scope-tabs:visible")));
+      }
+      const heading = rail.locator(".cnav__title-row");
+      await heading.press("Enter");
+      await expect(toggle).toBeVisible();
+      await page.screenshot({ path: info.outputPath("closed-chats.png") });
+      await expect(toggle).toBeFocused();
+      await toggle.press("Enter");
+      await expect(thread).toHaveAttribute("aria-current", "page");
+      if (width >= 1024) await expect(heading).toBeFocused();
+    });
+
+    test("CMUX rail aligns and retains drafts across project and pane switches", async ({ page }, info) => {
+      const long = "International workspace " + "engineering".repeat(12);
+      const projects = [...PROJECTS, { ...PROJECTS[0], id: "long", name: long, root: "/repo/long" }];
+      await gotoChat(page, { expectRail: width >= 1024, projects });
+      await page.getByRole("tab", { name: "CMUX", exact: true }).click();
+      const rail = page.getByRole("complementary", { name: "Projects and panes", includeHidden: true });
+      const open = page.getByRole("button", { name: "Open project rail" });
+      const close = rail.getByRole("button", { name: "Collapse project rail" });
+      async function reveal() {
+        if (await open.isVisible()) await open.click();
+        await expect(close).toBeVisible();
+      }
+      async function chooseProject(label: string) {
+        await reveal();
+        await rail.getByRole("button", { name: "Open project", exact: true }).click();
+        await page.getByRole("menuitemradio", { name: new RegExp(label) }).click();
+      }
+      for (const p of projects) await chooseProject(p.name);
+      await reveal();
+      const tabs = page.locator(".chat-scope-tabs:visible");
+      expect(await close.evaluate(el => el.getBoundingClientRect().bottom)).toBe(await tabs.evaluate(el => el.getBoundingClientRect().bottom));
+      const group = rail.getByRole("region", { name: long, exact: true });
+      const project = group.getByRole("button", { name: long, exact: true });
+      await expect(project).toHaveAttribute("aria-current", "true");
+      expect(await rail.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: info.outputPath("opened-cmux.png") });
+      await close.click();
+      await expect(open).toBeFocused();
+      await open.press("Enter");
+      await expect(close).toBeFocused();
+      await expect(project).toHaveAttribute("aria-current", "true");
+      await close.press("Enter");
+      const workspace = page.getByRole("region", { name: "CMUX", exact: true });
+      for (let i = 0; i < 2; i++) {
+        await workspace.getByRole("button", { name: "Add chat pane" }).click();
+        await page.getByRole("menuitemradio", { name: "Nova", exact: true }).click();
+      }
+      const draft = workspace.locator(".chat-project-pane[data-focused=true] textarea.cave-composer-input");
+      await draft.fill("Unsent handoff");
+      await reveal();
+      await group.locator("li button").first().click();
+      await expect(draft).toHaveValue("");
+      await reveal();
+      await group.locator("li button").last().click();
+      await expect(draft).toHaveValue("Unsent handoff");
+      await reveal();
+      await rail.getByRole("button", { name: "beta", exact: true }).click();
+      await expect(workspace.getByRole("heading", { name: "Start a conversation" })).toBeVisible();
+      await reveal();
+      await project.click();
+      await expect(draft).toHaveValue("Unsent handoff");
+    });
+  });
+}

@@ -10,12 +10,34 @@
   min-width: 0;
   border-bottom: 0;
 }
-.workspace-sidebar.cnav .cnav__select-enter {
-  flex: none;
-  width: auto;
+.workspace-sidebar.cnav .cnav__project-group {
+  margin: 0 var(--space-2) var(--space-2);
+  padding: var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--bg-subtle);
+}
+.workspace-sidebar.cnav .cnav__project-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--space-8);
+  padding-inline: var(--space-2);
   margin: 0;
-  padding: var(--space-2);
-  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  font: 600 var(--text-xs) var(--font-sans);
+}
+.workspace-sidebar.cnav .cnav__project-heading > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-sidebar.cnav .cnav__project-group > ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
 }
 .workspace-sidebar.cnav .cnav__label {
   padding: var(--space-5) var(--space-3) var(--space-2);
@@ -41,21 +63,17 @@
   height: var(--space-1);
   background: var(--color-warning);
 }
-/* Session rows are outlined cards: a head line (project · time), the title,
-   then work context (branch · PR) with live state and runtime on the right.
-   A slim gutter carries the row's status channel — dot, PR badge, glyph or
-   select box — aligned with the title so every title starts at one edge. */
 .workspace-sidebar.cnav {
   --cnav-gutter: var(--space-6);
   --cnav-gutter-mark: var(--space-5);
-  --cnav-gutter-top: calc(var(--space-2) + var(--space-4) + var(--space-1));
+  --cnav-gutter-top: var(--space-2);
 }
 .workspace-sidebar.cnav .cnav__thread {
-  margin: 0 var(--space-2) var(--space-1);
+  margin: 0;
   padding: 0;
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control);
-  background: var(--bg-subtle);
+  background: var(--bg-raised);
   color: var(--text-primary);
   transition: background var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard);
@@ -66,15 +84,14 @@
   border-color: var(--border-strong);
 }
 .workspace-sidebar.cnav .cnav__thread.is-active {
-  --cnav-active-background: color-mix(in oklch, var(--color-warning) 6%, var(--bg-raised));
+  --cnav-active-background: color-mix(in oklch, var(--accent-presence) 10%, var(--bg-raised));
   background: var(--cnav-active-background);
   border-color: var(--border-strong);
 }
 .workspace-sidebar.cnav .cnav__thread::before,
 .workspace-sidebar.cnav .cnav__thread::after,
 .workspace-sidebar.cnav .cnav__tick,
-.workspace-sidebar.cnav .cnav__attention-tick,
-.workspace-sidebar.cnav .cnav__thread-proj { display: none; }
+.workspace-sidebar.cnav .cnav__attention-tick { display: none; }
 .workspace-sidebar.cnav .cnav__thread-main {
   min-height: 0;
   padding: var(--space-2) var(--space-3) var(--space-2) var(--cnav-gutter);
@@ -88,7 +105,7 @@
   margin: 0;
   transform: translate(-50%, -50%);
 }
-.workspace-sidebar.cnav .cnav__thread-main > .cnav__lead:not(.cnav__select-box) { color: var(--text-muted); }
+.workspace-sidebar.cnav .cnav__thread-main > .cnav__lead { color: var(--text-muted); }
 .workspace-sidebar.cnav .cnav__pr-badge {
   position: absolute;
   left: var(--space-1);
@@ -104,23 +121,7 @@
 .workspace-sidebar.cnav .cnav__thread--flat.is-active.cnav__thread--pr:not([data-attention="none"]) .cnav__pr-badge {
   margin-left: 0;
 }
-.workspace-sidebar.cnav .cnav__thread:has([role="checkbox"]) .cnav__pr-badge { display: none; }
 .workspace-sidebar.cnav .cnav__thread-copy { gap: var(--space-1); }
-.workspace-sidebar.cnav .cnav__thread-head {
-  order: -1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--space-4);
-  font-size: var(--text-2xs);
-  line-height: 1.3;
-}
-.workspace-sidebar.cnav .cnav__thread-project {
-  flex: 1 1 auto;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
 .workspace-sidebar.cnav .cnav__thread-title {
   font-size: var(--text-sm);
   font-weight: 600;
@@ -160,9 +161,6 @@
   right: var(--space-1);
   border-radius: var(--radius-control);
   background: var(--bg-hover);
-}
-@container cnav (max-width: 212px) {
-  .workspace-sidebar.cnav .cnav__thread-avatar { display: none; }
 }
 @media (hover: none), (pointer: coarse) {
   .workspace-sidebar.cnav .cnav__row-actions { position: static; opacity: 1; pointer-events: auto; flex-wrap: wrap; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,13 +25,14 @@ function FullText({ entry }: { entry: RebaseFieldReview }) {
   // Long instructions are clipped above; both full texts stay one click away.
   if (entry.field !== "prompt") return null;
   return (
-    <details className="mt-1">
-      <summary className="cursor-pointer text-[var(--text-muted)]">Show both full texts</summary>
-      <p className="mt-1 font-medium">Yours</p>
-      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-control)] bg-[var(--bg-base)] p-2">{entry.mine}</pre>
-      <p className="mt-1 font-medium">Coven&apos;s</p>
-      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-control)] bg-[var(--bg-base)] p-2">{entry.theirs}</pre>
-    </details>
+    <Disclosure className="mt-1" summary="Show both full texts" preview="2 versions">
+      <DisclosureSection>
+        <p className="mt-1 font-medium">Yours</p>
+        <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-control)] bg-[var(--bg-base)] p-2">{entry.mine}</pre>
+        <p className="mt-1 font-medium">Coven&apos;s</p>
+        <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-control)] bg-[var(--bg-base)] p-2">{entry.theirs}</pre>
+      </DisclosureSection>
+    </Disclosure>
   );
 }
 

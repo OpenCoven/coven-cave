@@ -422,9 +422,6 @@ export function ChatArtifactViewer({
       setInspectorLoaded(false);
       commentModeRef.current = false;
       setCommentMode(false);
-      setRuntimeError(
-        "The artifact navigated away from its preview. Reload or reopen the preview before adding comments.",
-      );
     };
     if (status !== "pending") {
       disableInspection();
@@ -745,7 +742,7 @@ export function ChatArtifactViewer({
             aria-pressed={fullscreen}
             onClick={() => setFullscreen((v) => !v)}
           >
-            <Icon name={fullscreen ? "ph:arrows-in-simple" : "ph:arrows-out-simple"} width={14} />
+            <Icon name={fullscreen ? "ph:arrows-in" : "ph:arrows-out"} width={14} />
           </button>
           <button type="button" className="chat-artifact__btn" title="Open in browser" aria-label="Open in browser" onClick={openInBrowser}>
             <Icon name="ph:arrow-square-out" width={14} />

@@ -45,6 +45,7 @@ async function openProjectAccess(page: Page, seed: GrantRow[]): Promise<GrantRow
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({
@@ -89,6 +90,8 @@ async function openProjectAccess(page: Page, seed: GrantRow[]): Promise<GrantRow
   return grants;
 }
 
+test.use({ serviceWorkers: "block" });
+
 test("cards are sectioned and their pill cycles no access → read → full → none", async ({ page }) => {
   const grants = await openProjectAccess(page, [
     { familiarId: "nova", projectId: "repo-docs", access: "read" },
@@ -124,7 +127,7 @@ test("cards are sectioned and their pill cycles no access → read → full → 
   await expect.poll(() => grants.some((g) => g.projectId === "repo-cave")).toBe(false);
 });
 
-test("the ledger, the views, and the bulk band all drive the same map", async ({ page }) => {
+test("the ledger, the views, and the bulk band all drive the same map", { tag: "@canonical-checkbox" }, async ({ page }) => {
   const grants = await openProjectAccess(page, [
     { familiarId: "nova", projectId: "repo-docs", access: "read" },
     { familiarId: "nova", projectId: "ws-nova", access: "write" },
@@ -137,7 +140,7 @@ test("the ledger, the views, and the bulk band all drive the same map", async ({
   await expect(key.nth(2)).toHaveText(/1 No access/);
 
   // Rows view floats granted projects to the top of one dense list.
-  await page.getByRole("button", { name: "Rows" }).click();
+  await page.getByRole("button", { name: "Rows", exact: true }).click();
   await expect(page.locator(".projects-access-tr").first()).toContainText("nova");
   await expect(page.locator(".projects-access-card")).toHaveCount(0);
 
@@ -149,7 +152,11 @@ test("the ledger, the views, and the bulk band all drive the same map", async ({
   // Back to cards, then bulk-set both repositories to Full in one action.
   await page.getByRole("button", { name: "Grid" }).click();
   await page.getByRole("button", { name: "Select" }).click();
-  await page.getByLabel("Select Coven Cave").check();
+  const checkbox = page.getByRole("checkbox", { name: "Select Coven Cave" });
+  await expect(checkbox).toHaveAttribute("data-slot", "checkbox");
+  await checkbox.focus();
+  await checkbox.press("Space");
+  await expect(checkbox).toBeChecked();
   await page.getByLabel("Select Coven Docs").check();
   await expect(page.locator(".projects-access-bulk-count")).toHaveText("2 selected");
   await page.getByRole("button", { name: "Set full" }).click();
@@ -158,7 +165,7 @@ test("the ledger, the views, and the bulk band all drive the same map", async ({
     .toBe(3);
 });
 
-test("search filters cards and the ledger still spans the whole map", async ({ page }) => {
+test("search filters cards and the ledger still spans the whole map", { tag: "@canonical-search" }, async ({ page, isMobile }, testInfo) => {
   await openProjectAccess(page, [
     { familiarId: "nova", projectId: "repo-docs", access: "read" },
     { familiarId: "nova", projectId: "ws-nova", access: "write" },
@@ -169,13 +176,23 @@ test("search filters cards and the ledger still spans the whole map", async ({ p
   await disclosure.click();
   await expect(opencoven.locator(".projects-access-card")).toHaveCount(0);
 
-  await page.getByLabel("Find a project").fill("docs");
+  const search = page.getByRole("searchbox", { name: "Find a project" });
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveAttribute("data-slot", "input");
+  await expect(search.locator("..")).toHaveAttribute("data-slot", "search-field");
+  if (isMobile) {
+    expect(await search.evaluate((input) => input.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    expect(await search.evaluate((input) => parseFloat(getComputedStyle(input).fontSize))).toBeGreaterThanOrEqual(16);
+  }
+  await search.fill("docs");
   await expect(page.locator(".projects-access-card")).toHaveCount(1);
   await expect(page.getByText("Coven Docs", { exact: true })).toBeVisible();
   await expect(organizationSection(page, "familiars")).toHaveCount(0);
   const searchDisclosure = opencoven.getByRole("button", {
     name: "OpenCoven projects shown for search",
   });
+  await search.locator("..").screenshot({ path: testInfo.outputPath("project-search.png") });
   await expect(searchDisclosure).toBeDisabled();
   await expect(searchDisclosure).toHaveAttribute("aria-expanded", "true");
 

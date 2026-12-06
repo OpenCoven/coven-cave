@@ -1,5 +1,7 @@
 "use client";
 
+import { Button as CaveAction } from "@/components/ui/button";
+import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/chat-spec-card.css";
 
 import {
@@ -218,22 +220,22 @@ export function ChatMarkdownReader({
           {headerActions}
           {markdown ? (
             <>
-              <button
+              <CaveAction
                 type="button"
-                className="ui-btn ui-btn--ghost ui-btn--sm focus-ring"
+                variant="ghost" size="sm" className="focus-ring"
                 onClick={() => void copy()}
               >
                 <Icon name="ph:copy" width={14} aria-hidden />
                 Copy
-              </button>
-              <button
+              </CaveAction>
+              <CaveAction
                 type="button"
-                className="ui-btn ui-btn--ghost ui-btn--sm focus-ring"
+                variant="ghost" size="sm" className="focus-ring"
                 onClick={download}
               >
                 <Icon name="ph:download-simple" width={14} aria-hidden />
                 Markdown
-              </button>
+              </CaveAction>
             </>
           ) : null}
           <button
@@ -285,10 +287,11 @@ export function ChatMarkdownReader({
               ) : markdown ? (
                 <>
                   {metadata ? (
-                    <details className="chat-spec-reader__metadata">
-                      <summary className="focus-ring">Document details</summary>
-                      <pre>{metadata}</pre>
-                    </details>
+                    <Disclosure className="chat-spec-reader__metadata" summary="Document details" preview={disclosureCount(metadata.trimEnd().split("\n").length, "line")}>
+                      <DisclosureSection>
+                        <pre>{metadata}</pre>
+                      </DisclosureSection>
+                    </Disclosure>
                   ) : null}
                   <MarkdownBlock
                     text={parsedDocument.body}

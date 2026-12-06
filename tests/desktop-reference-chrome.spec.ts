@@ -1,7 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { setup } from "./chat-context-fixture";
+import { SHELL_NAV_MIN_PX, SHELL_NAV_MAX_PX } from "../src/components/shell-layout";
 
-test("reference rail keeps named navigation and a true closed state at desktop widths", async ({ page }) => {
+async function expectExpandedRail(nav: Locator) {
+  await expect.poll(async () => {
+    const width = Math.round((await nav.boundingBox())?.width ?? 0);
+    return width >= SHELL_NAV_MIN_PX && width <= SHELL_NAV_MAX_PX;
+  }).toBe(true);
+}
+
+test("reference rail keeps named navigation and accessible compact navigation at desktop widths", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await setup(page);
   // Browser coverage of the native CSS only; real window behavior is a
@@ -11,19 +19,20 @@ test("reference rail keeps named navigation and a true closed state at desktop w
     document.documentElement.dataset.trafficLights = "visible";
   });
   const nav = page.locator(".shell-nav-panel");
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
-  await expect.poll(async () => Math.round((await nav.locator("..").boundingBox())!.width)).toBe(48);
+  await expectExpandedRail(nav);
+  const width = (await nav.boundingBox())!.width;
+  await expect.poll(async () => (await nav.locator("..").boundingBox())!.width).toBeCloseTo(width, 0);
   await expect.poll(() => page.locator(".shell-root").evaluate((node) =>
     parseFloat(getComputedStyle(node).getPropertyValue("--shell-nav-chrome-width")),
-  )).toBeCloseTo(48, 0);
+  )).toBeCloseTo(width, 0);
   const primary = page.getByRole("navigation", { name: "Primary", exact: true });
-  const home = primary.getByRole("button", { name: "Home", exact: true });
-  await expect(home).toBeVisible();
+  const chat = primary.getByRole("button", { name: "Chat", exact: true });
+  await expect(chat).toBeVisible();
+  await expect(chat).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: test.info().outputPath("reference-desktop-preview.png") });
-  await home.focus();
+  await chat.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(primary.getByRole("button", { name: "Chat", exact: true })).toBeFocused();
-  await expect(primary.getByRole("button", { name: "Chat", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(primary.getByRole("button", { name: "Familiar", exact: true })).toBeFocused();
   await expect(primary.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
   const scopeLabels = page.locator(".workspace-titlebar-context :is(.cave-project-picker__trigger-label, .familiar-switcher__trigger-label)");
   const expectShortScopeLabelsFit = async () => {
@@ -36,9 +45,11 @@ test("reference rail keeps named navigation and a true closed state at desktop w
 
   await page.getByRole("button", { name: "Close navigation", exact: true }).click();
   await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(0);
-  await expect(primary).toBeHidden();
+  const compact = page.getByRole("complementary", { name: "Compact sidebar" });
+  await expect.poll(async () => Math.round((await compact.boundingBox())!.width)).toBe(48);
+  await expect(compact.getByRole("button", { name: "Chat", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
+  await expectExpandedRail(nav);
 
   for (const appearance of ["light", "tide", "dark"]) {
     await page.evaluate((appearance) => {
@@ -46,43 +57,45 @@ test("reference rail keeps named navigation and a true closed state at desktop w
       document.documentElement.dataset.theme = appearance === "tide" ? "tide" : "coven";
     }, appearance);
     await page.setViewportSize({ width: 1024, height: 768 });
-    await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
+    await expectExpandedRail(nav);
     const body = await page.locator(".shell-body").boundingBox();
     expect(body!.y).toBeGreaterThanOrEqual(48);
     expect(body!.y + body!.height).toBeLessThanOrEqual(768);
-    const project = page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch project:/ });
-    const box = await project.boundingBox();
+    const familiar = page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch familiar/ });
+    const box = await familiar.boundingBox();
     expect(box!.width).toBeGreaterThan(40);
     expect(box!.x + box!.width).toBeLessThanOrEqual(1024);
     await expectShortScopeLabelsFit();
-    await project.click();
-    await expect(page.locator(".cave-project-picker__row").filter({ hasText: "Context alpha" }).first()).toBeVisible();
+    await familiar.click();
+    await expect(page.getByRole("option").filter({ hasText: "Cody" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(project).toBeFocused();
+    await expect(familiar).toBeFocused();
     await page.screenshot({ path: test.info().outputPath(`reference-rail-narrow-${appearance}.png`) });
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await home.focus();
-  await expect(home).toBeFocused();
+  await chat.focus();
+  await expect(chat).toBeFocused();
   await page.screenshot({ path: test.info().outputPath("reference-rail-focus-reduced-motion.png") });
 
+  // The list intentionally takes priority in narrow windows. Isolate the main navigation preference.
+  await page.getByRole("button", { name: "Collapse chat list", exact: true }).click();
   for (const open of [true, false]) {
     if (!open) await page.getByRole("button", { name: "Close navigation", exact: true }).click();
     await page.setViewportSize({ width: 1023, height: 768 });
     await expect(page.locator(".workspace-titlebar-context")).toBeHidden();
     await page.setViewportSize({ width: 1024, height: 768 });
-    await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(open ? 48 : 0);
+    if (open) await expectExpandedRail(nav);
+    else await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(0);
     await expect(page.getByRole("button", { name: open ? "Close navigation" : "Expand navigation", exact: true })).toHaveAttribute("aria-expanded", String(open));
   }
 
-  // A native appearance visit must not replace the browser's labeled layout.
+  // The browser retains compact navigation and can reopen its labeled layout.
   await page.evaluate(() => { delete document.documentElement.dataset.tauriTitlebar; });
   await page.setViewportSize({ width: 1440, height: 900 });
-  // The independent browser group keeps its own initially closed policy.
   await expect(page.getByRole("button", { name: "Expand navigation", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(188);
-  await expect(primary.locator(".sidebar-folder-label").filter({ hasText: /^Home$/ })).toHaveCSS("position", "static");
+  await expectExpandedRail(nav);
+  await expect(primary.locator(".sidebar-folder-label").filter({ hasText: /^Chat$/ })).toHaveCSS("position", "static");
 });
 
 test("long native context labels stay clear of search after reload", async ({ page }) => {
@@ -94,23 +107,20 @@ test("long native context labels stay clear of search after reload", async ({ pa
     });
   });
   await setup(page);
-  const longName = "A deliberately long project name for the narrow desktop window";
-  await page.route("**/api/projects", async (route) => {
-    const now = new Date().toISOString();
-    await route.fulfill({ json: { ok: true, projects: [{ id: "alpha", name: longName, root: "/context/alpha", access: "write", createdAt: now, updatedAt: now }] } });
-  });
+  const longName = "A deliberately long familiar name for the narrow desktop window";
+  await page.route("**/api/familiars**", route => route.fulfill({ json: {
+    ok: true, familiars: [{ id: "cody", display_name: longName, role: "Code Familiar", status: "active" }],
+  } }));
   await page.reload();
   await page.waitForFunction(() => {
     window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
     return document.querySelector(".chat-surface") !== null;
   });
   await expect(page.locator(".chat-surface")).toBeVisible();
-  const project = page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch project:/ });
-  await project.click();
-  // Filtering removes the intentional Recent/All projects duplicates.
-  await page.getByRole("textbox", { name: "Filter projects", exact: true }).fill(longName);
-  await page.locator(".cave-project-picker__row").filter({ hasText: longName }).locator(".ui-popover-item").click();
-  await expect(project).toHaveAccessibleName(`Switch project: ${longName}, Full access`);
+  const familiar = page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch familiar/ });
+  await familiar.click();
+  await page.getByRole("option").filter({ hasText: longName }).click();
+  await expect(familiar).toHaveAccessibleName(new RegExp(longName));
   const context = await page.locator(".workspace-titlebar-context").boundingBox();
   const search = await page.locator(".shell-top .menu-bar__search").boundingBox();
   expect(context!.x + context!.width).toBeLessThanOrEqual(search!.x);
@@ -123,10 +133,67 @@ test("open native rail survives a fullscreen-sized window restoration", async ({
   await setup(page);
   await page.evaluate(() => { document.documentElement.dataset.tauriTitlebar = ""; });
   const nav = page.locator(".shell-nav-panel");
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
+  await expectExpandedRail(nav);
   await page.setViewportSize({ width: 3840, height: 2160 });
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
+  await expectExpandedRail(nav);
   await page.setViewportSize({ width: 1320, height: 820 });
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(48);
+  await expectExpandedRail(nav);
   await expect(page.getByRole("button", { name: "Close navigation", exact: true })).toHaveAttribute("aria-expanded", "true");
+});
+
+test("collapsed rail sits one step below the panel floor in dark, light and a non-default palette", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  const compact = page.getByRole("complementary", { name: "Compact sidebar" });
+  // Paint a computed colour and read it back, so color-mix() and oklch()
+  // values compare as the sRGB the browser actually renders.
+  const read = () => compact.evaluate((rail) => {
+    const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+    const luminance = (color: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const probe = document.body.appendChild(document.createElement("span"));
+    probe.style.background = "var(--bg-panel)";
+    const panel = luminance(getComputedStyle(probe).backgroundColor);
+    probe.remove();
+    const surface = luminance(getComputedStyle(rail).backgroundColor);
+    const contrast = (color: string) => {
+      const other = luminance(color);
+      return (Math.max(surface, other) + 0.05) / (Math.min(surface, other) + 0.05);
+    };
+    return {
+      panel,
+      surface,
+      idle: contrast(getComputedStyle(rail.querySelector(".sidebar-folder-row:not(.sidebar-folder-row--active)")!).color),
+      active: contrast(getComputedStyle(rail.querySelector(".sidebar-folder-row--active")!).color),
+    };
+  });
+
+  for (const appearance of ["dark", "light", "tide"]) {
+    await page.evaluate((appearance) => {
+      document.documentElement.dataset.mode = appearance === "light" ? "light" : "dark";
+      document.documentElement.dataset.theme = appearance === "tide" ? "tide" : "coven";
+    }, appearance);
+    await expect(page.locator(".shell-nav-panel")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath(`rail-expanded-${appearance}.png`) });
+
+    await page.getByRole("button", { name: "Close navigation", exact: true }).click();
+    await expect.poll(async () => Math.round((await compact.boundingBox())?.width ?? 0)).toBe(48);
+    const colors = await read();
+    expect(colors.surface, `${appearance}: the rail is darker than the panel floor`).toBeLessThan(colors.panel);
+    // Icons are the rail's only content: keep them at the non-text minimum.
+    expect(colors.idle, `${appearance}: idle icons stay legible`).toBeGreaterThanOrEqual(3);
+    expect(colors.active, `${appearance}: the current destination stays legible`).toBeGreaterThanOrEqual(4.5);
+    await page.screenshot({ path: test.info().outputPath(`rail-collapsed-${appearance}.png`) });
+
+    await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
+    await expect(compact).toBeHidden();
+  }
 });

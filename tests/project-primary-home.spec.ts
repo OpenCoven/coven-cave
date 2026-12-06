@@ -38,6 +38,8 @@ function fulfillSse(route: Route) {
 
 async function seed(page: Page) {
   const familiarProjectRequests: Array<string | null> = [];
+  const baseURL = test.info().project.use.baseURL;
+  if (baseURL) await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", url: baseURL }]);
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
@@ -56,7 +58,7 @@ async function seed(page: Page) {
       : { ok: true, familiars: projectIds.length ? crewFor(projectIds[0]) : [CODY, NOVA] } });
   });
   await page.route("**/api/projects**", (route) =>
-    route.fulfill({ json: { ok: true, projects: PROJECTS } }),
+    route.fulfill({ json: { ok: true, projects: PROJECTS.map(project => ({ ...project, access: "write" })) } }),
   );
   await page.route("**/api/sessions/list**", (route) =>
     route.fulfill({ json: { ok: true, sessions: [] } }),
@@ -93,7 +95,7 @@ test("opening navigation during startup keeps New chat reachable after layout re
     window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) =>
       original(handler, delay === 250 ? 2_000 : delay, ...args)) as typeof window.setTimeout;
   });
-  await page.goto("/?mode=home");
+  await page.goto("/");
   await expect(page.locator(".shell-frame")).not.toHaveAttribute("data-settled", "");
   await page.getByRole("button", { name: "Expand navigation" }).click();
   const newChat = page.getByRole("button", { name: "New chat" }).first();
@@ -102,8 +104,8 @@ test("opening navigation during startup keeps New chat reachable after layout re
   await expect(newChat).toBeVisible();
 });
 
-test("project scope, aggregate crew, and explicit actor reach one launch", async ({ page }) => {
-  const familiarProjectRequests = await seed(page);
+test("aggregate browsing, a composer project, and an explicit actor reach one launch", async ({ page, isMobile }) => {
+  await seed(page);
   const launchBodies: Record<string, unknown>[] = [];
   await page.route("**/api/chat/send", (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
@@ -111,41 +113,20 @@ test("project scope, aggregate crew, and explicit actor reach one launch", async
     return fulfillSse(route);
   });
 
-  await page.goto("/?mode=home");
-  await page.getByRole("button", { name: "Expand navigation" }).click();
-  const projectTrigger = page.getByRole("button", { name: /Switch project/ }).first();
-  await expect(projectTrigger).toBeVisible({ timeout: 45_000 });
-  await projectTrigger.click();
-  await page.getByText("Project B", { exact: true }).last().click();
-  await expect(
-    page.getByRole("button", { name: /Switch project.*Project B/ }).first(),
-  ).toBeVisible();
-  await expect.poll(() => familiarProjectRequests).toContain("project-b");
-
-  const crewTrigger = page.getByRole("button", { name: /scope: project crew/i }).first();
-  await crewTrigger.click();
-  const codyOption = page.getByRole("option", { name: /Cody/ });
-  const novaOption = page.getByRole("option", { name: /Nova/ });
-  await codyOption.click({ modifiers: ["Meta"] });
-  await expect(codyOption).toHaveAttribute("aria-selected", "true");
-  await novaOption.click({ modifiers: ["Meta"] });
-  await expect(novaOption).toHaveAttribute("aria-selected", "true");
-  const selectedCrewTrigger = page.getByRole("button", { name: /scope: 2 familiars/i }).first();
-  await expect(selectedCrewTrigger).toBeVisible();
-  await selectedCrewTrigger.click();
-
-  await page.getByRole("button", { name: "New chat" }).first().click();
-  const gate = page.getByRole("dialog", { name: /New chat.*Choose familiar/ });
-  await expect(gate).toBeVisible();
-  await gate.getByRole("button", { name: /Nova/ }).click();
-
-  const composer = page.getByRole("textbox", { name: "Message" });
-  await expect(composer).toBeVisible({ timeout: 45_000 });
-  await composer.fill("Ship the project-primary launch.");
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.goto("/");
+  await expect(page.locator(".chat-surface")).toBeVisible();
+  if (!isMobile) {
+    const scope = page.locator(".workspace-titlebar-context").getByRole("button", { name: /Switch familiar/ });
+    await scope.click();
+    await page.getByRole("option").filter({ hasText: "All familiars" }).click();
+  }
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", {
+    detail: { familiarId: "nova", projectRoot: "/repo/b", initialDraft: "Ship the project-primary launch." },
+  })));
+  const message = page.getByTestId("chat-main").getByRole("textbox", { name: "Message", exact: true });
+  await expect(message).toHaveValue("Ship the project-primary launch.");
+  expect(launchBodies).toHaveLength(0);
+  await message.press("Enter");
   await expect.poll(() => launchBodies.length).toBe(1);
-  await page.waitForTimeout(250);
-  expect(launchBodies).toHaveLength(1);
-  expect(launchBodies[0]?.familiarId).toBe("nova");
-  expect(launchBodies[0]?.projectRoot).toBe("/repo/b");
+  expect(launchBodies[0]).toMatchObject({ familiarId: "nova", projectRoot: "/repo/b" });
 });

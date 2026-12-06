@@ -9,11 +9,18 @@
  * caller does not render this at all below two steps.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
 import type { CSSProperties } from "react";
 import { Icon } from "@/lib/icon";
 import { chainHold, stageName, type ChartStep } from "./chart-room-model";
 
 export type ChainShape = "strip" | "diagram";
+
+const CHAIN_SHAPES = [
+  { value: "strip", label: <><Icon name="ph:list-numbers" aria-hidden />Steps</>, title: "The route as an ordered list, root first" },
+  { value: "diagram", label: <><Icon name="ph:graph" aria-hidden />Diagram</>, title: "The same work as a flow diagram, branches and all" },
+] as const;
 
 type Standing = "done" | "cleared" | "hold" | "ahead";
 
@@ -69,37 +76,27 @@ export function ChartRoomChain({
         <Icon name="ph:steps" width={13} height={13} aria-hidden />
         <span className="cr-eyebrow cr-eyebrow--accent">Chain</span>
         <span className="cr-chain__summary">{summary}</span>
-        <span className="cr-seg">
-          <button
-            type="button"
-            className="cr-seg__btn focus-ring"
-            aria-pressed={shape === "strip"}
-            title="The route as an ordered list, root first"
-            onClick={() => onShape("strip")}
-          >
-            <Icon name="ph:list-numbers" width={10} height={10} aria-hidden /> Steps
-          </button>
-          <button
-            type="button"
-            className="cr-seg__btn focus-ring"
-            aria-pressed={shape === "diagram"}
-            title="The same work as a flow diagram, branches and all"
-            onClick={() => onShape("diagram")}
-          >
-            <Icon name="ph:graph" width={10} height={10} aria-hidden /> Diagram
-          </button>
-        </span>
-        <button type="button" className="cr-btn focus-ring" onClick={onOpenStep}>
-          <Icon name="ph:arrows-out-simple" width={10} height={10} aria-hidden /> Open step
-        </button>
-        <button
+        <SegmentedControl
+          aria-label="Chain view"
+          density="compact"
+          options={CHAIN_SHAPES}
+          value={shape}
+          onValueChange={onShape}
+        />
+        <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onOpenStep}>
+          <Icon name="ph:arrows-out" width={10} height={10} aria-hidden /> Open step
+        </CovenButton>
+        <CovenButton
+          variant="ghost"
+          density="compact"
+          size="icon"
           type="button"
-          className="cr-icon-btn focus-ring"
+          className="focus-ring"
           aria-label="Close the chain breakdown"
           onClick={onClose}
         >
           <Icon name="ph:x" width={11} height={11} aria-hidden />
-        </button>
+        </CovenButton>
       </div>
 
       {shape === "diagram" ? (

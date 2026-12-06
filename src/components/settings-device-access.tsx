@@ -1,5 +1,7 @@
 "use client";
 
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessCode,
@@ -17,7 +19,6 @@ import { ErrorState } from "@/components/ui/error-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { Icon } from "@/lib/icon";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 import type { DeviceAccessSnapshot } from "@/lib/server/device-access/contract";
 import "@/styles/device-access.css";
@@ -286,10 +287,11 @@ export function SettingsDeviceAccess({ onPolicyChange }: { onPolicyChange?: () =
         <textarea id="allowed-device-tailnets" className="focus-ring" rows={3} value={tailnets}
           onChange={(event) => setTailnets(event.target.value)} placeholder="example.ts.net" />
         <p className="device-access__hint">Enter exact tailnet DNS suffixes, one per line. No wildcards. Removing a tailnet revokes its devices; adding it again does not restore their access.</p>
-        {!data.enabled ? <label className="device-access__consent">
-          <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="focus-ring" />
-          Replace existing remote invite access. Every remote device must request approval again.
-        </label> : null}
+        {!data.enabled && (
+          <Checkbox className="device-access__consent" checked={consent} onCheckedChange={setConsent}>
+            Replace existing remote invite access. Every remote device must request approval again.
+          </Checkbox>
+        )}
         <div className="device-access__actions">
           <Button size="sm" type="submit" disabled={busy || (!data.enabled && !consent)}>Save tailnets</Button>
           <Button size="sm" variant="ghost" type="button" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button>
@@ -322,21 +324,18 @@ export function SettingsDeviceAccess({ onPolicyChange }: { onPolicyChange?: () =
               </AccessLedger>
             )}
           </div>
-          <details className="access-history">
-            <summary className="focus-ring access-history__summary">
-              <Icon name="ph:caret-down" width={12} height={12} className="access-history__caret" aria-hidden />
-              Access history
-              <span className="device-access__count">{data.events.length}</span>
-            </summary>
-            <p className="device-access__hint">Recent events are shown below. Credentials are never included. Request IDs connect admission and completion records.</p>
-            {data.events.length === 0 ? (
-              <p className="device-access__empty">No events recorded yet.</p>
-            ) : (
-              <ol className="access-history__list">
-                {data.events.map((event) => <HistoryEvent key={event.id} event={event} />)}
-              </ol>
-            )}
-          </details>
+          <Disclosure className="access-history" summary="Access history" preview={data.events.length}>
+            <DisclosureSection>
+              <p className="device-access__hint">Recent events are shown below. Credentials are never included. Request IDs connect admission and completion records.</p>
+              {data.events.length === 0 ? (
+                <p className="device-access__empty">No events recorded yet.</p>
+              ) : (
+                <ol className="access-history__list">
+                  {data.events.map((event) => <HistoryEvent key={event.id} event={event} />)}
+                </ol>
+              )}
+            </DisclosureSection>
+          </Disclosure>
         </>
       ) : !error ? (
         <div className="device-access__loading" role="status" aria-busy="true">

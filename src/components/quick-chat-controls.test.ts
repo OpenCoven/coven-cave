@@ -78,11 +78,11 @@ assert.match(
   "only Quick Chat's latest non-local assistant turn can announce lifecycle changes",
 );
 // #6034: Quick Chat renders the shared Run details disclosure, so the
-// response metadata is a native <details> with a focusable summary.
+// response metadata uses the shared button and visible summary.
 const responseMetadataComponent = readFileSync(new URL("./response-run-details.tsx", import.meta.url), "utf8");
 assert.match(
   responseMetadataComponent,
-  /<details[\s\S]*?data-turn-run-details=\{true\}[\s\S]*?<summary className="focus-ring">/,
+  /<DisclosurePanel[\s\S]*?data-turn-run-details=\{true\}[\s\S]*?summary="Run details" preview=\{details\.facts/,
   "response metadata is a native disclosure with a focusable summary",
 );
 assert.doesNotMatch(
@@ -245,12 +245,12 @@ assert.match(
 // into a read-only badge that names the selection (dropdown only when unset).
 assert.match(
   source,
-  /selectedProject \? \(\s*<span[\s\S]*?aria-label=\{`Project: \$\{selectedProjectName\}, \$\{selectedProjectAccess\} access \(locked for this chat\)`\}[\s\S]*?\) : \(\s*<QuickChatSelect[\s\S]*?label="Project"/,
+  /projectLocked \? \(\s*<span[\s\S]*?aria-label=\{selectedProjectName \? `Project: \$\{selectedProjectName\}, \$\{selectedProjectAccess\} access \(locked for this chat\)`[\s\S]*?\}[\s\S]*?\) : \(\s*<QuickChatSelect[\s\S]*?label="Project"/,
   "a selected project renders as a locked read-only badge instead of the picker menu",
 );
 assert.match(
   source,
-  /title=\{selectedProject\.root\}/,
+  /title=\{selectedProject\?\.root\}/,
   "the locked project badge reveals the full root path on hover",
 );
 assert.match(
@@ -260,13 +260,13 @@ assert.match(
 );
 assert.match(
   source,
-  /projectsLoading && projects\.length === 0[\s\S]*label: "Loading projects…"/,
+  /projectsLoading \|\| projectsError[\s\S]*?"Loading projects…"/,
   "project select shows a loading placeholder while scoped projects are fetching",
 );
 assert.doesNotMatch(
   source,
-  /label: "No project"/,
-  "quick chat must not offer a project-free launch",
+  /label: "Familiar workspace"/,
+  "quick chat offers registered projects",
 );
 assert.match(
   source,
@@ -560,12 +560,12 @@ assert.match(
   assert.ok(launchGateIndex < queueIndex, "an invalid quick-chat send is rejected before queue or draft mutation");
   assert.match(
     hook,
-    /target\.familiarId !== selectedFamiliarId && !activeSendRef\.current[\s\S]*setSelectedProjectRoot\(null\)[\s\S]*setDraft\(raw\)[\s\S]*Choose a project/,
+    /target\.familiarId !== selectedFamiliarId && !activeSendRef\.current[\s\S]*setSelectedProjectRoot\(undefined\)[\s\S]*setDraft\(raw\)[\s\S]*Review the project/,
     "an @mention familiar switch clears the old project and preserves the draft before any launch",
   );
   assert.match(
     hook,
-    /projectRoot: selectedProjectRoot \?\? undefined/,
+    /projectRoot: selectedProjectRoot,/,
     "quick chat forwards the selected project root to the chat bridge",
   );
   assert.match(
@@ -672,10 +672,10 @@ assert.match(
     /ariaDescribedBy=\{projectAttention \? projectHintId : undefined\}\s*\n\s*triggerIcon="ph:folder"/,
     "the closed project trigger carries the folder glyph so it reads as the project field",
   );
-  assert.match(
+  assert.doesNotMatch(
     source,
-    /\{ value: "__choose__", label: "Choose project…", disabled: true \},/,
-    "the disabled placeholder row in the menu stays iconless, so it never looks like a project",
+    /\{ value: "__none__", label: "Familiar workspace" \}/,
+    "the picker has no synthetic workspace choice",
   );
   assert.match(
     primitives,
@@ -689,7 +689,7 @@ assert.match(
   );
   assert.match(
     source,
-    /import "@\/styles\/home-composer\.css";[\s\S]{0,400}import "@\/styles\/quick-chat\.css";/,
+    /import "@\/styles\/cave-composer\.css";[\s\S]{0,800}import "@\/styles\/quick-chat\.css";/,
     "Quick Chat's sheet is component-imported after the composer sheets it overrides",
   );
   assert.match(

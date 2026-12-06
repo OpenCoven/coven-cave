@@ -6,7 +6,7 @@ const read = (name: string) => readFile(new URL(name, import.meta.url), "utf8");
 
 test("browser tabs are a tablist exposing name + selected state", async () => {
   const src = await read("./browser-pane.tsx");
-  assert.match(src, /aria-label=\{tabTitles\[tab\.id\] \?\? tab\.title \?\? tab\.url\}/);
+  assert.match(src, /aria-label=\{title\}/);
   assert.match(src, /role="tablist" aria-orientation="vertical"/);
   assert.match(src, /role="tab"/);
   assert.match(src, /aria-selected=\{isActive\}/);
@@ -99,8 +99,8 @@ test("table lightbox traps Tab and restores focus to its trigger (CHAT-D11-02)",
   // keyboard focus to <body> and Tab walks the page behind the dialog.
   const src = await read("./message-dom-wiring.ts");
   const fn = src.slice(src.indexOf("function openTableLightbox"));
-  assert.match(fn, /const returnFocus = document\.activeElement instanceof HTMLElement \? document\.activeElement : null;/);
-  assert.match(fn, /returnFocus\?\.focus\(\);/, "dismiss must restore focus to the Expand trigger");
+  assert.match(fn, /captureViewerFocus\(trigger, "\.cave-table-expand-btn"\)/, "track the opener across Markdown replacement");
+  assert.match(fn, /overlay\.remove\(\);\s+restoreFocus\(\);/, "restore focus after dismissing the dialog");
   assert.match(fn, /event\.key !== "Tab"/, "keydown handler must intercept Tab");
   assert.match(fn, /querySelectorAll<HTMLElement>\(FOCUSABLE\)/, "trap must cycle the shared FOCUSABLE set");
   assert.match(fn, /\(event\.shiftKey \? last : first\)\.focus\(\);/, "escaped focus must be recaptured into the dialog");
@@ -114,7 +114,7 @@ test("backdrop matchAccent switch carries its own accessible name (cave-rc09)", 
   const src = await read("./backdrop-settings.tsx");
   assert.match(
     src,
-    /role="switch"\s*aria-checked=\{prefs\.matchAccent\}\s*aria-label="Match accent to the image"/,
+    /<Switch\b\s*checked=\{prefs\.matchAccent\}\s*aria-label="Match accent to the image"/,
     "the matchAccent switch must carry an explicit aria-label",
   );
 });

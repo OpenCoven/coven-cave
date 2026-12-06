@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const loginDialog = readFileSync(new URL("./github-login-dialog.tsx", import.meta.url), "utf8");
 const source = [
   readFileSync(new URL("./github-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./github-view-data.ts", import.meta.url), "utf8"),
@@ -79,7 +80,7 @@ assert.match(
   "keydown handler skips when an input/textarea is focused",
 );
 
-// PAT chrome (§8): while unconnected, a visible "Add PAT" setup CTA renders;
+// PAT chrome (§8): while unconnected, a visible "Sign in with GitHub" setup CTA renders;
 // once connected, PAT management is an occasional verb and lives in the
 // header overflow menu.
 assert.doesNotMatch(
@@ -89,8 +90,8 @@ assert.doesNotMatch(
 );
 assert.match(
   source,
-  /\{!patStatus\?\.hasPat \? \(\s*<Button[\s\S]{0,300}?Add PAT/,
-  "disconnected state keeps the visible Add PAT setup CTA",
+  /\{!patStatus\?\.hasPat \? \(\s*<Button[\s\S]{0,300}?Sign in with GitHub/,
+  "disconnected state keeps the visible Sign in with GitHub setup CTA",
 );
 assert.match(
   source,
@@ -382,13 +383,7 @@ assert.doesNotMatch(
   "GitHub header no longer reserves a gutter for the retired floating panel toggle",
 );
 
-// Setup Save accepts a username-only submission (public data, no PAT) — the
-// disabled gate must mirror save()'s "PAT OR username" rule, not require a PAT.
-assert.match(
-  source,
-  /disabled=\{\(!pat\.trim\(\) && !usernameInput\.trim\(\)\) \|\| saving\}/,
-  "Save is enabled when either a PAT or a username is entered (not PAT-only)",
-);
+assert.match(loginDialog, /authorize\("start"\)/, "sign-in starts a GitHub authorization request");
 // The filter row is the shared segment Tabs, labelled for assistive tech.
 assert.match(
   source,
@@ -532,21 +527,7 @@ assert.match(source, /aria-label="Search GitHub items by title, repo, or number"
 assert.match(source, /No items match/, "a no-match query gets its own empty state");
 assert.match(boardCss, /\.gh-search \{/, "the search box is styled to match the toolbar controls");
 
-assert.match(
-  source,
-  /import \{ openExternalUrl \} from "@\/lib\/open-external"/,
-  "PAT setup imports the system-browser opener",
-);
-assert.match(
-  source,
-  /onClick=\{\(\) => void openExternalUrl\(GITHUB_PAT_URL\)\}/,
-  "PAT setup opens token creation on github.com outside the local app surface",
-);
-assert.doesNotMatch(
-  source,
-  /href="https:\/\/github\.com\/settings\/tokens\/new/,
-  "PAT setup no longer relies on a plain anchor that can stay inside localhost",
-);
+assert.match(loginDialog, /openSystemBrowserUrl\("https:\/\/github\.com\/login\/device"/, "OAuth approval opens in the system browser");
 assert.match(
   source,
   /onSaved=\{\(\) => \{[\s\S]*?invalidateSurfaceResources\("github:pat", "github:activity"\);[\s\S]*?void fetchPatStatus\(\);[\s\S]*?setShowPatModal\(false\);/,
@@ -621,8 +602,10 @@ assert.doesNotMatch(
 assert.doesNotMatch(
   source,
   /w-full rounded-lg border border-\[var\(--border-hairline\)\] bg-\[var\(--bg-base\)\]/,
-  "PAT modal inputs use .gh-input class, not inline Tailwind",
+  "PAT modal fields inherit the shared input presentation",
 );
+
+assert.doesNotMatch(loginDialog, /type="password"|gh-pat-token/, "OAuth sign-in does not request a personal token");
 
 // ── Workspace split: resizable + collapsible + measured-width responsive ──────
 // The detail sidepanel is a react-resizable-panels Panel behind a drag
@@ -709,7 +692,6 @@ assert.doesNotMatch(
 }
 assert.match(source, /const pendingResolveRef = useRef\(new Map<string, boolean>\(\)\)/, "optimistic resolves are tracked for override");
 assert.match(source, /pending\.delete\(t\.id\); \/\/ API caught up — stop overriding/, "overrides drop once the API confirms");
-assert.match(source, /const closeUnlessSaving = \(\) => \{\s*\n\s*if \(!savingRef\.current\) onClose\(\);/, "the PAT modal defers dismissal while saving");
-assert.match(source, /onClick=\{closeUnlessSaving\}/, "the backdrop uses the saving-aware close");
+assert.match(loginDialog, /dismissOnBackdrop=\{!busy\} dismissOnEscape=\{!busy\}/, "dismissal waits for account changes");
 
 console.log("github-view-polish.test.ts OK");

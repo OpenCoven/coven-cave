@@ -144,17 +144,11 @@
         gap: 10px;
       }
 
-      details {
-        display: grid;
-        gap: 8px;
-        color: rgba(247, 247, 242, 0.72);
-        font-size: 13px;
-      }
-
-      summary {
-        min-height: 32px;
-        cursor: pointer;
-      }
+      .reveal-button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; color: inherit; text-align: left; background: transparent; border: 1px solid var(--border, rgba(128, 128, 128, .45)); border-radius: 8px; cursor: pointer; }
+      .reveal-button small { margin-inline-start: auto; font-weight: normal; }
+      .reveal-verb { font-size: 12px; }
+      .reveal-panel { padding: 12px 16px; line-height: 1.5; overflow-wrap: anywhere; }
+      .reveal-panel[hidden], .reveal-section[hidden] { display: none; }
 
       .error {
         min-height: 20px;
@@ -198,8 +192,9 @@
         On your computer, open CovenCave, click the phone icon, then scan the QR code
         or paste the invite link here.
       </p>
-      <details id="prereq">
-        <summary>First time here? Both devices need Tailscale</summary>
+      <section id="prereq" class="reveal-section">
+        <button class="reveal-button" type="button" aria-controls="prereq-panel" aria-expanded="false"><span>First time here? Both devices need Tailscale</span><small>3 steps</small><span class="reveal-verb" aria-hidden="true">Show</span></button>
+        <div class="reveal-panel" id="prereq-panel" hidden>
         <p>
           CovenCave talks to your desktop over your private Tailscale network —
           no cloud in between. Three steps, once:
@@ -209,7 +204,8 @@
           <li>Sign in with the same Tailscale account your desktop uses.</li>
           <li>Turn Tailscale on, then come back here and connect.</li>
         </ol>
-      </details>
+        </div>
+      </section>
       <section class="saved" id="saved-card" aria-live="polite">
         <strong>Saved connection</strong>
         <span id="saved-host"></span>
@@ -227,11 +223,13 @@
             required
           />
         </label>
-        <details>
-          <summary>Enter Tailscale URL manually</summary>
+        <section class="reveal-section">
+        <button class="reveal-button" type="button" aria-controls="manual-help" aria-expanded="false"><span>Enter Tailscale URL manually</span><small>Saved connection</small><span class="reveal-verb" aria-hidden="true">Show</span></button>
+        <div class="reveal-panel" id="manual-help" hidden>
           Use the plain .ts.net URL only after this app has already connected once
           or if CovenCave is running without an invite gate.
-        </details>
+        </div>
+      </section>
         <div class="actions">
           <button type="submit" id="connect-btn">Connect</button>
           <button class="secondary" id="paste-url" type="button">Paste invite link</button>
@@ -255,6 +253,22 @@
     </main>
 
     <script>
+      for (const trigger of document.querySelectorAll(".reveal-button")) {
+        const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+        function setExpanded(expanded) {
+          trigger.setAttribute("aria-expanded", String(expanded));
+          trigger.querySelector(".reveal-verb").textContent = expanded ? "Hide" : "Show";
+          panel.hidden = !expanded;
+        }
+        trigger.addEventListener("click", () => setExpanded(panel.hidden));
+        trigger.parentElement.addEventListener("keydown", event => {
+          if (event.key !== "Escape" || panel.hidden) return;
+          event.preventDefault();
+          setExpanded(false);
+          trigger.focus();
+        });
+      }
+
       (() => {
         const storageKey = "coven-cave:mobile-server-url";
         const form = document.getElementById("connect-form");

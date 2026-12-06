@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/lib/icon";
+
 import { useRef, useState } from "react";
 
 /* ─────────────────────────────────────────────────────────
@@ -122,17 +124,13 @@ export function FineTuneCard() {
           <span
             className="flex items-center gap-1.5 text-[length:var(--text-sm)] font-medium text-bui-green-text [animation:bui-pop-in_250ms_cubic-bezier(0.23,1,0.32,1)_both]!"
           >
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20 6L9 17l-5-5" />
-            </svg>
+            <Icon name="ph:check-bold" width={10} height={10} />
             Edited
           </span>
         ) : (
           <span className="flex items-center gap-1.5">
             <span className="flex size-4.5 items-center justify-center rounded-[5px] border border-bui-accent/30 bg-bui-accent-tint">
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="var(--bui-accent)">
-                <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />
-              </svg>
+              <Icon name="ph:sparkle-fill" width={9} height={9} />
             </span>
             <span
               className="bg-clip-text text-[length:var(--text-sm)] font-medium text-transparent [background-image:linear-gradient(90deg,_var(--bui-accent)_35%,_var(--bui-accent-ink)_50%,_var(--bui-accent)_65%)]! [background-size:200%_100%]! [animation:bui-shimmer-text_1.4s_linear_infinite]!"
@@ -197,13 +195,7 @@ export function FineTuneCard() {
             <span className={`text-[length:var(--text-sm)] ${typeValue !== "Select type" ? "text-bui-ink" : "text-bui-ink-3"}`}>
               {typeValue}
             </span>
-            <svg
-              width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--bui-ink-3)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-              className="transition-transform duration-200"
-              style={{ transform: menuOpen ? "rotate(180deg)" : "rotate(0)" }}
-            >
-              <path d="M6 9l6 6 6-6" />
-            </svg>
+            <Icon name="ph:caret-down" width={11} height={11} className="transition-transform duration-200" style={{ transform: menuOpen ? "rotate(180deg)" : "rotate(0)" }} />
           </button>
 
           {menuOpen && (

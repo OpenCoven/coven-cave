@@ -7,6 +7,7 @@ import { AuthedImage } from "@/components/ui/authed-image";
 import { useAuthedImageState } from "@/lib/authed-image";
 import { attachmentIcon, attachmentMediaKind, chatAttachmentSrc, type ChatAttachment } from "@/lib/chat-attachments";
 import { parseMarkdownReaderDocument } from "@/lib/document-reader";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import {
   FocusTrapPortalLayersContext,
@@ -117,14 +118,7 @@ function AttachmentLightbox({ attachment, onClose }: { attachment: ChatAttachmen
                 <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-secondary)]">{attachment.name}</span>
                 <span className="shrink-0 text-[length:var(--text-xs)] text-[var(--text-muted)]">{formatAttachmentBytes(attachment.size)}</span>
                 {attachment.truncated ? <span className="shrink-0 rounded bg-[color-mix(in_oklch,var(--color-warning)_40%,transparent)] px-1.5 py-0.5 text-[length:var(--text-2xs)] text-[var(--color-warning)]">truncated</span> : null}
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="focus-ring ml-2 flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-raised)]/60 hover:text-[var(--text-primary)]"
-                  aria-label="Close"
-                >
-                  <Icon name="ph:x-bold" width={11} />
-                </button>
+                <IconButton icon="ph:x" size="lg" aria-label="Close" onClick={onClose} />
               </div>
               {markdownDocument ? (
                 <div className="chat-attachment-reader">

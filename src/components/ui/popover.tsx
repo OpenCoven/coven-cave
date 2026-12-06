@@ -1,5 +1,7 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+
 import {
   createContext,
   useCallback,
@@ -13,6 +15,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { MenuSurface } from "@opencoven/ui/components/ui/dropdown-menu";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "@/lib/icon";
 import {
@@ -199,9 +202,10 @@ export function usePopoverInitialFocus(open: boolean, panelSelector: string) {
   useEffect(() => {
     if (!open) return;
     const focusFrame = requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLElement>(panelSelector)
-        ?.querySelector<HTMLElement>(
+      const panel = document.querySelector<HTMLElement>(panelSelector);
+      if (!panel || (document.activeElement && panel.contains(document.activeElement))) return;
+      panel
+        .querySelector<HTMLElement>(
           'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
         )
         ?.focus();
@@ -342,7 +346,7 @@ export function Popover({
 
     const next: CSSProperties = {
       position: "absolute",
-      minWidth: minWidth ?? r.width,
+      minWidth: Math.min(minWidth ?? r.width, Math.max(0, viewW - 2 * MARGIN)),
       // Never exceed the chosen side's visible space; scroll inside if it must. Floor
       // low (120px) rather than 160 so a keyboard-shrunk viewport still clamps inside
       // the visible band instead of disappearing under the keyboard.
@@ -355,11 +359,8 @@ export function Popover({
       next.top = r.bottom + offset;
     }
     // Horizontal clamp: keep both edges within the visible viewport.
-    if (isEnd) {
-      next.right = Math.max(MARGIN, window.innerWidth - r.right);
-    } else {
-      next.left = Math.max(MARGIN, Math.min(r.left, viewLeft + viewW - popW - MARGIN));
-    }
+    const anchorLeft = isEnd ? r.right - popW : r.left;
+    next.left = Math.max(viewLeft + MARGIN, Math.min(anchorLeft, viewLeft + viewW - popW - MARGIN));
     setStyle(next);
   }, [anchorRef, placement, offset, minWidth, scrollStrategy, compactAtHeight]);
 
@@ -455,7 +456,7 @@ export function Popover({
 
   return createPortal(
     <div className="ui-popover-portal">
-      <div
+      <MenuSurface
         ref={popoverRef}
         className={["ui-popover", className ?? ""].filter(Boolean).join(" ")}
         style={style}
@@ -490,7 +491,7 @@ export function Popover({
             </PortalLayerRootContext.Provider>
           </PopoverEscapeTreeContext.Provider>
         </PopoverLayersContext.Provider>
-      </div>
+      </MenuSurface>
     </div>,
     document.body,
   );
@@ -584,7 +585,7 @@ export function PopoverItem({
   const selectable = checked !== undefined;
   const selectableRole = checkedRole === "checkbox" ? "menuitemcheckbox" : "menuitemradio";
   return (
-    <button
+    <CovenButton variant="ghost"
       type="button"
       className={classes}
       onClick={onSelect}
@@ -600,7 +601,7 @@ export function PopoverItem({
       {selectable && checked ? (
         <Icon name="ph:check" width={12} aria-hidden className="ml-auto" />
       ) : null}
-    </button>
+    </CovenButton>
   );
 }
 
@@ -768,7 +769,7 @@ export function PopoverSubmenu({
 
   return (
     <>
-      <button
+      <CovenButton variant="ghost"
         ref={rowRef}
         type="button"
         className={["ui-popover-item ui-popover-subtrigger", className ?? ""].filter(Boolean).join(" ")}
@@ -815,11 +816,11 @@ export function PopoverSubmenu({
           </span>
         ) : null}
         <Icon name="ph:caret-right" width={11} aria-hidden className="ui-popover-subtrigger__caret" />
-      </button>
+      </CovenButton>
       {open && typeof document !== "undefined"
         ? createPortal(
             <div className="ui-popover-portal">
-              <div
+              <MenuSurface
                 ref={panelRef}
                 className="ui-popover ui-popover-submenu"
                 style={covered ? { ...style, visibility: "hidden" } : style}
@@ -854,7 +855,7 @@ export function PopoverSubmenu({
                     </PortalLayerDepthContext.Provider>
                   </div>
                 </PopoverLayersContext.Provider>
-              </div>
+              </MenuSurface>
             </div>,
             document.body,
           )

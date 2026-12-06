@@ -30,9 +30,12 @@ export function isCodeTerminalTall(heightPx: number, roomHeightPx: number | null
 
 /** The Taller/Shorter toggle: between the two presets, clamped to the room. */
 export function toggleCodeTerminalHeight(heightPx: number, roomHeightPx: number | null | undefined): number {
-  return isCodeTerminalTall(heightPx, roomHeightPx)
-    ? clampCodeTerminalHeight(CODE_TERMINAL_DEFAULT_HEIGHT_PX, roomHeightPx)
-    : clampCodeTerminalHeight(CODE_TERMINAL_TALL_HEIGHT_PX, roomHeightPx);
+  const tallHeight = clampCodeTerminalHeight(CODE_TERMINAL_TALL_HEIGHT_PX, roomHeightPx);
+  if (heightPx < tallHeight) return tallHeight;
+  const shortPreset = tallHeight > CODE_TERMINAL_DEFAULT_HEIGHT_PX
+    ? CODE_TERMINAL_DEFAULT_HEIGHT_PX
+    : CODE_TERMINAL_MIN_HEIGHT_PX;
+  return clampCodeTerminalHeight(shortPreset, roomHeightPx);
 }
 
 export function readCodeTerminalHeight(storage: Pick<Storage, "getItem"> | null | undefined): number {

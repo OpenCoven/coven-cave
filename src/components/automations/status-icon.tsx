@@ -1,7 +1,7 @@
 import { Icon } from "@/lib/icon";
 import type { InboxItem } from "@/lib/cave-inbox";
 
-/** Visual and accessible status marker shared by Rituals feed rows. */
+/** Visual and accessible status marker shared by Routines feed rows. */
 export function StatusIcon({ item }: { item: InboxItem }) {
   const paused = item.status === "dismissed" && item.recurrence?.type !== "none";
   const active = item.status === "pending" || item.status === "fired";

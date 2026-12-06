@@ -56,8 +56,8 @@ async function expectNoHorizontalOverflow(page: Page, label: string) {
 
 async function startScopedSession(page: Page) {
   const surface = page.locator(".chat-surface");
-  // The list can render before the saved project and familiar finish restoring.
-  await expect(surface.getByRole("button", { name: "Filter chats: Queue · Nova", exact: true })).toBeVisible();
+  // Wait for the saved familiar filter before opening a new session.
+  await expect(surface.getByRole("button", { name: "Filter chats: Nova", exact: true })).toBeVisible();
   await surface.getByRole("button", { name: "New session", exact: true }).click();
 }
 
@@ -89,6 +89,9 @@ test.describe("mobile command center pages", () => {
     // not project selection.
     await page.route("**/api/projects**", (route) =>
       route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Queue", root: "/repo/queue", access: "write" }] } }));
+    await page.route("**/api/daemon/connection**", route => route.fulfill({
+      json: { running: false, availability: "unreachable", reason: "ECONNREFUSED", target: { mode: "local" } },
+    }));
     await page.goto("/");
     await page.waitForSelector(".mobile-bottom-tabs");
   });
@@ -104,9 +107,6 @@ test.describe("mobile command center pages", () => {
 
     await expectNoHorizontalOverflow(page, "Chat index");
 
-    // The standalone Chat page no longer renders a `.chat-scope-tabs` header
-    // strip (the Chat/Code toggle was removed) — it's just the conversation, so
-    // there's no toggle-row geometry to assert here.
     const topBar = await box(page, ".top-bar");
 
     // cave-n3jg2: the two conditional "+ Session" CTAs (identity row, filter
@@ -121,12 +121,23 @@ test.describe("mobile command center pages", () => {
 
     await expectNoHorizontalOverflow(page, "Chat detail");
 
-    const header = await box(page, ".cave-chat-linear-header");
+    await expect(page.locator(".cave-chat-linear-header")).toHaveCount(0);
+    const chat = await box(page, ".cave-chat-linear");
     const composer = await box(page, ".cave-composer-dock");
     const detailTabs = await box(page, ".mobile-bottom-tabs");
 
-    expect(header.top, "Chat detail header should stay below the app top bar").toBeGreaterThanOrEqual(topBar.bottom - 1);
+    expect(chat.top, "New chat begins below the app top bar").toBeGreaterThanOrEqual(topBar.bottom - 1);
     expect(composer.bottom, "Composer should stay above the mobile bottom tabs").toBeLessThanOrEqual(detailTabs.top + 1);
+    const terminal = page.getByRole("button", { name: "Terminal", exact: true });
+    const trigger = await terminal.boundingBox();
+    expect(trigger!.width).toBeGreaterThanOrEqual(44);
+    expect(trigger!.height).toBeGreaterThanOrEqual(44);
+    expect(trigger!.y).toBeGreaterThanOrEqual(detailTabs.top);
+    expect(trigger!.y + trigger!.height).toBeLessThanOrEqual(detailTabs.bottom + 1);
+    await terminal.click();
+    await expect(page.getByRole("region", { name: "Chat terminal" })).toBeVisible();
+    await page.keyboard.press("Control+Backquote");
+    await expect(terminal).toHaveAttribute("aria-expanded", "false");
   });
 
   test("Auto selects autonomous mission mode and gives the chat a visible aura", async ({ page }) => {
@@ -153,7 +164,10 @@ test.describe("mobile command center pages", () => {
     await keyboard(false);
     await expect(auto).toBeHidden();
 
-    // At rest Auto is in the Tools menu.
+    // The daemon status control must leave the new chat's inline Tools menu reachable.
+    // Unreachable status is announced only after consecutive failed health checks.
+    await expect(page.getByRole("button", { name: "Connection status — Can’t reach the Coven daemon" })).toBeVisible({ timeout: 30_000 });
+    await expect(chat).toHaveAttribute("data-new-chat", "true");
     await chat.locator(".cave-composer-tools-tab").first().click();
     const autoItem = page.getByRole("menu", { name: "Tools" }).getByRole("menuitemcheckbox", { name: "Select Auto mode" });
     await expect(autoItem).toHaveAttribute("aria-checked", "false");

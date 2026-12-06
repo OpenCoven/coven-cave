@@ -973,7 +973,7 @@ test.describe("research desk tabs", () => {
         const panel = page.getByRole("tabpanel", { name: new RegExp(`^${name}`) }).first();
         await expect(panel).toBeVisible();
         const content = name === "Desk" ? panel.locator("#research-mission-title")
-          : name === "Prompt" ? panel.getByRole("heading", { name: "Turn a question into durable knowledge." })
+          : name === "Prompt" ? panel.getByRole("heading", { name: "New research" })
           : panel.getByRole("heading", { name, exact: true });
         await expect(content).toBeVisible();
         if (name === "Studio") await expect(panel.locator(".research-studio-card")).toHaveCount(8);
@@ -1141,6 +1141,83 @@ test.describe("research desk tabs", () => {
     await expect(diagnostics).toBeHidden();
   });
 
+  test("a submitted question reaches its checkpoint and returns from conflicting evidence", async ({ page }) => {
+    await openResearchDesk(page);
+    const question = "Which published vector benchmarks can we independently verify?";
+    const started = { ...CHECKPOINT_MISSION, id: "m-submitted", title: question, intent: question };
+    let accepted = false;
+    await page.route(/\/api\/research\/missions(?:\?.*)?$/, async (route) => {
+      if (route.request().method() === "POST") {
+        expect(route.request().postDataJSON().intent).toBe(question);
+        accepted = true;
+        return route.fulfill({ json: { ok: true, mission: { ...started, status: "planning", iterations: [], sources: [] } } });
+      }
+      return route.fulfill({ json: { ok: true, missions: accepted ? [started, ...MISSIONS] : MISSIONS } });
+    });
+    await deskTab(page, /^Prompt/).click();
+    await page.getByLabel("What should we investigate?").fill(question);
+    await page.getByRole("button", { name: "Start research" }).click();
+    const title = page.locator("#research-mission-title");
+    await expect(title).toHaveText(question);
+    await deskTab(page, /^Library/).click();
+    await page.getByRole("button", { name: /^2 review/ }).click();
+    await expect(title).toHaveText(question);
+    const conflict = page.getByRole("button", { name: /Review conflicting evidence/ });
+    await conflict.click();
+    const sources = page.getByRole("tabpanel", { name: /^Sources/ });
+    await expect(sources.getByRole("button", { name: /^Vendor benchmarks blog/ })).toBeVisible();
+    await expect(sources.getByRole("button", { name: /^Qdrant pricing docs/ })).toHaveCount(0);
+    await page.getByRole("button", { name: /^Back to run/ }).click();
+    await expect(conflict).toBeFocused();
+    await expect(title).toHaveText(question);
+  });
+
+  test("an artifact returns to its Library row and carries its source through Studio", async ({ page }) => {
+    const handles = await openResearchDesk(page);
+    await deskTab(page, /^Library/).click();
+    const library = page.locator(".research-library");
+    await library.getByRole("button", { name: "Rows" }).click();
+    const search = library.getByRole("searchbox", { name: "Search artifacts" });
+    await search.fill("Embedded analytics");
+    const title = library.getByRole("button", { name: "View Embedded analytics findings" });
+    await title.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: /research reader/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(title).toBeFocused();
+    await expect(search).toHaveValue("Embedded analytics");
+    await expect(library.locator("[data-view=rows]")).toBeVisible();
+    await library.getByRole("button", { name: "Draft in Studio" }).click();
+    const studio = page.locator(".research-studio");
+    await expect(studio).toContainText("Embedded analytics findings");
+    await studio.locator('button[data-kind="diagram"]').click();
+    const dialog = page.getByRole("dialog", { name: "Generate Diagram" });
+    await expect(dialog.getByLabel("Research run")).toHaveValue(COMPLETED_MISSION.id);
+    await dialog.getByRole("button", { name: /Generate Diagram/ }).click();
+    await expect.poll(() => handles.createdGenerationBodies.at(-1)).toMatchObject({ sourceMissionId: COMPLETED_MISSION.id, kind: "diagram" });
+    await studio.getByRole("button", { name: "Diagram — Embedded analytics benchmark" }).click();
+    await expect(page.getByRole("dialog").locator(".cm-mermaid-diagram svg[aria-roledescription]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await studio.getByRole("button", { name: "View run", exact: true }).click();
+    await expect(page.locator("#research-mission-title")).toHaveText(COMPLETED_MISSION.title);
+  });
+
+  test("a mixed resource import identifies each entry and keeps rejected input", async ({ page }) => {
+    await openResearchDesk(page);
+    await deskTab(page, /^Resources/).click();
+    const resources = page.locator(".research-res");
+    await resources.getByRole("button", { name: "Add resources", exact: true }).click();
+    const input = resources.getByLabel("Add resources");
+    await input.fill([ORDINARY_RESOURCE_URL, LINKS[0].url, "malformed"].join("\n"));
+    const preview = resources.getByRole("list", { name: "Import preview" });
+    for (const state of ["Ready", "Already saved", "Invalid"]) {
+      await expect(preview.getByText(state, { exact: true })).toBeVisible();
+    }
+    await input.press("Control+Enter");
+    await expect(resources.getByText(/Saved 1 resource · skipped 1 duplicate/)).toBeVisible();
+    await expect(input).toHaveValue("malformed");
+  });
+
   test("Desk toolbar scopes runs and preserves focus mode", async ({ page }) => {
     await openResearchDesk(page);
     const desk = page.locator(".research-desk");
@@ -1236,7 +1313,7 @@ test.describe("research desk tabs", () => {
 
     // Live ticker from the running mission (real phase + pass, never invented).
     const ticker = library.locator(".research-library__ticker");
-    await expect(ticker).toContainText("Running now:");
+    await expect(ticker).toContainText("Last known run:");
     await expect(ticker).toContainText("Agent memory survey");
     await expect(ticker).toContainText("Gather");
     await expect(ticker.getByRole("button", { name: "Watch →" })).toBeVisible();
@@ -1255,7 +1332,7 @@ test.describe("research desk tabs", () => {
     // The running mission's working draft reads as in-progress.
     await expect(
       library.locator(".research-library-card", { hasText: "Survey research log" }),
-    ).toContainText("run live");
+    ).toContainText("last recorded running");
 
     // Tab persistence: reload keeps the Library selection (cave:research:tab).
     await page.reload();
@@ -1406,6 +1483,7 @@ test.describe("research desk tabs", () => {
     await expect(res.getByText("3 saved", { exact: false })).toBeVisible();
 
     // Comma/newline batches get one live, categorized preview before saving.
+    await res.getByRole("button", { name: "Add resources", exact: true }).click();
     const intake = res.getByLabel("Add resources");
     await expect(intake).toHaveClass(/focus-ring/);
     await expect(intake).toHaveAttribute("aria-keyshortcuts", "Meta+Enter Control+Enter");
@@ -1586,6 +1664,7 @@ test.describe("research desk tabs", () => {
 
     await deskTab(page, /^Resources/).click();
     const res = page.locator(".research-res");
+    await res.getByRole("button", { name: "Add resources", exact: true }).click();
     const intake = res.getByLabel("Add resources");
     const firstBatch = "https://example.com/first-batch";
     const nextBatch = "https://example.com/next-batch";
@@ -1618,6 +1697,7 @@ test.describe("research desk tabs", () => {
     await deskTab(page, /^Resources/).click();
 
     const resources = page.locator(".research-res");
+    await resources.getByRole("button", { name: "Add resources", exact: true }).click();
     const intake = resources.getByLabel("Add resources");
     await intake.fill(`${X_ARTICLE_URL},\n${ORDINARY_RESOURCE_URL}`);
     await resources.getByRole("button", { name: "Save resources", exact: true }).click();
@@ -1699,12 +1779,54 @@ test.describe("research desk tabs", () => {
     ).toBeVisible();
   });
 
+  test("Research mode keeps labels aligned and complete options reachable on narrow screens", async ({ page }, info) => {
+    await openResearchDesk(page);
+    await deskTab(page, /^Prompt/).click();
+    const picker = page.getByRole("button", { name: "Research mode", exact: true });
+    const menu = page.getByRole("menu", { name: "Research mode options" });
+    for (const width of [1280, 454, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await picker.press("ArrowDown");
+      const rows = menu.getByRole("menuitemradio");
+      await expect(rows).toHaveCount(5);
+      const layout = await rows.evaluateAll(items => items.map(item => {
+        const label = item.querySelector('[data-slot="select-option-label"]')!;
+        const detail = item.querySelector('[data-slot="select-option-detail"]')!;
+        return {
+          labelLeft: label.getBoundingClientRect().left,
+          detailLeft: detail.getBoundingClientRect().left,
+          height: item.getBoundingClientRect().height,
+          clipped: detail.scrollWidth > detail.clientWidth || detail.scrollHeight > detail.clientHeight,
+          right: item.getBoundingClientRect().right,
+        };
+      }));
+      for (const row of layout) {
+        expect(row.labelLeft).toBeCloseTo(layout[0].labelLeft, 0);
+        expect(row.detailLeft).toBeCloseTo(layout[0].detailLeft, 0);
+        // Client rectangles can differ by a few floating-point units after a transform.
+        expect(row.height).toBeGreaterThanOrEqual(44 - 0.0001);
+        expect(row.clipped).toBe(false);
+        expect(row.right).toBeLessThanOrEqual(width);
+      }
+      await rows.first().press("End");
+      await expect(rows.last()).toBeFocused();
+      await menu.screenshot({ path: info.outputPath(`research-modes-${width}.png`) });
+      await rows.last().press("Escape");
+      await expect(picker).toBeFocused();
+    }
+    await picker.press("ArrowDown");
+    await menu.getByRole("menuitemradio").first().press("End");
+    await expect(menu.getByRole("menuitemradio").last()).toBeFocused();
+    await menu.getByRole("menuitemradio").last().press("Enter");
+    await expect(picker).toContainText("Deep loop");
+  });
+
   test("Prompt shows the composer, opens the slash palette on '/', and the mode picker tracks typed intent", async ({ page }) => {
     await openResearchDesk(page);
     await deskTab(page, /^Prompt/).click();
 
     const intake = page.locator(".research-intake");
-    await expect(intake.getByRole("heading", { name: "Turn a question into durable knowledge." })).toBeVisible();
+    await expect(intake.getByRole("heading", { name: "New research" })).toBeVisible();
 
     const intent = page.locator("#research-intent");
     await expect(intent).toBeVisible();
@@ -1724,14 +1846,14 @@ test.describe("research desk tabs", () => {
     await intent.fill("Write a whitepaper on vector databases for our team");
     const modePicker = intake.getByRole("button", { name: "Research mode" });
     await expect(modePicker).toContainText("Auto · Paper");
-    await expect(intake.locator(".research-mode-picker__summary")).toContainText("Auto pick");
-    await expect(intake.locator(".research-mode-picker__summary")).toContainText("Paper");
-    await expect(intake.getByText("Auto selected Paper from the prompt.")).toBeVisible();
+    await expect(modePicker).toContainText("90 min");
+    await expect(modePicker).toContainText("8 sources");
 
     // Selecting a mode is a manual override, said in plain words.
     await modePicker.click();
     await page.getByRole("menuitemradio", { name: /^Deep loop/ }).click();
-    await expect(intake.getByText("You chose Deep loop — this run will use it.")).toBeVisible();
+    await expect(modePicker).toContainText("Deep loop");
+    await expect(modePicker).not.toContainText("Auto");
 
     // Quick saves is a drawer docked to the bottom edge: collapsed by default
     // so the intake is not competing with a permanent list, and it says how
@@ -1759,6 +1881,27 @@ test.describe("research desk tabs", () => {
   });
 
   test.describe("agentic topic recommendations", () => {
+    test("only renders Suggested next topics while grounded cards exist", async ({ page }) => {
+      const handles = await openResearchDesk(page);
+      await deskTab(page, /^Prompt/).click();
+      const section = page.getByRole("region", { name: "Suggested next topics" });
+      await expect.poll(() => handles.recommendationRequests).toBeGreaterThan(0);
+      await expect(section).toHaveCount(0);
+      await expect(page.getByText("No grounded topics yet")).toHaveCount(0);
+
+      handles.recommendationResponse = { recommendations: [START_TOPIC_RECOMMENDATION], reducedContext: false };
+      handles.recommendationRevision = "ctx-v1-cccccccccccccccccccccccccccccccc";
+      await expect(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await expect(section.getByText(START_TOPIC_RECOMMENDATION.payload.topic)).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 10000 });
+
+      handles.recommendationResponse = { recommendations: [], reducedContext: true };
+      await section.getByRole("button", { name: "Refresh topics" }).click();
+      await expect(section).toHaveCount(0);
+      await expect(page.getByText("Vault context is unavailable — using Research Desk evidence.")).toHaveCount(0);
+    });
+
     test("grounds next topics in Desk evidence, ignores prompt typing, and only starts after activation", async ({ page }) => {
       const handles = await openResearchDesk(page);
       handles.recommendationResponse = {

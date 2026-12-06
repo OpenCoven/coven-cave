@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import { forwardRef, type InputHTMLAttributes } from "react";
 import { useFieldControlProps } from "@/components/ui/field";
 
@@ -12,5 +13,5 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
   const controlProps = useFieldControlProps(rest);
   const classes = ["ui-text-input", className ?? ""].filter(Boolean).join(" ");
 
-  return <input {...controlProps} ref={ref} type={type} className={classes} />;
+  return <Input {...controlProps} ref={ref} type={type} className={classes} />;
 });

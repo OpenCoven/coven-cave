@@ -45,3 +45,12 @@ test("a request the user just opened is marked so, without changing its identity
   assert.ok(Object.isFrozen(opened));
   assert.equal(openedByUser(null), null, "an unknown page stays unknown");
 });
+
+test("saved Home panes reopen as canonical Chat panes", () => {
+  assert.deepEqual(normalizeWorkspacePaneRequest("saved-home", "home"), {
+    instanceId: "saved-home",
+    pageId: "chat",
+    requestedPageId: "chat",
+    variant: "default",
+  });
+});

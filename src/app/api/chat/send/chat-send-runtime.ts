@@ -113,8 +113,9 @@ export async function resolveFamiliarWorkspace(
       const s = await stat(resolvedDeclared);
       if (s.isDirectory()) return resolvedDeclared;
     } catch {
-      /* fall through to the derived workspace path */
+      /* An unavailable declared directory cannot be replaced by another folder. */
     }
+    return undefined;
   }
   const familiarsRoot = familiarWorkspacesRoot();
   const candidate = path.resolve(/* turbopackIgnore: true */ familiarsRoot, familiarId);
@@ -129,7 +130,7 @@ export async function resolveFamiliarWorkspace(
   try {
     const root = await realpath(familiarsRoot);
     const resolvedCandidate = await realpath(candidate);
-    if (resolvedCandidate !== root && !resolvedCandidate.startsWith(root + path.sep)) {
+    if (!resolvedCandidate.startsWith(root + path.sep)) {
       return undefined;
     }
     const s = await stat(resolvedCandidate);

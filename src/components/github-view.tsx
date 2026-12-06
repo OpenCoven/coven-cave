@@ -4,6 +4,8 @@
 // here so the surface is styled even when it loads before the Board surface —
 // both views are code-split, and board.css was previously only pulled in by
 // board-view, so opening GitHub first left this surface unstyled.
+import { GitHubLoginDialog } from "./github-login-dialog";
+import { SearchInput } from "@/components/ui/search-input";
 import "@/styles/board.css";
 import {
   createContext,
@@ -40,7 +42,6 @@ import {
 } from "@/lib/github-activity";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useArmedConfirm } from "@/lib/use-armed-confirm";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
@@ -90,7 +91,7 @@ import {
   type GhTone,
 } from "@/lib/github-stage";
 import {
-  GITHUB_PAT_URL, KIND_COLOR, KIND_DETAIL_LABEL, KIND_ICON,
+  KIND_COLOR, KIND_DETAIL_LABEL, KIND_ICON,
   orgOf, useCards, useFamiliars,
   type ActivityResult, type Filter, type PatStatus,
 } from "./github-view-data";
@@ -120,227 +121,6 @@ type ActivityPayload = ActivityResult | {
 
 // ── Data hooks ─────────────────────────────────────────────────────────────────
 
-
-function PatSetupModal({
-  onSaved,
-  onClose,
-  username,
-  hasPat = false,
-  canRemoveStoredPat = false,
-}: {
-  onSaved: () => void;
-  onClose: () => void;
-  username: string | null;
-  /** A GitHub credential is configured, including an external launcher token. */
-  hasPat?: boolean;
-  /** Only Cave-managed credentials can be removed through the local API. */
-  canRemoveStoredPat?: boolean;
-}) {
-  const [pat, setPat] = useState("");
-  const [usernameInput, setUsernameInput] = useState(username ?? "");
-  const [saving, setSaving] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const removeConfirm = useArmedConfirm();
-  const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => { inputRef.current?.focus(); }, []);
-  // While a save is in flight, dismissal is deferred: closing mid-save would
-  // unmount under the pending setStates and leave the user unsure whether the
-  // PAT persisted (cave-b8ba).
-  const savingRef = useRef(false);
-  savingRef.current = saving;
-  const closeUnlessSaving = () => {
-    if (!savingRef.current) onClose();
-  };
-  // Trap Tab/Shift+Tab inside the modal and close on Escape. focusFirst is off
-  // so the username input's focus effect above keeps the initial focus.
-  useFocusTrap(true, dialogRef, { onEscape: closeUnlessSaving, focusFirst: false });
-
-  async function save() {
-    const trimmedPat = pat.trim();
-    const trimmedUser = usernameInput.trim();
-
-    if (!trimmedPat && !trimmedUser) {
-      setError("Enter a GitHub username (for public data) or a PAT (for private data).");
-      return;
-    }
-
-    setSaving(true);
-    setError(null);
-    try {
-      const body: Record<string, string> = {};
-      if (trimmedPat) body.pat = trimmedPat;
-      if (trimmedUser) body.username = trimmedUser;
-
-      const res = await fetch("/api/github/pat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok) {
-        setError(data?.error ?? "Failed to save. Check that your PAT has read:user and repo scopes.");
-        return;
-      }
-      invalidateSurfaceResources("github:pat", "github:activity");
-      onSaved();
-    } catch {
-      setError("Network error — please try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-      role="presentation"
-      onClick={closeUnlessSaving}
-    >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="github-pat-modal-title"
-        onClick={(event) => event.stopPropagation()}
-        className="gh-pat-dialog"
-      >
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Icon name="ph:github-logo" width={18} className="text-[var(--text-secondary)]" />
-            <h3 id="github-pat-modal-title" className="text-[length:var(--text-md)] font-semibold">Connect GitHub</h3>
-          </div>
-          <IconButton
-            icon="ph:x"
-            size="sm"
-            aria-label="Close"
-            onClick={onClose}
-          />
-        </div>
-
-        <p className="text-[length:var(--text-sm)] text-[var(--text-muted)] mb-1">
-          Enter your GitHub username to pull live public data (free, no auth needed).
-        </p>
-        <p className="text-[length:var(--text-sm)] text-[var(--text-muted)] mb-4">
-          Optionally add a Personal Access Token to unlock private repos and review requests.
-          Your PAT is stored only on this machine — never synced, never shared.
-        </p>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <div className="mb-3">
-            <label htmlFor="gh-pat-username" className="block text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] mb-1.5">
-              GitHub username
-            </label>
-            <input
-              id="gh-pat-username"
-              ref={inputRef}
-              type="text"
-              name="username"
-              autoComplete="username"
-              value={usernameInput}
-              onChange={(e) => setUsernameInput(e.target.value)}
-              placeholder="your-username"
-              className="gh-input"
-            />
-          </div>
-
-          <div className="mb-2">
-            <label htmlFor="gh-pat-token" className="block text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] mb-1.5">
-              Personal Access Token <span className="font-normal text-[var(--text-muted)]">(optional — for private repos)</span>
-            </label>
-            <input
-              id="gh-pat-token"
-              type="password"
-              name="github-pat"
-              autoComplete="off"
-              value={pat}
-              onChange={(e) => setPat(e.target.value)}
-              placeholder="ghp_…"
-              className="gh-input"
-            />
-          </div>
-
-          {error && (
-            <p className="mb-3 text-[length:var(--text-xs)] text-[var(--color-danger)]">{error}</p>
-          )}
-
-          <div className="flex items-center justify-between mt-4">
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => void openExternalUrl(GITHUB_PAT_URL)}
-            >
-              Generate a PAT on GitHub →
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={(!pat.trim() && !usernameInput.trim()) || saving}
-              loading={saving}
-            >
-              {saving ? "Verifying…" : "Save"}
-            </Button>
-          </div>
-        </form>
-
-        {canRemoveStoredPat && (
-          <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
-            <Button
-              variant="ghost"
-              size="xs"
-              disabled={removing || saving}
-              onClick={() => {
-                if (removing) return;
-                // Two-step, matching the app's armed-confirm standard (cave-w96h).
-                removeConfirm.trigger(() => {
-                  setRemoving(true);
-                  setError(null);
-                  void (async () => {
-                    try {
-                      const res = await fetch("/api/github/pat", { method: "DELETE" });
-                      const data = await res.json().catch(() => null);
-                      if (!res.ok || data?.ok === false) {
-                        setError(data?.error ?? "Couldn't remove the token.");
-                        return;
-                      }
-                      invalidateSurfaceResources("github:pat", "github:activity");
-                      onSaved();
-                    } catch {
-                      setError("Network error — please try again.");
-                    } finally {
-                      setRemoving(false);
-                    }
-                  })();
-                });
-              }}
-            >
-              {removing ? "Removing…" : removeConfirm.armed ? "Really remove?" : "Remove stored token"}
-            </Button>
-            <p className="mt-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-              Drops back to public data for @{usernameInput.trim() || username || "…"}.
-            </p>
-          </div>
-        )}
-        {hasPat && !canRemoveStoredPat && (
-          <p className="mt-3 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-            GitHub authentication is supplied by the launch environment; manage that credential outside Cave.
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ── Linked-task chip ──────────────────────────────────────────────────────────
 
 function LinkedTaskChip({
   card,
@@ -1467,7 +1247,7 @@ function GitHubComments({
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setPostError(json?.error === "auth_required" ? "Add a PAT to comment." : json?.error ?? "Failed to post.");
+        setPostError(json?.error === "auth_required" ? "Sign in to GitHub to comment." : json?.error ?? "Failed to post.");
         return;
       }
       setDraft("");
@@ -1513,9 +1293,8 @@ function GitHubComments({
                   type="button"
                   className="gh-threads-toggle"
                   onClick={() => setShowResolved((v) => !v)}
-                  aria-pressed={showResolved}
+                  aria-expanded={showResolved} data-disclosure-trigger=""
                 >
-                  <Icon name={showResolved ? "ph:caret-up" : "ph:caret-down"} width={11} />
                   {showResolved
                     ? `Hide ${resolvedThreads.length} resolved`
                     : `Show ${resolvedThreads.length} resolved`}
@@ -1617,7 +1396,7 @@ function GitHubComments({
             </div>
           ) : (
             <p className="gh-glass-muted gh-composer-hint">
-              Add a PAT to reply and resolve review threads.
+              Sign in to GitHub to reply and resolve review threads.
             </p>
           )}
         </>
@@ -1800,13 +1579,13 @@ function GitHubChecks({ item, state }: { item: GitHubItem; state: ChecksState })
         <p className="gh-glass-muted">No CI checks reported on the latest commit.</p>
       ) : (
         <>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="gh-checks-toggle"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
           >
-            <Icon name={open ? "ph:caret-down" : "ph:caret-right"} width={11} />
+
             {summary || `${total} check${total === 1 ? "" : "s"}`}
           </button>
           {open && (
@@ -2005,13 +1784,12 @@ function GhWorkspace({ detail, children }: { detail: ReactNode; children: ReactN
       <div ref={measureRef} className="gh-workspace gh-workspace--stacked">
         {children}
         {collapsed ? (
-          <button
+          <button data-disclosure-trigger=""
             type="button"
             className="gh-detail-toggle-bar"
             aria-expanded={false}
             onClick={toggleCollapsed}
           >
-            <Icon name="ph:caret-down-bold" width={11} aria-hidden />
             Show details
           </button>
         ) : (
@@ -2332,17 +2110,14 @@ function GhSection({
 }) {
   return (
     <section data-gh-section={id} className={`gh-section gh-tone--${tone}`}>
-      <button type="button" className="gh-section-head focus-ring" aria-expanded={open} onClick={onToggle}>
+      <button data-disclosure-trigger="verb" type="button" className="gh-section-head focus-ring" aria-expanded={open} onClick={onToggle}>
         <span className="gh-section-edge" aria-hidden />
         <span className="gh-section-title">{title}</span>
         {count != null ? <span className="gh-section-count">{count}</span> : null}
         <span className="gh-section-spacer" />
         {summary ? <span className="gh-section-summary">{summary}</span> : null}
-        <span className={`gh-section-caret${open ? "" : " is-collapsed"}`} aria-hidden>
-          <Icon name="ph:caret-down" width={9} />
-        </span>
       </button>
-      {open ? <div className="gh-section-body">{children}</div> : null}
+      {open ? <div data-disclosure-content="" className="gh-section-body">{children}</div> : null}
     </section>
   );
 }
@@ -2562,13 +2337,13 @@ function GitHubItemGlassPanel({
               familiars={familiars}
             />
           ) : null}
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="gh-detail-facts-toggle focus-ring"
             aria-expanded={factsOpen}
             onClick={() => setFactsOpen((v) => !v)}
           >
-            <Icon name={factsOpen ? "ph:caret-up" : "ph:caret-down"} width={9} aria-hidden />
+
             Facts
           </button>
         </div>
@@ -2674,15 +2449,13 @@ function GitHubItemGlassPanel({
       </div>
 
       <div className={`gh-next${nextOpen ? " is-open" : ""}`}>
-        <button
+        <button data-disclosure-trigger="verb"
           type="button"
           className="gh-next-head focus-ring"
           aria-expanded={nextOpen}
           onClick={() => setNextOpen((v) => !v)}
         >
-          <span className={`gh-next-caret${nextOpen ? " is-open" : ""}`} aria-hidden>
-            <Icon name="ph:caret-up" width={9} />
-          </span>
+
           <span className="gh-next-title">what to do next</span>
           <span className="gh-detail-spacer" />
           {isPull ? (
@@ -2697,7 +2470,7 @@ function GitHubItemGlassPanel({
         </button>
 
         {nextOpen ? (
-          <div className="gh-next-body">
+          <div data-disclosure-content="" className="gh-next-body">
             <p className={`gh-next-card gh-tone--${stage.tone}`}>{GH_NEXT_STEP[stage.key]}</p>
 
             <div className="gh-next-verbs">
@@ -2821,7 +2594,7 @@ function GhBudgetMeter({ rateLimit }: { rateLimit: { remaining: number; limit: n
   return (
     <span
       className={`gh-budget gh-tone--${tone}`}
-      title={`GitHub API budget for this hour — ${remaining} of ${limit} requests left. Public access gets 60/h, a PAT gets 5,000/h.`}
+      title={`GitHub API budget for this hour — ${remaining} of ${limit} requests left. Public access gets 60/h, authenticated access gets 5,000/h.`}
     >
       <span className="gh-budget-track" aria-hidden>
         <span className="gh-budget-fill" style={{ width: `${Math.round(left * 100)}%` }} />
@@ -3309,7 +3082,7 @@ export function GitHubView({
     <section className="github-surface flex h-full flex-col text-[var(--text-primary)]">
 
       {showPatModal && (
-        <PatSetupModal
+        <GitHubLoginDialog
           username={patStatus?.login ?? null}
           hasPat={patStatus?.hasPat ?? false}
           canRemoveStoredPat={patStatus?.canRemoveStoredPat ?? false}
@@ -3349,15 +3122,15 @@ export function GitHubView({
               type="button"
               onClick={() => setShowPatModal(true)}
               className="gh-compact-auth gh-compact-auth--invalid focus-ring"
-              title="GitHub rejected the stored token (revoked or expired) — update your PAT"
+              title="GitHub rejected the stored token (revoked or expired) — sign in again"
             >
-              token rejected — update PAT
+              Reconnect GitHub
             </button>
           )}
           {!activity?.patInvalid && activity?.authed === false && (
             <span
               className="gh-compact-auth gh-compact-auth--public"
-              title="Public API — add a PAT for private repos + review requests"
+              title="Sign in to GitHub for private repositories and review requests"
             >
               public API
             </span>
@@ -3387,29 +3160,15 @@ export function GitHubView({
         )}
 
         <div className="gh-compact-filters">
-          <div className="gh-search">
-            <Icon name="ph:magnifying-glass" width={12} className="gh-search-icon" aria-hidden />
-            <input
-              type="search"
-              className="gh-search-input"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); setQuery(""); } }}
-              placeholder="Search…"
-              aria-label="Search GitHub items by title, repo, or number"
-              spellCheck={false}
-            />
-            {query && (
-              <button
-                type="button"
-                className="gh-search-clear"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-              >
-                <Icon name="ph:x" width={10} />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            value={query}
+            onValueChange={setQuery}
+            clearable
+            containerClassName="gh-search"
+            placeholder="Search…"
+            aria-label="Search GitHub items by title, repo, or number"
+            spellCheck={false}
+          />
           <StandardSelect
             label="Filter by organization"
             className="gh-select"
@@ -3439,7 +3198,7 @@ export function GitHubView({
           />
           {/* §8 chrome budget: the grouping radios and PAT management moved to
               the overflow menu below — occasional configuration, not per-visit
-              chrome. "Add PAT" stays visible only while unconnected (setup CTA). */}
+              chrome. "Sign in with GitHub" stays visible only while unconnected (setup CTA). */}
         </div>
 
         <div className="gh-compact-actions">
@@ -3449,10 +3208,10 @@ export function GitHubView({
               variant="secondary"
               leadingIcon="ph:key"
               onClick={() => setShowPatModal(true)}
-              title="Connect GitHub PAT"
-              aria-label="Connect GitHub PAT"
+              title="Sign in with GitHub"
+              aria-label="Sign in with GitHub"
             >
-              Add PAT
+              Sign in with GitHub
             </Button>
           ) : null}
           <IconButton
@@ -3498,7 +3257,7 @@ export function GitHubView({
               <>
                 <PopoverSeparator />
                 <PopoverItem icon="ph:key" onSelect={() => setShowPatModal(true)}>
-                  Manage GitHub PAT
+                  Manage GitHub connection
                 </PopoverItem>
               </>
             ) : null}
@@ -3534,7 +3293,7 @@ export function GitHubView({
               leadingIcon="ph:key"
               onClick={() => setShowPatModal(true)}
             >
-              {activity?.patInvalid ? "Update PAT" : "Add PAT"}
+              {activity?.patInvalid ? "Reconnect GitHub" : "Sign in with GitHub"}
             </Button>
           ) : null}
         </div>
@@ -3553,7 +3312,7 @@ export function GitHubView({
             <EmptyState
               icon="ph:github-logo"
               headline="Connect your GitHub account"
-              subtitle="Start with just a GitHub username to browse public repos — add a personal access token (PAT) later for private repos and reviews. Both stay on this machine."
+              subtitle="Sign in with GitHub to see your repositories, issues, and reviews."
               actions={
                 <Button variant="primary" leadingIcon="ph:github-logo" onClick={() => setShowPatModal(true)}>
                   Set up GitHub
@@ -3591,7 +3350,7 @@ export function GitHubView({
                   : `No items match “${query.trim()}”`}
                 subtitle={activityIncomplete
                   ? activity?.patInvalid
-                    ? "Only loaded public activity was searched. Update the rejected PAT to search private repos and reviews."
+                    ? "Only loaded public activity was searched. Sign in again to search private repos and reviews."
                     : `Only loaded activity was searched. ${completenessNotice ?? "GitHub activity is incomplete."}`
                   : "Try a shorter query, or clear the search to see everything."}
               />
@@ -3612,7 +3371,7 @@ export function GitHubView({
                     </Button>
                   ) : reviewsUnavailable ? (
                     <Button variant="secondary" leadingIcon="ph:key" onClick={() => setShowPatModal(true)}>
-                      Add PAT
+                      Sign in with GitHub
                     </Button>
                   ) : undefined
                 }
@@ -3623,10 +3382,10 @@ export function GitHubView({
               <EmptyState
                 icon="ph:key"
                 headline="GitHub token rejected"
-                subtitle="The stored token was revoked or expired, so private repos and reviews can't be read. Update the PAT to restore the full view."
+                subtitle="The stored token was revoked or expired, so private repos and reviews can't be read. Sign in again to restore the full view."
                 actions={
                   <Button variant="primary" leadingIcon="ph:key" onClick={() => setShowPatModal(true)}>
-                    Update PAT
+                    Reconnect GitHub
                   </Button>
                 }
               />

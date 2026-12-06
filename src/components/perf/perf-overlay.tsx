@@ -49,7 +49,7 @@ export function PerfOverlay() {
   return (
     <div
       aria-hidden
-      className="[position:fixed]! [right:8px]! [bottom:8px]! [z-index:2147483647]! [pointer-events:none]! [font:11px/1.5_ui-monospace,_SFMono-Regular,_Menlo,_monospace]! [color:var(--code-foreground)]! [background:rgba(17,17,19,0.82)]! [border:1px_solid_rgba(255,255,255,0.12)]! [border-radius:var(--radius-control)]! [padding:var(--space-2)_10px]! [max-width:240px]! [backdrop-filter:blur(6px)]!"
+      className="[position:fixed]! [right:8px]! [bottom:8px]! [z-index:2147483647]! [pointer-events:none]! [font:11px/1.5_ui-monospace,_SFMono-Regular,_Menlo,_monospace]! [color:var(--code-foreground)]! [background:rgba(17,17,19,0.82)]! [border:1px_solid_var(--border-hairline)]! [border-radius:var(--radius-control)]! [padding:var(--space-2)_10px]! [max-width:240px]! [backdrop-filter:blur(6px)]!"
     >
       <div className="[opacity:0.6]! [margin-bottom:var(--space-1)]! [letter-spacing:0.4px]!">PERF</div>
       {vitalRows.length === 0 ? (
@@ -63,7 +63,7 @@ export function PerfOverlay() {
         ))
       )}
       {measures.length > 0 && (
-        <div className="[margin-top:6px]! [border-top:1px_solid_rgba(255,255,255,0.12)]! [padding-top:var(--space-1)]!">
+        <div className="[margin-top:6px]! [border-top:1px_solid_var(--border-hairline)]! [padding-top:var(--space-1)]!">
           {measures.slice(-4).map((m, i) => (
             <div key={`${m.name}-${i}`} className="[display:flex]! [justify-content:space-between]! [gap:var(--space-3)]! [opacity:0.85]!">
               <span className="[overflow:hidden]! [text-overflow:ellipsis]! [white-space:nowrap]!">{m.name}</span>

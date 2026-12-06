@@ -17,6 +17,8 @@ export type AgentsNewChatRequest = {
   sourceSessionId?: string | null;
   /** Auto-sent by the chat surface once the new thread mounts. */
   initialPrompt?: string | null;
+  /** Opens the main composer with editable text that must be submitted by the user. */
+  initialDraft?: string;
   initialControls?: InitialCommandControls | null;
   origin?: SessionOrigin;
 };
@@ -79,6 +81,7 @@ function isAgentsNewChatRequest(value: unknown): value is AgentsNewChatRequest {
     && (request.projectRoot === undefined || isNullableString(request.projectRoot))
     && (request.sourceSessionId === undefined || isNullableString(request.sourceSessionId))
     && (request.initialPrompt === undefined || isNullableString(request.initialPrompt))
+    && (request.initialDraft === undefined || (request.destination !== "right-panel" && typeof request.initialDraft === "string"))
     && (request.initialControls === undefined
       || request.initialControls === null
       || isInitialCommandControls(request.initialControls))

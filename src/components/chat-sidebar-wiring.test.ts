@@ -67,11 +67,11 @@ assert.doesNotMatch(
   "the embedded chat list carries no duplicate Home control",
 );
 
-// ── Home-first boot: the app opens on Home; chat is one step away. ──
+// ── Chat-first boot. ──
 assert.match(
   workspace,
-  /const \[mode, setModeRaw\] = useState<CaveMode>\("home"\)/,
-  "workspace should boot into home mode",
+  /const \[mode, setModeRaw\] = useState<CaveMode>\("chat"\)/,
+  "workspace should boot into Chat",
 );
 assert.doesNotMatch(workspace, /const exitChatMode = useCallback/, "workspace should not keep the unused prior-surface exit helper");
 assert.doesNotMatch(workspace, /lastNonChatMode/, "workspace should not track a stale prior-surface contract");
@@ -105,7 +105,7 @@ assert.doesNotMatch(
 );
 assert.match(
   workspaceSidebar,
-  /project=\{sessionProjectById\.get\(session\.id\) \?\? null\}/,
+  /sessionProjectById\.get\(session\.id\)/,
   "recency rows should retain their compact project identity",
 );
 
@@ -536,7 +536,7 @@ assert.match(
   'sidebar row times should render through bareTimeAt on the current render clock',
 );
 assert.ok(
-  (workspaceSidebar.match(/<ThreadRow/g) ?? []).length >= 2,
+  workspaceSidebar.includes("renderProjectRows(rows)") && workspaceSidebar.includes("renderProjectRows(showAllByKey.has(\"attention\")"),
   "attention and recency sections should render the shared ThreadRow",
 );
 
@@ -550,18 +550,18 @@ assert.match(
 );
 assert.match(
   workspaceSidebar,
-  /indent="flat"\s*\n\s*project=\{sessionProjectById\.get\(session\.id\) \?\? null\}/,
-  "Recent rows pass the project identity into ThreadRow",
+  /sessionProjectById\.get\(session\.id\)/,
+  "Recent sections resolve each thread to its project",
 );
 assert.match(
   workspaceSidebar,
-  /cnav__thread-proj[\s\S]*?<ProjectAvatar name=\{project\.name\} root=\{project\.root\} color=\{project\.color\} size="sm"/,
+  /cnav__project-heading[\s\S]*?<ProjectAvatar name=\{name\} root=\{project\.projectRoot\} color=\{project\.projectColor\} size="sm"/,
   "ThreadRow renders the shared ProjectAvatar tile with an accessible project name",
 );
 assert.match(
   workspaceSidebar,
-  /<span className="cnav__thread-project"[^>]*>\s*\{sessionProjectName\(session, project\)\}/,
-  "visible project metadata remains in the accessible row name when the tile collapses",
+  /<ul aria-label=\{name\}>/,
+  "each nested conversation list has an accessible project name",
 );
 assert.doesNotMatch(workspaceSidebar, /cnav__footer|cnav__user-plan/, "ChatSidebar should not render the user plan footer");
 

@@ -1083,6 +1083,31 @@ export async function repairOrphanProjectPermissions(): Promise<ProjectPermissio
   });
 }
 
+/** Initialize an automatically registered workspace once. Never restore revoked
+ * grants or downgrade an existing group or direct grant on subsequent reads. */
+export async function bootstrapWorkspaceAccess(familiarId: string, projectId: string, root: string): Promise<void> {
+  const initialized = (file: ProjectPermissionsFile) =>
+    effectiveProjectAccess(file, familiarId, projectId).level != null ||
+    file.grantAudit.some(entry => entry.familiarId === familiarId && entry.projectId === projectId);
+  if (initialized(await loadProjectPermissions())) return;
+  await withRegistryAndGrants(async projects => {
+    const project = projects.find(entry => entry.id === projectId);
+    if (!project?.workspaceOwnerId || project.rootRealpath !== root || canonicalPathForOverlap(project.root) !== root || overlapsCavePrivateState(root)) return;
+    // An automatic grant must not confer access to another registered folder.
+    if (projects.some(other => other.id !== projectId && [other.root, other.rootRealpath].some(value => {
+      if (!value) return false;
+      const folder = canonicalPathForOverlap(value);
+      return folder === root || folder.startsWith(root + path.sep) || root.startsWith(folder + path.sep);
+    }))) return;
+    const file = await loadProjectPermissionsUnlocked();
+    if (initialized(file)) return;
+    const grant = { familiarId, projectId, source: "bootstrap", access: "write" } as const;
+    ensureProjectGrant(file, grant);
+    recordGrantChange(file, { ...grant, from: null, to: grant.access, kind: "bootstrap", actor: "system" });
+    await saveProjectPermissions(file);
+  });
+}
+
 export async function bootstrapSupremeProjectGrants(projects: CaveProject[]): Promise<void> {
   const { supremeFamiliarId } = await loadHumanPermissionConfig();
   for (const project of projects) {

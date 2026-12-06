@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // #6562 slice 2: a native task chat whose first prompt never landed must not
 // open empty. The server hands the prompt back on reuse; the Board's work
@@ -7,7 +8,10 @@ import { expect, test, type Page } from "@playwright/test";
 //
 // Daemon-less like every spec here: onboarding dismissed, all routes mocked.
 
+test.use({ serviceWorkers: "block" });
+
 const ISO = "2026-06-12T10:00:00.000Z";
+
 const PROMPT = "Reconcile the stale running cards.";
 
 const FAMILIAR = {
@@ -58,13 +62,19 @@ const EMPTY_CHAT = {
   updated_at: ISO,
 };
 
-type Log = { starts: number; sends: number; sendSessions: string[] };
+const RESERVED_CHAT = { ...EMPTY_CHAT, id: RESERVED.sessionId, title: RESERVED.title, project_root: null };
+
+type Log = { starts: number; sends: number; sendSessions: string[]; openedConversationId?: string };
 
 async function mockApp(page: Page, log: Log, baseURL: string | undefined, sessions: unknown[] = [], task: Record<string, unknown> = RESERVED) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:code-rail:pinned:v1", "false");
+  });
+  await installCompletedFirstUse(page, {
+    project: { id: "repo-alpha", name: "alpha", root: "/repo/alpha" },
+    familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full",
   });
   if (baseURL) await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", url: baseURL }]);
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [FAMILIAR] } }));
@@ -84,9 +94,13 @@ async function mockApp(page: Page, log: Log, baseURL: string | undefined, sessio
   );
   await page.route("**/api/changes**", (route) => route.fulfill({ json: { ok: true, files: [] } }));
   // Nothing was ever sent: an empty transcript.
-  await page.route("**/api/chat/conversation/**", (route) =>
-    route.fulfill({ json: { ok: true, conversation: { turns: [] }, context: {} } }),
-  );
+  await page.route("**/api/chat/conversation/**", (route) => {
+    const sessionId = new URL(route.request().url()).pathname.split("/").at(-1);
+    log.openedConversationId = sessionId;
+    return route.fulfill({ json: { ok: true, conversation: {
+      sessionId, familiarId: "nova", harness: "codex", turns: [], createdAt: ISO, updatedAt: ISO,
+    }, context: {} } });
+  });
   // The reuse response for an empty native reservation (#6562).
   await page.route("**/api/board/*/chat", (route) => {
     log.starts += 1;
@@ -147,29 +161,56 @@ test.describe("Task work handoff (#6562)", () => {
     expect(log.sendSessions).toEqual(["s-reserved"]);
   });
 
-  test("a reserved task with no project still opens when the server refuses the reopen", async ({ page, baseURL }) => {
+  // The Board's cards can arrive before the first-use state. A link handled
+  // in that window read as an unfinished introduction, skipped the server and
+  // opened the task without its prompt.
+  test("a #work link waits for the first-use state before reopening a reserved task", async ({ page, baseURL }) => {
     const log: Log = { starts: 0, sends: 0, sendSessions: [] };
     const { projectId: _projectId, ...unscoped } = RESERVED;
     await mockApp(page, log, baseURL, [], unscoped);
+    let journeyHeld = 0;
+    await page.route("**/api/onboarding/journey", async (route) => {
+      if (route.request().method() === "GET") {
+        journeyHeld += 1;
+        await new Promise((resolve) => setTimeout(resolve, 3_000));
+      }
+      await route.fallback();
+    });
+    await page.goto(`/?mode=board#work-${RESERVED.id}`);
+    await page.waitForSelector(".task-work-cockpit .cave-chat-linear", { timeout: 60_000 });
+    await expect.poll(() => log.sends, { timeout: 30_000 }).toBe(1);
+    expect(journeyHeld, "the first-use read was held back").toBeGreaterThan(0);
+    expect(log.starts, "the reopen asked the server").toBe(1);
+    expect(log.sendSessions).toEqual(["s-reserved"]);
+  });
+
+  test("a reserved task with no project still opens when the server refuses the reopen", async ({ page, baseURL, isMobile }) => {
+    const log: Log = { starts: 0, sends: 0, sendSessions: [] };
+    const { projectId: _projectId, ...unscoped } = RESERVED;
+    await mockApp(page, log, baseURL, [RESERVED_CHAT], unscoped);
     // Registered last, so it wins: the runtime changed since the reservation.
     await page.route("**/api/board/*/chat", (route) => {
       log.starts += 1;
       return route.fulfill({ status: 409, json: { ok: false, error: "This familiar's runtime can't open task chats" } });
     });
     await page.goto(`/?mode=board#work-${RESERVED.id}`);
-    await expect(page.getByRole("heading", { name: RESERVED.title, level: 1 })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText("Task work", { exact: true })).toBeVisible();
+    if (isMobile) await expect.poll(() => log.openedConversationId).toBe("s-reserved");
+    else {
+      await expect(page.getByRole("heading", { name: RESERVED.title, level: 1 })).toBeVisible();
+      await expect(page.getByText("Task work", { exact: true })).toBeVisible();
+    }
     expect(log.starts, "the reopen asked the server first").toBe(1);
     await expect(page.getByText("can't open task chats")).toHaveCount(0);
     expect(log.sends, "no prompt without the server's hand-back").toBe(0);
   });
 
-  test("a legacy unscoped task without the reservation marker keeps the direct path", async ({ page, baseURL }) => {
+  test("a legacy unscoped task without the reservation marker keeps the direct path", async ({ page, baseURL, isMobile }) => {
     const log: Log = { starts: 0, sends: 0, sendSessions: [] };
     const { projectId: _projectId, nativeSessionId: _nativeSessionId, ...legacy } = RESERVED;
-    await mockApp(page, log, baseURL, [], legacy);
+    await mockApp(page, log, baseURL, [RESERVED_CHAT], legacy);
     await page.goto(`/?mode=board#work-${RESERVED.id}`);
-    await expect(page.getByText("Task work", { exact: true })).toBeVisible({ timeout: 60_000 });
+    if (isMobile) await expect.poll(() => log.openedConversationId).toBe("s-reserved");
+    else await expect(page.getByText("Task work", { exact: true })).toBeVisible();
     await page.waitForTimeout(1_500);
     expect(log.starts, "no new server round-trip for a legacy card").toBe(0);
     expect(log.sends).toBe(0);

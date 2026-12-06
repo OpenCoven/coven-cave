@@ -54,20 +54,6 @@
     flex-wrap: wrap;
   }
 }
-.wv-toggle {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-.wv-toggle:hover { color: var(--text-primary); background: var(--bg-hover); }
 
 .wv-crumbs {
   display: flex;
@@ -97,23 +83,6 @@
   color: var(--text-muted);
 }
 
-.wv-cta {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 28px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--accent-presence);
-  color: var(--accent-presence-foreground);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  text-decoration: none;
-  border: none;
-  cursor: pointer;
-}
 .wv-cta__badge {
   display: inline-flex;
   align-items: center;
@@ -126,25 +95,6 @@
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: var(--text-2xs);
 }
-.wv-ghost {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border-hairline);
-  background: none;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-}
-.wv-ghost:hover { color: var(--text-primary); background: var(--bg-hover); }
-.wv-ghost--sm { height: 26px; padding: 0 var(--space-2); font-size: var(--text-xs); }
-
 /* Summary strip ------------------------------------------------------------ */
 
 .wv-strip {
@@ -196,10 +146,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-2) var(--space-5);
-  border-bottom: 1px solid var(--border-hairline);
-  background: var(--bg-raised);
+  margin: var(--space-2) var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
   color: var(--text-muted);
@@ -240,7 +188,7 @@
   .wv-grid[data-collapsed="true"] { grid-template-columns: minmax(0, 1fr); }
   .wv-grid[data-collapsed="true"] > .wv-pane-list { display: none; }
   .wv-pane-list { border-right: 1px solid var(--border-hairline); }
-  .wv-only-narrow { display: none; }
+  .wv-page .wv-only-narrow { display: none; }
 }
 @media (min-width: 1200px) {
   .wv-grid { grid-template-columns: 360px minmax(0, 1fr); }
@@ -263,71 +211,7 @@
   justify-content: space-between;
   padding: var(--space-2) var(--space-3);
 }
-.wv-search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 28px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-sunken);
-  color: var(--text-muted);
-}
-/* No font-size here: the global `input, textarea, select { font-size:
-   max(16px, 1em) }` in foundations.css exists to stop iOS Safari focus-zoom,
-   and a compact override would outrank it. The interface scale is restored
-   under `@media (pointer: fine)` at the end of this sheet. */
-.wv-search input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: none;
-  color: var(--text-primary);
-}
-.wv-filters { display: flex; align-items: center; gap: var(--space-2); }
-.wv-select-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-.wv-select {
-  height: 24px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-raised);
-  color: var(--text-primary);
-  padding: 0 var(--space-1);
-}
-.wv-seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-  padding: 2px;
-  border-radius: var(--radius-control);
-  background: var(--bg-sunken);
-}
-.wv-seg__btn {
-  height: 20px;
-  padding: 0 var(--space-2);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.wv-seg__btn[aria-pressed="true"] {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-}
-
+.wv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .wv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .wv-rows { list-style: none; margin: 0; padding: var(--space-1); }
 .wv-row {
@@ -335,11 +219,14 @@
   border-radius: var(--radius-control);
   overflow: hidden;
 }
-.wv-row--sel {
+.wv-row[data-selected="true"] {
   background: var(--bg-raised);
   box-shadow: inset 2px 0 0 var(--accent-presence);
 }
 .wv-row__btn {
+  height: auto;
+  white-space: normal;
+  align-items: stretch;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -656,16 +543,6 @@
   font-size: var(--text-sm);
   font-weight: 600;
 }
-.wv-icon-btn {
-  display: inline-flex;
-  padding: 2px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.wv-icon-btn:hover { color: var(--text-primary); }
 .wv-trace__list {
   list-style: none;
   margin: 0;
@@ -933,7 +810,6 @@
   font-size: var(--text-sm);
   color: var(--text-primary);
 }
-.wv-cta--sm { height: 26px; }
 
 .wv-thread__body {
   border-top: 1px solid var(--border-hairline);
@@ -1397,17 +1273,6 @@
   color: var(--text-muted);
 }
 
-.wv-trace-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.wv-trace-btn:hover { color: var(--text-primary); }
 
 /* Hover-revealed metadata: present for pointer users on demand, always there
    for touch and keyboard (`:focus-within`), never a hidden-only affordance. */
@@ -1421,24 +1286,7 @@
   .wv-reveal-scope .wv-reveal { opacity: 1; }
 }
 
-/* Form controls at the interface scale ---------------------------------------
-   The three form controls on these surfaces (rail search, familiar select,
-   decision note) inherit the global `max(16px, 1em)` that exists to stop iOS
-   Safari focus-zoom. 16px reads oversized against a 24-28px control and the
-   12-13px scale around it, so bring them down where focus-zoom cannot happen —
-   fine-pointer devices only. Touch keeps the protective size. Same treatment
-   the board inspector's fields use. */
+/* Keep the decision note compact on desktop and retain the touch font size. */
 @media (pointer: fine) {
-  .wv-search input { font-size: var(--text-sm); }
-  .wv-select { font-size: var(--text-xs); }
   .wv-note { font-size: var(--text-sm); }
-}
-
-/* Search stays readable and keyboard-visible in narrow panes and on touch. */
-.wv-search { min-width:0; max-width:100%; min-height:var(--space-8); border-color:var(--border-strong); }
-.wv-search:focus-within { outline:var(--ring-width) solid var(--ring-focus); outline-offset:var(--ring-offset); }
-.wv-search input { min-width:0; width:100%; }
-@media (max-width:767px), (pointer:coarse) {
-  .wv-search { height:auto; min-height:var(--touch-target); }
-  .wv-search input { min-height:var(--touch-target); font-size:var(--text-lg); }
 }

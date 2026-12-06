@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { memo } from "react";
 import { COUNT_DEFINITIONS, COUNT_LABELS } from "@/lib/familiar-counts";
 import type { FamiliarAnalyticsModel } from "@/components/familiar-analytics-data";
@@ -138,22 +139,25 @@ const RenownCard = memo(function RenownCard({
         <b className="fa-renown__tier">{memoryReady ? renown.tier.label : "—"}</b>
         <span className="fa-renown__score">
           <b>{memoryReady ? renown.score : "—"}</b>
-          <span>/{ceiling}</span>
+          {memoryReady && renown.next && <span>/{ceiling}</span>}
         </span>
-        <button
+        <CovenButton
+          variant="ghost"
+          density="compact"
+          size="icon"
           type="button"
-          className="fa-icon-btn fa-icon-btn--xs focus-ring"
+          className="fa-icon-btn focus-ring"
           onClick={onOpen}
           title="How renown is computed"
           aria-label="How renown is computed"
         >
-          <Icon name="ph:arrows-out-simple" width={11} aria-hidden />
-        </button>
+          <Icon name="ph:arrows-out" width={11} aria-hidden />
+        </CovenButton>
       </div>
       {/* One computed value — the progress fraction — carried into CSS once as
           a custom property. The fill, its sheen and the quarter ticks are all
           styled off it, so the only render-time value is the percentage. */}
-      <div
+      {memoryReady && renown.next && <div
         className="fa-renown__meter"
         role="img"
         aria-label={`${pct}% toward the next rung`}
@@ -161,7 +165,7 @@ const RenownCard = memo(function RenownCard({
       >
         <i className="fa-renown__fill" />
         <i className="fa-renown__shine" aria-hidden />
-      </div>
+      </div>}
       <div className="fa-renown__foot">
         <Icon name="ph:lightning-fill" className="fa-renown__bolt" width={11} aria-hidden />
         {!memoryReady ? (
@@ -254,7 +258,10 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
   if (collapsed) {
     return (
       <aside className="fa-dock fa-dock--rail" aria-label="Familiar dock">
-        <button
+        <CovenButton
+          variant="ghost"
+          density="compact"
+          size="icon"
           type="button"
           className="fa-icon-btn focus-ring"
           aria-label="Expand the familiar dock"
@@ -262,7 +269,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
           onClick={onToggleCollapsed}
         >
           <Icon name="ph:sidebar-simple" width={14} aria-hidden />
-        </button>
+        </CovenButton>
         <AuthedImage
           className="fa-rail-avatar"
           src={model.familiar?.avatarUrl}
@@ -289,7 +296,10 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
             </span>
           </span>
         ) : null}
-        <button
+        <CovenButton
+          variant="ghost"
+          density="compact"
+          size="icon"
           type="button"
           className="fa-icon-btn fa-icon-btn--accent focus-ring"
           onClick={onOpenSignals}
@@ -297,8 +307,11 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
           aria-label="Thread signals"
         >
           <Icon name="ph:waveform-bold" width={14} aria-hidden />
-        </button>
-        <button
+        </CovenButton>
+        <CovenButton
+          variant="ghost"
+          density="compact"
+          size="icon"
           type="button"
           className="fa-icon-btn fa-icon-btn--accent focus-ring"
           onClick={onOpenModel}
@@ -306,9 +319,12 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
           aria-label="Model performance"
         >
           <Icon name="ph:thumbs-up" width={14} aria-hidden />
-        </button>
+        </CovenButton>
         {onRefresh ? (
-          <button
+          <CovenButton
+            variant="ghost"
+            density="compact"
+            size="icon"
             type="button"
             className={`fa-icon-btn fa-icon-btn--foot focus-ring${refreshing ? " is-refreshing" : ""}`}
             onClick={onRefresh}
@@ -317,7 +333,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
             aria-label="Refresh analytics"
           >
             <Icon name="ph:arrows-clockwise-bold" width={13} aria-hidden />
-          </button>
+          </CovenButton>
         ) : null}
       </aside>
     );
@@ -326,15 +342,18 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
   return (
     <aside className="fa-dock" aria-label="Familiar dock">
       <nav className="fa-dock__crumb" aria-label="Breadcrumb">
-        <button
+        <CovenButton
+          variant="ghost"
+          density="compact"
+          size="icon"
           type="button"
-          className="fa-icon-btn fa-icon-btn--xs focus-ring"
+          className="fa-icon-btn focus-ring"
           aria-label="Collapse the familiar dock"
           title="Collapse the familiar dock"
           onClick={onToggleCollapsed}
         >
           <Icon name="ph:sidebar-simple" width={12} aria-hidden />
-        </button>
+        </CovenButton>
         <span className="fa-dock__crumb-trail">
           <a href="/dashboard/familiars/growth">Familiars</a>
           <span aria-hidden> / </span>
@@ -350,16 +369,19 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
           Profile →
         </a>
         {onRefresh ? (
-          <button
+          <CovenButton
+            variant="ghost"
+            density="compact"
+            size="icon"
             type="button"
-            className={`fa-icon-btn fa-icon-btn--xs focus-ring${refreshing ? " is-refreshing" : ""}`}
+            className={`fa-icon-btn focus-ring${refreshing ? " is-refreshing" : ""}`}
             aria-label="Refresh familiar analytics"
             title="Refresh familiar analytics"
             disabled={refreshing}
             onClick={onRefresh}
           >
             <Icon name="ph:arrows-clockwise-bold" width={12} aria-hidden />
-          </button>
+          </CovenButton>
         ) : null}
       </nav>
 
@@ -398,7 +420,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
             <b>{model.sessionCounts.allTime}</b>
             <span>{COUNT_LABELS.allTimeSessions}</span>
           </span>
-          <span title={streakDays > 0 ? `${streakDays}-day ritual streak` : "A session today starts a streak"}>
+          <span title={streakDays > 0 ? `${streakDays}-day routine streak` : "A session today starts a streak"}>
             <b className="fa-identity__streak">
               <Icon name="ph:flame" width={12} aria-hidden />
               {streakDays > 0 ? `${streakDays}d` : "—"}
@@ -432,7 +454,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
               : "no thread self-reports yet"}
           </span>
         </span>
-        <Icon name="ph:arrows-out-simple" className="fa-trust-card__go" width={12} aria-hidden />
+        <Icon name="ph:arrows-out" className="fa-trust-card__go" width={12} aria-hidden />
       </button>
 
       <section className={`fa-attention fa-insight--${insight.tone}`} aria-label="Needs attention">
@@ -489,20 +511,23 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
               <span>no report</span>
             </span>
           )}
-          <button
+          <CovenButton
+            variant="ghost"
+            density="compact"
+            size="icon"
             type="button"
-            className="fa-icon-btn fa-icon-btn--xs focus-ring"
+            className="fa-icon-btn focus-ring"
             onClick={onExpandContract}
             aria-expanded={contractExpanded}
             title={contractExpanded ? "Collapse the contract panel" : "Expand the contract panel"}
             aria-label={contractExpanded ? "Collapse the contract panel" : "Expand the contract panel"}
           >
             <Icon
-              name={contractExpanded ? "ph:arrows-in-simple" : "ph:arrows-out-simple"}
+              name={contractExpanded ? "ph:arrows-in" : "ph:arrows-out"}
               width={11}
               aria-hidden
             />
-          </button>
+          </CovenButton>
         </div>
         {contractReport ? (
           <>
@@ -517,7 +542,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
             <ul className="fa-contract-card__list">
               {contractReport.properties.map((property) => (
                 <li key={property.property}>
-                  <button
+                  <button data-disclosure-trigger="verb"
                     type="button"
                     className={`fa-contract-item${property.pass ? " is-pass" : " is-fail"}${activeProperty === property.property ? " is-active" : ""} focus-ring`}
                     aria-expanded={activeProperty === property.property}
@@ -535,7 +560,6 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
                     />
                     <span className="fa-contract-item__name">{property.property}</span>
                     <span className="fa-contract-item__verdict">{property.pass ? "PASS" : "FAIL"}</span>
-                    <Icon name="ph:caret-right" className="fa-contract-item__go" width={10} aria-hidden />
                   </button>
                 </li>
               ))}
@@ -547,10 +571,10 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
                 not a familiar. Mirror the Studio Contract tab: one click opens
                 a chat seeded with the rehabilitation brief. */}
             {!contractReport.pass ? (
-              <button type="button" className="fa-primary-btn focus-ring" onClick={onReviewContract}>
+              <CovenButton variant="primary" density="compact" type="button" className="fa-primary-btn focus-ring" onClick={onReviewContract}>
                 <Icon name="ph:sparkle-bold" width={13} aria-hidden />
                 Review and resolve
-              </button>
+              </CovenButton>
             ) : null}
           </>
         ) : (

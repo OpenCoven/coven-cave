@@ -48,7 +48,9 @@ for (const file of await collectCss(SRC)) {
     if (!definesToken && /var\(--accent[,)\s]/.test(line)) {
       offenders.push(`${rel}:${i + 1} consumes var(--accent) — use var(--accent-presence)`);
     }
-    if (/var\(--accent-foreground[,)\s]/.test(line)) {
+    // Tailwind needs this exact public surface pairing to generate text-accent-foreground.
+    const surfacePair = declaration === "--color-accent-foreground: var(--accent-foreground);";
+    if (!surfacePair && /var\(--accent-foreground[,)\s]/.test(line)) {
       offenders.push(`${rel}:${i + 1} consumes var(--accent-foreground) — use var(--accent-presence-foreground)`);
     }
   });

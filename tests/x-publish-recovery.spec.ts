@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { installCompletedFirstUse } from "./fixtures/first-use";
+
 test.use({ serviceWorkers: "block" });
 
-async function boot(page: Page, code = "not-connected") {
+async function openRoom(page: Page, code = "not-connected") {
   const actions: string[] = [];
   const oauthStarts: Array<Record<string, unknown>> = [];
   let saved = false;
@@ -16,9 +18,7 @@ async function boot(page: Page, code = "not-connected") {
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "echo");
-    // Keep the publishing fixture's explicit Echo scope when host defaults hydrate.
-    localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": ["echo"] }));
+    localStorage.setItem("cave:workspace:familiar-filter:v1", JSON.stringify(["echo"]));
   });
   await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [{
     id: "echo", display_name: "Echo", role: "Messenger", status: "active", icon: "ph:sparkle-fill", xPublishEnabled: true,
@@ -48,17 +48,21 @@ async function boot(page: Page, code = "not-connected") {
     revoked = code === "capability-disabled";
     return route.fulfill({ status: 409, json: { ok: false, code, error: "X account is not connected", retryAt: "2030-01-01T12:30:00.000Z" } });
   });
-  await page.goto("/");
-  await page.locator("#shell-main-content").waitFor({ timeout: 60_000 });
-  await expect(async () => {
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "surface:x-comms" } })));
-    await expect(page.getByRole("button", { name: "Live publishing", exact: true })).toBeVisible({ timeout: 3000 });
-  }).toPass({ timeout: 60_000 });
+  const project = { id: "editorial", name: "Editorial", root: "/workspace/editorial" };
+  await page.route("**/api/projects", route => route.fulfill({ json: { ok: true, projects: [project] } }));
+  await installCompletedFirstUse(page, { project, actingFamiliarId: "echo", familiarIds: ["echo"] });
+  await page.goto("/?mode=surface:x-comms");
+  return { actions, oauthStarts, settingsReads: () => settingsReads, connect: () => { connected = true; revoked = false; } };
+}
+
+async function boot(page: Page, code = "not-connected") {
+  const fixture = await openRoom(page, code);
   await page.getByRole("button", { name: "Live publishing", exact: true }).click();
-  await page.getByRole("textbox", { name: "Post text" }).fill(draft.text);
+  await expect(page.getByRole("button", { name: "Back to demo planning", exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Post text" }).fill("A considered update.");
   await page.getByRole("button", { name: "Review this wording", exact: true }).click();
   await page.getByRole("button", { name: "Publish to X", exact: true }).click();
-  return { actions, oauthStarts, settingsReads: () => settingsReads, connect: () => { connected = true; revoked = false; } };
+  return fixture;
 }
 
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
@@ -120,9 +124,15 @@ test("a revoked grant keeps recovery reachable and connected settings styled on 
   const settings = page.getByRole("dialog", { name: "X connection settings", exact: true });
   const toggle = settings.getByRole("switch", { name: "Allow X publishing for Echo", exact: true });
   await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("data-slot", "switch");
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+    const bounds = await toggle.boundingBox();
+    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    expect(bounds?.width).toBeGreaterThanOrEqual(44);
+  }
   await expect.poll(() => toggle.evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(30);
   await expect.poll(() => toggle.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(18);
-  await expect.poll(() => toggle.locator("span").evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(12);
+  await expect.poll(() => toggle.locator('[data-slot="switch-thumb"]').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(12);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(() => toggle.evaluate(el => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.001);
   await page.screenshot({ path: testInfo.outputPath("connected-settings.png"), fullPage: true });
@@ -148,4 +158,181 @@ test("reconnecting with a missing write scope requests publishing access without
   await settings.getByRole("button", { name: "Back to draft" }).click();
   await expect(page.getByRole("textbox", { name: "Post text" })).toHaveValue("A considered update.");
   expect(fixture.actions).toEqual(["draft", "publish"]);
+});
+
+test("X planning radio choices keep the active draft and require explicit publication", async ({ page }, info) => {
+  const fixture = await openRoom(page);
+  const group = (name: string) => page.getByRole("radiogroup", { name, exact: true });
+  const selected = (name: string) => group(name).getByRole("radio", { checked: true });
+  async function choose(name: string, key: string, label: string) {
+    await selected(name).press(key);
+    const radio = group(name).getByRole("radio", { name: label, exact: true });
+    await expect(radio).toBeFocused();
+    await expect(radio).toBeChecked();
+    await expect(group(name)).toHaveAttribute("data-slot", "segmented-radio-group");
+    await expect(group(name).getByRole("radio", { checked: true })).toHaveCount(1);
+    const rect = await radio.boundingBox();
+    expect(rect!.x).toBeGreaterThanOrEqual(0);
+    expect(rect!.x + rect!.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth + 1));
+    if (info.project.use.isMobile) {
+      // Chromium can report a 44 CSS-pixel target as 43.99997 after scaling.
+      const touchTarget = Math.round(Math.min(rect!.width, rect!.height) * 1000) / 1000;
+      expect(touchTarget).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await choose("Density", "End", "compact");
+  await choose("Density", "ArrowRight", "comfortable");
+  const accountState = group("Demo account state");
+  if (await accountState.isVisible()) {
+    await choose("Demo account state", "ArrowRight", "disconnected");
+    await choose("Demo account state", "Home", "connected");
+  } else {
+    await expect(page.getByText("Live publishing requires confirmation", { exact: true })).toBeVisible();
+    await expect(accountState).toHaveCount(0);
+  }
+  await choose("Post type", "Home", "post");
+  await choose("Who can reply", "End", "mentioned");
+  const draft = page.getByRole("textbox", { name: "Post text", exact: true });
+  if (info.project.use.isMobile) {
+    await expect.poll(async () => (await draft.boundingBox())?.width ?? 0).toBeGreaterThan(250);
+    const budget = page.getByTitle("Connected X account · click for API budget");
+    const box = await budget.boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth + 1));
+    const queue = page.getByRole("button", { name: "Work queue", exact: true });
+    await queue.click();
+    await expect(page.getByRole("complementary", { name: "Work queue" })).toBeVisible();
+    await queue.click();
+    await expect(page.getByRole("complementary", { name: "Work queue" })).toBeHidden();
+  }
+  await draft.fill("Keep this draft while changing the preview.");
+  await page.getByRole("button", { name: "+generate", exact: true }).click();
+  await choose("Media kind", "End", "video");
+  await choose("Composer view", "End", "Preview");
+  await expect(page.getByRole("region", { name: "Composer" }).getByRole("paragraph").filter({ hasText: "Keep this draft while changing the preview." })).toBeVisible();
+  await choose("Composer view", "Home", "Compose");
+  await expect(draft).toHaveValue("Keep this draft while changing the preview.");
+  await expect(selected("Who can reply")).toHaveAccessibleName("mentioned");
+  if (info.project.use.isMobile) {
+    const queue = page.getByRole("button", { name: "Work queue", exact: true });
+    await queue.click();
+    await page.getByRole("complementary", { name: "Work queue" }).getByRole("button", { name: /Keep this draft/ }).click();
+    await expect(queue).toBeFocused();
+    await expect(queue).toHaveAttribute("aria-expanded", "false");
+    await expect(draft).toHaveValue("Keep this draft while changing the preview.");
+  }
+  expect(fixture.actions).toEqual([]);
+  expect(fixture.oauthStarts).toEqual([]);
+  await draft.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("x-planning-radio-groups.png"), animations: "disabled" });
+});
+
+test("a narrow desktop pane keeps the editor usable and restores the queue when widened", async ({ page }, info) => {
+  test.skip(Boolean(info.project.use.isMobile), "Exercises desktop pane resizing.");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fixture = await openRoom(page);
+  const room = page.locator(".x-comms");
+  const draft = room.getByRole("textbox", { name: "Post text", exact: true });
+  const toggle = room.getByRole("button", { name: "Work queue", exact: true });
+  const queue = room.getByRole("complementary", { name: "Work queue" });
+  await expect(draft).toBeVisible();
+  await expect(queue).toBeVisible();
+  await room.evaluate(node => { node.style.width = "560px"; });
+  await expect(queue).toBeHidden();
+  await expect.poll(async () => (await draft.boundingBox())?.width ?? 0).toBeGreaterThan(420);
+  await toggle.click();
+  await queue.getByRole("button", { name: "New post", exact: true }).click();
+  await expect(toggle).toBeFocused();
+  await expect(draft).toHaveValue("");
+  await room.evaluate(node => node.style.removeProperty("width"));
+  await expect(toggle).toBeHidden();
+  await expect(queue).toBeVisible();
+  expect(fixture.actions).toEqual([]);
+});
+
+test("dispatch and approval cards describe their state and keep draft actions separate @canonical-dispatch", async ({ page }) => {
+  const fixture = await openRoom(page);
+  const dispatch = page.getByRole("complementary", { name: "Dispatch", exact: true });
+  const rail = page.getByRole("navigation", { name: "Dispatch tabs" });
+  const editor = page.getByRole("textbox", { name: "Post text", exact: true });
+  await editor.fill("Keep this draft while reading dispatch.");
+  for (const [tab, title] of [["Approval", "Approval"], ["Control", "Human in control"], ["Trends", "Trends & timing"], ["Analytics", "Analytics"]]) {
+    if (!(await dispatch.isVisible())) {
+      await rail.getByRole("button", { name: tab, exact: true }).click();
+    } else {
+      await dispatch.getByRole("tab", { name: new RegExp("^" + tab) }).click();
+    }
+    const card = dispatch.getByRole("region", { name: title, exact: true });
+    const collapse = card.getByRole("button", { name: "Collapse " + title, exact: true });
+    await expect(collapse).toHaveAttribute("data-slot", "button");
+    await expect(collapse).toHaveAccessibleDescription(/\S/);
+    const panelId = await collapse.getAttribute("aria-controls");
+    expect(panelId).toBeTruthy();
+    const panel = card.locator('[id="' + panelId + '"]');
+    await expect(panel).toBeVisible();
+    await collapse.press("Enter");
+    const expand = card.getByRole("button", { name: "Expand " + title, exact: true });
+    await expect(expand).toBeFocused();
+    await expect(panel).toHaveCount(0);
+    await expand.click();
+    await expect(panel).toBeVisible();
+    if (tab === "Control") {
+      const why = card.getByRole("button", { name: "why" });
+      await why.click();
+      await expect(why).toHaveAttribute("aria-expanded", "true");
+      await expect(collapse).toHaveAttribute("aria-expanded", "true");
+      await card.screenshot({ path: test.info().outputPath("dispatch-control.png"), animations: "disabled" });
+    }
+    await expect.poll(() => card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await page.getByTitle("Connected X account · click for API budget").click();
+  const budget = page.getByRole("dialog", { name: "API budget" });
+  await expect(budget).toBeVisible();
+  await expect(page.locator(".x-comms-scrim")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(budget).toBeHidden();
+  await expect(editor).toHaveValue("Keep this draft while reading dispatch.");
+  expect(fixture.actions).toEqual([]);
+});
+
+test("draft actions add poll choices and thread posts and open a cover prompt", async ({ page }, info) => {
+  const fixture = await openRoom(page);
+  const queue = page.getByRole("complementary", { name: "Work queue" });
+  const showQueue = async () => {
+    const toggle = page.getByRole("button", { name: "Work queue", exact: true });
+    await expect(queue.or(toggle).filter({ visible: true }).first()).toBeVisible();
+    if (!await queue.isVisible()) await toggle.click();
+  };
+  const editor = page.getByRole("region", { name: "Composer" });
+  const activate = async (name: RegExp, key: string) => {
+    const action = editor.getByRole("button", { name });
+    await expect(action).toHaveAttribute("data-slot", "button");
+    if (info.project.use.isMobile) expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await action.press(key);
+  };
+  await showQueue();
+  await queue.getByRole("button", { name: "New post", exact: true }).click();
+  await editor.getByTitle("Add poll (2–4 options)").click();
+  await activate(/^Add option$/, "Space");
+  await expect(editor.getByRole("textbox", { name: "Option 3" })).toBeVisible();
+  await activate(/^Add option$/, "Enter");
+  await expect(editor.getByRole("textbox", { name: "Option 4" })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Add option" })).toHaveCount(0);
+  await editor.getByRole("radio", { name: "thread", exact: true }).click();
+  const posts = editor.getByRole("textbox", { name: /^Post \d+ of \d+$/ });
+  const count = await posts.count();
+  expect(count).toBeGreaterThan(0);
+  await activate(/^Add post \d+$/, "Enter");
+  await expect(posts).toHaveCount(count + 1);
+  await showQueue();
+  await queue.getByRole("button", { name: "Article", exact: true }).click();
+  const title = editor.getByRole("textbox", { name: "Article title" });
+  await title.fill("Cover draft");
+  await activate(/^Generate cover/, "Space");
+  const prompt = editor.getByRole("region", { name: "Generate image" });
+  await expect(prompt.getByRole("textbox", { name: "Prompt" })).toBeVisible();
+  await prompt.getByRole("button", { name: "Cancel" }).click();
+  await expect(prompt).toHaveCount(0);
+  await expect(title).toHaveValue("Cover draft");
+  expect(fixture.actions).toEqual([]);
+  expect(fixture.oauthStarts).toEqual([]);
 });

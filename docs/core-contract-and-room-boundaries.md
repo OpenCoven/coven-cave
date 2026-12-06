@@ -38,16 +38,14 @@ graphs. That reduces initial client loading; it does not remove server routes,
 installed dependencies or startup workers.
 
 “Candidate” below is a target boundary, not a shipped disable/removal contract.
-Home and Chat remain core entry points. For other surfaces, retain the named
-core capabilities before making the full interface optional.
+Chat is the default entry point for conversations, setup, and recovery. For other surfaces, retain the named core capabilities before making the full interface optional.
 
 | Canonical mode | Current UI and dependent domain | Boundary target and outstanding proof |
 | --- | --- | --- |
-| `home` | Home composer, launch/setup/recovery and workspace context | Core entry. Secondary feeds and recommendations are candidates; verify usable launch with their implementations absent. |
 | `chat` | Lazy Chat surface/router/view; conversation, runtime, project, attachment and voice APIs | Core text/execution journey. Alternate tabs, code rail and voice are separate candidates; preserve histories, send authority and resume/interrupt without them. |
 | `agents` | Lazy Familiars view; identity, roster, roles, configuration and project grants | Minimal identity/configuration access stays core. Rich Studio editing and analytics are candidates; no inaccessible identity or grant records after removal. |
 | `board` | Lazy Board and work queue; [cave-board.ts](../src/lib/cave-board.ts), queue/task APIs | Optional task presentation; task integrity, dependencies, approval admission and durable execution references stay core. Verify task observation and recovery without the Board UI. |
-| `inbox` | Lazy Rituals/inbox/escalations view, Calendar and Automations; inbox and automation APIs | Optional planning/calendar presentation. Outstanding approvals, attention and already-admitted scheduled work need a retained owner and accessible actions. Hiding this view must not silently cancel work. |
+| `inbox` | Lazy Routines/inbox/escalations view, Calendar and Automations; inbox and automation APIs | Optional planning/calendar presentation. Outstanding approvals, attention and already-admitted scheduled work need a retained owner and accessible actions. Hiding this view must not silently cancel work. |
 | `browser` | Lazy BrowserPane and native browser host | Optional browsing interface; preserve supported link-opening and native permission contracts. Verify close/unmount ownership for browser resources and an explicit unavailable state. |
 | `canvas` | Lazy ChatCanvasView; [canvas store](../src/lib/cave-canvas.ts), canvas API and sandbox assets | Optional artifact editor/preview. Keep saved artifacts exportable; prove iframe, observer and editor teardown, then recovery after reinstall. |
 | `marketplace` | Lazy Marketplace; catalogs, installation, roles, skills, capabilities, workflows and connectors | Optional discovery UI, **hidden from the default sidebar** (#6398) and reachable from Settings › General, ⌘K, composer and familiar skill links, and saved links. Hidden is not disabled or absent: its routes and code still ship. Installed capabilities, compatibility validation, permission checks and uninstall/recovery cannot depend on that UI being present. |
@@ -59,6 +57,7 @@ All compatibility aliases remain accounted for:
 
 | Alias | Existing destination |
 | --- | --- |
+| `home` | `chat`, including saved panes and older workspace URLs |
 | `groupchat` | `chat`, Group tab |
 | `journal` | `grimoire`, Journal view |
 | `flow` | `inbox`; the retired standalone Flow view does not imply the Flow engine is removed |

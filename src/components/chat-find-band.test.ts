@@ -20,7 +20,7 @@ assert.doesNotMatch(chatView, /function ChatFindBar/, "the inline find bar is re
 assert.doesNotMatch(css, /\.cave-chat-find\b/, "and so is its CSS, exclusions included");
 assert.match(
   chatView,
-  /<\/header>[\s\S]{0,600}?<ChatFindBand/,
+  /<\/header>\s*\)\}[\s\S]*?<ChatFindBand/,
   "the band renders under the title row, not inside the action cluster",
 );
 assert.match(
@@ -29,8 +29,9 @@ assert.match(
   "the header keeps only the trigger, and hides it while the band is open",
 );
 
-// ── Control row: the design's 37px row with both toggles ────────────────────
-assert.match(css, /\.cave-find-band__controls \{[\s\S]*?min-height: 37px;/, "37px control row");
+// The query and navigation use the same public primitives as the rest of Chat.
+assert.match(band, /<SearchField/);
+assert.match(band, /<IconButton/);
 assert.match(band, /aria-pressed=\{matchCase\}/, "Match case is a pressed-state toggle");
 assert.match(band, /aria-pressed=\{wholeWord\}/, "Whole word is a pressed-state toggle");
 assert.match(
@@ -124,7 +125,8 @@ async function mountBand(initialIndex = 0, count = 1000) {
   let hits = makeHits(count);
   let open = true;
   const selected: number[] = [];
-  const scrolling: unknown[] = [];
+  const scrolling: number[] = [];
+  let hitBounds = { top: 120, bottom: 140 };
   const focus = { calls: 0 };
   const select = (index: number) => {
     selected.push(index);
@@ -157,7 +159,10 @@ async function mountBand(initialIndex = 0, count = 1000) {
           select() {},
         };
         if (element.type === "ul") return {
-          querySelector: () => ({ scrollIntoView: (options) => scrolling.push(options) }),
+          querySelector: () => ({ getBoundingClientRect: () => hitBounds }),
+          getBoundingClientRect: () => ({ top: 20, bottom: 100 }),
+          get scrollTop() { return scrolling.at(-1) ?? 0; },
+          set scrollTop(value) { scrolling.push(value); },
         };
         return null;
       },
@@ -168,9 +173,10 @@ async function mountBand(initialIndex = 0, count = 1000) {
     get activeIndex() { return activeIndex; },
     selected,
     scrolling,
+    setHitBounds: (top: number, bottom: number) => { hitBounds = { top, bottom }; },
     focus,
     rows: () => renderer.root.findAllByType("li"),
-    hitButtons: () => renderer.root.findAll((node) => node.type === "button" && node.props.className === "cave-find-hit focus-ring"),
+    hitButtons: () => renderer.root.findAll((node) => node.type === "button" && node.props.className?.split(" ").includes("cave-find-hit")),
     pageButton: (label: string) => renderer.root.find((node) => node.type === "button" && node.children.includes(label)),
     async key(key: string, shiftKey = false) {
       let prevented = false;
@@ -232,7 +238,13 @@ test("Arrow and Enter navigation cross window edges and wrap while the active hi
     await mounted.key("ArrowDown");
     assert.equal(mounted.activeIndex, 40);
     assert.ok(mounted.scrolling.length >= 6, "every active-index change requests active row visibility");
-    assert.deepEqual(mounted.scrolling.at(-1), { block: "nearest", behavior: "auto" });
+    const position = mounted.scrolling.at(-1);
+    mounted.setHitBounds(30, 50);
+    await mounted.update(3);
+    assert.equal(mounted.scrolling.at(-1), position, "visible hits keep the list still");
+    mounted.setHitBounds(10, 30);
+    await mounted.update(4);
+    assert.equal(mounted.scrolling.at(-1), position - 10, "scroll up just enough to reveal the hit");
     assert.equal(mounted.focus.calls, 1, "paging never steals focus back from a hit or page button");
     await mounted.key("Escape");
     assert.equal(mounted.root.findAllByType("li").length, 0);

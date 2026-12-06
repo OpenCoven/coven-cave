@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorState as CovenState } from "@opencoven/ui/components/error-state";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 
@@ -29,13 +30,11 @@ export function ErrorState({
     .filter(Boolean)
     .join(" ");
   return (
-    <div className={classes} role={live ? "alert" : undefined}>
-      <div className="ui-error-state-icon" aria-hidden>
-        <Icon name={icon} width={20} />
-      </div>
-      <div className="ui-error-state-headline">{headline}</div>
-      {subtitle ? <div className="ui-error-state-subtitle">{subtitle}</div> : null}
-      {actions ? <div className="ui-error-state-actions">{actions}</div> : null}
-    </div>
+    <CovenState className={classes} role={live ? "alert" : undefined}
+      icon={icon ? <div className="ui-error-state-icon" aria-hidden><Icon name={icon} width={20} /></div> : null}
+      title={<div className="ui-error-state-headline">{headline}</div>}
+      description={subtitle ? <div className="ui-error-state-subtitle">{subtitle}</div> : undefined}
+      action={actions ? <div className="ui-error-state-actions">{actions}</div> : undefined}
+    />
   );
 }

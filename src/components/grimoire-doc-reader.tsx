@@ -116,9 +116,8 @@ export function GrimoireDocReader({
   }, [fallbackTitle, markdown]);
 
   const namedSections = parsed ? parsed.reader.sections.filter((section) => section.heading).length : 0;
-  // The contents rail earns its column only when there is structure to
-  // navigate; a single heading would be a one-link rail.
-  const navigation = namedSections >= 2 ? "rail" : "none";
+  // Keep the document visible until the reader asks for its outline.
+  const navigation = namedSections >= 2 ? "compact" : "none";
 
   const wikiLinks = useMemo<ReaderWikiLinks>(
     () => ({

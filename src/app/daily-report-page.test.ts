@@ -176,7 +176,7 @@ assert.match(
 
 // ── the no-report day is recoverable, not a dead end ───────────────────────
 // Past days still have their facts on disk (sessions, merged PRs, board
-// cards, rituals), so the empty state offers to build the report rather than
+// cards, routines), so the empty state offers to build the report rather than
 // telling the reader it happens automatically — which is only true of today.
 
 {

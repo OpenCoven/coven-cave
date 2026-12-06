@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Segmented } from "@/components/ui/settings-controls";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverBody, usePopoverInitialFocus } from "@/components/ui/popover";
@@ -234,13 +235,11 @@ export function GithubOrganizationSettings() {
                     const stale = !memberships.includes(org);
                     return (
                       <li key={org}>
-                        <label className="github-org-settings__row flex cursor-pointer items-center gap-2 rounded-[var(--radius-control)] px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]">
-                          <input
-                            type="checkbox"
-                            className="focus-ring h-4 w-4 accent-[var(--accent-presence)]"
-                            checked={checked}
-                            onChange={() => toggleOrg(org)}
-                          />
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={() => toggleOrg(org)}
+                          className="w-full justify-start px-2 hover:bg-[var(--bg-hover)]"
+                        >
                           <Icon
                             name="ph:users-three"
                             width={13}
@@ -254,7 +253,7 @@ export function GithubOrganizationSettings() {
                               not a current member
                             </span>
                           ) : null}
-                        </label>
+                        </Checkbox>
                       </li>
                     );
                   })}
