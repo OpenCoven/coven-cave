@@ -8609,6 +8609,16 @@ final class AppModel {
         persistThreads()
     }
 
+    /// Turn a connector on or off for one chat (#5845) and persist the
+    /// choice. Only the chat's own record changes: the desktop keeps every
+    /// credential, and turns already written keep the connectors they had.
+    func setThreadConnector(_ thread: ChatThread, _ connectorId: String, enabled: Bool) {
+        guard let target = threads.first(where: { $0.id == thread.id }),
+              target.connectorIds.contains(connectorId) != enabled else { return }
+        target.setConnector(connectorId, enabled: enabled)
+        persistThreads()
+    }
+
     /// Render a thread's conversation to Markdown for the share/export action.
     /// Skips empty/streaming-placeholder turns; attributes each to "You", the
     /// familiar's display name, or "System".
