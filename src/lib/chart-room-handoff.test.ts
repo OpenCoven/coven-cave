@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -43,4 +43,17 @@ test("a corrected handoff can be retried without overwriting the original recipi
   assert.deepEqual(history.changes.slice(0, -1), before.changes);
   assert.deepEqual(history.changes.at(-1)?.steps.map(step => step.handoff), [first.handoff]);
   assert.equal(await board.loadProjectReplay("another-project"), null);
+
+  // A pre-instruction journal still verifies its captured fields. New facts
+  // must not appear retroactively, and an unrelated live edit still fails.
+  const legacy = JSON.parse(await readFile(board.BOARD_PATH, "utf8"));
+  const recorded = legacy.chartReplay.projects[0].changes.at(-1).steps[0];
+  delete recorded.projectionVersion;
+  delete recorded.nextInstruction;
+  await writeFile(board.BOARD_PATH, JSON.stringify(legacy));
+  const retained = await board.loadProjectReplay(null);
+  assert.equal(Object.hasOwn(retained!.changes.at(-1)!.steps[0], "nextInstruction"), false);
+  legacy.cards.find((item: { id: string }) => item.id === task.id).title = "Unrecorded rename";
+  await writeFile(board.BOARD_PATH, JSON.stringify(legacy));
+  await assert.rejects(board.loadProjectReplay(null), /no longer matches/);
 });
