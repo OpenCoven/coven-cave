@@ -546,6 +546,15 @@ function recordedHold(step: ChartStep): string | null {
   return null;
 }
 
+function describeCycle(loop: readonly string[], byId: ReadonlyMap<string, ChartStep>): string {
+  const names = loop.map(id => clip(byId.get(id)?.title ?? id));
+  const unresolved = loop.filter((id, index) => {
+    const next = loop[(index + 1) % loop.length];
+    return byId.get(id)?.edges.some(edge => edge.needs === next && edge.state === "unresolved");
+  }).length;
+  return `Dependency loop: ${names.join(" → ")}. ${unresolved} of ${loop.length} links unresolved.`;
+}
+
 /**
  * Standing repairs the room would make to the chart. Structural faults only —
  * a loop, an edge running backwards, a leg stalled behind something late.
@@ -561,16 +570,12 @@ export function chartProposals(steps: readonly ChartStep[]): ChartProposal[] {
     const key = [...loop].sort().join("|");
     if (seenCycles.has(key)) continue;
     seenCycles.add(key);
-    const names = loop.map((id) => clip(byId.get(id)?.title ?? id));
     const cut = weakestCycleEdge(steps, loop);
     out.push({
       id: `cycle:${key}`,
       kind: "cycle",
       stepId: loop[0],
-      text:
-        loop.length === 2
-          ? `${names[0]} and ${names[1]} wait on each other — neither can start.`
-          : `${loop.length} steps wait on each other in a loop (${names.join(" → ")}) — none of them can start.`,
+      text: describeCycle(loop, byId),
       action: cut
         ? { type: "cut-dependency", stepId: cut.stepId, needs: cut.needs }
         : { type: "trace", stepId: loop[0] },
@@ -682,14 +687,14 @@ export function stepRecommendation(
       const parent = byId.get(cut.needs);
       return {
         iconName: "ph:arrows-clockwise",
-        text: `This step sits in a loop with ${clip(parent?.title ?? "another")} — nothing on it can start. Cut one edge; this is the one to drop.`,
+        text: `${describeCycle(loop, byId)} Review the link from ${clip(byId.get(cut.stepId)?.title ?? cut.stepId)} to ${clip(parent?.title ?? cut.needs)}.`,
         action: { type: "cut-dependency", stepId: cut.stepId, needs: cut.needs },
         actionLabel: "Cut this edge",
       };
     }
     return {
       iconName: "ph:arrows-clockwise",
-      text: `This step sits in a loop of ${loop.length} — nothing on it can start. Every edge is operator-made or pinned, so pick the one to cut yourself.`,
+      text: `${describeCycle(loop, byId)} Every link is human-authored or pinned.`,
       action: { type: "trace", stepId: step.id },
       actionLabel: "Trace the loop",
     };

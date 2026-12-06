@@ -490,6 +490,14 @@ test("a loop recommends cutting the weakest edge, naming it", () => {
   assert.deepEqual(rec.action, { type: "cut-dependency", stepId: "a", needs: "b" });
 });
 
+test("cycle findings distinguish recorded links from unresolved dependencies", () => {
+  const steps = [step("a", { needs: ["b"] }), step("b", {
+    edges: [{ needs: "a", origin: "human", state: "resolved", primary: false, pinned: false }],
+  })];
+  assert.match(stepRecommendation(steps[0], steps).text, /1 of 2 links unresolved/);
+  assert.match(chartProposals(steps).find(item => item.kind === "cycle")!.text, /1 of 2 links unresolved/);
+});
+
 test("an overdue blocker outranks everything else the step could be told", () => {
   const steps = [step("a", { state: "overdue" }), step("b", { needs: ["a"], state: "running" })];
   const rec = stepRecommendation(steps[1], steps);
