@@ -119,7 +119,7 @@
 .first-use-context-summary dl { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
 .first-use-context-summary dt { color: var(--text-secondary); font-size: var(--text-xs); }
 .first-use-context-summary dd { margin: var(--space-1) 0 0; color: var(--text-primary); font-size: var(--text-sm); font-weight: 500; overflow-wrap: anywhere; }
-.first-use-starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.first-use-starters { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .first-use-starter { min-width: 0; min-height: var(--touch-target); justify-content: flex-start; white-space: normal; text-align: left; }
 .first-use-starter .first-use-starter-check { margin-inline-start: auto; color: var(--accent-presence); }
 .first-use-error { padding: var(--space-3); border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-raised); color: var(--text-primary); overflow-wrap: anywhere; }
@@ -159,13 +159,15 @@
   .first-use-progress { justify-content: space-between; gap: var(--space-1); }
   .first-use-progress li { gap: var(--space-1); }
   .first-use-progress li:not(:last-child)::after { display: none; }
-  .first-use-starters, .first-use-assistant-deck { grid-template-columns: 1fr; }
+  .first-use-assistant-deck { grid-template-columns: 1fr; }
   .first-use-create-form { grid-template-columns: minmax(0, 1fr); }
   .first-use-runtime-label { flex-direction: column; gap: var(--space-1); }
   .first-use-select, .first-use-field input, .first-use-field textarea { font-size: var(--text-lg); }
   .first-use-context-summary { flex-wrap: wrap; padding: var(--space-3); }
-  .first-use-context-summary dl { flex-basis: 100%; }
-  .first-use-context-summary .ui-btn { margin-inline-start: auto; }
+  .first-use-context-summary dl { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .first-use-context-summary dl > div { display: grid; grid-template-columns: 4rem minmax(0, 1fr); align-items: baseline; }
+  .first-use-context-summary dd { margin: 0; }
+  .first-use-context-summary .ui-btn { align-self: flex-start; }
   .first-use-workbench-body { min-height: 0; }
   .first-use-footer { flex-wrap: wrap; }
   .first-use-footer .ui-btn--primary { margin-inline-start: auto; }
@@ -202,10 +204,32 @@
   .first-use-secondary-actions .ui-btn { min-height: var(--touch-target); }
 }
 
-.first-use-guide .first-use-draft-note { margin-block: calc(-1 * var(--space-2)) 0; color: var(--text-secondary); }
+.first-use-compose {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--bg-base);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+}
+.first-use-compose textarea {
+  width: 100%;
+  min-height: calc(var(--touch-target) * 2);
+  border-color: var(--border-hairline);
+  background: var(--bg-panel);
+  resize: vertical;
+}
+.first-use-footer[data-step="chat"] { flex-wrap: nowrap; }
+.first-use-footer[data-step="chat"] .first-use-fine { margin-inline-start: auto; white-space: nowrap; }
+@container first-use (max-width: 32rem) {
+  .first-use-compose textarea { font-size: var(--text-lg); }
+  .first-use-footer[data-step="chat"] .first-use-command-label { display: none; }
+  .first-use-footer[data-step="chat"] .ui-btn--ghost { min-width: var(--touch-target); min-height: var(--touch-target); }
+  .first-use-footer[data-step="chat"] .ui-btn--primary { margin-inline-start: 0; }
+}
 .first-use-guide .first-use-starter[aria-pressed="true"] {
   background: color-mix(in oklch, var(--accent-presence) 9%, var(--bg-panel));
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--accent-presence) 38%, var(--border-hairline));
 }
-.first-use-draft textarea { background: var(--bg-base); border-color: var(--border-hairline); }
-.first-use-draft textarea:focus-visible { outline: var(--ring-width) solid var(--ring-focus); }
+.first-use-compose textarea:focus-visible { outline: var(--ring-width) solid var(--ring-focus); }
