@@ -89,9 +89,9 @@ Chromium created “Application submitted” and “Interview scheduled” as se
 
 ## Five-step replay walkthrough for the isolated production preview
 
-Build `ecf1a3e29` recorded this rehearsal on a disposable Board. Chromium replayed the same four persisted revisions on production build `11df81443` and checked the final evidence source against the live task. The revision numbers identify this recording. Shell onboarding and familiar discovery used fixtures. The Board, claim, handoff preparation and replay routes served persisted local data.
+Build `ecf1a3e29` recorded this rehearsal on a disposable Board. Chromium replayed the same four persisted revisions on production build `11df81443` and checked the final evidence source against the live task. On production build `47b2886b2`, Chromium sought through revisions 19–22 in both directions, checked the claim and handoff independently, and returned to the live graph. The revision numbers identify this recording. Shell onboarding and familiar discovery used fixtures. The Board, claim, handoff preparation and replay routes served persisted local data.
 
-1. Open the [local production preview](http://127.0.0.1:3225/?mode=surface:navigator-chart-room), select **Replay**, and choose **Unassigned work**.
+1. Open the [local production preview](http://127.0.0.1:3230/?mode=surface:navigator-chart-room), select **Replay**, and choose **Unassigned work**.
 2. Seek to revision 19. In **Inspect a step**, select the synthetic grant dossier named in that revision’s change summary. Its history begins with task creation.
 3. Seek to revision 20 and expand **Dossier received**. The coordinator recorded a claim based on a synthetic progress note.
 4. Advance to revision 21. The handoff asks the synthetic reviewer to review the dossier. Its state is **Prepared, unsent**. The coordinator still owns transmission.
