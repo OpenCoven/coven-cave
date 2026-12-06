@@ -23,10 +23,9 @@ concurrency:
 jobs:
   transcript:
     runs-on: macos-latest
-    # Retained Xcode26.6 run: 15 strict executions take ~28 minutes before
-    # three long-history and three accessibility audits. Keep failure collection
-    # independent while allowing the complete unchanged native test matrix.
-    timeout-minutes: 125
+    # Run 45962989867 reached the third accessibility audit after 70 minutes.
+    # Leave room for the full strict matrix and independent failure collection.
+    timeout-minutes: 145
     steps:
       - timeout-minutes: 1
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -93,12 +92,12 @@ jobs:
       # The latest-reply bounce (#6090) appeared in only some attempts on the
       # same head, so a retry could pass by luck. Every iteration must pass.
       - name: Latest-reply bounce, three full runs without retries
-        timeout-minutes: 71
+        timeout-minutes: 91
         if: ${{ !cancelled() && steps.destination.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/ios-native-command.py run --timeout-seconds 4200 \
+          python3 scripts/ios-native-command.py run --timeout-seconds 5400 \
             --grace-seconds 20 --terminate-seconds 5 --kill-seconds 5 \
             --receipt "$RUNNER_TEMP/scroll-bounce.receipt.json" -- \
             xcodebuild test -project apps/ios/CovenCave/CovenCave.xcodeproj -scheme CovenCave \
