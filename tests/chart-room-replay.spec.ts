@@ -336,3 +336,28 @@ test("the cycle briefing opens its members and restores keyboard focus", async (
   await expect(dialog).toHaveCount(0);
   await expect(inspect).toBeFocused();
 });
+
+test("the closing-date briefing opens the recorded window for the earliest open task", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  await page.clock.setFixedTime(new Date("2026-12-30T12:00:00Z"));
+  const at = "2026-12-01T12:00:00Z";
+  const draft = {
+    id: "draft", title: "Submit proposal", projectId: "room", status: "backlog", priority: "medium",
+    familiarId: "navigator", createdAt: at, updatedAt: at, startDate: "2026-12-20", endDate: "2027-01-02",
+    notes: "", labels: [], steps: [], links: [], github: [], asana: [], dependencies: [],
+  };
+  const cards = [
+    { ...draft, id: "done", title: "Closed proposal", status: "done", endDate: "2026-12-30" },
+    { ...draft, id: "later", title: "Submit report", endDate: "2027-01-05" },
+    draft,
+  ];
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await expect(page.getByRole("button", { name: /^Briefing/ })).toContainText("Submit proposal · Scheduled to close 2027-01-02");
+  const inspect = page.getByRole("button", { name: "Inspect schedule" });
+  await inspect.press("Enter");
+  const schedule = page.getByRole("dialog", { name: "Step — Submit proposal" }).getByLabel("Task schedule");
+  await expect(schedule.locator("time")).toHaveText(["2026-12-20", "2027-01-02"]);
+  await page.keyboard.press("Escape");
+  await expect(inspect).toBeFocused();
+});
