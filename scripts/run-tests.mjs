@@ -1174,6 +1174,7 @@ export const SUITES = {
     "src/components/group-chat-view.test.ts",
     "src/lib/group-chat-stop.test.ts",
     "src/lib/group-chat-projects.test.ts",
+    "src/lib/group-chat-recovery.test.ts",
     "src/lib/group-chat-transcript.test.ts",
     "src/lib/group-chat.test.ts",
     "src/lib/coven-promotion.test.ts",
@@ -1671,6 +1672,7 @@ export const SUITES = {
     "src/app/api/canvas/route.test.ts",
     "src/lib/server/familiar-execution-analytics.test.ts",
     "src/app/api/api-contracts.test.ts",
+    "src/app/api/chat/groups/route.test.ts",
     "src/app/api/salem/retirement.test.ts",
     "src/app/api/inbox/storage.test.ts",
     "src/lib/server/client-v1/authority-contract.test.ts",
@@ -2372,6 +2374,7 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+  "src/app/api/chat/groups/route.test.ts",
   "src/lib/server/familiar-workspace-projects.test.ts",
   "src/lib/chat-loading-recovery.test.ts",
   "src/lib/signal-sweep-identity.test.ts",

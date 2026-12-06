@@ -81,6 +81,7 @@ const contracts: RouteContract[] = [
   { route: "/chat/rewrite", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/chat/search", methods: ["GET"], kind: "json" },
   { route: "/chat/generate/[origin]", methods: ["POST"], kind: "stream", readsJson: true },
+  { route: "/chat/groups", methods: ["GET", "POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/chat/send", methods: ["POST"], kind: "stream", readsJson: true },
   { route: "/chat/scheduled", methods: ["GET", "POST", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/chat/signal-sweeps", methods: ["GET", "POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
