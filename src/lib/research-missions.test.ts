@@ -301,6 +301,7 @@ test("diagnostic trace keeps the clipboard record bounded to non-content state",
     status: "rejected",
   }];
 
+  assert.equal(researchDiagnosticTrace({ ...mission, lastError: "sources.json source 1: Source id and title are required" }).outcome.issue, "source-ledger-invalid");
   const trace = researchDiagnosticTrace(mission);
   const json = JSON.stringify(trace);
 
@@ -1009,11 +1010,9 @@ test("spend reads over only past the cap and stays honest without one", () => {
   assert.match(uncapped.detail, /no spend cap/i);
 });
 
-test("missing cost renders quiet, with the honest explanation moved off-screen", () => {
-  const spend = reading(meterMission({ costs: [undefined] }), "spend");
-  assert.equal(spend.value, "—");
-  assert.equal(spend.tone, "neutral");
-  assert.match(spend.detail, /Cost unavailable/);
+test("unmetered runs omit spend unless a cap was configured", () => {
+  assert.equal(researchBoundReadings(meterMission({ costs: [undefined] })).some((row) => row.id === "spend"), false);
+  assert.equal(reading(meterMission({ costs: [undefined], bounds: { maxSpendUsd: 4 } }), "spend").value, "$4.00 cap");
 });
 
 test("checkpoint cadence pluralizes correctly", () => {
@@ -1309,7 +1308,7 @@ test("bound readings carry a clamped progress ratio, and only where one exists",
   // A cadence is not a fraction of anything, and spend with no cap has no
   // denominator — those readings ship no bar rather than a meaningless one.
   assert.equal(byId.checkpoint.progress, undefined);
-  assert.equal(byId.spend.progress, undefined);
+  assert.equal(byId.spend, undefined);
 });
 
 test("an overrun pins its bar at 1 while the tone still says over", () => {

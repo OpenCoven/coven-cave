@@ -729,7 +729,7 @@ assert.match(
 );
 assert.match(
   workspaceSource,
-  /const isMobile = useIsMobile\(\);\s*const canPopOutChat =\s*!isMobile && \(tauriPlatform === "desktop" \|\| tauriPlatform === "browser"\);[\s\S]*onPopOut=\{canPopOutChat \? popOutRightChat : undefined\}/,
+  /const isMobile = useIsMobile\(\);[\s\S]*?const canPopOutChat =\s*!isMobile && \(tauriPlatform === "desktop" \|\| tauriPlatform === "browser"\);[\s\S]*onPopOut=\{canPopOutChat \? popOutRightChat : undefined\}/,
   "Workspace offers pop-out only where a second window exists: not a phone's Chat drawer, not the Tauri mobile shells",
 );
 assert.match(

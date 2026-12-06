@@ -86,6 +86,22 @@
  * tests/inbox-toast-chrome-clearance.spec.ts is the geometric guard,
  * and it asserts both directions: the toggle must win its own centre, and the
  * toast's own controls must stay clickable. */
+@media (prefers-reduced-motion: no-preference) {
+  .inbox-toast-card {
+    animation: ui-modal-fade-in var(--duration-base) var(--ease-decelerate);
+  }
+}
+.inbox-toast__dismiss {
+  min-inline-size: var(--space-8);
+  min-block-size: var(--space-8);
+}
+@media (pointer: coarse) {
+  .inbox-toast__dismiss {
+    min-inline-size: var(--touch-target);
+    min-block-size: var(--touch-target);
+  }
+}
+
 .inbox-toast-stack {
   position: fixed;
   /* --inbox-toast-clearance is measured by the stack: the bottom of any

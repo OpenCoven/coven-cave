@@ -18,10 +18,10 @@ export function researchEngineStatus(
   daemonRunning: boolean,
   liveRunCount: number | null,
 ): { label: string; tone: "ok" | "warn" } {
-  const readiness = daemonRunning ? "research engine ready" : "research engine offline";
+  const readiness = daemonRunning ? "research engine ready" : "Last known activity";
   const runStatus = liveRunCount == null
     ? ""
-    : ` · ${liveRunCount} run${liveRunCount === 1 ? "" : "s"} live`;
+    : ` · ${liveRunCount} run${liveRunCount === 1 ? "" : "s"} ${daemonRunning ? "live" : "active at last sync"}`;
   return {
     label: `${readiness}${runStatus}`,
     tone: daemonRunning ? "ok" : "warn",

@@ -41,7 +41,7 @@ export const BRAIN_STUDIO_FAMILIAR_KEY = "cave:brain-studio-familiar:v1";
 export function openFamiliarStudioSettingsTab(tab?: FamiliarStudioTab, familiarId?: string): void {
   if (typeof window === "undefined") return;
   stageFamiliarStudioSettings(tab, familiarId);
-  window.location.assign("/?mode=chat");
+  window.location.assign("/?mode=familiar");
 }
 
 /**

@@ -70,10 +70,10 @@ function lifecycleOf(session: SessionRow): SessionLifecycle {
  * Can a click on this row land anywhere?
  *
  * `generated` sessions are daemon-only runs — journal narratives, flow steps,
- * ritual executions — spawned without anyone chatting. Most have no Cave
+ * routine executions — spawned without anyone chatting. Most have no Cave
  * transcript behind them, so a row for one would open an empty reader. Those
  * are dropped. A generated run that DID save a conversation is kept, which is
- * what lets a failed ritual reach this inbox at all (spec §2: ritual runs
+ * what lets a failed routine reach this inbox at all (spec §2: routine runs
  * surface only when they need a human).
  */
 function isReachable(session: SessionRow): boolean {

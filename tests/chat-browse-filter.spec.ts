@@ -27,7 +27,7 @@ async function fixture(page: Page) {
     return route.fulfill({ json: { ok: true, sessions } });
   });
   await page.reload();
-  await page.getByRole("region", { name: "Navigation", exact: true }).getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Chat", exact: true }).click();
   // The title bar renders before the lazily mounted Chat surface, so wait for
   // the surface's own rows, not just the filter control.
   await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
@@ -98,7 +98,7 @@ test("Chat's title-bar selection stays synchronized on other pages", async ({ pa
   const titleBar = chatFilterTitleBar(page);
   await expect(titleBar.getByRole("button", { name: /Switch familiar — current: Sage/ })).toBeVisible();
 
-  const navigation = page.getByRole("region", { name: "Navigation", exact: true });
+  const navigation = page.getByRole("navigation", { name: "Primary", exact: true });
   await navigation.getByRole("button", { name: "Tasks", exact: true }).click();
   const shared = page.locator(".workspace-titlebar-context");
   await expect(titleBar).toHaveCount(0);

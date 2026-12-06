@@ -533,7 +533,7 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
                   {!attentionComplete ? (
                     <div className="bd-empty" role="status">
                       {attentionFailed ? (
-                        <>Attention updates unavailable. Open <a className="focus-ring-inset" href="/?mode=board">Tasks</a> or <a className="focus-ring-inset" href="/?mode=inbox">Rituals</a> to check.</>
+                        <>Attention updates unavailable. Open <a className="focus-ring-inset" href="/?mode=board">Tasks</a> or <a className="focus-ring-inset" href="/?mode=inbox">Routines</a> to check.</>
                       ) : "Loading attention…"}
                     </div>
                   ) : board.needsYou.length === 0 ? <div className="bd-empty">all clear</div> : null}

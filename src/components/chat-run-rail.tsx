@@ -4,16 +4,8 @@
  * ChatActivityMap — the right-hand activity column from the
  * `Coven Cave - Chat Session` design handoff (cave-w716g).
  *
- * Four panels, chosen because the data supports them: TIMELINE, TOOL MIX,
- * DOING NOW, and the done/failed counts. The frame draws four more; see
- * `lib/chat-run-rail.ts` for why PLAN, LEFT, CONTEXT WINDOW and COST are
- * deliberately absent rather than stubbed. The short version: nothing measures
- * them today, and a panel that displays an unmeasured number is worse than no
- * panel.
- *
- * All derivation lives in the pure model; this file only draws it. It reads the
- * SAME activePath the transcript renders, so the map can never disagree with
- * the conversation beside it.
+ * Tool activity and the latest published plan come from the visible branch.
+ * The plan can appear before any tool calls have been made.
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -23,6 +15,10 @@ import {
   runRailTicks,
   type RunRailModel,
 } from "@/lib/chat-run-rail";
+import { latestChatPlan, type ChatPlan } from "@/lib/chat-visible-plan";
+import { MarkdownBlock } from "@/components/message-bubble";
+import { IconButton } from "@/components/ui/icon-button";
+import { Modal } from "@/components/ui/modal";
 import type { InstrumentTurn } from "@/lib/chat-thread-instruments";
 
 /** A live call's elapsed time moves every second. */
@@ -63,19 +59,19 @@ function useNow(active: boolean, intervalMs: number): number {
  * remove the very node whose parent is being observed, and it could never
  * measure its way back.
  */
-function useWideEnough(ref: React.RefObject<HTMLElement | null>, present: boolean): boolean {
+function useWideEnough(ref: React.RefObject<HTMLElement | null>, present: boolean, minimum: number): boolean {
   const [wide, setWide] = useState(false);
   useLayoutEffect(() => {
     if (!present) return;
     const row = ref.current?.parentElement;
     if (!row) return;
-    const measure = () => setWide(row.clientWidth >= ACTIVITY_MAP_MIN_ROW_WIDTH);
+    const measure = () => setWide(row.clientWidth >= minimum);
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(row);
     return () => observer.disconnect();
-  }, [ref, present]);
+  }, [ref, present, minimum]);
   return wide;
 }
 
@@ -114,6 +110,13 @@ function Counters({ model }: { model: RunRailModel }) {
   );
 }
 
+function PlanBody({ plan }: { plan: ChatPlan }) {
+  if ("text" in plan) return <MarkdownBlock text={plan.text} suppressRemoteMedia />;
+  return <ol className="chat-plan-steps">{plan.steps.map((step, index) => (
+    <li key={index}>{step.label}{step.status && <small>{step.status}</small>}</li>
+  ))}</ol>;
+}
+
 export function ChatActivityMap({
   turns,
   conversationCreatedAt,
@@ -137,11 +140,13 @@ export function ChatActivityMap({
   );
   // The first tool mounts the previously absent aside. Ref identity does not
   // change, so the measurement must also follow this empty-to-tool transition.
-  const wide = useWideEnough(railRef, model.calls > 0);
+  const plan = useMemo(() => latestChatPlan(turns), [turns]);
+  const [openPlan, setOpenPlan] = useState(false);
+  const wide = useWideEnough(railRef, Boolean(plan || model.calls), plan ? 720 : ACTIVITY_MAP_MIN_ROW_WIDTH);
 
   // Nothing has run yet: the rail would be five empty boxes. Render nothing
   // rather than furniture around no content.
-  if (model.calls === 0) return null;
+  if (!plan && model.calls === 0) return null;
 
   const ticks = runRailTicks(model.totalMs);
   const openLabel = runRailDuration(model.openMs);
@@ -149,91 +154,97 @@ export function ChatActivityMap({
   return (
     <aside
       ref={railRef}
-      className={`cave-runrail${wide ? "" : " cave-runrail--narrow"}${className ? ` ${className}` : ""}`}
+      className={`cave-runrail${wide ? "" : plan ? " cave-runrail--plan-compact" : " cave-runrail--narrow"}${className ? ` ${className}` : ""}`}
       aria-label="Activity map"
     >
-      <Counters model={model} />
-      {model.requested || model.rejected || model.cancelled || model.unknown ? (
-        <p className="cave-runrail__trailing">
-          {[model.requested ? `${model.requested} requested` : "", model.rejected ? `${model.rejected} rejected` : "", model.cancelled ? `${model.cancelled} cancelled` : "", model.unknown ? `${model.unknown} outcome unknown` : ""].filter(Boolean).join(" · ")}
-        </p>
-      ) : null}
+      {plan && (wide ? <section className="chat-plan-body" aria-label="Conversation plan"><h2>Plan</h2><PlanBody plan={plan} /></section> : <>
+        <IconButton icon="ph:list-checks-bold" aria-label="Open conversation plan" title="Open conversation plan" onClick={() => setOpenPlan(true)} />
+        <Modal open={openPlan} onClose={() => setOpenPlan(false)} title="Conversation plan"><div className="chat-plan-body"><PlanBody plan={plan} /></div></Modal>
+      </>)}
+      {model.calls > 0 && wide && <>
+        <Counters model={model} />
+        {model.requested || model.rejected || model.cancelled || model.unknown ? (
+          <p className="cave-runrail__trailing">
+            {[model.requested ? `${model.requested} requested` : "", model.rejected ? `${model.rejected} rejected` : "", model.cancelled ? `${model.cancelled} cancelled` : "", model.unknown ? `${model.unknown} outcome unknown` : ""].filter(Boolean).join(" · ")}
+          </p>
+        ) : null}
 
-      {/* ── TIMELINE ── every tool call, width proportional to its duration */}
-      <section className="cave-runrail__panel">
-        <PanelHead label="Timeline" trailing={runRailDuration(model.totalMs)} />
-        <div
-          className="cave-runrail__timeline"
-          role="img"
-          aria-label={`${model.calls} tool calls over ${runRailDuration(model.totalMs) ?? "no measured time"}`}
-        >
-          {model.segments.map((segment) => (
-            <span
-              key={segment.id}
-              className={`cave-runrail__seg cave-runrail__seg--${segment.category}${
-                segment.status === "error" ? " cave-runrail__seg--error" : ""
-              }`}
-              style={{ flexGrow: segment.ratio }}
-              title={`${segment.category} · ${runRailDuration(segment.durationMs) ?? "—"}`}
-            />
-          ))}
-        </div>
-        {ticks.length ? (
-          <div className="cave-runrail__axis" aria-hidden>
-            {ticks.map((tick, i) => (
-              <span key={i}>{runRailDuration(tick)}</span>
+        {/* ── TIMELINE ── every tool call, width proportional to its duration */}
+        <section className="cave-runrail__panel">
+          <PanelHead label="Timeline" trailing={runRailDuration(model.totalMs)} />
+          <div
+            className="cave-runrail__timeline"
+            role="img"
+            aria-label={`${model.calls} tool calls over ${runRailDuration(model.totalMs) ?? "no measured time"}`}
+          >
+            {model.segments.map((segment) => (
+              <span
+                key={segment.id}
+                className={`cave-runrail__seg cave-runrail__seg--${segment.category}${
+                  segment.status === "error" ? " cave-runrail__seg--error" : ""
+                }`}
+                style={{ flexGrow: segment.ratio }}
+                title={`${segment.category} · ${runRailDuration(segment.durationMs) ?? "—"}`}
+              />
             ))}
           </div>
-        ) : null}
-      </section>
-
-      {/* ── TOOL MIX ── the same calls, grouped by category */}
-      <section className="cave-runrail__panel">
-        <PanelHead label="Tool mix" trailing={`${model.calls} ${model.calls === 1 ? "call" : "calls"}`} />
-        <div className="cave-runrail__mixbar" aria-hidden>
-          {model.mix.map((row) => (
-            <span
-              key={row.category}
-              className={`cave-runrail__seg cave-runrail__seg--${row.category}`}
-              style={{ flexGrow: row.ratio }}
-            />
-          ))}
-        </div>
-        <ul className="cave-runrail__legend">
-          {model.mix.map((row) => (
-            <li key={row.category}>
-              <i className={`cave-runrail__dot cave-runrail__dot--${row.category}`} aria-hidden />
-              {row.category} {row.count}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* ── DOING NOW ── heading follows the frame: live / stopped / finished */}
-      {model.now ? (
-        <section className="cave-runrail__panel">
-          <PanelHead
-            label={model.now.heading}
-            trailing={runRailDuration(model.now.durationMs ?? null)}
-          />
-          <div
-            className={`cave-runrail__now${
-              model.now.heading === "Stopped at" ? " cave-runrail__now--error" : ""
-            }${model.now.heading === "Doing now" ? " cave-runrail__now--live" : ""}`}
-          >
-            {/* The command when the call carried one; otherwise the tool's own
-                name, which is always known — never an empty box. */}
-            {model.now.command ?? model.now.name}
-          </div>
+          {ticks.length ? (
+            <div className="cave-runrail__axis" aria-hidden>
+              {ticks.map((tick, i) => (
+                <span key={i}>{runRailDuration(tick)}</span>
+              ))}
+            </div>
+          ) : null}
         </section>
-      ) : null}
 
-      {openLabel ? (
-        <div className="cave-runrail__foot">
-          <span className="cave-runrail__label">open</span>
-          <span className="cave-runrail__trailing">{openLabel}</span>
-        </div>
-      ) : null}
+        {/* ── TOOL MIX ── the same calls, grouped by category */}
+        <section className="cave-runrail__panel">
+          <PanelHead label="Tool mix" trailing={`${model.calls} ${model.calls === 1 ? "call" : "calls"}`} />
+          <div className="cave-runrail__mixbar" aria-hidden>
+            {model.mix.map((row) => (
+              <span
+                key={row.category}
+                className={`cave-runrail__seg cave-runrail__seg--${row.category}`}
+                style={{ flexGrow: row.ratio }}
+              />
+            ))}
+          </div>
+          <ul className="cave-runrail__legend">
+            {model.mix.map((row) => (
+              <li key={row.category}>
+                <i className={`cave-runrail__dot cave-runrail__dot--${row.category}`} aria-hidden />
+                {row.category} {row.count}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* ── DOING NOW ── heading follows the frame: live / stopped / finished */}
+        {model.now ? (
+          <section className="cave-runrail__panel">
+            <PanelHead
+              label={model.now.heading}
+              trailing={runRailDuration(model.now.durationMs ?? null)}
+            />
+            <div
+              className={`cave-runrail__now${
+                model.now.heading === "Stopped at" ? " cave-runrail__now--error" : ""
+              }${model.now.heading === "Doing now" ? " cave-runrail__now--live" : ""}`}
+            >
+              {/* The command when the call carried one; otherwise the tool's own
+                  name, which is always known — never an empty box. */}
+              {model.now.command ?? model.now.name}
+            </div>
+          </section>
+        ) : null}
+
+        {openLabel ? (
+          <div className="cave-runrail__foot">
+            <span className="cave-runrail__label">open</span>
+            <span className="cave-runrail__trailing">{openLabel}</span>
+          </div>
+        ) : null}
+      </>}
     </aside>
   );
 }

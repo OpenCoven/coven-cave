@@ -110,8 +110,8 @@ test("Group Chat requires one project every participant can access", () => {
   );
   assert.match(
     view,
-    /projectRoot,[\s\S]{0,80}runId: replyRunId[\s\S]{0,80}\}\),/,
-    "every participant chat request carries the shared authorized project root",
+    /projectRoot: project\.root,\s*\.\.\.\(project\.access === "read" \? \{ permissionMode: "read" \} : \{\}\),\s*runId: replyRunId/,
+    "every participant chat request carries the authorized root and honors the shared Read grant",
   );
   assert.match(
     view,
@@ -566,7 +566,7 @@ test("Group chat is a world-class chat surface (a11y + resilience)", () => {
   // concurrent session events dropped each other's session ids (last write wins).
   assert.match(
     view,
-    /const recordSession = useCallback\([\s\S]*?setGroups\(\(prev\) => \{[\s\S]*?const next = upsertGroup\(prev, setGroupSession\([\s\S]*?saveGroups\(next\);[\s\S]*?return next;[\s\S]*?\}\);[\s\S]*?onSessionStarted\?\.\(sessionId\);\s*\n\s*\},\s*\n?\s*\[onSessionStarted\]/,
+    /const recordSession = useCallback\([\s\S]*?setGroups\(\(prev\) => \{[\s\S]*?const next = upsertGroup\(prev, setGroupSession\([\s\S]*?saveGroups\(next\.filter\(group => !sharedGroupIds\.current\.has\(group\.id\)\)\);[\s\S]*?return next;[\s\S]*?\}\);[\s\S]*?onSessionStarted\?\.\(sessionId\);\s*\n\s*\},\s*\n?\s*\[onSessionStarted\]/,
     "recordSession updates groups functionally + persists inside the updater and no longer reads the stale groupsRef (race-safe)",
   );
 
@@ -602,7 +602,7 @@ test("Group chat is a world-class chat surface (a11y + resilience)", () => {
   // flushed on switch/unmount so no settled tail is lost.
   assert.match(
     view,
-    /if \(!activeId \|\| transcriptOwnerRef\.current !== activeId\) return;/,
+    /if \(!activeId \|\| transcriptOwnerRef\.current !== activeId \|\| sharedGroupIds\.current\.has\(activeId\)\) return;/,
     "the persist effect skips saves until the swap effect has loaded the active coven's transcript",
   );
   assert.match(

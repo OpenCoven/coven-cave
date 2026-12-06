@@ -89,10 +89,12 @@ async function setup(page: Page) {
   );
 }
 
-test("carousel images fill the frame while the lightbox stays uncropped", async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   await setup(page);
   await page.goto("/?mode=chat#chat-s-image-carousel", { waitUntil: "domcontentloaded" });
+});
 
+test("carousel images fill the frame while the lightbox stays uncropped", async ({ page }) => {
   const carousel = page.getByRole("group", { name: "Image carousel, 2 images" });
   await expect(carousel).toBeVisible({ timeout: 30_000 });
   const slide = carousel.locator('button[title^="View"]').first();
@@ -117,16 +119,12 @@ test("carousel images fill the frame while the lightbox stays uncropped", async 
   await expect(lightbox.locator("img")).toHaveCSS("object-fit", "contain");
 });
 
-test("image previews close back to their trigger @canonical-dialog", async ({ page }) => {
-  await setup(page);
-  await page.goto("/?mode=chat#chat-s-image-carousel", { waitUntil: "domcontentloaded" });
+test("the image preview returns focus to its active slide", { tag: "@canonical-dialog" }, async ({ page }) => {
   const deck = page.getByRole("group", { name: "Image carousel, 2 images" });
   const image = deck.locator('button[title^="View"][tabindex="0"]');
   await checkDialogClose(image, page.getByRole("dialog", { name: /Landscape sample/ }), "Close");
 });
 
-test("attachment previews close back to their trigger @canonical-dialog", async ({ page }) => {
-  await setup(page);
-  await page.goto("/?mode=chat#chat-s-image-carousel", { waitUntil: "domcontentloaded" });
+test("the attachment preview returns focus to its file", { tag: "@canonical-dialog" }, async ({ page }) => {
   await checkDialogClose(page.getByTitle("View notes.txt"), page.getByRole("dialog", { name: "Preview notes.txt" }), "Close");
 });

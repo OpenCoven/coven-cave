@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@opencoven/ui/components/ui/input";
 import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
+import { FamiliarIcon } from "@/components/familiar-icon";
 import { Icon } from "@/lib/icon";
 import type { Familiar } from "@/lib/types";
 import { slugifyFamiliarId } from "@/lib/onboarding-familiars";
@@ -78,7 +79,19 @@ export function FirstUseAssistantPicker({ familiars, selectedId, busy, onSelect,
   }
   const createFields = (
     <div className="first-use-create">
-      <fieldset className="first-use-runtime-field">
+      <fieldset className="first-use-runtime-field"
+        onKeyDownCapture={event => {
+          if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+          const radios = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]:enabled'));
+          const index = radios.indexOf(event.target as HTMLButtonElement);
+          if (index < 0) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const next = radios[(index + (event.key === "ArrowRight" ? 1 : radios.length - 1)) % radios.length];
+          next.focus();
+          next.click();
+        }}
+      >
         <legend>Assistant</legend>
         <SegmentedRadioGroup<StarterId>
           name="first-use-runtime"
@@ -120,15 +133,25 @@ export function FirstUseAssistantPicker({ familiars, selectedId, busy, onSelect,
                 button.focus();
               }
             }} aria-pressed={selected} onClick={() => onSelect(entry.id)} disabled={disabled}>
-              <Icon name="ph:sparkle" aria-hidden />
-              <span className="first-use-identity"><strong>{entry.display_name}</strong><small>{STARTERS.find(({ id }) => id === entry.harness)?.label ?? entry.harness ?? "Configured runtime"}</small></span>
-              <Icon name={selected ? "ph:check" : "ph:arrow-right"} aria-hidden />
+              <span className="setup-id-avatar" aria-hidden><FamiliarIcon familiar={entry} size="md" /></span>
+              <span className="first-use-identity"><strong>{entry.display_name}</strong><small>{entry.role}</small></span>
+              {entry.description && <span className="setup-id-description">{entry.description}</span>}
+              <span className="setup-id-footer"><span>{STARTERS.find(({ id }) => id === entry.harness)?.label ?? entry.harness ?? "Configured familiar"}</span><Icon name={selected ? "ph:check" : "ph:arrow-right"} aria-hidden /></span>
             </Button>
           );
         })}
       </div>
       <Disclosure className="first-use-disclosure" summary="Create a familiar" preview={`${STARTERS.length} assistants`}><DisclosureSection>{createFields}</DisclosureSection></Disclosure>
-    </> : createFields}
+    </> : <>
+      <div className="setup-id-stage" aria-hidden="true">
+        <div className="setup-id-preview">
+          <span className="setup-id-avatar"><Icon name="ph:sparkle" /></span>
+          <span className="first-use-identity"><strong>{name.trim() || "Your familiar"}</strong><small>Project assistant</small></span>
+          <span className="setup-id-footer"><span>{label}</span><span>Preview</span></span>
+        </div>
+      </div>
+      {createFields}
+    </>}
     {error ? <p role="alert" className="first-use-error">{error}{uncertainId ? ` Check whether “${uncertainId}” was created before trying again.` : ""}</p> : null}
     <div className="first-use-secondary-actions" role="group" aria-label="Familiar connections">
       <Button variant="secondary" size="sm" leadingIcon="ph:arrows-clockwise" disabled={disabled} onClick={() => {

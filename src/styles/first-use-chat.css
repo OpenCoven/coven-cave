@@ -1,7 +1,5 @@
 /* The first conversation uses the production transcript and composer. */
 .cave-chat-linear[data-first-use=true] .home-dash__board { padding: var(--space-6); }
-.cave-chat-linear[data-first-use=true] .home-dash__board-inner { width: 100%; max-width: 1200px; padding: 0; }
-.cave-chat-linear[data-first-use=true] .home-dash__headline { font-family: var(--font-sans); font-size: var(--text-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-tight); color: var(--text-primary); }
 .first-chat-starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .first-chat-starter { display: grid; grid-template-columns: 1fr var(--space-4); gap: var(--space-2); min-width: 0; text-align: left; border: 1px solid var(--border-hairline); border-radius: var(--radius-card); padding: var(--space-5); background: var(--bg-raised); color: var(--text-secondary); cursor: pointer; transition: transform var(--duration-base) var(--ease-standard); }
 .first-chat-starter:hover { border-color: var(--border-strong); background: var(--bg-elevated); transform: translateY(calc(-1 * var(--space-1))); }

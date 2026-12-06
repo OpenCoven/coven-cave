@@ -150,8 +150,7 @@
     border-inline-start: 1px solid var(--border-hairline);
   }
 
-  /* Keep the existing Panel and its zero-width closed state. Its open
-     presentation is a fixed icon strip; the contextual list stays beside it. */
+  /* Expanded navigation shares the desktop window surface. */
   :root[data-tauri-titlebar] .shell-nav-panel {
     box-shadow: none;
   }
@@ -174,18 +173,29 @@
     visibility: hidden;
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal :is(.rail-header, .sidebar-nav-scroll) {
+  .shell-compact-nav {
+    flex: 0 0 var(--space-12);
+    width: var(--space-12);
+    min-height: 0;
+    overflow: hidden;
+    padding: var(--space-1);
+    background: var(--bg-panel);
+    border-inline-end: 1px solid var(--border-hairline);
+  }
+  .shell-compact-nav .sidebar-minimal { height: 100%; min-width: 0; }
+  .shell-compact-nav .sidebar-minimal :is(.recent-activity, .workspace-context-switcher__scope, .sidebar-section__head-row) { display: none; }
+  .shell-compact-nav .sidebar-minimal :is(.rail-header, .sidebar-nav-scroll) {
     padding: 0;
     width: 100%;
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal .rail-header {
+  .shell-compact-nav .sidebar-minimal .rail-header {
     margin-bottom: var(--space-3);
   }
 
   /* Visually hide the existing text, retaining it in each accessible name.
      The headings continue to name their sections for screen readers. */
-  :root[data-tauri-titlebar] .sidebar-minimal :is(
+  .shell-compact-nav .sidebar-minimal :is(
     .sidebar-folder-label, .sidebar-foot-label, .rail-header__new-label,
     .rail-header__new-kbd, .sidebar-section__head-row
   ) {
@@ -200,7 +210,7 @@
     border: 0;
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal :is(
+  .shell-compact-nav .sidebar-minimal :is(
     .sidebar-folder-row, .sidebar-foot-btn, .rail-header__new
   ) {
     position: relative;
@@ -215,7 +225,7 @@
     color: var(--text-secondary);
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal :is(
+  .shell-compact-nav .sidebar-minimal :is(
     .sidebar-folder-row--active, .sidebar-foot-btn--active
   ) {
     color: var(--text-primary);
@@ -223,43 +233,43 @@
     border-color: var(--border-hairline);
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal .sidebar-folder-row--split {
+  .shell-compact-nav .sidebar-minimal .sidebar-folder-row--split {
     background: var(--bg-subtle);
     border-color: var(--border-hairline);
     border-style: dashed;
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal :is(
+  .shell-compact-nav .sidebar-minimal :is(
     .sidebar-folder-row--active, .sidebar-folder-row--split
   )::before {
     content: none;
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal .sidebar-folder-icon {
+  .shell-compact-nav .sidebar-minimal .sidebar-folder-icon {
     opacity: 1;
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal :is(
+  .shell-compact-nav .sidebar-minimal :is(
     .sidebar-folder-row, .sidebar-foot-btn, .rail-header__new
   ):hover {
     color: var(--text-primary);
     background: var(--bg-hover);
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal :is(
+  .shell-compact-nav .sidebar-minimal :is(
     .sidebar-folder-row, .sidebar-foot-btn, .rail-header__new
   ):focus-visible {
     outline: var(--ring-width) solid var(--ring-focus);
     outline-offset: -2px;
   }
 
-  :root[data-tauri-titlebar] .sidebar-section + .sidebar-section {
+  .shell-compact-nav .sidebar-section + .sidebar-section {
     margin-top: var(--space-3);
     padding-top: var(--space-3);
     border-top: 1px solid var(--border-hairline);
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal .sidebar-badge {
+  .shell-compact-nav .sidebar-minimal .sidebar-badge {
     position: absolute;
     top: 0;
     right: 0;
@@ -268,7 +278,7 @@
     color: var(--text-primary);
   }
 
-  :root[data-tauri-titlebar] .sidebar-minimal .sidebar-foot {
+  .shell-compact-nav .sidebar-minimal .sidebar-foot {
     margin-inline: 0;
     gap: var(--space-1);
   }
@@ -284,3 +294,7 @@
     text-transform: none;
   }
 }
+
+.shell-nav:has(> .shell-nav-pin) { display: flex; flex-direction: column; }
+.shell-nav:has(> .shell-nav-pin) > nav { flex: 1; min-height: 0; }
+.shell-nav > .shell-nav-pin { flex: none; margin: var(--space-1) var(--space-2); justify-content: flex-start; color: var(--text-secondary); }

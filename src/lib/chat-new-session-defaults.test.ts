@@ -119,3 +119,12 @@ test("a deleted pinned default leaves the draft untagged", () => {
   });
   assert.equal(picked.projectId, NO_PROJECT_ID);
 });
+
+test("resuming a workspace chat keeps its scope when its directory is also a registered project", () => {
+  const selection = resolveChatProjectSelection({
+    draftId: null, hasSession: true, sessionUsesWorkspace: true,
+    sessionProjectRoot: PROJECTS[0].root, fallbackProjectRoot: PROJECTS[0].root,
+    defaultProjectId: PROJECTS[1].id, projects: PROJECTS,
+  });
+  assert.deepEqual(selection, { projectId: NO_PROJECT_ID, project: null });
+});

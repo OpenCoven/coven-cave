@@ -139,7 +139,7 @@ const RenownCard = memo(function RenownCard({
         <b className="fa-renown__tier">{memoryReady ? renown.tier.label : "—"}</b>
         <span className="fa-renown__score">
           <b>{memoryReady ? renown.score : "—"}</b>
-          <span>/{ceiling}</span>
+          {memoryReady && renown.next && <span>/{ceiling}</span>}
         </span>
         <CovenButton
           variant="ghost"
@@ -151,13 +151,13 @@ const RenownCard = memo(function RenownCard({
           title="How renown is computed"
           aria-label="How renown is computed"
         >
-          <Icon name="ph:arrows-out-simple" width={11} aria-hidden />
+          <Icon name="ph:arrows-out" width={11} aria-hidden />
         </CovenButton>
       </div>
       {/* One computed value — the progress fraction — carried into CSS once as
           a custom property. The fill, its sheen and the quarter ticks are all
           styled off it, so the only render-time value is the percentage. */}
-      <div
+      {memoryReady && renown.next && <div
         className="fa-renown__meter"
         role="img"
         aria-label={`${pct}% toward the next rung`}
@@ -165,7 +165,7 @@ const RenownCard = memo(function RenownCard({
       >
         <i className="fa-renown__fill" />
         <i className="fa-renown__shine" aria-hidden />
-      </div>
+      </div>}
       <div className="fa-renown__foot">
         <Icon name="ph:lightning-fill" className="fa-renown__bolt" width={11} aria-hidden />
         {!memoryReady ? (
@@ -420,7 +420,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
             <b>{model.sessionCounts.allTime}</b>
             <span>{COUNT_LABELS.allTimeSessions}</span>
           </span>
-          <span title={streakDays > 0 ? `${streakDays}-day ritual streak` : "A session today starts a streak"}>
+          <span title={streakDays > 0 ? `${streakDays}-day routine streak` : "A session today starts a streak"}>
             <b className="fa-identity__streak">
               <Icon name="ph:flame" width={12} aria-hidden />
               {streakDays > 0 ? `${streakDays}d` : "—"}
@@ -454,7 +454,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
               : "no thread self-reports yet"}
           </span>
         </span>
-        <Icon name="ph:arrows-out-simple" className="fa-trust-card__go" width={12} aria-hidden />
+        <Icon name="ph:arrows-out" className="fa-trust-card__go" width={12} aria-hidden />
       </button>
 
       <section className={`fa-attention fa-insight--${insight.tone}`} aria-label="Needs attention">
@@ -523,7 +523,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
             aria-label={contractExpanded ? "Collapse the contract panel" : "Expand the contract panel"}
           >
             <Icon
-              name={contractExpanded ? "ph:arrows-in-simple" : "ph:arrows-out-simple"}
+              name={contractExpanded ? "ph:arrows-in" : "ph:arrows-out"}
               width={11}
               aria-hidden
             />

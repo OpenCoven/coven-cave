@@ -227,27 +227,11 @@ test("desktop keeps the panel across surfaces and supports a second Chat convers
     return Math.abs(actual - saved);
   }).toBeLessThan(4);
 
-  // Chat is a sidebar DESTINATION now, not a section tab — the Home/Chat
-  // switcher above the rail is gone (cave-fh9so), so the tablist this used to
-  // drive no longer exists.
-  //
-  // The tablist lived in the title bar and was reachable whatever the rail was
-  // doing. A destination is not: a collapsed sidebar is `inert aria-hidden`,
-  // which getByRole skips entirely, so this opens the rail first if the
-  // resize above (or a remembered preference) left it shut.
-  const sidebar = page.locator('aside[aria-label="Sidebar"]');
-  if ((await sidebar.getAttribute("aria-hidden")) === "true") {
-    await page.keyboard.press("ControlOrMeta+b");
-    await expect(sidebar).not.toHaveAttribute("aria-hidden", "true");
-  }
-  const tasksDestination = sidebar.getByRole("button", { name: /^Tasks\b/ }).first();
-  await tasksDestination.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".chat-surface")).toHaveCount(0);
+  const primary = page.getByRole("navigation", { name: "Primary", exact: true });
+  await primary.getByRole("button", { name: "Tasks", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Tasks", exact: true })).toBeVisible();
   await expect(panel).toContainText("Newest Cody chat");
-  const chatDestination = sidebar.getByRole("button", { name: /^Chat\b/ }).first();
-  await chatDestination.focus();
-  await page.keyboard.press("Enter");
+  await primary.getByRole("button", { name: "Chat", exact: true }).click();
   await expect(page.locator(".chat-surface")).toBeVisible();
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Newest Cody chat");
@@ -484,6 +468,7 @@ async function bootFixThread(page: Page, options: { selectedProjectId?: string |
     projectAuthorityReads.push(familiarId);
     const projects = [
       { id: "fix-project", name: "Fix project", root: "/repo", access: "write" },
+      { id: "nova-work", name: "Nova", root: "/nova", access: "write", workspaceFamiliarIds: ["nova"] },
       { id: "alpha", name: "Alpha", root: "/repo/alpha", access: "write" },
     ].filter((project) => !(options.denyNovaAlpha && familiarId === "nova" && project.id === "alpha"));
     return route.fulfill({ json: { ok: true, projects } });
@@ -601,7 +586,7 @@ test("fix-thread bridge retains the requested actor when main Chat belongs to an
   await expect.poll(() => fixture.sends.length).toBe(1);
   expect(fixture.sends[0]).toMatchObject({
     familiarId: "nova",
-    noProject: true,
+    projectRoot: "/nova",
     prompt: "Repair Nova's lookup without replacing Cody.",
   });
   const panel = page.locator(".right-chat").first();

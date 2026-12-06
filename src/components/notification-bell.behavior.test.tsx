@@ -277,7 +277,7 @@ test("Snooze from the phone actions opens the same durations", async () => {
   expect(tree.root.findAll((n) => n.props?.role === "group" && n.props["aria-label"] === "Snooze Stretch for")).toHaveLength(1);
 });
 
-test("an empty bell says you're caught up and still leads to Rituals", async () => {
+test("an empty bell says you're caught up and still leads to Routines", async () => {
   await mount([]);
   expect(allText()).toContain("You're all caught up");
   expect(buttonByText("Clear all")).toHaveLength(0);

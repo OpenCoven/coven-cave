@@ -66,7 +66,7 @@ describe("Profile card wiring (cave-ujbr)", () => {
     const source = read("./familiars-view-sections.tsx");
     assert.match(source, /href=\{`\/dashboard\/familiars\/\$\{encodeURIComponent\(familiar\.id\)\}\/profile`\}/);
     assert.match(source, /aria-label=\{`Open profile for \$\{familiar\.display_name\}`\}/);
-    assert.match(source, /Profile →/);
+    assert.match(source, />\s*Profile\s*</);
   });
 
   it("cross-links analytics → profile and settings → the human profile card", () => {

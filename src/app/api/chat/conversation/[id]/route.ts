@@ -1,6 +1,7 @@
 import { normalizeReasoningBlocks } from "@/lib/chat-reasoning-blocks";
 import { normalizeToolActivity } from "@/lib/chat-activity";
 import { normalizeToolStatus } from "@/lib/chat-tool-state";
+import { setTimeout as delay } from "node:timers/promises";
 import { NextResponse } from "next/server";
 import { cleanModelId } from "@/lib/chat-model-state";
 import { isModelAllowedByRuntime } from "@/lib/runtime-models";
@@ -35,6 +36,9 @@ import {
   checkTurnBounds,
   sanitizeClientTurns,
 } from "@/lib/server/conversation-write-guards";
+
+import { blockingChatRunId, hasActiveChatRun } from "@/lib/server/chat-stop-registry";
+import { waitForChatRunSettlement } from "@/lib/server/chat-stream-buffer";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -526,7 +530,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // The web chat view opts into on-demand tool outputs (#5581): older, larger
   // outputs are omitted with their length and fetched from ./tool-output when
   // a card opens. Every other reader of this route keeps the full payload.
-  const recentToolOutputsOnly = new URL(req.url).searchParams.get("toolOutputs") === "recent";
+  const paramsForRead = new URL(req.url).searchParams;
+  const recentToolOutputsOnly = paramsForRead.get("toolOutputs") === "recent";
+  // Sample before reading the revision. If persistence races this read, the
+  // pending response still directs the client to revalidate after settlement.
+  const running = recentToolOutputsOnly && hasActiveChatRun(id)
+    ? { runId: blockingChatRunId(id) }
+    : undefined;
   const presentConversation = (conversation: ConversationFile): ConversationFile => {
     const projected = projectConversationDisplay(conversation);
     return recentToolOutputsOnly ? slimConversationToolOutputs(projected) : projected;
@@ -547,9 +557,29 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // response flavor and the linked context, so reopening an unchanged chat is a
   // bodiless 304 that never parses, clones or serializes the transcript.
   const revision = await conversationFileRevision(id);
+  if (paramsForRead.get("watch") === "settlement") {
+    const observed = req.headers.get("x-cave-observed-run");
+    if (revision && hasActiveChatRun(id)) {
+      const current = blockingChatRunId(id);
+      if (observed && observed === current) {
+        await waitForChatRunSettlement(observed, req.signal);
+      } else if (!observed && !current) {
+        // A stopping or legacy run has no stable Stop key. Poll without
+        // attaching to its reusable session alias or spinning on revalidation.
+        try {
+          await delay(750, undefined, { signal: req.signal });
+        } catch (error) {
+          if (!req.signal.aborted) throw error;
+        }
+      }
+    }
+    // Even a vanished revision only wakes the reader. Its next authorized
+    // history request resolves JSONL, board-only context, or absence.
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
   if (revision) {
     const context = await linkedContextForSession(id);
-    let etag = conversationEtag(revision.digest, recentToolOutputsOnly, context);
+    let etag = conversationEtag(revision.digest, recentToolOutputsOnly, context, running);
     if (migratedResponseTags.has(etag) && ifNoneMatchIncludes(req.headers.get("if-none-match"), etag)) {
       return new NextResponse(null, { status: 304, headers: { ETag: etag, "Cache-Control": "no-store" } });
     }
@@ -564,7 +594,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       const migrated = await conversationFileRevision(id);
       const migratedConv = migrated ? await migrated.load() : null;
       if (migrated && migratedConv) {
-        etag = conversationEtag(migrated.digest, recentToolOutputsOnly, context);
+        etag = conversationEtag(migrated.digest, recentToolOutputsOnly, context, running);
         conv = migratedConv;
       }
     }
@@ -582,6 +612,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         {
           ok: true,
           conversation: presentConversation(sanitizeConversationMetadata(conv)),
+          ...(running ? { running } : {}),
           context,
         },
         { headers },

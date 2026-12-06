@@ -310,7 +310,7 @@ export function CodexDetailPanel({
   // while the expanded canvas pairs them into two independent column stacks so
   // a short section never leaves a row-aligned hole beside a tall one.
   const identitySection = (
-    <CronDetailSection title="Identity" description="Name and labels used to recognize this cron in Rituals.">
+    <CronDetailSection title="Identity" description="Name and labels used to recognize this cron in Routines.">
       <div>
         <FieldLabel htmlFor={`cron-name-${auto.id}`}>Name</FieldLabel>
         <input
@@ -557,7 +557,7 @@ export function CodexDetailPanel({
               aria-label={expanded ? "Collapse to side panel" : "Expand to full width"}
               title={expanded ? "Collapse to side panel" : "Expand to full width"}
               className="cron-detail-expand-toggle rounded-[var(--radius-control)] text-[var(--text-muted)] hover:bg-[color-mix(in_oklch,var(--foreground)_6%,transparent)]"
-              leadingIcon={expanded ? "ph:arrows-in-simple" : "ph:arrows-out-simple"}
+              leadingIcon={expanded ? "ph:arrows-in" : "ph:arrows-out"}
             />
             <Button
               variant="ghost"
