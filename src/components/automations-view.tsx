@@ -141,7 +141,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
   const { announce } = useAnnouncer();
   // Focus lands here after a delete unmounts the detail panel that held it —
   // otherwise it falls to <body> and keyboard users lose their place. The
-  // overview "New" button and the crons "New cron" button are mounted on
+  // overview "New" button and the crons "New scheduled job" button are mounted on
   // different tabs, so deletes focus whichever header action exists.
   const newBtnRef = useRef<HTMLButtonElement | null>(null);
   const newCronBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -763,6 +763,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
   // Normalized text filter applied to whichever tab is active (title/name).
   const q = query.trim().toLowerCase();
 
+  const jobSearchRef = useRef<HTMLInputElement>(null);
   const resolvedFamiliars = useResolvedFamiliars(familiars);
   const familiarsById = useMemo(
     () => new Map(resolvedFamiliars.map((f) => [f.id, f])),
@@ -937,7 +938,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
       } finally { await reloadAfterMutation(); }
     });
   };
-  const automationsEmpty = codexAutos.length === 0;
+  const automationsEmpty = liveAutos.length === 0;
   const selectedAutomationId = selectedCodex?.id ?? null;
   const detailOpen = Boolean(selectedItem || selectedCodex);
   // The cron detail can grow from its side rail into the full page width —
@@ -1115,12 +1116,13 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
             ) : null}
             {activeTab === "crons" ? (
               <SearchInput
+                ref={jobSearchRef}
                 containerClassName="surface-compact-search"
                 value={query}
                 onValueChange={setQuery}
                 onClear={() => setQuery("")}
-                placeholder="Filter crons…"
-                aria-label="Filter crons"
+                placeholder="Filter jobs…"
+                aria-label="Filter jobs"
               />
             ) : null}
             {activeTab === "overview" ? (
@@ -1149,7 +1151,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                       New reminder
                     </PopoverItem>
                     <PopoverItem icon="ph:clock-countdown" onSelect={() => { setNewMenuOpen(false); setCreateOpen(true); }}>
-                      New cron
+                      New scheduled job
                     </PopoverItem>
                   </PopoverBody>
                 </Popover>
@@ -1194,8 +1196,8 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
               </>
             ) : null}
             {activeTab === "crons" ? (
-              <Button ref={newCronBtnRef} size="sm" className="automation-create-chat-btn" leadingIcon="ph:plus" onClick={() => setCreateOpen(true)}>
-                New cron
+              <Button ref={newCronBtnRef} size="sm" variant="primary" className="automation-create-chat-btn" leadingIcon="ph:plus" onClick={() => setCreateOpen(true)}>
+                New job
               </Button>
             ) : null}
             <SurfaceFocusButton />
@@ -1413,20 +1415,13 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                 )}
               </>
             )
-          ) : q && codexActive.length + codexPaused.length + codexUnverified.length === 0 ? (
-            <EmptyState
-              className="mt-12"
-              icon="ph:magnifying-glass"
-              headline={`No matches for “${query.trim()}”`}
-              subtitle="Try a different search term."
-            />
           ) : activeTab === "crons" && automationsEmpty ? (
             <EmptyState
               className="mt-12"
               icon="ph:clock-countdown"
-              headline="No crons configured"
-              subtitle="A cron runs a familiar on a recurring schedule — set one up to get started."
-              actions={<Button leadingIcon="ph:plus" onClick={() => setCreateOpen(true)}>New cron</Button>}
+              headline="No scheduled jobs"
+              subtitle="Create a job to run a familiar on a schedule."
+              actions={<Button leadingIcon="ph:plus" onClick={() => setCreateOpen(true)}>New scheduled job</Button>}
             />
           ) : (
             <>
@@ -1456,11 +1451,16 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                 onSelect={(auto) => { setSelectedCodex(auto); setSelectedItem(null); }}
               />
               {codexActive.length === 0 && codexPaused.length === 0 && codexUnverified.length === 0 && (
-                <p className="mt-2 text-[length:var(--text-sm)] [color:var(--text-muted)]!">
-                  {failingOnly
-                    ? "No failing crons — clear the failing filter to see the rest."
-                    : "No crons match this familiar filter."}
-                </p>
+                <EmptyState
+                  icon="ph:magnifying-glass"
+                  headline={q ? `No matches for “${query.trim()}”` : "No jobs match these filters"}
+                  actions={<Button size="sm" onClick={() => {
+                    setQuery("");
+                    setFailingOnly(false);
+                    updateFamiliarFilter(new Set());
+                    jobSearchRef.current?.focus();
+                  }}>Clear filters</Button>}
+                />
               )}
             </>
           )}
