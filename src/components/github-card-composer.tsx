@@ -24,6 +24,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isUncertainGitHubWrite, readGitHubWriteAnswer } from "@/lib/github-write-answer";
 import { Icon, type IconName } from "@/lib/icon";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { MarkdownBlock } from "@/components/message-bubble";
@@ -129,7 +130,7 @@ const TOOLS: Tool[] = [
 
 /** GitHub may have acted: the route said so, or the connection to Cave dropped (#6369). */
 export function isUncertainWrite(status: number, data: Record<string, unknown> | null): boolean {
-  return data?.code === "ambiguous-write" || status === 0;
+  return isUncertainGitHubWrite(status, data);
 }
 
 async function postJson(url: string, body: unknown): Promise<{ ok: boolean; status: number; data: Record<string, unknown> | null }> {
@@ -139,7 +140,7 @@ async function postJson(url: string, body: unknown): Promise<{ ok: boolean; stat
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    const data = await readGitHubWriteAnswer(res);
     return { ok: res.ok && data?.ok === true, status: res.status, data };
   } catch {
     return { ok: false, status: 0, data: null };

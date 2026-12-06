@@ -103,3 +103,7 @@ proxies, or the native daemon. The matrix proves graceful degradation and
 immediate recovery per caller; the retry and cooldown policy is proven once,
 in `upstream-fetch.test.ts`, and the matrix runner treats a cooldown window
 as elapsed before each heal so the two contracts stay separate.
+
+## Unconfirmed GitHub writes
+
+A GitHub write can reach its destination before Cave's reply is interrupted. The proposal and composer therefore require a structured response with a boolean `ok`: a torn, empty or invalid successful response, or an unreadable gateway response, leaves the outcome uncertain. The proposal offers a GitHub link and an explicitly labeled resend; the composer offers a refresh while preserving the draft. Neither sends again automatically. A definite 4xx refusal retains its existing error path. Component regressions cover the response boundary and rendered card/composer transitions; they do not establish live GitHub or native-device acceptance.

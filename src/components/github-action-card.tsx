@@ -15,6 +15,7 @@
  */
 
 import { useState } from "react";
+import { isUncertainGitHubWrite, readGitHubWriteAnswer } from "@/lib/github-write-answer";
 import { Icon } from "@/lib/icon";
 import { classifyGitHubAction, type GitHubActionDescriptor } from "@/lib/github-blocks";
 
@@ -81,10 +82,10 @@ export async function fireGitHubAction(a: GitHubActionDescriptor): Promise<GitHu
       // The request may have reached the server; its outcome is unknown.
       return { error: "Lost the connection before Cave answered.", uncertain: true };
     }
-    const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; code?: string } | null;
-    if (!res.ok || !data?.ok) {
-      if (data?.code === "ambiguous-write") {
-        return { error: data.error ?? "GitHub may have done this already.", uncertain: true };
+    const data = await readGitHubWriteAnswer(res);
+    if (!res.ok || data?.ok !== true) {
+      if (isUncertainGitHubWrite(res.status, data)) {
+        return { error: data?.error ?? "Cave could not confirm the outcome. Check on GitHub before sending again.", uncertain: true };
       }
       return fail(res.status === 401 ? "connect GitHub first" : (data?.error ?? `failed (${res.status})`));
     }
