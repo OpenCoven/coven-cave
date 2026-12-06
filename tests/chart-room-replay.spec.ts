@@ -154,6 +154,15 @@ test("retained history begins at its actual revision and cannot seek earlier", a
   await expect(replay.getByText("Earliest retained snapshot", { exact: true })).toBeVisible();
   await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 42 · /);
   await expect(replay.getByRole("button", { name: "Previous change" })).toBeDisabled();
+  await replay.getByText("Review progress", { exact: true }).click();
+  await replay.getByRole("button", { name: "Mark reviewed through this revision" }).click();
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  await replay.getByText("Review progress", { exact: true }).click();
+  await expect(replay.getByText(/Reviewed through revision 42/)).toBeVisible();
+  await replay.getByRole("button", { name: "Go to first unreviewed revision" }).click();
+  await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 43 · /);
 });
 
 test("arrow keys traverse a branched graph without changing selection", async ({ page }) => {

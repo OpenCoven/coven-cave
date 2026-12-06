@@ -52,7 +52,7 @@ export function ChartRoomReplay({ projects, initialProject, cursor, onLive }: {
       : !data ? <p role="status">Loading history…</p>
       : data.stream?.changes.some((revision, index) => revision.sequence !== data.stream!.baseline.sequence + index + 1)
         ? <div role="alert">Recorded history has a gap. <Button onClick={() => void reload()}>Retry history</Button> <Button onClick={async () => setReturnError(await onLive(null, false))}>Return to live</Button></div>
-      : data.stream ? <Timeline key={data.stream.epoch} stream={data.stream} cursor={cursor} onLive={onLive}/>
+      : data.stream ? <Timeline key={JSON.stringify([data.stream.projectId, data.stream.epoch])} stream={data.stream} cursor={cursor} onLive={onLive}/>
       : <p>No recorded history for this scope. Coverage begins when a Board change is saved.</p>}
   </section>;
 }
@@ -60,13 +60,29 @@ export function ChartRoomReplay({ projects, initialProject, cursor, onLive }: {
 function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: ReplayCursor | null; onLive: ReturnLive }) {
   const arrowId = useId();
   const revisions = useMemo(() => [stream.baseline, ...stream.changes], [stream]);
-  const savedIndex = cursor?.epoch === stream.epoch ? revisions.findIndex(r => r.sequence === cursor.sequence) : -1;
+  const savedIndex = cursor?.project === stream.projectId && cursor.epoch === stream.epoch ? revisions.findIndex(r => r.sequence === cursor.sequence) : -1;
   const [index, setIndex] = useState(savedIndex >= 0 ? savedIndex : revisions.length - 1);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [openingLive, setOpeningLive] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState<string | null>(savedIndex >= 0 ? cursor?.stepId ?? null : null);
   const revision = revisions[index];
+  const reviewKey = "cave:chart-room:reviewed:" + JSON.stringify([stream.projectId, stream.epoch]);
+  const [reviewed, setReviewed] = useState<number | null>(() => {
+    try {
+      const value = localStorage.getItem(reviewKey);
+      return value !== null && /^\d+$/.test(value) ? Number(value) : null;
+    } catch { return null; }
+  });
+  const [reviewError, setReviewError] = useState(false);
+  const firstUnreviewed = reviewed === null ? -1 : revisions.findIndex(item => item.sequence > reviewed);
+  function markReviewed() {
+    try {
+      localStorage.setItem(reviewKey, String(revision.sequence));
+      setReviewed(revision.sequence);
+      setReviewError(false);
+    } catch { setReviewError(true); }
+  }
   const revisionLabel = `Revision ${revision.sequence} · ${new Date(revision.at).toLocaleString()}`;
   const frame = useMemo(() => replayFrame(stream, revision.sequence), [stream, revision.sequence]);
   const [eventFilter, setEventFilter] = useState("");
@@ -161,6 +177,14 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     <p>Historical view · Read only · Coverage from {new Date(stream.baseline.at).toLocaleString()}</p>
     {stream.baseline.sequence > 0 && <p>Earlier revisions have expired. Replay starts at revision {stream.baseline.sequence}.</p>}
     {cursor && cursor.project === stream.projectId && savedIndex < 0 && <p role="status">Your saved revision is outside the retained history.</p>}
+    <details>
+      <summary className="focus-ring">Review progress</summary>
+      <p role="status">{reviewed === null ? "Choose a revision to remember where you finished reviewing this project." :
+        `Reviewed through revision ${reviewed}. ${firstUnreviewed < 0 ? "You’re up to date." : "Newer revisions are available."}`}</p>
+      <Button disabled={reviewed !== null && reviewed >= revision.sequence} onClick={markReviewed}>Mark reviewed through this revision</Button>
+      {firstUnreviewed >= 0 && <Button onClick={() => seek(firstUnreviewed)}>Go to first unreviewed revision</Button>}
+      {reviewError && <p role="alert">Review progress could not be saved in this browser.</p>}
+    </details>
     {liveError && <p role="alert">{liveError}</p>}
     <div className="cr-replay-controls">
       <Button disabled={openingLive} onClick={() => void returnLive(false)}>Return to live</Button>
