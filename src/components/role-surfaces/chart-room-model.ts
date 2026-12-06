@@ -601,18 +601,15 @@ export function chartProposals(steps: readonly ChartStep[]): ChartProposal[] {
       if (!dep) continue;
       const depStage = CHART_STAGES[stageIndex(dep.stage)];
       if (stepStage?.pipeline && depStage?.pipeline && stageIndex(dep.stage) > stageIndex(step.stage)) {
-        const to = CHART_STAGES[stageIndex(dep.stage) + 1];
-        if (to && to.id !== step.stage) {
-          out.push({
-            id: `backwards:${step.id}`,
-            kind: "backwards",
-            stepId: step.id,
-            text: `${clip(step.title)} sits before ${clip(dep.title)}, the step it waits on.`,
-            action: { type: "move-stage", stepId: step.id, stage: to.id },
-            actionLabel: `Move to ${to.name}`,
-          });
-          break; // One repositioning proposal per step, whichever edge trips first.
-        }
+        out.push({
+          id: `backwards:${step.id}`,
+          kind: "backwards",
+          stepId: step.id,
+          text: `${clip(step.title)} is in ${stepStage.name} and depends on ${clip(dep.title)} in ${depStage.name}.`,
+          action: { type: "trace", stepId: step.id },
+          actionLabel: "Inspect dependency",
+        });
+        break;
       }
     }
 

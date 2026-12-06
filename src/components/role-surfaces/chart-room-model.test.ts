@@ -434,14 +434,15 @@ test("a pinned primary or human-authored edge is never volunteered for the cut",
   assert.equal(proposal?.action?.type, "trace", "the operator picks inside the cycle card");
 });
 
-test("a backwards edge between pipeline lanes is proposed with the lane to move to", () => {
+test("a dependency in a later lane routes to inspection without proposing a task transition", () => {
   const steps = [
     step("late", { stage: "review" }),
     step("early", { stage: "backlog", needs: ["late"] }),
   ];
   const backwards = chartProposals(steps).find((p) => p.kind === "backwards");
   assert.ok(backwards, "expected a backwards-edge proposal");
-  assert.deepEqual(backwards?.action, { type: "move-stage", stepId: "early", stage: "blocked" });
+  assert.deepEqual(backwards?.action, { type: "trace", stepId: "early" });
+  assert.equal(backwards?.actionLabel, "Inspect dependency");
 });
 
 test("blocked and done never produce backwards advice", () => {
