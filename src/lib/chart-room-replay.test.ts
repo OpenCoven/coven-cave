@@ -134,3 +134,20 @@ test("replay verifies claim provenance and prepared handoff fields when present"
     { handoff: { ...handoff, state: "sent" } }, { handoff: { ...handoff, recipient: {} } },
   ]) assert.equal(admits(fields), false);
 });
+
+test("the first recorded task frame exposes its existing evidence, dates and pending handoff", () => {
+  const task = card("draft", "p", "Submit dossier");
+  task.endDate = "2026-12-08";
+  task.claims = [{ id: "receipt", revision: "first", subject: "Dossier received", state: "verified",
+    source: "Register entry 7", observer: "Reviewer", observedAt: at }];
+  task.handoff = { id: "review", state: "prepared", sender: "Planner", recipient: "Reviewer",
+    instruction: "Check the dossier", preparedAt: at };
+  const [step] = projectReplaySteps([task]);
+  assert.deepEqual(replayEvents(undefined, step), [
+    { kind: "Task", text: "Added task" },
+    { kind: "Schedule", text: "Closes 2026-12-08" },
+    { kind: "Handoff", text: "Prepared for Reviewer. Planner owns sending." },
+    { kind: "Evidence", text: "“Dossier received”: verified · Register entry 7" },
+  ]);
+  assert.deepEqual(replayEvents(step, step), []);
+});

@@ -127,33 +127,32 @@ export function replayEvents(previous: ReplayStep | undefined, step: ReplayStep)
     add("Task", "Added task");
     if (step.requiresApproval) add("Approval", "Created with approval required");
     if (step.needsHuman) add("Status", "Created with human attention requested");
-    for (const dep of step.dependencies) {
-      add("Dependency", `Created with ${dep.kind} dependency “${dep.label}” (${dep.state})`);
+    if (step.startDate) add("Schedule", `Starts ${step.startDate}`);
+    if (step.endDate) add("Schedule", `Closes ${step.endDate}`);
+  } else {
+    if (Boolean(previous.incompleteDependencies) !== Boolean(step.incompleteDependencies)) {
+      add("Dependency", step.incompleteDependencies ? "Some dependency records became unreadable" : "Dependency records are readable again");
     }
-    return events;
+    if (previous.title !== step.title) add("Task", `Renamed from “${previous.title}”`);
+    if (previous.status !== step.status) add("Status", `${previous.status} → ${step.status}`);
+    if (previous.owner !== step.owner) add("Owner", `Owner: ${previous.owner ?? "unassigned"} → ${step.owner ?? "unassigned"}`);
+    if (previous.nextActor !== step.nextActor) add("Owner", `Next actor: ${previous.nextActor ?? "unknown"} → ${step.nextActor ?? "unknown"}`);
+    if (previous.requiresApproval !== step.requiresApproval) add("Approval", step.requiresApproval ? "Approval now required" : "Approval requirement removed");
+    if (previous.needsHuman !== step.needsHuman) add("Status", step.needsHuman ? "Human attention requested" : "Human attention flag cleared");
+    if (previous.startDate !== step.startDate) add("Schedule", `Start: ${previous.startDate ?? "unset"} → ${step.startDate ?? "unset"}`);
+    if (previous.endDate !== step.endDate) add("Schedule", `End: ${previous.endDate ?? "unset"} → ${step.endDate ?? "unset"}`);
   }
-  if (Boolean(previous.incompleteDependencies) !== Boolean(step.incompleteDependencies)) {
-    add("Dependency", step.incompleteDependencies ? "Some dependency records became unreadable" : "Dependency records are readable again");
-  }
-  if (previous.title !== step.title) add("Task", `Renamed from “${previous.title}”`);
-  if (previous.status !== step.status) add("Status", `${previous.status} → ${step.status}`);
-  if (previous.owner !== step.owner) add("Owner", `Owner: ${previous.owner ?? "unassigned"} → ${step.owner ?? "unassigned"}`);
-  if (previous.nextActor !== step.nextActor) add("Owner", `Next actor: ${previous.nextActor ?? "unknown"} → ${step.nextActor ?? "unknown"}`);
-  if (previous.requiresApproval !== step.requiresApproval) add("Approval", step.requiresApproval ? "Approval now required" : "Approval requirement removed");
-  if (previous.needsHuman !== step.needsHuman) add("Status", step.needsHuman ? "Human attention requested" : "Human attention flag cleared");
-  if (previous.startDate !== step.startDate) add("Schedule", `Start: ${previous.startDate ?? "unset"} → ${step.startDate ?? "unset"}`);
-  if (previous.endDate !== step.endDate) add("Schedule", `End: ${previous.endDate ?? "unset"} → ${step.endDate ?? "unset"}`);
-  if (step.handoff && previous.handoff?.id !== step.handoff.id) add("Handoff", `Prepared for ${step.handoff.recipient}. ${step.handoff.sender} owns sending.`);
-  const priorClaims = new Map(previous.claims?.map(claim => [claim.id, claim]));
+  if (step.handoff && previous?.handoff?.id !== step.handoff.id) add("Handoff", `Prepared for ${step.handoff.recipient}. ${step.handoff.sender} owns sending.`);
+  const priorClaims = new Map(previous?.claims?.map(claim => [claim.id, claim]));
   for (const claim of step.claims ?? []) {
     const prior = priorClaims.get(claim.id);
     if (prior?.revision !== claim.revision) add("Evidence", `“${claim.subject}”: ${prior ? prior.state + " → " : ""}${claim.state} · ${claim.source}`);
   }
-  const old = new Map(previous.dependencies.map(dep => [dep.id, dep]));
+  const old = new Map(previous?.dependencies.map(dep => [dep.id, dep]));
   for (const dep of step.dependencies) {
     const before = old.get(dep.id);
     old.delete(dep.id);
-    if (!before) add("Dependency", `Added ${dep.kind} dependency “${dep.label}” (${dep.state})`);
+    if (!before) add("Dependency", `${previous ? "Added" : "Created with"} ${dep.kind} dependency “${dep.label}” (${dep.state})`);
     else {
       if (before.state !== dep.state) add("Dependency", `“${dep.label}”: ${before.state} → ${dep.state}`);
       if (before.label !== dep.label) add("Dependency", `“${before.label}” renamed to “${dep.label}”`);
