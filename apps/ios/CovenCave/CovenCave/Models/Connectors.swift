@@ -34,6 +34,61 @@ struct ConnectorStatus: Decodable, Identifiable, Equatable, Sendable {
     }
 }
 
+extension ConnectorStatus {
+    /// A connector's name without asking the desktop, for the chips above
+    /// the composer. Matches the desktop's `CONNECTOR_NAMES`
+    /// (src/lib/connectors.ts); an id this phone doesn't know shows as itself.
+    static func displayName(for id: String) -> String {
+        switch id {
+        case "github": "GitHub"
+        case "asana": "Asana"
+        default: id
+        }
+    }
+}
+
+/// One row of a chat's Connectors sheet (#5845): the desktop's status for a
+/// connector merged with whether this chat has it on.
+struct ConnectorChoiceRow: Identifiable, Equatable {
+    let id: String
+    let name: String
+    /// "Connected as …", or the desktop's setup hint while not connected.
+    let detail: String
+    let isOn: Bool
+    /// Only a connector the desktop reports as connected can be turned on.
+    /// One that is already on can always be turned off.
+    let canTurnOn: Bool
+
+    /// Desktop connectors first, in the desktop's order, then any this chat
+    /// has on that the desktop no longer reports, so they can be turned off.
+    /// `statuses` is nil while the desktop's answer is unknown (still loading
+    /// or failed): the chat's own connectors still show, and can be turned off.
+    static func rows(statuses: [ConnectorStatus]?, enabledIds: [String]) -> [ConnectorChoiceRow] {
+        let unknownDetail = statuses == nil
+            ? "Couldn’t check this connector on your desktop."
+            : "This desktop doesn’t report this connector."
+        let statuses = statuses ?? []
+        let reported = statuses.map { status in
+            ConnectorChoiceRow(
+                id: status.id,
+                name: status.name,
+                detail: status.connected ? status.statusText : status.setupHint,
+                isOn: enabledIds.contains(status.id),
+                canTurnOn: status.connected)
+        }
+        let reportedIds = Set(statuses.map(\.id))
+        let unreported = enabledIds.filter { !reportedIds.contains($0) }.map { id in
+            ConnectorChoiceRow(
+                id: id,
+                name: ConnectorStatus.displayName(for: id),
+                detail: unknownDetail,
+                isOn: true,
+                canTurnOn: false)
+        }
+        return reported + unreported
+    }
+}
+
 /// `GET /api/connectors` envelope.
 struct ConnectorsResponse: Decodable {
     let ok: Bool

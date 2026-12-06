@@ -102,6 +102,11 @@ struct DisplayMessage: Identifiable, Codable, Hashable {
     /// retry or queued replay sends exactly these files, never paths re-read
     /// from the prompt. Optional so earlier snapshots decode.
     var mentionedFiles: [String]?
+    /// Connectors that were on for the chat when this turn was written
+    /// (#5845). Persisted so a retry or queued replay sends exactly these,
+    /// never the chat's current choice: turning a connector on later must not
+    /// widen an earlier turn. Optional so earlier snapshots decode.
+    var connectors: [String]? = nil
     /// Agent working steps (tool calls / progress lines) surfaced while this
     /// assistant reply streamed. Optional so older persisted messages decode.
     var activity: [ActivityStep]?
@@ -288,6 +293,9 @@ struct ThreadSnapshot: Codable, Identifiable, Equatable {
     var pinned: Bool?
     var muted: Bool?
     var flowSessionIds: [String]? = nil
+    /// Connectors turned on for this chat (#5845). Optional so snapshots
+    /// written before per-chat connectors still decode, as none on.
+    var connectorIds: [String]? = nil
 }
 
 /// A conversation thread. One familiar = a direct chat; several = a group.
@@ -340,6 +348,13 @@ final class ChatThread: Identifiable, Hashable {
     /// including while offline. Rebinding to a different session does not hide it.
     var flowSessionIds: Set<String> = []
     var isFlowRun: Bool { sessionIds.values.contains { flowSessionIds.contains($0) } }
+    /// Connectors turned on for this chat from the composer's + sheet
+    /// (#5845; Val, 19 November), in the order they were turned on. A
+    /// desktop login is not consent: a connector reaches a turn only once it
+    /// is on here, and each turn records its own copy (`DisplayMessage.connectors`).
+    private(set) var connectorIds: [String] = [] {
+        didSet { if isAccessRevoked && !connectorIds.isEmpty { connectorIds = [] } }
+    }
     /// Set when a pre-session send is rejected for project provenance so the
     /// UI can repair the thread without discarding the draft or transcript.
     var needsProjectSelection: Bool = false
@@ -387,6 +402,7 @@ final class ChatThread: Identifiable, Hashable {
         self.pinned = s.pinned ?? false
         self.muted = s.muted ?? false
         self.flowSessionIds = Set(s.flowSessionIds ?? [])
+        self.connectorIds = Self.uniqueConnectorIds(s.connectorIds ?? [])
     }
 
     var snapshot: ThreadSnapshot {
@@ -395,7 +411,30 @@ final class ChatThread: Identifiable, Hashable {
                        messages: messages,
                        pendingModelOverride: pendingModelOverride,
                        updatedAt: updatedAt, archived: archived, pinned: pinned, muted: muted,
-                       flowSessionIds: flowSessionIds.isEmpty ? nil : flowSessionIds.sorted())
+                       flowSessionIds: flowSessionIds.isEmpty ? nil : flowSessionIds.sorted(),
+                       connectorIds: connectorIds.isEmpty ? nil : connectorIds)
+    }
+
+    /// Turn one connector on or off for this chat. Turning on an id that is
+    /// already on keeps its place.
+    func setConnector(_ id: String, enabled: Bool) {
+        let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if enabled {
+            guard !connectorIds.contains(trimmed) else { return }
+            connectorIds.append(trimmed)
+        } else {
+            connectorIds.removeAll { $0 == trimmed }
+        }
+    }
+
+    private static func uniqueConnectorIds(_ ids: [String]) -> [String] {
+        var seen = Set<String>()
+        return ids.compactMap { raw in
+            let id = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, seen.insert(id).inserted else { return nil }
+            return id
+        }
     }
 
     /// Send a user message and stream replies from every familiar in the thread.
@@ -428,6 +467,9 @@ final class ChatThread: Identifiable, Hashable {
         let deliveryRunIds = familiarIds.reduce(into: [String: String]()) { runIds, familiarId in
             runIds[familiarId] = UUID().uuidString
         }
+        // The turn keeps its own copy, so a later toggle never changes what
+        // this turn's retries and replays send.
+        let turnConnectors = connectorIds
 
         let userMessage = DisplayMessage(
             role: .user, familiarId: nil, text: shown,
@@ -443,7 +485,8 @@ final class ChatThread: Identifiable, Hashable {
             modelControls: modelControls.isEmpty ? nil : modelControls,
             modelOverride: modelOverride,
             modelOverrideScope: modelOverrideScope,
-            mentionedFiles: mentionedFiles.isEmpty ? nil : mentionedFiles)
+            mentionedFiles: mentionedFiles.isEmpty ? nil : mentionedFiles,
+            connectors: turnConnectors.isEmpty ? nil : turnConnectors)
         messages.append(userMessage)
         updatedAt = Date()
         onChange()
@@ -515,6 +558,7 @@ final class ChatThread: Identifiable, Hashable {
                         modelOverride: modelOverride,
                         modelOverrideScope: modelOverrideScope ?? (modelOverride == nil ? nil : .session),
                         mentionedFiles: mentionedFiles,
+                        connectors: turnConnectors,
                         runId: delivery.runId,
                         activeDeliveryClaimed: true,
                         liveDispatchLeaseIsCurrent: liveDispatchLeaseIsCurrent,
@@ -553,7 +597,8 @@ final class ChatThread: Identifiable, Hashable {
             modelControls: modelControls.isEmpty ? nil : modelControls,
             modelOverride: modelOverride,
             modelOverrideScope: modelOverrideScope,
-            mentionedFiles: mentionedFiles.isEmpty ? nil : mentionedFiles)
+            mentionedFiles: mentionedFiles.isEmpty ? nil : mentionedFiles,
+            connectors: connectorIds.isEmpty ? nil : connectorIds)
         message.queued = true
         messages.append(message)
         updatedAt = Date()
@@ -829,6 +874,7 @@ final class ChatThread: Identifiable, Hashable {
                     modelOverride: queuedMessage.modelOverride,
                     modelOverrideScope: queuedMessage.modelOverrideScope ?? (queuedMessage.modelOverride == nil ? nil : .session),
                     mentionedFiles: queuedMessage.mentionedFiles ?? [],
+                    connectors: queuedMessage.connectors ?? [],
                     runId: runId,
                     liveDispatchLeaseIsCurrent: mayDispatchTarget,
                     persistAfterProvablyUnsentRollback: persistAfterRollback,
@@ -1541,6 +1587,7 @@ final class ChatThread: Identifiable, Hashable {
                     modelOverride: modelBinding.modelOverride,
                     modelOverrideScope: modelBinding.scope,
                     mentionedFiles: source?.mentionedFiles ?? [],
+                    connectors: source?.connectors ?? [],
                     liveDispatchLeaseIsCurrent: mayDispatch,
                     client: client,
                     onChange: onChange,
@@ -1617,6 +1664,7 @@ final class ChatThread: Identifiable, Hashable {
         flowSessionIds.removeAll()
         pendingModelOverride = nil
         projectRoot = nil
+        connectorIds = []
         title = "Chat"
         needsProjectSelection = false
     }
@@ -1975,7 +2023,8 @@ final class ChatThread: Identifiable, Hashable {
         modelControls: [String: String] = [:],
         modelOverride: String? = nil,
         modelOverrideScope: ChatModelOverrideScope? = nil,
-        mentionedFiles: [String] = []
+        mentionedFiles: [String] = [],
+        connectors: [String]? = nil
     ) -> CaveClient.SendBody? {
         guard !isAccessRevoked else { return nil }
         guard !isFlowRun else { return nil }
@@ -2006,6 +2055,10 @@ final class ChatThread: Identifiable, Hashable {
             body.mentionedFiles = Array(mentionedFiles.prefix(FileMention.maxPerSend))
             body.mentionedFilesRoot = projectRoot
         }
+        // A retry or replay passes the turn's own record (#5845). A new body
+        // with no record, such as a scheduled reply, uses the chat's choice now.
+        let turnConnectors = connectors ?? connectorIds
+        if !turnConnectors.isEmpty { body.connectors = turnConnectors }
         #if DEBUG
         if NativeActivityRecoveryPreview.configuration?.providerCanary == true {
             body.permissionMode = "read"
@@ -2045,6 +2098,7 @@ final class ChatThread: Identifiable, Hashable {
                         modelOverride: String? = nil,
                         modelOverrideScope: ChatModelOverrideScope? = nil,
                         mentionedFiles: [String] = [],
+                        connectors: [String] = [],
                         runId suppliedRunId: String? = nil,
                         activeDeliveryClaimed: Bool = false,
                         liveDispatchLeaseIsCurrent: (() -> Bool)? = nil,
@@ -2119,7 +2173,8 @@ final class ChatThread: Identifiable, Hashable {
             modelControls: modelControls,
             modelOverride: modelOverride,
             modelOverrideScope: modelOverrideScope,
-            mentionedFiles: mentionedFiles
+            mentionedFiles: mentionedFiles,
+            connectors: connectors
         ) else {
             mutate(messageId) {
                 $0.text = "Cave couldn’t start this delivery. It will retry when its chat context is available."
