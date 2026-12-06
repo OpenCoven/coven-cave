@@ -128,12 +128,12 @@ test("project inactivity threshold persists and opens the matching task", async 
   await expect(page.getByText("No dated open tasks meet the configured thresholds.")).toBeVisible();
   await days.fill("7");
   await page.getByRole("button", { name: "Save threshold" }).click();
-  await expect(page.getByText("10 days since update · 7-day threshold")).toBeVisible();
+  await expect(page.getByText("10 days since update · 7-day threshold", { exact: true })).toBeVisible();
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByText("Inactive work (1)", { exact: true }).click();
   await expect(days).toHaveValue("7");
-  const drawer = page.locator(".role-surface-drawer-body");
-  await drawer.getByRole("button", { name: card.title }).click();
+  await expect(page.getByRole("button", { name: `Briefing ${card.title} · 10 days since update · 7-day threshold` })).toBeVisible();
+  await page.getByRole("button", { name: "Inspect inactive task" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
