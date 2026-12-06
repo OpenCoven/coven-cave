@@ -218,13 +218,13 @@ test("workspace setup offers one keyboard-accessible familiar form and focuses i
   });
   await page.goto("/");
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
-  await expect(guide.getByRole("heading", { name: "Create your first familiar" })).toBeVisible();
+  await expect(guide.getByRole("heading", { name: "Create a familiar" })).toBeVisible();
   await expect(guide.getByRole("button", { name: "Choose a project" })).toHaveCount(0);
   const codex = guide.getByRole("radio", { name: "Codex", exact: true });
   await expect(codex).toBeChecked();
   const name = guide.getByRole("textbox", { name: "Familiar name" });
   await expect(name).toBeVisible();
-  const runtime = guide.getByRole("radiogroup", { name: "Assistant runtime" });
+  const runtime = guide.getByRole("radiogroup", { name: "Harness" });
   const form = guide.locator(".first-use-create-form");
   await expect.poll(async () => Math.abs((await runtime.boundingBox())!.width - (await form.boundingBox())!.width)).toBeLessThanOrEqual(1);
   await guide.screenshot({ animations: "disabled", path: info.outputPath("create-familiar.png") });
@@ -267,7 +267,7 @@ test("a missing runtime installs in the assistant chooser only after explicit ac
   expect(installs[0]).toEqual({ target: "codex", confirmInstall: true });
   await expect(guide.getByRole("button", { name: "Installing Codex…", exact: true })).toBeDisabled();
   complete = true;
-  await expect(guide.getByRole("button", { name: "Create with Codex", exact: true })).toBeEnabled({ timeout: 15_000 });
+  await expect(guide.getByRole("button", { name: "Create familiar", exact: true })).toBeEnabled({ timeout: 15_000 });
   await expect(guide).toContainText("Sign in if requested when you first send a message.");
   expect(f.sends).toEqual([]);
 });

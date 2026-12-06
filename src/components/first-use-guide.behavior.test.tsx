@@ -149,10 +149,10 @@ test("an uncertain familiar creation waits for authoritative refresh before retr
     submit({ preventDefault() {} });
   });
   expect(creates).toBe(1); expect(created).not.toHaveBeenCalled();
-  expect(button("Create with Codex").props.disabled).toBe(true);
-  await act(async () => button("Refresh familiars").props.onClick());
+  expect(button("Create familiar").props.disabled).toBe(true);
+  await act(async () => button("Check creation").props.onClick());
   expect(refreshed).toHaveBeenCalledOnce();
-  expect(button("Create with Codex").props.disabled).toBe(false);
+  expect(button("Create familiar").props.disabled).toBe(false);
 });
 
 test("the interactive preview reads a chosen file as the human without granting or dispatching", async () => {

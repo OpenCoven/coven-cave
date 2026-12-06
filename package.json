@@ -72,6 +72,7 @@
     "lint": "pnpm codemod:design:check && pnpm check:tokens:defined && pnpm check:test-clocks && pnpm lint:source",
     "lint:source": "eslint \"src/lib/**/*.ts\" \"src/lib/**/*.tsx\" \"src/app/**/*.ts\" \"src/app/**/*.tsx\" \"src/components/**/*.ts\" \"src/components/**/*.tsx\" --max-warnings=0",
     "lint:design": "eslint \"src/components/**/*.tsx\" --max-warnings=0",
+    "test:first-familiar": "CAVE_FIRST_FAMILIAR_E2E=1 playwright test --no-deps --project=desktop tests/first-familiar.gate.ts",
     "typecheck": "tsc --noEmit",
     "check:tests-wired": "node scripts/check-tests-wired.mjs",
     "canary:automations-release": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs scripts/coven-automations-release-canary.ts",
