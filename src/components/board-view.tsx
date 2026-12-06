@@ -64,6 +64,8 @@ type Props = {
    *  Schedules calendar-slot pattern), and `initialTab` lets the legacy
    *  familiar-work-queue mode deep-link straight onto the tab. */
   queueSlot?: ReactNode;
+  requestedCardId?: string | null;
+  onRequestedCardHandled?: () => void;
   initialTab?: "tasks" | "queue";
   sessions: SessionRow[];
   activeFamiliarId: string | null;
@@ -92,6 +94,8 @@ export function BoardView({
   onOpenOnboarding,
   onOpenUrl,
   queueSlot,
+  requestedCardId,
+  onRequestedCardHandled,
   initialTab,
 }: Props) {
   const isMobile = useIsMobile();
@@ -378,6 +382,13 @@ export function BoardView({
       onIntervalPaused: noteCaveEventPollAvoided,
     },
   );
+
+  useEffect(() => {
+    if (!requestedCardId || !cards.some(card => card.id === requestedCardId)) return;
+    setDeepLinkTab("tasks");
+    setSelectedCardId(requestedCardId);
+    onRequestedCardHandled?.();
+  }, [cards, requestedCardId, onRequestedCardHandled]);
 
   // Honour `#card-<id>` in the URL: workspace's `focus-card` palette intent
   // (e.g. the Task chip in chat-view) routes to /?…#card-<id>; we pick that
