@@ -104,6 +104,17 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(picker).toBeFocused();
   await expect(picker).toHaveValue(submit.id);
   await expect(replay.locator("output")).toContainText("Revision 1");
+  const stepHistory = replay.locator("details").filter({ has: page.locator("summary", { hasText: /^Step history$/ }) });
+  await stepHistory.locator("summary").click();
+  await stepHistory.getByLabel("From date").fill("2027-01-01");
+  await expect(stepHistory.getByRole("status")).toHaveText("No changes to this step match these filters.");
+  await expect(stepHistory.getByRole("listitem")).toHaveCount(0);
+  await stepHistory.getByRole("button", { name: "Clear history filters" }).click();
+  await expect(stepHistory.getByRole("button", { name: /^Revision 1 · Added task/ })).toBeVisible();
+  await stepHistory.getByLabel("Change type").selectOption("Handoff");
+  await expect(stepHistory.getByRole("button", { name: /Revision 1 · Prepared for Reviewer/ })).toBeVisible();
+  await expect(stepHistory.getByRole("listitem")).toHaveCount(1);
+  await stepHistory.getByRole("button", { name: "Clear history filters" }).click();
   await page.clock.install();
   await replay.getByRole("button", { name: "Play", exact: true }).press("Enter");
   await expect(replay.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
