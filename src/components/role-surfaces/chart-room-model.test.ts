@@ -477,6 +477,15 @@ test("an overdue step with nothing behind it is not a stalled leg", () => {
   assert.deepEqual(stalled?.action, { type: "trace", stepId: "a" });
 });
 
+test("settled dependencies do not generate stalled or backwards proposals", () => {
+  const overdue = step("late", { stage: "review", state: "overdue" });
+  const downstream = (["resolved", "waived"] as const).map(state => step(state, {
+    stage: "backlog",
+    edges: [{ needs: overdue.id, state, origin: "human", primary: false, pinned: false }],
+  }));
+  assert.deepEqual(chartProposals([overdue, ...downstream]), []);
+});
+
 test("a sound chart proposes nothing", () => {
   const steps = [step("a", { stage: "backlog" }), step("b", { stage: "running", needs: ["a"] })];
   assert.deepEqual(chartProposals(steps), []);

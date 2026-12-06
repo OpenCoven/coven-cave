@@ -260,6 +260,11 @@ export function dependants(steps: readonly ChartStep[], id: string): ChartStep[]
   return steps.filter((step) => step.needs.includes(id));
 }
 
+function waitingDependants(steps: readonly ChartStep[], parentId: string): ChartStep[] {
+  return steps.filter(other => other.id !== parentId && other.state !== "done" && other.stage !== "done" &&
+    other.edges.some(edge => edge.needs === parentId && edge.state === "unresolved"));
+}
+
 /**
  * Every cycle in the chart, each as ids in walk order (each entry waits on the
  * next, and the last waits on the first). A full DFS over every parent, because
@@ -590,8 +595,9 @@ export function chartProposals(steps: readonly ChartStep[]): ChartProposal[] {
     // Both sides have to be pipeline lanes. Blocked and Done are exception
     // states, not positions — advising a move across them would be nonsense.
     const stepStage = CHART_STAGES[stageIndex(step.stage)];
-    for (const parentId of step.needs) {
-      const dep = byId.get(parentId);
+    for (const edge of step.edges) {
+      if (edge.state !== "unresolved") continue;
+      const dep = byId.get(edge.needs);
       if (!dep) continue;
       const depStage = CHART_STAGES[stageIndex(dep.stage)];
       if (stepStage?.pipeline && depStage?.pipeline && stageIndex(dep.stage) > stageIndex(step.stage)) {
@@ -631,13 +637,13 @@ export function chartProposals(steps: readonly ChartStep[]): ChartProposal[] {
 
   for (const step of steps) {
     if (step.state !== "overdue") continue;
-    const waiting = dependants(steps, step.id);
+    const waiting = waitingDependants(steps, step.id);
     if (waiting.length === 0) continue;
     out.push({
       id: `stalled:${step.id}`,
       kind: "stalled",
       stepId: step.id,
-      text: `${clip(step.title)} is overdue with ${waiting.length} step${waiting.length > 1 ? "s" : ""} behind it — the whole leg is stalled.`,
+      text: `${clip(step.title)} is overdue. ${waiting.length} open task${waiting.length === 1 ? " has" : "s have"} an unresolved dependency on it.`,
       action: { type: "trace", stepId: step.id },
       actionLabel: "Trace the path",
     });
@@ -667,7 +673,7 @@ export function stepRecommendation(
   const byId = indexById(steps);
   const parents = step.needs.map((parentId) => byId.get(parentId)).filter(Boolean) as ChartStep[];
   const gate = gateParent(steps, step.id);
-  const waiting = dependants(steps, step.id);
+  const waiting = waitingDependants(steps, step.id);
   const here = stageName(step.stage);
   const onward = nextStage(step.stage);
 
@@ -835,8 +841,7 @@ export function decisionsOwed(steps: readonly ChartStep[]): ChartDecision[] {
       framing: step.notes.trim() === "" ? null : step.notes.trim(),
       project: step.project,
       stage: step.stage,
-      blocking: steps.filter(other => other.id !== step.id && other.state !== "done" && other.stage !== "done" &&
-        other.edges.some(edge => edge.needs === step.id && edge.state === "unresolved")),
+      blocking: waitingDependants(steps, step.id),
       updatedAt: step.updatedAt,
     }))
     .sort((a, b) => b.blocking.length - a.blocking.length || a.updatedAt.localeCompare(b.updatedAt) || a.stepId.localeCompare(b.stepId));
