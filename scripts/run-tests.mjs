@@ -1478,6 +1478,7 @@ export const SUITES = {
     "src/lib/vault-bundle.test.ts",
     "src/lib/vault-ref-shadowing.test.ts",
     "src/lib/vault-ref-cold-start.test.ts",
+    "src/lib/chart-room-replay.test.ts",
     "src/lib/cave-board-atomic.test.ts",
     "src/lib/cave-board-publisher.test.ts",
     "src/lib/server/atomic-write.test.ts",

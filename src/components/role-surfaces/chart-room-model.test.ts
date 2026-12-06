@@ -10,6 +10,7 @@ import {
   chainSummary,
   chartProposals,
   decisionsOwed,
+  earliestDueFollowUp,
   dependants,
   dependencyDepth,
   cycleFor,
@@ -19,6 +20,7 @@ import {
   ganttRows,
   gateParent,
   graphLayout,
+  graphStatusLabel,
   laneOrder,
   lockedSteps,
   nextStage,
@@ -515,12 +517,12 @@ test("a step nothing blocks and nothing waits on is left alone, with no action",
   const rec = stepRecommendation(step("a"), [step("a")]);
   assert.equal(rec.action, null);
   assert.equal(rec.actionLabel, null);
-  assert.match(rec.text, /not costing you anything/);
+  assert.match(rec.text, /Recorded stage/);
 });
 
-test("the head of the critical path is called out once two things wait on it", () => {
+test("fan-out reports linked downstream steps", () => {
   const steps = [step("a"), step("b", { needs: ["a"] }), step("c", { needs: ["a"] })];
-  assert.match(stepRecommendation(steps[0], steps).text, /critical path/);
+  assert.match(stepRecommendation(steps[0], steps).text, /2 downstream steps/);
 });
 
 // ── Decisions ────────────────────────────────────────────────────────────────
@@ -536,6 +538,11 @@ test("decisionsOwed reads real needsHuman cards, most-blocking first", () => {
   assert.deepEqual(owed.map((d) => d.stepId), ["loud", "quiet"]);
   assert.equal(owed[0].framing, "which way?");
   assert.equal(owed[1].framing, null, "a card with no notes carries no framing, and says so");
+});
+
+test("a human-authored approval remains visible after the attention flag clears", () => {
+  const owed = decisionsOwed([step("approval", { needsHuman: false, requiresApproval: true })]);
+  assert.deepEqual(owed.map((decision) => decision.stepId), ["approval"]);
 });
 
 test("a finished card is never owed even when the flag is still set", () => {
@@ -674,7 +681,7 @@ test("graphLayout puts a step to the right of what it waits on", () => {
   assert.equal(layout.positions.b.column, 1);
   assert.deepEqual(
     layout.rankLabels.map((rank) => rank.label),
-    ["Can start now", "After 1 step"],
+    ["Depth 0", "Depth 1"],
   );
 });
 
@@ -683,6 +690,11 @@ test("graphLayout draws the diamond with every edge and max-over-parents columns
     [step("d"), step("b", { needs: ["d"] }), step("c", { needs: ["d"] }), step("a", { needs: ["b", "c"] })],
     { nodeWidth: 100, nodeHeight: 50, columnGap: 40, rowGap: 10, chain: new Set() },
   );
+  const traced = graphLayout(
+    [step("d"), step("b", { needs: ["d"] }), step("c", { needs: ["d"] }), step("a", { needs: ["b", "c"] })],
+    { nodeWidth: 100, nodeHeight: 50, columnGap: 40, rowGap: 10, chain: new Set(["d", "c", "a"]) },
+  );
+  assert.deepEqual(traced.positions, layout.positions);
   assert.equal(layout.positions.a.column, 2);
   assert.equal(layout.edges.length, 4);
 });
@@ -766,3 +778,37 @@ test("chainSummary counts what is idle behind the hold, not the chain length", (
 });
 
 console.log("chart-room-model.test.ts OK");
+
+test("graph labels keep unresolved approval, incomplete blockers and clear dependencies distinct", () => {
+  const steps = toChartSteps([
+    card("gate", { nextStep: { requiresApproval: true } }),
+    card("missing", { status: "blocked" }),
+    card("clear"),
+    card("complete", { status: "done", nextStep: { requiresApproval: true } }),
+  ], "2026-07-31");
+  assert.deepEqual(steps.map(graphStatusLabel), ["Awaiting approval", "Blocker details incomplete", "Dependencies clear", "Done"]);
+});
+
+test("a finished parent cannot clear an independent approval or external wait", () => {
+  const parent = step("parent", { stage: "done", state: "done" });
+  const external = { kind: "external" as const, label: "Await vendor receipt", state: "unresolved" as const, primary: true, pinned: false };
+  for (const child of [
+    step("child", { needs: [parent.id], requiresApproval: true }),
+    step("child", { needs: [parent.id], external: [external] }),
+  ]) {
+    const steps = [parent, child];
+    assert.deepEqual(stepRecommendation(child, steps).action, { type: "review-card", stepId: child.id });
+    assert.equal(chartProposals(steps).some(proposal => proposal.kind === "unblocked"), false);
+  }
+});
+
+test("follow-up priority uses the earliest outstanding external wait as of the snapshot", () => {
+  const wait = (id: string, day: string, resolved = false) => step(id, { external: [{
+    kind: "external", label: id, state: resolved ? "resolved" : "unresolved", primary: true, pinned: false,
+    followUpAt: day + "T12:00:00Z",
+  }] });
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  const rows = [wait("future", "2026-12-07"), wait("closed", "2026-12-01", true), wait("today", "2026-12-06"), wait("older", "2026-12-03")];
+  assert.equal(earliestDueFollowUp(rows, now)?.step.id, "older");
+  assert.equal(earliestDueFollowUp(rows.slice(0, 2), now), null);
+});

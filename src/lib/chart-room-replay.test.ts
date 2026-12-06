@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { Card } from "./cave-board-types.ts";
+import { captureBoardReplay, projectReplaySteps, replayEvents, replayFrame } from "./chart-room-replay.ts";
+
+const at = "2026-12-01T00:00:00.000Z";
+const epoch = () => "test-epoch";
+const card = (id: string, projectId: string, title: string) => ({ id, projectId, title, status: "backlog" }) as Card;
+
+test("equal timestamps and retries preserve revision order and exact prior state", () => {
+  const one = card("a", "p", "First");
+  const two = { ...one, title: "Second" };
+  const initial = captureBoardReplay(undefined, [], [one], at, epoch);
+  const changed = captureBoardReplay(initial, [one], [two], at, epoch);
+  const retried = captureBoardReplay(changed, [two], [two], at, epoch);
+  const stream = JSON.parse(JSON.stringify(retried.projects[0]));
+  assert.deepEqual(stream.changes.map((r: { sequence: number }) => r.sequence), [1, 2]);
+  assert.deepEqual(replayFrame(stream, 0), []);
+  assert.equal(replayFrame(stream, 2)[0].title, "Second");
+  assert.equal(replayFrame(stream, 1)[0].title, "First");
+  assert.throws(() => replayFrame(stream, 3), RangeError);
+});
+
+test("transfers and deletions retire historical data in the affected scope", () => {
+  const one = card("a", "p", "Restricted title");
+  const two = card("b", "p", "Remaining");
+  const initial = captureBoardReplay(undefined, [], [one, two], at, epoch);
+  const moved = { ...one, projectId: "q" };
+  const next = captureBoardReplay(initial, [one, two], [moved, two], at, () => "next");
+  const oldProject = next.projects.find(stream => stream.projectId === "p")!;
+  assert.equal(oldProject.epoch, "next");
+  assert.ok(!JSON.stringify(oldProject).includes("Restricted title"));
+  const deleted = captureBoardReplay(next, [moved, two], [two], at, epoch);
+  assert.ok(!JSON.stringify(deleted).includes("Restricted title"));
+});
+
+test("retention advances the baseline without changing the reconstructed result", () => {
+  let task = card("a", "p", "0");
+  let history = captureBoardReplay(undefined, [], [task], at, epoch);
+  for (let index = 1; index <= 140; index++) {
+    const next = { ...task, title: String(index) };
+    history = captureBoardReplay(history, [task], [next], at, epoch);
+    task = next;
+  }
+  const stream = history.projects[0];
+  assert.equal(stream.changes.length, 128);
+  assert.equal(replayFrame(stream, 141)[0].title, "140");
+  assert.throws(() => replayFrame(stream, 0), RangeError);
+});
+
+test("dependency transitions name the blocker and keep evidence separate from its resolution", () => {
+  const base = projectReplaySteps([card("a", "p", "Submit brief")])[0];
+  const dep = { id: "approval", kind: "human" as const, state: "unresolved" as const,
+    taskId: null, primary: true, label: "Approve funding", evidence: null };
+  const before = { ...base, dependencies: [dep] };
+  const after = { ...base, dependencies: [{ ...dep, state: "resolved" as const, evidence: "Review receipt 17" }] };
+  assert.deepEqual(replayEvents(before, after), [
+    { kind: "Dependency", text: "“Approve funding”: unresolved → resolved" },
+    { kind: "Evidence", text: "“Approve funding”: Review receipt 17" },
+  ]);
+  assert.deepEqual(replayEvents(after, base), [{ kind: "Dependency", text: "Removed human dependency “Approve funding”" }]);
+});
+
+test("missing revisions prevent reconstruction beyond the gap", () => {
+  const [step] = projectReplaySteps([card("a", "p", "Prepare brief")]);
+  const revision = (sequence: number) => ({ sequence, at, steps: [step] });
+  const stream = { projectId: "p", epoch: epoch(), baseline: revision(4), changes: [revision(5), revision(7)] };
+  assert.deepEqual(replayFrame(stream, 5), [step]);
+  assert.throws(() => replayFrame(stream, 6), /Gap/);
+  assert.throws(() => replayFrame(stream, 7), /Gap/);
+});

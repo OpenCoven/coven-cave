@@ -1,0 +1,53 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import { Button } from "@opencoven/ui/components/ui/button";
+import { useAnnouncer } from "@/components/ui/live-region";
+import { publishBoardChanged } from "@/lib/board-cache-events";
+import type { ChartStep } from "./chart-room-model";
+
+export function ChartRoomHandoff({ step, refresh }: { step: ChartStep; refresh: () => Promise<boolean> }) {
+  const { announce } = useAnnouncer();
+  const requestId = useRef("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  async function prepare(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    requestId.current ||= crypto.randomUUID();
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/board/${encodeURIComponent(step.id)}/handoff`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: requestId.current, projectId: step.project, sender: form.get("sender"),
+          recipient: form.get("recipient"), instruction: form.get("instruction") }),
+      });
+      if (!response.ok) {
+        if (response.status === 409) await refresh();
+        throw new Error((await response.json()).error || "Handoff could not be prepared.");
+      }
+      publishBoardChanged();
+      const current = await refresh();
+      const message = current ? "Handoff prepared." : "Handoff prepared. Refresh the Board to view it.";
+      setStatus(message);
+      announce(message);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Handoff could not be prepared.";
+      setStatus(message);
+      announce(message, "assertive");
+    } finally { setBusy(false); }
+  }
+  const handoff = step.handoff;
+  return <details className="cr-claim-list" open={handoff ? true : undefined}>
+    <summary className="focus-ring">{handoff ? "Handoff · Prepared, unsent" : "Prepare a handoff"}</summary>
+    {handoff ? <div><strong>{handoff.instruction}</strong><p>Next move: {handoff.sender} sends to {handoff.recipient}.</p></div> :
+      <form onSubmit={prepare}>
+        <label>Sender <input name="sender" defaultValue={step.owner ?? ""} maxLength={160} required /></label>
+        <label>Recipient <input name="recipient" maxLength={160} required /></label>
+        <label>Requested action <input name="instruction" maxLength={1024} required /></label>
+        <Button type="submit" disabled={busy}>Save preparation</Button>
+      </form>}
+    {status && <p role="status">{status}</p>}
+  </details>;
+}

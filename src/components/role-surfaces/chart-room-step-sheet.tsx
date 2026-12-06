@@ -9,6 +9,8 @@
  * dependency is a place something goes, and it should look like one.
  */
 
+import { ChartRoomHandoff } from "./chart-room-handoff";
+import { ChartRoomClaims } from "./chart-room-claims";
 import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
@@ -96,6 +98,7 @@ export function ChartRoomStepSheet({
   onRecommendation,
   onDelete,
   onFocusCard,
+  refresh,
 }: {
   step: ChartStep;
   steps: readonly ChartStep[];
@@ -120,6 +123,7 @@ export function ChartRoomStepSheet({
   onRecommendation: (action: ChartProposalAction) => void;
   onDelete: () => void;
   onFocusCard: () => void;
+  refresh: () => Promise<boolean>;
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(true, dialogRef, { onEscape: onClose });
@@ -182,6 +186,8 @@ export function ChartRoomStepSheet({
             ) : null}
           </div>
 
+          <ChartRoomHandoff key={"handoff-" + step.id} step={step} refresh={refresh}/>
+          <ChartRoomClaims key={step.id} step={step} refresh={refresh}/>
           <div className="cr-sheet__fields">
             <span className="cr-eyebrow">Owner</span>
             <ChartSelect
@@ -301,7 +307,12 @@ export function ChartRoomStepSheet({
             {step.external.map((blocker) => (
               <span key={`${blocker.kind}:${blocker.label}`} className="cr-conn__current" data-terminal>
                 <Icon name="ph:link-simple" width={11} height={11} aria-hidden />
-                <span className="cr-chain__title">{blocker.label}</span>
+                <span className="cr-chain__title">{blocker.label}
+                  {blocker.kind === "external" && <span className="cr-wait-dates">
+                    <span>Waiting since {blocker.waitStartedAt ? <time dateTime={blocker.waitStartedAt}>{new Date(blocker.waitStartedAt).toLocaleString()}</time> : "unknown"}</span>
+                    <span>Follow up {blocker.followUpAt ? <time dateTime={blocker.followUpAt}>{new Date(blocker.followUpAt).toLocaleString()}</time> : "unscheduled"}</span>
+                  </span>}
+                </span>
                 <span className="cr-chip">{blocker.kind}</span>
                 <span className="cr-mono">{blocker.state}</span>
               </span>

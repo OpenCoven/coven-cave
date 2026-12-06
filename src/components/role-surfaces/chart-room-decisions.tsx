@@ -10,38 +10,36 @@
  * it. Where a card carries no framing, the ledger says so rather than inventing
  * one.
  *
- * "Answered" clears `needsHuman` on the real card, for every surface.
+ * Review opens the Board inspector for the selected task.
  */
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import type { CSSProperties } from "react";
 import { Icon } from "@/lib/icon";
 import { relativeTime } from "@/lib/relative-time";
-import { ChartDot } from "./chart-room-parts";
+import { ChartDot, DecisionEvidence } from "./chart-room-parts";
 import { SurfaceEmpty } from "./surface-room";
 import { stageName, type ChartDecision } from "./chart-room-model";
 
 export function ChartRoomDecisions({
   decisions,
   openId,
-  resolvedCount,
-  pendingId,
   projectColor,
   projectName,
+  ownerName,
   onToggle,
-  onAnswer,
+  onReview,
   onReveal,
   onOpenStep,
   scopeLabel,
 }: {
   decisions: readonly ChartDecision[];
   openId: string | null;
-  resolvedCount: number;
-  pendingId: string | null;
   projectColor: (id: string | null) => string | null;
+  ownerName: (id: string | null) => string;
   projectName: (id: string | null) => string;
   onToggle: (id: string) => void;
-  onAnswer: (id: string) => void;
+  onReview: (id: string) => void;
   onReveal: (id: string) => void;
   onOpenStep: (id: string) => void;
   scopeLabel: string;
@@ -66,7 +64,6 @@ export function ChartRoomDecisions({
         <Icon name="ph:scales" width={13} height={13} aria-hidden />
         <span>
           {decisions.length} owed — {decisions[0]?.question}
-          {resolvedCount > 0 ? ` · ${resolvedCount} answered this week, in the log` : ""}
         </span>
       </p>
       <ul className="cr-ledger__rail">
@@ -87,7 +84,7 @@ export function ChartRoomDecisions({
                   <span className="cr-lens__spacer" />
                   <span className="cr-decision__age">
                     <Icon name="ph:clock" width={9} height={9} aria-hidden />
-                    waiting {relativeTime(decision.updatedAt)}
+                    updated {relativeTime(decision.updatedAt)}
                   </span>
 
                 </span>
@@ -105,17 +102,17 @@ export function ChartRoomDecisions({
                     <p className="cr-decision__framing">
                       <Icon name="ph:note" width={11} height={11} aria-hidden />
                       <span>
-                        The card carries no notes, so there is nothing framing this beyond its title. Open it to
-                        write down what the call actually is.
+                        No decision notes recorded.
                       </span>
                     </p>
                   )}
 
+                  <DecisionEvidence decision={decision} ownerName={ownerName} />
                   <div className="cr-decision__blocking">
                     <span className="cr-eyebrow">
                       {decision.blocking.length === 0
-                        ? "Nothing waits on this"
-                        : `${decision.blocking.length} step${decision.blocking.length > 1 ? "s" : ""} wait on this`}
+                        ? "No linked downstream steps"
+                        : `${decision.blocking.length} downstream step${decision.blocking.length > 1 ? "s" : ""}`}
                     </span>
                     {decision.blocking.map((step) => (
                       <button
@@ -142,11 +139,10 @@ export function ChartRoomDecisions({
                       density="compact"
                       type="button"
                       className="cr-btn--primary focus-ring"
-                      disabled={pendingId === decision.stepId}
-                      onClick={() => onAnswer(decision.stepId)}
+                      onClick={() => onReview(decision.stepId)}
                     >
                       <Icon name="ph:check" width={10} height={10} aria-hidden />
-                      {pendingId === decision.stepId ? "Answering…" : "Mark answered"}
+                      Review in Board
                     </CovenButton>
                     <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={() => onOpenStep(decision.stepId)}>
                       Open the card
@@ -159,7 +155,7 @@ export function ChartRoomDecisions({
                       className="focus-ring"
                       onClick={() => onReveal(decision.stepId)}
                     >
-                      In the flow <Icon name="ph:arrow-up-right" width={9} height={9} aria-hidden />
+                      Show in graph <Icon name="ph:arrow-up-right" width={9} height={9} aria-hidden />
                     </CovenButton>
                   </div>
                 </div>

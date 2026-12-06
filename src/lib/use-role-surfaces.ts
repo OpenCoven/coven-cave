@@ -120,7 +120,7 @@ type LatestAsyncDataOptions<T> = {
 type LatestAsyncData<T> = {
   data: T | null;
   error: string | null;
-  reload(options?: { retainData?: boolean }): Promise<boolean>;
+  reload(options?: { retainData?: boolean; onLoaded?: (data: T) => void }): Promise<boolean>;
 };
 
 /**
@@ -143,7 +143,7 @@ export function useLatestAsyncData<T>({
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const reload = useCallback(async (options?: { retainData?: boolean }) => {
+  const reload = useCallback(async (options?: { retainData?: boolean; onLoaded?: (data: T) => void }) => {
     const sequence = ++requestSequence.current;
     const retainedData =
       options?.retainData === true && stateRef.current.scopeKey === scopeKey
@@ -155,6 +155,7 @@ export function useLatestAsyncData<T>({
       const data = await load();
       if (sequence !== requestSequence.current) return false;
       setState({ scopeKey, data, error: null });
+      options?.onLoaded?.(data);
       return true;
     } catch {
       if (sequence !== requestSequence.current) return false;

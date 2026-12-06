@@ -1,0 +1,234 @@
+"use client";
+
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Button } from "@opencoven/ui/components/ui/button";
+import { replayEvents, replayFrame, type ProjectReplay, type ReplayStep } from "@/lib/chart-room-replay";
+import { useLatestAsyncData } from "@/lib/use-role-surfaces";
+import "./chart-room-replay.css";
+
+type Project = { id: string; name: string };
+
+export type ReplayCursor = { project: string | null; epoch: string; sequence: number; stepId: string | null };
+type ReturnLive = (cursor: ReplayCursor | null, inspect: boolean) => Promise<string | null>;
+
+export function ChartRoomReplay({ projects, initialProject, cursor, onLive }: {
+  projects: Project[];
+  initialProject: string | null;
+  cursor: ReplayCursor | null;
+  onLive: ReturnLive;
+}) {
+  const [project, setProject] = useState(initialProject ?? "");
+  const [returnError, setReturnError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const query = project ? new URLSearchParams({ project }) : new URLSearchParams({ unassigned: "1" });
+    const response = await fetch(`/api/board/replay?${query}`, { cache: "no-store" });
+    if (!response.ok) throw new Error("History unavailable");
+    return await response.json() as { stream: ProjectReplay | null };
+  }, [project]);
+  const { data, error, reload } = useLatestAsyncData({
+    load, scopeKey: project, errorMessage: "Board history could not be verified.",
+  });
+  return <section className="cr-replay" aria-label="Chart Room replay">
+    <header><h2>Chart Room replay</h2>
+      <label>Project <select value={project} onChange={e => setProject(e.target.value)}>
+        <option value="">Unassigned work</option>
+        {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select></label>
+      {!data?.stream && <Button onClick={async () => setReturnError(await onLive(null, false))}>Return to live</Button>}
+    </header>
+    {returnError && <p role="alert">{returnError}</p>}
+    {error ? <p role="alert">{error} <Button onClick={() => void reload()}>Retry</Button></p>
+      : !data ? <p role="status">Loading history…</p>
+      : data.stream?.changes.some((revision, index) => revision.sequence !== data.stream!.baseline.sequence + index + 1)
+        ? <div role="alert">Recorded history has a gap. <Button onClick={() => void reload()}>Retry history</Button> <Button onClick={async () => setReturnError(await onLive(null, false))}>Return to live</Button></div>
+      : data.stream ? <Timeline key={data.stream.epoch} stream={data.stream} cursor={cursor} onLive={onLive}/>
+      : <p>No recorded history for this scope. Coverage begins when a Board change is saved.</p>}
+  </section>;
+}
+
+function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: ReplayCursor | null; onLive: ReturnLive }) {
+  const arrowId = useId();
+  const revisions = useMemo(() => [stream.baseline, ...stream.changes], [stream]);
+  const savedIndex = cursor?.epoch === stream.epoch ? revisions.findIndex(r => r.sequence === cursor.sequence) : -1;
+  const [index, setIndex] = useState(savedIndex >= 0 ? savedIndex : revisions.length - 1);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [openingLive, setOpeningLive] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [selected, setSelected] = useState<string | null>(savedIndex >= 0 ? cursor?.stepId ?? null : null);
+  const revision = revisions[index];
+  const frame = useMemo(() => replayFrame(stream, revision.sequence), [stream, revision.sequence]);
+  const [eventFilter, setEventFilter] = useState("");
+  const [since, setSince] = useState("");
+  const [until, setUntil] = useState("");
+  const invalidRange = Boolean(since && until && since > until);
+  const entries = useMemo(() => {
+    const known = new Map<string, ReplayStep>();
+    return revisions.map((item, i) => item.steps.map(step => {
+      const events = i ? replayEvents(known.get(step.id), step) : [];
+      known.set(step.id, step);
+      return { step, events };
+    }));
+  }, [revisions]);
+  const eventKinds = useMemo(() => Array.from(new Set(entries.flatMap(rows =>
+    rows.flatMap(row => row.events.map(event => event.kind))))).sort(), [entries]);
+  const startTime = since ? Date.parse(since + "T00:00:00") : -Infinity;
+  const endTime = until ? Date.parse(until + "T23:59:59.999") : Infinity;
+  const filteredLog = revisions.flatMap((item, i) => {
+    const recordedAt = Date.parse(item.at);
+    if (recordedAt < startTime || recordedAt > endTime) return [];
+    const lines = entries[i].flatMap(row => {
+      const events = row.events.filter(event => !eventFilter || event.kind === eventFilter);
+      return events.length ? [row.step.title + " · " + events.map(event => event.text).join(" · ")] : [];
+    });
+    if (i === 0 && !eventFilter) lines.push("Coverage begins");
+    return lines.length ? [{ i, lines }] : [];
+  });
+  const nextPlanningChange = entries.findIndex((rows, i) => i > index && rows.some(row =>
+    row.events.some(event => event.kind !== "Task")));
+  const currentSummary = index === 0 ? "Coverage begins" : entries[index].map(row =>
+    row.step.title + " · " + row.events.map(event => event.text).join(" · ")).join(" · ");
+  // Assign slots once in order of first appearance. Seeking never moves a surviving node.
+  const positions = useMemo(() => {
+    const slots = new Map<string, { x: number; y: number }>();
+    const rows = new Map<number, number>();
+    for (const item of revisions) for (const step of item.steps) {
+      if (slots.has(step.id)) continue;
+      let x = 0;
+      for (const dep of step.dependencies) {
+        const parent = dep.taskId && slots.get(dep.taskId);
+        if (parent) x = Math.max(x, parent.x + 208);
+      }
+      const row = rows.get(x) ?? 0;
+      slots.set(step.id, { x, y: row * 74 });
+      rows.set(x, row + 1);
+    }
+    return slots;
+  }, [revisions]);
+  const size = useMemo(() => {
+    let width = 220, height = 80;
+    for (const pos of positions.values()) {
+      width = Math.max(width, pos.x + 200);
+      height = Math.max(height, pos.y + 74);
+    }
+    return { width, height };
+  }, [positions]);
+  const stepsById = useMemo(() => new Map(frame.map(step => [step.id, step])), [frame]);
+  const chosen = selected ? stepsById.get(selected) : undefined;
+  const dependentSteps = useMemo(() => selected
+    ? frame.filter(step => step.dependencies.some(dep => dep.taskId === selected))
+    : [], [frame, selected]);
+  const inspectorSelect = useRef<HTMLSelectElement>(null);
+  function inspectRelated(id: string) {
+    setPlaying(false);
+    setSelected(id);
+    inspectorSelect.current?.focus();
+  }
+  async function returnLive(inspect: boolean) {
+    setPlaying(false);
+    setOpeningLive(true);
+    try {
+      setLiveError(await onLive({ project: stream.projectId, epoch: stream.epoch, sequence: revision.sequence, stepId: chosen?.id ?? null }, inspect));
+    } finally {
+      setOpeningLive(false);
+    }
+  }
+  function seek(next: number) { setPlaying(false); setIndex(next); }
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setTimeout(() => {
+      if (index + 1 < revisions.length) setIndex(index + 1);
+      else setPlaying(false);
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [playing, index, revisions.length]);
+  return <>
+    <p>Historical view · Read only · Coverage from {new Date(stream.baseline.at).toLocaleString()}</p>
+    {cursor && cursor.project === stream.projectId && savedIndex < 0 && <p role="status">Your saved revision is outside the retained history.</p>}
+    {liveError && <p role="alert">{liveError}</p>}
+    <div className="cr-replay-controls">
+      <Button disabled={openingLive} onClick={() => void returnLive(false)}>Return to live</Button>
+      <Button disabled={!index} onClick={() => seek(index - 1)}>Previous change</Button>
+      <Button disabled={revisions.length < 2} onClick={() => {
+        if (!playing && index === revisions.length - 1) setIndex(0);
+        setPlaying(!playing);
+      }}>{playing ? "Pause" : "Play"}</Button>
+      <Button disabled={index + 1 >= revisions.length} onClick={() => seek(index + 1)}>Next change</Button>
+      <Button disabled={nextPlanningChange < 0} title="Skip task additions and renames" onClick={() => seek(nextPlanningChange)}>Next planning change</Button>
+      <input type="range" aria-label="Replay position" min={0} max={revisions.length - 1} value={index} onChange={e => seek(Number(e.target.value))}/>
+      <output>Revision {revision.sequence} · {new Date(revision.at).toLocaleString()}</output>
+    </div>
+    <p aria-live={playing ? "off" : "polite"}>{currentSummary}</p>
+    <div className="cr-replay-map" tabIndex={0} aria-label="Scrollable historical graph">
+      <svg width={size.width} height={size.height} role="img" aria-label={`Historical graph with ${frame.length} tasks`}>
+        <defs><marker id={arrowId} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M0 0 L10 5 L0 10 Z" fill="var(--muted-foreground)"/>
+        </marker></defs>
+        {frame.flatMap(step => step.dependencies.map(dep => {
+          const source = dep.taskId && positions.get(dep.taskId);
+          if (!source) return null;
+          const target = positions.get(step.id)!;
+          if (source.x >= target.x) {
+            // Use the gutter so a returning arrow stays visible beside its target.
+            const gutterX = source.x + 190;
+            const gutterY = target.y + 64;
+            const path = `M ${source.x + 177} ${source.y + 32} H ${gutterX} V ${gutterY} H ${target.x + 132} V ${target.y + 53}`;
+            return <path key={step.id + "/" + dep.id} className="cr-replay-return-edge" data-state={dep.state} d={path} markerEnd={`url(#${arrowId})`}><title>{dep.label} · {dep.state}</title></path>;
+          }
+          return <line key={step.id + "/" + dep.id} data-state={dep.state} markerEnd={`url(#${arrowId})`} x1={source.x + 176} y1={source.y + 26} x2={target.x} y2={target.y + 26}><title>{dep.label} · {dep.state}</title></line>;
+        }))}
+        {frame.map(step => {
+          const p = positions.get(step.id)!;
+          return <g key={step.id} transform={`translate(${p.x + 1} ${p.y + 1})`} data-changed={index > 0 && revision.steps.some(s => s.id === step.id)}>
+            <title>{step.title}</title><rect width={176} height={52} rx={8}/>
+            <text x={10} y={21}>{step.title.length > 22 ? step.title.slice(0, 21) + "…" : step.title}</text>
+            <text x={10} y={41}>{step.status}</text>
+          </g>;
+        })}
+      </svg>
+    </div>
+    {frame.some(step => step.dependencies.some(dep => dep.taskId && positions.has(dep.taskId))) && <small>Arrows point to dependent tasks. Dashed lines show resolved dependencies.</small>}
+    <label>Inspect a step <select ref={inspectorSelect} value={chosen?.id ?? ""} onChange={e => setSelected(e.target.value)}>
+      <option value="">Choose a step</option>{frame.map(step => <option key={step.id} value={step.id}>{step.title}</option>)}
+    </select></label>
+    {chosen && <section aria-label="Recorded step"><h3>{chosen.title}</h3><Button disabled={openingLive} onClick={() => void returnLive(true)}>Return to live step</Button><p>{chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
+      {chosen.handoff && <p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p>}
+      {chosen.claims?.map(claim => <p key={claim.id}><strong>{claim.subject}</strong> · {claim.state} · {claim.source} · Observed by {claim.observer} · Recorded <time dateTime={claim.observedAt}>{new Date(claim.observedAt).toLocaleString()}</time></p>)}
+      <ul aria-label="Dependencies">{chosen.dependencies.map(dep => {
+        const prerequisite = dep.taskId && stepsById.get(dep.taskId);
+        return <li key={dep.id}>{dep.kind} · {dep.label} · {dep.state}
+          {dep.kind === "external" && ` · Waiting since ${dep.waitStartedAt ?? "unknown"} · Follow up ${dep.followUpAt ?? "unscheduled"}`}
+          {dep.evidence && ` · ${dep.evidence}`}
+          {prerequisite && <Button onClick={() => inspectRelated(prerequisite.id)}>Inspect prerequisite · {prerequisite.title}</Button>}
+        </li>;
+      })}</ul>
+      {dependentSteps.length > 0 && <details key={chosen.id}>
+        <summary>Dependent tasks ({dependentSteps.length})</summary>
+        <ul>{dependentSteps.map(step => <li key={step.id}>
+          <Button onClick={() => inspectRelated(step.id)}>{step.title}</Button>
+        </li>)}</ul>
+      </details>}
+      <details><summary>Step history</summary>
+        <ol>{entries.map((rows, i) => {
+          const row = rows.find(entry => entry.step.id === chosen.id);
+          if (!row) return null;
+          return <li key={revisions[i].sequence}><button type="button" className="focus-ring" aria-current={i === index ? "step" : undefined} onClick={() => seek(i)}>
+            Revision {revisions[i].sequence} · {i ? row.events.map(event => event.text).join(" · ") : "Present at coverage start"}
+          </button></li>;
+        })}</ol>
+      </details></section>}
+    <details><summary>Voyage log</summary>
+      <div className="cr-replay-controls">
+        <label>Change type <select value={eventFilter} onChange={e => setEventFilter(e.target.value)}>
+          <option value="">All changes</option>{eventKinds.map(kind => <option key={kind}>{kind}</option>)}
+        </select></label>
+        <label>From date <input type="date" max={until || undefined} value={since} onChange={e => setSince(e.target.value)}/></label>
+        <label>Through date <input type="date" min={since || undefined} value={until} onChange={e => setUntil(e.target.value)}/></label>
+      </div>
+      {invalidRange && <p role="status">Choose an end date on or after the start date.</p>}
+      {!invalidRange && filteredLog.length === 0 && <p>No changes match these filters.</p>}
+      <ol>{filteredLog.map(({ i, lines }) => <li key={revisions[i].sequence}><button type="button" className="focus-ring" aria-current={i === index ? "step" : undefined} onClick={() => seek(i)}>
+        Revision {revisions[i].sequence} · {lines.join(" · ")}
+      </button></li>)}</ol>
+    </details>
+  </>;
+}
