@@ -432,3 +432,34 @@ test("a scheduled task with an unavailable prerequisite routes to Board review",
   await expect(dialog.getByRole("button", { name: "Review in Board", exact: true })).toBeEnabled();
   await expect(dialog.getByRole("button", { name: "Move to Inbox", exact: true })).toHaveCount(0);
 });
+
+test("Board review rechecks a gated task's project before navigating", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  const at = "2026-12-01T12:00:00Z";
+  const task = {
+    id: "approval", title: "Authorize proposal", projectId: "room", status: "blocked", priority: "medium",
+    familiarId: "navigator", createdAt: at, updatedAt: at, notes: "", labels: [], steps: [], links: [], github: [], asana: [],
+    nextStep: { summary: "Review proposal", requiresApproval: true, origin: "human", updatedAt: at },
+    dependencies: [],
+  };
+  const writes: string[] = [];
+  await page.route("**/api/board**", async route => {
+    const request = route.request();
+    if (!["HEAD", "GET"].includes(request.method())) {
+      writes.push(request.method());
+      await route.fulfill({ status: 405 });
+    } else if (new URL(request.url()).pathname === "/api/board") {
+      await route.fulfill({ json: { ok: true, cards: [task] } });
+    } else {
+      await route.fallback();
+    }
+  });
+  await page.goto("/?mode=surface:navigator-chart-room");
+  const review = page.getByRole("button", { name: "Review in Board", exact: true }).first();
+  await expect(review).toBeVisible();
+  task.projectId = "transferred";
+  await review.click();
+  await expect(page.getByText("This task is no longer in its original project.", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Chart", exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
+});
