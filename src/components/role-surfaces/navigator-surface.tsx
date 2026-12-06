@@ -1015,17 +1015,36 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   const sourceStep = followUp?.step ?? pendingHandoff ?? closing;
   const stale = !sourceStep && !proposals.length ? inactivity[0] : undefined;
   const inspectionId = sourceStep?.id ?? proposals[0]?.stepId ?? stale?.step.id;
-  const briefLine = owed
-    ? `${owed.question}${owed.blocking.length > 0 ? ` — ${owed.blocking.length} step${owed.blocking.length > 1 ? "s" : ""} behind it` : ""}`
-    : followUp
-      ? `${followUp.step.title} · Follow up on “${followUp.label}” · Due ${new Date(followUp.at).toLocaleString()}`
-      : pendingHandoff?.handoff
-        ? `${pendingHandoff.title} · ${ownerName(pendingHandoff.handoff.sender)} needs to send the handoff to ${ownerName(pendingHandoff.handoff.recipient)}.`
-        : closing
-          ? `${closing.title} · Scheduled to close ${closing.endDate}`
-          : proposals[0]?.text ?? (stale
-            ? `${stale.step.title} · ${stale.ageDays} days since update · ${stale.thresholdDays}-day threshold`
-            : "No decisions pending.");
+  const [briefLine, briefReason] = (() => {
+    if (owed) return [
+      `${owed.question}${owed.blocking.length > 0 ? ` — ${owed.blocking.length} step${owed.blocking.length > 1 ? "s" : ""} behind it` : ""}`,
+      `${owed.reasons.join(" ")} Decisions take priority. They are ordered by the number of directly dependent open tasks, then by oldest update.`,
+    ];
+    if (followUp) return [
+      `${followUp.step.title} · Follow up on “${followUp.label}” · Due ${new Date(followUp.at).toLocaleString()}`,
+      "This unresolved external wait has the earliest follow-up already due in the selected scope.",
+    ];
+    if (pendingHandoff?.handoff) return [
+      `${pendingHandoff.title} · ${ownerName(pendingHandoff.handoff.sender)} needs to send the handoff to ${ownerName(pendingHandoff.handoff.recipient)}.`,
+      `This is the oldest prepared handoff on an open task. It was prepared ${new Date(pendingHandoff.handoff.preparedAt).toLocaleString()}.`,
+    ];
+    if (closing) return [
+      `${closing.title} · Scheduled to close ${closing.endDate}`,
+      "This open task has the earliest closing date from today through the next six calendar days. Equal dates are ordered by task ID.",
+    ];
+    const proposal = proposals[0];
+    if (proposal) return [proposal.text, {
+      cycle: "Recorded task dependencies form a closed loop. Each task in the loop depends on another member.",
+      backwards: "An unresolved dependency points to a prerequisite in a later pipeline stage.",
+      unblocked: "Every upstream task found in this scope is complete. The dependent task is still open.",
+      stalled: "The task is overdue and at least one open task has an unresolved dependency on it.",
+    }[proposal.kind]];
+    if (stale) return [
+      `${stale.step.title} · ${stale.ageDays} days since update · ${stale.thresholdDays}-day threshold`,
+      `This task has the oldest qualifying update. Its last recorded update was ${new Date(stale.updated).toLocaleString()}.`,
+    ];
+    return ["No decisions pending.", ""];
+  })();
 
   const lensBody = () => {
     if (boardError && cards == null) {
@@ -1593,6 +1612,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
               open={state.briefOpen}
               openPanel={state.bandPanel}
               briefLine={briefLine}
+              briefReason={briefReason}
               inspectAction={inspectionId ? {
                 label: followUp ? "Inspect wait" : pendingHandoff ? "Inspect handoff" : closing ? "Inspect schedule" : proposals[0]?.kind === "cycle" ? "Inspect cycle" : stale ? "Inspect inactive task" : "Inspect step",
                 open: () => {

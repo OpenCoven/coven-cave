@@ -77,6 +77,7 @@ export function ChartRoomBand({
   open,
   openPanel,
   briefLine,
+  briefReason,
   inspectAction,
   proposals,
   decisions,
@@ -103,6 +104,7 @@ export function ChartRoomBand({
   open: boolean;
   openPanel: BandPanelId | null;
   briefLine: string;
+  briefReason: string;
   inspectAction?: { label: string; open: () => void };
   proposals: readonly ChartProposal[];
   decisions: readonly ChartDecision[];
@@ -179,6 +181,7 @@ export function ChartRoomBand({
 
       {open ? (
         <section data-disclosure-content="" className="cr-overlay" aria-label="Current position">
+          {briefReason && <details key={briefLine}><summary className="focus-ring">Why this?</summary><p>{briefReason}</p></details>}
           <div className="cr-band">
             {/* ── Decision owed ─────────────────────────────────────────── */}
             <Panel
