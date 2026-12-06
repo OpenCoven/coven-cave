@@ -96,6 +96,7 @@ export const SUITES = {
     "src/lib/surface-toolbar-actions.test.ts",
     "src/lib/use-surface-history.test.tsx",
     "src/lib/surface-preferences.test.ts",
+    "src/lib/surface-preferences-retention.test.tsx",
     "src/lib/surface-warm-cache.test.ts",
     "scripts/test-alias-loader.test.mjs",
     "scripts/research-package-config.test.mjs",
@@ -2689,6 +2690,7 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/lib/surface-preferences-retention.test.tsx",
   "src/lib/inbox-scheduler.behavior.test.ts",
   "src/lib/server/scheduled-chat-store-drain.behavior.test.ts",
   "src/lib/server/backup-sync-scheduler.behavior.test.ts",

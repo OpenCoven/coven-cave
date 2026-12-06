@@ -7,6 +7,8 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useLayoutEffect,
+  useRef,
   useState,
   type Dispatch,
   type PropsWithChildren,
@@ -118,8 +120,30 @@ export function readLegacySurfacePreferences(storage: Pick<Storage, "getItem"> |
  * mirrors the approved subset to localStorage after client hydration.
  */
 export function WorkspaceSurfacePreferencesProvider({ children }: PropsWithChildren) {
-  const [values, setValues] = useState<RawPreferences>({});
+  const [state, commitState] = useState(() => ({ values: {} as RawPreferences, appliedWrites: 0 }));
+  const values = state.values;
   const [hydrated, setHydrated] = useState(false);
+  const committed = useRef(state);
+  const issuedWrites = useRef(0);
+  useLayoutEffect(() => { committed.current = state; }, [state]);
+
+  const setValues = useCallback<Dispatch<SetStateAction<RawPreferences>>>((action) => {
+    // Only preflight a settled registry. A suspended transition may have
+    // scheduled values that an urgent write must still be allowed to change.
+    const settled = committed.current;
+    if (settled.appliedWrites === issuedWrites.current) {
+      const next = typeof action === "function" ? action(settled.values) : action;
+      if (Object.is(settled.values, next)) return;
+    }
+    issuedWrites.current += 1;
+    // Preserve React's updater ordering and priority rebasing. The pure action
+    // may run again after preflight. Counting applied writes along React's
+    // state lineage keeps the registry unsettled while any lane is deferred.
+    commitState((previous) => ({
+      values: typeof action === "function" ? action(previous.values) : action,
+      appliedWrites: previous.appliedWrites + 1,
+    }));
+  }, []);
 
   useEffect(() => {
     const current = readSurfacePreferences(window.localStorage);
@@ -128,7 +152,7 @@ export function WorkspaceSurfacePreferencesProvider({ children }: PropsWithChild
     // stored preference cannot pull the user back to a different tab.
     setValues((pending) => ({ ...readLegacySurfacePreferences(window.localStorage), ...current, ...pending }));
     setHydrated(true);
-  }, []);
+  }, [setValues]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -137,7 +161,7 @@ export function WorkspaceSurfacePreferencesProvider({ children }: PropsWithChild
 
   const contextValue = useMemo(
     () => ({ values, setValues, hydrated }),
-    [values, hydrated],
+    [values, hydrated, setValues],
   );
 
   return createElement(SurfacePreferencesContext.Provider, { value: contextValue }, children);
