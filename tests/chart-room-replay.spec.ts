@@ -249,15 +249,20 @@ test("returning to a historical step rechecks its live project and preserves the
     id: "review", title: "Review brief", projectId: "room", status: "backlog", owner: null,
     needsHuman: false, requiresApproval: false, nextActor: null, startDate: null, endDate: null, dependencies: [],
   };
-  let moved = false;
+  let liveState: "missing" | "moved" | "offline" | "restored" = "missing";
   const boardWrites: string[] = [];
   page.on("request", request => {
     if (request.url().includes("/api/board") && request.method() !== "GET") boardWrites.push(request.method());
   });
-  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: moved ? [{
-    ...step, projectId: "another-project", title: "Title in another project", priority: "medium",
-    createdAt: at, updatedAt: at, notes: "", labels: [], steps: [], links: [], github: [], asana: [],
-  }] : [] } }));
+  await page.route("**/api/board", route => {
+    if (liveState === "offline") return route.fulfill({ status: 503, json: { error: "Unavailable" } });
+    const card = {
+      ...step, projectId: liveState === "moved" ? "another-project" : step.projectId,
+      title: liveState === "moved" ? "Title in another project" : "Restored brief", priority: "medium",
+      createdAt: at, updatedAt: at, notes: "", labels: [], steps: [], links: [], github: [], asana: [],
+    };
+    return route.fulfill({ json: { ok: true, cards: liveState === "missing" ? [] : [card] } });
+  });
   await page.route("**/api/board/replay?project=room", route => route.fulfill({ json: { stream: {
     projectId: "room", epoch: "deleted", baseline: { sequence: 7, at, steps: [step] }, changes: [],
   } } }));
@@ -269,11 +274,19 @@ test("returning to a historical step rechecks its live project and preserves the
   const openLive = replay.getByRole("button", { name: "Return to live step" });
   await openLive.click();
   await expect(replay.getByRole("alert")).toContainText("This step has been removed");
-  moved = true;
+  liveState = "moved";
   await openLive.click();
   await expect(replay.getByRole("alert")).toContainText("no longer in the recorded project");
   await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 7 · /);
   await expect(replay.getByRole("region", { name: "Recorded step" })).toContainText(step.title);
   await expect(replay.getByText("Title in another project")).toHaveCount(0);
+  liveState = "offline";
+  await openLive.click();
+  await expect(replay.getByRole("alert")).toContainText("live Board could not be refreshed");
+  await expect(replay.getByLabel("Inspect a step")).toHaveValue(step.id);
+  liveState = "restored";
+  await openLive.click();
+  await expect(replay).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Step — Restored brief" })).toBeVisible();
   expect(boardWrites).toEqual([]);
 });
