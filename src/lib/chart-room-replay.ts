@@ -42,7 +42,12 @@ export function replayMatchesProject(stream: ProjectReplay, projectId: string | 
     [stream.baseline, ...stream.changes].every(revision => Number.isSafeInteger(revision?.sequence) && revision.sequence >= 0 &&
       typeof revision.at === "string" && Number.isFinite(Date.parse(revision.at)) && Array.isArray(revision.steps) &&
       revision.steps.every(step => step?.projectId === projectId && typeof step.id === "string" &&
-        typeof step.title === "string" && Array.isArray(step.dependencies)));
+        typeof step.title === "string" && Array.isArray(step.dependencies) &&
+        step.dependencies.every(dep => dep && typeof dep.id === "string" && typeof dep.label === "string" &&
+          ["task", "github", "human", "credential", "service", "execution", "external"].includes(dep.kind) &&
+          ["unresolved", "resolved", "waived"].includes(dep.state) &&
+          (dep.taskId == null || typeof dep.taskId === "string") &&
+          (dep.evidence == null || typeof dep.evidence === "string"))));
 }
 
 export function replayFrame(stream: ProjectReplay, sequence: number): ReplayStep[] {
