@@ -135,9 +135,12 @@ assert.doesNotMatch(JOURNAL_CONTEXT_SCRIPT.content, /\b(rm|mv|cp|curl|wget|tee|t
 // Installs the embedded script into a scratch dir and runs the prompt's one
 // command exactly as written, against a scratch journal, a fake `coven` on
 // PATH, and a board file.
-test("the prompt's one command runs in bash and zsh against fixtures", async () => {
-  const jq = spawnSync("jq", ["--version"]);
-  if (jq.status !== 0) return; // jq is a documented prerequisite of the routine
+test("the prompt's one command runs in bash and zsh against fixtures", async (t) => {
+  // jq is a documented prerequisite of the routine; report the gap, don't pass silently.
+  if (spawnSync("jq", ["--version"]).status !== 0) {
+    t.skip("jq is not installed");
+    return;
+  }
   const root = mkdtempSync(path.join(tmpdir(), "journal-prompt-"));
   try {
     const journal = path.join(root, "journal");
@@ -147,7 +150,7 @@ test("the prompt's one command runs in bash and zsh against fixtures", async () 
     const script = await installRoutineScript(JOURNAL_CONTEXT_SCRIPT, path.join(root, "routine-scripts"));
     const day = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
     const at = (n, hm) => `${day(n)}T${hm}:00.123Z`;
-    writeFileSync(path.join(journal, `${day(2)}.md`), "---\nreflectedBy: astra\ngeneratedAt: 2026-01-01T00:00:00Z\n---\n\nTwo days ago, generated.\n");
+    writeFileSync(path.join(journal, `${day(2)}.md`), "---\nreflectedBy: astra\ngeneratedAt: 2026-01-01T00:00:00Z\n---\n\nTwo days ago, generated.\nfailed: to sleep early, a person's note\n");
     writeFileSync(path.join(journal, `${day(3)}.md`), "---\nreflectedBy: astra\n---\n\nWritten by a person.\n");
     writeFileSync(path.join(workspace, "notes.md"), "touched yesterday");
     const yesterdayNoon = new Date(`${day(1)}T12:00:00Z`);
@@ -175,7 +178,7 @@ test("the prompt's one command runs in bash and zsh against fixtures", async () 
     const prompt = buildJournalRoutinePrompt(input);
     const blocks = [...prompt.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((m) => m[1]);
     assert.deepEqual(blocks, [journalContextCommand(input)], "one shell step");
-    const before = JSON.stringify(spawnSync("ls", ["-laR", root], { encoding: "utf8" }).stdout);
+    const before = JSON.stringify(spawnSync("ls", ["-lAR", root], { encoding: "utf8" }).stdout);
     for (const shell of ["bash", "zsh"]) {
       if (spawnSync(shell, ["-c", "true"]).status !== 0) continue;
       const res = spawnSync(shell, ["-c", blocks[0]], { encoding: "utf8", env: { ...process.env, TZ: "UTC", PATH: `${bin}:${process.env.PATH}` } });
@@ -190,7 +193,8 @@ test("the prompt's one command runs in bash and zsh against fixtures", async () 
       assert.match(out, new RegExp(`${day(2)}: generated`), `${shell}: a generated entry is recognised`);
       assert.match(out, new RegExp(`${day(3)}: HUMAN`), `${shell}: a person's entry is recognised`);
       assert.match(out, new RegExp(`${day(4)}: missing`));
-      assert.match(out, new RegExp(`PREV=.*${day(2)}\\.md\\n+Two days ago, generated\\.`), `${shell}: the previous entry's body is shown`);
+      assert.match(out, new RegExp(`PREV=.*${day(2)}\\.md\\n+   Two days ago, generated\\.`), `${shell}: the previous entry's body is shown, indented`);
+      assert.doesNotMatch(out, /^failed:/m, `${shell}: an entry's own "failed:" line can't read as a script failure`);
       assert.match(out, new RegExp(`== ${day(1)}: 2 sessions, 1 failed`), `${shell}: own sessions counted, the routine's own runs excluded`);
       assert.match(out, /1x \d\d:\d\d \(untitled run\) \[failed\]/, `${shell}: boilerplate titles are labelled`);
       assert.match(out, /Fix the flaky test \[completed\]/);
@@ -200,7 +204,14 @@ test("the prompt's one command runs in bash and zsh against fixtures", async () 
       assert.match(out, /workspace\/notes\.md/, `${shell}: workspace changes listed`);
       assert.doesNotMatch(out, /today\.md/, `${shell}: today's changes wait for tomorrow's run`);
     }
-    assert.equal(JSON.stringify(spawnSync("ls", ["-laR", root], { encoding: "utf8" }).stdout), before, "the command wrote nothing");
+    assert.equal(JSON.stringify(spawnSync("ls", ["-lAR", root], { encoding: "utf8" }).stdout), before, "the command wrote nothing");
+
+    // A configured board or workspace that is missing says so, unlike "none configured".
+    const absent = spawnSync(script, ["astra", journal, path.join(root, "gone"), path.join(root, "gone.json")], { encoding: "utf8", env: { ...process.env, TZ: "UTC", PATH: `${bin}:${process.env.PATH}` } });
+    assert.equal(absent.status, 0);
+    assert.match(absent.stdout, /^board not found: .*gone\.json$/m);
+    assert.match(absent.stdout, /^workspace not found: .*gone$/m);
+    assert.doesNotMatch(absent.stdout, /^no (board|workspace)$/m);
 
     // Its own errors: one `failed:` line and a non-zero exit.
     const failing = (args, env = {}) => spawnSync(script, args, { encoding: "utf8", env: { ...process.env, TZ: "UTC", PATH: `${bin}:${process.env.PATH}`, ...env } });
@@ -240,6 +251,33 @@ test("installRoutineScript writes the script once, executable, and replaces a ch
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("concurrent installs of the same script all succeed", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "routine-scripts-"));
+  try {
+    const dir = path.join(root, "routine-scripts");
+    const targets = await Promise.all(Array.from({ length: 8 }, () => installRoutineScript(JOURNAL_CONTEXT_SCRIPT, dir)));
+    assert.deepEqual(new Set(targets), new Set([path.join(dir, "journal-context.sh")]));
+    const { readFileSync, readdirSync } = await import("node:fs");
+    assert.equal(readFileSync(targets[0], "utf8"), JOURNAL_CONTEXT_SCRIPT.content);
+    assert.deepEqual(readdirSync(dir), ["journal-context.sh"], "no temporary file is left behind");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a path with a space is single-quoted as one word", () => {
+  const command = journalContextCommand({
+    familiarId: "astra",
+    journalDir: "/Users/val/Library/Application Support/Cave/journal/",
+    workspaceDir: "/Users/val/My Work",
+    contextScriptPath: "/Users/val/.coven/cave/routine-scripts/journal-context.sh",
+  });
+  assert.equal(
+    command,
+    "/Users/val/.coven/cave/routine-scripts/journal-context.sh astra '/Users/val/Library/Application Support/Cave/journal' '/Users/val/My Work' -",
+  );
 });
 
 console.log("journal-automation.test.ts: ok");

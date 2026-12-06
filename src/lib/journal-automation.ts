@@ -194,7 +194,7 @@ export function buildJournalRoutinePrompt(input: JournalRoutinePromptInput): str
     `You are ${name}, writing yesterday's entry in your own journal. The journal exists so that Val, and you tomorrow, can pick up where you left off: what moved, what broke or is blocked, and what carries forward.`,
     "",
     "Rules:",
-    "- Use only your shell and file-edit tools. No web, no MCP tools, no subagents, no exploring. Run the command below exactly as given; at most one extra read before you write.",
+    "- Use only your shell and file-write tools. No web, no MCP tools, no subagents, no exploring. Run the command below exactly as given; at most one extra read before you write.",
     "- Read-only everywhere except the entry files named in step 3. Never modify, move, or delete anything you look at. Do not commit.",
     "- Never invent activity. Every claim must trace to a line printed by step 1. If it prints a line starting `failed:` or exits non-zero, reply `failed: <what failed>; nothing written` and stop.",
     "- \"(untitled run)\" and \"(resumed)\" labels are boilerplate titles: count them, don't interpret them.",

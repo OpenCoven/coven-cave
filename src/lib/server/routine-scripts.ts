@@ -17,7 +17,7 @@
 // String.raw keeps every backslash for the shell and jq. The scripts never
 // use `${` or a backtick, so the template cannot interpolate; a test checks.
 
-import { createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { caveHome } from "../coven-paths.ts";
@@ -65,7 +65,8 @@ echo "DATE=$DATE FROM=$FROM NOW=$NOW"
 echo "== ENTRIES"
 i=1
 while [ $i -le $BACK ]; do
-  d=$(dayago $i); f="$JD/$d.md"
+  d=$(dayago $i) || fail "date arithmetic failed"
+  f="$JD/$d.md"
   if [ ! -f "$f" ]; then echo "$d: missing"
   elif grep -q '^generatedAt: *[^ ]' "$f"; then echo "$d: generated"
   else echo "$d: HUMAN"; fi
@@ -75,7 +76,8 @@ done
 echo "== PREV"
 prev=$(find "$JD" -maxdepth 1 -name '????-??-??.md' 2>/dev/null | sort | awk -v d="$JD/$DATE.md" '$0<d' | tail -1)
 echo "PREV=$prev"
-[ -n "$prev" ] && awk 'f>=2{print} /^---$/{f++}' "$prev" | head -12
+# Indented, so a person's line starting "failed:" can't read as a script failure.
+[ -n "$prev" ] && awk 'f>=2{print ($0=="" ? "" : "   " $0)} /^---$/{f++}' "$prev" | head -12
 
 echo "== SESSIONS"
 sessions=$(coven sessions --all --json) || fail "coven sessions --all --json failed"
@@ -96,12 +98,15 @@ elif [ -f "$BOARD" ]; then
   jq -r --arg fid "$FID" --arg from "$FROM" --arg to "$DATE" '[.cards[] | select(.familiarId==$fid) | .day=(.updatedAt|tostring|sub("\\.[0-9]+Z$";"Z")|try (fromdate|localtime|strftime("%Y-%m-%d")) catch "?") | select(.day>=$from and .day<=$to)]
 | group_by(.day)[] | "== \(.[0].day): \(length) board cards touched",
   (.[0:10][]|"   [\(.status)]\(if .needsHuman then " NEEDS-HUMAN" else "" end) \(.title|.[0:70]) -> \((.nextStep.summary // .nextStep // "")|tostring|.[0:90])\(if .primaryBlockerId then " BLOCKED-BY \(.primaryBlockerId)" else "" end)")' "$BOARD" || fail "could not read the board"
-else echo "no board"; fi
+else echo "board not found: $BOARD"; fi
 
 echo "== FILES"
-if [ "$WS" = "-" ] || [ ! -d "$WS" ]; then echo "no workspace"
+if [ "$WS" = "-" ]; then echo "no workspace"
+elif [ ! -d "$WS" ]; then echo "workspace not found: $WS"
 else
-  find "$WS" -type f -newermt "$FROM 00:00" ! -newermt "$DATE 23:59:59" -not -path '*/.*' -not -path '*/node_modules/*' -not -path '*/avatars/*' 2>/dev/null | head -30
+  # A failed listing must not read as "no files changed".
+  files=$(find "$WS" -type f -newermt "$FROM 00:00" ! -newermt "$DATE 23:59:59" -not -path '*/.*' -not -path '*/node_modules/*' -not -path '*/avatars/*') || fail "could not list workspace files"
+  [ -n "$files" ] && printf '%s\n' "$files" | head -30
 fi
 exit 0
 `,
@@ -122,8 +127,8 @@ export async function installRoutineScript(script: RoutineScript, dir: string = 
   const current = await readFile(target, "utf8").catch(() => null);
   if (current !== script.content) {
     await mkdir(dir, { recursive: true });
-    const digest = createHash("sha256").update(script.content).digest("hex").slice(0, 12);
-    const temporary = `${target}.${digest}.${process.pid}.tmp`;
+    // Unique per call: two saves installing at once must not share a temp file.
+    const temporary = `${target}.${randomUUID()}.tmp`;
     await writeFile(temporary, script.content, { mode: 0o755 });
     await rename(temporary, target);
   }
