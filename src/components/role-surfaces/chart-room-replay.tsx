@@ -207,7 +207,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
           <path d="M0 0 L10 5 L0 10 Z" fill="var(--muted-foreground)"/>
         </marker></defs>
         {frame.flatMap(step => step.dependencies.map(dep => {
-          const source = dep.taskId && positions.get(dep.taskId);
+          const source = dep.taskId && stepsById.has(dep.taskId) && positions.get(dep.taskId);
           if (!source) return null;
           const target = positions.get(step.id)!;
           if (source.x >= target.x) {
@@ -229,7 +229,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
         })}
       </svg>
     </div>
-    {frame.some(step => step.dependencies.some(dep => dep.taskId && positions.has(dep.taskId))) && <small>Arrows point to dependent tasks. Dashed lines show resolved dependencies.</small>}
+    {frame.some(step => step.dependencies.some(dep => dep.taskId && stepsById.has(dep.taskId))) && <small>Arrows point to dependent tasks. Dashed lines show resolved dependencies.</small>}
     <label>Inspect a step <select ref={inspectorSelect} value={chosen?.id ?? ""} onChange={e => setSelected(e.target.value)}>
       <option value="">Choose a step</option>{frame.map(step => <option key={step.id} value={step.id}>{step.title}</option>)}
     </select></label>

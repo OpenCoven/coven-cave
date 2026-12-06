@@ -35,7 +35,10 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   };
   const stream: ProjectReplay = {
     projectId: "room", epoch: "synthetic-history",
-    baseline: { sequence: 0, at, steps: [review] },
+    baseline: { sequence: 0, at, steps: [{ ...review, dependencies: [{
+      id: "future", kind: "task", state: "unresolved", taskId: submit.id,
+      primary: false, label: "Referenced before first appearance", evidence: null,
+    }] }] },
     changes: [{ sequence: 1, at, steps: [submit] }],
   };
   let gap = true;
@@ -54,7 +57,10 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   const slider = replay.getByRole("slider", { name: "Replay position" });
   await slider.press("Home");
   await expect(slider).toHaveAttribute("aria-valuetext", /^Revision 0 · /);
+  await expect(replay.locator("svg").getByText("Referenced before first appearance · unresolved", { exact: true })).toHaveCount(0);
+  await expect(replay.getByText(/Arrows point to dependent tasks/)).toHaveCount(0);
   await slider.press("ArrowRight");
+  await expect(replay.locator("svg").getByText("Referenced before first appearance · unresolved", { exact: true })).toHaveCount(1);
   await expect(slider).toHaveAttribute("aria-valuetext", /^Revision 1 · /);
   const picker = replay.getByLabel("Inspect a step");
   await picker.selectOption(submit.id);
@@ -70,7 +76,7 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await replay.getByText("Dependent tasks (1)").press("Enter");
   await expect(replay.getByText("· Proposal review (unresolved)", { exact: true })).toBeVisible();
   await page.keyboard.press("Tab");
-  await expect(replay.getByRole("button", { name: submit.title })).toBeFocused();
+  await expect(replay.getByRole("button", { name: submit.title, exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(picker).toHaveValue(submit.id);
   await expect(picker).toBeFocused();
