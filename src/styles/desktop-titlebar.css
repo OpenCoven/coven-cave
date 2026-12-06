@@ -179,8 +179,15 @@
     min-height: 0;
     overflow: hidden;
     padding: var(--space-1);
-    background: var(--bg-panel);
+    /* One step below the panel floor, so the icon-only rail reads as chrome
+       beside the content (#6687). Derived from --bg-panel, as --bg-sunken is
+       from --bg-base, so every palette tracks. */
+    background: color-mix(in oklch, var(--bg-panel) 88%, black);
     border-inline-end: 1px solid var(--border-hairline);
+  }
+  /* Light surfaces need less push to read as recessed. */
+  :root[data-mode="light"] .shell-compact-nav {
+    background: color-mix(in oklch, var(--bg-panel) 96%, black);
   }
   .shell-compact-nav .sidebar-minimal { height: 100%; min-width: 0; }
   .shell-compact-nav .sidebar-minimal :is(.recent-activity, .workspace-context-switcher__scope, .sidebar-section__head-row) { display: none; }
@@ -287,7 +294,7 @@
     border-bottom: 0;
   }
 
-  :root[data-tauri-titlebar] .chat-inner-rail .cnav__title {
+  :root[data-tauri-titlebar] :is(.chat-inner-rail, .chat-project-nav) .cnav__title {
     font-size: var(--text-base);
     font-weight: 600;
     letter-spacing: normal;

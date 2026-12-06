@@ -3,7 +3,7 @@
 import { Button as CaveAction } from "@/components/ui/button";
 import "@/styles/workspace-sidebar.css";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type Ref } from "react";
 import { cancelHoverPrefetch, hoverPrefetchConversation, prefetchConversation } from "@/lib/conversation-cache";
 import { chatBrowseEmptyMessage, effectiveChatBrowseScope, scopeChatBrowseSessions, type ChatBrowseScope } from "@/lib/chat-browse-scope";
 import { useMinuteTick } from "@/lib/use-minute-tick";
@@ -83,6 +83,7 @@ type Props = {
    *  the rail toggle would silently flip the desktop preference as a side
    *  effect of dismissing a sheet. */
   onCollapse?: () => void;
+  headerRef?: Ref<HTMLButtonElement>;
   /** Overrides the collapse control's label for hosts where "collapse" is the
    *  wrong verb (the mobile sheet closes). */
   collapseLabel?: string;
@@ -460,6 +461,7 @@ export function SidebarChatsSection({
   onSessionsChanged,
   onOpenUrl,
   onCollapse,
+  headerRef,
   collapseLabel = "Collapse chat list",
 }: Props) {
   const { projects, loading: projectsLoading, loadedSuccessfully: projectsLoaded, error: projectsError } =
@@ -688,6 +690,7 @@ export function SidebarChatsSection({
         <div className="cnav__header">
         <button
           type="button"
+          ref={headerRef}
           className="cnav__title-row focus-ring"
           aria-label={collapseLabel}
           aria-expanded

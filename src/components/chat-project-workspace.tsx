@@ -290,7 +290,7 @@ export function ChatProjectWorkspace({
         <aside className="chat-project-nav" aria-label="Projects and panes" hidden={!railOpen} id={prefix + "-projects"}>
           <Button variant="ghost" ref={railHeading} className="chat-project-nav__heading" aria-label="Collapse project rail"
             aria-expanded={railOpen} aria-controls={prefix + "-projects"} onClick={() => toggleRail(false)}>
-            Projects <Icon name="ph:sidebar-simple" width={16} aria-hidden />
+            <span className="cnav__title">Projects</span><span className="cnav__title-toggle"><Icon name="ph:sidebar-simple" width={16} aria-hidden /></span>
           </Button>
           <div className="chat-project-nav__groups">
             {opened.map(({ room, project }) => {

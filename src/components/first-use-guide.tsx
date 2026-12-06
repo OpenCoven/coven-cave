@@ -264,7 +264,7 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
           <div className="first-use-form">
             <div className="first-use-intro">
               <h1 ref={headingRef} tabIndex={-1}>{view === "assistant" ? (known.length ? "Choose your familiar" : "Create your first familiar") : view === "project" ? "Choose a project" : "Your first message"}</h1>
-              <p className="first-use-lede">{view === "assistant" ? (known.length ? "Choose who to work with on your project." : "Choose an assistant and give your familiar a name.") : view === "project" ? actor ? `Choose a folder for ${actor.display_name}, then review access.` : "Choose a folder, then review access." : "Choose a prompt or write your own."}</p>
+              <p className="first-use-lede">{view === "assistant" ? (known.length ? "Choose who to work with on your project." : "Choose an assistant and give your familiar a name.") : view === "project" ? actor ? `Choose a folder for ${actor.display_name}, then review access.` : "Choose a folder, then review access." : "Write a request or choose a starting point below."}</p>
             </div>
             {view === "assistant" ? <><FirstUseAssistantPicker familiars={known} selectedId={actorId} busy={disabled || stale} onSelect={(id) => { selectActor(id); void chooseAssistant(id); }} onCreated={(created) => { setRoster((entries) => [...entries.filter((entry) => entry.id !== created.id), created]); selectActor(created.id); onFamiliarsChange?.(); announce(`${created.display_name} created. Choose a project next.`); }} onRefresh={reloadFamiliars} onAdvanced={() => { firstUse.closeGuide(); onManageFamiliars(); }} /></> : null}
             {view === "project" ? <>
@@ -333,23 +333,23 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
                 <dl>
                   <div><dt>Project</dt><dd>{project?.name ?? payload.project?.name ?? "Saved project"}</dd></div>
                   <div><dt>Familiar</dt><dd>{actorName}</dd></div>
-                  <div><dt>Access</dt><dd>{payload.state.permissionMode === "full" ? "Full access" : "Read only"}</dd></div>
+                  <div><dt>Access</dt><dd><Badge variant="neutral">{payload.state.permissionMode === "full" ? "Full access" : "Read only"}</Badge></dd></div>
                 </dl>
                 <Button variant="ghost" size="sm" title="Change project, familiar, or access" disabled={disabled} onClick={() => { setView("project"); setAccessChoice(null); }}>Edit context</Button>
               </div>
-              <div className="first-use-starters" role="group" aria-label="Suggested requests">
-                {FIRST_USE_STARTERS.map((starter) => (
-                  <CovenButton className="first-use-starter" variant={draft === starter.prompt ? "secondary" : "outline"} type="button" key={starter.title} disabled={disabled} aria-pressed={draft === starter.prompt} onClick={() => setDraft(starter.prompt)}>
-                    <Icon name={starter.icon} width={18} aria-hidden />
-                    <strong>{starter.title}</strong>
-                    {draft === starter.prompt && <Icon className="first-use-starter-check" name="ph:check" width={14} aria-hidden />}
-                  </CovenButton>
-                ))}
-              </div>
-              <label className="first-use-field first-use-draft" htmlFor="first-use-draft">Message draft
+              <div className="first-use-compose">
+                <label className="first-use-field" htmlFor="first-use-draft">Message draft</label>
                 <Textarea id="first-use-draft" value={draft} disabled={disabled} onChange={(event) => setDraft(event.target.value)} rows={3} aria-describedby="first-use-launch-note" />
-              </label>
-              <p className="first-use-fine first-use-draft-note" id="first-use-launch-note">Opens as a draft. You choose when to send.</p>
+                <div className="first-use-starters" role="group" aria-label="Suggested requests">
+                  {FIRST_USE_STARTERS.map((starter) => (
+                    <CovenButton className="first-use-starter" variant={draft === starter.prompt ? "secondary" : "outline"} type="button" key={starter.title} disabled={disabled} aria-pressed={draft === starter.prompt} onClick={() => setDraft(starter.prompt)}>
+                      <Icon name={starter.icon} width={18} aria-hidden />
+                      <strong>{starter.title}</strong>
+                      {draft === starter.prompt && <Icon className="first-use-starter-check" name="ph:check" width={14} aria-hidden />}
+                    </CovenButton>
+                  ))}
+                </div>
+              </div>
             </> : null}
           </div>
           {view === "project" && project ? <aside className="first-use-preview" aria-label="Project preview">
@@ -373,7 +373,7 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
         </Disclosure>
       </>}
       </div>
-      {payload && (view !== "assistant" || actor) && <footer className="first-use-footer">
+      {payload && (view !== "assistant" || actor) && <footer className="first-use-footer" data-step={view}>
         {view === "assistant" ? <>
           <span className="first-use-fine">{actor?.display_name} selected</span>
           <Button variant="primary" disabled={disabled || !actor || stale} onClick={() => void chooseAssistant()}>Choose a project<Icon name="ph:arrow-right" width={16} aria-hidden /></Button>
@@ -384,8 +384,9 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
             <Button variant="primary" disabled={disabled || stale || !project || !actor || !accessChoice || !effective || !scopeReady || !ready} onClick={() => void saveProject()}>{!project ? "Choose a project to continue" : !accessChoice ? "Choose access to continue" : grantNeeded ? `Allow ${accessLabel} and continue` : `Continue with ${accessLabel}`}<Icon name="ph:arrow-right" width={16} aria-hidden /></Button>
           </div>
         </> : <>
-          {onOpenCommands && <Button variant="ghost" size="sm" leadingIcon="ph:terminal-window" disabled={disabled || stale} onClick={onOpenCommands}>Open command menu</Button>}
-          <Button variant="primary" onClick={openChat} loading={working} disabled={disabled || stale || payload.resolution.kind !== "ready" || !draft.trim()} trailingIcon={working ? undefined : "ph:arrow-right"}>{working ? "Opening draft…" : "Open in Chat"}</Button>
+          {onOpenCommands && <Button variant="ghost" size="sm" leadingIcon="ph:terminal-window" disabled={disabled || stale} onClick={onOpenCommands} aria-label="Open command menu" title="Open command menu"><span className="first-use-command-label">Open command menu</span></Button>}
+          <p className="first-use-fine" id="first-use-launch-note">Draft only<span className="sr-only">. You choose when to send.</span></p>
+          <Button variant="primary" aria-describedby="first-use-launch-note" onClick={openChat} loading={working} disabled={disabled || stale || payload.resolution.kind !== "ready" || !draft.trim()} trailingIcon={working ? undefined : "ph:arrow-right"}>{working ? "Opening draft…" : "Open in Chat"}</Button>
         </>}
       </footer>}
     </div>

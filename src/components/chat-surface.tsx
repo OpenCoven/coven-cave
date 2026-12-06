@@ -6,7 +6,7 @@ import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from "react";
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
 import { readProjectsRetryRoute, discardProjectsRetry } from "@/components/chat-view";
 import type { ProjectsRetryRoute } from "@/lib/chat-projects-retry";
@@ -34,7 +34,6 @@ import {
   CHAT_RAIL_TOGGLE_EVENT,
   emitChatRailVisibility,
   readChatRailOpen,
-  requestChatRailToggle,
   writeChatRailOpen,
 } from "@/lib/chat-rail-toggle";
 import "@/styles/chat-inner-rail.css";
@@ -196,6 +195,17 @@ export function ChatSurface({
   // preference is applied after mount, so server and client markup match —
   // reading storage during render would mismatch for anyone who collapsed it.
   const [railOpen, setRailOpen] = useState(true);
+  const railButton = useRef<HTMLButtonElement>(null);
+  const restoreRailFocus = useRef(false);
+  function toggleDockedRail() {
+    restoreRailFocus.current = true;
+    setRailOpen(open => !open);
+  }
+  useLayoutEffect(() => {
+    if (!restoreRailFocus.current) return;
+    restoreRailFocus.current = false;
+    railButton.current?.focus({ preventScroll: true });
+  }, [railOpen]);
   // Hydration gate. Without it the persist effect below fires on the first
   // render with the `true` default and overwrites a stored `false` before the
   // read ever happens.
@@ -619,11 +629,13 @@ export function ChatSurface({
           no way to bring it back — the same reason the Coding Desk's review
           rail keeps a spine when closed. */}
       {railAvailable && !railOpen ? (
-        <CollapsedInnerRail label="Chats" action="Expand chat list" onOpen={requestChatRailToggle} />
+        <CollapsedInnerRail ref={railButton} label="Chats" action="Expand chat list" onOpen={toggleDockedRail} />
       ) : null}
       {railAvailable && railOpen ? (
         <ChatThreadRail availableWidth={surfaceWidth}>
           <SidebarChatsSection
+            headerRef={railButton}
+            onCollapse={toggleDockedRail}
             sessions={browseSessions}
             reflectionSourceSessions={sessions}
             sessionsError={sessionsError}

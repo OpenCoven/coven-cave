@@ -77,9 +77,16 @@ test("project panes send through their own familiar and retain the focused conve
     seedWorkspaceScope: true,
   });
   await page.goto("/?mode=chat");
+  const tabs = page.locator(".chat-scope-tabs:visible");
+  const divider = (header: typeof tabs) => header.evaluate(el => el.getBoundingClientRect().bottom);
+  const chatsHeading = page.locator(".chat-inner-rail .cnav__header");
+  await expect(chatsHeading).toBeVisible();
+  expect(await divider(chatsHeading)).toBe(await divider(tabs));
   await page.getByRole("tab", { name: "CMUX", exact: true }).click();
   const workspace = page.getByRole("region", { name: "CMUX", exact: true });
   const collapseRail = workspace.getByRole("button", { name: "Collapse project rail" });
+  await expect(collapseRail).toBeVisible();
+  expect(await divider(collapseRail)).toBe(await divider(tabs));
   await collapseRail.click();
   const spine = workspace.getByRole("button", { name: "Open project rail" });
   await expect(spine).toBeFocused();

@@ -2620,9 +2620,10 @@ export function Workspace() {
   // Poll the board for the count of open task cards (anything not yet "done")
   // — drives the desktop menu bar's Tasks badge. Cheap GET every 60s; pauses
   // in a hidden tab.
+  const calendarOpen = mode === "calendar" || splitTargets.some(target => target.pageId === "calendar");
   useEffect(() => {
-    void refreshOpenTaskCards();
-  }, [refreshOpenTaskCards]);
+    void refreshOpenTaskCards({ force: calendarOpen });
+  }, [calendarOpen, refreshOpenTaskCards]);
   // The badge reads the board, so the board topic covers it like the Board
   // view's own poll (#5869, under Val's board-only decision in #5858). In
   // primary mode with the topic ready, an invalidation refreshes it and the
@@ -3724,6 +3725,8 @@ export function Workspace() {
   };
 
   const active = visibleFamiliars.find((f) => f.id === activeId) ?? null;
+  const [deadlineTaskId, setDeadlineTaskId] = useState<string | null>(null);
+  const clearDeadlineTask = useCallback(() => setDeadlineTaskId(null), []);
   const [routineTarget, setRoutineTarget] = useState<{ id?: string } | null>(null);
   const calendarFamiliarId = activeId ?? visibleFamiliars[0]?.id ?? null;
   const {
@@ -4172,6 +4175,8 @@ export function Workspace() {
       <BoardView
         key={mode}
         initialTab={mode === "familiar-work-queue" || variant === "queue" ? "queue" : "tasks"}
+        requestedCardId={instanceId ? null : deadlineTaskId}
+        onRequestedCardHandled={clearDeadlineTask}
         queueSlot={<FamiliarWorkQueueView familiars={resolvedFamiliars} onOpenUrl={openUrlInAppBrowser} embedded activeFamiliarId={activeId} />}
         familiars={familiars}
         sessions={sessions}
@@ -4209,9 +4214,8 @@ export function Workspace() {
             deadlineRead={deadlineRead}
             onRetryDeadlines={() => void refreshOpenTaskCards({force:true})}
             onOpenDeadline={(id) => {
+              setDeadlineTaskId(id);
               setMode("board");
-              window.dispatchEvent(new Event("cave:board:reload"));
-              window.location.hash = `card-${id}`;
             }}
             onAddEntry={inboxCanWrite ? (defaults) => {
               openReminderModal(

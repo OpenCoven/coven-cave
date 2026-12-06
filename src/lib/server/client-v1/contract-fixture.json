@@ -36,7 +36,8 @@
           "projects.list",
           "conversations.list",
           "conversations.read",
-          "messages.list"
+          "messages.list",
+          "watch.access.read"
         ],
         "requestEncoding": "headers-plus-rfc8785-json",
         "requestHeaders": {
@@ -83,7 +84,8 @@
       "projects",
       "conversations",
       "conversation-messages",
-      "cursors"
+      "cursors",
+      "watch-access"
     ],
     "discovery": {
       "fileName": "client-v1-discovery.json",
@@ -327,6 +329,18 @@
         "method": "GET",
         "path": "/api/client/v1/conversations/:id/messages",
         "scope": "chat:read"
+      },
+      {
+        "binding": "hpke-bound-v1",
+        "credential": "bearer",
+        "families": [
+          "watch-access"
+        ],
+        "id": "watch.access.read",
+        "ingress": "authenticated",
+        "method": "GET",
+        "path": "/api/client/v1/watch/access",
+        "scope": "watch:read"
       }
     ],
     "pairingRequired": true,
@@ -336,7 +350,8 @@
       "conversations:write",
       "attachments:write",
       "tasks:write",
-      "github:write"
+      "github:write",
+      "watch:read"
     ],
     "pairingSecretHeader": "x-coven-pairing-secret",
     "publicRoutes": [
@@ -401,7 +416,8 @@
         "projects",
         "conversations",
         "conversation-messages",
-        "cursors"
+        "cursors",
+        "watch-access"
       ],
       "error": {
         "code": "reconcile_required",
@@ -428,7 +444,8 @@
         "projects.list",
         "conversations.list",
         "conversations.read",
-        "messages.list"
+        "messages.list",
+        "watch.access.read"
       ],
       "requestId": "request-example-error"
     },
@@ -449,7 +466,8 @@
         "projects",
         "conversations",
         "conversation-messages",
-        "cursors"
+        "cursors",
+        "watch-access"
       ],
       "data": {
         "instanceId": "00000000-0000-4000-8000-000000000000",
@@ -473,7 +491,8 @@
         "projects.list",
         "conversations.list",
         "conversations.read",
-        "messages.list"
+        "messages.list",
+        "watch.access.read"
       ]
     },
     "identity": {
@@ -493,7 +512,8 @@
         "projects",
         "conversations",
         "conversation-messages",
-        "cursors"
+        "cursors",
+        "watch-access"
       ],
       "data": {
         "expiresAt": 1755731112617,
@@ -517,7 +537,8 @@
         "projects.list",
         "conversations.list",
         "conversations.read",
-        "messages.list"
+        "messages.list",
+        "watch.access.read"
       ]
     },
     "pairingExchangeEnvelope": {
@@ -532,7 +553,8 @@
         "projects",
         "conversations",
         "conversation-messages",
-        "cursors"
+        "cursors",
+        "watch-access"
       ],
       "data": {
         "bearer": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
@@ -567,7 +589,8 @@
         "projects.list",
         "conversations.list",
         "conversations.read",
-        "messages.list"
+        "messages.list",
+        "watch.access.read"
       ]
     },
     "pairingStatusEnvelope": {
@@ -582,7 +605,8 @@
         "projects",
         "conversations",
         "conversation-messages",
-        "cursors"
+        "cursors",
+        "watch-access"
       ],
       "data": {
         "expiresAt": 1755731112617,
@@ -606,7 +630,8 @@
         "projects.list",
         "conversations.list",
         "conversations.read",
-        "messages.list"
+        "messages.list",
+        "watch.access.read"
       ]
     },
     "revision": {
@@ -628,7 +653,8 @@
         "projects",
         "conversations",
         "conversation-messages",
-        "cursors"
+        "cursors",
+        "watch-access"
       ],
       "cursor": {
         "current": "eyJ2IjoyLCJzIjoiMjAyNi0wOC0xNVQwMDowMDowMS4wMDBaIiwiaSI6ImNvbnZlcnNhdGlvbi1leGFtcGxlIn0",
@@ -660,7 +686,8 @@
         "projects.list",
         "conversations.list",
         "conversations.read",
-        "messages.list"
+        "messages.list",
+        "watch.access.read"
       ],
       "requestId": "request-example-success",
       "revision": {
