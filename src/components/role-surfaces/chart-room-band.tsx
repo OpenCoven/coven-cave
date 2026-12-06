@@ -19,7 +19,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 import { relativeTime } from "@/lib/relative-time";
 import { ChartDot, DecisionEvidence } from "./chart-room-parts";
-import type { ChartDecision, ChartProposal } from "./chart-room-model";
+import type { ChartDecision, ChartProposal, ChartStep } from "./chart-room-model";
 
 export type BandPanelId = "owed" | "stats" | "proposes";
 
@@ -78,7 +78,7 @@ export function ChartRoomBand({
   openPanel,
   briefLine,
   briefReason,
-  findingOwner,
+  findingStep,
   affectedSteps,
   inspectAction,
   proposals,
@@ -107,7 +107,7 @@ export function ChartRoomBand({
   openPanel: BandPanelId | null;
   briefLine: string;
   briefReason: string;
-  findingOwner?: string;
+  findingStep?: ChartStep;
   affectedSteps: readonly { id: string; title: string }[];
   inspectAction?: { label: string; open: () => void };
   proposals: readonly ChartProposal[];
@@ -178,7 +178,13 @@ export function ChartRoomBand({
             <details key={briefLine}>
               <summary className="focus-ring">Why this?</summary>
               <p>{briefReason}</p>
-              <p>Task owner: {findingOwner}</p>
+              <p>Task owner: {ownerName(findingStep?.owner ?? null)}</p>
+              {findingStep?.nextInstruction && (
+                <div aria-label="Recorded next step" role="group">
+                  <p>{findingStep.nextInstruction}</p>
+                  <p>Assigned to: {ownerName(findingStep.nextActor ?? null)}</p>
+                </div>
+              )}
               {affectedSteps.length > 0 && <details>
                 <summary className="focus-ring">Affected tasks ({affectedSteps.length})</summary>
                 <ul>{affectedSteps.map(step => <li key={step.id}>{step.title}</li>)}</ul>

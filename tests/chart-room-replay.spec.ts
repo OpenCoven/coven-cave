@@ -399,6 +399,7 @@ test("the closing-date briefing opens the recorded window for the earliest open 
   const draft = {
     id: "draft", title: "Submit proposal", projectId: "room", status: "backlog", priority: "medium",
     familiarId: "navigator", createdAt: at, updatedAt: at, startDate: "2026-12-20", endDate: "2027-01-02",
+    nextStep: { summary: "Confirm the submission window", actorFamiliarId: "reviewer", origin: "human", requiresApproval: false, updatedAt: at },
     notes: "", labels: [], steps: [], links: [], github: [], asana: [], dependencies: [],
   };
   const cards = [
@@ -413,6 +414,10 @@ test("the closing-date briefing opens the recorded window for the earliest open 
   await briefing.click();
   await page.getByText("Why this?", { exact: true }).press("Enter");
   await expect(page.getByText(/recorded window closes in 3 local calendar days/)).toBeVisible();
+  await expect(page.getByText("Task owner: navigator", { exact: true })).toBeVisible();
+  const next = page.getByRole("group", { name: "Recorded next step" });
+  await expect(next).toContainText("Confirm the submission window");
+  await expect(next).toContainText("Assigned to: reviewer");
   await briefing.click();
   const inspect = page.getByRole("button", { name: "Inspect schedule" });
   await inspect.press("Enter");

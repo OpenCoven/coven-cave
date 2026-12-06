@@ -1597,7 +1597,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
               open={state.briefOpen}
               openPanel={state.bandPanel}
               briefLine={finding ? `${projectName(finding.step.project)} · ${briefLine}` : briefLine}
-              findingOwner={finding ? ownerName(finding.step.owner) : undefined}
+              findingStep={finding?.step}
               affectedSteps={finding?.affected ?? []}
               briefReason={briefReason}
               inspectAction={finding ? {
