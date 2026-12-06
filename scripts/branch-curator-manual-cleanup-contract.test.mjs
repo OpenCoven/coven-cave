@@ -411,8 +411,10 @@ test("operator entrypoints use the canonical GitHub creation and budget contract
   assert.match(workflow, /28 registered worktrees/);
   assert.match(workflow, /including its primary worktree/);
   assert.match(workflow, /obtain an attributed, scoped exception on the issue before creating another/);
-  assert.match(workflow, /git worktree add --no-track -b <branch> \.worktrees\/<slug> origin\/main/);
-  assert.ok(workflow.indexOf("git fetch origin main") < workflow.indexOf("git worktree add --no-track"));
+  assert.match(workflow, /pnpm wt:lifecycle start --issue <number> --owner <login> --session <session> --branch <issue-based-branch> --path <slug> --json/);
+  const lifecycle = read("scripts/worktree-lifecycle/allocation.mjs");
+  assert.ok(lifecycle.indexOf('["fetch", "--no-prune", "--no-tags", "origin"') < lifecycle.indexOf('["worktree", "add", "--no-track"'));
+  assert.match(read("docs/workflows/worktree-lifecycle.md"), /pnpm check:worktree/);
   assert.match(skill, /Exceeding the budget never authorizes deletion/);
   assert.match(skill, /owner, reason, exact path, and expiry on the issue before creation/);
   assert.match(skill, /Raw Git does not enforce that budget/);

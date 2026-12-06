@@ -128,7 +128,7 @@ test("rev-list failure fails closed to SCRATCH, never SAFE-RETIRE", () => {
   }
 });
 
-test("--prune emits remove commands only for the SAFE-RETIRE tree", () => {
+test("--prune emits guarded plan guidance for local candidates without destructive commands", () => {
   const dir = scaffold();
   try {
     git(dir, "worktree", "add", "-q", "-b", "feat/safe", join(dir, "wt-safe"), "main");
@@ -137,8 +137,9 @@ test("--prune emits remove commands only for the SAFE-RETIRE tree", () => {
     const out = run(dir, "--prune");
     assert.match(out, /current authorization, owner\/runtime evidence, and remote retention/);
     assert.match(out, /local status is not deletion authority/);
-    assert.match(out, /git worktree remove '[^']*wt-safe'/);
-    assert.match(out, /git branch -d 'feat\/safe'/);
+    assert.match(out, /wt:lifecycle plan --scope/);
+    assert.match(out, /wt-safe/);
+    assert.doesNotMatch(out, /git worktree (remove|unlock)|git branch -[dD]/);
     assert.doesNotMatch(out, /wt-live/);
     assert.doesNotMatch(out, /feat\/live/);
   } finally {

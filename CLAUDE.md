@@ -122,10 +122,7 @@ attribution to commits or PRs. A familiar is credited only through its
 
 ## Worktree convention
 
-Use issue-owned worktrees under `.worktrees/`, created from current
-`origin/main` with `--no-track`. Record owner, purpose, branch, path, and
-starting OID on the GitHub issue. See the canonical guide's worktree budget
-and creation procedure.
+Use `pnpm wt:lifecycle start` with exact issue/owner/session/branch/path arguments for issue-owned worktrees under `.worktrees/`, allocated from current `origin/main` with `--no-track`. The command records owner, branch, path and starting OID on the GitHub issue. Before coding handoff, record `wt:lifecycle finish` and run `pnpm check:worktree` for the exact unit. See the canonical guide's worktree budget and [lifecycle command contract](docs/workflows/worktree-lifecycle.md).
 
 Do not symlink `node_modules`, force-remove a dirty tree, clear a foreign lock,
 or manufacture old lifecycle metadata. A missing legacy maintenance plane or

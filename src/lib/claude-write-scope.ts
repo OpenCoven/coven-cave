@@ -489,8 +489,9 @@ export function claudeWriteScopeRefusal(error: unknown): { code: string; message
   if (error.includes("writeScope cannot use inherited Claude permission or settings overrides")) {
     return { code: "write_scope_environment_unsupported", message: "Claude's inherited settings conflict with scoped project access. Restart Coven without runtime permission or settings overrides, then retry." };
   }
-  if (error.includes("writeScope has filesystem-object aliases")) {
-    return { code: "write_scope_aliases_unsupported", message: "Some files in this writable folder are also linked outside it. Use an isolated copy of the folder or narrow its write access, then retry." };
+  if (error.includes("writeScope has filesystem-object aliases")
+    || error.includes("writeScope protected or read-only files have hardlink aliases")) {
+    return { code: "write_scope_aliases_unsupported", message: "Coven couldn't verify hardlinks in a protected or read-only folder. Update Coven or use an isolated copy of the affected project, then retry." };
   }
   if (error.includes("unsupported native rule syntax")) {
     return { code: "write_scope_path_unsupported", message: "A folder this familiar can access has a name Claude's sandbox can't use. Rename it or remove its access so no folder name contains * ? [ ] { } ! ( or ), then retry." };

@@ -71,7 +71,7 @@ root=$(git rev-parse --show-toplevel) && \
   28-worktree budget review first, including any attributed, scoped exception:
 
   ```bash
-  git worktree add --no-track -b <branch> .worktrees/<slug> origin/main
+  pnpm wt:lifecycle start --issue <number> --owner <login> --session <session> --branch <issue-based-branch> --path <slug> --json
   ```
 
   Record the starting OID on the issue. Do not manufacture lifecycle
@@ -328,6 +328,8 @@ git worktree list --porcelain
 
 Record each worktree as removed and verified, or intentionally preserved with
 an owner and reason. Local status is not ownership or deletion authority.
+
+Follow the [lifecycle command contract](../../../docs/workflows/worktree-lifecycle.md): record `wt:lifecycle finish --disposition ready` only after exact merged-head delivery, or retained disposition with owner/reason/future review date when keeping the unit. Run `pnpm check:worktree` with the same exact unit arguments before handoff. Use `wt:lifecycle plan --scope <scope.json> --json` for separately authorized retirement; retain its journal and actual verified removal receipt, or preserve the unit with its named owner and reason. Never infer owner release from a merged PR. Missing producer/approval capabilities remain visible blockers, not permission to weaken the proof.
 Legacy `retire-after-gate` and `uncertain` classifications do not grant it
 either. Missing maintenance planes remain missing after tracker migration;
 automatic retirement still requires the full maintenance gate.

@@ -51,6 +51,15 @@ assert.equal(countClaudeWriteDenials({ permission_denials: "malformed" }), 0);
 assert.equal(countClaudeWriteDenials(null), 0);
 assert.equal(claudeWriteScopeRefusal("writeScope has filesystem-object aliases outside its writable roots PRIVATE_PATH").code, "write_scope_aliases_unsupported");
 assert.doesNotMatch(JSON.stringify(claudeWriteScopeRefusal("writeScope has filesystem-object aliases PRIVATE_PATH")), /PRIVATE_PATH/);
+for (const detail of [
+  "writeScope protected or read-only files have hardlink aliases; remove the extra links or narrow the grants PRIVATE_PATH",
+  "writeScope protected or read-only files have hardlink aliases outside the proven denied paths; remove the extra links or narrow the grants PRIVATE_PATH",
+]) {
+  const refusal = claudeWriteScopeRefusal(detail);
+  assert.equal(refusal?.code, "write_scope_aliases_unsupported");
+  assert.match(refusal.message, /hardlink/i);
+  assert.doesNotMatch(JSON.stringify(refusal), /PRIVATE_PATH/);
+}
 assert.equal(claudeWriteScopeRefusal("Claude scoped-write profile is unsupported; qualified versions start at 2.1.318").code, "write_scope_profile_unqualified");
 assert.equal(claudeWriteScopeRefusal("writeScope root contains unsupported native rule syntax").code, "write_scope_path_unsupported");
 assert.equal(claudeWriteScopeRefusal("unrelated provider error"), null);

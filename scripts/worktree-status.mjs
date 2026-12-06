@@ -7,7 +7,7 @@
 //
 //   node scripts/worktree-status.mjs            # human table
 //   node scripts/worktree-status.mjs --json      # machine-readable
-//   node scripts/worktree-status.mjs --prune     # print unlock+remove commands
+//   node scripts/worktree-status.mjs --prune     # print guarded plan guidance
 //                                                 for SAFE-RETIRE trees (no exec)
 //
 // Verdicts:
@@ -321,11 +321,9 @@ if (emitPrune) {
       `# Follow docs/workflows/github-work-tracking.md; local status is not deletion authority.\n\n`,
   );
   for (const r of safe) {
-    if (r.locked) process.stdout.write(`git worktree unlock ${shq(r.path)}\n`);
-    process.stdout.write(`git worktree remove ${shq(r.path)}\n`);
-    if (r.branch) process.stdout.write(`git branch -d ${shq(r.branch)}\n`);
-    process.stdout.write("\n");
+    process.stdout.write(`# Candidate only: ${JSON.stringify({ path: r.path, branch: r.branch })}\n`);
   }
+  process.stdout.write("# Preserve locks and owners. Create an explicit issue/owner/session/candidate scope JSON as documented, then run:\npnpm wt:lifecycle plan --scope <scope.json> --json\n# A proposal grants no cleanup authority; resolve every blocker before direct maintainer apply.\n");
   process.exit(0);
 }
 

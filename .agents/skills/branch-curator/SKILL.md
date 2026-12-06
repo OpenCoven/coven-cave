@@ -42,8 +42,9 @@ protected infrastructure. Removing Beads does not authorize their deletion.
 Use [GitHub work tracking](../../../docs/workflows/github-work-tracking.md)
 for issue ownership, Cave Project 9, and worktree creation. Reuse an existing
 authorized unit. Review ownership and the 28-worktree budget, counting the
-primary checkout, before authorized `git worktree add --no-track`.
-Raw Git does not enforce that budget.
+primary checkout, before authorized `pnpm wt:lifecycle start --issue <number> --owner <login> --session <session> --branch <issue-based-branch> --path <slug> --json`. The supported command serializes allocation from fresh main with no upstream. Raw Git does not enforce that budget.
+
+Use the [lifecycle command contract](../../../docs/workflows/worktree-lifecycle.md) for exact-unit plan/apply, current terminal authorization, scoped source limits and interruption journals. `wt:prune` supplies plan guidance only. Complete every normative deletion proof below; a CLI proposal or disposition never grants authority. Preserve missing production source coverage, locks and uncertain journals. No automatic or remote deletion mode is installed.
 
 Exceeding the budget never authorizes deletion. A scoped exception must name
 the owner, reason, exact path, and expiry on the issue before creation.

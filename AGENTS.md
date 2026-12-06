@@ -39,8 +39,7 @@ marked active.
 - Treat `main` as canonical. Fetch current `origin/main` before branching.
 - Use a short-lived, issue-owned worktree under `.worktrees/`. Follow the
   [creation and budget contract](docs/workflows/github-work-tracking.md#worktrees).
-  Use `git worktree add --no-track`; do not forge lifecycle metadata to
-  obtain a worktree.
+  Use `pnpm wt:lifecycle start` with exact issue/owner/session/branch/path arguments; it allocates with `--no-track`. Do not forge lifecycle metadata to obtain a worktree.
 - Keep durable decisions in issues, approved specs/plans, and PRs, not branches
   or session memory. Approved documents must resolve on `main` through a PR.
 - Keep the shared checkout and other sessions' edits untouched. Run
@@ -52,6 +51,7 @@ marked active.
   protection. The maintainer's admin exemption is not an agent exemption.
 - Before closing PR-backed work, record the worktree as removed and verified,
   or intentionally preserved with an owner and reason.
+- Before coding handoff, record `wt:lifecycle finish` with a current disposition and run `pnpm check:worktree` for the exact unit. Follow [the lifecycle contract](docs/workflows/worktree-lifecycle.md) for separate plan/apply authorization and recovery.
 - Use [branch-curator](.agents/skills/branch-curator/SKILL.md) for deletion.
   Require exact OIDs, retained heads, clean state, no live owner, and explicit
   scope. A merged squash PR is not retention; a pushed archive tag can be.

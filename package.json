@@ -98,6 +98,8 @@
     "ci:recovery:apply": "node scripts/ci-recovery.mjs --apply",
     "main:health": "node scripts/main-health.mjs",
     "main:health:apply": "node scripts/main-health.mjs --apply",
+    "wt:lifecycle": "node scripts/worktree-lifecycle.mjs",
+    "check:worktree": "node scripts/worktree-lifecycle.mjs check",
     "wt:status": "node scripts/worktree-status.mjs",
     "wt:status:json": "node scripts/worktree-status.mjs --json",
     "wt:prune": "node scripts/worktree-status.mjs --prune",

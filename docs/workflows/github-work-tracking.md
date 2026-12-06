@@ -209,23 +209,21 @@ not skip a safety gate.
 
 ## Worktrees
 
-Start from current `origin/main` and isolate changes from the shared checkout:
+Use the [coding lifecycle](worktree-lifecycle.md) to allocate an issue-owned unit from freshly fetched `origin/main` and isolate changes from the shared checkout:
 
 ```bash
-git fetch origin main
 pnpm wt:status
-git worktree list --porcelain
-git worktree add --no-track -b <branch> .worktrees/<slug> origin/main
+pnpm wt:lifecycle start --issue <number> --owner <login> --session <session> --branch <issue-based-branch> --path <slug> --json
 ```
 
-Use an issue-based name such as `fix/issue-123-example`. Record its path,
-purpose, owner, and starting commit on the issue. `--no-track` prevents a
-feature branch from inheriting `origin/main` as its upstream.
+Use an issue-based name such as `fix/issue-123-example`. Establish its canonical issue owner before allocation. The command records the exact path/owner/session/head, reuses an authorized unit where possible, and uses `--no-track` for new allocation. Raw Git does not enforce the budget or ownership contract.
 
 The working budget remains 28 registered worktrees. Count the whole checkout,
 including its primary worktree. At the limit, preserve existing units and
 obtain an attributed, scoped exception on the issue before creating another;
 do not remove somebody else's unit to make room.
+
+Before coding handoff or completion, run `wt:lifecycle finish` with an exact current disposition, owner, reason and future review date, then `pnpm check:worktree` with the same issue/owner/session/branch/path options. Follow the [command and receipt contract](worktree-lifecycle.md). Local candidates use retained disposition; ready requires exact merged PR evidence. Neither grants deletion authority. Use `wt:lifecycle plan --scope <scope.json> --json` for separately authorized retirement planning; direct maintainer apply requires exact digest confirmation, complete fresh proof, the supported maintenance lease and unchanged production strict guard. Missing scoped evidence preserves candidates. Do not replace the retired patrol or revive SessionEnd cleanup.
 
 The managed worktree creator and lifecycle patrol were removed with Beads
 (#5566). Do not manufacture `metadata.coven.worktree` records. An `uncertain`
