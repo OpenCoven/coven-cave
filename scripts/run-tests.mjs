@@ -1745,6 +1745,7 @@ export const SUITES = {
     // Derived from CLIENT_V1_AUTHENTICATED_PATHS: every pre-authorized path
     // must behaviourally refuse an uncredentialed request (cave-cm2i0).
     "src/app/api/client/v1/authenticated-route-refusal.test.ts",
+    "src/app/api/client/v1/watch/access/route.test.ts",
     "src/app/api/x/account-routes.test.ts",
     "src/app/api/x/connection-route-behavior.test.ts",
     "src/app/api/x/publish-route-behavior.test.ts",
@@ -2483,6 +2484,8 @@ const ALIAS_LOADER = new Set([
   // dynamically imports every pre-authorized route module — each of which
   // resolves "@/lib/server/..." as a runtime value.
   "src/app/api/client/v1/authenticated-route-refusal.test.ts",
+  // Resolves the pairing exchange route, runtime and HPKE helpers through "@/".
+  "src/app/api/client/v1/watch/access/route.test.ts",
   // Drives the icon route's real POST handler, which resolves "@/lib/vault",
   // "@/lib/server/api-security" and the icon libs as runtime values; the suite
   // itself reads "@/lib/comux-projects" to compare the prompt hue with the
