@@ -899,6 +899,7 @@ test("Astra briefing ranks consequences, distinct transitive impact, time and le
   assert.equal(lead([flag, later])?.step.id, "flag");
   const older = step("older", { requiresApproval: true, updatedAt: "2020-01-01" });
   const diamond = [step("left", { needs: ["gate"] }), step("right", { needs: ["gate"] }), step("end", { needs: ["left", "right"] })];
+  assert.deepEqual(lead([older, gate, ...diamond])?.affected.map(step => step.id), ["left", "right", "end"]);
   assert.equal(lead([older, gate, ...diamond])?.downstream, 3);
   assert.equal(lead([older, gate, ...diamond])?.step.id, "gate");
   assert.equal(lead([gate, older])?.step.id, "older");

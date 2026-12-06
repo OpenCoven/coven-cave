@@ -152,7 +152,7 @@ test("project inactivity threshold persists and opens the matching task", async 
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByText("Inactive work (1)", { exact: true }).click();
   await expect(days).toHaveValue("7");
-  await expect(page.getByRole("button", { name: `Briefing ${card.title} · 10 days since update · 7-day threshold` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Briefing Room · ${card.title} · 10 days since update · 7-day threshold` })).toBeVisible();
   await page.getByRole("button", { name: "Inspect inactive task" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
@@ -375,6 +375,13 @@ test("the cycle briefing opens its members and restores keyboard focus", async (
   }));
   await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards } }));
   await page.goto("/?mode=surface:navigator-chart-room");
+  const briefing = page.getByRole("button", { name: /^Briefing/ });
+  await briefing.click();
+  await page.getByText("Why this?", { exact: true }).press("Enter");
+  await expect(page.getByText("Task owner: navigator", { exact: true })).toBeVisible();
+  await page.getByText("Affected tasks (1)", { exact: true }).press("Enter");
+  await expect(page.getByRole("listitem").filter({ hasText: "Review proposal" }).first()).toBeVisible();
+  await briefing.click();
   const inspect = page.getByRole("button", { name: "Inspect cycle", exact: true });
   await inspect.press("Enter");
   const dialog = page.getByRole("dialog");

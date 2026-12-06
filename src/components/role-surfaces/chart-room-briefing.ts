@@ -8,6 +8,7 @@ type Finding = {
   reason: string;
   action: string;
   downstream: number;
+  affected: ChartStep[];
 };
 
 export function leadingFinding(
@@ -27,7 +28,7 @@ export function leadingFinding(
   }
   const candidates: Finding[] = [];
   const add = (step: ChartStep, tier: number, time: number, line: string, reason: string, action: string) => {
-    candidates.push({ step, tier, time: Number.isFinite(time) ? time : Infinity, line, reason, action, downstream: 0 });
+    candidates.push({ step, tier, time: Number.isFinite(time) ? time : Infinity, line, reason, action, downstream: 0, affected: [] });
   };
   const today = Date.UTC(asOf.getFullYear(), asOf.getMonth(), asOf.getDate());
   const byId = new Map(steps.map(step => [step.id, step]));
@@ -71,6 +72,8 @@ export function leadingFinding(
   }
   const bestTier = candidates.reduce((tier, candidate) => Math.min(tier, candidate.tier), Infinity);
   const eligible = candidates.filter(candidate => candidate.tier === bestTier);
+  let winner: Finding | undefined;
+  let winnerIds = new Set<string>();
   for (const finding of eligible) {
     const seen = new Set([finding.step.id]);
     const pending = [finding.step.id];
@@ -81,8 +84,15 @@ export function leadingFinding(
         pending.push(id);
       }
     }
-    finding.downstream = seen.size - 1;
+    seen.delete(finding.step.id);
+    finding.downstream = seen.size;
+    if (!winner || finding.downstream > winner.downstream ||
+        (finding.downstream === winner.downstream && (finding.time < winner.time ||
+          (finding.time === winner.time && finding.step.id < winner.step.id)))) {
+      winner = finding;
+      winnerIds = seen;
+    }
   }
-  return eligible.sort((a, b) => b.downstream - a.downstream || a.time - b.time ||
-    (a.step.id < b.step.id ? -1 : a.step.id > b.step.id ? 1 : 0))[0];
+  if (winner) winner.affected = steps.filter(step => winnerIds.has(step.id));
+  return winner;
 }

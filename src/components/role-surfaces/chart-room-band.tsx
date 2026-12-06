@@ -78,6 +78,8 @@ export function ChartRoomBand({
   openPanel,
   briefLine,
   briefReason,
+  findingOwner,
+  affectedSteps,
   inspectAction,
   proposals,
   decisions,
@@ -105,6 +107,8 @@ export function ChartRoomBand({
   openPanel: BandPanelId | null;
   briefLine: string;
   briefReason: string;
+  findingOwner?: string;
+  affectedSteps: readonly { id: string; title: string }[];
   inspectAction?: { label: string; open: () => void };
   proposals: readonly ChartProposal[];
   decisions: readonly ChartDecision[];
@@ -170,7 +174,17 @@ export function ChartRoomBand({
 
       {open ? (
         <section data-disclosure-content="" className="cr-overlay" aria-label="Current position">
-          {briefReason && <details key={briefLine}><summary className="focus-ring">Why this?</summary><p>{briefReason}</p></details>}
+          {briefReason && (
+            <details key={briefLine}>
+              <summary className="focus-ring">Why this?</summary>
+              <p>{briefReason}</p>
+              <p>Task owner: {findingOwner}</p>
+              {affectedSteps.length > 0 && <details>
+                <summary className="focus-ring">Affected tasks ({affectedSteps.length})</summary>
+                <ul>{affectedSteps.map(step => <li key={step.id}>{step.title}</li>)}</ul>
+              </details>}
+            </details>
+          )}
           <div className="cr-band">
             {/* ── Decision owed ─────────────────────────────────────────── */}
             <Panel

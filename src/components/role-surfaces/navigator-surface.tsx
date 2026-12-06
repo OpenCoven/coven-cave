@@ -1025,7 +1025,6 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   const owed = decisions[owedIndexSafe] ?? null;
   const finding = useMemo(() => snapshot ? leadingFinding(scoped, proposals, inactivity, new Date(snapshot.refreshedAt), ownerName) : undefined,
     [snapshot, scoped, proposals, inactivity, ownerName]);
-  const findingStep = state.scope.length !== 1 ? finding?.step : undefined;
   const impact = finding?.downstream ?? 0;
   const briefLine = finding ? finding.line + (finding.action === "Review in Board" && impact ? ` — ${impact} step${impact === 1 ? "" : "s"} behind it` : "") : "No decisions pending.";
   const briefReason = finding ? `${finding.reason} ${impact} distinct open downstream tasks, direct and transitive. Within this tier, more downstream tasks rank first, then the earlier deadline or follow-up, or older update, then lexical task ID.` : "";
@@ -1597,7 +1596,9 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
             <ChartRoomBand
               open={state.briefOpen}
               openPanel={state.bandPanel}
-              briefLine={findingStep ? `${projectName(findingStep.project)} · ${briefLine}` : briefLine}
+              briefLine={finding ? `${projectName(finding.step.project)} · ${briefLine}` : briefLine}
+              findingOwner={finding ? ownerName(finding.step.owner) : undefined}
+              affectedSteps={finding?.affected ?? []}
               briefReason={briefReason}
               inspectAction={finding ? {
                 label: finding.action,
