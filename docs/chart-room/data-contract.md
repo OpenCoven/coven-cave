@@ -92,7 +92,7 @@ Chromium created “Application submitted” and “Interview scheduled” as se
 
 Build `ecf1a3e29` recorded this rehearsal on a disposable Board. Chromium replayed the same four persisted revisions on production build `11df81443` and checked the final evidence source against the live task. On production build `47b2886b2`, Chromium sought through revisions 19–22 in both directions, checked the claim and handoff independently, and returned to the live graph. The revision numbers identify this recording. Shell onboarding and familiar discovery used fixtures. The Board, claim, handoff preparation and replay routes served persisted local data.
 
-1. Open the [local production preview](http://127.0.0.1:3230/?mode=surface:navigator-chart-room), select **Replay**, and choose **Unassigned work**.
+1. Open the [local production preview](http://127.0.0.1:3234/?mode=surface:navigator-chart-room), select **Replay**, and choose **Unassigned work**.
 2. Seek to revision 19. In **Inspect a step**, select the synthetic grant dossier named in that revision’s change summary. Its history begins with task creation.
 3. Seek to revision 20 and expand **Dossier received**. The coordinator recorded a claim based on a synthetic progress note.
 4. Advance to revision 21. The handoff asks the synthetic reviewer to review the dossier. Its state is **Prepared, unsent**. The coordinator still owns transmission.
@@ -115,3 +115,12 @@ Board generates a receipt marker when it first persists a handoff preparation. R
 The Board inspector offers **Apply proposal** for a specific Enhance recommendation. Its audit record identifies the proposal, action, actor, time and context. The dependency resolution record identifies a dependency, resolver, time and evidence. The next-step record carries a separate `requiresApproval` boolean. The inspector suppresses dispatch while that gate is active. Each record answers a different historical question. [Board inspector](../../src/components/board-inspector.tsx) · [Board record types](../../src/lib/cave-board-types.ts)
 
 Chart Room can report an applied proposal, a resolved dependency or a change in the recorded gate when it has evidence for that particular event. The reviewed Board paths did not establish a human decision record bound to a specific next-step revision. The acceptance check for a human-approved next step remains open pending identification of its authoritative flow by the maintainer. [Enhance operations](../../src/app/api/board/%5Bid%5D/enhance/route.ts) · [Replay event projection](../../src/lib/chart-room-replay.ts)
+
+
+### Production readback at signed revision `5e7852785`
+
+Chromium traversed the retained scratch recording, including revisions 21 and 22, and compared the last frame against an independent read of the live Board endpoint. All seven unassigned tasks matched by ID, title, task owner, status, approval requirement, claims and handoff. The verified dossier claim cited “Synthetic register entry 07.” Its handoff remained prepared. Shell onboarding and familiar discovery were fixtures. The Board and history endpoints read persisted local state.
+
+On the same build, a separate synthetic 300-task graph rendered in 871 ms from navigation. Fit completed through two animation frames in 72 ms. Ten seeks across 128 synthetic revisions took 24–55 ms each through two animation frames. These measurements describe this machine and recording.
+
+Receiver-authenticated handoff delivery and an authoritative next-step approval decision remain open. The final-frame comparison checks the saved facts available in this recording.
