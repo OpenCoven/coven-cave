@@ -524,3 +524,34 @@ test("replay distinguishes waiving a prerequisite from resolving it across revis
   await expect(replay.locator('line[data-state="resolved"]')).toHaveCSS("stroke-dasharray", "none");
   await expect(waiverLegend).toHaveCount(0);
 });
+
+test("copying a prepared handoff for relay preserves its marker and delivery state", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async (text: string) => { document.documentElement.dataset.copiedHandoff = text; },
+    } });
+  });
+  const at = "2026-12-01T12:00:00Z";
+  const card = {
+    id: "draft", title: "Review proposal", projectId: "room", status: "backlog", priority: "medium",
+    familiarId: "navigator", createdAt: at, updatedAt: at, notes: "", labels: [], steps: [], links: [], github: [], asana: [], dependencies: [],
+    handoff: { id: "handoff-7", marker: "marker-7", sender: "Planner", recipient: "Reviewer", state: "prepared", instruction: "Check dates", preparedAt: at },
+  };
+  const writes: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("/api/board") && request.method() !== "GET") writes.push(request.method());
+  });
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [card] } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await page.getByRole("button", { name: "Inspect handoff", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Copy handoff for relay" }).click();
+  await expect(dialog.getByText("Handoff copied for relay. Delivery is still pending.")).toBeVisible();
+  const packet = await page.locator("html").getAttribute("data-copied-handoff");
+  for (const field of ["Review proposal (draft)", "From: Planner", "To: Reviewer", "Requested action: Check dates", "Handoff ID: handoff-7", "Receipt marker: marker-7"]) {
+    expect(packet).toContain(field);
+  }
+  await expect(dialog.getByText("Handoff · Prepared, unsent")).toBeVisible();
+  expect(writes).toEqual([]);
+});

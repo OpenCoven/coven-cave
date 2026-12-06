@@ -271,7 +271,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     </select></label>
     {chosen && <section aria-label="Recorded step" onFocusCapture={() => setPlaying(false)}><h3>{chosen.title}</h3><Button disabled={openingLive} onClick={() => void returnLive(true)}>Return to live step</Button><p>{chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
       <ChartRoomSchedule label="Recorded schedule" startDate={chosen.startDate} endDate={chosen.endDate}/>
-      {chosen.handoff && <><p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p><ChartRoomHandoffReference handoff={chosen.handoff}/></>}
+      {chosen.handoff && <><p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p><ChartRoomHandoffReference handoff={chosen.handoff} taskId={chosen.id}/></>}
       {(chosen.nextInstruction || chosen.nextActor) && <div role="group" aria-label="Recorded next step">
         <p>{chosen.nextInstruction ?? "Instruction unavailable at this revision"}</p>
         <p>Assigned to: {chosen.nextActor ?? "unassigned"}</p>

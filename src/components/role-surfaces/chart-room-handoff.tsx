@@ -4,6 +4,7 @@ import { ChartRoomHandoffReference } from "./chart-room-handoff-reference";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
+import { copyText } from "@/lib/clipboard";
 import { publishBoardChanged } from "@/lib/board-cache-events";
 import type { ChartStep } from "./chart-room-model";
 
@@ -43,7 +44,21 @@ export function ChartRoomHandoff({ step, refresh }: { step: ChartStep; refresh: 
   return <details className="cr-claim-list" open={handoff ? true : undefined}>
     <summary className="focus-ring">{handoff ? "Handoff · Prepared, unsent" : "Prepare a handoff"}</summary>
     {handoff ? <div><strong>{handoff.instruction}</strong><p>Next move: {handoff.sender} sends to {handoff.recipient}.</p>
-      <ChartRoomHandoffReference handoff={handoff}/></div> :
+      <ChartRoomHandoffReference handoff={handoff} taskId={step.id}/>
+      <Button variant="outline" density="compact" type="button" onClick={async () => {
+        const copied = await copyText([
+          `Task: ${step.title} (${step.id})`,
+          `From: ${handoff.sender}`, `To: ${handoff.recipient}`,
+          `Requested action: ${handoff.instruction}`, `Handoff ID: ${handoff.id}`,
+          `Receipt marker: ${handoff.marker ?? "No marker recorded"}`,
+          `Prepared: ${handoff.preparedAt}`,
+          handoff.marker ? "Please acknowledge receipt with the handoff ID and receipt marker. Record your decision separately." :
+            "Please reference the handoff ID in your reply.",
+        ].join("\n"));
+        const message = copied ? "Handoff copied for relay. Delivery is still pending." : "Copy failed. Select and copy the handoff details.";
+        setStatus(message);
+        announce(message, copied ? "polite" : "assertive");
+      }}>Copy handoff for relay</Button></div> :
       <form onSubmit={prepare}>
         <label>Sender <input name="sender" defaultValue={step.owner ?? ""} maxLength={160} required /></label>
         <label>Recipient <input name="recipient" maxLength={160} required /></label>
