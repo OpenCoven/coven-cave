@@ -228,6 +228,7 @@ test("toChartSteps drops self-edges and edges to cards that are gone", () => {
     "2026-07-31",
   );
   assert.deepEqual(steps[0].needs, []);
+  assert.equal(steps[0].missingPrerequisite, true);
 });
 
 // Acceptance test 5 (I3): a card whose only blocker is external derives without
@@ -531,6 +532,20 @@ test("a step is only 'unblocked' once every parent has landed", () => {
   ];
   const go = stepRecommendation(allDone[2], allDone);
   assert.deepEqual(go.action, { type: "move-stage", stepId: "b", stage: "inbox" });
+});
+
+test("a visible completed parent cannot establish completion of an unavailable prerequisite", () => {
+  const landed = step("landed", { stage: "done", state: "done" });
+  for (const task of [
+    step("draft", { needs: ["landed", "outside-scope"] }),
+    step("draft", { needs: ["landed"], missingPrerequisite: true }),
+  ]) {
+    const visible = [landed, task];
+    assert.equal(chartProposals(visible).some(p => p.kind === "unblocked"), false);
+    const recommendation = stepRecommendation(task, visible);
+    assert.match(recommendation.text, /prerequisite is unavailable/);
+    assert.deepEqual(recommendation.action, { type: "review-card", stepId: "draft" });
+  }
 });
 
 test("a step nothing blocks and nothing waits on is left alone, with no action", () => {

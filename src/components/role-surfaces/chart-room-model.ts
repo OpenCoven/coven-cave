@@ -121,6 +121,8 @@ export type ChartStep = {
   /** Upstream card ids — the card's canonical task dependencies. Empty when
    *  nothing blocks it. */
   needs: string[];
+  /** A recorded prerequisite was absent from the board snapshot. */
+  missingPrerequisite?: boolean;
   /** The same upstreams with their canonical facts, in card priority order. */
   edges: ChartStepEdge[];
   /** Non-task blockers, rendered terminally and excluded from graph math. */
@@ -182,11 +184,16 @@ export function toChartSteps(cards: readonly Card[], today: string): ChartStep[]
   const cyclic = cyclicIds(cards);
   return cards.map((card) => {
     const canonical = dependenciesOf(card);
+    let missingPrerequisite = false;
     const edges: ChartStepEdge[] = [];
     for (const dep of canonical) {
       if (!isGraphEdge(dep)) continue;
       const target = dep.taskId as string;
-      if (target === card.id || !live.has(target)) continue;
+      if (!live.has(target)) {
+        missingPrerequisite = true;
+        continue;
+      }
+      if (target === card.id) continue;
       const primary = card.primaryBlockerId != null && card.primaryBlockerId === dep.id;
       const existing = edges.findIndex((edge) => edge.needs === target);
       const edge: ChartStepEdge = {
@@ -210,6 +217,7 @@ export function toChartSteps(cards: readonly Card[], today: string): ChartStep[]
       owner: card.familiarId ?? null,
       project: card.projectId ?? null,
       needs: edges.map((edge) => edge.needs),
+      ...(missingPrerequisite ? { missingPrerequisite } : {}),
       edges,
       external: canonical
         .filter((dep) => !isGraphEdge(dep))
@@ -540,7 +548,7 @@ export function weakestCycleEdge(
   return best ? { stepId: best.stepId, needs: best.needs } : null;
 }
 
-function recordedHold(step: ChartStep): string | null {
+function recordedHold(step: ChartStep, visible: ReadonlyMap<string, ChartStep>): string | null {
   if (step.requiresApproval) return "The next step requires human approval.";
   const unresolved = step.external.filter(blocker => blocker.state === "unresolved");
   const blocker = unresolved.find(entry => entry.primary) ?? unresolved[0];
@@ -548,6 +556,7 @@ function recordedHold(step: ChartStep): string | null {
   if (step.handoff?.state === "prepared") return `Handoff prepared. ${step.handoff.sender} still needs to send it to ${step.handoff.recipient}.`;
   if (step.needsHuman) return "The Board task requests human attention.";
   if (step.readiness === "incomplete") return "The Board has incomplete blocker details.";
+  if (step.missingPrerequisite || step.needs.some(id => !visible.has(id))) return "A prerequisite is unavailable in this view. Review the recorded dependencies in Board.";
   return null;
 }
 
@@ -590,7 +599,7 @@ export function chartProposals(steps: readonly ChartStep[]): ChartProposal[] {
 
   const cyclic = cyclicStepIds(steps);
   for (const step of steps) {
-    if (cyclic.has(step.id) || recordedHold(step)) continue;
+    if (cyclic.has(step.id) || recordedHold(step, byId)) continue;
 
     // Both sides have to be pipeline lanes. Blocked and Done are exception
     // states, not positions — advising a move across them would be nonsense.
@@ -674,7 +683,7 @@ export function stepRecommendation(
   const here = stageName(step.stage);
   const onward = nextStage(step.stage);
 
-  const hold = recordedHold(step);
+  const hold = recordedHold(step, byId);
   if (hold && step.stage !== "done") {
     return {
       iconName: "ph:scales",
