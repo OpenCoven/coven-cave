@@ -1,9 +1,8 @@
 import {
-  ACTIVITY_DAYS,
   buildFamiliarCardStats,
+  emptyStats,
   type MemoryAvailability,
   type FamiliarFileMemoryStat,
-  type FamiliarCardStats,
 } from "@/components/familiars-view-stats";
 import { deriveRenown, type FamiliarRenown } from "@/lib/familiar-renown";
 import { allTimeSessionCount, recentSessionCount } from "@/lib/familiar-counts";
@@ -107,7 +106,7 @@ export type FamiliarAnalyticsModel = {
    *  thumbs votes — newest first (familiar-outcomes). */
   outcomes: FamiliarOutcome[];
   /**
-   * Renown + ritual streak — the progression system's read of this familiar
+   * Renown + routine streak — the progression system's read of this familiar
    * (same derivation as the roster cards, so the surfaces always agree).
    * Null when the familiar itself couldn't be resolved.
    */
@@ -144,23 +143,6 @@ const EMPTY_SNAPSHOT: RetroRunsSnapshot = {
   familiars: [],
   runs: [],
 };
-
-function emptyStats(
-  memoryAvailability: MemoryAvailability = "unavailable",
-): FamiliarCardStats {
-  return {
-    memoryCount: 0,
-    memoryAvailability,
-    latestMemory: null,
-    lastSessionAt: null,
-    sessionsTotal: 0,
-    sessionsLast7d: 0,
-    sessionsLast90d: 0,
-    hasActiveSession: false,
-    streakDays: 0,
-    activity: new Array<number>(ACTIVITY_DAYS).fill(0),
-  };
-}
 
 type ApiEnvelope = { ok: boolean; error?: string };
 

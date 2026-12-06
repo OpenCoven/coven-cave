@@ -59,6 +59,25 @@ test("the size control renders in every navigation mode", () => {
   }
 });
 
+test("rail mode reserves the rail column only when the rail renders (#6588)", () => {
+  const withRail = render("rail");
+  assert.match(withRail, /class="document-reader__layout document-reader__layout--rail"/);
+  assert.match(withRail, /document-reader__toc/);
+  // A short Markdown attachment has a title and a lede but no named sections.
+  // Its prose must take the whole layout, not the empty 13rem rail track.
+  const sectionless = renderToStaticMarkup(
+    createElement(DocumentReader<Block, Block>, {
+      document: { title: "agent-pr-reviewer-follow-up", lede: paragraph("A short note."), sections: [] },
+      navigation: "rail",
+      renderLede: (lede) => createElement(MarkdownReaderBlock, { block: lede, blockKey: "lede" }),
+      renderBlock: (block, key) => createElement(MarkdownReaderBlock, { block, blockKey: key }),
+    }),
+  );
+  assert.match(sectionless, /class="document-reader__layout"/);
+  assert.doesNotMatch(sectionless, /document-reader__layout--rail/);
+  assert.doesNotMatch(sectionless, /document-reader__toc/);
+});
+
 test("a non-default canonical size keeps server and first client paint at the default, then adopts after mount", async () => {
   updateAppPreferences({ appearance: { reading: { size: 4 } } });
   const html = render("rail");
@@ -265,12 +284,12 @@ test("narrow rail mode collapses the actual grid and keeps tokenized prose gutte
   const css = readFileSync(new URL("../styles/document-reader.css", import.meta.url), "utf8");
   assert.match(
     css,
-    /\.document-reader--rail \.document-reader__layout\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*13rem\) minmax\(0,\s*1fr\)/,
+    /\.document-reader--rail \.document-reader__layout--rail\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*13rem\) minmax\(0,\s*1fr\)/,
     "rail mode owns its two-column grid on a descendant of the query container",
   );
   assert.match(
     css,
-    /@container document-reader \(max-width:\s*52rem\)\s*\{[\s\S]*?\.document-reader--rail \.document-reader__layout\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+    /@container document-reader \(max-width:\s*52rem\)\s*\{[\s\S]*?\.document-reader--rail \.document-reader__layout--rail\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/,
     "the narrow query must collapse the grid itself, not only hide the TOC",
   );
   assert.match(

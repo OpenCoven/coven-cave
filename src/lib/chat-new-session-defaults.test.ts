@@ -13,7 +13,7 @@ import {
   readNewSessionDefaults,
   writeNewSessionDefaults,
 } from "./chat-new-session-defaults.ts";
-import { resolveChatProjectSelection } from "./chat-projects.ts";
+import { NO_PROJECT_ID, resolveChatProjectSelection } from "./chat-projects.ts";
 
 function storage(seed = {}) {
   const map = new Map(Object.entries(seed));
@@ -112,10 +112,19 @@ test("but every contextual signal still outranks the pinned default", () => {
   assert.equal(task.projectId, "p2", "a linked task's project wins — opening a card must land on it");
 });
 
-test("a pinned default naming a deleted project falls through, it does not blank the selection", () => {
+test("a deleted pinned default leaves the draft untagged", () => {
   const picked = resolveChatProjectSelection({
     draftId: null, hasSession: false, sessionProjectRoot: null, fallbackProjectRoot: null,
     recentProjectRoot: "/repo/two", defaultProjectId: "gone", projects: PROJECTS,
   });
-  assert.equal(picked.projectId, "p2", "falls back to the recent-chat inference");
+  assert.equal(picked.projectId, NO_PROJECT_ID);
+});
+
+test("resuming a workspace chat keeps its scope when its directory is also a registered project", () => {
+  const selection = resolveChatProjectSelection({
+    draftId: null, hasSession: true, sessionUsesWorkspace: true,
+    sessionProjectRoot: PROJECTS[0].root, fallbackProjectRoot: PROJECTS[0].root,
+    defaultProjectId: PROJECTS[1].id, projects: PROJECTS,
+  });
+  assert.deepEqual(selection, { projectId: NO_PROJECT_ID, project: null });
 });

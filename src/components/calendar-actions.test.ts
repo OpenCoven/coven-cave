@@ -36,7 +36,7 @@ assert.match(
 assert.match(view, /\.filter\(\(it\) => it\.status !== "dismissed"\)/, "Dismissed items must be filtered out of the calendar");
 
 // ───────── Overlap-aware time grid ─────────
-assert.match(view, /import \{ itemDate, packEventColumnsWithOverflow, WEEK_MAX_LANES, DAY_MAX_LANES, type PlacedOverflow \} from "@\/lib\/calendar-layout"/, "TimeGrid uses the extracted lane packer");
+assert.match(view, /import \{[^}]*packEventColumnsWithOverflow[^}]*\} from "@\/lib\/calendar-layout"/, "TimeGrid uses the extracted lane packer");
 // Lane packing is memoised per columns change (a drag re-renders the grid
 // continuously) and rendered from the cached result, not recomputed inline.
 assert.match(view, /const packedColumns = useMemo\(\n?\s*\(\) => columns\.map\(\(c\) => packEventColumnsWithOverflow\(c\.items, maxLanes\)\),\n?\s*\[columns, maxLanes\],?\n?\s*\)/, "Time-grid lane packing is memoised on columns");
@@ -70,10 +70,10 @@ assert.doesNotMatch(view, /isSameDay\([^)]*new Date\(\)\)/, "no sub-view compare
 // columnheaders + a rowgroup of week rows → roving gridcells (←/→ = day,
 // ↑/↓ = week). Cells previously were role="button" divs WRAPPING nested
 // buttons — invalid — with no row/position semantics and no 2-D arrow nav.
-assert.match(view, /role="grid"\s*\n\s*aria-label=\{`\$\{MONTHS\[anchor\.getMonth\(\)\]\} \$\{anchor\.getFullYear\(\)\}`\}/, "the month grid is a labelled ARIA grid");
+assert.match(view, /role="grid"[^>]*aria-label=\{`\$\{MONTHS\[anchor\.getMonth\(\)\]\} \$\{anchor\.getFullYear\(\)\}`\}/, "the month grid is a labelled ARIA grid");
 assert.match(view, /<div role="row" className="mb-1 grid grid-cols-7">\s*\n\s*\{WEEKDAYS\.map[\s\S]{0,160}role="columnheader"/, "weekday headers are columnheaders in a row");
 assert.match(view, /role="rowgroup"[\s\S]{0,220}\{weeks\.map\(\(week, wi\) => \(\s*\n\s*<div key=\{wi\} role="row"/, "day cells render as one ARIA row per week");
-assert.match(view, /role="gridcell"\s*\n\s*data-month-cell="true"\s*\n\s*tabIndex=\{-1\}[\s\S]*?onKeyDown=\{\(e\) => \{[\s\S]*?Enter[\s\S]*?onCell/, "month day cells are roving gridcells, keyboard-operable");
+assert.match(view, /role="gridcell"\s*\n\s*data-month-cell="true"[\s\S]*?tabIndex=\{-1\}[\s\S]*?onKeyDown=\{\(e\) => \{[\s\S]*?Enter[\s\S]*?onCell/, "month day cells are roving gridcells, keyboard-operable");
 assert.match(view, /itemSelector: '\[data-month-cell="true"\]',\s*\n\s*columns: 7,/, "month cells rove 2-D over a 7-column grid");
 assert.match(view, /if \(anchorIndex >= 0\) setActiveIndex\(anchorIndex\)/, "the grid's tab stop follows the anchor day");
 // (cave-sth7) Nested widgets stay OUT of the tab order — 42 tabbable date
@@ -81,7 +81,7 @@ assert.match(view, /if \(anchorIndex >= 0\) setActiveIndex\(anchorIndex\)/, "the
 // date button's open-day action moves to Shift+Enter on the cell.
 assert.match(view, /<button\n\s*type="button"\n\s*tabIndex=\{-1\}\n\s*onClick=\{\(e\) => \{ e\.stopPropagation\(\); onDayClick\?\.\(day\); \}\}/, "the date-number button is tab-skipped");
 assert.match(view, /if \(e\.key === "Enter" && e\.shiftKey\) \{\s*\n\s*e\.preventDefault\(\);\s*\n\s*onDayClick\?\.\(day\);/, "Shift+Enter on the cell opens the day (keyboard path for the date button)");
-assert.ok((view.match(/tabIndex=\{-1\}\n\s*onClick=\{\(e\) => \{\n\s*e\.stopPropagation\(\);\n\s*onDayClick\?\.\(day\);/g) ?? []).length >= 2, "both month overflow buttons are tab-skipped");
+assert.match(view, /aria-haspopup="menu"[\s\S]{0,180}showDayItems\(event, day\)/, "the day overflow opens a keyboard-accessible menu");
 // (cave-zqsj) The selected/anchor day was colour-or-nothing; it now carries
 // aria-selected + a ", selected" label token (mirroring the mini-month), and
 // the week header names today instead of a bg tint alone.
@@ -92,7 +92,7 @@ assert.match(view, /\{now && isSameDay\(col\.date, now\) && <span className="sr-
 // Month cells list a day's items in chronological order, like every other view.
 assert.match(view, /list\.sort\(\(a, b\) => \(itemDate\(a\)\?\.getTime\(\) \?\? 0\) - \(itemDate\(b\)\?\.getTime\(\) \?\? 0\)\)/, "Month items are sorted by time");
 // Month deadline overflow surfaces a "+N due" affordance instead of dropping silently.
-assert.match(view, /\+\{dayDeadlines\.length - 2\} due/, "Month shows a deadline-overflow indicator");
+assert.match(view, /remaining = dayItems.length \+ dayDeadlines.length - visibleDeadlines.length - visibleItems.length/, "the single overflow count includes hidden deadlines and events");
 
 // ───────── All-day overflow is reachable (was a dead no-op in Day/Week) ─────────
 // AllDayStrip's "+N more" routes through onMore; Week wires it to open the day,
@@ -105,13 +105,13 @@ assert.match(view, /const goToDay = \(day: Date\) => \{[\s\S]*?setViewMode\("day
 // ───────── View toggle is an accessible tablist ─────────
 assert.match(
   view,
-  /<Tabs[\s\S]{0,220}items=\{VIEW_MODES\}[\s\S]{0,160}value=\{viewMode\}[\s\S]{0,180}ariaLabel="Calendar view"/,
+  /<PageTabs items=\{VIEW_MODES[\s\S]{0,250}value=\{effectiveView\}[\s\S]{0,180}ariaLabel="Calendar view"/,
   "view-mode toggle uses the shared labelled Tabs primitive",
 );
-assert.match(view, /idPrefix="calendar-view"/, "calendar tabs expose stable ids for panel wiring");
+assert.match(view, /idPrefix=\{headingId\}/, "calendar tabs expose stable ids for panel wiring");
 assert.match(
   view,
-  /role="tabpanel"[\s\S]{0,160}id="calendar-view-panel"[\s\S]{0,160}aria-labelledby=\{`calendar-view-tab-\$\{viewMode\}`\}/,
+  /role="tabpanel"[\s\S]{0,150}id=\{panelId\}[\s\S]{0,180}aria-labelledby=\{compact \? undefined : `\$\{headingId\}-tab-\$\{effectiveView\}`\}/,
   "the active calendar body is labelled by the selected view tab",
 );
 
@@ -119,15 +119,16 @@ assert.match(
 assert.match(view, /target\.isContentEditable/, "Single-key shortcuts must not fire inside contenteditable");
 
 // ───────── No render-time array mutation in AgendaView ─────────
-assert.match(view, /\[\.\.\.groupItems\][\s\S]*?\.sort\(\(a, b\) => \(itemDate\(a\)\?\.getTime\(\) \?\? 0\) - \(itemDate\(b\)\?\.getTime\(\) \?\? 0\)\)/, "AgendaView sorts a copy by the itemDate key (fireAt ?? firedAt ?? createdAt), not the memoized array");
+assert.match(view, /calendarAgendaEntries\(items, deadlines, projectedRuns\)/, "Agenda includes all calendar sources in one ordered timeline");
+assert.match(view, /entries\.sort\(\(a, b\) => \+a\.date - \+b\.date/, "Agenda orders its own entries by their shared calendar date");
 
 // ───────── Workspace wires optimistic mutations to the inbox routes ─────────
 assert.match(ws, /\/api\/inbox\/\$\{id\}\/done/, "completeInboxItem must POST the done route");
 assert.match(ws, /\/api\/inbox\/\$\{id\}\/dismiss/, "dismissInboxItem must POST the dismiss route");
 assert.match(ws, /\/api\/inbox\/\$\{id\}\/snooze/, "snoozeInboxItem must POST the snooze route");
-assert.match(ws, /onComplete=\{completeInboxItem\}/, "CalendarView must receive onComplete");
-assert.match(ws, /onDismiss=\{dismissInboxItem\}/, "CalendarView must receive onDismiss");
-assert.match(ws, /onSnooze=\{snoozeInboxItem\}/, "CalendarView must receive onSnooze");
+assert.match(ws, /onComplete=\{inboxCanWrite \? completeInboxItem : undefined\}/, "CalendarView must receive onComplete");
+assert.match(ws, /onDismiss=\{inboxCanWrite \? dismissInboxItem : undefined\}/, "CalendarView must receive onDismiss");
+assert.match(ws, /onSnooze=\{inboxCanWrite \? snoozeInboxItem : undefined\}/, "CalendarView must receive onSnooze");
 
 // ── Keyboard reschedule (drag is mouse-only) ────────────────────────────────
 // Time-grid events nudge their start with Alt+↑/↓ (±15min, +Shift = 1h) via the
@@ -167,8 +168,8 @@ assert.match(
 // never lingers over a deleted id (acting on which fires against nothing).
 assert.match(
   view,
-  /const fresh = items\.find\(\(it\) => it\.id === selectedItem\.id\)/,
-  "the open detail panel looks up its fresh copy in the live items prop",
+  /const fresh = scopedItems\.find\(\(it\) => it\.id === selectedItem\.id\)/,
+  "the open detail panel looks up its fresh copy in the scoped live items",
 );
 assert.match(
   view,
@@ -177,7 +178,7 @@ assert.match(
 );
 assert.match(
   view,
-  /const fresh = items\.find[\s\S]{0,220}\} else \{\s*\n\s*setSelectedItem\(null\)/,
+  /const fresh = scopedItems\.find[\s\S]{0,220}\} else \{\s*\n\s*setSelectedItem\(null\)/,
   "a deleted item closes the panel instead of lingering over a dead id",
 );
 
@@ -199,12 +200,12 @@ assert.match(view, /\$\{done \? ", done" : ""\}\$\{familiarName \? `, \$\{famili
 // back to the DAY presentation without clobbering the user's stored week
 // choice. Everything presentation-driven (render switch, heading, navigate
 // step, announcements) reads effectiveView; the toggle keeps viewMode.
-assert.match(view, /const effectiveView: ViewMode = viewMode === "week" && narrowPane \? "day" : viewMode/, "week falls back to day rendering in narrow panes");
-assert.match(view, /setNarrowPane\(w > 0 && w < 560\)/, "the fallback keys on container width, not viewport");
+assert.match(view, /narrowPane \? \(phoneView \?\? \(viewMode === "day" \? "day" : "agenda"\)\) : viewMode/, "narrow panes support Day and Agenda");
+assert.match(view, /setNarrowPane\(w > 0 && w < 600\)/, "the fallback keys on container width, not viewport");
 assert.match(view, /\{effectiveView === "week" && \(/, "the render switch reads the effective view");
 assert.match(view, /if \(effectiveView === "week"\) return addDays\(prev, dir \* 7\)/, "navigate steps by the VISIBLE unit");
-assert.match(view, /<Tabs[\s\S]{0,220}value=\{viewMode\}/, "the view toggle still reflects the user's stored choice");
-assert.match(view, /if \(isMobile && viewMode !== "agenda"[\s\S]{0,360}setDeepLinkViewMode\("agenda"\)/, "mobile Agenda is a transient viewport override, not a saved preference");
+assert.match(view, /<PageTabs[\s\S]{0,220}value=\{effectiveView\}/, "the view toggle still reflects the visible mode");
+assert.match(view, /if \(narrowPane && \(next === "day" \|\| next === "agenda"\)\) setPhoneView\(next\)/, "phone choices preserve the desktop preference");
 assert.doesNotMatch(view, /if \(isMobile && viewMode !== "agenda"[\s\S]{0,360}setViewMode\("agenda"\)/, "mobile layout must not replace a desktop calendar preference");
 
 console.log("calendar-actions.test.ts: ok");

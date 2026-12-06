@@ -1,7 +1,12 @@
 "use client";
 
-import { UpdateReleaseNotes } from "@/components/update-release-notes";
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { DisclosureButton, DisclosureSection } from "@/components/ui/disclosure";
+import { Button } from "@/components/ui/button";
+import { Popover, usePopoverEscapeLayer, usePopoverInitialFocus } from "@/components/ui/popover";
+import "@/styles/desktop-titlebar.css";
+
+import { ReleaseNotesText } from "@/components/update-release-notes";
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { ForwardedRef } from "react";
 import { forwardRef } from "react";
 import {
@@ -12,14 +17,15 @@ import {
   type GroupImperativeHandle,
   type PanelImperativeHandle,
 } from "react-resizable-panels";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
-import { useShellBanners } from "@/lib/shell-banners";
+import { DAEMON_SHELL_BANNER_IDS, useShellBanners, type ShellBanner } from "@/lib/shell-banners";
 import { SidecarRecoveryTrigger } from "@/components/sidecar-recovery";
 import { UpdateBannerTrigger } from "@/components/update-available";
 import { OpenCovenToolsBannerTrigger } from "@/components/open-coven-tools-update";
 import { CaveHomeMigrationBannerTrigger } from "@/components/cave-home-migration-banner";
 import { SetupProgressBannerTrigger } from "@/components/onboarding-setup-banner";
-import { DesktopHistoryNav } from "@/components/desktop-history-nav";
+import { DesktopHistoryNav, type WorkspaceHistoryNavigation } from "@/components/desktop-history-nav";
 import { useIsMobile } from "@/lib/use-viewport";
 import { useMacTrafficLightsForNavState } from "@/lib/use-mac-traffic-lights";
 import { MobileDrawer, type MobileDrawerSlot } from "@/components/mobile-drawer";
@@ -322,6 +328,7 @@ function ShellInner({
   nav,
   list,
   detail,
+  setupNotice,
   bottom,
   topBar,
   mobileTabs,
@@ -335,6 +342,7 @@ function ShellInner({
   onRightChatOpenChange,
   onNavOpenChange,
   navPolicy = "remembered",
+  defaultOpenNavWidth = NAV_OPEN_PX,
   listPolicy = "collapsible",
   panelShortcutOverrides,
   historyNavigation,
@@ -342,6 +350,7 @@ function ShellInner({
   nav: ReactNode;
   list?: ReactNode;
   detail: ReactNode;
+  setupNotice?: ReactNode;
   bottom?: ReactNode;
   topBar?: ShellTopBar;
   /** Secondary pages rendered beside the detail surface, capped by Workspace. */
@@ -358,14 +367,10 @@ function ShellInner({
   mobileTabs?: ReactNode;
   onNavOpenChange?: (open: boolean) => void;
   navPolicy?: ShellNavPolicy;
+  defaultOpenNavWidth?: number;
   listPolicy?: ShellListPolicy;
   panelShortcutOverrides?: Partial<PanelShortcutBindings>;
-  historyNavigation?: {
-    canGoBack: boolean;
-    canGoForward: boolean;
-    goBack: () => void;
-    goForward: () => void;
-  };
+  historyNavigation?: WorkspaceHistoryNavigation;
 }, ref: ForwardedRef<ShellHandle>) {
   const keys = useKeySymbols();
   const navRef = useRef<PanelImperativeHandle | null>(null);
@@ -396,13 +401,21 @@ function ShellInner({
   const chatRailNavRef = useRef<ChatRailNavState>(CHAT_RAIL_NAV_IDLE);
   const [chatRail, setChatRail] = useState<ChatRailVisibility>(() => readChatRailVisibility());
   const navAsideRef = useRef<HTMLElement | null>(null);
-  const [preferredNavWidth, setPreferredNavWidth] = useState(() =>
-    resolveShellNavWidth(readNavWidthPref()),
-  );
+  const [savedNavWidth, setSavedNavWidth] = useState(readNavWidthPref);
+  const preferredNavWidth = savedNavWidth === null ? defaultOpenNavWidth : resolveShellNavWidth(savedNavWidth);
   const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => setMounted(true), []);
   const layoutStorage = mounted ? shellStorage : hydrationShellStorage;
   const isMobile = useIsMobile();
+  const [navPinned, setNavPinned] = useState(false);
+  const changeNavPin = useCallback((pinned: boolean) => {
+    setNavPinned(pinned);
+    try { localStorage.setItem("cave:shell:nav-pinned", String(pinned)); } catch { /* session-only preference */ }
+  }, []);
+  useLayoutEffect(() => {
+    try { setNavPinned(localStorage.getItem("cave:shell:nav-pinned") === "true"); } catch { /* storage unavailable */ }
+  }, []);
+  const navOpenWidth = preferredNavWidth;
   const [mobileDrawer, setMobileDrawer] = useState<MobileDrawerSlot>(null);
   const twoPane = !list;
   const hasBottom = !!bottom;
@@ -537,7 +550,7 @@ function ShellInner({
           listWidth,
           rightChatWidth: preferredRightChatWidth,
         }) &&
-        navOpen
+        navOpen && !navPinned
       ) {
         rightChatAutoCollapsedNavRef.current = true;
         rightChatNavOverrideRef.current = false;
@@ -589,6 +602,7 @@ function ShellInner({
       },
       closeNav: () => {
         if (isMobile) { setMobileDrawer((c) => (c === "nav" ? null : c)); return; }
+        changeNavPin(false);
         navRef.current?.collapse();
       },
       dismissNavMobile: () => {
@@ -599,7 +613,7 @@ function ShellInner({
         const panel = navRef.current;
         if (!panel) return;
         if (panel.isCollapsed()) panel.expand();
-        else panel.collapse();
+        else { changeNavPin(false); panel.collapse(); }
       },
       openList: () => {
         if (isMobile) { setMobileDrawer("list"); return; }
@@ -622,7 +636,7 @@ function ShellInner({
       closeRightChat,
       toggleRightChat,
     };
-  }, [closeRightChat, isMobile, listPolicy, openRightChat, toggleRightChat]);
+  }, [changeNavPin, closeRightChat, isMobile, listPolicy, openRightChat, toggleRightChat]);
 
   const panelIds: string[] = ["nav"];
   if (!twoPane) panelIds.push("list");
@@ -636,7 +650,8 @@ function ShellInner({
       : listPolicy === "persistent"
         ? `${SHELL_GROUP_ID}.persistent-list`
         : SHELL_GROUP_ID;
-  const groupId = desktopRightChat ? `${baseGroupId}.right-chat` : baseGroupId;
+  const layoutGroupId = desktopRightChat ? `${baseGroupId}.right-chat` : baseGroupId;
+  const groupId = layoutGroupId;
 
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
     id: groupId,
@@ -848,7 +863,7 @@ function ShellInner({
         // of naming a pixel value here would still hand it a nonzero share.
         ...(desktopRightChat && { "right-chat": rightChatOpen ? preferredRightChatWidth : 0 }),
       },
-      preferredNavPixels: preferredNavWidth,
+      preferredNavPixels: navOpenWidth,
       collapsedNavPixels: NAV_COLLAPSED_PX,
       isMobile,
     });
@@ -870,7 +885,7 @@ function ShellInner({
         // reopen a nav that is yielding to the chat list.
         applyPanelOpenState(
           navRef.current,
-          rememberedNavOpen && !chatRailNavRef.current.autoCollapsed,
+          navPinned || (rememberedNavOpen && !chatRailNavRef.current.autoCollapsed),
         );
         minimizedGroupsRef.current.add(groupId);
         markShellMinimizeApplied(groupId);
@@ -912,6 +927,8 @@ function ShellInner({
     navPolicy,
     desktopRightChat,
     preferredNavWidth,
+    navOpenWidth,
+    navPinned,
     preferredRightChatWidth,
     rightChatOpen,
   ]);
@@ -949,10 +966,14 @@ function ShellInner({
     ) {
       navPrefArmedGroupRef.current = null;
       visitCollapsedGroupRef.current = groupId;
-      navRef.current?.collapse();
+      if (!navPinned) navRef.current?.collapse();
     }
     previousNavPolicyRef.current = navPolicy;
-  }, [mounted, groupId, isMobile, navPolicy]);
+  }, [mounted, groupId, isMobile, navPolicy, navPinned]);
+
+  useEffect(() => {
+    if (settled && navPinned && !isMobile) applyPanelOpenState(navRef.current, true);
+  }, [settled, groupId, navPinned, isMobile]);
 
   // Apply the remembered sidebar state on boot and after the destination layout
   // is restored. Non-remembered policies neither consult nor overwrite the
@@ -963,7 +984,7 @@ function ShellInner({
       return;
     }
     if (!settled || isMobile) return;
-    const pref = seedNavOpenPref(false);
+    const pref = navPinned || seedNavOpenPref(false);
     const panel = navRef.current;
     if (panel && !railAutoCollapsedNavRef.current && !chatRailNavRef.current.autoCollapsed) {
       if (pref && panel.isCollapsed()) {
@@ -973,7 +994,7 @@ function ShellInner({
       }
     }
     navPrefArmedGroupRef.current = groupId;
-  }, [settled, isMobile, groupId, navPolicy]);
+  }, [settled, isMobile, groupId, navPolicy, navPinned]);
 
   useLayoutEffect(() => {
     if (!settled || !desktopRightChat) return;
@@ -1014,6 +1035,7 @@ function ShellInner({
       if (panel.isCollapsed()) {
         panel.expand();
       } else {
+        changeNavPin(false);
         panel.collapse();
       }
     };
@@ -1083,7 +1105,7 @@ function ShellInner({
       window.removeEventListener("keydown", bottomToggle);
       window.removeEventListener("cave:toggle-left-panel", onToggleLeft);
     };
-  }, [twoPane, hasBottom, hasRightChat, isMobile, listPolicy, panelShortcuts, preferredRightChatWidth, rightChatOpen, toggleRightChat, groupId, navPolicy]);
+  }, [changeNavPin, twoPane, hasBottom, hasRightChat, isMobile, listPolicy, panelShortcuts, preferredRightChatWidth, rightChatOpen, toggleRightChat, groupId, navPolicy]);
 
   // Couple the left nav to the code rail (desktop only — mobile nav is a
   // drawer, so this must never touch it). When the rail opens we collapse the
@@ -1092,7 +1114,7 @@ function ShellInner({
   useEffect(() => {
     const onRailVisibility = (e: Event) => {
       const open = (e as CustomEvent<{ open?: boolean }>).detail?.open ?? false;
-      if (isMobile) return;
+      if (isMobile || navPinned) return;
       if (open) {
         // Rail became visible: collapse the nav only if it's currently open,
         // and remember we did it so we can restore later. The flag is raised
@@ -1117,7 +1139,7 @@ function ShellInner({
     };
     window.addEventListener("cave:code-rail-visibility", onRailVisibility);
     return () => window.removeEventListener("cave:code-rail-visibility", onRailVisibility);
-  }, [isMobile, navOpen]);
+  }, [isMobile, navOpen, navPinned]);
 
   // User-override detection: if the nav becomes open WHILE the rail had
   // auto-collapsed it, that's the user deliberately re-expanding (via the
@@ -1161,6 +1183,7 @@ function ShellInner({
     if (!mounted) return;
     const panel = navRef.current;
     if (!panel) return;
+    if (navPinned) return;
     const navIsOpen = !panel.isCollapsed();
     const railWidth =
       detailElRef.current?.querySelector<HTMLElement>(".chat-inner-rail")?.offsetWidth ?? 0;
@@ -1170,7 +1193,7 @@ function ShellInner({
       navOpen: navIsOpen,
       yieldNeeded: shouldNavYieldToChatRail({
         viewportWidth: window.innerWidth,
-        navWidth: preferredNavWidth,
+        navWidth: navOpenWidth,
         railWidth,
       }),
       state: chatRailNavRef.current,
@@ -1185,7 +1208,7 @@ function ShellInner({
     } else if (step.action === "restore") {
       panel.expand();
     }
-  }, [mounted, chatRail, isMobile, preferredNavWidth]);
+  }, [mounted, chatRail, isMobile, navOpenWidth, navPinned]);
 
   // Clear coupling bookkeeping when the viewport crosses into mobile: the nav
   // becomes a drawer and the rail-close handler early-returns on mobile, so a
@@ -1296,6 +1319,7 @@ function ShellInner({
         // Unlike Panel.onResize, Group.onLayoutChanged identifies a completed
         // direct separator interaction. This excludes observer, window-resize,
         // mount, and imperative-layout notifications.
+        if (meta.isUserInteraction && navCollapsed && navPinned) changeNavPin(false);
         const pixelWidth = navRef.current?.getSize().inPixels;
         if (
           !isMobile &&
@@ -1306,7 +1330,7 @@ function ShellInner({
         ) {
           const normalizedWidth = resolveShellNavWidth(String(pixelWidth));
           writeNavWidthPref(normalizedWidth);
-          setPreferredNavWidth(normalizedWidth);
+          setSavedNavWidth(String(normalizedWidth));
         }
         // The imperative panel size can still describe the previous frame
         // while onLayoutChanged receives the new layout. Persist the width
@@ -1342,6 +1366,7 @@ function ShellInner({
         defaultSize={defaultNavSize}
         minSize={`${SHELL_NAV_MIN_PX}px`}
         maxSize={`${SHELL_NAV_MAX_PX}px`}
+        groupResizeBehavior="preserve-pixel-size"
         collapsible
         // Every shell policy closes to zero. Desktop reopens from the persistent
         // title-bar toggle or shortcut; touch layouts also support edge swipe.
@@ -1385,7 +1410,10 @@ function ShellInner({
           aria-hidden={isMobile ? mobileDrawer !== "nav" : !navOpen}
           inert={isMobile ? mobileDrawer !== "nav" : !navOpen}
         >
-          {nav}
+          {(isMobile || navOpen) && nav}
+          {!isMobile && navOpen && <Button className="shell-nav-pin" variant="ghost" size="xs"
+            leadingIcon={navPinned ? "ph:push-pin-fill" : "ph:push-pin"} aria-label="Pin navigation open"
+            aria-pressed={navPinned} onClick={() => changeNavPin(!navPinned)}>{navPinned ? "Unpin sidebar" : "Pin sidebar"}</Button>}
         </aside>
       </Panel>
       <Separator
@@ -1410,12 +1438,6 @@ function ShellInner({
       )}
       <Panel id="detail" className="shell-detail-panel" minSize={`${SHELL_DETAIL_MIN_PX}px`}>
         <main className="shell-detail" id="shell-main-content" tabIndex={-1} ref={detailElRef}>
-          <SidecarRecoveryTrigger />
-          <UpdateBannerTrigger />
-          <OpenCovenToolsBannerTrigger />
-          <CaveHomeMigrationBannerTrigger />
-          <SetupProgressBannerTrigger />
-          <ShellBannerStrip />
           <DetailSplitHost
             primary={detail}
             secondaryTiles={splitTiles}
@@ -1426,6 +1448,15 @@ function ShellInner({
             onDropPage={(mode, side) => onDropSplitPage?.(mode, side)}
             enableDrop={!isMobile}
           />
+          <SidecarRecoveryTrigger />
+          <UpdateBannerTrigger />
+          <OpenCovenToolsBannerTrigger />
+          <CaveHomeMigrationBannerTrigger />
+          <SetupProgressBannerTrigger />
+          <div className="shell-notice-overlay">
+            <ShellBannerStrip />
+            {setupNotice}
+          </div>
         </main>
       </Panel>
       {desktopRightChat ? (
@@ -1483,11 +1514,15 @@ function ShellInner({
     // measured width by the Panel onResize callback, so the toggle drives
     // the Panel and the callback converges the aria state (cave-az3ha).
     if (panel.isCollapsed()) panel.expand();
-    else panel.collapse();
+    else { changeNavPin(false); panel.collapse(); }
   };
   const navToggle = (
-    <button
+    <CovenButton
       type="button"
+      variant="ghost"
+      size="icon"
+      density="compact"
+      disabled={!mounted}
       className={`shell-top-toggle shell-top-toggle--nav focus-ring${navOpen ? " shell-top-toggle--active" : ""}`}
       aria-label={chatContextual
         ? navOpen
@@ -1507,13 +1542,17 @@ function ShellInner({
       onClick={toggleNavPanel}
     >
       <Icon name={navOpen ? "ph:sidebar-simple-fill" : "ph:sidebar-simple"} width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
-    </button>
+    </CovenButton>
   );
   const rightChatToggle = (
     hasRightChat ? (
-      <button
+      <CovenButton
         ref={rightChatToggleRef}
         type="button"
+        variant="ghost"
+        size="icon"
+        density="compact"
+        disabled={!mounted}
         className={`shell-top-toggle shell-top-toggle--right focus-ring${rightChatOpen ? " shell-top-toggle--active" : ""}`}
         aria-label={rightChatOpen ? "Close Chat panel" : "Open Chat panel"}
         aria-expanded={rightChatOpen}
@@ -1531,37 +1570,9 @@ function ShellInner({
           width={CAVE_ICON_SIZE.shellToggle}
           height={CAVE_ICON_SIZE.shellToggle}
         />
-      </button>
+      </CovenButton>
     ) : null
   );
-  // Workspace owns its destination stack, while the other shell surfaces use
-  // browser history. Keep the app-scoped boundary controls intact there and
-  // reuse the shared browser controls everywhere else.
-  const historyNav = historyNavigation ? (
-      <div className="shell-top-history" role="group" aria-label="History">
-        <button
-          type="button"
-          className="shell-top-toggle focus-ring"
-          aria-label="Go back"
-          title={historyNavigation.canGoBack ? "Back" : "No previous destination"}
-          disabled={!historyNavigation?.canGoBack}
-          onClick={historyNavigation.goBack}
-        >
-          <Icon name="ph:caret-left" width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
-        </button>
-        <button
-          type="button"
-          className="shell-top-toggle focus-ring"
-          aria-label="Go forward"
-          title={historyNavigation.canGoForward ? "Forward" : "No next destination"}
-          disabled={!historyNavigation?.canGoForward}
-          onClick={historyNavigation.goForward}
-        >
-          <Icon name="ph:caret-right" width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
-        </button>
-      </div>
-    ) : <DesktopHistoryNav />;
-
   return (
     <div
       className="shell-frame flex h-full w-full flex-col"
@@ -1588,11 +1599,13 @@ function ShellInner({
       <div className="shell-top" data-tauri-drag-region="deep">
         <div className="shell-titlebar-drag-lane" data-tauri-drag-region="deep" aria-hidden="true" />
         {navToggle}
-        {historyNav}
+        <DesktopHistoryNav navigation={historyNavigation} />
         <div className="shell-top__bar" data-tauri-drag-region="deep">{renderedTopBar}</div>
+        <ConnectionStatusMenu />
         {rightChatToggle}
       </div>
       <div className="shell-body flex flex-1 min-h-0">
+        {mounted && !isMobile && !navOpen && <aside className="shell-compact-nav" aria-label="Compact sidebar">{nav}</aside>}
         {hasBottom ? (
           <Group
             className="flex-1 min-h-0"
@@ -1635,48 +1648,111 @@ function ShellInner({
 
 export const Shell = forwardRef<ShellHandle, Parameters<typeof ShellInner>[0]>(ShellInner);
 
+function ConnectionStatusMenu() {
+  const { banners, dismissBanner } = useShellBanners();
+  const connection = banners.find(banner => DAEMON_SHELL_BANNER_IDS.includes(banner.id));
+  return connection ? <ConnectionStatusControl key={connection.id} banner={connection} onDismiss={() => {
+    connection.onDismiss?.();
+    dismissBanner(connection.id);
+  }} /> : null;
+}
+
+function ConnectionStatusControl({ banner, onDismiss }: { banner: ShellBanner; onDismiss: () => void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  usePopoverInitialFocus(open, ".shell-connection-popover");
+  const action = banner.cta;
+  const displayed = action && banner.id === "daemon-offline" ? {
+    ...banner, cta: { ...action, onClick: () => { setOpen(false); action.onClick(); } },
+  } : banner;
+  return (
+    <>
+      <span role="status" className="sr-only">{banner.title}</span>
+      <CovenButton ref={trigger} type="button" variant="ghost" className="shell-connection-trigger"
+        aria-label={`Connection status — ${banner.title}`} title={banner.title}
+        aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="ph:plugs" width={16} aria-hidden /><span className="shell-connection-trigger__label">Connection</span>
+      </CovenButton>
+      <Popover open={open} onOpenChange={setOpen} anchorRef={trigger} placement="bottom-end"
+        className="shell-connection-popover" ariaLabel="Connection status">
+        <ShellBannerRow banner={displayed} onDismiss={() => {
+          trigger.current?.closest(".shell-top")?.querySelector<HTMLElement>(".shell-top__bar input, .shell-top__bar button")?.focus();
+          onDismiss();
+        }} />
+      </Popover>
+    </>
+  );
+}
+
 function ShellBannerStrip() {
   const { banners, dismissBanner } = useShellBanners();
   useEffect(() => {
     window.dispatchEvent(new Event("cave:native-webview-layout"));
   }, [banners]);
-  if (banners.length === 0) return null;
+  const notices = banners.filter(banner => !DAEMON_SHELL_BANNER_IDS.includes(banner.id));
+  if (notices.length === 0) return null;
   return (
-    <div className="shell-banner-strip">
-      {banners.map((b) => (
-        <div
-          key={b.id}
-          className={`shell-banner shell-banner--${b.severity}`}
-          role={b.severity === "error" ? "alert" : "status"}
-        >
-          <span className="shell-banner__title">{b.title}</span>
-          <UpdateReleaseNotes key={b.title} notes={b.releaseNotes} />
-          {b.detail ? (
-            <details className="shell-banner__detail">
-              <summary>Details</summary>
-              <code>{b.detail}</code>
-            </details>
-          ) : null}
-          {b.cta ? (
-            <button
-              type="button"
-              className="shell-banner__cta"
-              onClick={b.cta.onClick}
-            >
-              {b.cta.label}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="shell-banner__dismiss"
-            aria-label="Dismiss"
-            onClick={() => { b.onDismiss?.(); dismissBanner(b.id); }}
-            title="Dismiss"
-          >
-            <Icon name="ph:x" width={CAVE_ICON_SIZE.shellDismiss} height={CAVE_ICON_SIZE.shellDismiss} />
-          </button>
+    <section className="shell-banner-strip" aria-label="Notifications">
+      <div className="shell-banner-stack workspace-notice-surface">
+        {notices.map((banner) => (
+          <ShellBannerRow key={banner.releaseNotes ? `${banner.id}:${banner.title}` : banner.id} banner={banner} onDismiss={() => { banner.onDismiss?.(); dismissBanner(banner.id); }} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ShellBannerRow({ banner, onDismiss }: { banner: ShellBanner; onDismiss: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailId = useId();
+  const detailTrigger = useRef<HTMLButtonElement>(null);
+  const closeDetails = () => {
+    setExpanded(false);
+    detailTrigger.current?.focus();
+  };
+  usePopoverEscapeLayer(expanded, closeDetails);
+  const { severity, title, detail, cta } = banner;
+  const notes = banner.releaseNotes?.trim() ? banner.releaseNotes : undefined;
+  const hasDetails = Boolean(detail || notes);
+  const glyph = { warning: "ph:warning", error: "ph:warning-circle", info: "ph:info" } as const;
+
+  useEffect(() => { window.dispatchEvent(new Event("cave:native-webview-layout")); }, [expanded]);
+
+  return (
+    <div className={`shell-banner shell-banner--${severity}`} onKeyDown={(event) => {
+      if (expanded && event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        closeDetails();
+      }
+    }}>
+      <div className="shell-banner__inner">
+        <div className="shell-banner__message" role={severity === "error" ? "alert" : "status"}>
+          <span className="shell-banner__mark" aria-hidden><Icon name={glyph[severity]} width={16} height={16} /></span>
+          <span className="sr-only">{severity === "info" ? "Notice" : severity}. </span>
+          <span className="shell-banner__title">{title}</span>
         </div>
-      ))}
+        {(hasDetails || cta) && (
+          <div className="shell-banner__actions">
+            {hasDetails && (
+              <DisclosureButton ref={detailTrigger} className="shell-banner__toggle" expanded={expanded} aria-controls={detailId} onClick={() => setExpanded(!expanded)}>
+                {detail ? "Details" : "Release notes"}
+              </DisclosureButton>
+            )}
+            {cta && <Button className="shell-banner__cta" variant="secondary" size="sm" onClick={cta.onClick}>{cta.label}</Button>}
+          </div>
+        )}
+        <Button className="shell-banner__dismiss" variant="ghost" size="sm" aria-label="Dismiss" title="Dismiss" onClick={onDismiss}>
+          <Icon name="ph:x" width={CAVE_ICON_SIZE.shellDismiss} height={CAVE_ICON_SIZE.shellDismiss} />
+        </Button>
+        {hasDetails && (
+          <div className="shell-banner__detail" id={detailId} hidden={!expanded}>
+            <DisclosureSection>
+              {detail && <code>{detail}</code>}
+              {notes && <ReleaseNotesText notes={notes} />}
+            </DisclosureSection>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

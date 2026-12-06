@@ -78,11 +78,11 @@ assert.match(
   "only Quick Chat's latest non-local assistant turn can announce lifecycle changes",
 );
 // #6034: Quick Chat renders the shared Run details disclosure, so the
-// response metadata is a native <details> with a focusable summary.
+// response metadata uses the shared button and visible summary.
 const responseMetadataComponent = readFileSync(new URL("./response-run-details.tsx", import.meta.url), "utf8");
 assert.match(
   responseMetadataComponent,
-  /<details[\s\S]*?data-turn-run-details=\{true\}[\s\S]*?<summary className="focus-ring">/,
+  /<DisclosurePanel[\s\S]*?data-turn-run-details=\{true\}[\s\S]*?summary="Run details" preview=\{details\.facts/,
   "response metadata is a native disclosure with a focusable summary",
 );
 assert.doesNotMatch(
@@ -245,12 +245,12 @@ assert.match(
 // into a read-only badge that names the selection (dropdown only when unset).
 assert.match(
   source,
-  /selectedProject \? \(\s*<span[\s\S]*?aria-label=\{`Project: \$\{selectedProjectName\}, \$\{selectedProjectAccess\} access \(locked for this chat\)`\}[\s\S]*?\) : \(\s*<QuickChatSelect[\s\S]*?label="Project"/,
+  /projectLocked \? \(\s*<span[\s\S]*?aria-label=\{selectedProjectName \? `Project: \$\{selectedProjectName\}, \$\{selectedProjectAccess\} access \(locked for this chat\)`[\s\S]*?\}[\s\S]*?\) : \(\s*<QuickChatSelect[\s\S]*?label="Project"/,
   "a selected project renders as a locked read-only badge instead of the picker menu",
 );
 assert.match(
   source,
-  /title=\{selectedProject\.root\}/,
+  /title=\{selectedProject\?\.root\}/,
   "the locked project badge reveals the full root path on hover",
 );
 assert.match(
@@ -260,13 +260,13 @@ assert.match(
 );
 assert.match(
   source,
-  /projectsLoading && projects\.length === 0[\s\S]*label: "Loading projects…"/,
+  /projectsLoading \|\| projectsError[\s\S]*?"Loading projects…"/,
   "project select shows a loading placeholder while scoped projects are fetching",
 );
 assert.doesNotMatch(
   source,
-  /label: "No project"/,
-  "quick chat must not offer a project-free launch",
+  /label: "Familiar workspace"/,
+  "quick chat offers registered projects",
 );
 assert.match(
   source,
@@ -457,8 +457,8 @@ assert.match(
 );
 assert.match(
   source,
-  /onSend\(attachments\.map\(\(\{ id: _id, \.\.\.attachment \}\) => attachment\)\);\s*\n\s*clearAttachments\(\)/,
-  "send strips the local chip id and clears staging (mirrors the chat composer)",
+  /onSend\(attachments\.map\(\(\{ id: _id, \.\.\.attachment \}\) => attachment\), \(\) => \{\s*for \(const attachment of attachments\) removeAttachment\(attachment\.id\)/,
+  "send strips local chip IDs and removes only accepted attachments after context validation",
 );
 assert.match(
   source,
@@ -560,12 +560,12 @@ assert.match(
   assert.ok(launchGateIndex < queueIndex, "an invalid quick-chat send is rejected before queue or draft mutation");
   assert.match(
     hook,
-    /target\.familiarId !== selectedFamiliarId && !activeSendRef\.current[\s\S]*setSelectedProjectRoot\(null\)[\s\S]*setDraft\(raw\)[\s\S]*Choose a project/,
+    /target\.familiarId !== selectedFamiliarId && !activeSendRef\.current[\s\S]*setSelectedProjectRoot\(undefined\)[\s\S]*setDraft\(raw\)[\s\S]*Review the project/,
     "an @mention familiar switch clears the old project and preserves the draft before any launch",
   );
   assert.match(
     hook,
-    /projectRoot: selectedProjectRoot \?\? undefined/,
+    /projectRoot: selectedProjectRoot,/,
     "quick chat forwards the selected project root to the chat bridge",
   );
   assert.match(
@@ -618,5 +618,112 @@ assert.match(
     "routine response metadata cannot hide the empty-success fallback",
   );
 }
+
+// ── #6421: a held send explains itself ──────────────────────────────────────
+{
+  const quickChatCss = readFileSync(new URL("../styles/quick-chat.css", import.meta.url), "utf8");
+  assert.match(
+    quickHook,
+    /projectLaunchMessage: string;[\s\S]*return \{[\s\S]*projectLaunchReady,\s*\n\s*projectLaunchMessage,/,
+    "the hook exposes the launch reason it already writes to error on a refused send",
+  );
+  assert.match(
+    source,
+    /const sendBlockedReason =\s*canSend && !launchReady && !slashDraft && !disabled \? launchBlockedReason \|\| null : null;/,
+    "the reason shows only when there is something to send, the gate holds it and it is not a local /command",
+  );
+  assert.match(
+    source,
+    /\{sendBlockedReason \? \(\s*\n\s*<p id=\{sendHintId\} className="quick-chat-send-hint">/,
+    "the reason renders as visible text with a stable id",
+  );
+  assert.match(
+    source,
+    /aria-describedby=\{sendBlockedReason \? sendHintId : undefined\}\s*\n\s*placeholder=/,
+    "the message field is described by the reason",
+  );
+  assert.match(
+    source,
+    /disabled=\{disabled \|\| !canDispatch\}\s*\n\s*aria-describedby=\{sendBlockedReason \? sendHintId : undefined\}/,
+    "the disabled Send is described by the same reason",
+  );
+  assert.match(
+    source,
+    /if \(!disabled && canDispatch\) send\(\);\s*\n\s*else if \(sendBlockedReason\) announce\(sendBlockedReason\);/,
+    "Enter on a held message announces the reason instead of doing nothing",
+  );
+  assert.match(
+    source,
+    /if \(sendBlockedReason && announcedBlockRef\.current !== sendBlockedReason\) \{\s*\n\s*announce\(sendBlockedReason\);/,
+    "the reason is announced once when it appears, not on every keystroke",
+  );
+  assert.match(
+    source,
+    /const sendBlocked = sendBlockedReason !== null;\s*\n\s*useEffect\(\(\) => \{\s*\n\s*onSendBlockedChange\?\.\(sendBlocked\);\s*\n\s*\}, \[onSendBlockedChange, sendBlocked\]\);/,
+    "the composer reports exactly the held state that renders the hint, so the project picker can follow it",
+  );
+  assert.match(
+    source,
+    /className=\{projectAttention \? "flex-1 quick-chat-select--attention" : "flex-1"\}\s*\n\s*ariaDescribedBy=\{projectAttention \? projectHintId : undefined\}/,
+    "the project picker is marked and described while a draft waits on it",
+  );
+  assert.match(
+    source,
+    /ariaDescribedBy=\{projectAttention \? projectHintId : undefined\}\s*\n\s*triggerIcon="ph:folder"/,
+    "the closed project trigger carries the folder glyph so it reads as the project field",
+  );
+  assert.doesNotMatch(
+    source,
+    /\{ value: "__none__", label: "Familiar workspace" \}/,
+    "the picker has no synthetic workspace choice",
+  );
+  assert.match(
+    primitives,
+    /const glyph = selected\?\.icon \?\? triggerIcon;[\s\S]{0,200}selected\?\.leading \?\? \(glyph \?/,
+    "an option's own glyph wins; the trigger glyph only fills a placeholder",
+  );
+  assert.match(
+    primitives,
+    /aria-describedby=\{ariaDescribedBy\}/,
+    "QuickChatSelect forwards its description to the shared StandardSelect trigger",
+  );
+  assert.match(
+    source,
+    /import "@\/styles\/cave-composer\.css";[\s\S]{0,800}import "@\/styles\/quick-chat\.css";/,
+    "Quick Chat's sheet is component-imported after the composer sheets it overrides",
+  );
+  assert.match(
+    quickChatCss,
+    /@media \(pointer: fine\) \{\s*\n\s*\.quick-chat-overlay__actions \.composer-enhance-control__segment \{\s*\n\s*height: revert-layer;\s*\n\s*min-width: revert-layer;/,
+    "on a fine pointer the narrow tray keeps Enhance at Send's height instead of the phone touch target",
+  );
+  assert.match(
+    quickChatCss,
+    /\.quick-chat-meta-chip__value \{\s*\n\s*color: var\(--text-primary\);/,
+    "a footer chip's value outranks its key in every palette",
+  );
+  assert.doesNotMatch(
+    quickChatCss,
+    /\.quick-chat-meta-chip__key \{[^}]*--text-muted/,
+    "--text-muted is brighter than the chip's --text-secondary in Coven dark, so it would make the key outshine the value",
+  );
+}
+
+// ── #6421: empty-state keyboard hints ───────────────────────────────────────
+assert.doesNotMatch(
+  thread,
+  /Replies stream right here · @name to switch familiar · Enter to send/,
+  "the run-on hint sentence that orphaned \"send\" is gone",
+);
+assert.match(
+  thread,
+  /\{ key: "@", action: "switch familiar" \},\s*\n\s*\{ key: "\/", action: "commands" \},\s*\n\s*\{ key: "Enter", action: "send" \},/,
+  "the empty state names @, / and Enter as keycap hints",
+);
+assert.match(
+  thread,
+  /<kbd className="quick-chat-reco__kbd">\{key\}<\/kbd>/,
+  "the keycaps reuse Quick Chat's existing kbd treatment",
+);
 
 console.log("quick-chat-controls.test.ts OK");

@@ -39,7 +39,7 @@ assert.match(
 );
 assert.match(
   source,
-  /<input[\s\S]*type="search"[\s\S]*className="menu-bar__search-input"/,
+  /<Input[\s\S]*type="search"[\s\S]*className="menu-bar__search-input\b/,
   "desktop menu bar search should be a real input",
 );
 assert.match(
@@ -122,7 +122,7 @@ assert.doesNotMatch(
   /onViewTasks|taskCount|TASKS_LABEL|ph:kanban|workspacePageDefinition\("board"\)/,
   "the menu bar carries no Tasks button, count, label, or registry lookup",
 );
-// cave-l9slw: the Rituals button is gone from this bar. The surface it landed
+// cave-l9slw: the Routines button is gone from this bar. The surface it landed
 // on (workspace mode "inbox" — calendar + crons) is unchanged and still reached
 // from the home dashboard, the mobile bottom tabs, the ⌘K palette and the tray.
 // Assert the removal is complete, including the needs-you count it badged: a
@@ -130,7 +130,7 @@ assert.doesNotMatch(
 assert.doesNotMatch(
   source,
   /onViewSchedules|scheduleNeedsCount|RITUALS_LABEL|ph:calendar-check/,
-  "the menu bar carries no Rituals button, badge count, or label",
+  "the menu bar carries no Routines button, badge count, or label",
 );
 // Still true, and still worth pinning: whatever this bar does carry must not
 // claim to be an Inbox, because no inbox surface exists to land on (inbox
@@ -311,8 +311,8 @@ assert.match(
 );
 assert.match(
   workspace,
-  /<AskSalemView familiars=\{familiars\} activeFamiliarId=\{activeId\} \/>/,
-  "Salem should remain available as a registered page in the drag-to-split pane",
+  /<AskSalemView \/>/,
+  "legacy Salem panes render only the retirement notice without a familiar binding",
 );
 assert.doesNotMatch(
   workspace,

@@ -1,9 +1,7 @@
 import type { Page } from "@playwright/test";
+import { FIRST_PROJECT_GATE_PENDING_KEY } from "../../src/lib/first-project-gate-retry";
 
-/** Seed a daemon-less Cave with one familiar (Cody) and no projects. With
- *  `activeFamiliar` (the default) Cody is the active familiar, which opens the
- *  first-project gate on Home and Chat by itself; without it the gate waits
- *  for an explicit request (#5982). */
+/** One familiar with no registered projects. */
 export async function seedFirstProjectGate(page: Page, options: { activeFamiliar?: boolean } = {}) {
   const activeFamiliar = options.activeFamiliar ?? true;
   await page.context().addCookies([
@@ -25,12 +23,19 @@ export async function seedFirstProjectGate(page: Page, options: { activeFamiliar
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
 }
 
-/** Boot Cave with one active familiar and no projects, which opens the
- *  first-project gate on Home and Chat. Daemon-less: routes are mocked. */
-export async function openFirstProjectGate(page: Page, path = "/?mode=chat") {
+/** An earlier version registered this project but did not finish the grant. */
+export async function openFirstProjectGate(page: Page) {
   await seedFirstProjectGate(page);
-  await page.goto(path);
-  const gate = page.getByRole("dialog", { name: "Create your first project" });
+  const project = { id: "retry-project", name: "Retry project", root: "/tmp/retry-project" };
+  await page.addInitScript(({ key, snapshot }) => {
+    sessionStorage.setItem(key, JSON.stringify(snapshot));
+  }, { key: FIRST_PROJECT_GATE_PENDING_KEY, snapshot: { familiarId: "cody", project } });
+  await page.route("**/api/projects**", (route) => {
+    const scoped = new URL(route.request().url()).searchParams.has("familiarId");
+    return route.fulfill({ json: { ok: true, projects: scoped ? [] : [project] } });
+  });
+  await page.goto("/?mode=home");
+  const gate = page.getByRole("dialog", { name: "Give this familiar project access" });
   await gate.waitFor({ timeout: 60_000 });
   return gate;
 }

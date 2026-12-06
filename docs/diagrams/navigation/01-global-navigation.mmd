@@ -30,9 +30,9 @@ flowchart TB
 
     DESKTOP --> DTOP["Top bar"]:::menu
     DTOP --> HISTORY["Back · Forward"]:::utility
-    DTOP --> SEARCH["Search / Ask Salem · ⌘K"]:::launcher
+    DTOP --> SEARCH["Search Cave · ⌘K"]:::launcher
     DTOP --> QUICK["Quick chat · ⌘J"]:::launcher
-    DTOP --> DTASK["Enhance · Tasks · Rituals"]:::launcher
+    DTOP --> DTASK["Enhance · Tasks · Routines"]:::launcher
 
     DESKTOP --> DSIDE["Left navigation"]:::menu
     DSIDE --> SCOPE["Familiar scope switcher"]:::launcher
@@ -41,7 +41,7 @@ flowchart TB
     DAILY --> HOME["Home · ⌘1"]:::surface
     DAILY --> CHAT["Chat · ⌘2"]:::surface
     DAILY --> TASKS["Tasks · ⌘3"]:::surface
-    DAILY --> RITUALS["Rituals · ⌘4"]:::surface
+    DAILY --> RITUALS["Routines · ⌘4"]:::surface
     DSIDE --> QUIET["Quiet destinations"]:::group
     QUIET --> MEMORIES["Memories"]:::surface
     QUIET --> MARKET["Marketplace"]:::surface
@@ -54,7 +54,7 @@ flowchart TB
 
     MOBILE --> MTOP["Mobile top bar"]:::menu
     MTOP --> DRAWER["Navigation drawer"]:::launcher
-    MTOP --> MSEARCH["Search / Ask Salem"]:::launcher
+    MTOP --> MSEARCH["Search Cave"]:::launcher
     MTOP --> MSCOPE["Familiar switcher"]:::launcher
     MTOP --> MCHAT["Quick chat"]:::launcher
     MTOP --> MACTIONS["More actions<br/>Enhance · View tasks"]:::menu
@@ -65,7 +65,7 @@ flowchart TB
     MBOTTOM --> MHOME["Home"]:::surface
     MBOTTOM --> MCHAT2["Chat"]:::surface
     MBOTTOM --> MBOARD["Tasks"]:::surface
-    MBOTTOM --> MRITES["Rituals"]:::surface
+    MBOTTOM --> MRITES["Routines"]:::surface
   end
 
   subgraph HIDDEN["On-demand modes and typed aliases · MODE_ALIASES, workspace-mode.ts"]
@@ -104,7 +104,7 @@ flowchart TB
     ROOT --> WEAVES["Weaves · /weaves"]:::route
     ROOT --> QCHAT["Tray / notch quick chat · /quick-chat"]:::route
     REPORT --> REPORTBACK["Breadcrumb: Dashboard<br/>Actions: Dashboard · Home"]:::utility
-    FANALYTICS --> ANALYTICSRAIL["Analytics route rail<br/>Home · Chat · Tasks · Rituals · Journal<br/>Memories · Marketplace · GitHub · Dashboard"]:::menu
+    FANALYTICS --> ANALYTICSRAIL["Analytics route rail<br/>Home · Chat · Tasks · Routines · Journal<br/>Memories · Marketplace · GitHub · Dashboard"]:::menu
     FPROFILE --> ANALYTICSRAIL
     PROFILE --> ANALYTICSRAIL
     PROPOSALS --> BACKHOME["Breadcrumb → CovenCave"]:::utility

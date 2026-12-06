@@ -68,67 +68,17 @@ assert.doesNotMatch(
 assert.doesNotMatch(homeSidebar, /<ProjectPicker/, "the Home rail does not mount ProjectPicker directly");
 assert.doesNotMatch(chatSidebar, /<ProjectPicker/, "the Chat rail does not mount ProjectPicker directly");
 
-// Desktop uses one compact fast-switcher. Mobile keeps the fuller stacked
-// project/familiar controls through WorkspaceContextSwitcher.
-assert.match(
-  railHeader,
-  /import \{ SidebarScopeSelector \} from "@\/components\/sidebar-scope-selector";/,
-  "the shared header imports the compact sidebar scope selector",
-);
-assert.match(railHeader, /<SidebarScopeSelector/, "the shared header renders SidebarScopeSelector");
-assert.match(
-  railHeader,
-  /className="rail-header__scope rail-header__scope--desktop"[\s\S]*?\{compactScope\}/,
-  "desktop renders the compact selector in its own responsive row",
-);
-assert.match(
-  railHeader,
-  /className="rail-header__scope rail-header__scope--mobile"[\s\S]*?\{mobileScope\}/,
-  "mobile retains the full context controls in its own responsive row",
-);
-assert.doesNotMatch(
-  railHeader,
-  /<FamiliarSwitcher/,
-  "the shared header delegates selection instead of mounting FamiliarSwitcher directly",
-);
-assert.match(
-  sidebarScopeSelector,
-  /<PopoverLabel>Projects<\/PopoverLabel>[\s\S]*?<PopoverLabel>Familiars<\/PopoverLabel>/,
-  "the compact popover groups project choices before familiar choices",
-);
-assert.match(
-  sidebarScopeSelector,
-  /onSelect=\{\(\) => closeAnd\(\(\) => onProjectChange\(entry\.id\)\)\}/,
-  "project rows invoke the existing project callback and close",
-);
-assert.match(
-  sidebarScopeSelector,
-  /closeAnd\(\(\) => onSelectFamiliar\(familiar\.id\)\)/,
-  "familiar rows invoke the existing familiar callback and close",
-);
-assert.match(
-  sidebarScopeSelector,
-  /aria-label=\{`Switch project or familiar — current: \$\{scopeLabel\}`\}/,
-  "the icon-only rail state retains a complete accessible name",
-);
-assert.match(
-  sidebarScopeSelector,
-  /projectId \? projectCrew : allFamiliars/,
-  "project scope fails closed to project crew instead of leaking the global familiar list",
-);
-assert.match(
-  sidebarScopeSelector,
-  /useEffect\(\(\) => \{\s*if \(disabled\) setOpen\(false\);\s*\}, \[disabled\]\);/,
-  "disabling the selector clears stored open state so it cannot reopen after loading",
-);
+assert.match(railHeader, /<WorkspaceContextSwitcher/);
+assert.doesNotMatch(railHeader, /<SidebarScopeSelector|<ProjectPicker/);
+assert.match(railHeader, /allFamiliars=\{familiars\}/);
 // Only the one host that mounts the header carries contextMode. "mobile"
 // because the desktop project/familiar pickers live in the title bar (#4967)
 // and rendering them here as well showed the same two controls twice.
 for (const [name, sidebar] of [["Home", homeSidebar]]) {
   assert.match(
     sidebar,
-    /contextMode="mobile"/,
-    `the ${name} rail scopes its context row to mobile`,
+    /contextMode=\{mode === "chat" \? "hidden" : "mobile"\}/,
+    `the ${name} rail keeps mobile context outside Chat and hides it on Chat`,
   );
 }
 
@@ -335,110 +285,7 @@ assert.match(railHeaderCss, /\.shell-nav--rail \.rail-header/, "the shared heade
 assert.match(railHeaderCss, /@media \(max-width: 1023px\)/, "the shared header meets the mobile touch target");
 assert.match(railHeader, /className="rail-header__new focus-ring"/, "the primary action carries the shared focus ring");
 
-// ── createProjectOrThrow: optional, no throwing default ─────────────────────
-// Task 6 callers will provide this; before Task 6 the prop is simply absent
-// (undefined). A throwing default in the component itself would fire at the
-// first render whenever the caller omits it, which is exactly what the
-// transitional period requires not happen.
-assert.doesNotMatch(
-  railHeader,
-  /createProjectOrThrow\s*=\s*async[\s\S]*?throw new Error/,
-  "SidebarRailHeader must not inject a throwing default for createProjectOrThrow",
-);
-// The type declares it optional (?:); the destructuring carries no default so
-// the prop is genuinely undefined when the caller omits it.
-assert.match(
-  railHeader,
-  /createProjectOrThrow\?:/,
-  "createProjectOrThrow is declared optional in SidebarRailHeaderProps",
-);
-assert.doesNotMatch(
-  railHeader,
-  /createProjectOrThrow\s*=\s*(async\s*)?\(/,
-  "createProjectOrThrow destructuring carries no default value",
-);
-// The optional prop threads through to WorkspaceContextSwitcher unchanged.
-assert.match(
-  railHeader,
-  /createProjectOrThrow=\{createProjectOrThrow\}/,
-  "the optional createProjectOrThrow is passed through to WorkspaceContextSwitcher",
-);
-
-// ── Module-level stable identities — no render-local allocations ─────────────
-// Arrays/sets/functions created during render have a new identity on every call,
-// forcing downstream consumers to re-render needlessly. All stable fallbacks for
-// Task6 props must be module-level constants, never inline defaults.
-assert.match(
-  railHeader,
-  /^const EMPTY_PROJECTS: CaveProject\[\] = \[\];/m,
-  "EMPTY_PROJECTS is a module-level stable constant",
-);
-assert.match(
-  railHeader,
-  /^const EMPTY_CREW: ResolvedFamiliar\[\] = \[\];/m,
-  "EMPTY_CREW is a module-level stable constant",
-);
-assert.match(
-  railHeader,
-  /^const EMPTY_SELECTED_FAMILIAR_IDS: ReadonlySet<string> = new Set<string>\(\);/m,
-  "EMPTY_SELECTED_FAMILIAR_IDS is a module-level stable constant",
-);
-assert.doesNotMatch(
-  railHeader,
-  /onProjectChange\s*=\s*\(\s*\)\s*=>/,
-  "onProjectChange must not have an inline arrow-function default — use the module-level NOOP",
-);
-assert.doesNotMatch(
-  railHeader,
-  /reloadProjects\s*=\s*\(\s*\)\s*=>/,
-  "reloadProjects must not have an inline arrow-function default — use the module-level NOOP",
-);
-assert.doesNotMatch(
-  railHeader,
-  /selectedFamiliarIds \?\? new Set\(\)/,
-  "selectedFamiliarIds must not fall back to an inline new Set() — use EMPTY_SELECTED_FAMILIAR_IDS",
-);
-assert.match(
-  railHeader,
-  /selectedFamiliarIds \?\? EMPTY_SELECTED_FAMILIAR_IDS/,
-  "selectedFamiliarIds falls back to the stable module-level constant",
-);
-
-// ── workspaceContextReady: Task6 readiness fail-closed ──────────────────────
-// The component detects when Task6 callers have wired all required props.
-// Until then both controls are forced loading so no fake no-op selector appears.
-assert.match(
-  railHeader,
-  /const workspaceContextReady/,
-  "workspaceContextReady is derived to detect Task6 prop wiring",
-);
-assert.match(
-  railHeader,
-  /projects !== undefined/,
-  "readiness requires projects to be supplied",
-);
-assert.match(
-  railHeader,
-  /projectId !== undefined/,
-  "readiness requires projectId to be supplied (null is ok, undefined is not)",
-);
-// createProjectOrThrow must NOT be part of readiness — creation can be unavailable.
-assert.doesNotMatch(
-  railHeader,
-  /createProjectOrThrow !== undefined/,
-  "createProjectOrThrow must not appear in the workspaceContextReady check",
-);
-// Both controls are forced loading when context is not ready.
-assert.match(
-  railHeader,
-  /projectLoading=\{!workspaceContextReady/,
-  "project control is forced loading when context is not ready",
-);
-assert.match(
-  railHeader,
-  /projectCrewLoading=\{!workspaceContextReady/,
-  "crew control is forced loading when context is not ready",
-);
+assert.match(railHeader, /selectedFamiliarIds \?\? EMPTY_SELECTED_FAMILIAR_IDS/);
 
 // ── Crew trigger border: quiet rail chrome ───────────────────────────────────
 assert.match(

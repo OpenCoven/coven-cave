@@ -21,6 +21,7 @@ const ENABLED_MENU_ITEM_SELECTOR =
  *  small popover on the kebab. Item lists come from the pure
  *  chat-session-menu-model so the contents are testable without React. */
 export function SessionOverflowMenu({
+  familiarId,
   projects,
   projectId,
   onProjectChange,
@@ -30,6 +31,8 @@ export function SessionOverflowMenu({
   sessionId,
   hasTurns,
   onOpenDebug,
+  onOpenGuidance,
+  guidanceLabel = "Working with familiars",
   promotableFamiliars,
   onPromoteToCoven,
   reflecting,
@@ -37,6 +40,7 @@ export function SessionOverflowMenu({
   deleting = false,
   onDelete,
 }: {
+  familiarId: string;
   projects: CaveProject[];
   projectId: string | null;
   onProjectChange: (value: string) => void;
@@ -51,6 +55,8 @@ export function SessionOverflowMenu({
   /** Gates the Show-thinking toggle — pointless on an empty transcript. */
   hasTurns: boolean;
   onOpenDebug: () => void;
+  onOpenGuidance?: () => void;
+  guidanceLabel?: string;
   promotableFamiliars: Familiar[];
   onPromoteToCoven: (familiarId: string) => void;
   /** Reflect-on-thread (absent when the familiar has no id). */
@@ -232,6 +238,7 @@ export function SessionOverflowMenu({
                 ))}
               </Fragment>
             ))}
+            {onOpenGuidance ? <><PopoverSeparator /><PopoverItem onSelect={() => { close(); onOpenGuidance(); }}>{guidanceLabel}</PopoverItem></> : null}
             {promotableFamiliars.length > 0 ? (
               <>
                 <PopoverSeparator />
@@ -274,6 +281,7 @@ export function SessionOverflowMenu({
       </Popover>
       <ProjectPickerPopover
         open={projectPickerOpen}
+        preferenceFamiliarId={familiarId}
         onOpenChange={setProjectPickerOpen}
         anchorRef={triggerRef}
         projects={projects}

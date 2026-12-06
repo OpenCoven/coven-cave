@@ -1,11 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SearchField } from "@opencoven/ui/components/search-field";
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { CollapsedInnerRail } from "@/components/ui/collapsed-inner-rail";
 import { UndoToast } from "@/components/ui/undo-toast";
 import { useUndoDelete } from "@/lib/use-undo-delete";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -114,6 +118,8 @@ export function JournalEntries({
   const { announce } = useAnnouncer();
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  const railContentId = useId();
+  const railToggleRef = useRef<HTMLButtonElement>(null);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
   useEffect(() => {
@@ -134,6 +140,7 @@ export function JournalEntries({
       }
       return next;
     });
+    requestAnimationFrame(() => railToggleRef.current?.focus({ preventScroll: true }));
   }, []);
   // The prompt editor is a collapsed-by-default disclosure; its open state is
   // remembered locally so a person who tunes it keeps it at hand.
@@ -529,21 +536,28 @@ export function JournalEntries({
 
   return (
     <div className="journal-list">
-      <aside className="journal-list__rail" data-collapsed={railCollapsed ? "true" : undefined}>
-        <Button
-          variant="ghost"
-          size="xs"
-          className="journal-list__rail-toggle"
-          leadingIcon={railCollapsed ? "ph:caret-right" : "ph:caret-left"}
-          aria-expanded={!railCollapsed}
-          aria-controls="journal-day-rail-content"
-          aria-label={railCollapsed ? "Expand journal entries" : "Collapse journal entries"}
-          title={railCollapsed ? "Expand journal entries" : "Collapse journal entries"}
-          onClick={toggleRail}
-        />
-        <div id="journal-day-rail-content" className="journal-list__rail-content" hidden={railCollapsed}>
-          <button
-            type="button"
+      <aside className="journal-list__rail" aria-label="Journal entries" data-collapsed={railCollapsed ? "true" : undefined}>
+        {railCollapsed ? (
+          <CollapsedInnerRail ref={railToggleRef} label="Entries" action="Expand journal entries" controls={railContentId} onOpen={toggleRail} />
+        ) : (
+          <CovenButton
+            ref={railToggleRef}
+            variant="ghost"
+            className="journal-list__rail-toggle cnav__title-row focus-ring"
+            aria-expanded
+            aria-controls={railContentId}
+            aria-label="Collapse journal entries"
+            title="Collapse journal entries"
+            onClick={toggleRail}
+          >
+            <span className="cnav__title">Entries</span>
+            <Icon className="cnav__title-toggle" name="ph:sidebar-simple" width={15} aria-hidden />
+          </CovenButton>
+        )}
+        <div id={railContentId} className="journal-list__rail-content" hidden={railCollapsed}>
+          <Button
+            variant="secondary"
+            size="sm"
             className={`journal-entry-gen${generating ? " is-generating" : ""}`}
             aria-busy={generating}
             disabled={generateBlocked || generating}
@@ -558,7 +572,7 @@ export function JournalEntries({
                     : undefined
             }
           >
-            <Icon name="ph:sparkle" aria-hidden />
+            <Icon name="ph:sparkle" width={14} aria-hidden />
             {generateLabel}
             {/* The disabled reason lived only in title= (hover-only) — AT and
                 keyboard users get it in the accessible name too (cave-t1ou).
@@ -571,16 +585,14 @@ export function JournalEntries({
             ) : !generating && selected.date !== today ? (
               <span className="sr-only">, unavailable — select today to generate</span>
             ) : null}
-          </button>
-          <div className="journal-list__cap">Your days</div>
+          </Button>
           {days.length > 0 ? (
-            <input
-              type="search"
+            <SearchField
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter entries…"
               aria-label="Filter journal entries"
-              className="ui-search-field journal-list__filter focus-ring-inset"
+              className="min-w-0"
             />
           ) : null}
           {daysError ? (
@@ -615,7 +627,7 @@ export function JournalEntries({
                 const isRowSelected = rowKey === selectedKey;
                 return (
                   <li key={rowKey}>
-                    <button
+                    <CovenButton variant="ghost"
                       type="button"
                       className={`journal-day${isRowSelected ? " is-selected" : ""}`}
                       aria-current={isRowSelected ? "true" : undefined}
@@ -628,7 +640,7 @@ export function JournalEntries({
                         {d.reflectedBy ? <span className="journal-day__by">{familiarName(d.reflectedBy)}</span> : null}
                       </span>
                       <span className="journal-day__prev" title={d.preview || undefined}>{d.preview || "—"}</span>
-                    </button>
+                    </CovenButton>
                   </li>
                 );
               })}
@@ -650,10 +662,11 @@ export function JournalEntries({
             subtitle={
               <>
                 <span className="journal-gen-error__hint">{genErrorCopy.hint}</span>
-                <details className="journal-details">
-                  <summary>Details</summary>
-                  <code>{genErrorCopy.detail}</code>
-                </details>
+                <Disclosure className="journal-details" summary="Details" preview="Generation error">
+                  <DisclosureSection>
+                    <code>{genErrorCopy.detail}</code>
+                  </DisclosureSection>
+                </Disclosure>
               </>
             }
             actions={
@@ -877,14 +890,13 @@ export function JournalEntries({
               <div className="journal-prompt">
                 <div className="journal-prompt__head">
                   <h4 className="journal-entry__sec journal-entry__sec-heading">
-                    <button
+                    <button data-disclosure-trigger="verb"
                       type="button"
                       className="journal-prompt__toggle focus-ring"
                       aria-expanded={promptOpen}
                       aria-controls="journal-prompt-panel"
                       onClick={togglePrompt}
                     >
-                      <Icon name={promptOpen ? "ph:caret-down" : "ph:caret-right"} width={11} aria-hidden />
                       Customize the prompt
                     </button>
                   </h4>
@@ -894,7 +906,7 @@ export function JournalEntries({
                     </button>
                   ) : null}
                 </div>
-                <div id="journal-prompt-panel" className="journal-prompt__panel" hidden={!promptOpen}>
+                <div data-disclosure-content="" id="journal-prompt-panel" className="journal-prompt__panel" hidden={!promptOpen}>
                   <div className="journal-prompt__editor">
                     <div ref={promptHlRef} className="journal-prompt__hl" aria-hidden>
                       {splitPromptSegments(journalPrompt).map((seg, i) =>

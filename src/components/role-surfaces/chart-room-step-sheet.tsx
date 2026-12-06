@@ -9,6 +9,9 @@
  * dependency is a place something goes, and it should look like one.
  */
 
+import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useRef, type CSSProperties } from "react";
 import { Icon } from "@/lib/icon";
 import { useFocusTrap } from "@/lib/use-focus-trap";
@@ -133,7 +136,7 @@ export function ChartRoomStepSheet({
 
   return (
     <div className="cr-modal">
-      <button type="button" className="cr-modal__scrim" aria-label="Close step" onClick={onClose} />
+      <DialogBackdrop aria-label="Close step" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
@@ -146,13 +149,13 @@ export function ChartRoomStepSheet({
           <StateTag state={step.state} />
           <span className="cr-mono">{owner?.name ?? "unassigned"}</span>
           <span className="cr-lens__spacer" />
-          <button type="button" className="cr-icon-btn focus-ring" aria-label="Close" onClick={onClose}>
+          <CovenButton variant="ghost" density="compact" size="icon" type="button" className="focus-ring" aria-label="Close" onClick={onClose}>
             <Icon name="ph:x" width={13} height={13} aria-hidden />
-          </button>
+          </CovenButton>
         </header>
 
         <div className="cr-modal__body">
-          <input
+          <CovenInput
             className="cr-sheet__title focus-ring"
             value={step.title}
             aria-label="Step title"
@@ -166,14 +169,16 @@ export function ChartRoomStepSheet({
               <span className="cr-help__body">{recommendation.text}</span>
             </span>
             {recommendation.action && recommendation.actionLabel ? (
-              <button
+              <CovenButton
+                variant="primary"
+                density="compact"
                 type="button"
-                className="cr-btn cr-btn--primary focus-ring"
+                className="cr-btn--primary focus-ring"
                 disabled={saving}
                 onClick={() => onRecommendation(recommendation.action as ChartProposalAction)}
               >
                 <Icon name="ph:check" width={10} height={10} aria-hidden /> {recommendation.actionLabel}
-              </button>
+              </CovenButton>
             ) : null}
           </div>
 
@@ -280,14 +285,17 @@ export function ChartRoomStepSheet({
                     primary
                   </span>
                 ) : null}
-                <button
+                <CovenButton
+                  variant="destructive-ghost"
+                  density="compact"
+                  size="icon"
                   type="button"
-                  className="cr-icon-btn cr-icon-btn--danger focus-ring"
+                  className="focus-ring"
                   aria-label={`Unlink ${upstream?.title ?? edge.needs}`}
                   onClick={() => onUnlink(edge.needs)}
                 >
                   <Icon name="ph:x" width={11} height={11} aria-hidden />
-                </button>
+                </CovenButton>
               </span>
             ))}
             {step.external.map((blocker) => (
@@ -298,7 +306,7 @@ export function ChartRoomStepSheet({
                 <span className="cr-mono">{blocker.state}</span>
               </span>
             ))}
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-conn__trigger focus-ring"
               aria-expanded={upstreamOpen}
@@ -307,7 +315,6 @@ export function ChartRoomStepSheet({
               <Icon name="ph:link" width={11} height={11} aria-hidden />
               {upstreams.length > 0 ? "Add another dependency" : "Link a dependency"}
               <span className="cr-lens__spacer" />
-              <Icon name={upstreamOpen ? "ph:caret-up" : "ph:caret-down"} width={10} height={10} aria-hidden />
             </button>
             {upstreamOpen ? (
               <Picker
@@ -343,17 +350,20 @@ export function ChartRoomStepSheet({
                   {other.title}
                 </button>
                 <StateTag state={other.state} />
-                <button
+                <CovenButton
+                  variant="destructive-ghost"
+                  density="compact"
+                  size="icon"
                   type="button"
-                  className="cr-icon-btn cr-icon-btn--danger focus-ring"
+                  className="focus-ring"
                   aria-label={`Cut the connection to ${other.title}`}
                   onClick={() => onCut(other.id)}
                 >
                   <Icon name="ph:x" width={11} height={11} aria-hidden />
-                </button>
+                </CovenButton>
               </span>
             ))}
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-conn__trigger focus-ring"
               aria-expanded={downstreamOpen}
@@ -362,7 +372,6 @@ export function ChartRoomStepSheet({
               <Icon name="ph:plus" width={11} height={11} aria-hidden />
               {downstream.length > 0 ? "Connect another step" : "Connect a step"}
               <span className="cr-lens__spacer" />
-              <Icon name={downstreamOpen ? "ph:caret-up" : "ph:caret-down"} width={10} height={10} aria-hidden />
             </button>
             {downstreamOpen ? (
               <Picker
@@ -377,19 +386,21 @@ export function ChartRoomStepSheet({
         </div>
 
         <div className="cr-modal__foot">
-          <button type="button" className="cr-btn focus-ring" onClick={onFocusCard}>
+          <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onFocusCard}>
             <Icon name="ph:kanban" width={11} height={11} aria-hidden /> Open on the board
-          </button>
+          </CovenButton>
           <span className="cr-lens__spacer" />
-          <button
+          <CovenButton
+            variant="outline"
+            density="compact"
             type="button"
-            className="cr-btn focus-ring"
+            className="focus-ring"
             disabled={saving}
             title="Remove this card from the board and cut every link into it"
             onClick={onDelete}
           >
             <Icon name="ph:trash" width={11} height={11} aria-hidden /> Remove
-          </button>
+          </CovenButton>
         </div>
       </div>
     </div>

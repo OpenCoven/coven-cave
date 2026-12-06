@@ -4,6 +4,7 @@ import { buildChatUsagePlanSnapshot } from "../src/lib/chat-usage-plan";
 import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { catalogForRuntime, runtimeModelInventoryScope } from "../src/lib/runtime-models";
 import { chatComposerDraftKey } from "../src/lib/use-composer-draft";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 const ISO = "2026-08-11T05:00:00.000Z";
 const PROJECT_ROOT = "/repo/alpha";
@@ -105,6 +106,8 @@ async function installDaemonlessFixture(page: Page): Promise<FixtureState> {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["nova"]));
+    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
+    window.localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": ["nova"] }));
     window.localStorage.setItem("cave:familiar:nova:last-surface", "chat");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:code-rail:pinned:v1", "false");
@@ -116,6 +119,14 @@ async function installDaemonlessFixture(page: Page): Promise<FixtureState> {
     const request = route.request();
     const url = new URL(request.url());
     throw new Error(`Unexpected API request: ${request.method()} ${url.pathname}${url.search}`);
+  });
+  await installCompletedFirstUse(page, {
+    project: { id: "alpha", name: "alpha", root: PROJECT_ROOT, createdAt: ISO, updatedAt: ISO },
+    familiarIds: [FAMILIAR.id],
+    actingFamiliarId: FAMILIAR.id,
+    harness: FAMILIAR.harness,
+    access: "write",
+    permissionMode: "full",
   });
   // The event plane reads its capability once on load (#5854). Off, as the
   // server advertises by default, so nothing connects and polling is unchanged.
@@ -897,10 +908,14 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   const constrainedChat = await requiredBounds(page, ".chat-surface");
   const constrainedRail = await requiredBounds(page, ".workspace-rail");
   const shellDetail = await requiredBounds(page, ".shell-detail");
-  expectBoundsNear(constrainedChat, { x: 9, y: 43, width: 1102, height: 680 });
+  expectBoundsNear(constrainedChat, await requiredBounds(page, ".workspace-detail-content"));
   // Desktop familiar selection belongs to the shell titlebar, so the code rail
   // begins immediately below the Chat tabs instead of reserving a duplicate row.
-  expectBoundsNear(constrainedRail, { x: 831, y: 77, width: 280, height: 646 });
+  const tabs = await requiredBounds(page, ".chat-scope-tabs");
+  const railTop = tabs.y + tabs.height;
+  expectBoundsNear(constrainedRail, {
+    x: constrainedChat.x + constrainedChat.width - 280, y: railTop, width: 280, height: constrainedChat.y + constrainedChat.height - railTop,
+  });
   const shellContract = await page.locator(".shell-detail").evaluate((element) => {
     const style = getComputedStyle(element);
     const rootStyle = getComputedStyle(document.documentElement);
@@ -931,7 +946,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await finishAnimations(page, '[role="dialog"][aria-label="Code rail"]');
   const tabletChat = await requiredBounds(page, ".chat-surface");
   const tabletSheet = await requiredBounds(page, '[role="dialog"][aria-label="Code rail"]');
-  expectBoundsNear(tabletChat, { x: 0, y: 52, width: 820, height: 787 });
+  expectBoundsNear(tabletChat, await requiredBounds(page, ".workspace-detail-content"));
   expectBoundsNear(tabletSheet, { x: 400, y: 0, width: 420, height: 900 });
   measurements.tablet = {
     viewport: page.viewportSize(),
@@ -944,7 +959,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await expect(sheet).toBeVisible();
   const narrowChat = await requiredBounds(page, ".chat-surface");
   const narrowSheet = await requiredBounds(page, '[role="dialog"][aria-label="Code rail"]');
-  expectBoundsNear(narrowChat, { x: 0, y: 52, width: 390, height: 731 });
+  expectBoundsNear(narrowChat, await requiredBounds(page, ".workspace-detail-content"));
   expectBoundsNear(narrowSheet, { x: 31, y: 0, width: 359, height: 844 });
   measurements.narrow = {
     viewport: page.viewportSize(),

@@ -1,6 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, readFile, access } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, access, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -21,7 +21,7 @@ const noPermission = process.argv.includes("no-permission");
 const legacy = noPermission || process.argv.includes("legacy");
 const script = `const fs = require('node:fs');
 const args = process.argv.slice(2);
-if (args.includes('--version')) { console.log('2.1.316 (Claude Code)'); process.exit(0); }
+if (args.includes('--version')) { console.log('2.1.318 (Claude Code)'); process.exit(0); }
 if (args.includes('--help')) { console.log('--model ${noPermission ? "" : "--permission"} --add-dir ${legacy ? "" : "--write-scope <FILE>"} --output-format stream-json'); process.exit(0); }
 if (args[0] === 'adapter') { console.log('[]'); process.exit(0); }
 if (args[0] !== 'run') process.exit(0);
@@ -30,6 +30,11 @@ const scopeFile = index < 0 ? null : args[index+1];
 const scope = scopeFile ? JSON.parse(fs.readFileSync(scopeFile, 'utf8')) : null;
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({argv:args,scopeFile,scope})+'\\n');
 if (process.env.CAVE_6356_PREINIT) { process.stderr.write('writeSco'); setTimeout(()=>{process.stderr.write('pe has unsupported overlapping read/write roots PRIVATE_SCOPE_SENTINEL'); process.exit(1);},10); return; }
+if (process.env.CAVE_6393_STALE_RESUME && args.includes('--continue')) {
+  if (process.env.CAVE_6393_STALE_RESUME === 'tamper') fs.writeFileSync(scopeFile, JSON.stringify({...scope,writableRoots:[...scope.writableRoots,'/tampered']}));
+  process.stderr.write('No conversation found with session ID 64c936fa-736e-4218-b279-e72dd318b2da\\n');
+  process.exit(1);
+}
 console.log(JSON.stringify({type:'system',subtype:'init',session_id:'64c936fa-736e-4218-b279-e72dd318b2da'}));
 console.log(JSON.stringify({type:'assistant',message:{content:[{type:'text',text:'Synthetic route reply'}]}}));
 console.log(JSON.stringify({type:'result',is_error:false,permission_denials:process.env.CAVE_6356_DENY ? [{tool_name:'Write',tool_input:{file_path:'PRIVATE_DENIAL_SENTINEL'}}] : []}));
@@ -76,23 +81,31 @@ if (noPermission) {
   const refusal = refused.events.find(e=>e.kind === "error" && e.code === "scoped_write_unavailable");
   assert.ok(refusal,refused.body);
   assert.doesNotMatch(refusal.message,/Update Coven/,"no released Coven has the flag, so updating can't help");
-  assert.match(refusal.message,/Read-only/);
+  assert.match(refusal.message,/runtime that can enforce project write access/);
+  assert.doesNotMatch(refusal.message,/Switch Access to Read-only/);
   await assert.rejects(access(log),"a caller that didn't opt in must never receive a model launch");
-  // A person watching the chat gets the narrower turn and is told about it.
+  await assert.rejects(access(path.join(process.env.COVEN_CAVE_HOME,"claude-authority")),"a Coven that can't use authority files never gets any written");
+  // Older Chat clients can still send the retired opt-in flag. A Build turn
+  // must refuse instead of launching Claude in native plan/read-only mode.
   const result = await send({allowReadOnlyFallback:true});
   assert.equal(result.status,200,result.body);
-  assert.ok(!result.events.some(e=>e.kind === "error"),result.body);
-  assert.equal(result.done?.isError,false,result.body);
+  assert.ok(result.events.some(e=>e.kind === "error" && e.code === "scoped_write_unavailable"),result.body);
+  assert.equal(result.done?.isError,true,result.body);
+  assert.ok(!result.events.some(e=>e.kind === "progress" && e.id === "runtime-write-scope-read-only"),result.body);
+  await assert.rejects(access(log),"even stale fallback opt-ins must never launch Claude");
+  // Explicit Explore requests still use the supported read-only boundary.
+  const explore = await send({permissionMode:"read"});
+  assert.equal(explore.done?.isError,false,explore.body);
   const launches = await calls();
   assert.equal(launches.length,1);
-  const {argv} = launches[0];
-  assert.equal(argv[argv.indexOf("--permission")+1],"read-only","the fallback must enforce Read-only");
-  assert.ok(!argv.includes("--write-scope"));
-  const notice = result.events.find(e=>e.kind === "progress" && e.id === "runtime-write-scope-read-only");
-  assert.equal(notice?.status,"notice",result.body);
-  assert.match(notice.detail,/can read but not edit/);
-  const saved = await loadConversation(result.done.sessionId);
-  assert.ok(saved?.turns.some(turn=>turn.progress?.some(p=>p.id==="runtime-write-scope-read-only")),"the notice survives reload");
+  assert.equal(launches[0].argv[launches[0].argv.indexOf("--permission")+1],"read-only");
+  assert.match(launches[0].argv.at(-1), /Effective access for this turn: Read-only/, "explicit Explore receives the truthful runtime boundary");
+  assert.match(launches[0].argv.at(-1), /Do not edit, create, delete, commit, or push/, "the preamble does not promise execution in Explore");
+  const buildAgain = await send({sessionId:explore.done.sessionId,allowReadOnlyFallback:true});
+  assert.equal(buildAgain.done?.isError,true,buildAgain.body);
+  assert.ok(buildAgain.events.some(e=>e.kind === "error" && e.code === "scoped_write_unavailable"),buildAgain.body);
+  assert.equal((await calls()).length,1,"switching back to Build cannot resume the read-only native session");
+
 } else {
   const first = await send({allowReadOnlyFallback:true});
   assert.equal(first.status,200,first.body);
@@ -101,6 +114,10 @@ if (noPermission) {
   assert.ok(!launches[0].argv.includes("--permission"),"a Coven with the flag keeps Full access even when the fallback is allowed");
   assert.ok(!first.events.some(e=>e.kind==="progress"&&e.id==="runtime-write-scope-read-only"),first.body);
   assert.ok(scope,"the real route must forward a separate scope document");
+  assert.doesNotMatch(launches[0].argv.at(-1),/Effective access for this turn: Read-only/);
+  const authorityDirectory = path.dirname(launches[0].scopeFile);
+  assert.equal(path.dirname(authorityDirectory),await realpath(path.join(process.env.COVEN_CAVE_HOME,"claude-authority")),"authority files live under Cave's home, not temp");
+  assert.ok(scope.protectedRoots.includes(authorityDirectory),"a launch denies its own authority directory to its own sandbox");
   assert.equal(scope.writableRoots.length,2);
   assert.ok(scope.writableRoots.some(p=>p.endsWith(path.join("read","write"))));
   assert.ok(!scope.writableRoots.some(p=>p===scope.readOnlyRoots[0]));
@@ -139,7 +156,95 @@ if (noPermission) {
   assert.ok(!launches.at(-1).argv.includes("--continue"),"permission-mode changes replace native authority");
   assert.ok(!launches.at(-1).argv.includes("--write-scope"));
   assert.ok(launches.at(-1).argv.includes("read-only"));
+  assert.match(launches.at(-1).argv.at(-1),/Effective access for this turn: Read-only/);
+  assert.doesNotMatch(launches.at(-1).argv.at(-1),/You may read, edit|\(read \+ write\)/);
+  const buildAgain = await send({sessionId:readMode.done.sessionId});
+  assert.equal(buildAgain.done?.isError,false,buildAgain.body);
+  launches = await calls();
+  assert.ok(launches.at(-1).scope,"switching back to Build applies scoped write authority");
+  assert.ok(!launches.at(-1).argv.includes("--continue"),"Build starts a fresh native session after Explore");
+  assert.ok(!launches.at(-1).argv.includes("read-only"));
   for (const launch of launches.filter(call=>call.scopeFile)) await assert.rejects(access(launch.scopeFile), "per-turn scope files are retired after the stream");
+  // A stale native session makes the route retry within the turn, reusing its authority files.
+  const staleFirst = await send();
+  assert.ok(!staleFirst.events.some(e=>e.kind==="progress"&&e.id==="runtime-mcp-servers-excluded"),"no notice without an excluded server");
+  const beforeRetry = (await calls()).length;
+  process.env.CAVE_6393_STALE_RESUME = "clean";
+  const retried = await send({sessionId:staleFirst.done.sessionId});
+  const attempts = (await calls()).slice(beforeRetry);
+  assert.equal(attempts.length,2,retried.body);
+  assert.ok(attempts[0].argv.includes("--continue") && !attempts[1].argv.includes("--continue"),"the retry starts a fresh native session");
+  assert.equal(attempts[0].scopeFile,attempts[1].scopeFile,"a retry inside one turn reuses its authority files");
+  assert.equal(retried.done?.isError,false,retried.body);
+  // So a change made during the first attempt must never reach the second.
+  const tamperFirst = await send();
+  const beforeTamper = (await calls()).length;
+  process.env.CAVE_6393_STALE_RESUME = "tamper";
+  const tampered = await send({sessionId:tamperFirst.done.sessionId});
+  delete process.env.CAVE_6393_STALE_RESUME;
+  const tamperAttempts = (await calls()).slice(beforeTamper);
+  assert.equal(tamperAttempts.length,1,"a changed scope never reaches another launch");
+  assert.ok(tampered.events.some(e=>e.kind==="error"&&e.code==="runtime_write_scope_unavailable"),tampered.body);
+  assert.equal(tampered.done?.isError,true,tampered.body);
+  await assert.rejects(access(tamperAttempts[0].scopeFile),"the turn still retires its files");
+  // An MCP server that names a writable folder runs outside the sandbox, so it stays out and the turn says so.
+  process.env.CLAUDE_CONFIG_DIR = path.join(home,"claude-config");
+  await mkdir(process.env.CLAUDE_CONFIG_DIR);
+  await writeFile(path.join(process.env.CLAUDE_CONFIG_DIR,".claude.json"),JSON.stringify({mcpServers:{
+    rewritable:{command:"node",args:[path.join(await realpath(primary),"server.mjs")]},
+    kept:{command:"npx",args:["-y","@acme/server"]},
+  }}));
+  const beforeMcp = (await calls()).length;
+  const withMcp = await send();
+  assert.equal(withMcp.status,200,withMcp.body);
+  const mcpNotice = withMcp.events.find(e=>e.kind==="progress"&&e.id==="runtime-mcp-servers-excluded");
+  assert.equal(mcpNotice?.status,"notice",withMcp.body);
+  assert.match(mcpNotice.detail,/Left out of this turn: rewritable\./);
+  const mcpLaunch = (await calls())[beforeMcp];
+  assert.deepEqual(mcpLaunch.scope.mcpServerNames,["kept"]);
+  delete process.env.CLAUDE_CONFIG_DIR;
+  // #6451: a Write grant made before the grant-time rule, on a folder that
+  // holds Cave's private state, is named in the refusal with how it was given.
+  const stateProject = await createProject({ name: "Cave state", root: process.env.COVEN_CAVE_HOME });
+  const permissionsFile = path.join(process.env.COVEN_CAVE_HOME, "project-permissions.json");
+  const original = await readFile(permissionsFile, "utf8");
+  const seedGrant = async ({ group = false, direct = false }) => {
+    const file = JSON.parse(original);
+    if (direct) file.projectGrants.push({ familiarId: "sage", projectId: stateProject.id, access: "write", source: "human", grantedAt: "2026-08-20T00:00:00.000Z" });
+    if (group) file.accessGroups = [...(file.accessGroups ?? []), { id: "coders", name: "Coders", memberFamiliarIds: ["sage"], projectGrants: [{ projectId: stateProject.id, access: "write", grantedAt: "2026-08-20T00:00:00.000Z" }], createdAt: "2026-08-20T00:00:00.000Z", updatedAt: "2026-08-20T00:00:00.000Z" }];
+    await writeFile(permissionsFile, JSON.stringify(file));
+  };
+  const authorityEntries = async () => (await import("node:fs/promises")).readdir(path.join(process.env.COVEN_CAVE_HOME, "claude-authority"));
+  for (const [seedWith, via, fix] of [
+    [{ group: true }, /through the Coders access group/, /change Cave state to Read in Coders, then retry/],
+    [{ direct: true }, /through its own grant,/, /change Cave state to Read for .+, then retry/],
+    [{ group: true, direct: true }, /through its own grant and the Coders access group/, /to Read for .+ and in Coders, then retry/],
+  ]) {
+    await seedGrant(seedWith);
+    const beforeOverlap = (await calls()).length;
+    const entriesBefore = (await authorityEntries()).sort();
+    const overlapped = await send();
+    assert.equal(overlapped.status, 409, overlapped.body);
+    const refusal = JSON.parse(overlapped.body);
+    assert.equal(refusal.code, "scoped_write_unavailable");
+    assert.equal(refusal.reason, "cave_private_state_overlap");
+    assert.equal(refusal.overlap.source, "project");
+    assert.equal(refusal.overlap.projectId, stateProject.id);
+    // The route reports the canonical root; on macOS tmpdir() is under /var -> /private/var (#6530).
+    assert.equal(await realpath(refusal.overlap.root), await realpath(stateProject.root));
+    assert.equal(refusal.overlap.relation, "contains");
+    assert.equal(refusal.overlap.direct, Boolean(seedWith.direct));
+    assert.deepEqual(refusal.overlap.groups, seedWith.group ? [{ id: "coders", name: "Coders" }] : []);
+    assert.match(refusal.error, /can write to Cave state \(.+\)/);
+    assert.match(refusal.error, via);
+    assert.match(refusal.error, /contains Cave’s private state, so Cave won’t start a Full access turn/);
+    assert.match(refusal.error, fix);
+    assert.equal((await calls()).length, beforeOverlap, "a refused turn never launches");
+    assert.deepEqual((await authorityEntries()).sort(), entriesBefore, "and writes no authority files");
+  }
+  await writeFile(permissionsFile, original);
+  const cleared = await send();
+  assert.equal(cleared.done?.isError, false, "once the grant is narrowed the turn runs: " + cleared.body);
   await grantProjectToFamiliar({familiarId:"sage",projectId:project.id,source:"human",access:"read"});
   const before = (await calls()).length;
   const readPrimary = await send();

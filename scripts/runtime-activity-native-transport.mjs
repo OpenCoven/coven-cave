@@ -3,18 +3,17 @@
 // selected owned simulator. Only the external Hermes API is synthetic; the
 // built Cave server and Swift client use their production transport and stores.
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, mkdtemp, readFile, writeFile, appendFile, readdir, rm, lstat, realpath } from 'node:fs/promises';
-import { createWriteStream } from 'node:fs';
+import { mkdir, mkdtemp, readFile, writeFile, appendFile, readdir, rm, realpath } from 'node:fs/promises';
 import { once } from 'node:events';
-import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startCave, stopCave, freePort } from './client-v1-conformance.mjs';
-import { lateWriteRecord, removeFixtureRoot } from './native-harness-teardown.mjs';
+import { lateWriteRecord, readMacFixtureBirthToken, removeFixtureRoot, settleNativeFixtureDaemon } from './native-harness-teardown.mjs';
+import { runNativeCommand } from './native-harness-command.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 async function sourceFingerprint() {
@@ -57,6 +56,9 @@ const root = await realpath(await mkdtemp(path.join(tmpdir(), 'cave-native-activ
 const covenHome = path.join(root, 'coven');
 const caveHome = path.join(covenHome, 'cave');
 const projectRoot = path.join(root, 'project');
+const identityBinary = path.join(root, 'daemon-identity');
+const readFixtureDaemonPid = async () =>
+  JSON.parse(await readFile(path.join(covenHome, 'daemon.json'), 'utf8')).pid;
 const covenBin = process.env.COVEN_BIN && path.isAbsolute(process.env.COVEN_BIN)
   ? process.env.COVEN_BIN : execFileSync('which', ['coven'], { encoding: 'utf8' }).trim();
 const native = (args) => execFileSync(covenBin, args, { env: process.env, cwd: projectRoot,
@@ -100,7 +102,17 @@ let restartTask;
 let uiRestartTask;
 let release;
 const released = new Promise((resolve) => { release = resolve; });
-let currentChild;
+const commandAbort = new AbortController();
+let commandCleanupComplete = true;
+let interruptedSignal;
+const interrupt = (name) => {
+  interruptedSignal ??= name;
+  commandAbort.abort();
+};
+const onInterrupt = () => interrupt('SIGINT');
+const onTerminate = () => interrupt('SIGTERM');
+process.on('SIGINT', onInterrupt);
+process.on('SIGTERM', onTerminate);
 let phoneStoreRoot;
 let interruptedPhone;
 
@@ -179,39 +191,39 @@ async function verifyRecoveredPhone() {
 }
 
 async function run(label, command, commandArgs, timeoutMs = 10 * 60_000) {
-  const log = createWriteStream(path.join(evidence, `${label}.log`), { flags: 'wx', mode: 0o600 });
-  const startedAt = new Date().toISOString();
-  const child = spawn(command, commandArgs, { cwd: repo, stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
-  currentChild = child;
-  child.stdout.pipe(log, { end: false });
-  child.stderr.pipe(log, { end: false });
-  // Keep named test boundaries in CI output even when a timeout prevents the
-  // result bundle from finalizing. Never emit fixture configuration or tokens.
-  const stageLines = label === 'native-transport' ? createInterface({ input: child.stdout, crlfDelay: Infinity }) : null;
-  stageLines?.on('line', (line) => {
+  const receiptPath = path.join(evidence, `${label}.json`);
+  const onLine = label === 'native-transport' ? (line) => {
     const match = /CAVE_NATIVE_ACTIVITY_STAGE ([a-z0-9-]+) elapsed_ms=(\d+(?:\.\d+)?)/.exec(line);
     if (!match) return;
     const stage = { stage: match[1], elapsedMs: Number(match[2]) };
     (runReport.testStages ??= []).push(stage);
     console.log(JSON.stringify({ phase: 'native-test-stage', ...stage }));
-  });
-  let forceTimer;
-  const timeout = setTimeout(() => {
-    child.kill('SIGTERM');
-    forceTimer = setTimeout(() => child.kill('SIGKILL'), 5_000);
-  }, timeoutMs);
-  let code;
-  try { [code] = await once(child, 'close'); }
-  finally {
-    clearTimeout(timeout); clearTimeout(forceTimer); currentChild = null;
-    stageLines?.close();
-    await new Promise((resolve) => log.end(resolve));
+  } : undefined;
+  try {
+    const receipt = await runNativeCommand({ command, args: commandArgs, cwd: repo,
+      env: process.env, timeoutMs, signal: commandAbort.signal, onLine,
+      logPath: path.join(evidence, `${label}.log`), receiptPath });
+    (runReport.commands ??= []).push({ label, receiptPath, exitCode: receipt.exitCode,
+      outputComplete: receipt.outputComplete, cleanupComplete: receipt.cleanupComplete });
+  } catch (error) {
+    commandCleanupComplete &&= error.receipt?.cleanupComplete === true;
+    (runReport.commands ??= []).push({ label, receiptPath, exitCode: error.receipt?.exitCode ?? null,
+      outputComplete: error.receipt?.outputComplete === true,
+      cleanupComplete: error.receipt?.cleanupComplete === true,
+      timedOut: error.receipt?.timedOut ?? null,
+      elapsedMs: error.receipt?.elapsedMs ?? null,
+      cleanupReadError: error.receipt?.cleanupReadError ?? null,
+      ownerAcknowledged: error.receipt?.ownerAcknowledged ?? null,
+      ownerPhase: error.receipt?.owner?.phase ?? null,
+      ownerReason: error.receipt?.owner?.reason ?? null,
+      ownerError: error.receipt?.owner?.error ?? null,
+      rootExitCode: error.receipt?.owner?.rootExitCode ?? null,
+      killIssued: error.receipt?.owner?.killIssued ?? null,
+      remainingMembers: error.receipt?.owner?.members ?? null });
+    throw error;
   }
-  await writeFile(path.join(evidence, `${label}.json`), JSON.stringify({ command: [command, ...commandArgs], startedAt, finishedAt: new Date().toISOString(), exitCode: code }, null, 2));
-  assert.equal(code, 0, `${label} failed; see its retained log`);
   console.log(JSON.stringify({ phase: label, passed: true }));
 }
-
 function writeFrames(res, frames) {
   const bytes = Buffer.from(frames.map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join(''));
   // Fragment across UTF-8 characters as well as JSON/SSE boundaries.
@@ -366,10 +378,15 @@ try {
   await writeFile(path.join(covenHome, 'familiars.toml'),
     '[[familiar]]\nid = "nativeactivity"\ndisplay_name = "Native activity"\nrole = "Verification"\ndescription = "Owned native recovery fixture."\n', { mode: 0o600 });
   execFileSync('git', ['init', '--quiet', projectRoot]);
+  execFileSync('cc', ['-O2', path.join(repo, 'scripts/mobile-process-identity-macos.c'), '-o', identityBinary],
+    { timeout: 15_000, stdio: 'pipe' });
   daemonStarted = true;
   native(['daemon', 'start']);
-  const daemon = JSON.parse(await readFile(path.join(covenHome, 'daemon.json'), 'utf8'));
-  runReport.daemon = { pid: daemon.pid, version: native(['--version']).trim() };
+  const daemonPid = await readFixtureDaemonPid();
+  runReport.daemon = { pid: daemonPid };
+  runReport.daemon.birthToken = await readMacFixtureBirthToken(identityBinary, daemonPid);
+  assert.ok(runReport.daemon.birthToken, 'the started fixture daemon must have a stable birth token');
+  runReport.daemon.version = native(['--version']).trim();
   const imp = (file) => import(pathToFileURL(path.join(repo, file)).href);
   const { saveConfig } = await imp('src/lib/cave-config.ts');
   const { createProject } = await imp('src/lib/cave-projects.ts');
@@ -502,13 +519,15 @@ try {
   }
   assert.equal((await readFile(path.join(repo, '.next/BUILD_ID'), 'utf8')).trim(), runReport.candidate.buildId,
     'candidate build changed during qualification; serialize build-mutating suites');
+  if (interruptedSignal) throw new Error(`Native qualification interrupted (${interruptedSignal})`);
   runReport.passed = true;
 } catch (error) {
   runReport.failure = error instanceof Error ? error.message : 'native transport failed';
   process.exitCode = 1;
 } finally {
   release();
-  if (currentChild) currentChild.kill('SIGTERM');
+  commandAbort.abort();
+  runReport.commandCleanupComplete = commandCleanupComplete;
   if (restartTask) await restartTask.catch(() => { runReport.passed = false; process.exitCode = 1; });
   if (uiRestartTask) await uiRestartTask.catch(() => { runReport.passed = false; process.exitCode = 1; });
   if (caveServer) {
@@ -520,20 +539,25 @@ try {
     await new Promise((resolve) => provider.close(resolve));
     runReport.providerStopped = !provider.listening;
   }
-  if (daemonStarted) {
-    try {
-      native(['daemon', 'stop']);
-      runReport.daemonStopped = true;
-      if (Number.isSafeInteger(runReport.daemon?.pid)) {
-        try { process.kill(runReport.daemon.pid, 0); runReport.daemonStopped = false; }
-        catch (error) { runReport.daemonStopped = error.code === 'ESRCH'; }
-      }
-    } catch { runReport.daemonStopped = false; }
-    if (!runReport.daemonStopped) { runReport.passed = false; process.exitCode = 1; }
-  }
+  const daemonStopReceipt = path.join(evidence, 'daemon-stop.json');
+  // Stop has its own command lifecycle because commandAbort already applies
+  // to the suite. The fixture's home and socket stay scoped to this run.
+  const teardown = await settleNativeFixtureDaemon({
+    identity: daemonStarted ? runReport.daemon : null, covenHome,
+    readStatePid: readFixtureDaemonPid,
+    readBirthToken: (pid, budget) => readMacFixtureBirthToken(identityBinary, pid, budget),
+    receiptPath: daemonStopReceipt,
+    stop: () => runNativeCommand({
+      command: covenBin, args: ['daemon', 'stop'], cwd: projectRoot, env: process.env,
+      timeoutMs: 20_000, logPath: path.join(evidence, 'daemon-stop.log'), receiptPath: daemonStopReceipt,
+    }),
+  });
+  runReport.daemonTeardown = teardown;
+  runReport.noDaemonState = teardown.noDaemonState;
+  if (daemonStarted) runReport.daemonStopped = teardown.daemonStopped;
   // Nothing below may throw out of this finally: a crash here loses
   // result.json for a run whose suite may have passed (#6340).
-  if (fixturePlan) {
+  if (fixturePlan && commandCleanupComplete) {
     try { await rm(fixturePlan, { force: true }); }
     catch (error) {
       runReport.fixturePlanRemoved = false;
@@ -543,13 +567,9 @@ try {
   }
   // Preserve unexpected state rather than removing a home that a detached
   // process might still own, including a failed daemon shutdown.
-  let unexpectedDaemonState = false;
-  for (const name of ['daemon.json', 'coven.sock']) {
-    try { await lstat(path.join(covenHome, name)); unexpectedDaemonState = true; }
-    catch (error) { if (error.code !== 'ENOENT') unexpectedDaemonState = true; }
-  }
-  runReport.noDaemonState = !unexpectedDaemonState;
-  if (!unexpectedDaemonState && runReport.serverStopped !== false && runReport.daemonStopped !== false) {
+  if (commandCleanupComplete && teardown.noDaemonState && runReport.serverStopped !== false &&
+      runReport.providerStopped !== false && runReport.fixturePlanRemoved !== false &&
+      runReport.daemonStopped !== false) {
     // A late write under the Cave state directory after the acknowledged stops
     // once threw ENOTEMPTY out of this finally and lost result.json for a run
     // whose suite had passed (#6340). Retry; if the write persists, preserve
@@ -565,6 +585,7 @@ try {
     }
   } else {
     runReport.preservedRoot = root;
+    runReport.failure ??= 'Fixture cleanup could not be verified; see daemonTeardown and retained receipts';
     runReport.passed = false;
     process.exitCode = 1;
   }
@@ -576,6 +597,14 @@ try {
     runReport.failure ??= `source fingerprint after the run failed: ${error instanceof Error ? error.message : String(error)}`;
   }
   if (!runReport.sourceUnchanged) { runReport.passed = false; process.exitCode = 1; }
+  if (!commandCleanupComplete && fixturePlan) runReport.preservedFixturePlan = fixturePlan;
+  if (interruptedSignal) {
+    runReport.interruptedSignal = interruptedSignal;
+    runReport.passed = false;
+    process.exitCode = interruptedSignal === 'SIGINT' ? 130 : 143;
+  }
+  process.off('SIGINT', onInterrupt);
+  process.off('SIGTERM', onTerminate);
   runReport.finishedAt = new Date().toISOString();
   await writeFile(path.join(evidence, 'result.json'), JSON.stringify(runReport, null, 2) + '\n');
   console.log(JSON.stringify(runReport));

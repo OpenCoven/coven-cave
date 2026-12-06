@@ -19,7 +19,7 @@ assert.match(
 assert.match(
   shell,
   /id="nav"[\s\S]{0,700}?defaultSize=\{defaultNavSize\}[\s\S]{0,120}?minSize=\{`\$\{SHELL_NAV_MIN_PX\}px`\}[\s\S]{0,60}?maxSize=\{`\$\{SHELL_NAV_MAX_PX\}px`\}/,
-  "Home and Chat share the 188–220px nav width band",
+  "Expanded desktop and web navigation use the preferred width band",
 );
 assert.match(
   shell,
@@ -108,7 +108,7 @@ assert.match(
 );
 assert.match(
   shell,
-  /const chatContextual = navPolicy === "chat-contextual";\s*const baseGroupId = chatContextual\s*\? `\$\{SHELL_GROUP_ID\}\.chat-contextual`\s*: twoPane\s*\? `\$\{SHELL_GROUP_ID\}\.two-pane`\s*: listPolicy === "persistent"\s*\? `\$\{SHELL_GROUP_ID\}\.persistent-list`\s*: SHELL_GROUP_ID;\s*const groupId = desktopRightChat \? `\$\{baseGroupId\}\.right-chat` : baseGroupId;/,
+  /const chatContextual = navPolicy === "chat-contextual";\s*const baseGroupId = chatContextual\s*\? `\$\{SHELL_GROUP_ID\}\.chat-contextual`\s*: twoPane\s*\? `\$\{SHELL_GROUP_ID\}\.two-pane`\s*: listPolicy === "persistent"\s*\? `\$\{SHELL_GROUP_ID\}\.persistent-list`\s*: SHELL_GROUP_ID;\s*const layoutGroupId = desktopRightChat \? `\$\{baseGroupId\}\.right-chat` : baseGroupId;\s*const groupId = layoutGroupId;/,
   "Chat contextual layouts keep their base groups and add a dedicated desktop right-chat suffix only when that fourth panel is mounted",
 );
 

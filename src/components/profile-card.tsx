@@ -1,14 +1,5 @@
 "use client";
 
-/**
- * ProfileCard — the Kaito-style stat card for one familiar or the human
- * operator (cave-ujbr): fixed-dark monospace share-card with an identity
- * rail, a four-tile stat band, an adaptive session heatmap, two
- * metric panels with sparklines, a top-collaborators avatar rail, and a
- * footer attribution. Numbers come from the pure model in
- * src/lib/profile-card.ts; fetching lives in profile-card-data.ts.
- */
-
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -23,6 +14,7 @@ import { useHeatTip } from "@/components/ui/heat-tip";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Sparkline } from "@/components/ui/sparkline";
+import { RECENT_SESSION_DAYS } from "@/lib/familiar-counts";
 import { Icon } from "@/lib/icon";
 import type { ProfileHeatmap, ProfileKind, ProfileSeriesPoint } from "@/lib/profile-card";
 import { formatHeatTip } from "@/lib/heat-tip";
@@ -34,7 +26,7 @@ import { userDisplayName } from "@/lib/user-profile-shared";
 import type { Familiar } from "@/lib/types";
 import "@/styles/profile-card.css";
 
-const SPARK_COLOR = "var(--text-primary)";
+const SPARK_COLOR = "var(--pfc-text)";
 
 export function ProfileCardView({ kind, familiarId }: { kind: ProfileKind; familiarId?: string }) {
   const [data, setData] = useState<ProfileCardData | null>(null);
@@ -222,10 +214,6 @@ export function ProfileCard({
           <h1 className="pfc-nameplate">{name}</h1>
           <p className="pfc-handle">@{handle}</p>
           {bio ? <p className="pfc-bio">{bio}</p> : null}
-          <div className="pfc-rail-chip">
-            <span className="pfc-rail-chip-label">{vm.model.sessionsTotalLabel}</span>
-            <strong className="pfc-rail-chip-value">{vm.model.sessionsTotal}</strong>
-          </div>
         </aside>
 
         <div className="pfc-main">
@@ -233,19 +221,21 @@ export function ProfileCard({
             {vm.model.statTiles.map((tile) => (
               <div className="pfc-stat" key={tile.label}>
                 <span className="pfc-stat-label">{tile.label}</span>
-                <strong className="pfc-stat-value">{tile.value}</strong>
+                <strong className="pfc-stat-value" data-unavailable={tile.unavailable}>{tile.value}</strong>
               </div>
             ))}
           </div>
 
-          <HeatmapPanel heatmap={vm.model.heatmap} />
+          <HeatmapPanel
+            heatmap={vm.model.heatmap}
+            showTotal={isHuman || vm.model.heatmap.windowDays !== RECENT_SESSION_DAYS}
+          />
 
           <div className="pfc-panels">
             <MetricPanel
               titlePrefix="coven"
-              titleStrong={`sessions · past ${vm.model.heatmap.windowDays}d`}
-              big={String(vm.model.sessionsPanel.total)}
-              series={vm.model.sessionsPanel.cumulative}
+              titleStrong="sessions"
+              series={vm.model.sessionsPanel.weekly}
               sideLabel="busiest day"
               sideBig={vm.model.sessionsPanel.busiestDay ? String(vm.model.sessionsPanel.busiestDay.count) : "—"}
               sideSub={vm.model.sessionsPanel.busiestDay?.key ?? "no sessions yet"}
@@ -258,7 +248,6 @@ export function ProfileCard({
               titlePrefix="activity"
               titleStrong="streak"
               big={`${vm.model.streakPanel.current}d`}
-              series={vm.model.streakPanel.weekly}
               sideLabel="longest streak"
               sideBig={`${vm.model.streakPanel.longest}d`}
               sideSub={activityWindowLabel}
@@ -299,14 +288,18 @@ function avatarTint(familiar: Familiar | null): React.CSSProperties | undefined 
   return { background: familiar.color };
 }
 
-function HeatmapPanel({ heatmap }: { heatmap: ProfileHeatmap }) {
-  const columns = heatmap.weeks.length;
+function HeatmapPanel({ heatmap, showTotal }: { heatmap: ProfileHeatmap; showTotal: boolean }) {
+  const isYear = heatmap.windowDays === 365;
+  const columns = { "--pfc-heat-columns": heatmap.weeks.length } as React.CSSProperties;
   const heatTip = useHeatTip();
-  const summary = `Session activity over the past ${heatmap.windowDays} days: ${heatmap.total} session${heatmap.total === 1 ? "" : "s"} across ${heatmap.activeDays} active day${heatmap.activeDays === 1 ? "" : "s"}.`;
+  const totalLabel = `${heatmap.total} session${heatmap.total === 1 ? "" : "s"}`;
+  const activeDaysLabel = `${heatmap.activeDays} active day${heatmap.activeDays === 1 ? "" : "s"}`;
+  const summary = `Session activity over the past ${heatmap.windowDays} days: ${showTotal ? `${totalLabel} across ` : ""}${activeDaysLabel}.`;
   return (
     <section className="pfc-heatmap-panel">
       <header className="pfc-heatmap-head">
         <h2>coven session activity · past {heatmap.windowDays} days</h2>
+        {showTotal ? <strong aria-hidden>{totalLabel}</strong> : null}
         <span className="pfc-legend" aria-hidden>
           LESS
           {[0, 1, 2, 3, 4].map((level) => (
@@ -315,40 +308,47 @@ function HeatmapPanel({ heatmap }: { heatmap: ProfileHeatmap }) {
           MORE
         </span>
       </header>
-      <div className="pfc-heatmap" role="img" aria-label={summary}>
-        <div
-          className={`pfc-heatmap-grid pfc-heatmap-grid--${heatmap.windowDays}`}
-          aria-hidden
-          {...heatTip.gridProps}
-        >
-          {heatmap.weeks.map((week, weekIndex) => (
-            <div className="pfc-week" key={weekIndex}>
-              {week.map((cell, dayIndex) =>
-                cell ? (
-                  <i
-                    key={cell.key}
-                    className="pfc-cell"
-                    data-level={cell.level}
-                    data-tip={formatHeatTip(cell.key, cell.count)}
-                  />
-                ) : (
-                  <i key={`pad-${dayIndex}`} className="pfc-cell pfc-cell--pad" />
-                ),
-              )}
-            </div>
-          ))}
-        </div>
-        {heatTip.tip}
-        <div
-          className={`pfc-heatmap-months pfc-heatmap-months--${heatmap.windowDays}`}
-          aria-hidden
-          style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
-        >
-          {heatmap.monthLabels.map((month) => (
-            <span key={`${month.label}-${month.index}`} style={{ gridColumnStart: month.index + 1 }}>
-              {month.label}
-            </span>
-          ))}
+      {isYear ? <p className="pfc-heatmap-scroll-hint">Scroll for earlier months</p> : null}
+      <div
+        className={isYear ? "pfc-heatmap-scroll focus-ring-inset" : undefined}
+        role={isYear ? "region" : undefined}
+        aria-label={isYear ? "Year of activity" : undefined}
+        tabIndex={isYear ? 0 : undefined}
+      >
+        <div className="pfc-heatmap" role="img" aria-label={summary} style={columns}>
+          <div
+            className="pfc-heatmap-grid"
+            aria-hidden
+            {...heatTip.gridProps}
+          >
+            {heatmap.weeks.map((week, weekIndex) => (
+              <div className="pfc-week" key={weekIndex}>
+                {week.map((cell, dayIndex) =>
+                  cell ? (
+                    <i
+                      key={cell.key}
+                      className="pfc-cell"
+                      data-level={cell.level}
+                      data-tip={formatHeatTip(cell.key, cell.count)}
+                    />
+                  ) : (
+                    <i key={`pad-${dayIndex}`} className="pfc-cell pfc-cell--pad" />
+                  ),
+                )}
+              </div>
+            ))}
+          </div>
+          {heatTip.tip}
+          <div
+            className="pfc-heatmap-months"
+            aria-hidden
+          >
+            {heatmap.monthLabels.map((month) => (
+              <span key={`${month.label}-${month.index}`} style={{ gridColumnStart: month.index + 1 }}>
+                {month.label}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -358,8 +358,8 @@ function HeatmapPanel({ heatmap }: { heatmap: ProfileHeatmap }) {
 function MetricPanel(props: {
   titlePrefix: string;
   titleStrong: string;
-  big: string;
-  series: ProfileSeriesPoint[];
+  big?: string;
+  series?: ProfileSeriesPoint[];
   sideLabel: string;
   sideBig: string;
   sideSub: string;
@@ -368,16 +368,30 @@ function MetricPanel(props: {
   bottomBig: string;
   bottomSub: string;
 }) {
+  const { series } = props;
+  const trend = series && series.filter((point) => point.value > 0).length >= 2 &&
+    series.some((point) => point.value !== series[0].value)
+    ? series
+    : null;
+
   return (
     <section className="pfc-panel">
       <div className="pfc-panel-left">
         <h2 className="pfc-panel-title">
           {props.titlePrefix} <strong>{props.titleStrong}</strong>
         </h2>
-        <strong className="pfc-panel-big">{props.big}</strong>
-        <div className="pfc-panel-spark">
-          <Sparkline points={props.series} color={SPARK_COLOR} height={44} />
-        </div>
+        {props.big ? <strong className="pfc-panel-big">{props.big}</strong> : null}
+        {trend ? (
+          <div className="pfc-panel-spark">
+            <span className="pfc-panel-label">Sessions per week</span>
+            <span className="sr-only">
+              {trend.map(({ label, value }) => `${label}: ${value}`).join(", ")}
+            </span>
+            <div aria-hidden>
+              <Sparkline points={trend} color={SPARK_COLOR} height={44} />
+            </div>
+          </div>
+        ) : null}
       </div>
       <div className="pfc-panel-right">
         <span className="pfc-panel-label">{props.sideLabel}</span>
@@ -416,14 +430,16 @@ function CollaboratorsRail({ vm }: { vm: ProfileCardViewModel }) {
               <Link
                 className="focus-ring pfc-collab-tile"
                 href={`/dashboard/familiars/${encodeURIComponent(familiar.id)}/profile`}
-                aria-label={`Open profile for ${familiar.display_name}`}
                 title={familiar.display_name}
               >
-                <AuthedImage
-                  src={familiar.avatarUrl}
-                  alt=""
-                  fallback={<span className="pfc-avatar-initial" aria-hidden>{initialOf(familiar.display_name)}</span>}
-                />
+                <span className="pfc-collab-avatar">
+                  <AuthedImage
+                    src={familiar.avatarUrl}
+                    alt=""
+                    fallback={<span className="pfc-avatar-initial" aria-hidden>{initialOf(familiar.display_name)}</span>}
+                  />
+                </span>
+                <span className="pfc-collab-name">{familiar.display_name}</span>
               </Link>
             </li>
           ))}

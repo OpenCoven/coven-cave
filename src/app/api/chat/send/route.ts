@@ -1,7 +1,12 @@
+import {
+  assertCurrentPinnedLaunchRootIn,
+  pinnedProjectRoot,
+} from "@/lib/server/project-root-pin";
 import { isMetaRunOrigin } from "@/lib/chat-origins";
 import { projectTextOffsets } from "@/lib/project-text-offsets";
 import { projectProgressDetails } from "@/lib/server/chat-display-projection";
 import { ReasoningBlockTracker } from "@/lib/server/chat-reasoning-projection";
+import { codexNeedsLogin } from "@/lib/server/codex-login-status";
 import { randomUUID } from "node:crypto";
 import type { ToolObservationContext } from "@/lib/server/chat-activity-projection";
 import { runtimeIdentityForLaunch, withReportedRuntimeModel } from "@/lib/chat-runtime-identity";
@@ -114,6 +119,7 @@ import { applyLocalCodexSpawnEnv, preflightLocalCodex } from "@/lib/server/local
 import { codexReasoningForwardable } from "@/lib/server/direct-transport-reasoning-gates";
 import {
   covenRelayedRunError,
+  classifyRuntimeProcessFailure,
   evaluateCovenBackedRuntimeAvailability,
   evaluateRuntimeAvailability,
   localRuntimeLaunchError,
@@ -207,11 +213,17 @@ import {
 import {
   authorizeChatProjectLaunch,
   ChatProjectLaunchError,
+  chatProjectLaunchRefusalBody,
   projectlessGenerationLaunch,
+  projectRootPinIn,
+  assertUntaggedWorkspace,
+  exactFamiliarWorkspaceProject,
 } from "@/lib/server/chat-project-launch";
+import { projectsIncludingFamiliarWorkspace } from "@/lib/server/familiar-workspace-projects";
+import { overlapsCavePrivateState } from "@/lib/cave-private-state";
 import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
-import { buildClaudeWriteScope, prepareClaudeWriteScopeFile, countClaudeWriteDenials, claudeWriteScopeRefusal } from "@/lib/claude-write-scope";
+import { buildClaudeWriteScope, ClaudeAuthorityRootError, loadClaudeFamiliarMcpServers, prepareClaudeWriteScopeFile, countClaudeWriteDenials, claudeWriteScopeRefusal } from "@/lib/claude-write-scope";
 import { resolveBundledCopilotPluginDirs } from "@/lib/server/bundled-copilot-plugins";
 import { openClawLaunchCommand, openClawSpawnEnv } from "@/lib/openclaw-bin";
 import {
@@ -259,6 +271,7 @@ import {
   stripConversationStubTurn,
   withConversationLock,
 } from "@/lib/cave-conversations";
+import { dispatchTaskOnFirstSend } from "@/lib/server/task-first-send";
 import { flowSessionReferenceFor, isUnstartedFlowDiscussion } from "@/lib/flow-session";
 import { loadFlowSessionState } from "@/lib/server/flow-store";
 import {
@@ -292,6 +305,7 @@ import {
 import {
   ProjectAccessDeniedError,
   assertProjectAccess,
+  describePrivateStateWriteOverlap,
   listAccessibleProjects,
 } from "@/lib/project-permissions";
 import type { ProjectAccessLevel } from "@/lib/project-access-levels";
@@ -310,7 +324,8 @@ import {
   isSshRuntime,
 } from "@/lib/familiar-runtime";
 import { resolveRequestedRuntime, sshHostRegistry } from "@/lib/chat-hosts";
-import { parseConnectorIds, prepareTurnConnectors } from "@/lib/connectors";
+import { hasGitHubTokenInEnv, parseConnectorIds, prepareTurnConnectors } from "@/lib/connectors";
+import { hasGhStoredLogin } from "@/lib/server/gh-login-status";
 import {
   parseCostUsd,
   parseStreamJsonUsage,
@@ -377,9 +392,15 @@ import {
   resolveFamiliarWorkspace,
   shouldRetryBlankCopilotResume,
 } from "./chat-send-runtime";
+import { claimGroupReply, GroupChatStoreError, recordGroupReplyRejection } from "@/lib/server/group-chat-store";
+import { isLocalOrigin } from "@/lib/server/local-origin";
 import { resolveOpenClawGatewayOutcome } from "./openclaw-gateway-outcome";
 
 export const dynamic = "force-dynamic";
+// Reused from #6450 at 119a775f2: the onboarding access review must match
+// admission on every local runtime, including Codex workspace-write.
+const PROJECT_WRITE_ACCESS_REQUIRED_MESSAGE =
+  "This project's access is read-only. Choose Read-only mode or request write access, then retry.";
 export const runtime = "nodejs";
 
 // A transport drop no longer kills the harness (deliberate Stop goes through
@@ -458,12 +479,14 @@ type SendBody = {
   /** Per-send client token for /api/chat/stop — lets Stop target this run
    *  before the server has assigned/echoed a conversation id. */
   runId?: string;
+  groupRoomId?: string;
   sessionId?: string;
-  /** A Board native-chat handoff reserves Cave's stable id before any harness
+  /** A Board handoff or Group Chat dispatch can reserve Cave's stable id before any harness
    * session exists. Start its first turn fresh instead of treating that id as
    * a harness resume token. */
   startNewConversation?: boolean;
   projectRoot?: string;
+  noProject?: boolean;
   modelOverride?: string;
   modelOverrideScope?: "next-message" | "session" | "runtime-default";
   reasoningEffort?: string;
@@ -476,11 +499,6 @@ type SendBody = {
    *  only when the installed CLI advertises it; "full" is left implicit so the
    *  harness keeps its default sandbox rather than being widened. */
   permissionMode?: string;
-  /** Lets a Claude turn in Full access run Read-only, with a visible notice,
-   *  when Coven can't apply a write scope. Only a chat someone is watching
-   *  sets this: an unattended run that can't edit must not report success. It
-   *  can only narrow access, never widen it (#6419). */
-  allowReadOnlyFallback?: boolean;
   /** Composer Host chip: "local" or a REGISTERED ssh host id from /api/hosts.
    *  Resolved against the server-side registry (config.remoteHosts ∪ familiar
    *  runtime bindings) — an unregistered host is rejected fail-closed, and the
@@ -845,6 +863,7 @@ function finalizeRuntimeHandoff(
 }
 
 type ChatRunAdmission = {
+  groupReply?: { roomId: string; runId: string };
   handle: ChatRunHandle | null;
   streamOwnsAdmission: boolean;
   transportRegistered: boolean;
@@ -883,6 +902,7 @@ async function startAdmittedChatStream(
 
 function openClawChatResponse(args: {
   admission: ChatRunAdmission;
+  assertLaunchFoldersUnchanged: () => Promise<void>;
   req: Request;
   body: SendBody;
   promptText: string;
@@ -1151,6 +1171,16 @@ function openClawChatResponse(args: {
       const gatewayAuth = openClawGatewayPairedDeviceAuthStatus(
         args.openClawGatewayCredentialStore,
       );
+      try {
+        await args.assertLaunchFoldersUnchanged();
+      } catch (error) {
+        if (!(error instanceof ChatProjectLaunchError)) throw error;
+        push({ kind: "error", code: error.code, message: error.message });
+        push({ kind: "done", durationMs: Date.now() - startedAt, isError: true, responseMetadata });
+        runBuffer?.finish();
+        close();
+        return;
+      }
       const gatewayDispatch = gatewayAuth.available
         ? await dispatchOpenClawGatewayTurn({
         sessionKey: gatewaySessionKey,
@@ -1352,11 +1382,17 @@ function openClawChatResponse(args: {
             ...persistedTurnControls(args.body, responseMetadata.retryModel),
           },
         }).then(async (created) => {
+          // The session's first prompt landed: start its task (#6562).
+          if (created) void dispatchTaskOnFirstSend(conversationId);
           if (created && ownsFirstExchangeTitle) {
             await setDefaultStubTitleAuto(conversationId, stubTitle);
           }
           return created;
-        }).catch(() => false);
+        }).catch(() => {
+          // A lost stub still saves the turn at stream close; don't strand the task.
+          void dispatchTaskOnFirstSend(conversationId);
+          return false;
+        });
         const abortGateway = (toolOutcome: string) => {
           settleOpenGatewayTools(toolOutcome);
           void gatewayDispatch.abort();
@@ -1580,7 +1616,14 @@ function openClawChatResponse(args: {
       let terminal = false;
       let localRecoveryAttempted = false;
       let stopChildOnLaunch = false;
-      const spawnChild = (mode: "gateway" | "local") => {
+      const spawnChild = async (mode: "gateway" | "local") => {
+        try {
+          await args.assertLaunchFoldersUnchanged();
+        } catch (error) {
+          if (!(error instanceof ChatProjectLaunchError)) throw error;
+          failChild(error);
+          return null;
+        }
         const argv = openClawAgentArgs(args.harnessPrompt, agentId, conversationId, mode, gatewaySessionKey);
         const launched = spawn(/* turbopackIgnore: true */ openclawLaunch.command, [...openclawLaunch.fixedArgs, ...argv], {
           windowsHide: true,
@@ -1671,17 +1714,25 @@ function openClawChatResponse(args: {
           ...persistedTurnControls(args.body, responseMetadata.retryModel),
         },
       }).then(async (created) => {
+        // The session's first prompt landed: start its task (#6562).
+        if (created) void dispatchTaskOnFirstSend(conversationId);
         if (created && ownsFirstExchangeTitle) {
           await setDefaultStubTitleAuto(conversationId, stubTitle);
         }
         return created;
-      }).catch(() => false);
+      }).catch(() => {
+        // A lost stub still saves the turn at stream close; don't strand the task.
+        void dispatchTaskOnFirstSend(conversationId);
+        return false;
+      });
 
-      const failChild = (err: NodeJS.ErrnoException) => {
+      const failChild = (err: NodeJS.ErrnoException | ChatProjectLaunchError) => {
         if (terminal) return;
         terminal = true;
         markChatRunTransportSettled(runHandle);
-        const failure = localRuntimeLaunchError("openclaw", err.code);
+        const failure = err instanceof ChatProjectLaunchError
+          ? { code: err.code, message: err.message }
+          : localRuntimeLaunchError("openclaw", err.code);
         pushProgress("openclaw-response", "OpenClaw bridge failed", "error", failure.message);
         push({ kind: "error", code: failure.code, message: failure.message });
         push({
@@ -1734,7 +1785,8 @@ function openClawChatResponse(args: {
             "Gateway CLI is unavailable; retrying embedded local OpenClaw",
             "running",
           );
-          child = spawnChild(executionMode);
+          child = await spawnChild(executionMode);
+          if (!child) return;
           attachChild(child);
           pushProgress("openclaw-local-retry", "Embedded local OpenClaw started", "done");
           return;
@@ -1940,7 +1992,8 @@ function openClawChatResponse(args: {
         close();
       }
       pushProgress("openclaw-start", "Starting OpenClaw bridge", "running", args.cwd);
-      child = spawnChild(executionMode);
+      child = await spawnChild(executionMode);
+      if (!child) return;
       attachChild(child);
       pushProgress("openclaw-start", "OpenClaw bridge started", "done");
       pushProgress("openclaw-response", "Waiting for OpenClaw response", "running");
@@ -1987,7 +2040,18 @@ async function postChat(
     handle: null, streamOwnsAdmission: false, transportRegistered: false,
   };
   try {
-    return await postAdmittedChat(req, dependencies, admission, surfaceOrigin);
+    const response = await postAdmittedChat(req, dependencies, admission, surfaceOrigin);
+    if (!response.ok && admission.groupReply) {
+      const { roomId, runId } = admission.groupReply;
+      const failure = await response.clone().json().catch(() => null);
+      const message = typeof failure?.error === "string" ? failure.error.slice(0, 1_024) : "This reply could not start.";
+      try {
+        await recordGroupReplyRejection(roomId, runId, message);
+      } catch (error) {
+        console.warn("[group-chat] could not record reply refusal", error);
+      }
+    }
+    return response;
   } finally {
     if (!admission.streamOwnsAdmission && admission.handle) unregisterChatRun(admission.handle);
   }
@@ -2113,6 +2177,31 @@ async function postAdmittedChat(
       { status: 400, headers: { "content-type": "application/json" } },
     );
   }
+  let groupAdmission = false;
+  if (body.groupRoomId !== undefined) {
+    if (!isLocalOrigin(req) || surfaceOrigin) {
+      return Response.json({ ok: false, error: "Group Chat reply is unavailable." }, { status: 403 });
+    }
+    if (typeof body.groupRoomId !== "string" || !body.runId) {
+      return Response.json({ ok: false, error: "Invalid Group Chat reply." }, { status: 400 });
+    }
+    try {
+      const reserved = await claimGroupReply(body.groupRoomId, body.runId, body.familiarId);
+      body.sessionId = reserved.sessionId;
+      body.projectRoot = reserved.project.root;
+      body.permissionMode = reserved.permissionMode;
+      body.startNewConversation = true;
+      body.noProject = false;
+      groupAdmission = true;
+      admission.groupReply = { roomId: body.groupRoomId, runId: body.runId };
+    } catch (error) {
+      if (error instanceof GroupChatStoreError) {
+        return Response.json({ ok: false, error: error.message }, { status: error.status });
+      }
+      console.warn("[group-chat] reply reservation unavailable", error);
+      return Response.json({ ok: false, error: "Reload the room and check this reply." }, { status: 503 });
+    }
+  }
   if (body.sessionId != null &&
       (typeof body.sessionId !== "string" || !isSafeConversationSessionId(body.sessionId))) {
     return Response.json({ ok: false, error: "invalid session id" }, { status: 400 });
@@ -2211,14 +2300,14 @@ async function postAdmittedChat(
     );
   }
   // A submitted stable id is resume provenance even when its transcript still
-  // exists only in the daemon. Board is the sole exception: it reserves Cave's
-  // id before dispatching the first native-chat turn.
+  // exists only in the daemon. A server-owned Board or Group Chat
+  // reservation can own a fresh turn on its preassigned Cave id.
   const ownsFirstExchangeTitle =
     body.sessionId == null ||
     (
       body.startNewConversation === true &&
       existingConversation == null &&
-      taskCard != null
+      (taskCard != null || groupAdmission)
     );
   // Host picker: an explicit allowed host wins; with no request, a conversation
   // recorded on an allowed ssh host stays pinned there; only then does the
@@ -2593,8 +2682,10 @@ async function postAdmittedChat(
     (!sshRuntime && !body.projectRoot && existingConversation?.runtime == null
       ? await daemonSessionCwd(body.sessionId)
       : undefined);
-  const projectRootForLaunch = body.projectRoot ?? resumeCwd;
-  const projects = await loadProjects();
+  const freshWorkspaceChat = body.noProject !== true && !body.projectRoot && !body.sessionId && !existingConversation && !sshRuntime && !surfaceOrigin && !taskCard;
+  const projects = freshWorkspaceChat ? await projectsIncludingFamiliarWorkspace(body.familiarId) : await loadProjects();
+  const projectRootForLaunch = body.projectRoot ?? resumeCwd ?? (freshWorkspaceChat
+    ? projects.find(project => project.workspaceFamiliarIds?.includes(body.familiarId))?.root : undefined);
   const resolvedFamiliarWorkspace = !sshRuntime
     ? await resolveFamiliarWorkspace(body.familiarId)
     : undefined;
@@ -2624,16 +2715,26 @@ async function postAdmittedChat(
         resolvedCwd: resumeCwdResolved ?? resumeCwd,
       })
     : false;
-  const projectlessLaunch = projectlessGenerationLaunch({
-    origin: generationOrigin,
-    hasRequestedProjectRoot: Boolean(body.projectRoot),
-    sshRuntime: Boolean(sshRuntime),
-    sshHome: homedir(),
-    resumeCwd,
-    resumeCwdResolved,
-    familiarWorkspace: resolvedFamiliarWorkspace,
-    resumeCwdIsRegisteredProject,
-  });
+  const untaggedChat = body.noProject === true && surfaceOrigin === undefined;
+  if (untaggedChat && (body.projectRoot != null || sshRuntime || (taskCard?.cwd && taskCard.cwd !== resolvedFamiliarWorkspace) || taskCard?.projectId ||
+      !resolvedFamiliarWorkspace || resolvedFamiliarWorkspace === homedir() || overlapsCavePrivateState(resolvedFamiliarWorkspace) ||
+      (body.sessionId && (!existingConversation || resumeCwdResolved !== resolvedFamiliarWorkspace)))) {
+    return Response.json({ ok: false, code: "project_root_required", error: "Use the conversation’s original project or choose a local familiar workspace." }, { status: 400 });
+  }
+  const workspaceProject = untaggedChat && resolvedFamiliarWorkspace
+    ? exactFamiliarWorkspaceProject(resolvedFamiliarWorkspace, projects) : undefined;
+  const projectlessLaunch = untaggedChat && resolvedFamiliarWorkspace && !workspaceProject
+    ? { kind: "workspace" as const, root: resolvedFamiliarWorkspace }
+    : projectlessGenerationLaunch({
+        origin: generationOrigin,
+        hasRequestedProjectRoot: Boolean(body.projectRoot || workspaceProject),
+        sshRuntime: Boolean(sshRuntime),
+        sshHome: homedir(),
+        resumeCwd,
+        resumeCwdResolved,
+        familiarWorkspace: resolvedFamiliarWorkspace,
+        resumeCwdIsRegisteredProject,
+      });
   // A Board task may be isolated in a worktree below its registered project.
   // The worktree itself is intentionally not a separate project record, so
   // its first native-chat turn must authorize against the card's server-owned
@@ -2652,6 +2753,7 @@ async function postAdmittedChat(
       );
     }
     if (projectlessLaunch.kind === "workspace") {
+      if (untaggedChat) assertUntaggedWorkspace(projectlessLaunch.root, projects);
       authorizedProjectRoot = projectlessLaunch.root;
     } else {
       const authorized = await authorizeChatProjectLaunch(
@@ -2683,10 +2785,11 @@ async function postAdmittedChat(
               throw error;
             }
           },
+          projectRootPin: projectRootPinIn(projects),
         },
         {
           familiarId: body.familiarId,
-          projectRoot: projectRootForLaunch,
+          projectRoot: workspaceProject?.root ?? projectRootForLaunch,
           surface: "chat",
         },
       );
@@ -2696,11 +2799,7 @@ async function postAdmittedChat(
   } catch (error) {
     if (error instanceof ChatProjectLaunchError) {
       return new Response(
-        JSON.stringify({
-          ok: false,
-          error: error.message,
-          code: error.code,
-        }),
+        JSON.stringify(chatProjectLaunchRefusalBody(error)),
         { status: error.status, headers: { "content-type": "application/json" } },
       );
     }
@@ -2719,6 +2818,36 @@ async function postAdmittedChat(
         JSON.stringify({ ok: false, error: error.message, code: error.code }),
         { status: error.status, headers: { "content-type": "application/json" } },
       );
+    }
+    throw error;
+  }
+  const assertProjectFoldersUnchanged = (currentProjects: Awaited<ReturnType<typeof loadProjects>>) => {
+    if (sshRuntime) return;
+    if (untaggedChat) {
+      if (cwd !== authorizedProjectRoot) throw new ChatProjectLaunchError("project_root_moved", 409, "The familiar workspace moved. Retry this chat.");
+      if (workspaceProject && (
+        cwd !== resolvedFamiliarWorkspace ||
+        authorizedProjectId !== workspaceProject.id ||
+        exactFamiliarWorkspaceProject(cwd, currentProjects)?.id !== workspaceProject.id
+      )) {
+        throw new ChatProjectLaunchError("project_root_moved", 409, "The workspace registration changed. Retry this chat.");
+      }
+      assertUntaggedWorkspace(cwd, currentProjects, workspaceProject?.id);
+    }
+    if (authorizedProjectId) {
+      const primary = currentProjects.find((project) => project.id === authorizedProjectId);
+      if (cwd !== authorizedProjectRoot) {
+        throw new ChatProjectLaunchError("project_root_moved", 409,
+          "The project folder changed while preparing this turn. Confirm its folder in project settings and retry.");
+      }
+      assertCurrentPinnedLaunchRootIn(currentProjects, authorizedProjectId, cwd, primary?.name);
+    }
+  };
+  try {
+    assertProjectFoldersUnchanged(await loadProjects());
+  } catch (error) {
+    if (error instanceof ChatProjectLaunchError) {
+      return Response.json(chatProjectLaunchRefusalBody(error), { status: error.status });
     }
     throw error;
   }
@@ -2745,10 +2874,19 @@ async function postAdmittedChat(
   // Connectors use credentials already granted to this familiar's spawn
   // env. Only a local launch has that env; ssh hosts, the Hermes API, and
   // OpenClaw report the connector unavailable rather than pretend it is on.
-  const turnConnectors = prepareTurnConnectors(
-    parseConnectorIds(body.connectors),
-    !sshRuntime && localRuntimePlan ? localRuntimePlan.env : null,
-  );
+  // With no GitHub token in that env, the desktop's stored gh login counts
+  // (#5845); only `gh auth status` is asked, no token is read or injected.
+  const requestedConnectors = parseConnectorIds(body.connectors);
+  const connectorEnv = !sshRuntime && localRuntimePlan ? localRuntimePlan.env : null;
+  const githubStoredLogin =
+    connectorEnv !== null &&
+    requestedConnectors.includes("github") &&
+    !hasGitHubTokenInEnv(connectorEnv)
+      ? await hasGhStoredLogin(connectorEnv)
+      : false;
+  const turnConnectors = prepareTurnConnectors(requestedConnectors, connectorEnv, {
+    githubStoredLogin,
+  });
   const grokCapabilities = grokDirect
     ? await probeReadyLocalRuntimeCapability({
         plan: localRuntimePlan,
@@ -2898,17 +3036,8 @@ async function postAdmittedChat(
     binding.harness !== "grok" &&
     binding.harness !== "hermes" &&
     ((await probeCovenCapability(covenRunSupportsPermission)) ?? false);
-  // Full access for Claude needs Coven's `--write-scope` (#6356), and no Coven
-  // release has it yet. Without it Claude never gets Full access. A person
-  // watching the chat gets a Read-only turn and a notice instead of a dead end.
-  const writeScopeReadOnlyFallback =
-    body.allowReadOnlyFallback === true &&
-    !sshRuntime &&
-    binding.harness === "claude" &&
-    body.permissionMode !== "read" &&
-    permissionForwardingEnabled &&
-    !((await probeCovenCapability(covenRunSupportsWriteScope)) ?? false);
-  if (writeScopeReadOnlyFallback) body.permissionMode = "read";
+  // Honor the requested access level. Unsupported Full access is refused at
+  // launch admission; never turn a Build request into Claude's native plan mode.
   const directReadOnlyEnforcement =
     !sshRuntime &&
     (Boolean(copilotStream) || grokDirect || (codexDirect && codexDirectCapabilities?.sandbox === true));
@@ -3172,14 +3301,42 @@ async function postAdmittedChat(
       accessibleProjects.map((entry) => entry.project.root),
     ),
   );
-  const effectiveAccessibleProjects = accessibleProjects.filter((entry) =>
-    usableProjectRoots.has(entry.project.root.trim())
-  );
+  const effectiveAccessibleProjects = accessibleProjects.flatMap((entry) => {
+    if (!usableProjectRoots.has(entry.project.root.trim())) return [];
+    const pin = pinnedProjectRoot(entry.project);
+    return pin ? [{ ...entry, project: { ...entry.project, root: pin } }] : [];
+  });
   const omittedGrantCount = accessibleProjects.length - effectiveAccessibleProjects.length;
+  const assertLaunchFoldersUnchanged = async () => {
+    if (sshRuntime) return;
+    const currentProjects = await loadProjects();
+    assertProjectFoldersUnchanged(currentProjects);
+    for (const entry of effectiveAccessibleProjects) {
+      assertCurrentPinnedLaunchRootIn(
+        currentProjects,
+        entry.project.id,
+        entry.project.root,
+        entry.project.name,
+      );
+    }
+  };
   const grantedProjectRoots = effectiveAccessibleProjects.map((entry) => entry.project.root.trim());
   const grantedProjectRootAccess: Record<string, ProjectAccessLevel> = Object.fromEntries(
     effectiveAccessibleProjects.map((entry) => [entry.project.root.trim(), entry.access]),
   );
+  // Canonical pins can collapse alias registrations onto one root. Preserve
+  // #6216's most-permissive merge; a later read grant cannot erase a write grant.
+  for (const entry of effectiveAccessibleProjects) {
+    if (entry.access === "write") grantedProjectRootAccess[entry.project.root.trim()] = "write";
+  }
+  const primaryProjectAccess = authorizedProjectId
+    ? accessibleProjects.find((entry) => entry.project.id === authorizedProjectId)?.access
+    : undefined;
+  if (!sshRuntime && body.permissionMode !== "read" && primaryProjectAccess === "read") {
+    return Response.json({ ok: false, code: "project_write_access_required",
+      error: PROJECT_WRITE_ACCESS_REQUIRED_MESSAGE }, { status: 403 });
+
+  }
   const runtimeResourceRoots = sshRuntime
     ? []
     : await resolveRuntimeResourceRoots({
@@ -3196,6 +3353,7 @@ async function postAdmittedChat(
     : {
         kind: "local",
         root: cwd,
+        permissionMode: body.permissionMode === "read" ? "read" : "full",
         allowedProjectRoots: grantedProjectRoots,
         projectRootAccess: grantedProjectRootAccess,
         readOnlyResourceRoots: runtimeResourceRoots,
@@ -3390,7 +3548,15 @@ async function postAdmittedChat(
     : null;
 
   if (binding.harness === "openclaw" && !sshRuntime) {
+    try {
+      await assertLaunchFoldersUnchanged();
+    } catch (error) {
+      if (error instanceof ChatProjectLaunchError) return Response.json(
+        chatProjectLaunchRefusalBody(error), { status: error.status });
+      throw error;
+    }
     return openClawChatResponse({
+      assertLaunchFoldersUnchanged,
       admission,
       req,
       body,
@@ -3461,17 +3627,43 @@ async function postAdmittedChat(
       : projectlessLaunch.kind === "workspace" ? "write" : undefined;
     if (primaryAccess !== "write") {
       return Response.json({ ok: false, code: "project_write_access_required",
-        error: "This project's access is read-only. Choose Read-only mode or request write access, then retry." }, { status: 403 });
+        error: PROJECT_WRITE_ACCESS_REQUIRED_MESSAGE }, { status: 403 });
     }
     try {
-      writeScopeFile = prepareClaudeWriteScopeFile(buildClaudeWriteScope({
+      const writeScope = buildClaudeWriteScope({
         primaryRoot: cwd, primaryAccess, grantedProjectRoots,
         projectRootAccess: grantedProjectRootAccess,
         familiarWorkspace: resolvedFamiliarWorkspace, protectedRoots: protectedRuntimeRoots,
-      }));
-    } catch {
+      });
+      // A Coven without the flag refuses this launch below, so credentials never reach disk for it.
+      if (claudeWriteScopeSupported) {
+        // Name the folder and the grant behind an overlap, so the person can
+        // narrow the right one. prepareClaudeWriteScopeFile still refuses it.
+        const overlap = await describePrivateStateWriteOverlap({
+          familiarId: body.familiarId,
+          familiarName: binding.display_name?.trim() || body.familiarId,
+          writableProjects: effectiveAccessibleProjects
+            .filter(entry => entry.access === "write")
+            .map(entry => entry.project),
+          primaryProjectId: authorizedProjectId,
+          familiarWorkspace: resolvedFamiliarWorkspace,
+          primaryRoot: cwd,
+        });
+        if (overlap) {
+          return Response.json({ ok: false, code: "scoped_write_unavailable",
+            reason: "cave_private_state_overlap", overlap, error: overlap.message }, { status: 409 });
+        }
+        writeScopeFile = prepareClaudeWriteScopeFile(writeScope, await loadClaudeFamiliarMcpServers({
+          familiarWorkspace: resolvedFamiliarWorkspace,
+          projectRoots: grantedProjectRoots,
+          writableRoots: writeScope.writableRoots,
+        }), { env: localRuntimePlan?.env });
+      }
+    } catch (error) {
       return Response.json({ ok: false, code: "scoped_write_unavailable",
-        error: "A granted folder is unavailable. Review project access and retry before writing." }, { status: 409 });
+        error: error instanceof ClaudeAuthorityRootError
+          ? error.message
+          : "A granted folder is unavailable. Review project access and retry before writing." }, { status: 409 });
     }
   }
   const forwardPermission =
@@ -3796,10 +3988,20 @@ async function postAdmittedChat(
   // before the child-run registry is installed. Keep this binding available
   // to `announceSession` without putting it in the temporal dead zone.
   let runHandle!: ChatRunHandle;
+  try {
+    await assertLaunchFoldersUnchanged();
+  } catch (error) {
+    if (error instanceof ChatProjectLaunchError) return Response.json(
+      { ok: false, code: error.code, error: error.message }, { status: error.status });
+    throw error;
+  }
   const stream = new ReadableStream<Uint8Array>({
     start: (controller) => startAdmittedChatStream(admission, async () => {
       try {
-      await writeScopeFile?.create();
+      // A failed creation retires its own files; runAttempt then refuses the launch.
+      await writeScopeFile?.create().catch((error: NodeJS.ErrnoException) => {
+        console.warn("Could not create an owned runtime scope file:", error.code ?? "unknown error");
+      });
       let closed = false;
       const displayProjection = new LegacyReasoningStreamProjection();
       const push = (incoming: StreamEvent) => {
@@ -3895,12 +4097,12 @@ async function postAdmittedChat(
           `${omittedGrantCount} registered project ${omittedGrantCount === 1 ? "directory was" : "directories were"} unavailable on this host.`,
         );
       }
-      if (writeScopeReadOnlyFallback) {
+      if (writeScopeFile?.excludedMcpServers.length) {
         pushProgress(
-          "runtime-write-scope-read-only",
-          "Read-only for this turn",
+          "runtime-mcp-servers-excluded",
+          "MCP servers left out",
           "notice",
-          "This version of Coven can't limit Claude's file changes to your project grants, so Claude can read but not edit. To edit files now, switch to another runtime.",
+          `Left out of this turn: ${writeScopeFile.excludedMcpServers.join(", ")}. They use a folder this familiar can write to, and MCP servers can't open those folders while Claude has write access. To use them, move what they reference out of that folder or narrow its access.`,
         );
       }
       // Report what identity context this turn actually loaded. A familiar
@@ -4397,6 +4599,8 @@ async function postAdmittedChat(
             ...persistedTurnControls(body, responseMetadata.retryModel),
           },
         }).then(async (created) => {
+          // The session's first prompt landed: start its task (#6562).
+          if (created) void dispatchTaskOnFirstSend(announcedId);
           if (created && ownsFirstExchangeTitle) {
             await setDefaultStubTitleAuto(
               announcedId,
@@ -4404,7 +4608,11 @@ async function postAdmittedChat(
             );
           }
           return created;
-        }).catch(() => undefined);
+        }).catch(() => {
+          // A lost stub still saves the turn at stream close; don't strand the task.
+          void dispatchTaskOnFirstSend(announcedId);
+          return undefined;
+        });
         push({ kind: "session", sessionId: announcedId });
       };
 
@@ -5671,9 +5879,37 @@ async function postAdmittedChat(
         }
       };
 
-      const runAttempt = (spawnArgs: string[], apiPrompt = harnessPrompt): Promise<void> => {
-        if (runHandle.stopRequested) return Promise.resolve();
+      const runAttempt = async (spawnArgs: string[], apiPrompt = harnessPrompt, authorityVerified = false): Promise<void> => {
+        if (runHandle.stopRequested) return;
+        try {
+          await assertLaunchFoldersUnchanged();
+        } catch (error) {
+          if (!(error instanceof ChatProjectLaunchError)) throw error;
+          launchFailure = { code: error.code, message: error.message };
+          result.is_error = true;
+          pushProgress("project-root", "Project folder changed", "error", error.message);
+          push({ kind: "error", code: error.code, message: error.message, harness: binding.harness });
+          return;
+        }
         if (hermesApi) return runHermesApiAttempt(apiPrompt);
+        // These files decide what a launch may write and what it starts outside
+        // the sandbox. A retry reuses them, so each attempt checks them first,
+        // then re-enters above so a Stop during the check still prevents the launch.
+        if (writeScopeFile && !authorityVerified) {
+          return writeScopeFile.assertIntact().then(
+            () => runAttempt(spawnArgs, apiPrompt, true),
+            () => {
+              if (runHandle.stopRequested) return;
+              console.warn("Refused a launch: this turn's write access files changed or went missing.");
+              const failure = { code: "runtime_write_scope_unavailable",
+                message: "Cave could not verify this familiar's write access files, so the run did not start. Retry, and restart Cave if this continues." };
+              launchFailure = failure;
+              result.is_error = true;
+              pushProgress("runtime-write-scope", "Project write access unavailable", "error", failure.message);
+              push({ kind: "error", ...failure, harness: binding.harness });
+            },
+          );
+        }
         return new Promise((resolve) => {
           const attemptStartedAt = Date.now();
           let discardingOpenCodeFrame = false;
@@ -5690,6 +5926,13 @@ async function postAdmittedChat(
               : openCodeDirect ? undefined : cwd,
           );
           const reportLaunchFailure = (err: NodeJS.ErrnoException) => {
+            if (err instanceof ChatProjectLaunchError) {
+              result.is_error = true;
+              const { code, message } = err;
+              launchFailure = { code, message };
+              push({ kind: "error", code, message });
+              return;
+            }
             let localLaunchError: { code: string; message: string } = localRuntimeLaunchError(
               localRuntimePlan?.runner ?? "coven",
               err.code,
@@ -5816,11 +6059,9 @@ async function postAdmittedChat(
                   return null;
                 }
                 if (claudeScopedWrite && !claudeWriteScopeSupported) {
-                  // Only a Coven too old to enforce Read-only can be fixed by updating:
-                  // no release has `--write-scope` yet (#6419).
                   launchFailure = { code: "scoped_write_unavailable",
                     message: permissionForwardingEnabled
-                      ? "Full access for Claude needs a newer Coven than this one. Switch Access to Read-only or choose another runtime, then retry."
+                      ? "Full access is unavailable for Claude on this runtime. Choose a runtime that can enforce project write access, then retry."
                       : "This runtime cannot safely apply project write access. Update Coven and restart Cave, then retry." };
                   result.is_error = true;
                   pushProgress("harness-start", "Scoped writes unavailable", "error", launchFailure.message);
@@ -6443,7 +6684,28 @@ async function postAdmittedChat(
         push({ kind: "error", code, message, harness: binding.harness, model: selectedModel ?? null });
       }
 
-      if (!launchFailure && !runtimeUsageLimit && covenBackedProcessFailed && !assistantText.trim()) {
+      // Coven may relay a failed native turn and itself exit 0. A recognized
+      // failure still needs safe guidance; unknown zero-exit reports keep the
+      // existing redacted empty-response path. Never classify assistant prose.
+      const runtimeProcessReason = binding.harness === "codex" && !codexDirect && !sshRuntime
+        ? classifyRuntimeProcessFailure([...stderrTail, ...relayedErrTail].join("\n"))
+        : "unknown";
+      // Older adapters sometimes return only an opaque failure. Ask the local
+      // runtime itself after all more specific recovery paths had their turn.
+      if (!launchFailure && !sshRuntime && !runHandle.stopRequested && !assistantText.trim()
+          && runtimeProcessReason === "unknown" && binding.harness === "codex" && codexDirectLaunch && localRuntimePlan
+          && codexLaunchAvailability?.state === "ready"
+          && await codexNeedsLogin(codexDirectLaunch, localRuntimePlan.env)
+          && !runHandle.stopRequested) {
+        const message = "Sign in to Codex, then retry your message.";
+        launchFailure = { code: "harness_auth_required", message };
+        result.is_error = true;
+        pushProgress("harness-auth", "Codex sign-in required", "error", message);
+        push({ kind: "error", ...launchFailure, harness: binding.harness });
+      }
+
+      if (!launchFailure && !runtimeUsageLimit && !assistantText.trim()
+          && (covenBackedProcessFailed || (result.is_error && runtimeProcessReason !== "unknown"))) {
         const failedRunner = binding.harness === "codex"
           ? "codex"
           : binding.harness === "claude"
@@ -6460,6 +6722,7 @@ async function postAdmittedChat(
         const failure = runtimeProcessFailure(failedRunner, {
           exitCode: covenBackedExitCode,
           emittedDiagnostic,
+          reason: runtimeProcessReason,
         });
         launchFailure = failure;
         result.is_error = true;
@@ -6469,6 +6732,7 @@ async function postAdmittedChat(
           runner: failedRunner,
           exitCode: covenBackedExitCode,
           emittedDiagnostic,
+          reason: runtimeProcessReason,
           ...(localRuntimePlan
             ? {
                 launcher: {
@@ -6544,6 +6808,7 @@ async function postAdmittedChat(
         assistantText = diagnostic;
         result.is_error = true;
         push({ kind: "assistant_chunk", text: diagnostic });
+        push({ kind: "error", code: "harness_empty_response", message: "The runtime returned no reply. Check its setup, then retry.", harness });
       }
 
       // Created-row leak sweep (bd cave-p08l): `coven run` registers the
@@ -6748,11 +7013,13 @@ async function postAdmittedChat(
       settleUnfinishedTools();
       // Preflight/spawn failures never produced a real assistant response, so
       // preserve the established no-transcript behavior for them. A Coven
-      // child that did start and then exited non-zero is different: persist a
+      // child that did start and then failed is different: persist a
       // clearly marked failure when the conversation already has an id, so a
       // reload retains the safe exit diagnostics instead of looking complete.
       const persistCovenProcessFailure = Boolean(
-        finalSessionId && launchFailure && covenBackedProcessFailed,
+        finalSessionId && launchFailure && (
+          covenBackedProcessFailed || (result.is_error && runtimeProcessReason !== "unknown")
+        ),
       );
       let persistedTurnId: string | undefined;
       if (finalSessionId && (!launchFailure || persistCovenProcessFailure)) {
@@ -6862,6 +7129,7 @@ async function postAdmittedChat(
           };
           conv.model = responseMetadata.model;
           conv.runtime = responseMetadata.runtime;
+          if (untaggedChat) conv.noProject = true;
           finalizeRuntimeHandoff(conv, !result.is_error && !cancelledByUser, runtimeHandoff?.handoffEpoch ?? null);
           persistSendModelIntent(
             conv,

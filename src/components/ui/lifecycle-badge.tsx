@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@opencoven/ui/components/ui/badge";
 import type { CardLifecycle } from "@/lib/cave-board-types";
 
 const LABEL: Record<CardLifecycle, string> = {
@@ -20,7 +21,7 @@ type Props = {
 
 export function LifecycleBadge({ lifecycle, needsHuman, className }: Props) {
   return (
-    <span
+    <Badge
       className={`ui-lifecycle-badge${className ? ` ${className}` : ""}`}
       data-lifecycle={lifecycle}
       data-needs-human={needsHuman ? "true" : undefined}
@@ -28,7 +29,7 @@ export function LifecycleBadge({ lifecycle, needsHuman, className }: Props) {
     >
       {LABEL[lifecycle]}
       {needsHuman ? <span className="ui-lifecycle-needs-human">needs human</span> : null}
-    </span>
+    </Badge>
   );
 }
 

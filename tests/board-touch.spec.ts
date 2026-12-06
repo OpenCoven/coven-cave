@@ -15,11 +15,10 @@ test("touch long-press drag moves a card between columns", async ({ page }) => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3", "1");
     window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3.two-pane", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
+    window.localStorage.setItem("cave:workspace:familiar-filter:v1", "[]");
   });
-  await page.goto("/"); await page.waitForSelector(".shell-frame", { timeout: 60000 });
-  // The app boots into Chat (cave-hsa6), where the sidebar is the thread list —
-  // reach Tasks via its ⌘3 shortcut instead of a mode-list row.
-  await page.keyboard.press("Meta+3");
+  await page.goto("/?mode=board", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".board-kanban-card", { timeout: 60000 });
 
   const card = page.locator(".board-kanban-card").first();

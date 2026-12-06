@@ -24,7 +24,6 @@
 .home-dash--embed {
   flex: 1;
   min-height: 0;
-  background: var(--bg-base);
   overflow: hidden;
   container: chat-entry / inline-size;
 }
@@ -40,7 +39,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font: 600 10px var(--font-jetbrains-mono), monospace;
+  font: 600 10px var(--font-mono), monospace;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -66,7 +65,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 600 10px var(--font-jetbrains-mono), monospace;
+  font: 600 10px var(--font-mono), monospace;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -92,9 +91,9 @@
 }
 .home-dash__board-inner {
   width: 100%;
-  max-width: min(calc(var(--space-10) * 24), 100%);
+  max-width: 56rem;
   margin: 0 auto;
-  padding: var(--space-5) 0;
+  padding: clamp(var(--space-5), 6cqh, var(--space-12)) 0 var(--space-5);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -115,7 +114,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font: 600 10.5px var(--font-jetbrains-mono), monospace;
+  font: 600 10.5px var(--font-mono), monospace;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -124,12 +123,12 @@
 /* The serif heading is the only expressive gesture; the composer owns focus. */
 .home-dash__board-head {
   position: relative;
-  padding: var(--space-4) 0 var(--space-2);
+  padding: 0;
 }
 
 .home-dash__headline {
   margin: 0;
-  font-family: var(--font-eb-garamond), "EB Garamond", serif;
+  font-family: var(--font-serif), "EB Garamond", serif;
   font-weight: 500;
   font-size: var(--text-display);
   line-height: 1.08;
@@ -147,30 +146,6 @@
   color: var(--text-muted);
   text-wrap: pretty;
 }
-/* Identity meta under the headline — harness · model, quiet mono text. */
-.home-dash__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  line-height: 1.2;
-}
-.home-dash__meta span {
-  min-width: 0;
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.home-dash__meta span + span::before {
-  content: "·";
-  margin-right: var(--space-2);
-}
-
 /* ── Inline composer (Chat.dc.html 2b) ──────────────────────────────────── */
 /* The brief sits under the hero on a brand-new chat, where the mock puts it.
    It is ChatView's OWN composer handed down, so this only undoes the dock
@@ -273,6 +248,19 @@
   text-align: center;
 }
 
+/* Wide launchers fit the source switch beside its heading, leaving the full
+   reading width to the cards. Narrow panes retain the stacked controls. */
+@container chat-entry (min-width: 44rem) {
+  .home-dash--embed .cave-sf {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-4);
+    row-gap: var(--space-3);
+  }
+  .home-dash--embed .cave-sf__deck-frame { grid-column: 1 / -1; }
+}
+
 /* ── Compact-height fit tiers ───────────────────────────────────────────── */
 /* Common desktop heights fit without an inner scroll. Short split panes keep
    every option reachable by tightening quiet copy before the board's safe
@@ -297,10 +285,6 @@
 }
 
 @container (max-height: 540px) {
-  .home-dash__meta {
-    display: none;
-  }
-
   .home-dash__headline {
     font-size: var(--text-xl);
   }
@@ -318,6 +302,16 @@
   .home-dash__eyebrow {
     font-size: var(--text-2xs);
     letter-spacing: 0.08em;
+  }
+}
+
+@container chat-entry (max-width: 30rem) {
+  .home-dash--embed .cave-sf__deck[data-count] { grid-template-columns: minmax(0, 1fr); }
+  .home-dash--embed .cave-sf__tile {
+    min-height: var(--touch-target);
+    justify-content: center;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
   }
 }
 

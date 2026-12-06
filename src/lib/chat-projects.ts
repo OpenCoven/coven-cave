@@ -1,6 +1,6 @@
 import type { SessionRow } from "./types.ts";
 import type { CaveProject } from "./cave-projects.ts";
-import { compareProjectsAlphabetically, normalizeProjectRoot } from "./cave-projects-types.ts";
+import { defaultFamiliarProject, compareProjectsAlphabetically, normalizeProjectRoot } from "./cave-projects-types.ts";
 import { parseConversationRuntime } from "./chat-hosts.ts";
 import {
   NO_PROJECT_ORGANIZATION,
@@ -40,7 +40,7 @@ function chatProjectRootForSession(
 ): string | null {
   if (session.project_root?.trim()) return normalizeChatProjectRoot(session.project_root);
   const runtime = parseConversationRuntime(session.runtime);
-  return runtime?.cwd?.trim() ? normalizeChatProjectRoot(runtime.cwd) : null;
+  return runtime?.kind === "ssh" && runtime.cwd?.trim() ? normalizeChatProjectRoot(runtime.cwd) : null;
 }
 
 /** Stable visible-bucket identity. Local keys stay root-readable for existing
@@ -169,31 +169,25 @@ export type ChatProjectSelection = {
  * registered project's `.worktrees/` directory: reopened later — when the
  * view's opener root no longer matches — the chat keeps its worktree home
  * instead of degrading to a root-less No-project (cave-k0ra).
- * Only a brand new chat
- * (no session yet) defaults: to the most recent chat's registered project
- * (`recentProjectRoot`, see recentChatProjectRoot) so new chats pick up where
- * the user is actually working, then to the first project.
+ * A fresh chat uses the saved override, then its familiar’s registered workspace.
  */
 export function resolveChatProjectSelection(args: {
   draftId: string | null;
   hasSession: boolean;
+  sessionUsesWorkspace?: boolean;
   sessionProjectRoot: string | null | undefined;
   fallbackProjectRoot: string | null | undefined;
   /** Project association of the chat's linked task (board card), when any:
    *  the card's stable projectId, with its cwd as a fallback mapping. */
   taskProjectId?: string | null;
   taskCwd?: string | null;
-  /** Root of the most recent chat's registered project (recentChatProjectRoot):
-   *  the brand-new-chat default when no other context picked a project. */
+  /** Legacy input. Recent activity cannot select a project for a new chat. */
   recentProjectRoot?: string | null;
-  /** Project the user pinned with "Save as default" (Chat.dc.html 2b). Beats
-   *  the recent-chat inference — an explicit choice outranks a guess — but
-   *  stays BELOW every contextual signal above it, so opening a task chat or a
-   *  worktree still lands where that context says. */
+  /** Explicit compose default for this familiar, after task or worktree context. */
   defaultProjectId?: string | null;
+  familiarId?: string;
   projects: CaveProject[];
 }): ChatProjectSelection {
-  const firstProject = args.projects[0] ?? null;
   if (args.draftId === NO_PROJECT_ID) return { projectId: NO_PROJECT_ID, project: null };
   if (args.draftId) {
     return {
@@ -201,6 +195,7 @@ export function resolveChatProjectSelection(args: {
       project: chatProjectById(args.draftId, args.projects),
     };
   }
+  if (args.hasSession && args.sessionUsesWorkspace) return { projectId: NO_PROJECT_ID, project: null };
   const taskProject =
     chatProjectById(args.taskProjectId, args.projects) ?? projectForRoot(args.taskCwd, args.projects);
   if (taskProject) return { projectId: taskProject.id, project: taskProject };
@@ -257,11 +252,9 @@ export function resolveChatProjectSelection(args: {
     }
   }
   if (args.hasSession) return { projectId: NO_PROJECT_ID, project: null };
-  const pinnedDefault = chatProjectById(args.defaultProjectId, args.projects);
+  const pinnedDefault = defaultFamiliarProject(args.projects, args.familiarId, args.defaultProjectId);
   if (pinnedDefault) return { projectId: pinnedDefault.id, project: pinnedDefault };
-  const recentProject = projectForRoot(args.recentProjectRoot, args.projects);
-  if (recentProject) return { projectId: recentProject.id, project: recentProject };
-  return { projectId: null, project: firstProject };
+  return { projectId: NO_PROJECT_ID, project: null };
 }
 
 function sessionTimestamp(session: SessionRow): string {

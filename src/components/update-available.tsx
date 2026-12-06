@@ -69,10 +69,28 @@ type NativeCheckResult =
   | { kind: "available"; update: NativeUpdateHandle }
   | { kind: "current" }
   | { kind: "not-applicable" }
+  | { kind: "disabled" }
   | { kind: "failed"; message: string };
 
+const DEVELOPMENT_UPDATES_OFF = "Development builds don't install updates.";
+
+/**
+ * Debug shells register no updater (tauri_setup.rs): installing a release
+ * over a dev build replaces its build folder. Tauri rejects a call to an
+ * unregistered plugin with exactly this message, so the page learns it from
+ * the shell itself, whatever build of the page it is serving.
+ */
+function isUpdaterUnregistered(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  return message.trim() === "plugin updater not found";
+}
+
 function errorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message ? err.message : fallback;
+  if (err instanceof Error && err.message) return err.message;
+  // Tauri rejects a denied or failed command with a plain string, such as
+  // "Command … not allowed by ACL"; keep it rather than hiding the cause.
+  if (typeof err === "string" && err.trim()) return err.trim();
+  return fallback;
 }
 
 /**
@@ -82,6 +100,8 @@ function errorMessage(err: unknown, fallback: string): string {
  */
 async function checkNativeUpdate(owner: symbol): Promise<NativeCheckResult> {
   if (!isTauri()) return { kind: "not-applicable" };
+  // `next dev` only ever runs inside a debug shell, which has no updater.
+  if (process.env.NODE_ENV === "development") return { kind: "disabled" };
   const checkEpoch = nativeUpdateCoordinator.beginCheck();
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
@@ -98,6 +118,7 @@ async function checkNativeUpdate(owner: symbol): Promise<NativeCheckResult> {
     }
     return await adoptNativeUpdateResult(nativeUpdateCoordinator, owner, update, checkEpoch);
   } catch (err) {
+    if (isUpdaterUnregistered(err)) return { kind: "disabled" };
     return { kind: "failed", message: errorMessage(err, "Native updater check failed") };
   }
 }
@@ -130,8 +151,20 @@ async function armWindowsInstallRecovery(): Promise<() => Promise<void>> {
   };
 }
 
+/** The update is on disk, but this version could not restart itself into it. */
+export class UpdateInstalledRelaunchError extends Error {
+  constructor(reason: string) {
+    super(`update installed, relaunch failed: ${reason}`);
+    this.name = "UpdateInstalledRelaunchError";
+  }
+}
+
 /** Install an already downloaded and verified update, then relaunch where supported. */
 export async function installPreparedUpdate(update: NativeUpdateHandle): Promise<void> {
+  // install() replaces the app bundle, and with it the chunks this build's
+  // server can still serve. Load the relaunch code while it can be fetched;
+  // loaded afterwards it fails with "Failed to load chunk" (#6470).
+  const { relaunch } = await import("@tauri-apps/plugin-process");
   const disarmRecovery = await armWindowsInstallRecovery();
   try {
     await update.install();
@@ -141,8 +174,11 @@ export async function installPreparedUpdate(update: NativeUpdateHandle): Promise
   }
   // Windows exits inside install() and AUTOLAUNCHAPP handles restart. Other
   // desktop platforms return and need an explicit relaunch.
-  const { relaunch } = await import("@tauri-apps/plugin-process");
-  await relaunch();
+  try {
+    await relaunch();
+  } catch (err) {
+    throw new UpdateInstalledRelaunchError(errorMessage(err, "unknown error"));
+  }
 }
 
 /** The recorded outcome of a Windows install that did not complete, if any. */
@@ -267,7 +303,7 @@ function useUpdateBrowserLink(surface: "settings" | "banner") {
     if (!active.current) return;
     const current = ++attempt.current;
     // Updater failures must not silently navigate into Cave's embedded Browser.
-    const opened = await openSystemBrowserUrl(url, { fallback: () => {} });
+    const opened = await openSystemBrowserUrl(url, { fallback: () => {}, command: "open_update_release_url" });
     if (!active.current || current !== attempt.current) return;
     if (opened) {
       dismissBanner(bannerId);
@@ -294,6 +330,10 @@ type Resolved =
 /** Native-first, then fallback. Used by both the banner and the settings row. */
 async function resolveUpdate(owner: symbol): Promise<Resolved> {
   const native = await checkNativeUpdate(owner);
+  // Not "failed": that would fall through to the browser installer, which a
+  // dev build must not offer either. "unavailable" keeps the banner quiet and
+  // lets Settings say why.
+  if (native.kind === "disabled") return { kind: "unavailable", message: DEVELOPMENT_UPDATES_OFF };
   if (native.kind === "available") {
     return { kind: "native", version: native.update.version, update: native.update };
   }
@@ -473,6 +513,17 @@ export function UpdateBannerTrigger() {
                           title: `Installing CovenCave v${r.version}…`,
                         });
                         void installPreparedUpdate(r.update).catch(async (error) => {
+                          if (error instanceof UpdateInstalledRelaunchError) {
+                            // The new version is on disk. Stay busy so no later
+                            // check replaces this, and offer nothing that would
+                            // need another chunk from the replaced bundle.
+                            pushBanner({
+                              id: BANNER_ID,
+                              severity: "info",
+                              title: `CovenCave v${r.version} is installed. Quit and reopen CovenCave to finish updating.`,
+                            });
+                            return;
+                          }
                           await nativeUpdateCoordinator.finishAction(owner);
                           await nativeUpdateCoordinator.invalidate(r.update);
                           busy = false;
@@ -597,6 +648,7 @@ type RowState =
   | { phase: "cancelling"; version: string }
   | { phase: "prepared"; version: string; update: NativeUpdateHandle }
   | { phase: "installing"; version: string }
+  | { phase: "installed"; version: string }
   | { phase: "failed"; version: string; message: string };
 
 type LastKnownUpdate =
@@ -695,7 +747,8 @@ export function UpdateSettingsRow({
         state.phase !== "preparing" &&
         state.phase !== "cancelling" &&
         state.phase !== "prepared" &&
-        state.phase !== "installing",
+        state.phase !== "installing" &&
+        state.phase !== "installed",
     );
   }, [onCheckAvailabilityChange, state.phase]);
 
@@ -793,6 +846,12 @@ export function UpdateSettingsRow({
     installInFlight.current = true;
     setState({ phase: "installing", version });
     void installPreparedUpdate(update).catch(async (err) => {
+      if (err instanceof UpdateInstalledRelaunchError) {
+        // The new version is on disk; installInFlight stays set so nothing
+        // re-checks against the replaced bundle.
+        if (mounted.current) setState({ phase: "installed", version });
+        return;
+      }
       installInFlight.current = false;
       await nativeUpdateCoordinator.finishAction(owner);
       await nativeUpdateCoordinator.invalidate(update);
@@ -806,180 +865,134 @@ export function UpdateSettingsRow({
     });
   };
 
-  const accentBtn =
-    "rounded-[var(--radius-control)] bg-[var(--accent-presence)] px-3 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence-foreground)] transition-opacity hover:opacity-90";
-  const secondaryBtn =
-    "rounded-[var(--radius-control)] border border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]";
-
-  let control: ReactNode;
+  let status: string;
+  let detail: string | undefined;
+  let tone: "neutral" | "warning" | "success" = "neutral";
+  let hint: string | undefined;
+  let actions: ReactNode = null;
   if (state.phase === "checking") {
-    control = <span className="text-[length:var(--text-sm)] text-[var(--text-muted)]">Checking…</span>;
+    status = "Checking for updates…";
   } else if (state.phase === "preparing") {
-    control = (
-      <>
-        <span className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
-          {state.stage === "verifying" ? "Verifying signature…" : `Downloading… ${state.pct}%`}
-        </span>
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={() => cancelPreparation(state.version)}
-          className={secondaryBtn}
-        >
-          Cancel
-        </Button>
-      </>
+    status = state.stage === "verifying" ? "Verifying signature…" : `Downloading… ${state.pct}%`;
+    actions = (
+      <Button variant="secondary" size="xs" onClick={() => cancelPreparation(state.version)}>
+        Cancel
+      </Button>
     );
   } else if (state.phase === "cancelling") {
-    control = (
-      <span className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
-        Cancelling after verification…
-      </span>
-    );
+    status = "Cancelling after verification…";
   } else if (state.phase === "prepared") {
-    control = (
-      <>
-        <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">
-          v{state.version} verified
-        </span>
-        <Button
-          variant="primary"
-          size="xs"
-          onClick={() => install(state.update, state.version)}
-          className={accentBtn}
-          leadingIcon="ph:arrow-clockwise-bold"
-        >
-          Restart &amp; install
-        </Button>
-      </>
+    status = `v${state.version} verified`;
+    actions = (
+      <Button variant="primary" size="xs" onClick={() => install(state.update, state.version)} leadingIcon="ph:arrow-clockwise-bold">
+        Restart &amp; install
+      </Button>
     );
   } else if (state.phase === "installing") {
-    control = (
-      <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">
-        Installing update…
-      </span>
-    );
+    status = "Installing update…";
+  } else if (state.phase === "installed") {
+    status = `v${state.version} installed`;
+    tone = "success";
+    detail = "Quit and reopen CovenCave to finish updating.";
   } else if (state.phase === "available") {
-    const r = state.r; // narrowed to native | fallback
-    control = (
-      <>
-        <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">v{r.version} available</span>
-        {r.kind === "native" ? (
-          <Button variant="primary" size="xs" onClick={() => prepare(r.update, r.version)} className={accentBtn} leadingIcon="ph:arrow-down-bold">
-            Download update
-          </Button>
-        ) : (
-          <Button variant="primary" size="xs" onClick={() => { void openUpdateUrl(r.url); }} className={accentBtn} leadingIcon="ph:arrow-square-out">
-            Open installer in system browser
-          </Button>
-        )}
-      </>
+    const release = state.r;
+    status = `Update v${release.version} available`;
+    actions = release.kind === "native" ? (
+      <Button variant="primary" size="xs" onClick={() => prepare(release.update, release.version)} leadingIcon="ph:arrow-down-bold">
+        Download update
+      </Button>
+    ) : (
+      <Button variant="primary" size="xs" onClick={() => { void openUpdateUrl(release.url); }} leadingIcon="ph:arrow-square-out">
+        Open installer in system browser
+      </Button>
     );
   } else if (state.phase === "native-unavailable") {
-    const r = state.r;
-    control = (
+    status = "Automatic update unavailable";
+    tone = "warning";
+    detail = `v${state.r.version} is available.`;
+    hint = state.r.message;
+    actions = (
       <>
-        <span
-          className="text-[length:var(--text-sm)] font-medium text-[var(--color-danger)]"
-          title={r.message}
-        >
-          Native updater unavailable
-        </span>
-        <Button variant="primary" size="xs" onClick={check} className={accentBtn} leadingIcon="ph:arrow-clockwise-bold">
-          Retry native update
+        <Button variant="primary" size="xs" onClick={check} leadingIcon="ph:arrow-clockwise-bold">
+          Retry update
         </Button>
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={openReleasePageInBrowser}
-          className={secondaryBtn}
-        >
-          Open release page in system browser
+        <Button variant="secondary" size="xs" onClick={openReleasePageInBrowser} leadingIcon="ph:arrow-square-out">
+          View release
         </Button>
       </>
     );
   } else if (state.phase === "failed") {
-    // The native install threw (e.g. unsigned/dev build, app translocation, or
-    // a network/verification error). Surface the reason and keep recovery on
-    // the canonical release page rather than a direct installer asset.
-    control = (
+    status = "Update failed";
+    tone = "warning";
+    hint = state.message;
+    detail = "Try again or open the release page in your browser.";
+    actions = (
       <>
-        <span
-          className="text-[length:var(--text-sm)] font-medium text-[var(--color-danger)]"
-          title={state.message}
-        >
-          Update failed
-        </span>
-        <Button
-          variant="primary"
-          size="xs"
-          onClick={openReleasePageInBrowser}
-          className={accentBtn}
-          leadingIcon="ph:arrow-square-out"
-        >
-          Open release page in system browser
+        <Button variant="primary" size="xs" onClick={openReleasePageInBrowser} leadingIcon="ph:arrow-square-out">
+          View release
         </Button>
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={check}
-          className={secondaryBtn}
-        >
+        <Button variant="secondary" size="xs" onClick={check}>
           Retry
         </Button>
       </>
+    );
+  } else if (state.phase === "unavailable" && state.message === DEVELOPMENT_UPDATES_OFF) {
+    status = "Updates unavailable in this build";
+    detail = DEVELOPMENT_UPDATES_OFF;
+    actions = (
+      <Button variant="secondary" size="xs" onClick={openReleasePageInBrowser} leadingIcon="ph:arrow-square-out">
+        View release
+      </Button>
     );
   } else if (state.phase === "unavailable") {
-    // Both the native check and the fallback fetch failed — we could not
-    // verify anything, so don't claim currency (cave-lsk4).
-    control = (
-      <>
-        <span className="text-[length:var(--text-sm)] text-[var(--color-warning)]" title={state.message}>
-          Couldn&apos;t check — you may be offline
-        </span>
-        {state.stale ? (
-          <span className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-            Last known {state.stale.kind === "current" ? "current" : `v${state.stale.version} available`} · {relativeTime(state.stale.checkedAt)}
-          </span>
-        ) : null}
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={check}
-          className={secondaryBtn}
-        >
-          Retry
-        </Button>
-      </>
+    status = "Couldn’t check for updates";
+    tone = "warning";
+    hint = state.message;
+    detail = state.stale
+      ? `Last known ${state.stale.kind === "current" ? "up to date" : `version v${state.stale.version} available`} · checked ${relativeTime(state.stale.checkedAt)}`
+      : "Check your connection and try again.";
+    actions = (
+      <Button variant="secondary" size="xs" onClick={check}>
+        Retry
+      </Button>
     );
   } else {
-    control = (
-      <>
-        <span className="text-[length:var(--text-sm)] text-[var(--text-muted)]" title={state.checkedAt}>
-          Up to date · confirmed {relativeTime(state.checkedAt)}
-        </span>
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={check}
-          className={secondaryBtn}
-        >
-          Check for updates
-        </Button>
-      </>
+    status = "Up to date";
+    tone = "success";
+    hint = state.checkedAt;
+    detail = `Checked ${relativeTime(state.checkedAt)}`;
+    actions = (
+      <Button variant="secondary" size="xs" onClick={check}>
+        Check for updates
+      </Button>
     );
   }
 
+  const release = state.phase === "available" || state.phase === "native-unavailable" ? state.r : null;
+  const notesVersion = release?.version ?? (state.phase === "prepared" ? state.version : undefined);
+  const rawNotes = release
+    ? release.kind === "native" ? release.update.body : release.notes
+    : state.phase === "prepared" ? state.update.body : undefined;
+  // Published release bodies can contain temporary workflow diagnostics.
+  const releasePending = rawNotes?.startsWith("Release artifacts are still being assembled by the release workflow.");
+  const releaseNotes = rawNotes
+    ?.replace(/^Release artifacts are still being assembled by the release workflow\.\r?\n?/, "")
+    .replace(/^> ⚠️ \*\*Partial updater coverage\*\*: latest\.json carries [^\n]*$/gm, "")
+    .trim();
+
   return (
-    <div className="settings-about-update-row flex items-center justify-between gap-4 px-4 py-3">
-      <span className="text-[length:var(--text-sm)] text-[var(--text-secondary)]">Updates</span>
-      <div className="settings-about-update-actions flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-        {control}
-        {state.phase === "available" || state.phase === "native-unavailable" ? (
-          <UpdateReleaseNotes key={state.r.version} notes={state.r.kind === "native" ? state.r.update.body : state.r.notes} />
-        ) : state.phase === "prepared" ? (
-          <UpdateReleaseNotes key={state.version} notes={state.update.body} />
-        ) : null}
+    <div className="settings-about-update-row">
+      <span className="settings-about-row__label">Updates</span>
+      <div className="settings-about-update-content">
+        <div className="settings-about-update-toolbar">
+          <div role="status" className="settings-about-update-summary">
+            <span className={`settings-about-update-status settings-about-update-status--${tone}`} title={hint}>{status}</span>
+            {detail ? <p>{detail}</p> : null}
+            {releasePending ? <p>Release files are still being prepared.</p> : null}
+          </div>
+          {actions ? <div className="settings-about-update-actions">{actions}</div> : null}
+        </div>
+        {releaseNotes ? <UpdateReleaseNotes key={notesVersion} notes={releaseNotes} /> : null}
       </div>
     </div>
   );

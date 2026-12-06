@@ -49,10 +49,6 @@
   overflow: hidden;
 }
 
-.leftSidebarHidden {
-  display: none;
-}
-
 .sidebarIconRow {
   display: flex;
   align-items: center;
@@ -263,6 +259,9 @@
 
 .ghostButton,
 .disclosureButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   border: 1px solid var(--cv-border);
   border-radius: var(--radius-control);
   background: var(--cv-pill-bg);
@@ -445,6 +444,9 @@
 }
 
 .controlPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;

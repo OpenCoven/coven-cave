@@ -13,6 +13,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { FamiliarSummoningCircle } from "@/components/familiar-summoning-circle";
 import {
   buildFamiliarCardStats,
+  emptyStats,
 } from "@/components/familiars-view-stats";
 import { createMemoryFeedRequestGate } from "@/lib/memory-feed-request-gate";
 import { useResolvedFamiliars, type ResolvedFamiliar } from "@/lib/familiar-resolve";
@@ -29,7 +30,6 @@ import {
 } from "@/lib/familiar-growth-signals";
 import { readSurfaceResource } from "@/lib/surface-warmup-registry";
 import {
-  emptyStats,
   FamiliarsEmptyState,
   FamiliarRosterCard,
   FamiliarMemoryOverlay,
@@ -52,7 +52,6 @@ type AgentsViewProps = {
   onOpenSession: (sessionId: string, familiarId?: string | null) => void;
   onOpenMemoryFile: (path: string) => void;
   onOpenOnboarding: () => void;
-  onOpenUrl: (url: string) => void;
   /** Refresh the roster after a familiar is created and focus the new one. */
   onFamiliarCreated?: (id: string) => void;
   /** Last roster-load failure. When set with an empty roster the surface must
@@ -84,7 +83,6 @@ export function FamiliarsView({
   onOpenSession,
   onOpenMemoryFile,
   onOpenOnboarding,
-  onOpenUrl,
   onFamiliarCreated,
   familiarsError,
   onRetryFamiliars,
@@ -327,10 +325,10 @@ export function FamiliarsView({
           <div>
             <h1 className="familiars-view__wordmark">Familiars</h1>
             <p className="familiars-view__tagline mt-1.5">
-              Roster of every familiar — identity, status, recent activity, memory at a glance.
+              {query.trim() ? `${visibleFamiliars.length} of ${resolvedFamiliars.length} familiars` : `${resolvedFamiliars.length} familiar${resolvedFamiliars.length === 1 ? "" : "s"} in this workspace`}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
@@ -386,7 +384,7 @@ export function FamiliarsView({
             title="Search all familiars globally (type:familiar)"
             className="focus-ring ml-2 shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-2 py-1 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
-            Search all familiars
+            Search across Cave
           </button>
           {memoryError ? (
             <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-warning)]/40 bg-[var(--color-warning)]/10 px-2 py-1 text-[length:var(--text-xs)] text-[var(--color-warning)]">
@@ -458,7 +456,6 @@ export function FamiliarsView({
               onEnhance={() => setEnhanceTarget(selectedFamiliar)}
               onOpenSession={(sid) => onOpenSession(sid, selectedFamiliar.id)}
               onOpenMemoryFile={onOpenMemoryFile}
-              onOpenUrl={onOpenUrl}
             />
           </div>
         ) : visibleFamiliars.length === 0 ? (

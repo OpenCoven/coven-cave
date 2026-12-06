@@ -63,6 +63,8 @@
   ],
   "exclude": [
     "node_modules",
+    "artifacts",
+    ".coven-ui-dev",
     "src-tauri",
     "marketplace/plugins"
   ]

@@ -31,18 +31,18 @@ test("Settings delegates the About surface to a focused component", () => {
 test("About ports the Claude Design hero and live control-sheet hierarchy", () => {
   assert.match(component, /className="settings-about"/);
   assert.match(component, /className="settings-about-hero"/);
-  assert.match(component, />Settings · About</);
+  assert.doesNotMatch(component, />Settings · About</);
   assert.match(component, /<h1[^>]*>About<\/h1>/);
   assert.match(component, /className="settings-about-hero__chips"/);
   assert.match(component, /Copy diagnostics/);
-  assert.match(component, /updateActionRef/);
+  assert.doesNotMatch(component, /updateActionRef/);
   assert.match(component, /className="settings-about-control-grid"/);
   assert.match(component, />CovenCave</);
   assert.match(
     component,
     /<SectionRule[\s\S]*?>\s*OpenCoven tools\s*<\/SectionRule>/,
   );
-  assert.match(component, /<UpdateSettingsRow[\s\S]*actionRef=\{updateActionRef\}/);
+  assert.match(component, /<UpdateSettingsRow \/>/);
   assert.match(
     component,
     /<OpenCovenToolsUpdate[\s\S]*showDiagnosticsAction=\{false\}[\s\S]*onSnapshotChange=\{handleToolSnapshot\}/,
@@ -183,7 +183,7 @@ test("About CSS follows the token, focus, motion, and narrow-pane contracts", ()
   );
   assert.match(
     css,
-    /@container settings-about \(max-width: 36rem\)[\s\S]*?\.settings-about-update-row\s*\{[\s\S]*?flex-direction:\s*column[\s\S]*?\.settings-about-update-actions\s*\{[\s\S]*?width:\s*100%[\s\S]*?flex-wrap:\s*wrap/,
+    /\.settings-about-update-actions\s*\{[^}]*flex-wrap:\s*wrap[\s\S]*@container settings-about \(max-width: 36rem\)[\s\S]*?\.settings-about-update-row\s*\{[^}]*flex-direction:\s*column[\s\S]*?\.settings-about-update-actions\s*\{[^}]*width:\s*100%/,
   );
   assert.match(
     css,

@@ -42,11 +42,7 @@ assert.match(
   /\{ id: "browser",[\s\S]*?group: "(?:work|explore)"/,
   "hidden Browser remains classified for future visible navigation",
 );
-assert.match(
-  registry,
-  /\{ id: "salem",[\s\S]*?group: "(?:work|explore)"/,
-  "hidden Ask Salem remains classified for future visible navigation",
-);
+assert.doesNotMatch(registry, /id: "salem"/, "retired Salem has no launcher");
 
 assert.match(
   sidebar,
@@ -79,7 +75,7 @@ assert.doesNotMatch(sidebar, /export type FolderMode/, "the obsolete component-l
 
 assert.match(
   standalone,
-  /import \{ VISIBLE_WORKSPACE_NAV_ITEMS \} from "@\/lib\/workspace-navigation"/,
+  /import \{ VISIBLE_WORKSPACE_NAV_ITEMS, sidebarSectionFor \} from "@\/lib\/workspace-navigation"/,
   "standalone pages consume the shared nav registry without importing SidebarMinimal",
 );
 assert.doesNotMatch(

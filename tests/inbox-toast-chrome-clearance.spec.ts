@@ -1,4 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
+import { holdMilestoneToast } from "./fixtures/inbox-toast";
 
 /**
  * cave-lcxc6 — a transient toast must never steal a persistent control's hit
@@ -29,19 +31,6 @@ const FAMILIARS = [
   { id: "cody", display_name: "Cody", role: "Implementer", status: "active", icon: "ph:code" },
 ];
 
-const MILESTONE_ITEM = {
-  id: "toast-clearance-milestone",
-  kind: "milestone",
-  title: "Mission complete — Full roster at work",
-  body: "Every familiar has run a working. Nobody is standing idle. +20 renown.",
-  status: "fired",
-  createdAt: "2026-08-22T00:00:00.000Z",
-  updatedAt: "2026-08-22T00:00:00.000Z",
-  firedAt: "2026-08-22T00:00:00.000Z",
-  recurrence: { type: "none" },
-  source: "system",
-};
-
 async function boot(page: Page) {
   // The server picks the onboarding gate or the workspace from this cookie
   // (src/app/page.tsx); localStorage alone only covers the client.
@@ -63,20 +52,14 @@ async function boot(page: Page) {
   // watcher to happen to award one — that accident is exactly what made the
   // original failure flaky. EventSource reconnects after the stream closes, so
   // only the first request carries the event; later ones hang open.
-  let streamed = false;
-  await page.route("**/api/inbox/stream**", async (route) => {
-    if (streamed) return route.fulfill({ status: 204, body: "" });
-    streamed = true;
-    await route.fulfill({
-      status: 200,
-      headers: { "content-type": "text/event-stream", "cache-control": "no-cache" },
-      body:
-        `data: ${JSON.stringify({ type: "snapshot", items: [] })}\n\n` +
-        `data: ${JSON.stringify({ type: "created", item: MILESTONE_ITEM })}\n\n`,
-    });
+  const releaseMilestone = await holdMilestoneToast(page);
+  await installCompletedFirstUse(page, {
+    familiarIds: ["cody"], actingFamiliarId: "cody",
+    project: { id: "workspace", name: "Workspace", root: "/tmp/toast-workspace" },
   });
   await page.goto("/");
-  await page.waitForSelector(".shell-frame", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Open Chat panel" }).first()).toBeVisible();
+  releaseMilestone();
 }
 
 const TOAST = '[role="status"]';
@@ -88,7 +71,7 @@ async function hitTest(page: Page, x: number, y: number, selector: string) {
       const el = document.elementFromPoint(x, y);
       return {
         matched: !!el?.closest(selector),
-        describe: el ? `${el.tagName}.${el.className}`.slice(0, 160) : "none",
+        describe: el ? `${el.tagName} ${el.getAttribute("aria-label") ?? el.textContent?.trim()} in ${el.parentElement?.className}`.slice(0, 200) : "none",
       };
     },
     { x, y, selector },
@@ -150,14 +133,21 @@ test("a toast keeps its own controls reachable", async ({ page }) => {
   // pointer-events: none would satisfy the test above and fail here — the
   // toast would become an undismissable ghost.
   const dismiss = toast.getByRole("button", { name: /^Dismiss:/ });
-  const box = await dismiss.boundingBox();
-  if (!box) throw new Error("dismiss control did not lay out");
-  const hit = await hitTest(page, box.x + box.width / 2, box.y + box.height / 2, "button");
-  expect(hit.matched, `elementFromPoint at the dismiss centre resolved to ${hit.describe}`).toBe(
-    true,
-  );
-
+  await expect(dismiss).toHaveAttribute("data-slot", "button");
+  const target = await dismiss.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return { ownsCentre: button.contains(hit), width: box.width, height: box.height,
+      minimum: matchMedia("(pointer: coarse)").matches ? 44 : 32 };
+  });
+  expect(target.ownsCentre).toBe(true);
+  expect(target.width).toBeGreaterThanOrEqual(target.minimum);
+  expect(target.height).toBeGreaterThanOrEqual(target.minimum);
+  await page.route("**/api/inbox/bulk", route => route.fulfill({ json: { ok: true } }));
+  const acknowledgement = page.waitForRequest(request =>
+    request.method() === "POST" && new URL(request.url()).pathname === "/api/inbox/bulk");
   await dismiss.click();
+  expect((await acknowledgement).postDataJSON()).toEqual({ action: "read", ids: ["toast-clearance-milestone"] });
   await expect(toast).toBeHidden();
 });
 
@@ -167,9 +157,15 @@ test("a toast keeps its own controls reachable", async ({ page }) => {
 // column. This case holds the milestone back until Tasks has rendered, so the
 // toast lands on the surface it used to cover instead of racing its 8s
 // auto-hide through a cold `next dev` compile.
-test("a toast leaves a surface header's actions usable", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`a toast leaves a surface header's actions usable at ${viewport.width}px`, async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(viewport);
+    await checkBoardFilterClearance(page, testInfo);
+  });
+}
+
+async function checkBoardFilterClearance(page: Page, testInfo: TestInfo) {
   // The server picks the onboarding gate or the workspace from this cookie
   // (src/app/page.tsx); localStorage alone only covers the client.
   await page.context().addCookies([
@@ -186,23 +182,7 @@ test("a toast leaves a surface header's actions usable", async ({ page }, testIn
   await page.route("**/api/sessions/list**", (route) =>
     route.fulfill({ json: { ok: true, sessions: [] } }),
   );
-  let releaseMilestone!: () => void;
-  const milestoneReleased = new Promise<void>((resolve) => {
-    releaseMilestone = resolve;
-  });
-  let streamed = false;
-  await page.route("**/api/inbox/stream**", async (route) => {
-    if (streamed) return route.fulfill({ status: 204, body: "" });
-    streamed = true;
-    await milestoneReleased;
-    await route.fulfill({
-      status: 200,
-      headers: { "content-type": "text/event-stream", "cache-control": "no-cache" },
-      body:
-        `data: ${JSON.stringify({ type: "snapshot", items: [] })}\n\n` +
-        `data: ${JSON.stringify({ type: "created", item: MILESTONE_ITEM })}\n\n`,
-    });
-  });
+  const releaseMilestone = await holdMilestoneToast(page);
   await page.goto("/");
   await page.waitForSelector(".shell-frame", { timeout: 30_000 });
 
@@ -244,7 +224,19 @@ test("a toast leaves a surface header's actions usable", async ({ page }, testIn
     const hit = await hitTest(page, box.x + box.width / 2, box.y + box.height / 2, ".ui-view-header-actions");
     expect(hit.matched, `elementFromPoint at "${name}" resolved to ${hit.describe}`).toBe(true);
   }
-});
+  const filter = actions.getByRole("button", { name: /^Filter\b/ });
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-expanded", "true");
+  const option = page.getByRole("menu", { name: "Filter sections" }).getByRole("menuitemcheckbox").first();
+  await expect(option).toBeChecked();
+  await option.click();
+  await expect(option).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(filter).toBeFocused();
+  await expect(toast).toBeVisible();
+  await toast.getByRole("button", { name: /^Dismiss:/ }).click();
+  await expect(toast).toBeHidden();
+}
 
 // #6142: the Relations toolbar sits below the surface header. A first-run
 // milestone covered Explore even though the shared header itself was clear.
@@ -254,8 +246,13 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
   ]);
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
     localStorage.setItem("cave:shell:right-chat-open", "0");
   });
+  // A daemon notice and a milestone toast can be visible at the same time.
+  await page.route("**/api/daemon/connection**", (route) => route.fulfill({
+    json: { availability: "offline", running: false, target: { mode: "local" } },
+  }));
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/knowledge", (route) => route.fulfill({ json: { ok: true, entries: [] } }));
@@ -264,22 +261,15 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
   await page.route("**/api/journal**", (route) => route.fulfill({ json: { ok: true, days: [] } }));
   await page.route("**/api/grimoire/graph**", (route) => route.fulfill({ json: { ok: true, nodes: [], edges: [] } }));
   await page.route("**/api/milestones**", (route) => route.fulfill({ json: { ok: true, awarded: [], keys: [] } }));
-  let releaseMilestone!: () => void;
-  const milestoneReleased = new Promise<void>((resolve) => { releaseMilestone = resolve; });
-  let streamed = false;
-  await page.route("**/api/inbox/stream**", async (route) => {
-    if (streamed) return route.fulfill({ status: 204, body: "" });
-    streamed = true;
-    await milestoneReleased;
-    return route.fulfill({
-      status: 200,
-      headers: { "content-type": "text/event-stream", "cache-control": "no-cache" },
-      body: `data: ${JSON.stringify({ type: "snapshot", items: [] })}\n\n` +
-        `data: ${JSON.stringify({ type: "created", item: MILESTONE_ITEM })}\n\n`,
-    });
-  });
+  const releaseMilestone = await holdMilestoneToast(page);
   await page.goto("/?mode=grimoire");
-  await page.getByRole("button", { name: "Relations", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Connection status — Daemon offline/ })).toBeVisible();
+  await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
+  if (testInfo.project.use.isMobile) {
+    const tabs = page.locator(".mobile-bottom-tabs");
+    await expect(tabs).toBeVisible();
+    await expect.poll(async () => (await tabs.boundingBox())?.height ?? Infinity).toBeLessThan(90);
+  }
   const explore = page.getByRole("button", { name: "Explore", exact: true });
   await expect(explore).toBeVisible();
   releaseMilestone();

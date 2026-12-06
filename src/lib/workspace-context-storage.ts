@@ -1,3 +1,4 @@
+const FAMILIAR_SCOPE_KEY = "cave:workspace:familiar-filter:v1";
 const PROJECT_SCOPE_KEY = "cave:workspace:project-scope:v1";
 const CREW_BY_PROJECT_KEY = "cave:workspace:familiar-scope-by-project:v1";
 const ALL_PROJECTS_KEY = "__all-projects__";
@@ -64,7 +65,14 @@ export function readWorkspaceCrew(storage: StorageLike, projectId: string | null
 export function readWorkspaceContext(
   storage: StorageLike,
   legacyFamiliarIds: readonly string[],
+  defaults?: PersistedWorkspaceContext | null,
 ): PersistedWorkspaceContext {
+  const current = storage.getItem(FAMILIAR_SCOPE_KEY);
+  if (current !== null) {
+    const ids = parseStoredJson(current, "familiar filter");
+    if (!Array.isArray(ids) || !ids.every(id => typeof id === "string")) throw new Error("Invalid familiar filter");
+    return { projectId: null, familiarIds: normalizedIds(ids) };
+  }
   const rawProject = storage.getItem(PROJECT_SCOPE_KEY);
   let projectId: string | null = null;
   if (rawProject !== null) {
@@ -72,29 +80,12 @@ export function readWorkspaceContext(
   }
 
   const crew = readWorkspaceCrew(storage, projectId);
-  const familiarIds = crew !== null ? crew : normalizedIds([...legacyFamiliarIds]);
-  return { projectId, familiarIds };
+  const fallback = rawProject === null && legacyFamiliarIds.length === 0 ? defaults?.familiarIds ?? [] : legacyFamiliarIds;
+  return { projectId: null, familiarIds: crew ?? normalizedIds([...fallback]) };
 }
 
 export function writeWorkspaceContext(storage: StorageLike, value: PersistedWorkspaceContext): void {
-  const { projectId, familiarIds } = value;
-  const normalizedProject = typeof projectId === "string" && projectId.trim() ? projectId.trim() : null;
-  const normalizedCrew = normalizedIds(familiarIds);
-
-  const rawProject = storage.getItem(PROJECT_SCOPE_KEY);
-  if (rawProject !== null) {
-    parseProjectScope(rawProject);
-  }
-
-  const rawMap = storage.getItem(CREW_BY_PROJECT_KEY);
-  let existing: Record<string, unknown> = {};
-  if (rawMap !== null) {
-    existing = { ...parseCrewMap(rawMap) };
-  }
-
-  existing[contextKey(normalizedProject)] = normalizedCrew;
-  storage.setItem(CREW_BY_PROJECT_KEY, JSON.stringify(existing));
-  storage.setItem(PROJECT_SCOPE_KEY, JSON.stringify(normalizedProject));
+  storage.setItem(FAMILIAR_SCOPE_KEY, JSON.stringify(normalizedIds(value.familiarIds)));
 }
 
 export function browserWorkspaceStorage(): StorageLike | null {

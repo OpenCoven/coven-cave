@@ -2,8 +2,10 @@
 
 import "@/styles/dash-act.css";
 
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { InboxItem, InboxMedia, LinkRef } from "@/lib/cave-inbox";
+import { IconButton } from "@/components/ui/icon-button";
+import { Button } from "@opencoven/ui/components/ui/button";
 import { SnoozeMenu } from "@/components/snooze-menu";
 import { normalizeInboxTitle } from "@/lib/inbox-title";
 import { groupToasts, MAX_VISIBLE_TOAST_GROUPS } from "@/lib/toast-groups";
@@ -121,9 +123,8 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(g.ids, false);
           }}
-          className="glass-overlay pointer-events-auto rounded-xl border border-[var(--border-strong)] p-3 shadow-2xl"
+          className="inbox-toast-card glass-overlay pointer-events-auto rounded-xl border border-[var(--border-strong)] p-3 shadow-2xl"
           style={{
-            animation: "ui-modal-enter var(--duration-base) var(--ease-decelerate)",
             ["--toast-accent" as string]: KIND_ACCENT[t.kind ?? "reminder"],
           }}
         >
@@ -145,13 +146,12 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
                 </span>
               ) : null}
             </span>
-            <button
-              onClick={() => dismissGroup(onDismiss)}
-              className="focus-ring grid h-5 w-5 place-items-center rounded text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            <IconButton
+              icon="ph:x-bold"
               aria-label={`Dismiss: ${title}`}
-            >
-              <Icon name="ph:x-bold" aria-hidden />
-            </button>
+              className="inbox-toast__dismiss"
+              onClick={() => dismissGroup(onDismiss)}
+            />
           </div>
           {t.media?.imageUrl ? (
             <img
@@ -169,12 +169,15 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
               triggerClassName="focus-ring rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             />
             {onOpen ? (
-              <button
+              <Button
+                type="button"
+                variant="outline"
+                density="compact"
                 onClick={() => onOpen(t)}
-                className="focus-ring rounded-full border border-[color-mix(in_oklch,var(--toast-accent)_35%,transparent)] bg-[color-mix(in_oklch,var(--toast-accent)_12%,transparent)] px-2.5 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--toast-accent)] transition-colors hover:bg-[color-mix(in_oklch,var(--toast-accent)_18%,transparent)]"
+                className="rounded-full border border-[color-mix(in_oklch,var(--toast-accent)_35%,transparent)] bg-[color-mix(in_oklch,var(--toast-accent)_12%,transparent)] text-[var(--toast-accent)] hover:bg-[color-mix(in_oklch,var(--toast-accent)_18%,transparent)]"
               >
                 Open
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
@@ -225,7 +228,8 @@ export function toastFromItem(item: InboxItem): Toast {
  * no reachable controls and don't count.
  */
 function useToastHeaderClearance(stackRef: RefObject<HTMLDivElement | null>, active: boolean) {
-  useEffect(() => {
+  // Place a newly mounted toast before its first visible frame.
+  useLayoutEffect(() => {
     const stack = stackRef.current;
     if (!active || !stack) return;
     let frame = 0;
@@ -249,6 +253,7 @@ function useToastHeaderClearance(stackRef: RefObject<HTMLDivElement | null>, act
       if (all.length !== observed.length || all.some((header, index) => header !== observed[index])) {
         headerObserver?.disconnect();
         headerAttributes.disconnect();
+        headerObserver?.observe(stack);
         for (const header of all) {
           headerObserver?.observe(header);
           headerAttributes.observe(header, {
@@ -268,6 +273,7 @@ function useToastHeaderClearance(stackRef: RefObject<HTMLDivElement | null>, act
           };
         }),
         window.innerHeight,
+        stack.firstElementChild instanceof HTMLElement ? stack.firstElementChild.offsetHeight : 0,
       );
       if (clearance === null) stack.style.removeProperty("--inbox-toast-clearance");
       else stack.style.setProperty("--inbox-toast-clearance", `${clearance}px`);

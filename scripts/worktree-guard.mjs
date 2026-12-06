@@ -164,6 +164,13 @@ function strictGithubApi(endpoint, cwd, deadline) {
   const env = strictGitEnv();
   delete env.GH_HOST;
   delete env.GH_REPO;
+  // gh 2.106+ emits a polling hint on stderr for PR requests in Claude and
+  // Codex sessions. Clear the markers for this child so genuine diagnostics
+  // still refuse the retention proof (#6584, #6633).
+  delete env.CLAUDECODE;
+  delete env.AI_AGENT;
+  delete env.CODEX_CI;
+  delete env.CODEX_THREAD_ID;
   env.GH_PAGER = "cat";
   env.GH_PROMPT_DISABLED = "1";
   const probe = spawnSync(

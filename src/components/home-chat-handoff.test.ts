@@ -25,14 +25,14 @@ assert.match(
 
 assert.match(
   workspace,
-  /onStartChat=\{/,
-  "Workspace should wire HomeComposer.onStartChat to open a new chat with the prompt",
+  /startWorkspaceChat\(\{[\s\S]*?initialDraft: task\.title,[\s\S]*?origin: "board"/,
+  "The legacy task handoff opens Chat with an editable draft",
 );
 
 assert.match(
   surface,
-  /newChat\(\s*pendingChatAction\.projectRoot \?\? undefined,\s*pendingChatAction\.initialPrompt \?\? undefined,\s*pendingChatAction\.familiarId,\s*pendingChatAction\.origin,\s*pendingChatAction\.initialControls \?\? undefined,\s*pendingChatAction\.initialAttachments \?\? undefined,\s*\)/s,
-  "ChatSurface should forward the pending origin, initial prompt, and attachments into ChatRouter.newChat",
+  /newChat\(\s*pendingChatAction\.projectRoot \?\? undefined,\s*pendingChatAction\.initialPrompt \?\? undefined,\s*pendingChatAction\.familiarId,\s*pendingChatAction\.origin,\s*pendingChatAction\.initialControls \?\? undefined,\s*pendingChatAction\.initialAttachments \?\? undefined,\s*pendingChatAction\.initialDraft \?\? undefined,\s*\)/s,
+  "ChatSurface should forward the pending origin, initial prompt, attachments, and draft into ChatRouter.newChat",
 );
 
 assert.match(

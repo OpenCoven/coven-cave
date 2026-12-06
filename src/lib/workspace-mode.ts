@@ -11,10 +11,11 @@
  */
 
 export type CanonicalWorkspaceMode =
+  | "familiar"
   | "agents"
-  | "home"
   | "chat"
   | "board"
+  | "calendar"
   | "inbox"
   | "browser"
   | "canvas"
@@ -24,10 +25,10 @@ export type CanonicalWorkspaceMode =
   | "salem";
 
 export type AliasWorkspaceMode =
+  | "home"
   | "groupchat"
   | "journal"
   | "flow"
-  | "calendar"
   | "familiar-work-queue"
   | "roles"
   | "capabilities"
@@ -41,18 +42,18 @@ export type WorkspaceMode = CanonicalWorkspaceMode | AliasWorkspaceMode;
 type RoleSurfaceModeString = `surface:${string}`;
 
 export const CANONICAL_WORKSPACE_MODES: readonly CanonicalWorkspaceMode[] = [
+  "familiar",
   "agents",
-  "home",
   "chat",
   "board",
+  "calendar",
   "inbox",
   "browser",
   "canvas",
   "marketplace",
   "submissions",
   "grimoire",
-  // Ask Salem — a full standalone surface, reachable via the ⌘K palette, Home,
-  // deep links, and cave:navigate-mode; navHidden in the sidebar (no nav row).
+  // Retired Ask Salem address: saved mode/split links resolve to an inert notice.
   "salem",
 ];
 
@@ -62,14 +63,14 @@ export const CANONICAL_WORKSPACE_MODES: readonly CanonicalWorkspaceMode[] = [
  *
  * - Rewritten in Workspace.setMode, so `mode` state never holds them:
  *   `groupchat` opens Chat's Group tab, `journal` opens Memories' Journal
- *   tab, `flow` (retired surface) lands on Rituals, and `code` / `github`
+ *   tab, `flow` (retired surface) lands on Routines, and `code` / `github`
  *   open the Coding familiar's Coding Desk room (cave-cc5r) — old
  *   `?mode=code` deep links and persisted last-surface strings keep landing on
  *   the workbench, now behind the room's role gate; `github` additionally
  *   requests the Activity tab from Workspace.setMode.
  * - Kept in `mode` state as tab/section selectors: the render branch mounts
  *   the canonical surface on the matching tab, keyed by the alias so deep
- *   links remount onto it — `calendar` (Rituals' Calendar tab),
+ *   links remount onto it —
  *   `familiar-work-queue` (Tasks' Queue tab), `roles` / `capabilities`
  *   (Marketplace hub sections).
  *
@@ -77,10 +78,10 @@ export const CANONICAL_WORKSPACE_MODES: readonly CanonicalWorkspaceMode[] = [
  * sidebar-nav-state derives row highlighting from it.
  */
 export const MODE_ALIASES = {
+  home: "chat",
   groupchat: "chat",
   journal: "grimoire",
   flow: "inbox",
-  calendar: "inbox",
   "familiar-work-queue": "board",
   roles: "marketplace",
   capabilities: "marketplace",

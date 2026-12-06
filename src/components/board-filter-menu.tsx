@@ -1,84 +1,98 @@
 "use client";
 
-import { useState } from "react";
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@opencoven/ui/components/ui/dropdown-menu";
 import { Icon } from "@/lib/icon";
 import type { CardStatus } from "@/lib/cave-board-types";
 
 export type FilterOption = { id: string; label: string; checked: boolean };
 
 type Props = {
-  /** Which dimension the menu filters — mirrors the active group tab. */
-  dimension: "status" | "project";
+  /** List project sections too: while grouped by project, or while one is
+      hidden, so a hidden section can always be brought back (#6561). */
+  showProjects: boolean;
   statusOptions: { id: CardStatus; label: string; checked: boolean }[];
   projectOptions: FilterOption[];
   onToggleStatus: (id: CardStatus) => void;
   onToggleProject: (id: string) => void;
   onSelectAll: () => void;
-  /** Count of active (checked) options and the total, for the badge + "N/M". */
-  activeCount: number;
-  totalCount: number;
+  /** Sections hidden across both dimensions, for the badge. */
+  hiddenCount: number;
 };
 
+function FilterItem({ option, mono, dotClass, onToggle }: {
+  option: FilterOption;
+  mono?: boolean;
+  dotClass?: string;
+  onToggle: () => void;
+}) {
+  return (
+    <DropdownMenuItem
+      role="menuitemcheckbox"
+      aria-checked={option.checked}
+      closeOnClick={false}
+      onClick={onToggle}
+      className="pointer-coarse:min-h-11"
+    >
+      {dotClass ? <span aria-hidden className={`size-2 rounded-full ${dotClass}`} /> : <Icon name="ph:folder" width={12} aria-hidden />}
+      <span className={mono ? "truncate font-mono" : "truncate"}>{option.label}</span>
+      {option.checked && <Icon name="ph:check-bold" width={13} aria-hidden />}
+    </DropdownMenuItem>
+  );
+}
+
 export function BoardFilterMenu({
-  dimension,
+  showProjects,
   statusOptions,
   projectOptions,
   onToggleStatus,
   onToggleProject,
   onSelectAll,
-  activeCount,
-  totalCount,
+  hiddenCount,
 }: Props) {
-  const [open, setOpen] = useState(false);
-  const hasFilters = activeCount < totalCount;
+  const hasFilters = hiddenCount > 0;
+  const listProjects = showProjects && projectOptions.length > 0;
 
   return (
-    <div className="board-filter">
-      {open ? <div className="board-filter-scrim" onClick={() => setOpen(false)} /> : null}
-      <button
-        type="button"
-        className={`board-filter-btn${hasFilters ? " board-filter-btn--active" : ""}`}
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-haspopup="true"
-      >
-        <Icon name="ph:funnel" width={14} />
+    <DropdownMenu>
+      <DropdownMenuTrigger className={buttonVariants({ variant: hasFilters ? "secondary" : "outline" })}>
+        <Icon name="ph:funnel" width={14} aria-hidden />
         Filter
-        {hasFilters ? <span className="board-filter-count">{activeCount}</span> : null}
-        <Icon name="ph:caret-down" width={11} className={`board-filter-caret${open ? " board-filter-caret--open" : ""}`} />
-      </button>
-      {open ? (
-        <div className="board-filter-menu" role="menu">
-          <div className="board-filter-menu-head">
-            <span className="board-filter-menu-title">
-              Filter by {dimension === "project" ? "project" : "status"}
-            </span>
-            {hasFilters ? (
-              <button type="button" className="board-filter-selectall" onClick={onSelectAll}>
-                Select all
-              </button>
-            ) : null}
-          </div>
-          {dimension === "status"
-            ? statusOptions.map((o) => (
-                <button key={o.id} type="button" className="board-filter-item" onClick={() => onToggleStatus(o.id)} role="menuitemcheckbox" aria-checked={o.checked}>
-                  <span className={`board-filter-check${o.checked ? " board-filter-check--on" : ""}`}>
-                    {o.checked ? <Icon name="ph:check-bold" width={11} /> : null}
-                  </span>
-                  <span className={`board-filter-dot board-table-status-dot--${o.id}`} />
-                  <span className="board-filter-item-label">{o.label}</span>
-                </button>
-              ))
-            : projectOptions.map((o) => (
-                <button key={o.id} type="button" className="board-filter-item board-filter-item--mono" onClick={() => onToggleProject(o.id)} role="menuitemcheckbox" aria-checked={o.checked}>
-                  <span className={`board-filter-check${o.checked ? " board-filter-check--on" : ""}`}>
-                    {o.checked ? <Icon name="ph:check-bold" width={11} /> : null}
-                  </span>
-                  <span className="board-filter-item-label">{o.label}</span>
-                </button>
-              ))}
+        {hasFilters && (
+          <span className="font-mono">
+            {hiddenCount}
+            <span className="sr-only">{hiddenCount === 1 ? " section hidden" : " sections hidden"}</span>
+          </span>
+        )}
+        <Icon name="ph:caret-down" width={11} aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" aria-label="Filter sections" className="w-64 max-w-[calc(100vw-1rem)]">
+        <div role="group" aria-label="Filter by status">
+          <div aria-hidden className="px-2 py-1 text-xs text-muted-foreground">Filter by status</div>
+          {statusOptions.map(option => (
+            <FilterItem key={option.id} option={option} dotClass={`board-table-status-dot--${option.id}`} onToggle={() => onToggleStatus(option.id)} />
+          ))}
         </div>
-      ) : null}
-    </div>
+        {listProjects && (
+          <div role="group" aria-label="Filter by project" className="mt-1 border-t border-border pt-1">
+            <div aria-hidden className="px-2 py-1 text-xs text-muted-foreground">Filter by project</div>
+            {projectOptions.map(option => (
+              <FilterItem key={option.id} option={option} mono onToggle={() => onToggleProject(option.id)} />
+            ))}
+          </div>
+        )}
+        {hasFilters && (
+          <DropdownMenuItem closeOnClick={false} onClick={onSelectAll} className="mt-1 border-t border-border pointer-coarse:min-h-11">
+            <Icon name="ph:check-bold" width={13} aria-hidden />
+            Select all
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

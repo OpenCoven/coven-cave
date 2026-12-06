@@ -1806,7 +1806,7 @@ matched against the store as an opaque string.
 The operational state of the client v1 surface itself, for the Settings screen
 that manages it. It answers the two degraded states that otherwise exist only
 on stderr: whether the discovery record was actually published (the
-`CLIENT V1 DISABLED` boot banner), and whether the unverified-ownership waiver
+`CLIENT V1 DISCOVERY UNAVAILABLE` boot banner), and whether the unverified-ownership waiver
 is in force (the `SECURITY WAIVER` line).
 
 **200:** `{ "data": { "status": { "discovery": { "available": true },

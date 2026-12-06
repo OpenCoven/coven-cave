@@ -105,6 +105,16 @@ is no accepted work to drain or replay.
 `node scripts/qualify-submissions-absence.mjs` qualifies built artifacts. Its
 receipt keeps failures, and it does not cover the signed native bundle.
 
+## Recover a catalog after reinstall or rollback
+
+1. Before switching builds, export an encrypted Cave backup. Download the catalog through `GET /api/opencoven/submissions/retained?download=1` and record its SHA-256. Keep the original Coven home, native daemon data, project root and browser profile available. The encrypted export recovers accepted conversation history and attachments. An unsent Chat draft also needs its original browser storage. A fresh daemon can return `404 no_event_timeline` for a recovered conversation.
+
+2. Quit Cave and wait for its sidecar to exit. Install the compatible build in the same location and reopen the same profile. The minimal build keeps the saved catalog and returns `submissions-not-installed` for new submissions. An included build with `COVEN_CAVE_SUBMISSIONS_DISABLED=1` returns `submissions-disabled`. Relaunch the included build with the override removed, then compare the catalog hash before publishing anything.
+
+3. If a publish was interrupted, check its package and version in the catalog before replaying it. A lost response leaves the write outcome unknown. During qualification, the acknowledged version appeared exactly once after restart, after replay and after encrypted restore. For rollback, keep the current daemon database and local credential-revocation state. After restoring the encrypted export, restart and verify the accepted work, attachment and grants. Check that a revoked client is still refused and an active control client can read its granted scope.
+
+The tested signed pair was Coven Cave 0.5.20 for macOS arm64 at `fea63da7a524d7a78e22b63e414ef9e6023ffe3c`. The minimal build ID was `skYdMFl9gLvvo3LO2qAHc` and the included build ID was `1Nsu3xMmZhYxUTM9248Ma`. The archived pre-removal web reader `oP5SEeDSQSKUcMp5wKHaN` recovered the earlier response through **Find in conversation** and **Copy completed response**. Verify the archive SHA-256, code signature and installed manifest before reusing these builds. [Signed archives and manifests](https://github.com/OpenCoven/coven-cave/issues/6402#issuecomment-7373467426) · [Same-host recovery and fresh-daemon limits](https://github.com/OpenCoven/coven-cave/issues/6402#issuecomment-7376950634)
+
 ## API Surface
 
 - `GET /api/opencoven/submissions`: returns Runtime/Harness choices, catalog

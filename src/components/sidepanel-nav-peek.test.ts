@@ -19,7 +19,7 @@ assert.match(
   "every shell policy uses the zero-width collapsed size",
 );
 assert.doesNotMatch(shell, /navPeeking|navPeekEnabled|navPeekVisible/, "hover-peek state is removed");
-assert.doesNotMatch(shell, /shell-nav--peek|shell-nav--rail/, "the shell never renders an icon rail or overlay class");
+assert.match(shell, /!isMobile && !navOpen && <aside className="shell-compact-nav"/, "closed desktop navigation keeps an accessible icon strip");
 assert.match(
   shell,
   /aria-hidden=\{isMobile \? mobileDrawer !== "nav" : !navOpen\}[\s\S]*?inert=\{isMobile \? mobileDrawer !== "nav" : !navOpen\}/,

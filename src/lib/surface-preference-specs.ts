@@ -76,12 +76,18 @@ export const surfacePreferenceSpecs = {
     groupBy: enumSpec("schedules.groupBy", "attention", ["attention", "kind", "familiar"] as const),
   },
   calendar: {
+    railState: enumSpec("calendar.railState", "open", ["open", "pinned", "closed"] as const),
+    railWidth: {
+      key: "calendar.railWidth", defaultValue: null as number | null,
+      parse: (value: unknown) => value === null || (typeof value === "number" && Number.isInteger(value) && value >= 160 && value <= 480) ? value : undefined,
+    },
     viewMode: enumSpec("calendar.viewMode", "week", ["agenda", "day", "week", "month"] as const),
     anchorDate: stringSpec("calendar.anchorDate", ""),
   },
   familiars: {
     selectedId: nullableStringSpec("familiars.selectedId"),
     viewMode: enumSpec("familiars.viewMode", "roster", ["roster", "detail", "agent-memory"] as const),
+    // Keep Feed parseable for rollback; the reduced detail panel projects it to Memory.
     detailTab: enumSpec("familiars.detailTab", "memory", ["memory", "daily-notes", "files", "sessions", "feed"] as const),
   },
   familiarMemory: {
@@ -111,7 +117,7 @@ export const surfacePreferenceSpecs = {
     selected: nullableStringSpec("grimoire.selected"),
   },
   browser: {
-    activeTabId: stringSpec("browser.activeTabId", "home"),
+    activeTabId: stringSpec("browser.activeTabId", "browser-start"),
     address: stringSpec("browser.address", ""),
   },
   codeRail: {

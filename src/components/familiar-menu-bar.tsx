@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import type { ReactNode } from "react";
 import { Icon } from "@/lib/icon";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
@@ -33,7 +34,7 @@ const SEARCH_LABEL = "Search Cave";
  * Enhance action, and the workspace-owned status slots (running processes +
  * notification bell).
  *
- * It carries NO counters. The Tasks and Rituals buttons and their badges were
+ * It carries NO counters. The Tasks and Routines buttons and their badges were
  * removed in cave-l9slw because the sidebar navigation already lists both as
  * labelled destinations and badges the same counts from the same sources —
  * this bar is for what has no other desktop home. New chat went with them
@@ -80,9 +81,9 @@ export function FamiliarMenuBar({
         }}
       >
         <Icon name="ph:magnifying-glass" width={20} className="menu-bar__search-icon" aria-hidden />
-        <input
+        <Input
           type="search"
-          className="menu-bar__search-input"
+          className="menu-bar__search-input h-auto px-0 shadow-none focus-visible:ring-0"
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
           placeholder="Search Cave…"
@@ -122,7 +123,7 @@ export function FamiliarMenuBar({
             with it; the sidebar row still badges the same count from the same
             source, so no signal was lost.
 
-            No Rituals button either. It landed on workspace mode "inbox" and
+            No Routines button either. It landed on workspace mode "inbox" and
             badged the schedule needs-you count; that surface is still reached
             from the home dashboard cards, the mobile bottom tabs, the ⌘K
             palette and the tray, and the needs-you count is still surfaced by

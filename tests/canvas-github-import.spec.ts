@@ -30,6 +30,7 @@ async function openGitHubImport(
       "chat",
     );
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({
@@ -106,6 +107,7 @@ async function openGitHubImport(
 test.describe("Canvas GitHub file import", () => {
   // A standalone Canvas visit can pay the lazy gallery's cold dev compilation.
   test.slow();
+  test.use({ serviceWorkers: "block" });
 
   test("reveals details after a valid URL and prefers the linked project", async ({
     page,

@@ -193,6 +193,24 @@ export function resetRunBuffersForTest(): void {
   buffers.clear();
 }
 
+/** Keep a reopened tab attached while it waits for canonical history. No replay
+ * bytes are returned. A lost tab releases its tail on abort or at the deadline. */
+export async function waitForChatRunSettlement(key: string, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return;
+  await new Promise<void>((resolve) => {
+    const subscription = subscribeRunStream(key, Number.MAX_SAFE_INTEGER, () => {}, finish);
+    const timer = setTimeout(finish, subscription && !subscription.done ? 20_000 : 750);
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      subscription?.unsubscribe();
+      resolve();
+    }
+    signal.addEventListener("abort", finish, { once: true });
+    if (subscription?.done || signal.aborted) finish();
+  });
+}
+
 /** Cheap existence probe (no hook side effects) — lets the resume route send
  *  a real 404 for unknown runs before committing to an SSE response. */
 export function hasRunBuffer(key: string): boolean {

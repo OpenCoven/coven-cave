@@ -1,3 +1,4 @@
+import { installCompletedFirstUse } from "./fixtures/first-use";
 import { expect, test, type Page } from "@playwright/test";
 
 // Chat's entry into the shared research run (#4808). The pure builder is unit
@@ -7,19 +8,21 @@ import { expect, test, type Page } from "@playwright/test";
 // as the run's origin — which is what later lets the Research Desk project the
 // run back here.
 
+const project = { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave" };
 const ISO = "2026-08-15T12:00:00.000Z";
 const SESSION_ID = "s-research-origin";
 const SESSION = {
   id: SESSION_ID,
   title: "Vector store options",
   status: "idle",
-  project_root: "/tmp/coven-cave",
+  project_root: project.root,
   harness: "claude",
   familiarId: "nova",
   model: "test",
   runtime: "local:/tmp/coven-cave",
   exit_code: null,
   archived_at: null,
+  attention: { state: "none", since: null, reason: null },
   created_at: ISO,
   updated_at: ISO,
 };
@@ -102,12 +105,17 @@ async function setup(page: Page) {
       },
     }),
   );
+  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [{ ...project, access: "write" }] } }));
+  await installCompletedFirstUse(page, {
+    project, familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude", permissionMode: "full", seedWorkspaceScope: true,
+  });
 }
 
 test("/research starts a run stamped with the conversation it was invoked from", async ({
   page,
 }) => {
   await setup(page);
+
 
   const requests: Array<{ method: string; body: Record<string, unknown> }> = [];
   await page.route("**/api/research/missions**", async (route) => {
@@ -167,6 +175,7 @@ test("/research starts a run stamped with the conversation it was invoked from",
 
 test("/research with too short a brief starts nothing and says why", async ({ page }) => {
   await setup(page);
+
 
   let created = 0;
   await page.route("**/api/research/missions**", async (route) => {

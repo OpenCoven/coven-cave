@@ -39,6 +39,8 @@ export type RoleSurfaceRuntimeState = {
   /** The last status poll couldn't confirm the daemon either way (#5756).
    *  `daemonRunning` then still holds the last known answer. */
   daemonStatusUnknown?: boolean;
+  sessionsLoading?: boolean;
+  sessionsFailed?: boolean;
   sessions: SessionRow[];
   activeSessionId: string | null;
 };

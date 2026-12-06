@@ -4,20 +4,20 @@ import { readFileSync } from "node:fs";
 
 const src = readFileSync(new URL("./modal.tsx", import.meta.url), "utf8");
 
-// The dialog must carry an accessible name. Most call sites pass a breadcrumb and
-// no ariaLabel, so the breadcrumb header has to name the dialog via aria-labelledby
-// (fall back to aria-label only when there's no breadcrumb). Without this, screen
-// readers announce those dialogs with no title.
+// A title or breadcrumb names the dialog. A caller without either one
+// supplies its own accessible label.
+assert.match(src, /const hasHeading = Boolean\(title \|\| breadcrumb\)/, "both visible headings can name the dialog");
 assert.match(
   src,
-  /aria-labelledby=\{breadcrumb \? headingId : undefined\}/,
-  "dialog names itself from the breadcrumb header when present",
+  /aria-labelledby=\{hasHeading \? headingId : undefined\}/,
+  "dialog names itself from the visible heading when present",
 );
 assert.match(
   src,
-  /aria-label=\{breadcrumb \? undefined : ariaLabel\}/,
-  "dialog falls back to ariaLabel only when there's no breadcrumb",
+  /aria-label=\{hasHeading \? undefined : ariaLabel\}/,
+  "dialog falls back to ariaLabel only when there is no visible heading",
 );
+assert.match(src, /<h2 className="ui-modal-title" id=\{headingId\}>\{title\}<\/h2>/, "the standalone heading carries the referenced id");
 assert.match(
   src,
   /aria-describedby=\{ariaDescribedBy\}/,
@@ -36,9 +36,10 @@ assert.match(
 // active either way — only its onEscape callback is withheld.
 assert.match(src, /dismissOnEscape\?: boolean/, "Modal exposes a dismissOnEscape prop");
 assert.match(src, /dismissOnEscape = true/, "dismissOnEscape defaults to true");
+assert.match(src, /cycleTabFocus = false/, "existing Modal callers retain the ordinary native focus behavior unless explicitly opted in");
 assert.match(
   src,
-  /useFocusTrap\(open, dialogRef, \{\s*onEscape: dismissOnEscape \? onClose : undefined,\s*portalLayers,\s*portalRootId: portalLayerRootId,\s*\}\)/,
+  /useFocusTrap\(open, dialogRef, \{\s*onEscape: dismissOnEscape \? onClose : undefined,\s*returnFocusTo,\s*portalLayers,\s*portalRootId: portalLayerRootId,\s*cycleTabFocus,\s*initialFocusRef,\s*\}\)/,
   "the trap stays active while busy; only the Esc dismissal callback is gated",
 );
 assert.match(

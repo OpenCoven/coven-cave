@@ -19,12 +19,12 @@ assert.match(
 assert.doesNotMatch(source, /cave-composer-mode-switch|cave-composer-mode-option/, "access mode should not consume the composer command rail");
 assert.match(
   source,
-  /className="cave-composer-send cave-composer-send--busy[\s\S]*?<span>esc · stop<\/span>/,
+  /variant="destructive"\s+className="cave-composer-stop"[\s\S]*?esc · stop\s+<\/CovenButton>/,
   "streaming uses the reference-style labelled stop control",
 );
 assert.match(
   source,
-  /<EnhanceControl[\s\S]*?className="cave-composer-footer-action focus-ring"[\s\S]*?<Icon name="ph:microphone"[\s\S]*?aria-label="Send message"/,
+  /<EnhanceControl[\s\S]*?className="cave-composer-footer-action focus-ring"[\s\S]*?<Icon name="ph:microphone"[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "the right action rail keeps Enhance, microphone, and Send together",
 );
 assert.match(
@@ -69,8 +69,8 @@ assert.match(
   "desktop Chat uses a compact 40px writing field",
 );
 assert.match(
-  transcriptCss,
-  /\.cave-chat-linear \.cave-composer-send--busy[\s\S]*?width:\s*auto;[\s\S]*?padding-inline:\s*var\(--space-2\);[\s\S]*?font-size:\s*var\(--text-xs\);/,
+  css,
+  /\.cave-composer-stop[\s\S]*?width:\s*auto;[\s\S]*?padding-inline:\s*var\(--space-2\);[\s\S]*?font-size:\s*var\(--text-xs\);/,
   "the stop action expands into a readable danger pill while streaming",
 );
 

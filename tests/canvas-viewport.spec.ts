@@ -35,19 +35,20 @@ async function openEditor(page: Page) {
   await page.route("**/api/canvas**", (route) =>
     route.fulfill({ json: { ok: true, positions: {}, artifacts: [SKETCH] } }),
   );
-  await page.goto("/?mode=chat");
-  await page.waitForSelector(".chat-surface", { timeout: 30_000 });
-  await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "Canvas", exact: true })).toHaveCount(0);
-  const sidebar = page.locator(".sidebar-minimal");
-  const canvas = sidebar.getByRole("button", { name: "Canvas", exact: true });
-  await expect(canvas).toHaveCount(1);
-  const exploreRows = sidebar.locator('[data-section="explore"] button');
-  await expect(exploreRows.nth(0)).toHaveText("Canvas");
-  await expect(exploreRows.nth(1)).toHaveText("Marketplace");
-  await canvas.click();
-  await expect(canvas).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".chat-canvas-view")).toBeVisible({ timeout: 30_000 });
+  if (!test.info().project.use.isMobile) {
+    await page.goto("/?mode=chat");
+    await page.waitForSelector(".chat-surface", { timeout: 30_000 });
+    await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
+    await expect(page.getByRole("tab", { name: "Canvas", exact: true })).toHaveCount(0);
+    const sidebar = page.locator(".sidebar-minimal");
+    const canvas = sidebar.getByRole("button", { name: "Canvas", exact: true });
+    await expect(canvas).toHaveCount(1);
+    const exploreRows = sidebar.locator('[data-section="explore"] button');
+    await expect(exploreRows).toHaveText(["Browser", "Canvas", "Memories"]);
+    await canvas.click();
+    await expect(canvas).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".chat-canvas-view")).toBeVisible({ timeout: 30_000 });
+  }
   await page.goto("/?mode=canvas");
   await expect(page.locator(".chat-canvas-view")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Open sketch: Pricing page" }).click();
@@ -65,6 +66,16 @@ test.describe("canvas editor viewport presets", () => {
     await expect(group.getByRole("button", { name: "Fill the stage" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".canvas-editor__viewport-size")).toHaveCount(0);
     const frame = page.locator(".canvas-editor__frame");
+    await frame.evaluate(el => el.setAttribute("data-test-identity", "original-frame"));
+    await expect(group).toHaveAttribute("data-slot", "segmented-control");
+    const fill = group.getByRole("button", { name: "Fill the stage" });
+    await fill.focus();
+    await fill.press("ArrowRight");
+    const desktop = group.getByRole("button", { name: "Desktop viewport — 1280×800" });
+    await expect(desktop).toBeFocused();
+    await desktop.press("Enter");
+    await expect(frame).toHaveCSS("width", "1280px");
+    await fill.click();
     await expect(frame).not.toHaveAttribute("style", /scale/);
 
     // Phone: the iframe gets the preset's device CSS pixels (390×844) and a
@@ -89,5 +100,41 @@ test.describe("canvas editor viewport presets", () => {
     await expect(frame).not.toHaveAttribute("style", /scale/);
     await expect(page.locator(".canvas-editor__viewport-size")).toHaveCount(0);
     await expect(page.locator(".canvas-editor__frame-shell--viewport")).toHaveCount(0);
+    await expect(frame).toHaveAttribute("data-test-identity", "original-frame");
+
+    const editor = page.locator(".canvas-editor");
+    const modes = editor.getByRole("group", { name: "Editor mode" });
+    const interact = modes.getByRole("button", { name: "Interact" });
+    const select = modes.getByRole("button", { name: "Select" });
+    await interact.focus();
+    await interact.press("ArrowRight");
+    await expect(select).toBeFocused();
+    await select.press("Space");
+    await expect(select).toHaveAttribute("aria-pressed", "true");
+    const draft = editor.getByRole("textbox", { name: "Ask for design improvements" });
+    await draft.fill("Keep this sketch draft");
+    const expand = editor.getByRole("button", { name: "Expand sketch" });
+    await expand.click();
+    await expect(expand).toHaveAttribute("aria-pressed", "true");
+    await expect(draft).toBeHidden();
+    await expand.press("Escape");
+    await expect(expand).toHaveAttribute("aria-pressed", "false");
+    await expect(draft).toHaveValue("Keep this sketch draft");
+    const buttons = editor.locator(".canvas-editor__head button");
+    for (const button of await buttons.all()) {
+      const geometry = await button.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return { label: el.ariaLabel ?? el.textContent, left: box.left, right: box.right, width: box.width, height: box.height,
+          viewportWidth: innerWidth, coarse: matchMedia("(pointer: coarse)").matches };
+      });
+      expect(geometry.left, geometry.label ?? "").toBeGreaterThanOrEqual(0);
+      expect(geometry.right, geometry.label ?? "").toBeLessThanOrEqual(geometry.viewportWidth + 1);
+      if (geometry.coarse) {
+        expect(geometry.width, geometry.label ?? "").toBeGreaterThanOrEqual(44);
+        expect(geometry.height, geometry.label ?? "").toBeGreaterThanOrEqual(44);
+      }
+    }
+    await editor.getByRole("button", { name: "Gallery" }).press("Enter");
+    await expect(page.getByRole("button", { name: "Open sketch: Pricing page" })).toBeFocused();
   });
 });

@@ -77,7 +77,8 @@ assert.equal(THEME_META.contrast.name, "High Contrast");
 assert.equal(THEME_META.contrast.accentDark, "#ffd60a");
 assert.equal(THEME_META.contrast.accentLight, "#0f62fe");
 assert.equal(THEME_META.solstice.name, "Solstice");
-assert.equal(THEME_META.coven.bgDark, "oklch(0.225 0.004 291)");
+assert.equal(THEME_META.coven.bgDark, "#121212");
+assert.equal(THEME_META.coven.bgLight, "#f5f5f5");
 
 // Storage keys are stable strings.
 assert.equal(COVEN_THEME_KEY, "coven-theme");

@@ -147,6 +147,7 @@ for (const invalid of [
   { appearance: { fonts: { sans: "remote-font-url" } } },
   { appearance: { backdrop: { image: { mime: "image/svg+xml" } } } },
   { general: { newsHeadlines: false } },
+  { general: { quickChatShortcut: "true" } },
   { phone: { mobileMode: "yes" } },
 ]) {
   assert.throws(
@@ -445,6 +446,31 @@ assert.equal(defaults.appearance.backdrop.style, "image");
   const cleared = applyPreferencesPatch(scoped, { github: { orgScope: [] } });
   assert.deepEqual(cleared.github.orgScope, [], "empty patch clears back to all");
 }
+
+// ── Your own pull requests in Reviews (#5930) ───────────────────────────────
+{
+  // "Include my pull requests in Reviews" defaults ON, normalized `!== false`:
+  // only an explicit false turns it off.
+  assert.equal(createDefaultPreferences(false).github.reviewOwnPrs, true);
+  assert.equal(normalizeCavePreferences({}).github.reviewOwnPrs, true, "absent → own PRs included");
+  assert.equal(normalizeCavePreferences({ github: { reviewOwnPrs: "no" } }).github.reviewOwnPrs, true);
+  assert.equal(normalizeCavePreferences({ github: { reviewOwnPrs: false } }).github.reviewOwnPrs, false);
+}
+{
+  // Patch validation: a boolean only; the automatic-review keys do not exist
+  // until the watcher can ship (#5930 part 2 is blocked), so they are refused.
+  assert.deepEqual(validatePreferencesPatch({ github: { reviewOwnPrs: false } }).github, { reviewOwnPrs: false });
+  assert.throws(() => validatePreferencesPatch({ github: { reviewOwnPrs: "true" } }), PreferencesValidationError);
+  assert.throws(() => validatePreferencesPatch({ github: { autoReviewOwnPrs: true } }), PreferencesValidationError);
+}
+{
+  // A partial github patch leaves the other github keys alone.
+  const off = applyPreferencesPatch(createDefaultPreferences(true), { github: { reviewOwnPrs: false } });
+  assert.equal(off.github.reviewOwnPrs, false);
+  assert.deepEqual(off.github.orgScope, [], "untouched keys keep their values");
+  const scoped = applyPreferencesPatch(off, { github: { orgScope: ["OpenCoven"] } });
+  assert.equal(scoped.github.reviewOwnPrs, false, "an orgScope patch keeps reviewOwnPrs");
+}
 {
   // ── Daemon automation (cave-bqywj) ──────────────────────────────────────
   // These two restart processes and install binaries on the user's machine.
@@ -684,4 +710,23 @@ assert.equal(defaults.appearance.backdrop.style, "image");
     validatePreferencesPatch({ voice: { defaultModel: "eleven_multilingual_v2" } }),
   );
   assert.equal(noOp.revision, modelOnly.revision, "a no-op voice patch does not bump revision");
+}
+
+{
+  // The Quick Chat global shortcut takes its key from every other app, so it
+  // stays off unless the person explicitly turns it on (#5980).
+  assert.equal(normalizeCavePreferences({}).general.quickChatShortcut, false, "off by default");
+  assert.equal(
+    normalizeCavePreferences({ general: { quickChatShortcut: "true" } }).general.quickChatShortcut,
+    false,
+    "only a literal true turns it on",
+  );
+  const on = applyPreferencesPatch(
+    normalizeCavePreferences({}),
+    validatePreferencesPatch({ general: { quickChatShortcut: true } }),
+  );
+  assert.equal(on.general.quickChatShortcut, true, "the Settings toggle can turn it on");
+  assert.equal(on.general.celebrations, true, "turning it on leaves other general preferences alone");
+  const off = applyPreferencesPatch(on, validatePreferencesPatch({ general: { quickChatShortcut: false } }));
+  assert.equal(off.general.quickChatShortcut, false, "and back off");
 }

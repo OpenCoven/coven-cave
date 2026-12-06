@@ -6,7 +6,6 @@ const helper = await readFile(new URL("./open-external.ts", import.meta.url), "u
 const about = await readFile(new URL("../components/settings-about.tsx", import.meta.url), "utf8");
 const boardInspector = await readFile(new URL("../components/board-inspector.tsx", import.meta.url), "utf8");
 const chatView = await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8");
-const homeComposer = await readFile(new URL("../components/home-composer.tsx", import.meta.url), "utf8");
 const openExternalModule = await import("./open-external.ts");
 
 assert.match(
@@ -72,6 +71,24 @@ if (typeof openExternalModule.openSystemBrowserUrl === "function") {
     { url: "https://fleet.omnigent.example/session/123" },
   ]]);
 
+  // Update links name the narrow release opener the loopback main UI is granted.
+  const releaseCalls: Array<[string, unknown]> = [];
+  const releaseOpened = await openExternalModule.openSystemBrowserUrl(
+    "https://github.com/OpenCoven/coven-cave/releases/latest",
+    {
+      tauri: true,
+      command: "open_update_release_url",
+      invoke: async (command, args) => {
+        releaseCalls.push([command, args]);
+      },
+    },
+  );
+  assert.equal(releaseOpened, true);
+  assert.deepEqual(releaseCalls, [[
+    "open_update_release_url",
+    { url: "https://github.com/OpenCoven/coven-cave/releases/latest" },
+  ]]);
+
   const navigated: string[] = [];
   let popupClosed = false;
   const popup = {
@@ -128,7 +145,6 @@ if (typeof openExternalModule.openSystemBrowserUrl === "function") {
 for (const [surface, source] of [
   ["task inspector", boardInspector],
   ["chat", chatView],
-  ["home composer", homeComposer],
 ] as const) {
   assert.match(
     source,

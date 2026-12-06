@@ -56,8 +56,8 @@ test("resolveWorkspaceModeAlias maps aliases through the table and canonical mod
 test("the documented alias landings hold", () => {
   assert.equal(MODE_ALIASES.groupchat, "chat", "Group Chat is a tab inside Chat");
   assert.equal(MODE_ALIASES.journal, "grimoire", "Journal is a tab inside Memories");
-  assert.equal(MODE_ALIASES.flow, "inbox", "retired Flow lands on Rituals");
-  assert.equal(MODE_ALIASES.calendar, "inbox", "Calendar is a Rituals tab");
+  assert.equal(MODE_ALIASES.flow, "inbox", "retired Flow lands on Routines");
+  assert.equal(resolveWorkspaceModeAlias("calendar"), "calendar", "Calendar has its own destination");
   assert.equal(MODE_ALIASES["familiar-work-queue"], "board", "the Queue is a Tasks tab");
   assert.equal(MODE_ALIASES.roles, "marketplace", "Roles is a Marketplace hub section");
   assert.equal(MODE_ALIASES.capabilities, "marketplace", "Capabilities is a Marketplace hub section");

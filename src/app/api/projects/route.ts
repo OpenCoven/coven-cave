@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { createProject, loadProjects, seedDefaultProjectsIfEmpty } from "@/lib/cave-projects";
+import { familiarWorkspaceProjects, projectsIncludingFamiliarWorkspace } from "@/lib/server/familiar-workspace-projects";
+import { createProject } from "@/lib/cave-projects";
 import { normalizeGitHubRepoUrl } from "@/lib/github-repo-link";
 import {
   PROJECT_ROOT_OUTSIDE_ALLOWED_WORKSPACE_CODE,
@@ -18,15 +19,14 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  await seedDefaultProjectsIfEmpty();
-  const projects = await loadProjects();
   const searchParams = new URL(req.url).searchParams;
   const familiarId = searchParams.get("familiarId")?.trim() || null;
   const launchableOnly = searchParams.get("launchable") === "1";
-  if (!familiarId && !launchableOnly) return NextResponse.json({ ok: true, projects });
   if (familiarId && !isValidFamiliarId(familiarId)) {
     return NextResponse.json({ ok: false, error: "invalid familiar id" }, { status: 400 });
   }
+  const projects = familiarId ? await projectsIncludingFamiliarWorkspace(familiarId) : await familiarWorkspaceProjects();
+  if (!familiarId && !launchableOnly) return NextResponse.json({ ok: true, projects });
   const accessibleProjects = familiarId
     ? await listAccessibleProjects(projects, familiarId)
     : projects.map((project) => ({ project, access: undefined }));
@@ -93,6 +93,8 @@ export async function POST(req: Request) {
     repoUrl = normalized;
   }
 
+  // Registering pins the folder (#6215); createProject computes the pin, so a
+  // caller can never supply one.
   const project = await createProject({
     name,
     root: validatedRoot.root,

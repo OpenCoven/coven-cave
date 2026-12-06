@@ -16,6 +16,8 @@ export const TOAST_CLEARANCE_HEADER_SELECTOR = [
   ".ui-view-header",
   ".surface-compact-header",
   ".gh-compact-header",
+  ".chat-project-room__bar",
+  ".chat-scope-tabs",
   // Relations has its own toolbar below the Memories surface header.
   ".grimoire-graph-toolbar",
 ].join(", ");
@@ -35,19 +37,33 @@ export type ClearanceRect = {
  * viewport count: a header deep in a scrolled pane or a lower split is not the
  * chrome the stack is stacked against, and following it would push toasts off
  * screen. An explicitly identified primary toolbar may extend to the top
- * half, accommodating a wrapping phone header while retaining room for toasts.
+ * half. When an offline banner pushes that toolbar lower, clear it if the
+ * stack would cover it and there is room for its first card below it.
  */
 export function toastHeaderClearance(
-  column: Pick<ClearanceRect, "left" | "right">,
+  column: Pick<ClearanceRect, "left" | "right"> & { height?: number },
   headers: readonly ClearanceRect[],
   viewportHeight: number,
+  firstToastHeight = 0,
 ): number | null {
+  const overlapping = headers.filter(header =>
+    header.bottom > header.top && header.right > column.left && header.left < column.right,
+  );
   let lowest: number | null = null;
-  for (const header of headers) {
-    if (header.bottom <= header.top) continue;
-    if (header.right <= column.left || header.left >= column.right) continue;
+  for (const header of overlapping) {
     if (header.top >= viewportHeight / (header.primaryToolbar ? 2 : 3)) continue;
-    if (lowest === null || header.bottom > lowest) lowest = header.bottom;
+    lowest = Math.max(lowest ?? header.bottom, header.bottom);
+  }
+  if (lowest !== null && firstToastHeight > 0) {
+    const toastTop = lowest + TOAST_HEADER_GAP_PX;
+    const toastBottom = toastTop + (column.height ?? firstToastHeight);
+    for (const header of overlapping) {
+      const coversToolbar = header.top < toastBottom && header.bottom > toastTop;
+      const fitsBelow = header.bottom + TOAST_HEADER_GAP_PX + firstToastHeight <= viewportHeight;
+      if (header.primaryToolbar && coversToolbar && fitsBelow) {
+        lowest = Math.max(lowest, header.bottom);
+      }
+    }
   }
   return lowest === null ? null : Math.ceil(lowest + TOAST_HEADER_GAP_PX);
 }

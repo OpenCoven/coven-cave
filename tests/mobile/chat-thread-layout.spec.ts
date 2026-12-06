@@ -50,8 +50,11 @@ async function openThread(page: Page) {
   await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", domain: origin, path: "/" }]);
   await page.addInitScript(() => {
     localStorage.setItem("cave:active-familiar", "nova");
+    // This list fixture explicitly browses all projects using the shared scope.
+    localStorage.setItem("cave:workspace:project-scope:v1", "null");
     localStorage.setItem("cave:familiar:nova:last-surface", "chat");
     localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({
@@ -122,6 +125,11 @@ async function box(locator: Locator) {
 
 test.beforeEach(({ isMobile }) => {
   test.skip(!isMobile, "phone layout contract");
+});
+
+test("a short chat pane can scroll past the filters to open its first thread", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 390 });
+  await openThread(page);
 });
 
 test("an opened thread lands on its last turn, not on reserved blank space", async ({ page }) => {

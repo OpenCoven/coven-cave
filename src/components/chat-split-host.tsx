@@ -213,7 +213,7 @@ export function ChatSplitHost({
                 onClick={() => onPromotePane(tile.id)}
               >
                 <Icon
-                  name="ph:arrows-out-simple"
+                  name="ph:arrows-out"
                   width={CAVE_ICON_SIZE.shellToggle}
                   height={CAVE_ICON_SIZE.shellToggle}
                   aria-hidden

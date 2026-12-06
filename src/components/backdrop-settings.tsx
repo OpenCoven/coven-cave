@@ -1,5 +1,9 @@
 "use client";
 
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
+import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
+
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -32,7 +36,6 @@ const STYLE_TITLES: Record<CaveBackdropStyle, string> = {
 export function BackdropSettings() {
   const prefs = useBackdropPrefs();
   const { announce } = useAnnouncer();
-  const fileRef = useRef<HTMLInputElement | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Clearing discards the stored image with no undo — two-step (cave-5lsj).
@@ -163,30 +166,22 @@ export function BackdropSettings() {
 
       {prefs.style === "image" ? (
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
+          {previewUrl ? (
+            <img src={previewUrl} alt="Current backdrop" className="h-12 w-16 rounded-[var(--radius-control)] object-cover" />
+          ) : null}
+          <FilePickerButton
+            density="compact"
             disabled={busy}
-            aria-label={previewUrl ? "Replace backdrop image" : "Choose backdrop image"}
-            className="focus-ring grid h-20 w-32 shrink-0 place-items-center overflow-hidden rounded-[var(--radius-card)] border border-dashed border-[var(--border-strong)] bg-[var(--bg-base)]/40 text-[length:var(--text-xs)] text-[var(--text-muted)] hover:border-[var(--accent-presence)]/60"
-          >
-            {previewUrl ? (
-              <img src={previewUrl} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <span>{busy ? "Reading…" : "Choose image"}</span>
-            )}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
             accept="image/png,image/jpeg,image/webp,image/avif,image/heic,image/heif"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0] ?? null;
+            aria-label={previewUrl ? "Replace backdrop image" : "Choose backdrop image"}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
               if (file) void pickImage(file);
-              e.target.value = "";
+              event.currentTarget.value = "";
             }}
-          />
+          >
+            {busy ? "Reading…" : previewUrl ? "Replace image" : "Choose image"}
+          </FilePickerButton>
           <p className="min-w-0 flex-1 text-[length:var(--text-xs)] leading-relaxed text-[var(--text-muted)]">
             The accent tints to the image’s dominant color, kept readable against your theme.
           </p>
@@ -210,8 +205,7 @@ export function BackdropSettings() {
         <div className="flex flex-col gap-3 border-l border-[var(--border-hairline)] pl-3">
           <label className="flex items-center gap-3 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
             <span className="w-16 shrink-0">Intensity</span>
-            <input
-              type="range"
+            <RangeInput
               min={10}
               max={80}
               value={prefs.intensity}
@@ -223,7 +217,7 @@ export function BackdropSettings() {
               onPointerCancel={confirmIntensitySave}
               onKeyUp={confirmIntensitySave}
               onBlur={confirmIntensitySave}
-              className="cave-backdrop-intensity min-w-0 flex-1"
+              className="flex-1"
               aria-label="Backdrop intensity"
             />
             <span className="w-8 text-right font-mono text-[length:var(--text-xs)] text-[var(--text-muted)]">
@@ -233,23 +227,16 @@ export function BackdropSettings() {
           {prefs.style === "image" ? (
             <label className="flex items-center justify-between gap-3 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
               <span>Match accent to the image</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={prefs.matchAccent}
+              <Switch
+                checked={prefs.matchAccent}
                 aria-label="Match accent to the image"
-                onClick={() => {
+                onCheckedChange={() => {
                   writeBackdropPrefs({ matchAccent: !prefs.matchAccent });
                   void showSettingsSavedAfterPreferencesFlush();
                 }}
-                className={`focus-ring rounded-[var(--radius-control)] border px-3 py-1 text-[length:var(--text-sm)] transition-colors ${
-                  prefs.matchAccent
-                    ? "border-[var(--accent-presence)] bg-[var(--accent-presence)]/15 text-[var(--text-primary)]"
-                    : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                }`}
               >
                 {prefs.matchAccent ? "On" : "Off"}
-              </button>
+              </Switch>
             </label>
           ) : null}
         </div>

@@ -45,7 +45,7 @@ invisible to Back/Forward.
    synthesize a fake "previous" entry.
 3. **Alias modes resolve to a location, not a side effect.** `MODE_ALIASES`
    (`src/lib/workspace-mode.ts:80`) already maps `groupchat`→Chat Group tab,
-   `journal`→Memories Journal, `calendar`→Rituals Calendar,
+   `journal`→Memories Journal, `calendar`→Routines Calendar,
    `familiar-work-queue`→Board Queue, `roles`/`capabilities`→Marketplace
    sections, `code`→`surface:code`. These must produce a `{ mode, tab }` entry
    directly rather than a mode entry plus a silent tab set.
@@ -172,7 +172,7 @@ Every row gets tracked. `kind` picks the semantics from §3.3.
 
 | Surface | Anchor | Values |
 | --- | --- | --- |
-| Workspace mode | `workspace.tsx:358` | agents, home, chat, board, inbox, browser, github, marketplace, submissions, grimoire, salem, `surface:<id>` |
+| Workspace mode | `workspace.tsx:358` | agents, home, chat, board, inbox, browser, github, marketplace, submissions, grimoire, salem (retired compatibility notice only), `surface:<id>` |
 | Mobile bottom tabs | `mobile-bottom-tabs.tsx:28` | mirror of L1 — route through the same entry point, do not double-push |
 
 ### L2+ — path levels (`kind: "path"`)
@@ -189,8 +189,8 @@ Every row gets tracked. `kind` picks the semantics from §3.3.
 | Settings mobile drill-down | `settings-shell.tsx:101` (`pickerView`) | list ⇄ section; the in-header Back button must delegate to shell Back |
 | **Board** | `board-view.tsx:88` deep link, strip :1021 | `tab:` tasks, queue |
 | Board card detail | `board-view.tsx` card open → `task-work-cockpit.tsx` | `card:<id>` |
-| **Inbox / Rituals** | `automations-view.tsx:83,130` | `tab:` overview, calendar, crons |
-| Rituals overview pane | `automations-view.tsx:142` | `pane:<id>` |
+| **Inbox / Routines** | `automations-view.tsx:83,130` | `tab:` overview, calendar, crons |
+| Routines overview pane | `automations-view.tsx:142` | `pane:<id>` |
 | **Marketplace** | `marketplace-view.tsx:97,702`; `marketplace/marketplace-view-model.ts:11` | `section:` browse, crafts, roles, skills, build, capabilities |
 | Marketplace selection | `marketplace-view.tsx:119` (`selected`) | `item:<id>` |
 | Craft create drawer | `marketplace/craft-create-drawer.tsx:83,84` | `mode:` describe/extract, `step:` select/… |
@@ -264,10 +264,10 @@ and `CodeQL` green.
    standalone shells working Back/Forward at all; they have no Workspace above
    them to own a mode stack. **Remaining:** the familiar studio tabs and the
    mobile drill-down (`pickerView`).
-4. ✅ **Board, Inbox/Rituals, Marketplace** — the three surfaces reachable by
+4. ✅ **Board, Inbox/Routines, Marketplace** — the three surfaces reachable by
    alias deep link, so users arrived with no way back. Tasks/Queue,
    Overview/Calendar/Crons, and the Marketplace sections all record.
-   **Remaining:** the card/plugin/craft detail drill-downs and the Rituals
+   **Remaining:** the card/plugin/craft detail drill-downs and the Routines
    overview pane.
 5. ✅ **Grimoire view.** The subtlety worth keeping: the alias funnel records a
    mode entry only when the destination differs from the current one, and Graph

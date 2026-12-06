@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Source pins for the chat composer's send-state grammar (cave-9v9jr handoff,
-// Composer.dc.html): one circular submit control that renders in four distinct
+// Composer.dc.html): one submit control that renders in four distinct
 // states — idle (empty draft), ready (draft present), queue (draft staged while
 // a turn streams), and stop (cancel the streaming turn). The queue itself
 // renders as steerable/removable chips above the control row. These pins keep
@@ -30,74 +30,19 @@ const submitRow = submitRowMatch[0];
 
 // ── Four distinct send states ────────────────────────────────────────────────
 
-// Idle + ready: the plain .cave-composer-send is the resting control; it flips
-// to ready via data-typing="true" once the draft (or an attachment) exists.
+const submit = read("./composer-submit-button.tsx");
+assert.match(submit, /import \{ Button \} from "@opencoven\/ui\/components\/ui\/button"/);
+assert.match(submit, /variant="primary"/);
+assert.match(submit, /aria-busy=\{loading \|\| undefined\}/);
+assert.match(submitRow, /<ComposerSubmitButton\s+onClick=\{\(\) => void send\(\)\}\s+disabled=\{attachmentsReading \|\| !projectLaunchReady \|\| \(!input\.trim\(\) && attachments\.length === 0\)\}/, "Send waits for file reads and a usable project and accepts attachment-only drafts");
+assert.match(submitRow, /busy && \(input\.trim\(\) \|\| attachments\.length > 0\)[\s\S]*?<ComposerSubmitButton[\s\S]*?disabled=\{attachmentsReading\}\s+title="Queue message"/, "Queue accepts staged follow-ups during a response once attachments are ready");
 assert.match(
   submitRow,
-  /className="cave-composer-send focus-ring transition-colors"[\s\S]*?aria-label="Send message"/,
-  "the resting send control keeps the plain cave-composer-send class",
+  /onClick=\{cancelSend\}\s+disabled=\{!canStop\}\s+title="Stop response \(esc\)"\s+aria-label="Cancel response"\s+aria-keyshortcuts="Escape"/,
+  "Stop keeps its keyboard shortcut and stays disabled when the active run cannot be addressed",
 );
-assert.match(
-  submitRow,
-  /data-typing=\{input\.trim\(\) \? "true" : undefined\}[\s\S]*?className="cave-composer-send focus-ring transition-colors"[\s\S]*?aria-label="Send message"/,
-  "the ready state is signalled by data-typing=true on the plain send control",
-);
-assert.match(
-  submitRow,
-  /disabled=\{attachmentsReading \|\| !projectLaunchReady \|\| \(!input\.trim\(\) && attachments\.length === 0\)\}/,
-  "the send control waits for reads and requires a draft or an attachment",
-);
-
-// Queue: while busy with a staged draft, the same circle becomes a queue-send
-// button (accent tinted) with its own label.
-assert.match(
-  submitRow,
-  /className="cave-composer-send cave-composer-send--queue focus-ring transition-colors"[\s\S]*?title="Queue message"[\s\S]*?aria-label="Queue message"/,
-  "a staged draft during a streaming turn renders the queue variant of the send circle",
-);
-
-// Stop: while busy, the circle becomes the cancel/stop control (danger tint),
-// carrying the escape-key shortcut.
-assert.match(
-  submitRow,
-  /className="cave-composer-send cave-composer-send--busy focus-ring transition-colors"[\s\S]*?title="Stop response \(esc\)"[\s\S]*?aria-label="Cancel response"[\s\S]*?aria-keyshortcuts="Escape"/,
-  "a streaming turn renders the stop variant of the send circle with the esc shortcut",
-);
-
-// The send circle is a circle — pill radius, accent presence outline at rest.
-assert.match(
-  css,
-  /\.cave-composer-send\s*\{[\s\S]*?border-radius:\s*var\(--radius-pill\);/,
-  "the send circle uses the pill radius token",
-);
-assert.match(
-  css,
-  /\.cave-composer-send\s*\{[\s\S]*?border:\s*1px solid var\(--accent-presence\);/,
-  "the send circle outlines with the accent-presence token",
-);
-assert.match(
-  css,
-  /\.cave-composer-send\s*\{[\s\S]*?background:\s*transparent;/,
-  "the send circle rests on transparent",
-);
-
-// State colours ride the token system — accent tint for ready/queue, danger
-// for stop — no hardcoded hues.
-assert.match(
-  css,
-  /\.cave-composer-send\[data-typing="true"\]\s*\{[\s\S]*?background:\s*color-mix\(in oklch, var\(--accent-presence\) 18%, transparent\);/,
-  "the ready state tints the circle with an accent-presence mix",
-);
-assert.match(
-  css,
-  /\.cave-composer-send--queue\s*\{[\s\S]*?background:\s*color-mix\(in oklch, var\(--accent-presence\) 18%, transparent\);/,
-  "the queue state uses the same accent tint as ready",
-);
-assert.match(
-  css,
-  /\.cave-composer-send--busy\s*\{[\s\S]*?background:\s*color-mix\(in oklch, var\(--color-danger\) 90%, transparent\);[\s\S]*?color:\s*var\(--color-danger-foreground\);/,
-  "the stop state tints the circle with the danger token",
-);
+assert.match(submitRow, /aria-label=\{planSelected \? "Draft plan" : "Send message"\}\s+showLabel=\{firstUse\.payload\?\.state\.version === 2 && !sessionId && turns\.length === 0\}/, "the first-use text uses the currently available action");
+assert.match(submit, /className="first-chat-send-label">\{label\}/);
 
 // ── Queue chips: staged follow-ups stay outside the transcript ───────────────
 const queueMatch = source.match(
@@ -133,11 +78,11 @@ assert.match(
   "queue chips use token borders and the pill radius",
 );
 
-// Mobile: the send circle grows to the touch target.
+// Mobile: the send button grows to the touch target.
 assert.match(
   css,
   /@media \(max-width: 767px\)[\s\S]*?\.cave-composer-send\s*\{[\s\S]*?width:\s*var\(--touch-target\);/,
-  "the send circle grows to the touch target on mobile",
+  "the send button grows to the touch target on mobile",
 );
 
 console.log("chat-composer-send-states.test.ts: ok");

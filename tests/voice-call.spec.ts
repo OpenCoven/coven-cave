@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // Production service workers otherwise forward mocked POSTs to the real server.
 test.use({ serviceWorkers: "block" });
@@ -31,7 +32,7 @@ async function openVoiceCall(page: Page, failFirst = false) {
   await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [
     { id: "voice-acceptance", display_name: "Voice acceptance", role: "Builder", status: "active", icon: "ph:sparkle-fill", voiceProvider: "elevenlabs" },
   ] } }));
-  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Queue", root: "/repo/queue", access: "write" }] } }));
+  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Queue", root: "/repo/queue", access: "write", workspaceFamiliarIds: ["voice-acceptance"] }] } }));
   await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/board**", route => route.fulfill({ json: { ok: true, cards: [] } }));
   await page.route("**/api/inbox**", route => route.fulfill({ json: { ok: true, items: [] } }));
@@ -63,6 +64,7 @@ async function openVoiceCall(page: Page, failFirst = false) {
     expect(route.request().postDataJSON().format).toBe("pcm");
     return route.fulfill({ contentType: "audio/pcm", body: Buffer.alloc(24_000 * 2 * 8) });
   });
+  await installCompletedFirstUse(page, { project: { id: "p1", name: "Queue", root: "/repo/queue" }, familiarIds: ["voice-acceptance"], actingFamiliarId: "voice-acceptance", permissionMode: "full", seedWorkspaceScope: true });
   await page.goto("/?mode=chat");
   const call = page.getByTestId("chat-main").getByRole("button", { name: "Voice call", exact: true });
   await expect(call).toBeVisible({ timeout: 45_000 });

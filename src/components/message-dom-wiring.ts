@@ -1,3 +1,6 @@
+import { captureViewerFocus } from "./markdown-viewer-focus";
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
+import { staticPhosphorIcon } from "@/lib/static-phosphor-icon";
 import { createContext, useEffect, useRef } from "react";
 import { copyText } from "@/lib/clipboard";
 import { parseFileRef, type FileRef } from "@/lib/file-ref";
@@ -7,6 +10,7 @@ import {
   type FileRefDispatch,
 } from "@/lib/file-ref-open";
 import { toggleCodeBlockCollapse } from "@/lib/code-block-collapse";
+import { localPathFromHref, revealLocalPath, revealLocalPathLabel } from "@/lib/local-path-link";
 import { FOCUSABLE } from "@/lib/use-focus-trap";
 import {
   isCodeProvenance,
@@ -111,8 +115,9 @@ function wireCopyButtons(container: HTMLElement) {
 }
 
 type MarkdownLinkWiring = {
+  /** The web URL it opens, or `local:<path>` for a file-manager link. */
   href: string;
-  onOpenUrl: (url: string) => void;
+  onOpenUrl: ((url: string) => void) | null;
   cleanup: () => void;
 };
 
@@ -129,15 +134,51 @@ function cleanupMarkdownLinks(container: HTMLElement) {
   }
 }
 
+/**
+ * A link to a file or folder on this machine opens the system file manager,
+ * never the embedded browser: resolved against the page, `/Users/…` or
+ * `docs/a.md` became `http://127.0.0.1:<port>/…`, a page that cannot exist.
+ * Every click is taken, modified or not, so the anchor can never navigate the
+ * app away to that address.
+ */
+function wireLocalPathLink(link: HTMLAnchorElement, path: string) {
+  const key = `local:${path}`;
+  if (markdownLinkWirings.get(link)?.href === key) return;
+  clearMarkdownLinkWiring(link);
+  const previousTitle = link.getAttribute("title");
+  const label = revealLocalPathLabel();
+  link.title = `${label}: ${path}`;
+  link.dataset.localPath = "true";
+  const open = (event: MouseEvent) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    void revealLocalPath(path).then((outcome) => {
+      if (outcome === "revealed") return;
+      link.title =
+        outcome === "copied"
+          ? `Couldn't ${label.charAt(0).toLowerCase()}${label.slice(1)}. Path copied: ${path}`
+          : `Couldn't ${label.charAt(0).toLowerCase()}${label.slice(1)}: ${path}`;
+    });
+  };
+  link.addEventListener("click", open);
+  markdownLinkWirings.set(link, {
+    href: key,
+    onOpenUrl: null,
+    cleanup: () => {
+      link.removeEventListener("click", open);
+      delete link.dataset.localPath;
+      if (previousTitle === null) link.removeAttribute("title");
+      else link.setAttribute("title", previousTitle);
+    },
+  });
+}
+
 function wireMarkdownLinks(
   container: HTMLElement,
   onOpenUrl?: (url: string) => void,
   resolveOpenUrl?: (url: string) => string | null,
+  projectRoot: string | null = null,
 ) {
-  if (!onOpenUrl) {
-    cleanupMarkdownLinks(container);
-    return;
-  }
   for (const link of Array.from(container.querySelectorAll<HTMLAnchorElement>("a[href]"))) {
     if (
       link.getAttribute("href")?.startsWith("#cite-") ||
@@ -147,6 +188,17 @@ function wireMarkdownLinks(
       continue;
     }
     const rawHref = link.getAttribute("href") ?? "";
+    // A surface with its own resolver (a captured README, #5781) decides what
+    // its relative links mean; everywhere else a local path is a file.
+    const localPath = resolveOpenUrl ? null : localPathFromHref(rawHref, projectRoot);
+    if (localPath) {
+      wireLocalPathLink(link, localPath);
+      continue;
+    }
+    if (!onOpenUrl) {
+      clearMarkdownLinkWiring(link);
+      continue;
+    }
     const href = resolveOpenUrl ? resolveOpenUrl(rawHref) : link.href;
     if (!href) {
       clearMarkdownLinkWiring(link);
@@ -221,10 +273,11 @@ function wireFilePathLinks(container: HTMLElement, resolve: FileLinkResolver | n
   }
 }
 
-function openTableLightbox(scroll: HTMLElement) {
+function openTableLightbox(scroll: HTMLElement, trigger: HTMLButtonElement) {
   const table = scroll.querySelector("table");
   if (!table) return;
-  const overlay = document.createElement("div");
+  const restoreFocus = captureViewerFocus(trigger, ".cave-table-expand-btn");
+  const overlay = document.createElement("dialog");
   overlay.className = "cave-table-lightbox";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
@@ -238,7 +291,7 @@ function openTableLightbox(scroll: HTMLElement) {
   title.textContent = "Table";
   const close = document.createElement("button");
   close.type = "button";
-  close.className = "cave-table-lightbox__close focus-ring";
+  close.className = buttonVariants({ variant: "outline", density: "compact", class: "cave-table-lightbox__close" });
   close.textContent = "Close";
   bar.append(title, close);
   const body = document.createElement("div");
@@ -247,17 +300,19 @@ function openTableLightbox(scroll: HTMLElement) {
   panel.append(bar, body);
   overlay.appendChild(panel);
   document.body.appendChild(overlay);
+  overlay.showModal();
   const prevOverflow = document.body.style.overflow;
   document.body.style.overflow = "hidden";
-  const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const dismiss = () => {
     document.body.style.overflow = prevOverflow;
     document.removeEventListener("keydown", onKey);
+    overlay.close();
     overlay.remove();
-    returnFocus?.focus();
+    restoreFocus();
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
+      event.preventDefault();
       event.stopPropagation();
       dismiss();
       return;
@@ -283,6 +338,7 @@ function openTableLightbox(scroll: HTMLElement) {
     }
   };
   overlay.addEventListener("click", (event) => { if (event.target === overlay) dismiss(); });
+  overlay.addEventListener("cancel", event => { event.preventDefault(); dismiss(); });
   close.addEventListener("click", dismiss);
   document.addEventListener("keydown", onKey);
   close.focus();
@@ -411,11 +467,12 @@ function wireExpandableTables(container: HTMLElement) {
     wrap.appendChild(scroll);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "cave-table-expand-btn";
+    btn.className = buttonVariants({ variant: "outline", density: "compact", class: "cave-table-expand-btn" });
     btn.title = "Expand table";
     btn.setAttribute("aria-label", "Expand table");
-    btn.innerHTML = '<span class="cave-table-expand-glyph" aria-hidden="true">⤢</span> Expand';
-    btn.addEventListener("click", () => openTableLightbox(scroll));
+    btn.innerHTML = staticPhosphorIcon("arrows-out", 14);
+    btn.append("Expand");
+    btn.addEventListener("click", () => openTableLightbox(scroll, btn));
     wrap.appendChild(btn);
   }
 }
@@ -430,22 +487,53 @@ export function useWireCopyButtons(
   resolveOpenUrl?: (url: string) => string | null,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const viewerFocus = useRef<{ container: HTMLElement; button: HTMLElement; restore: () => void } | null>(null);
   useEffect(() => {
     const el = containerRef.current;
     if (!html || !el) return;
+    const rememberOpener = (event: FocusEvent) => {
+      const button = event.target;
+      if (!(button instanceof HTMLButtonElement)) return;
+      const selector = [".cave-table-expand-btn", ".cm-mermaid-expand"].find(name => button.matches(name));
+      if (selector) viewerFocus.current = { container: el, button, restore: captureViewerFocus(button, selector) };
+    };
+    function forgetOnBlur(event: FocusEvent) {
+      const previous = viewerFocus.current;
+      if (!previous || previous.button !== event.target) return;
+      if (event.relatedTarget instanceof Element && event.relatedTarget !== document.body) {
+        viewerFocus.current = null;
+        return;
+      }
+      // Removing a focused node may dispatch blur before it is disconnected.
+      queueMicrotask(() => {
+        if (viewerFocus.current === previous && previous.button.isConnected && document.activeElement !== previous.button) {
+          viewerFocus.current = null;
+        }
+      });
+    }
+    el.addEventListener("focusin", rememberOpener);
+    el.addEventListener("focusout", forgetOnBlur);
     const wireAll = () => {
       wireCopyButtons(el);
-      wireMarkdownLinks(el, onOpenUrl, resolveOpenUrl);
+      wireMarkdownLinks(el, onOpenUrl, resolveOpenUrl, reading?.projectRoot ?? null);
       wireMermaidDiagrams(el);
       wireExpandableTables(el);
       wireFilePathLinks(el, fileLinkResolver);
       wireCodeReading(el, reading);
+      const previous = viewerFocus.current;
+      if (previous?.container === el && !previous.button.isConnected) {
+        viewerFocus.current = null;
+        // A newly rendered Markdown tree can replace a button between Tab and Enter.
+        if (document.activeElement === document.body) previous.restore();
+      }
     };
     wireAll();
     const observer = new MutationObserver(() => wireAll());
     observer.observe(el, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
+      el.removeEventListener("focusin", rememberOpener);
+      el.removeEventListener("focusout", forgetOnBlur);
       cleanupMarkdownLinks(el);
     };
   }, [html, onOpenUrl, fileLinkResolver, reading, resolveOpenUrl]);

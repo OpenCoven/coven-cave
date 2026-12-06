@@ -1,15 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 import { runtimeModelInventoryScope } from "../src/lib/runtime-models";
 
 // #5938: a spent Claude plan allowance used to end at a plain Retry that
 // re-sent the exhausted model. The strip now offers a one-turn model switch
 // for a quota and keeps Retry only for transient throttling.
+const project = { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave" };
 const ISO = "2026-10-03T00:00:00.000Z";
 const EXHAUSTED = "anthropic/claude-fable-5-1";
 const ALTERNATE = "anthropic/claude-opus-4-8";
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 async function setup(page: Page, code: "harness_usage_limit" | "harness_rate_limited") {
+  await installCompletedFirstUse(page, {
+    project, familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude", permissionMode: "full", seedWorkspaceScope: true,
+  });
   const sends: Array<Record<string, unknown>> = [];
   await page.addInitScript(() => {
     localStorage.setItem("cave:active-familiar", "nova");
@@ -25,7 +30,7 @@ async function setup(page: Page, code: "harness_usage_limit" | "harness_rate_lim
     sessions: [{ id: "usage-limit", title: "Usage limit", status: "idle", project_root: "/tmp/coven-cave", harness: "claude", familiarId: "nova", model: EXHAUSTED, runtime: "local:/tmp/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }],
   } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
-    ok: true, projects: [{ id: "p1", name: "Coven Cave", root: "/tmp/coven-cave", access: "write" }],
+    ok: true, projects: [{ ...project, access: "write" }],
   } }));
   await page.route("**/api/chat/conversation/**", (route) => route.fulfill({ json: {
     ok: true, conversation: { activeLeafId: "a1", turns: [{ id: "a1", parentId: null, role: "assistant", text: "Ready for a message.", createdAt: ISO }] },

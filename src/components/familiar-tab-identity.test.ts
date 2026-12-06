@@ -73,11 +73,10 @@ test("voice card: bound marker is neutral, unset state gets a Studio brain CTA",
   assert.doesNotMatch(voicePill, /accent-presence|true voice/, "bound marker stays a neutral chip, accent reserved for presence");
 });
 
-test("roles rows are expandable and keyboard-honest: aria-expanded + focus ring + caret state", () => {
+test("role rows expose an expandable button with a skill count and keyboard focus", () => {
   assert.match(src, /aria-expanded=\{open\}/, "role rows announce their expanded state");
   assert.match(src, /className="familiar-tab__row-toggle focus-ring"/, "row toggles carry the shared focus ring");
-  assert.match(src, /data-open=\{open\}/, "caret rotation is state-driven");
-  assert.match(css, /\.familiar-identity__caret\[data-open="true"\] \{[^}]*rotate\(90deg\)/, "caret rotates via CSS transform");
+  assert.match(src, /<button data-disclosure-trigger="verb"/, "role rows use the shared Show and Hide button");
   assert.match(src, /\{role\.skills\.length\} skill\{role\.skills\.length === 1 \? "" : "s"\}/, "meta counts the role's real skill grants");
   assert.match(src, /role\.skills\.map\(\(sid\)/, "expanded rows list the role's real skill ids as chips");
 });

@@ -6,7 +6,7 @@ const view = [
   readFileSync(new URL("./calendar-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./calendar-view-primitives.tsx", import.meta.url), "utf8"),
 ].join("\n");
-const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles/globals/calendar-agenda.css", import.meta.url), "utf8");
 
 // ── Agenda "timeline" redesign ───────────────────────────────────────────────
 // The agenda reads as one vertical thread per day: a date badge header, rows on
@@ -38,7 +38,7 @@ assert.match(view, /className={`cal-agenda-group\$\{isToday \? " is-today" : ""\
 // Board deadlines render in the same timeline grid but tinted "task", so a due
 // date is never mistaken for a scheduled reminder.
 assert.match(view, /function AgendaDeadlineRow\(/, "deadlines get a dedicated agenda row");
-assert.match(view, /<AgendaDeadlineRow key=\{d\.id\} deadline=\{d\} onOpen=\{onOpenDeadline\}/, "the agenda list uses AgendaDeadlineRow");
+assert.match(view, /<AgendaDeadlineRow key=\{entry\.key\} deadline=\{entry\.item\} onOpen=\{onOpenDeadline\}/, "the agenda list uses AgendaDeadlineRow");
 assert.match(view, /className="cal-agenda-tag">Task/, "a deadline row is tagged Task");
 
 // The styles exist and are token-driven (theme-safe).

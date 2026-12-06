@@ -13,6 +13,10 @@ export type CaveProject = {
   name: string;
   root: string;
   color?: string;
+  /** Set by the server when registering a familiar's own directory. */
+  workspaceOwnerId?: string;
+  /** Current workspace associations, resolved on project list reads. */
+  workspaceFamiliarIds?: string[];
   /** Effective familiar access on familiar-scoped reads; absent on the operator registry view. */
   access?: ProjectAccessLevel;
   /** Canonical GitHub repository link (https://github.com/owner/repo), when tied to one. */
@@ -40,9 +44,22 @@ export type CaveProject = {
    * create/patch/delete after an upgrade.
    */
   legacyRoot?: string;
+  /**
+   * The folder a person pinned this project to (#6215): its root's realpath in
+   * on-disk letter case when they registered it, moved its root, or confirmed
+   * it in project settings. Chat refuses a launch that resolves outside it, so
+   * a folder swapped for a symlink cannot carry the project's grant elsewhere.
+   * Absent on records from before pinning until someone confirms the folder.
+   */
+  rootRealpath?: string;
   createdAt: string;
   updatedAt: string;
 };
+
+export function defaultFamiliarProject(projects: readonly CaveProject[], familiarId?: string | null, preferredId?: string | null) {
+  return projects.find(project => project.id === preferredId)
+    ?? (familiarId ? projects.find(project => project.workspaceFamiliarIds?.includes(familiarId)) : undefined);
+}
 
 /** Normalise a project root path to a canonical forward-slash, no-trailing-slash form. */
 export function normalizeProjectRoot(root: string | null | undefined): string {

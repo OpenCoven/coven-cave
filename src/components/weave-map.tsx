@@ -15,6 +15,7 @@
 // copy of the data, and memory READS still draw no edge because none can be
 // verified yet (Phase 5).
 
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
 import { buildBipartiteWeaveMap, weaveMapRows, type WeaveMapTone } from "@/lib/weave-map";
 import type { AuditEntryView, ProposalView, ThreadView } from "@/lib/threads-read";
 
@@ -60,24 +61,13 @@ export function WeaveMapCanvas({
     <section aria-label="Weave map">
       <div className="wv-section__head">
         <h3 className="wv-eyebrow">Map</h3>
-        <div className="wv-seg" role="group" aria-label="Map presentation">
-          <button
-            type="button"
-            className="wv-seg__btn focus-ring-inset"
-            aria-pressed={!asList}
-            onClick={() => onPresentation(false)}
-          >
-            Map
-          </button>
-          <button
-            type="button"
-            className="wv-seg__btn focus-ring-inset"
-            aria-pressed={asList}
-            onClick={() => onPresentation(true)}
-          >
-            List
-          </button>
-        </div>
+        <SegmentedControl
+          aria-label="Map presentation"
+          density="compact"
+          value={asList ? "list" : "map"}
+          options={[{ value: "map", label: "Map" }, { value: "list", label: "List" }]}
+          onValueChange={(mode) => onPresentation(mode === "list")}
+        />
       </div>
       <div className="wv-card">
         {blockedReason !== null ? (

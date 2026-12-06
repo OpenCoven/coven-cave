@@ -49,6 +49,9 @@ export function CodeRoom({ context }: { context: RoleSurfaceContext }) {
   );
   return (
     <CodeView
+      familiar={context.activeFamiliar}
+      sessionsLoading={context.runtimeState.sessionsLoading}
+      sessionsFailed={context.runtimeState.sessionsFailed}
       sessions={context.runtimeState.sessions}
       onJumpToSession={(sessionId, familiarId) => context.openSession(sessionId, familiarId ?? undefined)}
       onFocusCard={context.focusCard}

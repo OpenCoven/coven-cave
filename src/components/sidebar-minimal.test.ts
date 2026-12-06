@@ -29,7 +29,7 @@ const destinationPolicy = readFileSync(
 // The Home/Code split itself — the sidebar reaches the registry only through
 // this module, so a committed artifact here breaks the rail just as badly.
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
-// The footer (Dashboard + Settings + version) lives in a shared component so it
+// The footer (Dashboard + Settings) lives in a shared component so it
 // stays identical when Chat replaces SidebarMinimal with WorkspaceSidebar.
 const footer = readFileSync(new URL("./sidebar-footer.tsx", import.meta.url), "utf8");
 
@@ -103,9 +103,7 @@ assert.match(source, /itemSelector: "\.sidebar-folder-row"/, "visible destinatio
 // The Home/Chat tabs are retired (cave-fh9so): the sidebar is one list, so the
 // destination column is no longer a tabpanel labelled by an active tab.
 assert.doesNotMatch(source, /role="tabpanel"/, "the destination list is not a tabpanel any more");
-// #5888: the primary group keeps its heading for assistive tech but doesn't
-// draw it — it sits directly under New chat inside <nav aria-label="Primary">.
-assert.match(source, /<SidebarSection id="navigation" label="Navigation" labelHidden>/, "destinations keep an accessible Navigation heading, visually hidden");
+assert.match(source, /<SidebarSection id="navigation" label="Workspace">/, "workspace destinations share a visible heading");
 assert.match(source, /<SidebarSection\s+id="explore"/, "quiet destinations sit under their own Explore heading");
 // Retiring the SidebarSection assertions took this rule's only coverage with
 // them. Its section-heading half is dead — nothing emits sidebar-section*
@@ -185,12 +183,12 @@ assert.doesNotMatch(
 
 assert.match(
   navigation,
-  /\{ id: "home", label: "Home", iconName: "ph:house-bold",[^}]*group: "work"/,
-  "Home starts the Work destination group",
+  /\{ id: "chat", label: "Chat", iconName: "ph:chats",[^}]*group: "work"/,
+  "Chat starts the Work destination group",
 );
 assert.match(navigation, /\{ id: "chat", label: "Chat", iconName: "ph:chats",[^}]*group: "work"/, "Chat belongs to Work");
 assert.match(navigation, /\{ id: "board", label: "Tasks", iconName: "ph:kanban",[^}]*group: "work"/, "Tasks belongs to Work");
-assert.match(navigation, /\{ id: "inbox", label: "Rituals", iconName: "ph:calendar-check",[^}]*group: "work"/, "Rituals belongs to Work");
+assert.match(navigation, /\{ id: "inbox", label: "Routines", iconName: "ph:calendar-check",[^}]*group: "work"/, "Routines belongs to Work");
 assert.match(navigation, /\{ id: "grimoire", label: "Memories", iconName: "ph:books",[^}]*group: "explore"/, "Memories belongs to Explore");
 assert.match(
   navigation,
@@ -214,8 +212,8 @@ assert.doesNotMatch(
 );
 assert.match(
   railHeaderSource,
-  /<SidebarScopeSelector/,
-  "the shared rail header owns the compact project/familiar scope selector",
+  /<WorkspaceContextSwitcher/,
+  "the shared rail header owns the compact familiar scope selector",
 );
 assert.match(
   source,
@@ -231,26 +229,26 @@ assert.doesNotMatch(
 
 assert.match(
   navigation,
-  /\{ id: "chat", label: "Chat", iconName: "ph:chats", kbd: "⌘2", description:/,
-  "The Chat surface should keep the ⌘2 shortcut",
+  /\{ id: "chat", label: "Chat", iconName: "ph:chats", kbd: "⌘1", description:/,
+  "The Chat surface should use the ⌘1 shortcut",
 );
 
 assert.match(
   navigation,
-  /\{ id: "board", label: "Tasks", iconName: "ph:kanban", kbd: "⌘3", description:/,
-  "the Tasks surface (mode id 'board') sits on the ⌘3 shortcut",
+  /\{ id: "board", label: "Tasks", iconName: "ph:kanban", kbd: "⌘2", description:/,
+  "the Tasks surface (mode id 'board') sits on the ⌘2 shortcut",
 );
 
-assert.doesNotMatch(
+assert.match(
   navigation,
   /\{ id: "calendar", label: "Calendar"/,
-  "Calendar should not appear as a standalone sidebar row after merging into Schedules",
+  "Calendar has a standalone sidebar row",
 );
 
 assert.match(
   navigation,
-  /\{ id: "inbox", label: "Rituals", iconName: "ph:calendar-check", kbd: "⌘4", description:/,
-  "Rituals should own the old Calendar shortcut as the active schedule surface",
+  /\{ id: "inbox", label: "Routines", iconName: "ph:calendar-check", kbd: "⌘3", description:/,
+  "Routines should own the old Calendar shortcut as the active schedule surface",
 );
 
 assert.doesNotMatch(
@@ -273,12 +271,10 @@ assert.doesNotMatch(
   "Library should not be a root add-on gate in the integrated sidebar",
 );
 
-// Browser stays in the shared registry (so ⌘5 + the ⌘K "Go to" launcher reach
-// it) but is navHidden, so it renders no sidebar row — summoned on demand.
 assert.match(
   navigation,
-  /\{ id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘5", description: "Built-in web browser", group: "work", navHidden: true \}/,
-  "Browser is kept for ⌘5/palette but hidden from the sidebar rows (navHidden)",
+  /\{ id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘4", description: "Built-in web browser", group: "work" \}/,
+  "Browser has a visible sidebar destination and keeps its shortcut",
 );
 
 assert.doesNotMatch(navigation, /id:\s*"terminal"/, "Terminal is not a standalone sidebar destination");
@@ -374,19 +370,12 @@ assert.doesNotMatch(
   "footer should not render an unread reminders badge",
 );
 
-// Marketplace stays a visible entry; Browser is now summoned on demand
-// (navHidden), so it must NOT appear among the rendered VISIBLE_MODES rows.
-// (Capabilities moved to a tab on the Roles page — no standalone entry.)
-assert.match(
-  navigation,
-  /id:\s*"browser"[^}]*navHidden:\s*true/,
-  "browser is navHidden (kept for ⌘5/palette, not a sidebar row)",
-);
+assert.doesNotMatch(navigation, /id:\s*"browser"[^}]*navHidden:\s*true/, "Browser stays visible");
 assert.doesNotMatch(navigation, /id:\s*"terminal"/, "terminal does not stay visible");
 assert.match(
   navigation,
-  /id:\s*"marketplace"[^}]*label:\s*"Marketplace"/,
-  "marketplace stays visible",
+  /id:\s*"marketplace"[^}]*label:\s*"Marketplace"[^}]*navHidden:\s*true/,
+  "marketplace is reachable without a sidebar row",
 );
 assert.doesNotMatch(
   navigation,
@@ -507,20 +496,6 @@ assert.match(
   "title combines label + description (+ shortcut when present) + drag-to-split hint + open-in-split hint",
 );
 
-// The app version renders as the bottommost sidebar element — one
-// minimal-height muted line under the footer icon row, hidden in the rail.
-assert.match(
-  footer,
-  /import \{ APP_VERSION \} from "@\/lib\/app-version"/,
-  "the shared footer reads the version from the shared app-version module",
-);
-// It became a link to Settings → About (see sidebar-footer.test.ts); still one
-// minimal-height muted line, still the bottommost element.
-assert.match(
-  footer,
-  /className="sidebar-version"[\s\S]{0,280}?v\{APP_VERSION\}[\s\S]{0,40}?<\/Link>/,
-  "the version line is the bottommost element of the shared footer",
-);
 // The shared footer is the bottommost element of the nav in BOTH states. The
 // phase-D rail-only account avatar that used to close the column is gone: its
 // onClick was onOpenSettings — the same action as the Settings button right
@@ -531,20 +506,6 @@ assert.match(
   /<SidebarFooter onOpenSettings=\{onOpenSettings\} \/>\s*<\/nav>/,
   "the shared footer is the bottommost element of the sidebar nav",
 );
-assert.match(
-  styles,
-  /\.sidebar-version \{[^}]*line-height: 1;[^}]*color: var\(--text-muted\)/,
-  "The version line should be minimal-height muted text",
-);
-// The version line stays in the 56px rail ("v0.3.3" fits): it is the nav's
-// bottom-most band, so hiding it there while showing it in the panel left the
-// footer buttons at two different heights across hover-peek (#4351).
-assert.doesNotMatch(
-  styles,
-  /\.shell-nav--rail \.sidebar-version \{[^}]*display: none/,
-  "The rail keeps the version line so the footer band matches the panel's",
-);
-
 // Explore retains quiet row treatment, while its section header now owns the
 // separation from the daily Work destinations.
 assert.match(
@@ -564,8 +525,8 @@ assert.match(
 );
 assert.match(
   navigation,
-  /\{ id: "marketplace",[^}]*quiet: true \}/,
-  "Marketplace is in the quiet cluster",
+  /\{ id: "marketplace",[^}]*quiet: true, navHidden: true \}/,
+  "Marketplace keeps its quiet metadata but has no sidebar row",
 );
 assert.match(
   styles,
@@ -752,3 +713,5 @@ assert.doesNotMatch(
   assert.match(css, /\.sidebar-foot \{[^}]*margin-inline: var\(--rail-pad\);[^}]*gap: 0;/, "the footer divider spans the rows and the footer keeps the 32px pitch");
 }
 console.log("sidebar-minimal.test.ts (shell-ia-lastmile) OK");
+
+assert.match(source, /<SidebarSection id="planning" label="Planning">/, "scheduling destinations share a Planning heading");

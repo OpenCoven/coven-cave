@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/lib/icon";
+
 import { useEffect, useState } from "react";
 
 /* ─────────────────────────────────────────────────────────
@@ -63,13 +65,13 @@ function Badge({ tone, children }: { tone: "red" | "green"; children: React.Reac
 }
 
 const XIcon = (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+  <Icon name="ph:x" width={12} height={12} />
 );
 const CheckIcon = (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
+  <Icon name="ph:check" width={13} height={13} />
 );
 const RetryIcon = (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" /></svg>
+  <Icon name="ph:arrow-clockwise" width={12} height={12} />
 );
 
 export function TaskRows({ variant = "Capsules" }: { variant?: string }) {
@@ -153,7 +155,7 @@ export function TaskRows({ variant = "Capsules" }: { variant?: string }) {
               animation: `bui-fade-up 450ms cubic-bezier(0.23,1,0.32,1) ${i * 80}ms both`,
             }}
           >
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               aria-expanded={open}
               onClick={() => setManualOpen((current) => ({ ...current, [row.key]: !open }))}
@@ -171,13 +173,7 @@ export function TaskRows({ variant = "Capsules" }: { variant?: string }) {
                 aria-hidden="true"
                 className="-ml-2 flex size-7 shrink-0 items-center justify-center rounded-full text-bui-ink-3"
               >
-                <svg
-                  width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
-                  className="transition-transform duration-300"
-                  style={{ transform: open ? "rotate(180deg)" : "rotate(0)" }}
-                >
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
+
               </span>
             </button>
 

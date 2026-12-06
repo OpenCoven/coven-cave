@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 
 // Renderer acceptance with deterministic API payloads. These measurements do
 // not measure filesystem scans, daemon throughput, or native macOS behavior.
-test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.use({ serviceWorkers: "block", contextOptions: { reducedMotion: "reduce" } });
 
 const DOCUMENT_COUNT = 1500;
 const entries = Array.from({ length: DOCUMENT_COUNT }, (_, index) => {
@@ -27,7 +27,7 @@ const edges = nodes.flatMap((node, index) => [2, 4].map((offset) => ({
   target: nodes[(index + offset) % DOCUMENT_COUNT].id, type: "link",
 })));
 
-test("large Memories corpus remains searchable and traversable without query rescans", async ({ page }, testInfo) => {
+test("large Memories corpus remains searchable and traversable without query rescans", { tag: "@canonical-search" }, async ({ page, isMobile }, testInfo) => {
   test.setTimeout(120_000);
   const requests = { memoryInventory: 0, graphInventory: 0, fileReads: 0 };
   const graphRequests: Array<{ scope: string[]; nodes: number; edges: number }> = [];
@@ -40,9 +40,17 @@ test("large Memories corpus remains searchable and traversable without query res
     observations.push({ operation, elapsedMs: Math.round((performance.now() - start) * 100) / 100, requests: { ...requests } });
   };
 
-  await page.addInitScript(() => localStorage.setItem("cave:onboarding:dismissed", "1"));
-  // Milestone notifications are unrelated to corpus rendering. Their toast
-  // can cover the graph toolbar and add its dismissal timeout to click timing.
+  await page.addInitScript(() => {
+    localStorage.setItem("cave:onboarding:dismissed", "1");
+    localStorage.setItem("cave:first-use:suppressed", "1");
+    // Start with the full corpus before narrowing to each familiar below.
+    localStorage.setItem("cave:workspace:project-scope:v1", "null");
+    localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": [] }));
+  });
+  // Measure a connected workspace so recovery notices and milestones do not enter the corpus timings.
+  await page.route("**/api/daemon/connection**", route => route.fulfill({
+    json: { availability: "online", running: true, target: { mode: "local" } },
+  }));
   await page.route("**/api/milestones**", (route) => route.fulfill({ json: { ok: true, awarded: [], keys: [] } }));
   await page.route("**/api/inbox/stream**", (route) => route.fulfill({ status: 204, body: "" }));
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: {
@@ -75,17 +83,21 @@ test("large Memories corpus remains searchable and traversable without query res
   });
 
   try {
+    const library = isMobile ? page.getByRole("region", { name: "Memory files" }) : page.locator(".gl-root");
     await measure("library.initial-load", async () => {
       await page.goto("/?mode=grimoire", { waitUntil: "domcontentloaded" });
-      await expect(page.locator(".gl-root").getByRole("heading", { name: "Continue", exact: true })).toBeVisible();
+      await expect(library.getByRole("heading", {name: isMobile ? /^Memory 1500$/ : "Continue", exact: true})).toBeVisible();
       await expect.poll(() => requests.memoryInventory).toBeGreaterThan(0);
       await expect.poll(() => requests.graphInventory).toBeGreaterThan(0);
     });
-    const librarySearch = page.getByRole("searchbox", { name: "Search memories", exact: true });
+    const librarySearch = page.getByRole("searchbox", { name: isMobile ? "Search grimoire documents" : "Search memories", exact: true });
+    await librarySearch.focus();
+    await expect(librarySearch.locator("..")).toHaveCSS("outline-style", "solid");
+    await expect(librarySearch).toHaveCSS("box-shadow", "none");
     for (const entry of entries.slice(-2)) {
       await measure(`library.search.${entry.familiarId}.end-of-corpus`, async () => {
         await librarySearch.fill(entry.relPath);
-        await expect(page.locator(".gl-root").getByRole("button").filter({ hasText: entry.relPath })).toBeVisible();
+        await expect(library.getByRole("button").filter({ hasText: entry.relPath })).toBeVisible();
       });
     }
     await librarySearch.fill("");
@@ -100,10 +112,10 @@ test("large Memories corpus remains searchable and traversable without query res
     graphDiagnostics.startTime = await page.evaluate(() => performance.now());
     await measure("relations.initial-load.all", async () => {
       await measure("relations.initial-load.relations-click", async () => {
-        await page.getByRole("button", { name: "Relations", exact: true }).click();
+        await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
       });
       await measure("relations.initial-load.explore-visible", async () => {
-        await expect(page.getByRole("button", { name: "Explore", exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Explore", exact: true })).toBeVisible({ timeout: 20_000 });
       });
       await measure("relations.initial-load.explore-click", async () => {
         await page.getByRole("button", { name: "Explore", exact: true }).click();
@@ -120,6 +132,52 @@ test("large Memories corpus remains searchable and traversable without query res
       await testInfo.attach("memories-initial-graph-cpu-profile", { contentType: "application/json", body: Buffer.from(JSON.stringify(profile)) });
       await profiler.detach();
     }
+    const filterTrigger = page.getByRole("button", { name: "Expand graph filters" });
+    await filterTrigger.click();
+    const settings = page.getByRole("dialog", { name: "Graph settings" });
+    const expectedSurface = await settings.evaluate(el => {
+      const reference = document.createElement("span");
+      reference.style.backgroundColor = "var(--popover)";
+      el.append(reference);
+      const color = getComputedStyle(reference).backgroundColor;
+      reference.remove();
+      return color;
+    });
+    await expect(settings).toHaveCSS("background-color", expectedSurface);
+    const repel = settings.getByRole("slider", { name: "Repel force" });
+    const distance = settings.getByRole("slider", { name: "Link distance" });
+    for (const [slider, step] of [[repel, 0.05], [distance, 5]] as const) {
+      await expect(slider).toHaveAttribute("data-slot", "range-input");
+      const before = Number(await slider.inputValue());
+      await slider.focus();
+      await slider.press("ArrowRight");
+      await expect(slider).toHaveValue(String(Number((before + step).toFixed(2))));
+      await slider.press("ArrowLeft");
+      await expect(slider).toHaveValue(String(before));
+    }
+    const memory = settings.getByRole("group", { name: "Groups" }).getByRole("checkbox", { name: /Memory/ });
+    const links = settings.getByRole("group", { name: "Connections" }).getByRole("checkbox", { name: "Links", exact: true });
+    await expect(memory).toHaveAttribute("data-slot", "checkbox");
+    await expect(memory).toBeChecked();
+    await expect(links).toBeChecked();
+    const beforeFilters = { ...requests };
+    await memory.focus();
+    await memory.press("Space");
+    await expect(memory).not.toBeChecked();
+    await expect(links).toBeChecked();
+    await expect(explorer.locator(".grimoire-graph-node")).toHaveCount(0);
+    if (isMobile) expect(await memory.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    await memory.press("Escape");
+    await expect(settings).toBeHidden();
+    await expect(filterTrigger).toBeFocused();
+    await filterTrigger.click();
+    await expect(memory).not.toBeChecked();
+    await memory.click();
+    await expect(memory).toBeChecked();
+    await memory.press("Escape");
+    await expect(explorer.locator(".grimoire-graph-node")).toHaveCount(40);
+    expect(requests).toEqual(beforeFilters);
+
     domRows.push({ scope: "all.initial", rows: await explorer.locator(".grimoire-graph-node").count() });
     await explorer.getByRole("button", { name: "Show more documents", exact: true }).click();
     await expect(explorer.locator(".grimoire-graph-node")).toHaveCount(80);
@@ -133,7 +191,7 @@ test("large Memories corpus remains searchable and traversable without query res
         await page.getByRole("button", { name: "Filter memories by familiar", exact: true }).click();
         await page.getByRole("menuitemradio", { name: displayName, exact: true }).click();
         await expect.poll(() => requests.graphInventory).toBe(beforeScope + 1);
-        await expect(page.getByRole("button", { name: "Explore", exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Explore", exact: true })).toBeVisible({ timeout: 20_000 });
         await page.getByRole("button", { name: "Explore", exact: true }).click();
         await expect(explorer.locator(".grimoire-graph-node")).toHaveCount(40);
       });
@@ -161,7 +219,7 @@ test("large Memories corpus remains searchable and traversable without query res
       await measure(`relations.open-and-return.${entry.familiarId}`, async () => {
         await explorer.getByRole("button", { name: "Open", exact: true }).click();
         await expect(page.locator(".grimoire-reader")).toContainText(`Scale fixture body for ${entry.fullPath}.`);
-        await page.getByRole("button", { name: "Relations", exact: true }).click();
+        await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
         await expect(page.getByRole("region", { name: `Selected: ${entry.relPath}`, exact: true })).toBeVisible();
       });
       expect(requests.graphInventory).toBe(beforeSearch.graphInventory);

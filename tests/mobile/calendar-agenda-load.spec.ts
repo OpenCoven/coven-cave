@@ -30,17 +30,10 @@ test("a failed reminders read says so, and Retry recovers to the honest empty st
     return route.fulfill({ json: { ok: true, items: [] } });
   });
 
-  await page.goto("/");
-  await page.waitForSelector(".shell-frame", { timeout: 30_000 });
-  await page.waitForFunction(
-    () => {
-      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "calendar" } }));
-      // Wait for the agenda itself: unrelated alerts exist on every surface.
-      return document.getElementById("calendar-view-panel") !== null;
-    },
-    undefined,
-    { timeout: 30_000 },
-  );
+  await page.route("**/api/codex-automations", route => route.fulfill({ json: { ok: true, automations: [] } }));
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [] } }));
+  await page.goto("/?mode=calendar");
+  await expect(page.getByRole("region", { name: "Calendar", exact: true })).toBeVisible();
 
   const failure = page.getByRole("alert").filter({ hasText: "Couldn't load reminders." });
   await expect(failure).toBeVisible();

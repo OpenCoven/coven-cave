@@ -24,6 +24,7 @@ export type SurfaceToolbarProps = {
   subtitle?: ReactNode;
   search?: ReactNode;
   filters?: ReactNode;
+  trailingControl?: ReactNode;
   actions?: readonly SurfaceToolbarAction[];
   overflowAriaLabel?: string;
   className?: string;
@@ -38,12 +39,14 @@ export function SurfaceToolbar({
   search,
   filters,
   actions = NO_ACTIONS,
+  trailingControl,
   overflowAriaLabel = "More surface actions",
   className,
 }: SurfaceToolbarProps) {
   const partitioned = partitionSurfaceToolbarActions(actions);
   const hasTitleContent = title != null || subtitle != null;
   const hasControls =
+    trailingControl != null ||
     filters != null ||
     partitioned.visible.length > 0 ||
     partitioned.overflow.length > 0;
@@ -95,6 +98,7 @@ export function SurfaceToolbar({
           ))}
         </OverflowMenu>
       ) : null}
+      {trailingControl}
     </div>
   ) : null;
 

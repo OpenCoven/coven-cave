@@ -1,11 +1,20 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
+
+import { Switch } from "@opencoven/ui/components/ui/switch";
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
+
 import "@/styles/dashboard.css";
 import "@/styles/settings-familiars.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { replaceHistoryUrl } from "@/lib/history-url";
 import { observeSettingsTarget } from "@/lib/settings-search-target";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Icon } from "@/lib/icon";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import { relativeTime } from "@/lib/relative-time";
@@ -20,8 +29,9 @@ import { SearchInput } from "@/components/ui/search-input";
 import { prefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/lib/use-viewport";
-import { useIsTauriDesktop } from "@/lib/tauri-platform";
+import { isMacDesktopShell, useIsTauriDesktop } from "@/lib/tauri-platform";
 import { useCelebrationsEnabled, writeCelebrationsEnabled } from "@/lib/celebrations-pref";
+import { quickChatShortcutLabel, setQuickChatShortcutEnabled, useQuickChatShortcutEnabled } from "@/lib/quick-chat-shortcut-pref";
 import { STOP_PHRASE_MAX_LENGTH, appendStopPhrase, parseStopPhrases, removeStopPhraseAt, useStopPhrase, writeStopPhrase } from "@/lib/stop-phrase";
 import { SECTIONS, SETTINGS_INDEX, settingsSectionLabel, type Section, type SettingsIndexEntry } from "./settings-sections";
 import { getBackupPassphraseGuidance } from "@/lib/backup-passphrase-strength";
@@ -30,6 +40,7 @@ import { formatHostWorkspaceText, parseHostWorkspaceText } from "./settings-mult
 import { showSettingsSavedAfterPreferencesFlush, showSettingsSavedToast } from "@/lib/settings-save-feedback";
 
 import { SettingsPage, SettingsRow } from "./settings-layout";
+import { ReviewsSettingsGroup } from "./settings-reviews";
 import { SetupStatusRow } from "./settings-setup";
 import { GeneralSettingsDataProvider, useGeneralSettingsData, type BackupSyncOverview } from "./settings-general-data";
 const AppearanceSection = dynamic(() => import("./settings-appearance").then((m) => m.AppearanceSection), { loading: SettingsSectionFallback });
@@ -135,10 +146,14 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
     selectSection(id);
     setPickerView(false);
   }
+  useEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [section]);
+
   function backToPicker() {
     setPickerView(true);
     if (!embedded && typeof window !== "undefined") {
-      window.history.replaceState(null, "", window.location.pathname);
+      replaceHistoryUrl(window.location.pathname);
     }
   }
 
@@ -152,7 +167,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
   useEffect(() => {
     if (embedded || typeof window === "undefined" || !hashHydrated || pickerView) return;
     if (window.location.hash === `#${section}`) return;
-    window.history.replaceState(null, "", `#${section}`);
+    replaceHistoryUrl(`#${section}`);
   }, [embedded, hashHydrated, pickerView, section]);
 
   // Support hash-based deep-linking. Read it after hydration so SSR and the
@@ -199,11 +214,17 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
         return;
       }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const focused = target?.closest<HTMLButtonElement>("button[data-settings-section]");
+        if (!focused) return;
         e.preventDefault();
-        const idx = SECTIONS.findIndex((s) => s.id === section);
+        const idx = SECTIONS.findIndex((s) => s.id === focused.dataset.settingsSection);
         const delta = e.key === "ArrowDown" ? 1 : -1;
         const next = (idx + delta + SECTIONS.length) % SECTIONS.length;
-        openSection(SECTIONS[next].id);
+        const nextId = SECTIONS[next].id;
+        focused.closest("nav")?.querySelector<HTMLButtonElement>(
+          `button[data-settings-section="${nextId}"]`,
+        )?.focus();
+        if (!isMobile) openSection(nextId);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -246,7 +267,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
         {showPicker ? null : (
           <div className="min-w-0">
             <span className="surface-compact-title block truncate">
-              {isMobile && !pickerView ? (activeSection?.label ?? "CovenCave control room") : "CovenCave control room"}
+              {activeSection?.label ?? "Settings"}
             </span>
           </div>
         )}
@@ -258,6 +279,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
             view (iOS-Settings drill-down). Once a section is picked the
             picker hides and the content fills the screen. */}
         <nav
+          aria-label="Settings sections"
           hidden={isMobile && !showPicker}
           className="settings-shell__sidebar shrink-0 py-3 md:w-[200px] md:border-r md:border-[var(--border-hairline)]"
           // minHeight 0 lets the full-screen picker shrink below its rows and
@@ -293,7 +315,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
                     className="focus-ring flex w-full flex-col items-start rounded-[var(--radius-control)] px-2.5 py-[5px] text-left text-[var(--text-primary)] hover:bg-[var(--bg-raised)]"
                   >
                     <span className="text-[length:var(--text-sm)] font-medium">{e.group ?? settingsSectionLabel(e.section)}</span>
-                    <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">{settingsSectionLabel(e.section)}</span>
+                    {e.group && <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">{settingsSectionLabel(e.section)}</span>}
                   </button>
                 </div>
               ))}
@@ -303,6 +325,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
+                data-settings-section={s.id}
                 type="button"
                 onClick={() => openSection(s.id)}
                 aria-current={section === s.id && !showPicker ? "page" : undefined}
@@ -334,6 +357,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
         {/* Content */}
         <main
           ref={contentRef}
+          aria-label={activeSection?.label ?? "Settings"}
           hidden={showPicker}
           className="settings-shell__content min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8 [padding-bottom:calc(1.5rem_+_var(--sai-bottom))]!"
         >
@@ -354,9 +378,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
           {section === "about"    && <AboutSection />}
         </main>
       </div>
-      <footer className="shrink-0 border-t border-[var(--border-hairline)] px-4 py-1.5 text-center text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-        {isMobile ? (pickerView ? "Tap a section to open" : "Back returns to Settings") : "Esc back · ↑↓ navigate sections"}
-      </footer>
+
     </div>
   );
 }
@@ -378,16 +400,33 @@ function GeneralSection() {
       </SettingsGroup>
       <SettingsGroup label="Chat" variant="ruled" panel={false}>
         <StopPhraseField />
+        <QuickChatShortcutToggle />
       </SettingsGroup>
       <SettingsGroup label="Progression" variant="ruled" panel={false}>
         <div className="settings-progression-card">
           <CelebrationsToggle />
         </div>
       </SettingsGroup>
+      <ReviewsSettingsGroup />
       <SettingsGroup label="Setup" variant="ruled" panel={false}>
         <SetupStatusRow />
+        <Link className={buttonVariants({ variant: "outline", className: "focus-ring" })} href="/?firstUse=1">Open assistant and project setup</Link>
       </SettingsGroup>
       <BackupSettingsGroup />
+      <SettingsGroup label="Installed capabilities" variant="ruled" panel={false}>
+        <SettingsRow
+          label="Skills, tools and connectors"
+          description="Check health and compatibility, change access, or uninstall."
+          variant="sheet"
+        >
+          {/* Settings is its own route with no Workspace listening for
+              cave:navigate-mode, so this is a real navigation to the saved-link
+              form of the surface. */}
+          <Link className={buttonVariants({ variant: "outline", className: "focus-ring" })} href="/?mode=marketplace">
+            Manage installed items
+          </Link>
+        </SettingsRow>
+      </SettingsGroup>
     </SettingsPage>
     </GeneralSettingsDataProvider>
   );
@@ -420,19 +459,63 @@ function CelebrationsToggle() {
       label="Celebrations"
       description="Milestone toasts and completion flourishes. Off keeps milestones in the inbox only."
     >
-      <button
-        type="button"
-        role="switch"
-        aria-checked={celebrationsEnabled}
+      <Switch
+        checked={celebrationsEnabled}
         aria-label="Celebrations"
-        onClick={() => {
+        onCheckedChange={() => {
           writeCelebrationsEnabled(!celebrationsEnabled);
           void showSettingsSavedAfterPreferencesFlush();
         }}
-        className={`settings-switch focus-ring${celebrationsEnabled ? " is-on" : ""}`}
-      >
-        <span className="settings-switch__knob" aria-hidden />
-      </button>
+      />
+    </SettingsRow>
+  );
+}
+
+// The opt-in Quick Chat global shortcut (#5980). Desktop only, and off by
+// default: while it is on, the key stops reaching every other app. The shell
+// registers it first; only what it actually did is saved, so a key another
+// app already holds never shows as on.
+function QuickChatShortcutToggle() {
+  const desktop = useIsTauriDesktop();
+  const enabled = useQuickChatShortcutEnabled();
+  const { announce } = useAnnouncer();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  if (!desktop) return null;
+  const key = quickChatShortcutLabel(isMacDesktopShell());
+
+  const toggle = async () => {
+    const next = !enabled;
+    setPending(true);
+    setError("");
+    try {
+      const registered = await setQuickChatShortcutEnabled(next);
+      announce(registered ? `${key} now opens Quick Chat.` : "Quick Chat shortcut is off.");
+      void showSettingsSavedAfterPreferencesFlush();
+    } catch {
+      const message = next
+        ? `Couldn't turn on ${key}. Another app may already use it.`
+        : `Couldn't turn off ${key}.`;
+      setError(message);
+      announce(message, "assertive");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <SettingsRow
+      label="Quick Chat shortcut"
+      description={`${key} opens Quick Chat from any app. While it's on, other apps can't use ${key}.`}
+    >
+      <Switch
+        checked={enabled}
+        aria-label="Quick Chat shortcut"
+        aria-busy={pending || undefined}
+        disabled={pending}
+        onCheckedChange={() => void toggle()}
+      />
+      {error ? <p role="alert" className="settings-workspace-error">{error}</p> : null}
     </SettingsRow>
   );
 }
@@ -626,13 +709,13 @@ function BackupSettingsGroup() {
           className="settings-backup-manual"
           aria-labelledby="settings-backup-manual-title"
         >
-          <input
+          <Input
             type="password"
             value={passphrase}
             onChange={(event) => setPassphrase(event.target.value)}
             placeholder="Backup passphrase"
             aria-label="Backup passphrase"
-            className="settings-backup-input focus-ring"
+            className="settings-backup-input"
           />
           <div
             className="settings-backup-guidance"
@@ -658,15 +741,13 @@ function BackupSettingsGroup() {
             >
               {busy === "export" ? "Exporting…" : "Export backup"}
             </Button>
-            <label className="settings-backup-file focus-ring">
+            <FilePickerButton
+              density="compact"
+              accept=".ccbackup,application/octet-stream"
+              onChange={(event) => setRestoreFile(event.target.files?.[0] ?? null)}
+            >
               Choose backup
-              <input
-                type="file"
-                accept=".ccbackup,application/octet-stream"
-                className="sr-only"
-                onChange={(event) => setRestoreFile(event.target.files?.[0] ?? null)}
-              />
-            </label>
+            </FilePickerButton>
             <Button
               variant="ghost"
               size="sm"
@@ -791,17 +872,12 @@ function ScheduledSyncSettings() {
           actions={<Button size="sm" onClick={() => void loadOverview()}>Retry</Button>} />
       ) : null}
       <div className="settings-backup-sync__header">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
+        <Switch
+          checked={enabled}
           aria-label="Scheduled sync"
           disabled={busy}
-          onClick={() => update({ enabled: !enabled }, enabled ? "Scheduled sync off." : "Scheduled sync on.")}
-          className={`settings-switch focus-ring${enabled ? " is-on" : ""}`}
-        >
-          <span className="settings-switch__knob" aria-hidden />
-        </button>
+          onCheckedChange={() => update({ enabled: !enabled }, enabled ? "Scheduled sync off." : "Scheduled sync on.")}
+        />
         <h3 id="settings-backup-sync-title">Scheduled sync</h3>
         <span className={`settings-backup-sync__state${enabled ? " is-on" : ""}`}>
           {enabled ? "On" : "Off"}
@@ -816,7 +892,7 @@ function ScheduledSyncSettings() {
             <span className="settings-backup-field__help">
               Folder that receives snapshots. Leave empty to use iCloud Drive when available.
             </span>
-            <input
+            <Input
               value={directoryDraft ?? config.directory ?? ""}
               onChange={(event) => setDirectoryDraft(event.target.value)}
               onBlur={() => {
@@ -831,7 +907,7 @@ function ScheduledSyncSettings() {
               }}
               placeholder={overview.defaultDirectory}
               aria-label="Backup destination folder"
-              className="settings-backup-input settings-backup-input--mono focus-ring"
+              className="settings-backup-input settings-backup-input--mono"
             />
           </label>
 
@@ -841,13 +917,13 @@ function ScheduledSyncSettings() {
               Saved in the local encrypted vault for unattended snapshots.
             </span>
             <div className="settings-backup-field__controls">
-              <input
+              <Input
                 type="password"
                 value={passphraseDraft}
                 onChange={(event) => setPassphraseDraft(event.target.value)}
                 placeholder={overview.passphraseSet ? "Passphrase saved" : "Sync passphrase"}
                 aria-label="Sync passphrase"
-                className="settings-backup-input focus-ring"
+                className="settings-backup-input"
               />
               <Button
                 size="sm"
@@ -876,7 +952,7 @@ function ScheduledSyncSettings() {
             <span className="settings-backup-field__help">
               Oldest snapshots are pruned after this limit.
             </span>
-            <input
+            <Input
               type="number"
               min={1}
               max={365}
@@ -893,7 +969,7 @@ function ScheduledSyncSettings() {
                 if (event.key === "Enter") event.currentTarget.blur();
               }}
               aria-label="Snapshots to keep"
-              className="settings-backup-input settings-backup-input--count focus-ring"
+              className="settings-backup-input settings-backup-input--count"
             />
           </label>
 
@@ -984,7 +1060,8 @@ function WorkspacePathField() {
     setFieldError("");
     try {
       const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("shell_open_path", { path });
+      // Reveal, not open: a bundle-shaped path is selected, never launched (#6502).
+      await invoke("shell_reveal_path", { path });
       announce("Workspace folder opened.");
     } catch {
       setFieldError("Couldn't open the workspace folder.");
@@ -994,11 +1071,11 @@ function WorkspacePathField() {
 
   return (
     <div className="settings-workspace-control">
-      <input
+      <Input
         value={path}
         readOnly
         aria-label="Workspace path"
-        className="settings-workspace-path focus-ring"
+        className="font-mono"
       />
       <div className="settings-workspace-actions">
         <Button
@@ -1223,15 +1300,13 @@ function OmnigentSettingsGroup() {
         label="Enable fleet"
         hint="Master switch (off by default). Off keeps every Omnigent surface hidden — fleet host options, Fleet buttons, per-familiar fleet defaults — and Cave contacts no Omnigent server. Available because OMNIGENT_SERVER_URL is in your Cave Vault."
       >
-        <label className="flex items-center gap-2 text-[length:var(--text-sm)]">
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={toggling}
-            onChange={(e) => void setFleetEnabled(e.target.checked)}
-          />
-          Omnigent fleet {enabled ? "on" : "off"}
-        </label>
+        <Switch
+          aria-label="Enable Omnigent fleet"
+          checked={enabled}
+          aria-busy={toggling}
+          readOnly={toggling}
+          onCheckedChange={(next) => void setFleetEnabled(next)}
+        />
       </SettingControlRow>
       {!enabled && error && (
         <div className="px-4 pb-2.5">
@@ -1256,12 +1331,12 @@ function OmnigentSettingsGroup() {
         label="Default workspace"
         hint="Fallback absolute path when the selected host has no entry in the host workspace map."
       >
-        <input
+        <Input
           value={workspace}
           onChange={(e) => setWorkspace(e.target.value)}
           aria-label="Default Omnigent workspace"
           placeholder="/home/you/project"
-          className="w-full min-w-[260px] max-w-md rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-1.5 font-mono text-[length:var(--text-xs)] text-[var(--text-primary)] outline-none"
+          className="max-w-md font-mono"
           spellCheck={false}
         />
       </SettingControlRow>
@@ -1283,14 +1358,9 @@ function OmnigentSettingsGroup() {
         label="Show fleet in Host chip"
         hint="When on — and OMNIGENT_TOKEN is set up in your Vault — Chat and Home Host pickers list Omnigent hosts (omnigent:…) so a send can start a fleet session. Without the Vault env, no Fleet buttons appear anywhere."
       >
-        <label className="flex items-center gap-2 text-[length:var(--text-sm)]">
-          <input
-            type="checkbox"
-            checked={exposeHosts}
-            onChange={(e) => setExposeHosts(e.target.checked)}
-          />
+        <Checkbox checked={exposeHosts} onCheckedChange={setExposeHosts}>
           Expose Omnigent hosts in composer
-        </label>
+        </Checkbox>
       </SettingControlRow>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2.5 pt-0.5">
         <span className="text-[length:var(--text-xs)] text-[var(--text-muted)]">{statusLine || "—"}</span>

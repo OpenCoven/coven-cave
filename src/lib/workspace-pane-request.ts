@@ -31,7 +31,7 @@ export function normalizeWorkspacePaneRequest(
   return Object.freeze({
     instanceId,
     pageId: definition.canonicalId,
-    requestedPageId: definition.id,
+    requestedPageId: definition.id === "home" ? definition.canonicalId : definition.id,
     variant: definition.variant,
   });
 }

@@ -17,6 +17,13 @@ import type {
 import type { ChatAttachment } from "@/lib/chat-attachments";
 import { trustedProjectCwd } from "@/lib/cave-projects";
 import { toBoardListCard } from "@/lib/board-list-card";
+import { reconcileStaleTaskRunsBriefly } from "@/lib/server/task-run-liveness";
+
+import { homedir } from "node:os";
+import { resolveFamiliarWorkspace } from "@/lib/server/coven-oneshot";
+import { assertUntaggedWorkspace } from "@/lib/server/chat-project-launch";
+import { loadProjects } from "@/lib/cave-projects";
+import { overlapsCavePrivateState } from "@/lib/cave-private-state";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +31,11 @@ const STATUS_VALUES = new Set<CardStatus>(STATUSES);
 const PRIORITY_VALUES = new Set<CardPriority>(PRIORITIES);
 
 export async function GET() {
+  // Settle running tasks whose session provably ended before listing, so the
+  // Board never shows a finished run as Running (#6562). Throttled and
+  // fail-open: an unreachable daemon leaves every card as it is, and a slow
+  // sweep holds the list for at most a couple of seconds.
+  await reconcileStaleTaskRunsBriefly();
   const board = await loadBoard();
   // Lean list: Enhance proposal history is loaded per card by the inspector
   // from GET /api/board/<id> (#5690).
@@ -41,6 +53,7 @@ export async function POST(req: Request) {
     modelOverrideHarness?: string | null;
     sessionId?: string | null;
     cwd?: string | null;
+    familiarWorkspace?: boolean;
     projectId?: string | null;
     links?: string[];
     github?: CardGitHubLink[];
@@ -75,6 +88,21 @@ export async function POST(req: Request) {
   // A card assigned to a project derives its cwd from that project server-side —
   // never from the client body, which could contradict the project (cave-pw83).
   let cwd = body.cwd ?? null;
+  if (body.familiarWorkspace) {
+    if (body.projectId || body.cwd || typeof body.familiarId !== "string") {
+      return NextResponse.json({ ok: false, error: "Choose one task workspace." }, { status: 400 });
+    }
+    const workspace = await resolveFamiliarWorkspace(body.familiarId);
+    if (!workspace || workspace === homedir() || overlapsCavePrivateState(workspace)) {
+      return NextResponse.json({ ok: false, error: "Familiar workspace unavailable." }, { status: 409 });
+    }
+    try {
+      assertUntaggedWorkspace(workspace, await loadProjects());
+    } catch {
+      return NextResponse.json({ ok: false, error: "Cannot use this workspace. Select an accessible project." }, { status: 409 });
+    }
+    cwd = workspace;
+  }
   if (body.projectId) {
     const resolved = await trustedProjectCwd(body.projectId);
     if (!resolved.ok) {

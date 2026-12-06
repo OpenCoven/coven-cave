@@ -155,7 +155,7 @@ function MemoryFileView({ path, file, reveal, totalRedactions, onRevealToggle, o
         title={fullscreen ? "Exit fullscreen" : "Open fullscreen"}
         className="rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] transition-colors"
       >
-        <Icon name={fullscreen ? "ph:arrows-in-simple" : "ph:arrows-out-simple"} width={13} />
+        <Icon name={fullscreen ? "ph:arrows-in" : "ph:arrows-out"} width={13} />
       </button>
     </div>
   );
@@ -233,7 +233,7 @@ function MemoryFileView({ path, file, reveal, totalRedactions, onRevealToggle, o
                 onClick={() => setFullscreen(false)}
                 className="rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] transition-colors"
               >
-                <Icon name="ph:arrows-in-simple" width={14} />
+                <Icon name="ph:arrows-in" width={14} />
               </button>
             </div>
           </div>

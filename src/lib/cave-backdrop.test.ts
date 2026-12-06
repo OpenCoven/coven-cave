@@ -378,8 +378,8 @@ assert.match(layer, /root\.dataset\.backdropOn = "1"/, "the frontmost-surface fl
 // contract below.
 assert.match(
   workspace,
-  /<CaveBackdropLayer\s+active=\{mode === "home" \|\| mode === "chat"\}\s+familiarId=\{mode === "chat" \? activeId : null\}/,
-  "the workspace scopes the backdrop to Home + Chat, with the active chat familiar as the override scope",
+  /<CaveBackdropLayer\s+active=\{mode === "chat"\}\s+familiarId=\{mode === "chat" \? activeId : null\}/,
+  "the workspace scopes the backdrop to Chat, with the active chat familiar as the override scope",
 );
 // The accent seed follows the SAME scope as familiarId. Unscoped, Home (which
 // has no single active familiar) would wash the room in whichever familiar was

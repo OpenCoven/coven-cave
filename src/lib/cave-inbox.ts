@@ -60,6 +60,7 @@ export type InboxItem = {
   createdAt: string;
   updatedAt: string;
   fireAt?: string | null;
+  allDay?: boolean;
   firedAt?: string | null;
   snoozeUntil?: string | null;
   recurrence: Recurrence;
@@ -203,6 +204,7 @@ export type NewItemInput = {
   title: string;
   body?: string;
   fireAt?: string | null;
+  allDay?: boolean;
   recurrence?: Recurrence;
   whenText?: string | null;
   source?: "user" | "agent" | "system";
@@ -233,6 +235,7 @@ export async function createItem(input: NewItemInput): Promise<InboxItem> {
       fireAt: input.fireAt ?? null,
       firedAt: status === "fired" ? now : null,
       snoozeUntil: null,
+      ...(input.allDay !== undefined ? { allDay: input.allDay } : {}),
       recurrence: input.recurrence ?? { type: "none" },
       whenText: input.whenText ?? null,
       source: input.source ?? "user",
@@ -392,7 +395,7 @@ export async function deleteFamiliarReminder(
   });
 }
 
-export type BulkAction = "read" | "unread" | "dismiss" | "done" | "delete";
+export type BulkAction = "read" | "unread" | "dismiss" | "restore" | "done" | "delete";
 
 export type BulkResult = {
   updated: InboxItem[];
@@ -448,6 +451,11 @@ export async function applyBulkAction(
         } else if (action === "unread") {
           if (!item.readAt) return item;
           next = { ...item, readAt: null, updatedAt: nowIso };
+        } else if (action === "restore") {
+          // Undo of a dismiss: back onto the fired stack. Only a dismissed
+          // item moves; a done, pending or already-fired one is left alone.
+          if (item.status !== "dismissed") return item;
+          next = { ...item, status: "fired", updatedAt: nowIso };
         } else {
           // dismiss | done — terminal states imply the item was seen.
           const status: ItemStatus = action === "dismiss" ? "dismissed" : "done";

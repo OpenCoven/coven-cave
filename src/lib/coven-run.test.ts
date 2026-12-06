@@ -91,7 +91,7 @@ test("every status pairs an icon and a label with its tone", () => {
       .filter(([, meta]) => meta.live)
       .map(([status]) => status)
       .sort(),
-    ["streaming", "thinking", "tool"],
+    ["stopping", "streaming", "thinking", "tool"],
   );
 });
 
@@ -385,4 +385,17 @@ test("folded turns carry their own status, not a blanket Complete", () => {
   // The frame hardcodes "Complete" on every history row; a real failure must
   // not be laundered into a success on the way into the fold.
   assert.match(fold?.meta ?? "", /with failures|1 failed/);
+});
+
+test("an interrupted stream keeps completed siblings and reports the missing outcome", () => {
+  const [run] = buildCovenRuns([
+    user(),
+    reply({ familiarId: "iris", status: "done" }),
+    reply({ id: "r2", familiarId: "rowan", status: "error", outcome: "unknown", text: "Partial" }),
+  ], { fallbackMode: "broadcast" });
+  assert.equal(run.counts.complete, 1);
+  assert.equal(run.counts.unknown, 1);
+  assert.equal(run.counts.failed, 0);
+  assert.equal(run.summary?.title, "Run outcome unknown");
+  assert.equal(run.started[1].status, "unknown");
 });

@@ -197,19 +197,10 @@ assert.match(
 // session-close self-report) but had no UI. It saves through the tab's shared
 // /api/config patch helper; `null` deletes the key (resolved default: false).
 assert.match(source, /Auto self-report/, "Brain tab exposes the auto self-report toggle");
-assert.match(source, /role="switch"[\s\S]{0,80}aria-checked=\{draftAutoSelfReport\}/, "the toggle is a proper switch");
+assert.match(source, /<Switch\b[\s\S]{0,80}checked=\{draftAutoSelfReport\}/, "the toggle is a proper switch");
 assert.match(source, /autoSelfReport: next \? true : null/, "off deletes the config key instead of writing false");
 assert.match(source, /if \("autoSelfReport" in patch\) setDraftAutoSelfReport/, "failed saves revert the toggle draft");
 
-// 2026-07-15: the On/Off pill became the shared settings-switch track/knob
-// toggle (same control as Settings → General), for both the Reflection card
-// and the Asana section's enable row.
-assert.match(
-  source,
-  /settings-switch focus-ring[\s\S]{0,40}draftAutoSelfReport \? " is-on" : ""/,
-  "auto self-report renders the shared settings-switch toggle",
-);
-assert.match(source, /settings-switch__knob/, "the toggle carries the track knob");
 assert.doesNotMatch(
   source,
   /draftAutoSelfReport \? "On" : "Off"/,

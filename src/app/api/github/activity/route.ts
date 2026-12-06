@@ -408,7 +408,7 @@ export async function GET() {
       {
         ok: false,
         error: "no_user",
-        hint: "Set GITHUB_USERNAME in .env.local to use the public API, or GITHUB_PAT for full access.",
+        hint: "Sign in with GitHub in Coding Desk to load your activity.",
       },
       { status: 401 },
     );

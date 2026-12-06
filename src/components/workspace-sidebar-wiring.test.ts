@@ -54,11 +54,11 @@ assert.match(
 );
 assert.match(workspaceSidebar, /const recentBuckets = useMemo\([\s\S]*?\[recentSessions, now\],/, "recent buckets should re-derive from the same memoized now used for row times and attention descriptions");
 assert.match(workspaceSidebar, /bareTimeAt\(session\.updated_at \|\| session\.created_at, now\)/, 'row times should render through bareTimeAt on the current render clock');
-assert.ok((workspaceSidebar.match(/<ThreadRow/g) ?? []).length >= 2, "attention and recency rows should render ThreadRow");
+assert.ok(workspaceSidebar.includes("renderProjectRows(rows)") && workspaceSidebar.includes("renderProjectRows(showAllByKey.has(\"attention\")"), "attention and recency rows should render ThreadRow");
 assert.match(workspaceSidebar, /const sessionProjectById = useMemo\(\(\) => \{[\s\S]*?for \(const group of groups\)/, "recent-row project lookup derives from override-aware groups");
-assert.match(workspaceSidebar, /indent="flat"\s*\n\s*project=\{sessionProjectById\.get\(session\.id\) \?\? null\}/, "recent rows pass project identity");
-assert.match(workspaceSidebar, /cnav__thread-proj[\s\S]*?<ProjectAvatar name=\{project\.name\} root=\{project\.root\} color=\{project\.color\} size="sm"/, "renders ProjectAvatar tile in flat rows with the explicit project color");
-assert.match(workspaceSidebar, /<span className="cnav__thread-project"[^>]*>\s*\{sessionProjectName\(session, project\)\}/, "visible project metadata remains accessible when the tile collapses");
+assert.match(workspaceSidebar, /sessionProjectById\.get\(session\.id\)/, "recent rows pass project identity");
+assert.match(workspaceSidebar, /cnav__project-heading[\s\S]*?<ProjectAvatar name=\{name\} root=\{project\.projectRoot\} color=\{project\.projectColor\} size="sm"/, "renders ProjectAvatar tile in flat rows with the explicit project color");
+assert.match(workspaceSidebar, /<ul aria-label=\{name\}>/, "project lists remain accessible when the tile collapses");
 assert.doesNotMatch(workspaceSidebar, /cnav__footer|cnav__user-plan/, "should not render user plan footer");
 assert.doesNotMatch(workspaceSidebar, /cnav__group-name|cnav__group-meta|renderProjectGroup/, "the redundant project grouping branch is removed");
 // Quick actions are New chat alone: the Scheduled/Plugins icon chips and the
@@ -182,8 +182,8 @@ assert.doesNotMatch(
 );
 assert.match(
   workspace,
-  /const capturedActiveId = activeIdRef\.current;\s*\n\s*const capturedScopeKey = chatAttentionProjectionScopeKey\(capturedActiveId\);\s*\n\s*const reqId = \+\+loadSessionsReqRef\.current;\s*\n\s*const isCurrent = \(\) => isCurrentSessionListRequest\(\{[\s\S]*?capturedScopeKey,[\s\S]*?currentScopeKey: chatAttentionProjectionScopeKey\(activeIdRef\.current\),/,
-  "loadSessions captures the current familiar and attention projection scope from activeIdRef",
+  /const capturedActiveId = modeRef\.current === "chat" \? null : activeIdRef\.current;\s*\n\s*const capturedScopeKey = chatAttentionProjectionScopeKey\(capturedActiveId\);\s*\n\s*const reqId = \+\+loadSessionsReqRef\.current;\s*\n\s*const isCurrent = \(\) => isCurrentSessionListRequest\(\{[\s\S]*?capturedScopeKey,[\s\S]*?currentScopeKey: chatAttentionProjectionScopeKey\(modeRef\.current === "chat" \? null : activeIdRef\.current\),/,
+  "loadSessions captures operator-wide Chat or familiar-scoped lists and rejects stale responses",
 );
 assert.match(
   workspace,
@@ -192,8 +192,8 @@ assert.match(
 );
 assert.match(
   workspace,
-  /useEffect\(\(\) => \{[\s\S]{0,600}?void loadSessions\(\);\s*\n\s*\}, \[activeId, loadSessions\]\);/,
-  "mount and each active familiar scope change explicitly reload sessions once",
+  /useEffect\(\(\) => \{[\s\S]{0,600}?void loadSessions\(\);\s*\n\s*\}, \[activeId, mode, loadSessions\]\);/,
+  "mount, destination and active familiar scope changes explicitly reload sessions once",
 );
 
 console.log("workspace-sidebar-wiring.test.ts passed");

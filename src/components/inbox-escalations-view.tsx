@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+
 import { AutomationsView } from "@/components/lazy-surfaces";
 import type { Familiar } from "@/lib/types";
 import type { InboxItem, LinkRef } from "@/lib/cave-inbox";
@@ -11,9 +11,13 @@ type Props = {
   onEditReminder?: (item: InboxItem) => void;
   onOpenLink?: (link: LinkRef) => void;
   /** Calendar surface rendered as the leading tab (merged schedule page). */
-  calendarSlot?: ReactNode;
+  routineTarget?: { id?: string } | null;
+  onRoutineTargetHandled?: () => void;
   /** Tab to open on mount — "calendar" deep-links the Calendar nav button. */
-  initialTab?: "overview" | "calendar" | "crons";
+  initialTab?: "overview" | "crons";
+  /** An inbox item to open, from the bell (#6483). */
+  focusItem?: { id: string; nonce: number } | null;
+  onFocusItemConsumed?: () => void;
 };
 
 export function InboxEscalationsView({
@@ -21,8 +25,10 @@ export function InboxEscalationsView({
   onNewReminder,
   onEditReminder,
   onOpenLink,
-  calendarSlot,
+  routineTarget, onRoutineTargetHandled,
   initialTab,
+  focusItem,
+  onFocusItemConsumed,
 }: Props) {
   return (
     <section className="h-full bg-background text-foreground">
@@ -31,8 +37,10 @@ export function InboxEscalationsView({
         onNewReminder={onNewReminder ?? (() => {})}
         onEdit={onEditReminder}
         onOpenLink={onOpenLink}
-        calendarSlot={calendarSlot}
+        routineTarget={routineTarget} onRoutineTargetHandled={onRoutineTargetHandled}
         initialTab={initialTab}
+        focusItem={focusItem}
+        onFocusItemConsumed={onFocusItemConsumed}
       />
     </section>
   );
