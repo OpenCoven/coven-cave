@@ -22,6 +22,7 @@ import { ChartDot, ChartSelect, StateTag } from "./chart-room-parts";
 import {
   CHART_STAGES,
   ancestorsOf,
+  cycleFor,
   nextStage,
   previousStage,
   stageIndex,
@@ -134,6 +135,7 @@ export function ChartRoomStepSheet({
     step: steps.find((other) => other.id === edge.needs),
   }));
   const downstream = steps.filter((other) => other.needs.includes(step.id));
+  const cycle = step.readiness === "cyclic" ? cycleFor(steps, step.id) : null;
   const recommendation = stepRecommendation(step, steps);
   const before = previousStage(step.stage);
   const after = nextStage(step.stage);
@@ -260,6 +262,16 @@ export function ChartRoomStepSheet({
           </div>
 
           <div className="cr-conn">
+            {cycle && <details>
+              <summary className="focus-ring">Dependency cycle ({cycle.length})</summary>
+              <ol aria-label="Dependency cycle members">
+                {cycle.map(id => <li key={id}>
+                  <button type="button" className="cr-conn__jump focus-ring" aria-current={id === step.id ? "step" : undefined}
+                    onClick={() => onSelect(id)}>{steps.find(member => member.id === id)?.title ?? id}</button>
+                </li>)}
+              </ol>
+              <p>Each task depends on the next. The last depends on the first.</p>
+            </details>}
             <span className="cr-conn__label">
               <Icon name="ph:flow-arrow" width={12} height={12} aria-hidden />
               <span className="cr-eyebrow">Connections</span>
