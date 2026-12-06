@@ -157,7 +157,7 @@ export function ChartRoomGraph({
                 const direction = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
                 const candidates = steps.flatMap(candidate => {
                   const pos = layout.positions[candidate.id];
-                  if (!pos) return [];
+                  if (!pos || offRoute(candidate.id) === "hide") return [];
                   const dx = pos.x - at.x, dy = pos.y - at.y;
                   const forward = direction * (horizontal ? dx : dy);
                   return forward > 0 ? [{ id: candidate.id, forward, offset: Math.abs(horizontal ? dy : dx) }] : [];

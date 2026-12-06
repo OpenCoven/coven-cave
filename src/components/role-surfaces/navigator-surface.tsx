@@ -179,11 +179,11 @@ const HELP: Record<ChartRoomLens, Array<[IconName, string, string]>> = {
     ["ph:arrow-arc-left", "Take it back", "Undo reverses the last chart edit or lane move. ⌘Z works too."],
   ],
   graph: [
-    ["ph:columns", "Read the columns", "Laid out by dependency depth, not lane — column one can start today."],
-    ["ph:cursor-click", "Trace, don't open", "A click lights the chain and dims the rest; the chain strip is the drilldown."],
+    ["ph:columns", "Read the columns", "Columns show dependency depth. Inspect a task to check approvals and external waits."],
+    ["ph:cursor-click", "Trace a task", "Use the arrow keys to move between cards. Press Enter or click a card to trace its chain."],
     ["ph:steps", "Break it into steps", "The strip above shows the route root-first, and where it is held."],
     ["ph:hand-grabbing", "Pan and zoom", "Drag the background; Fit re-centres the whole graph."],
-    ["ph:arrow-u-up-left", "Backwards edges", "A dotted edge means the flow runs the wrong way — a planning smell."],
+    ["ph:arrow-u-up-left", "Backwards edges", "A dotted edge points back toward an earlier column. Inspect the linked tasks to understand the relationship."],
     ["ph:arrows-out", "Open a step", "Open step in the chain strip pulls up the full sheet."],
   ],
   orch: [

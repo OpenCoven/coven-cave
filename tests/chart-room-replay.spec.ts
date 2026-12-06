@@ -168,6 +168,10 @@ test("arrow keys traverse a branched graph without changing selection", async ({
   await page.goto("/?mode=surface:navigator-chart-room");
   const root = page.locator('button[data-step-id="Prepare"]');
   const branches = page.locator('button[data-step-id="Review"], button[data-step-id="Submit"]');
+  const help = page.getByRole("button", { name: "Help", exact: true });
+  await help.click();
+  await expect(page.getByText(/Use the arrow keys to move between cards/)).toBeVisible();
+  await help.click();
   await root.press("ArrowRight");
   const upper = branches.and(page.locator(":focus"));
   await expect(upper).toHaveCount(1);
@@ -186,4 +190,10 @@ test("arrow keys traverse a branched graph without changing selection", async ({
   await expect(root).toBeFocused();
   await root.press("Enter");
   await expect(root).toHaveAttribute("aria-pressed", "true");
+  const lowerCard = page.locator(`button[data-step-id="${lowerId}"]`);
+  await lowerCard.press("Enter");
+  await page.getByText("Hide", { exact: true }).click();
+  await expect(page.locator(`button[data-step-id="${upperId}"]`)).toBeHidden();
+  await root.press("ArrowRight");
+  await expect(lowerCard).toBeFocused();
 });
