@@ -4174,9 +4174,9 @@ export function Workspace() {
       // opens that tab; keying on the mode remounts so deep links land on it.
       <BoardView
         key={mode}
+        initialTab={mode === "familiar-work-queue" || variant === "queue" ? "queue" : "tasks"}
         requestedCardId={instanceId ? null : deadlineTaskId}
         onRequestedCardHandled={clearDeadlineTask}
-        initialTab={mode === "familiar-work-queue" || variant === "queue" ? "queue" : "tasks"}
         queueSlot={<FamiliarWorkQueueView familiars={resolvedFamiliars} onOpenUrl={openUrlInAppBrowser} embedded activeFamiliarId={activeId} />}
         familiars={familiars}
         sessions={sessions}
