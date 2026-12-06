@@ -723,7 +723,7 @@ test("graphLayout puts a step to the right of what it waits on", () => {
   assert.equal(layout.positions.b.column, 1);
   assert.deepEqual(
     layout.rankLabels.map((rank) => rank.label),
-    ["Depth 0", "Depth 1"],
+    ["First steps", "After 1 step"],
   );
 });
 

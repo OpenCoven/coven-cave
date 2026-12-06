@@ -1,6 +1,8 @@
 # Chart Room visual review for Lucian
 
-prepared, not sent
+Val relayed Lucian’s written review of the committed captures at `65491172d`. He approved the design direction and requested candidate changes. His handoff identifies this packet by path but does not echo the marker below. Candidate sign-off is pending.
+
+Receiver-authored visual handoff relayed by Val: `/Users/buns/.coven/workspaces/familiars/lucian/handoffs/chart-room-visual-fixes-external-20261206.md`.
 
 CHART-ROOM-LUCIAN-80c80a0e7
 

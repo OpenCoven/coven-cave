@@ -1142,7 +1142,7 @@ export function graphLayout(
     positions,
     rankLabels: ranks.map((depthValue, column) => ({
       depth: depthValue,
-      label: `Depth ${depthValue}`,
+      label: depthValue === 0 ? "First steps" : depthValue === 1 ? "After 1 step" : `After ${depthValue} steps`,
       x: column * (nodeWidth + columnGap),
     })),
     edges,

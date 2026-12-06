@@ -45,13 +45,13 @@ export function ChartRoomReplay({ projects, initialProject, cursor, onLive }: {
         <option value="">Unassigned work</option>
         {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select></label>
-      {!data?.stream && <Button onClick={async () => setReturnError(await onLive(null, false))}>Return to live</Button>}
+      {!data?.stream && <Button variant="primary" onClick={async () => setReturnError(await onLive(null, false))}>Return to live</Button>}
     </header>
     {returnError && <p role="alert">{returnError}</p>}
     {error ? <p role="alert">{error} <Button onClick={() => void reload()}>Retry</Button></p>
       : !data ? <p role="status">Loading history…</p>
       : data.stream?.changes.some((revision, index) => revision.sequence !== data.stream!.baseline.sequence + index + 1)
-        ? <div role="alert">Recorded history has a gap. <Button onClick={() => void reload()}>Retry history</Button> <Button onClick={async () => setReturnError(await onLive(null, false))}>Return to live</Button></div>
+        ? <div role="alert">Recorded history has a gap. <Button onClick={() => void reload()}>Retry history</Button> <Button variant="primary" onClick={async () => setReturnError(await onLive(null, false))}>Return to live</Button></div>
       : data.stream ? <Timeline key={JSON.stringify([data.stream.projectId, data.stream.epoch])} stream={data.stream} cursor={cursor} onLive={onLive}/>
       : <p>No recorded history for this scope. Coverage begins when a Board change is saved.</p>}
   </section>;
@@ -209,14 +209,16 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     </details>
     {liveError && <p role="alert">{liveError}</p>}
     <div className="cr-replay-controls">
-      <Button disabled={openingLive} onClick={() => void returnLive(false)}>Return to live</Button>
+      <Button variant="primary" disabled={openingLive} onClick={() => void returnLive(false)}>Return to live</Button>
+      <div className="cr-replay-transport" role="group" aria-label="Playback controls">
       <Button disabled={!index} onClick={() => seek(index - 1)}>Previous change</Button>
       <Button disabled={revisions.length < 2} onClick={() => {
         if (!playing && index === revisions.length - 1) setIndex(0);
         setPlaying(!playing);
       }}>{playing ? "Pause" : "Play"}</Button>
       <Button disabled={index + 1 >= revisions.length} onClick={() => seek(index + 1)}>Next change</Button>
-      <Button disabled={nextPlanningChange < 0} title="Skip task additions and renames" onClick={() => seek(nextPlanningChange)}>Next planning change</Button>
+      </div>
+      <Button variant="ghost" disabled={nextPlanningChange < 0} title="Skip task additions and renames" onClick={() => seek(nextPlanningChange)}>Next planning change</Button>
       <input type="range" aria-label="Replay position" aria-valuetext={revisionLabel} min={0} max={revisions.length - 1} value={index} onChange={e => seek(Number(e.target.value))}/>
       <output>{revisionLabel}</output>
     </div>
@@ -257,13 +259,13 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
             }}
             transform={`translate(${p.x + 1} ${p.y + 1})`} data-changed={index > 0 && revision.steps.some(s => s.id === step.id)}>
             <title>{step.title}</title><rect width={176} height={52} rx={8}/>
-            <text x={10} y={21}>{step.title.length > 22 ? step.title.slice(0, 21) + "…" : step.title}</text>
-            <text x={10} y={41}>{step.status}</text>
+            <foreignObject x={8} y={2} width={160} height={32}><div className="cr-replay-node-title">{step.title}</div></foreignObject>
+            <text x={10} y={47}>{step.status}</text>
           </g>;
         })}
       </svg>
     </div>
-    {frame.some(step => step.dependencies.some(dep => dep.taskId && stepsById.has(dep.taskId))) && <small>Arrows point to dependent tasks. Dashed lines show resolved dependencies.</small>}
+    {frame.some(step => step.dependencies.some(dep => dep.taskId && stepsById.has(dep.taskId))) && <small>Arrows point to dependent tasks. Dashed lines show unresolved dependencies. Solid lines show resolved dependencies.</small>}
     <label>Inspect a step <select ref={inspectorSelect} value={chosen?.id ?? ""} onChange={e => { setPlaying(false); setSelected(e.target.value); }}>
       <option value="">Choose a step</option>{frame.map(step => <option key={step.id} value={step.id}>{step.title}</option>)}
     </select></label>

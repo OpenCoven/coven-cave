@@ -9,7 +9,7 @@
  */
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, useCallback, useRef } from "react";
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useEffectEvent, useRef } from "react";
 import { Icon } from "@/lib/icon";
 import { ChartDot } from "./chart-room-parts";
 import { graphStatusLabel, type ChartStep, type GraphLayout } from "./chart-room-model";
@@ -60,7 +60,7 @@ export function ChartRoomGraph({
   const viewport = useRef<HTMLDivElement>(null);
   const selectedNode = useRef<HTMLButtonElement>(null);
 
-  function fit(selection: boolean) {
+  function fit(selection: boolean, maximumZoom = 1.6) {
     const frame = viewport.current;
     if (!frame) return;
     const node = selection ? selectedNode.current : null;
@@ -69,12 +69,21 @@ export function ChartRoomGraph({
     const availableWidth = frame.clientWidth - 32;
     const availableHeight = frame.clientHeight - 64;
     if (availableWidth <= 0 || availableHeight <= 0) return;
-    const scale = Math.min(1.6, availableWidth / width, availableHeight / height);
+    const scale = Math.min(maximumZoom, availableWidth / width, availableHeight / height);
     onFit(scale, {
       x: 16 + (availableWidth - width * scale) / 2 - (node?.offsetLeft ?? 0) * scale,
       y: 16 + (availableHeight - height * scale) / 2 - (node?.offsetTop ?? 0) * scale,
     });
   }
+
+  const fitViewport = useEffectEvent(() => fit(false, 1));
+  useEffect(() => {
+    const frame = viewport.current;
+    if (!frame) return;
+    const observer = new ResizeObserver(() => fitViewport());
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [layout.width, layout.height]);
 
   const offRoute = useCallback(
     (id: string): RouteVisibility | undefined => {
