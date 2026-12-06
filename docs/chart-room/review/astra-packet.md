@@ -1,10 +1,10 @@
 # Chart Room planning rules for Astra
 
-prepared, not sent
+Received by Astra on 2026-12-06. Val relayed this packet. Astra echoed the marker and requested changes in sections 3a–3e after reviewing the written rules. Final acceptance is pending.
 
 CHART-ROOM-ASTRA-80c80a0e7
 
-Val will relay this packet. Please echo the marker in an acknowledgment in your own workspace and return its path to Val. Record your review decision separately from receipt.
+Receiver-issued acknowledgment relayed by Val: `/Users/buns/.coven/workspaces/familiars/astra/handoffs/2026-12-06-chart-room-insight-review-ack.md`.
 
 Please review the planning vocabulary and evidence table in docs/chart-room/data-contract.md. Specify the ranking precedence and deterministic tie-breakers when an approval, approaching external deadline, cycle or unsent handoff compete. Confirm which evidence establishes receipt versus acceptance and which live action the Navigator may take for each. Return a receipt identifying this handoff and record any requested changes separately from final acceptance.
 
@@ -20,7 +20,7 @@ Please review the planning vocabulary and evidence table in docs/chart-room/data
 
 One decision for Astra is whether a due external wait that blocks several tasks should ever outrank a human-attention flag that blocks none. The current precedence gives the human-attention flag priority. Review this case separately from an explicit approval gate, where the existing authority to act must be preserved.
 
-In the Chromium rehearsal, “Confirm project owner” had only a human-attention flag. A separate overdue partner response had three dependent tasks. The briefing displayed “Confirm project owner” with a single **Review in Board** action. Activating it brought the operator to Board, where the named task was visible. The browser observed zero Board PATCH requests during the interaction. This fixture establishes current behavior. Astra's policy decision is pending.
+In the Chromium rehearsal, “Confirm project owner” had only a human-attention flag. A separate overdue partner response had three dependent tasks. The briefing displayed “Confirm project owner” with a single **Review in Board** action. Activating it brought the operator to Board, where the named task was visible. The browser observed zero Board PATCH requests during the interaction. This fixture establishes current behavior. Astra subsequently ranked a due external wait above a human-attention flag in section 3a of the acknowledgment.
 
 On the [production preview](http://127.0.0.1:3228/?mode=surface:navigator-chart-room), expand the briefing and open **Why this?** to inspect its selection rule. For a task with an unavailable prerequisite, check that the graph identifies the missing evidence and the inspector offers **Review in Board**. Please identify which receiver-issued record the Board should trust for handoff delivery and which separate record establishes acceptance. The preparation endpoint rejects sender-supplied delivery and acceptance assertions.
 

@@ -101,8 +101,10 @@ export function ChartRoomStepSheet({
   onDelete,
   onFocusCard,
   refresh,
+  thresholdDays,
 }: {
   step: ChartStep;
+  thresholdDays?: number;
   steps: readonly ChartStep[];
   familiars: ReadonlyArray<{ id: string; name: string; role?: string }>;
   projects: ReadonlyArray<{ id: string; name: string }>;
@@ -193,7 +195,7 @@ export function ChartRoomStepSheet({
 
           <ChartRoomSchedule label="Task schedule" startDate={step.startDate} endDate={step.endDate}/>
           <ChartRoomHandoff key={"handoff-" + step.id} step={step} refresh={refresh}/>
-          <ChartRoomClaims key={step.id} step={step} refresh={refresh}/>
+          <ChartRoomClaims thresholdDays={thresholdDays} key={step.id} step={step} refresh={refresh}/>
           <div className="cr-sheet__fields">
             <span className="cr-eyebrow">Owner</span>
             <ChartSelect

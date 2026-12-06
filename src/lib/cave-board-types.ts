@@ -282,6 +282,7 @@ export type PreparedTaskHandoff = {
 export type TaskClaim = {
   id: string;
   subject: string;
+  operatorVerifiedWithoutSource?: true;
   state: "claimed" | "acknowledged" | "verified";
   source: string;
   observer: string;

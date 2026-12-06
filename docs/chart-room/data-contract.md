@@ -35,7 +35,8 @@ The loader currently maps read failures and invalid top-level JSON to an empty B
 | Unsent handoff | Prepared record without a confirmed receipt | Show sender's next move. Sending and accepting require distinct authoritative records. |
 | Approaching deadline | Explicit open/close window or follow-up deadline with source | Show recorded date, responsible party and evidence. No implied authority to move the date. |
 
-The live briefing selects the current decision first, followed by a due external follow-up, a prepared handoff, a closing schedule window, a graph proposal, and finally an inactive task. Inactivity uses whole elapsed 24-hour periods between the recorded card update and snapshot refresh. Only open tasks with a valid update and a configured positive whole-day project threshold qualify. The oldest update wins, with task ID breaking ties. The briefing shows the elapsed days and configured threshold. Inspecting the task leaves the record untouched. This ordering awaits Astra’s review.
+Astra’s written review of `80c80a0e7` requested consequence-based ordering. Explicit approval gates always lead, as do unresolved human dependencies holding open work. Next come cycles, overdue then due external follow-ups, windows closing within two local calendar days, human-attention findings, prepared handoffs, windows closing in three through six days, and project inactivity findings. Other graph suggestions follow these tiers. Within a tier, compare the number of distinct open downstream tasks reached through unresolved edges, then the earlier deadline or follow-up time (otherwise the older update), then lexical task ID. Count each reachable task once and exclude the root. “Why this?” shows the rule with the finding’s count. Final acceptance is pending.
+
 
 All counts and explanations must use only records available in the selected project and actor scope. An inaccessible record cannot contribute a leaked title, count, historic label, or relationship. Historical inspection is read-only. Recheck the authorized live revision before committing a decision.
 
@@ -98,3 +99,9 @@ Build `ecf1a3e29` recorded this rehearsal on a disposable Board. Chromium replay
 5. Advance to revision 22 and expand the claim again. It identifies **Synthetic register entry 07** as the inspected source. Seek backward to 20 and forward to 22 to compare the evidence. The handoff remains prepared throughout revisions 21 and 22.
 
 Chromium inspected the four frames in both directions and matched the final evidence source to the live task. The verified dossier claim establishes nothing about handoff delivery. The remaining handoff acceptance test requires a receiver-issued receipt bound to this task and handoff, followed by a distinct receiver acceptance record.
+
+## Receiver and evidence decisions from Astra’s review
+
+A receiver-issued receipt echoes both the marker and handoff ID and establishes delivery. A separate receiver decision records acceptance, changes requested, or decline. A prepared handoff stays with the sender. After receipt, the recipient owns the next move and becomes eligible for a nudge after the project inactivity threshold. Acceptance or decline leads to closure or replanning. The Board currently implements preparation. Recording subsequent states requires receiver-authenticated evidence.
+
+A claim invites the Navigator to attach evidence. Acknowledged intake becomes eligible for follow-up at the saved project threshold. Verified evidence requires a primary source reference and has no pending action. An operator requesting verification without a source creates a claimed observation labeled “verified by operator, no source attached.” The Board stores the operator assertion separately from the evidence state.

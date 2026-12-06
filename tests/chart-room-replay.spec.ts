@@ -399,7 +399,7 @@ test("the closing-date briefing opens the recorded window for the earliest open 
   const briefing = page.getByRole("button", { name: /^Briefing/ });
   await briefing.click();
   await page.getByText("Why this?", { exact: true }).press("Enter");
-  await expect(page.getByText(/earliest closing date from today/)).toBeVisible();
+  await expect(page.getByText(/recorded window closes in 3 local calendar days/)).toBeVisible();
   await briefing.click();
   const inspect = page.getByRole("button", { name: "Inspect schedule" });
   await inspect.press("Enter");

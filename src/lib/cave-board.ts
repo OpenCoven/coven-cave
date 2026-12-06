@@ -1646,7 +1646,9 @@ export async function observeTaskClaim(taskId: string, raw: unknown) {
   };
   const id = field("id", 128), revision = field("revision", 128), subject = field("subject", 256);
   const source = field("source", 1024), observer = field("observer", 160);
-  if (!id || !revision || !subject || !source || !observer ||
+  const missingReference = state === "verified" && (input.source == null || (typeof input.source === "string" && !input.source.trim()));
+  const storedState = missingReference ? "claimed" : state;
+  if (!id || !revision || !subject || (!source && !missingReference) || !observer ||
       (state !== "claimed" && state !== "acknowledged" && state !== "verified") ||
       (expectedRevision !== null && typeof expectedRevision !== "string") ||
       (projectId !== null && typeof projectId !== "string")) {
@@ -1657,13 +1659,14 @@ export async function observeTaskClaim(taskId: string, raw: unknown) {
     const card = board.cards.find(c => c.id === taskId && (c.projectId ?? null) === projectId);
     if (!card) return { status: 404, error: "Task is no longer in this project." } as const;
     const existing = card.claims?.find(claim => claim.id === id);
-    if (existing?.revision === revision && existing.subject === subject && existing.state === state &&
+    if (existing?.revision === revision && existing.subject === subject && existing.state === storedState && Boolean(existing.operatorVerifiedWithoutSource) === missingReference &&
         existing.source === source && existing.observer === observer) return { status: 200, claim: existing } as const;
     if (revision === expectedRevision || (existing?.revision ?? null) !== expectedRevision || (existing && existing.subject !== subject)) {
       return { status: 409, error: "This claim changed. Reload its current evidence before recording another observation." } as const;
     }
     const observedAt = new Date().toISOString();
-    const claim: TaskClaim = { id, revision, subject, state, source, observer, observedAt };
+    const claim: TaskClaim = { id, revision, subject, state: missingReference ? "claimed" : state, source, observer, observedAt,
+      ...(missingReference ? { operatorVerifiedWithoutSource: true } : {}) };
     card.claims = [...(card.claims ?? []).filter(item => item.id !== id), claim];
     card.updatedAt = observedAt;
     await saveBoard(board, [taskId]);

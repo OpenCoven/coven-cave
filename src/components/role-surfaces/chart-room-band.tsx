@@ -162,18 +162,7 @@ export function ChartRoomBand({
           <span className="cr-brief__line">{briefLine}</span>
         </button>
         <span className="cr-brief__counts">
-          {owed ? (
-            <CovenButton
-              variant="primary"
-              density="compact"
-              type="button"
-              className="cr-btn--primary focus-ring"
-              title={`Review "${owed.question}" in Board`}
-              onClick={() => onReview(owed.stepId)}
-            >
-              <Icon name="ph:check" width={11} height={11} aria-hidden /> Review in Board
-            </CovenButton>
-          ) : inspectAction ? (
+          {inspectAction ? (
             <CovenButton variant="primary" density="compact" type="button" onClick={inspectAction.open}>{inspectAction.label}</CovenButton>
           ) : null}
         </span>

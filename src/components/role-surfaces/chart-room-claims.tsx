@@ -8,15 +8,17 @@ import { publishBoardChanged } from "@/lib/board-cache-events";
 import type { TaskClaim } from "@/lib/cave-board-types";
 import type { ChartStep } from "./chart-room-model";
 
-export function ChartRoomClaims({ step, refresh }: { step: ChartStep; refresh: () => Promise<boolean> }) {
+export function ChartRoomClaims({ step, refresh, thresholdDays }: { step: ChartStep; thresholdDays?: number; refresh: () => Promise<boolean> }) {
   const { announce } = useAnnouncer();
   const [editing, setEditing] = useState<TaskClaim | "new" | null>(null);
   const [requestId, setRequestId] = useState("");
+  const [requestedState, setRequestedState] = useState<TaskClaim["state"]>("claimed");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const existing = editing && editing !== "new" ? editing : null;
   function edit(claim: TaskClaim | "new") {
     setEditing(claim);
+    setRequestedState(claim === "new" ? "claimed" : claim.state);
     setRequestId(crypto.randomUUID());
     setMessage("");
   }
@@ -52,17 +54,22 @@ export function ChartRoomClaims({ step, refresh }: { step: ChartStep; refresh: (
   return <details className="cr-claim-list"><summary className="focus-ring">Evidence ({step.claims?.length ?? 0})</summary>
     {step.claims?.map(claim => <div key={claim.id}>
       <ChartRoomClaimRecord claim={claim}/>
-      <Button disabled={busy} onClick={() => edit(claim)}>Update evidence</Button>
+      {claim.state === "claimed" && <Button disabled={busy} onClick={() => edit(claim)}>Attach evidence</Button>}
+      {claim.state === "acknowledged" && (thresholdDays && Date.now() >= Date.parse(claim.observedAt) + thresholdDays * 86_400_000
+        ? <Button disabled={busy} onClick={() => edit(claim)}>Record follow-up</Button>
+        : <p>{thresholdDays ? `Follow up after ${thresholdDays} days from acknowledgment.` : "Set a project inactivity threshold to schedule follow-up."}</p>)}
+
     </div>)}
     {!editing && <Button onClick={() => edit("new")}>Record a claim</Button>}
     {editing && <form key={requestId} onSubmit={submit}>
       <label>Claim <input name="subject" required maxLength={256} defaultValue={existing?.subject} readOnly={!!existing}/></label>
-      <label>Evidence state <select name="state" defaultValue={existing?.state ?? "claimed"}>
+      <label>Evidence state <select name="state" value={requestedState} onChange={event => setRequestedState(event.target.value as TaskClaim["state"])}>
         <option value="claimed">Claimed · reported by a source</option>
         <option value="acknowledged">Acknowledged · receipt confirmed</option>
         <option value="verified">Verified · primary record inspected</option>
       </select></label>
-      <label>Source record <input name="source" required maxLength={1024}/></label>
+      <label>Source record <input name="source" required={requestedState !== "verified"} maxLength={1024}/></label>
+      {requestedState === "verified" && <p>Without a source reference, this observation is saved as claimed.</p>}
       <label>Observed by <input name="observer" required maxLength={160}/></label>
       <div><Button type="submit" disabled={busy}>Record evidence</Button>
         <Button type="button" variant="ghost" disabled={busy} onClick={() => setEditing(null)}>Cancel</Button></div>

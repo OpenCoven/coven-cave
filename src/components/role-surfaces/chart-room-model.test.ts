@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { leadingFinding } from "./chart-room-briefing.ts";
 
 import {
   CHART_STAGES,
@@ -878,4 +879,26 @@ test("closing windows use seven local calendar dates and stable task ordering", 
   ];
   assert.equal(nextClosingWindow(rows, now)?.id, "a");
   assert.equal(nextClosingWindow(rows.slice(0, 3), now), undefined);
+});
+
+test("Astra briefing ranks consequences, distinct transitive impact, time and lexical ID", () => {
+  const now = new Date("2026-12-06T12:00:00Z");
+  const lead = (steps: ChartStep[]) => leadingFinding(steps, chartProposals(steps), [], now, id => id ?? "unassigned");
+  const flag = step("flag", { needsHuman: true });
+  const gate = step("gate", { requiresApproval: true });
+  const wait = step("wait", { external: [{ kind: "external", label: "Reply", state: "unresolved", primary: true, pinned: false, followUpAt: now.toISOString() }] });
+  const cycle = [step("loop-a", { needs: ["loop-b"] }), step("loop-b", { needs: ["loop-a"] })];
+  assert.equal(lead([flag, wait])?.step.id, "wait");
+  assert.equal(lead([flag, ...cycle, wait])?.tier, 2);
+  assert.equal(lead([...cycle, wait, gate])?.step.id, "gate");
+  const urgent = step("soon", { endDate: "2026-12-08" });
+  const later = step("later", { endDate: "2026-12-09" });
+  assert.equal(lead([flag, urgent, later])?.step.id, "soon");
+  assert.equal(lead([flag, later])?.step.id, "flag");
+  const older = step("older", { requiresApproval: true, updatedAt: "2020-01-01" });
+  const diamond = [step("left", { needs: ["gate"] }), step("right", { needs: ["gate"] }), step("end", { needs: ["left", "right"] })];
+  assert.equal(lead([older, gate, ...diamond])?.downstream, 3);
+  assert.equal(lead([older, gate, ...diamond])?.step.id, "gate");
+  assert.equal(lead([gate, older])?.step.id, "older");
+  assert.equal(lead([gate, { ...gate, id: "aaa" }])?.step.id, "aaa");
 });

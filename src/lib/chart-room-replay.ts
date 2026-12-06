@@ -45,7 +45,8 @@ function validReplayEvidence(step: ReplayStep): boolean {
       text(handoff.recipient) && text(handoff.instruction) && timestamp(handoff.preparedAt))) return false;
   return claims == null || (Array.isArray(claims) && claims.every(claim => claim &&
     ["claimed", "acknowledged", "verified"].includes(claim.state) && text(claim.id) &&
-    text(claim.subject) && text(claim.source) && text(claim.observer) && text(claim.revision) && timestamp(claim.observedAt)));
+    text(claim.subject) && (claim.operatorVerifiedWithoutSource === true
+      ? claim.state === "claimed" && claim.source === "" : text(claim.source)) && text(claim.observer) && text(claim.revision) && timestamp(claim.observedAt)));
 }
 
 export function replayMatchesProject(stream: ProjectReplay, projectId: string | null): boolean {
@@ -146,7 +147,7 @@ export function replayEvents(previous: ReplayStep | undefined, step: ReplayStep)
   const priorClaims = new Map(previous?.claims?.map(claim => [claim.id, claim]));
   for (const claim of step.claims ?? []) {
     const prior = priorClaims.get(claim.id);
-    if (prior?.revision !== claim.revision) add("Evidence", `“${claim.subject}”: ${prior ? prior.state + " → " : ""}${claim.state} · ${claim.source}`);
+    if (prior?.revision !== claim.revision) add("Evidence", `“${claim.subject}”: ${prior ? prior.state + " → " : ""}${claim.state} · ${claim.operatorVerifiedWithoutSource ? "verified by operator, no source attached" : claim.source}`);
   }
   const old = new Map(previous?.dependencies.map(dep => [dep.id, dep]));
   for (const dep of step.dependencies) {

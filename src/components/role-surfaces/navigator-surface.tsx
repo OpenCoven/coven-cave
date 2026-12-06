@@ -17,6 +17,7 @@
  * Panels with no backing data say so. The room never renders an example.
  */
 
+import { leadingFinding } from "./chart-room-briefing";
 import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
@@ -65,8 +66,6 @@ import {
   chainSummary,
   chartProposals,
   decisionsOwed,
-  earliestDueFollowUp,
-  nextClosingWindow,
   inactiveProjectSteps,
   dependencyDepth,
   filterSteps,
@@ -356,7 +355,6 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   const monitoredProjects = projects.filter(project => (!state.scope.length || state.scope.includes(project.id)) && state.inactivityDays?.[project.id]);
   const inactivity = useMemo(() => snapshot ? inactiveProjectSteps(scoped,
     new Map(Object.entries(state.inactivityDays ?? {})), Date.parse(snapshot.refreshedAt)) : [], [scoped, snapshot, state.inactivityDays]);
-  const followUp = useMemo(() => snapshot ? earliestDueFollowUp(scoped, Date.parse(snapshot.refreshedAt)) : null, [scoped, snapshot]);
   const overdueCount = useMemo(() => scoped.filter((step) => step.state === "overdue").length, [scoped]);
 
   useEffect(() => {
@@ -698,10 +696,26 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
     }
   }, [history, moveStage, note, patchCard]);
 
+  const reviewInBoard = useCallback(async (id: string) => {
+    const original = cardById(id);
+    let available = false;
+    const refreshed = await loadBoard({ retainData: true, onLoaded: ({ cards }) => {
+      available = !!original && cards.some(card => card.id === id && (card.projectId ?? null) === (original.projectId ?? null));
+    } });
+    if (refreshed && available) {
+      setWriteError(null);
+      context.focusCard(id);
+    } else {
+      const message = refreshed ? "This task is no longer in its original project." : "The Board could not be refreshed. Retry the review.";
+      setWriteError(message);
+      announce(message, "assertive");
+    }
+  }, [announce, cardById, context.focusCard, loadBoard]);
+
   const applyAction = useCallback(
     (action: ChartProposalAction) => {
       if (action.type === "review-card") {
-        context.focusCard(action.stepId);
+        void reviewInBoard(action.stepId);
         return;
       }
       if (action.type === "cut-dependency") {
@@ -716,7 +730,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       setTraceOnly(false);
       setChainOpen(true);
     },
-    [context.focusCard, moveStage, patch, unlinkSteps],
+    [reviewInBoard, moveStage, patch, unlinkSteps],
   );
 
   // ── Selection, hover, route ────────────────────────────────────────────────
@@ -1008,47 +1022,12 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   const helpColumns = Math.min(3, helpTips.length);
   const owedIndexSafe = Math.min(owedIndex, Math.max(decisions.length - 1, 0));
   const owed = decisions[owedIndexSafe] ?? null;
-  const pendingHandoff = useMemo(() => scoped
-    .filter(step => step.stage !== "done" && step.handoff?.state === "prepared")
-    .sort((a, b) => a.handoff!.preparedAt.localeCompare(b.handoff!.preparedAt) || a.id.localeCompare(b.id))[0], [scoped]);
-  const closing = useMemo(() => snapshot ? nextClosingWindow(scoped, new Date(snapshot.refreshedAt)) : undefined, [scoped, snapshot]);
-  const sourceStep = followUp?.step ?? pendingHandoff ?? closing;
-  const stale = !sourceStep && !proposals.length ? inactivity[0] : undefined;
-  const inspectionId = sourceStep?.id ?? proposals[0]?.stepId ?? stale?.step.id;
-  const findingId = owed?.stepId ?? inspectionId;
-  const findingStep = state.scope.length !== 1 && findingId
-    ? scoped.find(step => step.id === findingId)
-    : undefined;
-  const [briefLine, briefReason] = (() => {
-    if (owed) return [
-      `${owed.question}${owed.blocking.length > 0 ? ` — ${owed.blocking.length} step${owed.blocking.length > 1 ? "s" : ""} behind it` : ""}`,
-      `${owed.reasons.join(" ")} Decisions take priority. They are ordered by the number of directly dependent open tasks, then by oldest update.`,
-    ];
-    if (followUp) return [
-      `${followUp.step.title} · Follow up on “${followUp.label}” · Due ${new Date(followUp.at).toLocaleString()}`,
-      "This unresolved external wait has the earliest follow-up already due in the selected scope.",
-    ];
-    if (pendingHandoff?.handoff) return [
-      `${pendingHandoff.title} · ${ownerName(pendingHandoff.handoff.sender)} needs to send the handoff to ${ownerName(pendingHandoff.handoff.recipient)}.`,
-      `This is the oldest prepared handoff on an open task. It was prepared ${new Date(pendingHandoff.handoff.preparedAt).toLocaleString()}.`,
-    ];
-    if (closing) return [
-      `${closing.title} · Scheduled to close ${closing.endDate}`,
-      "This open task has the earliest closing date from today through the next six calendar days. Equal dates are ordered by task ID.",
-    ];
-    const proposal = proposals[0];
-    if (proposal) return [proposal.text, {
-      cycle: "Recorded task dependencies form a closed loop. Each task in the loop depends on another member.",
-      backwards: "An unresolved dependency points to a prerequisite in a later pipeline stage.",
-      unblocked: "Every upstream task found in this scope is complete. The dependent task is still open.",
-      stalled: "The task is overdue and at least one open task has an unresolved dependency on it.",
-    }[proposal.kind]];
-    if (stale) return [
-      `${stale.step.title} · ${stale.ageDays} days since update · ${stale.thresholdDays}-day threshold`,
-      `This task has the oldest qualifying update. Its last recorded update was ${new Date(stale.updated).toLocaleString()}.`,
-    ];
-    return ["No decisions pending.", ""];
-  })();
+  const finding = useMemo(() => snapshot ? leadingFinding(scoped, proposals, inactivity, new Date(snapshot.refreshedAt), ownerName) : undefined,
+    [snapshot, scoped, proposals, inactivity, ownerName]);
+  const findingStep = state.scope.length !== 1 ? finding?.step : undefined;
+  const impact = finding?.downstream ?? 0;
+  const briefLine = finding ? finding.line + (finding.action === "Review in Board" && impact ? ` — ${impact} step${impact === 1 ? "" : "s"} behind it` : "") : "No decisions pending.";
+  const briefReason = finding ? `${finding.reason} ${impact} distinct open downstream tasks, direct and transitive. Within this tier, more downstream tasks rank first, then the earlier deadline or follow-up, or older update, then lexical task ID.` : "";
 
   const lensBody = () => {
     if (boardError && cards == null) {
@@ -1075,7 +1054,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
           projectName={projectName}
           scopeLabel={scopeLabel}
           onToggle={(id) => setOpenDecision((current) => (current === id ? null : id))}
-          onReview={context.focusCard}
+          onReview={reviewInBoard}
           onReveal={(id) => {
             patch({ lens: "graph", selectedId: id });
             setTraceOnly(true);
@@ -1612,16 +1591,20 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
             </div>
           ) : null}
 
-          {!focusMode && cards && (owed || sourceStep || stale || proposals.length > 0 || state.briefOpen) ? (
+          {!focusMode && cards && (finding || state.briefOpen) ? (
             <ChartRoomBand
               open={state.briefOpen}
               openPanel={state.bandPanel}
               briefLine={findingStep ? `${projectName(findingStep.project)} · ${briefLine}` : briefLine}
               briefReason={briefReason}
-              inspectAction={inspectionId ? {
-                label: followUp ? "Inspect wait" : pendingHandoff ? "Inspect handoff" : closing ? "Inspect schedule" : proposals[0]?.kind === "cycle" ? "Inspect cycle" : stale ? "Inspect inactive task" : "Inspect step",
+              inspectAction={finding ? {
+                label: finding.action,
                 open: () => {
-                  patch({ selectedId: inspectionId, briefOpen: false });
+                  if (finding.action === "Review in Board") {
+                    void reviewInBoard(finding.step.id);
+                    return;
+                  }
+                  patch({ selectedId: finding.step.id, briefOpen: false });
                   setTraceOnly(false);
                 },
               } : undefined}
@@ -1644,7 +1627,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 setOwedIndex((index) => (index - 1 + decisions.length) % Math.max(decisions.length, 1))
               }
               onOwedNext={() => setOwedIndex((index) => (index + 1) % Math.max(decisions.length, 1))}
-              onReview={context.focusCard}
+              onReview={reviewInBoard}
               onReveal={(id) => {
                 patch({ lens: "graph", selectedId: id, briefOpen: false });
                 setTraceOnly(true);
@@ -1804,6 +1787,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
 
       {selected && !traceOnly ? (
         <ChartRoomStepSheet
+          thresholdDays={selected.project ? state.inactivityDays?.[selected.project] : undefined}
           step={withDraftTitles([selected])[0]}
           steps={scoped}
           familiars={familiars}
@@ -1853,7 +1837,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
           onRecommendation={applyAction}
           onDelete={() => void removeStep(selected.id)}
           refresh={() => loadBoard({ retainData: true })}
-          onFocusCard={() => context.focusCard(selected.id)}
+          onFocusCard={() => void reviewInBoard(selected.id)}
         />
       ) : null}
     </SurfaceRoom>
