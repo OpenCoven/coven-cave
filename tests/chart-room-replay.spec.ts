@@ -101,3 +101,30 @@ test("project inactivity threshold persists and opens the matching task", async 
   await drawer.getByRole("button", { name: card.title }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+test("replay distinguishes unavailable and empty history and rejects a wrong-project response", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [] } }));
+  let response = 0;
+  const cases = [
+    { status: 503, json: { error: "Unavailable" } },
+    { status: 200, json: {} },
+    { status: 200, json: { stream: { projectId: "another-project", epoch: "foreign",
+      baseline: { sequence: 0, at: "2026-12-01T12:00:00Z", steps: [] }, changes: [] } } },
+    { status: 200, json: { stream: null } },
+  ];
+  await page.route("**/api/board/replay?*", route => route.fulfill(cases[response]));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  const replay = page.getByRole("region", { name: "Chart Room replay" });
+  for (const next of [1, 2, 3]) {
+    await expect(replay.getByRole("alert")).toContainText("could not be verified");
+    await expect(replay.getByRole("slider")).toHaveCount(0);
+    response = next;
+    await replay.getByRole("button", { name: "Retry", exact: true }).click();
+  }
+  await expect(replay.getByText(/No recorded history for this scope/)).toBeVisible();
+  await expect(replay.getByRole("alert")).toHaveCount(0);
+  await replay.getByRole("button", { name: "Return to live" }).click();
+  await expect(replay).toHaveCount(0);
+});

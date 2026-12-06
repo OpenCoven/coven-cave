@@ -1,7 +1,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { captureBoardReplay, projectReplaySteps, replayFrame, type BoardReplay } from "./chart-room-replay.ts";
+import { captureBoardReplay, projectReplaySteps, replayFrame, replayMatchesProject, type BoardReplay } from "./chart-room-replay.ts";
 import { caveHome } from "./coven-paths.ts";
 import { writeJsonAtomic } from "./server/atomic-write.ts";
 import { markResourceChanged } from "./server/cave-event-plane-publisher.ts";
@@ -423,6 +423,7 @@ export async function loadProjectReplay(projectId: string | null) {
   const board = await readStoredBoard(true);
   const stream = board.chartReplay?.projects.find(project => project.projectId === projectId);
   if (!stream) return null;
+  if (!replayMatchesProject(stream, projectId)) throw new Error("Replay contains tasks outside the project");
   const live = projectReplaySteps(board.cards).filter(step => step.projectId === projectId);
   const current = new Map(live.map(step => [step.id, JSON.stringify(step)]));
   const last = stream.changes.at(-1) ?? stream.baseline;

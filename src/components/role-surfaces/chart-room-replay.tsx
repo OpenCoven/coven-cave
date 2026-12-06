@@ -4,7 +4,7 @@ import { ChartRoomHandoffReference } from "./chart-room-handoff-reference";
 import { ChartRoomSchedule } from "./chart-room-schedule";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@opencoven/ui/components/ui/button";
-import { replayEvents, replayFrame, type ProjectReplay, type ReplayStep } from "@/lib/chart-room-replay";
+import { replayEvents, replayFrame, replayMatchesProject, type ProjectReplay, type ReplayStep } from "@/lib/chart-room-replay";
 import { useLatestAsyncData } from "@/lib/use-role-surfaces";
 import "./chart-room-replay.css";
 
@@ -25,7 +25,13 @@ export function ChartRoomReplay({ projects, initialProject, cursor, onLive }: {
     const query = project ? new URLSearchParams({ project }) : new URLSearchParams({ unassigned: "1" });
     const response = await fetch(`/api/board/replay?${query}`, { cache: "no-store" });
     if (!response.ok) throw new Error("History unavailable");
-    return await response.json() as { stream: ProjectReplay | null };
+    const payload = await response.json() as { stream?: ProjectReplay | null } | null;
+    if (payload?.stream === null) return { stream: null };
+    const stream = payload?.stream;
+    if (!stream || !replayMatchesProject(stream, project || null)) {
+      throw new Error("Invalid history for this project");
+    }
+    return { stream };
   }, [project]);
   const { data, error, reload } = useLatestAsyncData({
     load, scopeKey: project, errorMessage: "Board history could not be verified.",

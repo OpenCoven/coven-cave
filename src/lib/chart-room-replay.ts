@@ -35,6 +35,12 @@ export type ProjectReplay = {
 };
 export type BoardReplay = { version: 1; projects: ProjectReplay[] };
 
+export function replayMatchesProject(stream: ProjectReplay, projectId: string | null): boolean {
+  return stream.projectId === projectId && Array.isArray(stream.changes) &&
+    [stream.baseline, ...stream.changes].every(revision => Array.isArray(revision?.steps) &&
+      revision.steps.every(step => step?.projectId === projectId));
+}
+
 export function replayFrame(stream: ProjectReplay, sequence: number): ReplayStep[] {
   if (!Number.isInteger(sequence) || sequence < stream.baseline.sequence ||
       sequence > (stream.changes.at(-1) ?? stream.baseline).sequence) {

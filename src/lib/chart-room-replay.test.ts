@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Card } from "./cave-board-types.ts";
-import { captureBoardReplay, projectReplaySteps, replayEvents, replayFrame } from "./chart-room-replay.ts";
+import { captureBoardReplay, projectReplaySteps, replayEvents, replayFrame, replayMatchesProject } from "./chart-room-replay.ts";
 
 const at = "2026-12-01T00:00:00.000Z";
 const epoch = () => "test-epoch";
@@ -68,4 +68,14 @@ test("missing revisions prevent reconstruction beyond the gap", () => {
   assert.deepEqual(replayFrame(stream, 5), [step]);
   assert.throws(() => replayFrame(stream, 6), /Gap/);
   assert.throws(() => replayFrame(stream, 7), /Gap/);
+});
+
+test("scope validation covers prior revisions even when the final task is in scope", () => {
+  const [local] = projectReplaySteps([card("a", "p", "Local brief")]);
+  const baseline = { sequence: 0, at, steps: [local] };
+  const revision = { sequence: 1, at, steps: [{ ...local, projectId: "q" }] };
+  const restored = { sequence: 2, at, steps: [local] };
+  const stream = { projectId: "p", epoch: epoch(), baseline, changes: [revision, restored] };
+  assert.equal(replayMatchesProject(stream, "p"), false);
+  assert.equal(replayMatchesProject({ ...stream, changes: [restored] }, "p"), true);
 });
