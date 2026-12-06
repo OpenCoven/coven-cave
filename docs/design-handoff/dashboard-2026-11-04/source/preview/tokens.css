@@ -1,0 +1,52 @@
+/*
+ * Approximations of the theme tokens the Dashboard runtime provides (var(--color-*), var(--cds-*), fonts).
+ * Good enough to preview layout and color roles; not the runtime's exact values.
+ * Dark is the default (OpenCoven: graphite + lavender); light follows the OS setting.
+ */
+:root {
+  --font-anthropic-sans: ui-sans-serif, -apple-system, "Segoe UI", Inter, system-ui, sans-serif;
+  --font-anthropic-serif: ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --cds-font-size-caption: 12.5px;
+  --cds-font-size-body: 14px;
+  --cds-font-size-heading: 16px;
+  --cds-font-size-title: 24px;
+  --cds-font-weight-medium: 550;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px; --cds-gap-xl: 32px;
+  --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 16px; --cds-pad-xl: 24px;
+  --cds-radius: 8px;
+  --cds-dur-slow: 240ms;
+  --cds-ease-out: cubic-bezier(.2, .7, .2, 1);
+
+  --color-bg: #121214;
+  --color-panel: #1b1b20;
+  --color-fg: #ecebf2;
+  --color-fg-muted: #9a99a6;
+  --color-border-line: #2c2c34;
+  --color-ok: #7fcf98;
+  --color-warn: #e8b45f;
+  --color-bad: #ef7f7f;
+  --cds-surface-popover: #212127;
+  --cds-border: #34343d;
+  --cds-shadow-popover: 0 12px 32px -12px rgba(0, 0, 0, .6), 0 2px 6px rgba(0, 0, 0, .3);
+  --cds-text-secondary: var(--color-fg-muted);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-bg: #f6f5f2;
+    --color-panel: #ffffff;
+    --color-fg: #1c1b22;
+    --color-fg-muted: #6b6a75;
+    --color-border-line: #e3e1dc;
+    --color-ok: #2f8a4e;
+    --color-warn: #a86a0c;
+    --color-bad: #c23d3d;
+    --cds-surface-popover: #ffffff;
+    --cds-border: #dcdad4;
+    --cds-shadow-popover: 0 12px 32px -14px rgba(20, 18, 30, .25), 0 2px 6px rgba(20, 18, 30, .08);
+    color-scheme: light;
+  }
+}
+html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
+#dash-root { padding: 0 clamp(16px, 4vw, 40px) 48px; }
+.dash-skeleton { color: transparent !important; background: var(--color-border-line); border-radius: 4px; }

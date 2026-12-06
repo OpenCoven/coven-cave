@@ -118,15 +118,11 @@ assert.match(
 
 console.log("globals.css.test.ts (foundations) OK");
 
-// Salem surfaces should inherit shared Cave tokens instead of hardcoded purple
-// literals, so theme/background tuning reaches the sidepanel consistently.
-const salemBlock = css.match(/\.salem-panel[\s\S]*?\/\* Foundations PR/)?.[0] ?? "";
-assert.match(salemBlock, /var\(--bg-panel\)/, "salem panel should derive surfaces from --bg-panel");
-assert.match(salemBlock, /var\(--accent-presence\)/, "salem glow/accent should derive from --accent-presence");
-assert.doesNotMatch(salemBlock, /rgba\(124,\s*77,\s*255/, "salem surfaces should not hardcode old purple rgba");
-assert.doesNotMatch(salemBlock, /#(?:d1c4e9|e8e0f0|c9a7ff|d26bff|a855f7|a89ac0)\b/i, "salem surfaces should not hardcode old purple hex colors");
+// #6399 removes the live Salem panel and its exclusive global CSS. Shared
+// theme, focus, selection and scrollbar contracts above remain required.
+assert.doesNotMatch(css, /\.salem-panel\b|\.ask-salem\b/, "retired assistant panels must not remain in the global stylesheet");
 
-console.log("globals.css.test.ts (salem tokens) OK");
+console.log("globals.css.test.ts (retired Salem styles) OK");
 
 // The mode wrapper stays continuously visible. Animating the full pane from
 // opacity 0 caused every mode change to flash blank, while an animated

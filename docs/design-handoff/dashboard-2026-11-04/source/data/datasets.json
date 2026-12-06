@@ -1,0 +1,44 @@
+{
+  "runs": {
+    "title": "Sample runs",
+    "description": "Illustrative runs for the Cave mock (Astra, Cody and Echo across two workspaces). Not Coven data.",
+    "file": "data/runs.json",
+    "fixed": true
+  },
+  "steps": {
+    "title": "Sample run steps",
+    "description": "Steps, tools, blockers, outcomes and receipts per run, for inline expansion and the evidence panel.",
+    "file": "data/steps.json",
+    "fixed": true
+  },
+  "approvals": {
+    "title": "Sample pending approval",
+    "description": "One illustrative approval request (draft PR to OpenCoven/docs).",
+    "file": "data/approvals.json",
+    "fixed": true
+  },
+  "journey": {
+    "title": "Sample journey moments",
+    "description": "The run state Cave shows at each of the eight day-in-the-life moments (replay). Target journey, unverified.",
+    "file": "data/journey.json",
+    "fixed": true
+  },
+  "connections": {
+    "title": "Sample connections",
+    "description": "Clients, devices and integrations with scopes.",
+    "file": "data/connections.json",
+    "fixed": true
+  },
+  "reliability": {
+    "title": "Sample recovery history",
+    "description": "Core restart, recovery, backup and storage events.",
+    "file": "data/reliability.json",
+    "fixed": true
+  },
+  "continuity": {
+    "title": "Sample continuity ledger",
+    "description": "Identity revisions and memory items with provenance and certainty.",
+    "file": "data/continuity.json",
+    "fixed": true
+  }
+}

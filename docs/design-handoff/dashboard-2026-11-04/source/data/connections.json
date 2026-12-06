@@ -1,0 +1,7 @@
+[
+ {"name":"Cave on this Mac","kind":"Client","scope":"Observe; submit supported decisions","last_seen":"2026-11-03T10:31:40","status":"Active"},
+ {"name":"Wand menu bar","kind":"Client","scope":"Capture; ask a familiar","last_seen":"2026-11-03T10:05:12","status":"Active"},
+ {"name":"Phone companion","kind":"Device","scope":"Inspect; decide supported approvals","last_seen":"2026-11-03T08:02:44","status":"Expires in 3 days"},
+ {"name":"GitHub · OpenCoven","kind":"Integration","scope":"Read repos; writes need approval","last_seen":"2026-11-03T10:16:40","status":"Active"},
+ {"name":"Wand beta inbox","kind":"Integration","scope":"Read-only","last_seen":"2026-11-03T10:22:30","status":"Active"}
+]

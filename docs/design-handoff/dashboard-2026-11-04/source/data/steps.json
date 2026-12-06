@@ -1,0 +1,202 @@
+[
+ {
+  "step_id": "r1-1",
+  "run_id": "r1",
+  "seq": 1,
+  "kind": "step",
+  "label": "Planned 4 research questions",
+  "detail": "Scope: first-run flows in macOS menu-bar utilities",
+  "at": "2026-11-03T09:12:41",
+  "source": "Astra plan"
+ },
+ {
+  "step_id": "r1-2",
+  "run_id": "r1",
+  "seq": 2,
+  "kind": "tool",
+  "label": "Web search \u00d79, fetched 14 pages",
+  "detail": "12 kept, 2 discarded as duplicates",
+  "at": "2026-11-03T09:31:10",
+  "source": "Research tools"
+ },
+ {
+  "step_id": "r1-3",
+  "run_id": "r1",
+  "seq": 3,
+  "kind": "step",
+  "label": "Drafted synthesis",
+  "detail": "5 patterns, each with cited sources",
+  "at": "2026-11-03T09:54:22",
+  "source": "Astra"
+ },
+ {
+  "step_id": "r1-4",
+  "run_id": "r1",
+  "seq": 4,
+  "kind": "outcome",
+  "label": "Artifact written: Onboarding patterns",
+  "detail": "Opens in Research",
+  "at": "2026-11-03T09:58:01",
+  "source": "Research"
+ },
+ {
+  "step_id": "r1-5",
+  "run_id": "r1",
+  "seq": 5,
+  "kind": "receipt",
+  "label": "Committed by Coven core",
+  "detail": "rcpt-7f3a",
+  "at": "2026-11-03T09:58:04",
+  "source": "Coven core \u00b7 studio-mac"
+ },
+ {
+  "step_id": "r2-1",
+  "run_id": "r2",
+  "seq": 1,
+  "kind": "step",
+  "label": "Prepared branch and PR description",
+  "detail": "Nothing written yet; this is a proposal",
+  "at": "2026-11-03T10:14:10",
+  "source": "Astra"
+ },
+ {
+  "step_id": "r2-2",
+  "run_id": "r2",
+  "seq": 2,
+  "kind": "blocker",
+  "label": "Waiting for approval",
+  "detail": "Ward rule: must ask before repo writes",
+  "at": "2026-11-03T10:14:12",
+  "source": "ward.toml"
+ },
+ {
+  "step_id": "r3-1",
+  "run_id": "r3",
+  "seq": 1,
+  "kind": "step",
+  "label": "Collected 41 support threads",
+  "detail": "From the Wand beta inbox, read-only",
+  "at": "2026-11-03T10:22:30",
+  "source": "Integrations"
+ },
+ {
+  "step_id": "r3-2",
+  "run_id": "r3",
+  "seq": 2,
+  "kind": "tool",
+  "label": "Classified 41 threads",
+  "detail": "Labels: setup, permissions, shortcuts, other",
+  "at": "2026-11-03T10:28:02",
+  "source": "Astra"
+ },
+ {
+  "step_id": "r3-3",
+  "run_id": "r3",
+  "seq": 3,
+  "kind": "step",
+  "label": "Clustering into themes",
+  "detail": "In progress",
+  "at": "2026-11-03T10:31:40",
+  "source": "Astra"
+ },
+ {
+  "step_id": "r4-1",
+  "run_id": "r4",
+  "seq": 1,
+  "kind": "tool",
+  "label": "Re-fetched 12 sources",
+  "detail": "Attempt 1",
+  "at": "2026-11-03T08:46:20",
+  "source": "Research tools"
+ },
+ {
+  "step_id": "r4-2",
+  "run_id": "r4",
+  "seq": 2,
+  "kind": "blocker",
+  "label": "Core stopped at 8:46:51",
+  "detail": "Run was mid-write when the core restarted",
+  "at": "2026-11-03T08:46:51",
+  "source": "Coven core \u00b7 studio-mac"
+ },
+ {
+  "step_id": "r4-3",
+  "run_id": "r4",
+  "seq": 3,
+  "kind": "outcome",
+  "label": "No receipt found after recovery",
+  "detail": "Coven cannot confirm the source list was saved. Retry or inspect.",
+  "at": "2026-11-03T08:47:31",
+  "source": "Recovery"
+ },
+ {
+  "step_id": "r6-1",
+  "run_id": "r6",
+  "seq": 1,
+  "kind": "step",
+  "label": "Drafted reply",
+  "detail": "Proposal only",
+  "at": "2026-11-03T08:22:10",
+  "source": "Astra"
+ },
+ {
+  "step_id": "r6-2",
+  "run_id": "r6",
+  "seq": 2,
+  "kind": "outcome",
+  "label": "Send declined by you",
+  "detail": "Nothing was sent",
+  "at": "2026-11-03T08:30:15",
+  "source": "Coven core \u00b7 studio-mac"
+ },
+ {
+  "step_id": "r5-1",
+  "run_id": "r5",
+  "seq": 1,
+  "kind": "step",
+  "label": "Reproduced regression",
+  "detail": "Attempt 2",
+  "at": "2026-11-03T09:48:00",
+  "source": "Cody"
+ },
+ {
+  "step_id": "r5-2",
+  "run_id": "r5",
+  "seq": 2,
+  "kind": "blocker",
+  "label": "Needs an editable-path grant",
+  "detail": "src/shelf/* is must-ask",
+  "at": "2026-11-03T09:52:10",
+  "source": "ward.toml"
+ },
+ {
+  "step_id": "r7-1",
+  "run_id": "r7",
+  "seq": 1,
+  "kind": "step",
+  "label": "Drafted update",
+  "detail": "From the brief's top findings",
+  "at": "2026-11-03T08:06:10",
+  "source": "Echo"
+ },
+ {
+  "step_id": "r7-2",
+  "run_id": "r7",
+  "seq": 2,
+  "kind": "outcome",
+  "label": "Sent to 14 testers",
+  "detail": "Approved by you at 8:11",
+  "at": "2026-11-03T08:12:28",
+  "source": "Communication"
+ },
+ {
+  "step_id": "r7-3",
+  "run_id": "r7",
+  "seq": 3,
+  "kind": "receipt",
+  "label": "Committed by Coven core",
+  "detail": "rcpt-5d12",
+  "at": "2026-11-03T08:12:30",
+  "source": "Coven core \u00b7 studio-mac"
+ }
+]

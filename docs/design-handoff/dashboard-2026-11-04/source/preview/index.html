@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cave, fully realized (standalone preview)</title>
+<link rel="stylesheet" href="tokens.css">
+</head>
+<body>
+<div id="dash-root">
+<meta name="dash-one-writer">
+<link rel="stylesheet" href="../src/cave.css">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-overview" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8h3l2-5 3 10 2-5h3"/></symbol>
+    <symbol id="i-approvals" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8 13 3.8v4c0 3.1-2.2 5.3-5 6.4-2.8-1.1-5-3.3-5-6.4v-4z"/><path d="m5.8 8.1 1.6 1.6 2.9-3.1"/></symbol>
+    <symbol id="i-continuity" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="8" r="1.7"/><path d="M4 5.2v5.6M5.6 4.2c3 .3 4.8 1.6 5.4 2.4"/></symbol>
+    <symbol id="i-connections" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 9.6l3.2-3.2"/><path d="M7.2 4.6 8.4 3.4a2.7 2.7 0 0 1 3.9 3.8l-1.2 1.2"/><path d="M8.8 11.4l-1.2 1.2a2.7 2.7 0 0 1-3.9-3.8l1.2-1.2"/></symbol>
+    <symbol id="i-reliability" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.4"/><path d="m3.8 3.8 2.5 2.5M12.2 3.8 9.7 6.3M3.8 12.2l2.5-2.5M12.2 12.2 9.7 9.7"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 6.25 3.5 3.5 3.5-3.5"/></symbol>
+    <symbol id="i-chev-right" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6.25 4.5 3.5 3.5-3.5 3.5"/></symbol>
+    <symbol id="i-chev-left" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.75 4.5 6.25 8l3.5 3.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2" y="2.75" width="12" height="10.5" rx="1.8"/><path d="M10 2.75v10.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2.1 2.2 2.1 9.8 0 12M8 2c-2.1 2.2-2.1 9.8 0 12"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 8h8"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9"/><path d="M2.5 2.5v2.6h2.6"/><path d="M8 5.2V8l1.9 1.3"/></symbol>
+    <symbol id="i-external" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.5.5c0 1.2-1.8 1.5-1.8 2.6"/><path d="M8 11.4v.1"/></symbol>
+    <symbol id="i-book" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3.2c1.8-.6 3.5-.4 5 .8 1.5-1.2 3.2-1.4 5-.8v9.6c-1.8-.6-3.5-.4-5 .8-1.5-1.2-3.2-1.4-5-.8z"/><path d="M8 4v9.6"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 13.5c.8-2.4 2.8-3.6 5-3.6s4.2 1.2 5 3.6"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1.8 3.5 9h4l-1 5.2L12.5 7h-4z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 9.4 9.4 6.6"/><path d="M7.4 4.6 8.6 3.4a2.6 2.6 0 0 1 3.7 3.7l-1.2 1.2"/><path d="M8.6 11.4l-1.2 1.2a2.6 2.6 0 0 1-3.7-3.7l1.2-1.2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8 13 3.8v4c0 3.1-2.2 5.3-5 6.4-2.8-1.1-5-3.3-5-6.4v-4z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="11" height="4.5" rx="1.2"/><path d="M5 4.75h.01M5 11.25h.01"/></symbol>
+    <symbol id="i-key" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="10.5" r="3"/><path d="m7.6 8.4 5.4-5.4M11 5l1.6 1.6M9.6 6.4l1.4 1.4"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/></symbol>
+  </defs>
+</svg>
+
+<div class="cv">
+
+<div class="topbar">
+  <span class="brand"><span class="sigil" aria-hidden="true">C</span>Cave, fully realized</span>
+  <span class="grow"></span>
+  <div class="dd about" data-dd="about">
+    <button class="btn btn-sm btn-quiet" type="button" data-dd-trigger aria-expanded="false" aria-haspopup="dialog">About<svg class="ic ic-sm ic-chev"><use href="#i-chev-down"/></svg></button>
+    <div class="pop pop-right" data-dd-pop role="dialog" aria-label="About this page" hidden>
+      <div class="pop-head">How to read this page</div>
+      <ul class="pop-list">
+        <li><span class="tag tag-brief">Brief</span><span>Stated in the design brief.</span></li>
+        <li><span class="tag tag-prop">Proposal</span><span>A design recommendation, not a decision.</span></li>
+        <li><span class="tag tag-unv">Target</span><span>Intended behavior, not shown to exist today.</span></li>
+      </ul>
+      <div class="pop-sep"></div>
+      <ul class="pop-list">
+        <li>Every run, time, receipt and connection in the mock is sample data, not Coven state.</li>
+        <li>Built from the design brief only. Where the Nov 2, 2026 Modular Architecture Review differs, the review wins.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="dd" data-dd="palette">
+    <button class="btn btn-sm" type="button" data-dd-trigger aria-expanded="false" aria-haspopup="dialog"><svg class="ic ic-sm"><use href="#i-search"/></svg>Jump to<span class="kbd-hint" aria-hidden="true"><kbd>⌘</kbd><kbd>K</kbd></span></button>
+    <div class="pop pop-right palette-pop" data-dd-pop role="dialog" aria-label="Command palette" hidden>
+      <label class="pal-search"><svg class="ic"><use href="#i-search"/></svg><input type="text" placeholder="Jump to a chapter, surface, familiar or run" aria-label="Search commands" role="combobox" aria-expanded="true" aria-controls="pal-list" autocomplete="off" spellcheck="false"></label>
+      <div class="pal-list" id="pal-list" role="listbox" aria-label="Commands">
+        <div class="pal-group" data-group="chap">Chapters</div>
+        <button class="cmd" type="button" role="option" id="cmd-c1" data-g="chap" data-cmd="chap:walk"><svg class="ic"><use href="#i-book"/></svg><span>Walk in</span><small>01</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-c2" data-g="chap" data-cmd="chap:surfaces"><svg class="ic"><use href="#i-book"/></svg><span>Six surfaces</span><small>02</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-c3" data-g="chap" data-cmd="chap:activity"><svg class="ic"><use href="#i-book"/></svg><span>Activity</span><small>03</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-c4" data-g="chap" data-cmd="chap:journey"><svg class="ic"><use href="#i-book"/></svg><span>A day with Astra</span><small>04</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-c5" data-g="chap" data-cmd="chap:look"><svg class="ic"><use href="#i-book"/></svg><span>Look and customization</span><small>05</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-c6" data-g="chap" data-cmd="chap:family"><svg class="ic"><use href="#i-book"/></svg><span>Product family</span><small>06</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-c7" data-g="chap" data-cmd="chap:challenge"><svg class="ic"><use href="#i-book"/></svg><span>Challenge</span><small>07</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-c8" data-g="chap" data-cmd="chap:done"><svg class="ic"><use href="#i-book"/></svg><span>Done</span><small>08</small></button>
+        <div class="pal-group" data-group="surf">Cave surfaces</div>
+        <button class="cmd" type="button" role="option" id="cmd-s1" data-g="surf" data-cmd="surface:overview"><svg class="ic"><use href="#i-overview"/></svg><span>Overview</span><small>1</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-s2" data-g="surf" data-cmd="surface:activity"><svg class="ic"><use href="#i-activity"/></svg><span>Activity</span><small>2</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-s3" data-g="surf" data-cmd="surface:approvals"><svg class="ic"><use href="#i-approvals"/></svg><span>Approvals</span><small>3</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-s4" data-g="surf" data-cmd="surface:continuity"><svg class="ic"><use href="#i-continuity"/></svg><span>Continuity</span><small>4</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-s5" data-g="surf" data-cmd="surface:connections"><svg class="ic"><use href="#i-connections"/></svg><span>Connections</span><small>5</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-s6" data-g="surf" data-cmd="surface:reliability"><svg class="ic"><use href="#i-reliability"/></svg><span>Reliability</span><small>6</small></button>
+        <div class="pal-group" data-group="ctx">Familiar and workspace</div>
+        <button class="cmd" type="button" role="option" id="cmd-f1" data-g="ctx" data-cmd="fam:Astra" data-k="research"><svg class="ic"><use href="#i-user"/></svg><span>Astra</span><small>Familiar</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-f2" data-g="ctx" data-cmd="fam:Cody" data-k="implementation"><svg class="ic"><use href="#i-user"/></svg><span>Cody</span><small>Familiar</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-f3" data-g="ctx" data-cmd="fam:Echo" data-k="correspondence"><svg class="ic"><use href="#i-user"/></svg><span>Echo</span><small>Familiar</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-w1" data-g="ctx" data-cmd="ws:wand-onboarding"><svg class="ic"><use href="#i-overview"/></svg><span>wand-onboarding</span><small>Workspace</small></button>
+        <button class="cmd" type="button" role="option" id="cmd-w2" data-g="ctx" data-cmd="ws:wand"><svg class="ic"><use href="#i-overview"/></svg><span>wand</span><small>Workspace</small></button>
+        <div class="pal-group" data-group="act">Actions</div>
+        <button class="cmd" type="button" role="option" id="cmd-a1" data-g="act" data-cmd="act:replay" data-k="journey timeline day"><svg class="ic"><use href="#i-replay"/></svg><span>Replay the day</span><small></small></button>
+        <button class="cmd" type="button" role="option" id="cmd-a2" data-g="act" data-cmd="act:live"><svg class="ic"><use href="#i-bolt"/></svg><span>Back to live</span><small></small></button>
+        <button class="cmd" type="button" role="option" id="cmd-a3" data-g="act" data-cmd="act:outage" data-k="disconnect unreachable"><svg class="ic"><use href="#i-globe"/></svg><span>Toggle core outage</span><small></small></button>
+        <button class="cmd" type="button" role="option" id="cmd-a4" data-g="act" data-cmd="act:legend" data-k="states help icons"><svg class="ic"><use href="#i-help"/></svg><span>Highlight state legend</span><small>?</small></button>
+        <div class="pal-group" data-group="runs">Runs</div>
+        <div class="dash-skeleton" data-draw="palette-runs" data-source="runs">—</div>
+        <p class="pal-empty" hidden>Nothing matches.</p>
+      </div>
+      <div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> go</span><span><kbd>Esc</kbd> close</span></div>
+    </div>
+  </div>
+  <span class="progress" aria-hidden="true"></span>
+</div>
+
+<header class="hero" id="top">
+  <p class="cv-kicker">OpenCoven · Design deep dive</p>
+  <h1 class="cv-title">Cave, fully realized</h1>
+  <p class="cv-lede">One place to see who is working, understand what is happening, know what needs you, and trust the difference between a proposal and something that actually happened. Scroll the story; Cave changes beside it. Everything in it is interactive.</p>
+</header>
+
+<div class="story">
+  <!-- ================= Narrative ================= -->
+  <div class="narr">
+
+    <div class="chap" id="walk" data-progress>
+      <span class="n">01</span>
+      <h2>Walk in</h2>
+      <p>The first screen answers six questions before you read a row.</p>
+    </div>
+
+    <div class="sstep" data-progress data-stage='{}'>
+      <div class="step-meta"><span class="tag tag-brief">Brief</span></div>
+      <h3>A normal workday</h3>
+      <p class="lead">9:40 on a Tuesday. The bar says whose work, where, on which core, and as of when. The main column leads with what needs you.</p>
+      <div class="qrows">
+        <div><span>Which familiar and workspace?</span><span>The two menus in the bar</span></div>
+        <div><span>Which core?</span><span>The status names the machine</span></div>
+        <div><span>What’s running?</span><span>Running now, with its last step</span></div>
+        <div><span>What needs a decision?</span><span>Needs you, and the Approvals count</span></div>
+        <div><span>What safely committed?</span><span>Committed today, with receipts</span></div>
+        <div><span>How fresh is this?</span><span>An absolute “as of” time</span></div>
+      </div>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+
+    <div class="sstep" data-progress data-stage='{"fam":"Cody"}'>
+      <div class="step-meta"><span class="tag tag-brief">Brief</span><span>Cody · wand-onboarding</span></div>
+      <h3>Empty is its own state</h3>
+      <p>Cody has no work here. The core is healthy, one sentence says nothing has happened yet, and there is one first action. No zeros, no skeleton. Try “Start in Chat”.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+
+    <div class="sstep" data-progress data-stage='{"fam":"Echo"}'>
+      <div class="step-meta"><span class="tag tag-brief">Brief</span><span>Echo · wand-onboarding</span></div>
+      <h3>All quiet, not blank</h3>
+      <p>Echo’s work is done. Cave says so in words, then shows what committed. Calm, not empty.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+
+    <div class="sstep" data-progress data-stage='{"down":true}'>
+      <div class="step-meta"><span class="tag tag-brief">Brief</span><span>Core unreachable</span></div>
+      <h3>When the core is gone</h3>
+      <p>The status turns red and names the host. A banner says what is and isn’t true. Last-known rows dim. Decisions pause, with a reason. Nothing falls to zero.</p>
+      <div class="voice"><span class="who">Systems</span><p class="cap">Cave never guesses what happened while it was away.</p></div>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+
+    <div class="sstep" data-progress data-stage='{}'>
+      <div class="step-meta"><span class="tag tag-prop">Proposal</span></div>
+      <h3>Filters hide rows, not warnings</h3>
+      <p>Familiar and workspace persist across all six surfaces. Anything elsewhere that needs you is counted in the bar’s globe menu: Cody is blocked in another workspace, and the phone’s access expires soon.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+
+    <div class="chap" id="surfaces" data-progress>
+      <span class="n">02</span>
+      <h2>Six surfaces, one product</h2>
+      <p>Each answers one question. Each keeps something out, so the app doesn’t grow back into the monolith.</p>
+    </div>
+
+    <div class="sstep" data-progress data-stage='{"surface":"overview"}'>
+      <div class="step-meta"><span>Overview</span><span class="tag tag-brief">Brief</span></div>
+      <h3>What needs me, and can I trust this?</h3>
+      <dl class="mini-dl"><dt>Default</dt><dd>Needs you, Running now, Committed today, one readiness line.</dd><dt>Interaction</dt><dd>Every row is a single target that opens the exact item.</dd><dt>Kept out</dt><dd>Trend charts, cost panels, a chat composer.</dd></dl>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"surface":"activity"}'>
+      <div class="step-meta"><span>Activity</span><span class="tag tag-brief">Brief</span></div>
+      <h3>What happened, and what’s the evidence?</h3>
+      <dl class="mini-dl"><dt>Default</dt><dd>Today’s runs, collapsed, newest first, with a filter. Analytics as a Trends view one step away.</dd><dt>Interaction</dt><dd>Rows open in place; evidence slides in beside them.</dd><dt>Kept out</dt><dd>The research editor, transcripts, raw events by default.</dd></dl>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"surface":"approvals"}'>
+      <div class="step-meta"><span>Approvals</span><span class="tag tag-brief">Brief</span></div>
+      <h3>What exactly am I allowing?</h3>
+      <dl class="mini-dl"><dt>Default</dt><dd>One full card per decision, soonest expiry first.</dd><dt>Interaction</dt><dd>Approve once, Decline, Ask why. “Sent” stays distinct from the outcome.</dd><dt>Kept out</dt><dd>“Always allow”, bulk approve, ward editing.</dd></dl>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"surface":"continuity"}'>
+      <div class="step-meta"><span>Continuity</span><span class="tag tag-brief">Brief</span></div>
+      <h3>Who is this familiar now?</h3>
+      <dl class="mini-dl"><dt>Default</dt><dd>A ledger of identity revisions and memory, each with source and certainty.</dd><dt>Interaction</dt><dd>Open a memory to confirm, correct or forget it through Memory.</dd><dt>Kept out</dt><dd>A personality page. Claims that a model change kept behavior identical.</dd></dl>
+      <div class="voice voice-d"><span class="who">Design</span><p class="cap">“AI that can stay” is history you can read, not a face.</p></div>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"surface":"connections"}'>
+      <div class="step-meta"><span>Connections</span><span class="tag tag-brief">Brief</span></div>
+      <h3>Who can reach my familiars?</h3>
+      <dl class="mini-dl"><dt>Default</dt><dd>Clients, devices, integrations; scope written as a sentence.</dd><dt>Interaction</dt><dd>Revoke, confirmed inline, pending until Coven confirms.</dd><dt>Kept out</dt><dd>Credentials of any kind. Setup wizards.</dd></dl>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"surface":"reliability"}'>
+      <div class="step-meta"><span>Reliability</span><span class="tag tag-brief">Brief</span></div>
+      <h3>Did anything go wrong?</h3>
+      <dl class="mini-dl"><dt>Default</dt><dd>Recovery timeline, last verified backup, storage, compatibility.</dd><dt>Interaction</dt><dd>Open a recovery to see runs confirmed, resumed, or unknown.</dd><dt>Kept out</dt><dd>Log tailing, admin consoles, restart buttons.</dd></dl>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+
+    <div class="chap" id="activity" data-progress>
+      <span class="n">03</span>
+      <h2>Activity without noise</h2>
+      <p>Three levels of detail. You only go deeper when you need to.</p>
+    </div>
+
+    <div class="sstep" data-progress data-stage='{"surface":"activity"}'>
+      <div class="step-meta"><span>Level 1</span></div>
+      <h3>Is it OK, and do I need to act?</h3>
+      <p>A collapsed row: one state icon, title, one-line summary, origin, last update. The legend lives in Cave’s footer; <kbd>?</kbd> highlights it.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"surface":"activity","open":["r1"]}'>
+      <div class="step-meta"><span>Level 2</span></div>
+      <h3>What happened, and why?</h3>
+      <p>The row opens in place: three to seven meaningful steps, tools summarized, blockers with the rule behind them, the outcome and the receipt.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"surface":"activity","open":["r1"],"inspect":"r1"}'>
+      <div class="step-meta"><span>Level 3</span></div>
+      <h3>Prove it.</h3>
+      <p>Evidence slides in beside the list: summary, attempt, source, receipt. Raw events only on request. <kbd>I</kbd> opens it from a focused row; <kbd>Esc</kbd> returns you to it.</p>
+      <div class="path"><span>“Brief saved”</span><svg class="ic"><use href="#i-chev-right"/></svg><span>Attempt 1</span><svg class="ic"><use href="#i-chev-right"/></svg><span>Research</span><svg class="ic"><use href="#i-chev-right"/></svg><span class="mono">rcpt-7f3a</span></div>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"surface":"activity","filter":"attention","open":["r4"],"inspect":"r4"}'>
+      <div class="step-meta"><span class="tag tag-brief">Brief</span></div>
+      <h3>Never round “unknown” up to done</h3>
+      <p>The core restarted mid-write and no receipt exists. Cave says so plainly, with the evidence, and offers a retry as a new attempt.</p>
+      <div class="voc-list">
+        <div class="voc-i"><span class="chip chip-i st-ok" aria-hidden="true"><span class="si si-committed"></span></span><span><b>Committed.</b> A receipt exists. The only state that means done.</span></div>
+        <div class="voc-i"><span class="chip chip-i st-warn" aria-hidden="true"><span class="si si-outcome_unknown"></span></span><span><b>Outcome unknown.</b> Stopped; the effect can’t be confirmed.</span></div>
+        <div class="voc-i"><span class="chip chip-i st-warn" aria-hidden="true"><span class="si si-interrupted"></span></span><span><b>Interrupted.</b> Stopped early; Coven knows where.</span></div>
+      </div>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+
+    <div class="chap" id="journey" data-progress>
+      <span class="n">04</span>
+      <h2>A day with Astra</h2>
+      <p>One familiar, one project, eight moments, replayed in Cave. <span class="tag tag-unv">Target · unverified</span></p>
+    </div>
+
+    <div class="sstep" data-progress data-stage='{"t":1}'>
+      <div class="step-meta"><span class="t">1 of 8</span><span>In Chat</span></div>
+      <h3>A research task starts somewhere else</h3>
+      <p>Val asks Astra in Chat to compare how menu-bar apps handle first run. Cave gains one row, labeled with its origin. It shows that research is happening; it isn’t where research is written.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"t":2,"peek":"artifact"}'>
+      <div class="step-meta"><span class="t">2 of 8</span><span>Research</span></div>
+      <h3>An artifact, and a receipt</h3>
+      <p>The row turns Committed only when Coven’s receipt lands. “Open in Research” carries a reference, not a copy and not a credential. The preview shows exactly what travels.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"t":3,"surface":"approvals"}'>
+      <div class="step-meta"><span class="t">3 of 8</span><span>Approvals</span></div>
+      <h3>A supported approval</h3>
+      <p>Astra proposes a draft pull request. The ward says repository writes must ask. The card states action, target, familiar, location, scope, expiry and consequence. Approve it in Cave to move to the next moment.</p>
+      <div class="voice voice-d"><span class="who">Design</span><p class="cap">The consequence is the one field no setting can collapse.</p></div>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"t":4,"surface":"approvals"}'>
+      <div class="step-meta"><span class="t">4 of 8</span><span>Approvals</span></div>
+      <h3>Decision sent is not done</h3>
+      <p>A submitted decision is an intent. It can still expire, be refused, or fail. Two records, Val’s decision and Coven’s outcome, shown and never merged.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"t":5}'>
+      <div class="step-meta"><span class="t">5 of 8</span><span>Overview</span></div>
+      <h3>The authoritative outcome</h3>
+      <p>Coven opens the draft PR and writes a receipt. Now, and only now, the row reads Committed, with a receipt id you can quote.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"t":6}'>
+      <div class="step-meta"><span class="t">6 of 8</span><span>Connection lost</span></div>
+      <h3>The connection drops</h3>
+      <p>The status says what is stale and since when. Rows keep their last-known state, dimmed and outlined. Nothing is marked failed just because Cave can’t see it.</p>
+      <div class="voice voice-d"><span class="who">Design</span><p class="cap">Stale is a texture plus a time. Red is only for “can’t reach the core”.</p></div>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"t":7}'>
+      <div class="step-meta"><span class="t">7 of 8</span><span>After restart</span></div>
+      <h3>The core restarts and reconciles</h3>
+      <p>Affected rows read Reconciling while Coven checks runs against receipts. Results come back as confirmed, resumed as a new attempt, or unknown.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+    <div class="sstep" data-progress data-stage='{"t":8,"peek":"modex"}'>
+      <div class="step-meta"><span class="t">8 of 8</span><span>Modex</span></div>
+      <h3>A bounded coding task goes to Modex</h3>
+      <p>The summarizing run resumed as attempt 2. Val hands “Add an onboarding checklist to Wand” to Modex under Coven. Cave observes it like any other row; the code stays in Modex.</p>
+      <p class="muted cap">Kept to one familiar for the walkthrough; in practice Cody may take this.</p>
+      <button class="btn btn-sm show-in" type="button" data-show-in>Show in Cave</button>
+    </div>
+  </div>
+
+  <!-- ================= Stage ================= -->
+  <div class="stage" id="stage">
+    <div class="stage-bar">
+      <span class="muted cap">Cave · sample data</span>
+      <span class="grow"></span>
+      <button class="btn btn-sm btn-quiet" type="button" data-replay-toggle aria-pressed="false"><svg class="ic ic-sm"><use href="#i-replay"/></svg>Replay the day</button>
+      <button class="switch" type="button" role="switch" aria-checked="false" data-down-switch><span class="track" aria-hidden="true"></span>Outage</button>
+    </div>
+
+    <div class="mock" aria-label="Cave">
+      <div class="mock-bar">
+        <div class="dd" data-dd="fam">
+          <button class="dd-trigger" type="button" data-dd-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Familiar">
+            <span class="dd-label" data-dd-label="Astra"><span class="sigil" aria-hidden="true">A</span><span class="fam-name">Astra</span></span>
+            <span class="dd-label" data-dd-label="Cody" hidden><span class="sigil sigil-cody" aria-hidden="true">C</span><span class="fam-name">Cody</span></span>
+            <span class="dd-label" data-dd-label="Echo" hidden><span class="sigil sigil-echo" aria-hidden="true">E</span><span class="fam-name">Echo</span></span>
+            <svg class="ic ic-sm ic-chev"><use href="#i-chev-down"/></svg>
+          </button>
+          <div class="pop" data-dd-pop role="listbox" aria-label="Familiar" hidden>
+            <div class="pop-head">Familiar</div>
+            <button class="opt" type="button" role="option" tabindex="-1" data-value="Astra" aria-selected="true"><span class="sigil" aria-hidden="true">A</span><span class="opt-t">Astra<small>Research and synthesis</small></span><svg class="ic ic-check"><use href="#i-check"/></svg></button>
+            <button class="opt" type="button" role="option" tabindex="-1" data-value="Cody" aria-selected="false"><span class="sigil sigil-cody" aria-hidden="true">C</span><span class="opt-t">Cody<small>Implementation</small></span><svg class="ic ic-check"><use href="#i-check"/></svg></button>
+            <button class="opt" type="button" role="option" tabindex="-1" data-value="Echo" aria-selected="false"><span class="sigil sigil-echo" aria-hidden="true">E</span><span class="opt-t">Echo<small>Correspondence</small></span><svg class="ic ic-check"><use href="#i-check"/></svg></button>
+          </div>
+        </div>
+        <span class="slash" aria-hidden="true">/</span>
+        <div class="dd" data-dd="ws">
+          <button class="dd-trigger" type="button" data-dd-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Workspace">
+            <span class="dd-label" data-dd-label="wand-onboarding">wand-onboarding</span>
+            <span class="dd-label" data-dd-label="wand" hidden>wand</span>
+            <svg class="ic ic-sm ic-chev"><use href="#i-chev-down"/></svg>
+          </button>
+          <div class="pop" data-dd-pop role="listbox" aria-label="Workspace" hidden>
+            <div class="pop-head">Workspace</div>
+            <button class="opt" type="button" role="option" tabindex="-1" data-value="wand-onboarding" aria-selected="true"><svg class="ic" style="color:var(--color-fg-muted)"><use href="#i-overview"/></svg><span class="opt-t">wand-onboarding<small>Research project</small></span><svg class="ic ic-check"><use href="#i-check"/></svg></button>
+            <button class="opt" type="button" role="option" tabindex="-1" data-value="wand" aria-selected="false"><svg class="ic" style="color:var(--color-fg-muted)"><use href="#i-overview"/></svg><span class="opt-t">wand<small>Code repository</small></span><svg class="ic ic-check"><use href="#i-check"/></svg></button>
+          </div>
+        </div>
+        <span class="grow"></span>
+        <div class="tools">
+          <div class="dd" data-dd="outside">
+            <button class="btn btn-sm btn-quiet" type="button" data-dd-trigger aria-haspopup="dialog" aria-expanded="false"><svg class="ic ic-sm"><use href="#i-globe"/></svg><span class="dash-skeleton hide-narrow" data-draw="outside-n" data-source="runs connections">—</span></button>
+            <div class="pop pop-right" data-dd-pop role="dialog" aria-label="Elsewhere" hidden>
+              <div class="pop-head">Needs attention outside this familiar and workspace</div>
+              <div class="dash-skeleton" data-draw="outside" data-source="runs connections">—</div>
+            </div>
+          </div>
+          <span class="status-wrap dash-skeleton" data-draw="status" data-source="runs journey">—</span>
+        </div>
+      </div>
+
+      <div class="replay" hidden>
+        <span class="lbl">Replay</span>
+        <div class="dash-skeleton" data-draw="timeline" data-source="journey">—</div>
+        <div class="tools">
+          <button class="btn btn-sm btn-quiet btn-icon" type="button" data-replay-prev aria-label="Previous moment"><svg class="ic ic-sm"><use href="#i-chev-left"/></svg></button>
+          <button class="btn btn-sm btn-quiet btn-icon" type="button" data-replay-next aria-label="Next moment"><svg class="ic ic-sm"><use href="#i-chev-right"/></svg></button>
+          <button class="btn btn-sm" type="button" data-replay-live><svg class="ic ic-sm"><use href="#i-bolt"/></svg>Live</button>
+        </div>
+      </div>
+
+      <div class="mock-body">
+        <nav class="rail" aria-label="Cave surfaces">
+          <button type="button" data-surface="overview"><svg class="ic"><use href="#i-overview"/></svg><span>Overview</span><span></span></button>
+          <button type="button" data-surface="activity"><svg class="ic"><use href="#i-activity"/></svg><span>Activity</span><span></span></button>
+          <button type="button" data-surface="approvals"><svg class="ic"><use href="#i-approvals"/></svg><span>Approvals</span><span class="count dash-skeleton" data-draw="n-approvals" data-source="approvals runs">—</span></button>
+          <button type="button" data-surface="continuity"><svg class="ic"><use href="#i-continuity"/></svg><span>Continuity</span><span></span></button>
+          <button type="button" data-surface="connections"><svg class="ic"><use href="#i-connections"/></svg><span>Connections</span><span></span></button>
+          <button type="button" data-surface="reliability"><svg class="ic"><use href="#i-reliability"/></svg><span>Reliability</span><span></span></button>
+        </nav>
+
+        <div class="main">
+          <div class="pane" data-pane="overview">
+            <span class="sr-draw" data-draw="ov-state" data-source="runs journey">—</span>
+            <div class="pane-h"><h3>Overview</h3><span class="sub">Today</span></div>
+
+            <div class="down" data-ov="down" hidden>
+              <strong>Can’t reach the Coven core on studio-mac.</strong>
+              <span class="cap">What you see is the last known state. Nothing here is live, decisions are paused, and Cave won’t guess what happened while it was away. Retrying automatically.</span>
+            </div>
+            <div class="reconcile" data-ov="reconcile" hidden>
+              <strong>The core restarted. Reconciling.</strong>
+              <span class="cap muted">Coven is checking each run against its receipts. Results land as confirmed, resumed as a new attempt, or outcome unknown.</span>
+            </div>
+            <div class="grp is-stale" data-ov="lastknown" hidden><span class="eyebrow">Last known</span><div class="dash-skeleton" data-draw="ov-lastknown" data-source="runs">—</div></div>
+
+            <div class="empty" data-ov="empty" hidden>
+              <h4>No work here yet.</h4>
+              <p class="muted cap">Work this familiar starts in Chat, Research or Modex appears here as it runs. The core is connected; this is genuinely empty, not loading and not broken.</p>
+              <button class="btn btn-primary" type="button" data-peek="chat-start">Start in Chat</button>
+            </div>
+
+            <div class="grp" data-ov="needs" hidden><span class="eyebrow">Needs you</span><div class="dash-skeleton" data-draw="ov-needs" data-source="runs journey">—</div></div>
+            <div class="quiet" data-ov="quiet" hidden><span class="si si-committed" aria-hidden="true"></span><div><strong>Nothing needs you.</strong> <span class="muted cap">No decisions waiting, nothing blocked, no uncertain outcomes here.</span></div></div>
+            <div class="grp" data-ov="running" hidden><span class="eyebrow">Running now</span><div class="dash-skeleton" data-draw="ov-running" data-source="runs journey">—</div></div>
+            <div class="grp" data-ov="committed" hidden><span class="eyebrow">Committed today</span><div class="dash-skeleton" data-draw="ov-committed" data-source="runs journey">—</div></div>
+            <div class="ready dash-skeleton" data-ov="ready" data-draw="ov-ready" data-source="reliability" hidden>—</div>
+          </div>
+
+          <div class="pane" data-pane="activity" hidden>
+            <div class="pane-h">
+              <h3>Activity</h3>
+              <span class="sr-draw" data-draw="filter-opts" data-source="runs">—</span>
+              <div class="dd" data-dd="filter">
+                <button class="btn btn-sm btn-quiet" type="button" data-dd-trigger aria-haspopup="listbox" aria-expanded="false"><svg class="ic ic-sm"><use href="#i-filter"/></svg>
+                  <span data-dd-label="all">All runs</span><span data-dd-label="attention" hidden>Needs attention</span><span data-dd-label="running" hidden>In progress</span><span data-dd-label="committed" hidden>Committed</span>
+                  <svg class="ic ic-sm ic-chev"><use href="#i-chev-down"/></svg></button>
+                <div class="pop pop-right" data-dd-pop role="listbox" aria-label="Filter runs" hidden>
+                  <button class="opt" type="button" role="option" tabindex="-1" data-value="all" aria-selected="true"><span></span><span class="opt-t">All runs</span><svg class="ic ic-check"><use href="#i-check"/></svg></button>
+                  <button class="opt" type="button" role="option" tabindex="-1" data-value="attention" aria-selected="false"><span class="si si-awaiting_approval st-ask" aria-hidden="true"></span><span class="opt-t">Needs attention</span><svg class="ic ic-check"><use href="#i-check"/></svg></button>
+                  <button class="opt" type="button" role="option" tabindex="-1" data-value="running" aria-selected="false"><span class="si si-running st-run" aria-hidden="true"></span><span class="opt-t">In progress</span><svg class="ic ic-check"><use href="#i-check"/></svg></button>
+                  <button class="opt" type="button" role="option" tabindex="-1" data-value="committed" aria-selected="false"><span class="si si-committed st-ok" aria-hidden="true"></span><span class="opt-t">Committed</span><svg class="ic ic-check"><use href="#i-check"/></svg></button>
+                </div>
+              </div>
+            </div>
+            <div class="dhost" data-dhost="mock">
+              <div class="dash-skeleton" data-draw="activity" data-source="runs steps journey">—</div>
+              <button class="scrim" type="button" tabindex="-1" aria-label="Close evidence panel"></button>
+              <aside class="drawer" aria-label="Evidence" aria-hidden="true"><div class="dash-skeleton" data-draw="inspector" data-source="runs steps">—</div></aside>
+            </div>
+          </div>
+
+          <div class="pane" data-pane="approvals" hidden>
+            <div class="pane-h"><h3>Approvals</h3><span class="sub">Soonest expiry first</span></div>
+            <div class="dash-skeleton" data-draw="approval" data-source="approvals runs">—</div>
+          </div>
+
+          <div class="pane" data-pane="continuity" hidden>
+            <div class="pane-h"><h3>Continuity</h3><span class="sub">Identity and memory, with sources</span></div>
+            <div class="dash-skeleton" data-draw="continuity" data-source="continuity">—</div>
+          </div>
+
+          <div class="pane" data-pane="connections" hidden>
+            <div class="pane-h"><h3>Connections</h3><span class="sub">Who and what can reach your familiars</span></div>
+            <div class="dash-skeleton" data-draw="connections" data-source="connections">—</div>
+          </div>
+
+          <div class="pane" data-pane="reliability" hidden>
+            <div class="pane-h"><h3>Reliability</h3><span class="sub">Recovery, storage, backups, compatibility</span></div>
+            <div class="dash-skeleton" data-draw="reliability" data-source="reliability">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="legend-bar" role="note" aria-label="State legend" tabindex="0">
+        <span class="lg st-ask"><span class="si si-awaiting_approval" aria-hidden="true"></span><span>Needs you</span></span>
+        <span class="lg st-run"><span class="si si-running" aria-hidden="true"></span><span>Running</span></span>
+        <span class="lg st-ok"><span class="si si-committed" aria-hidden="true"></span><span>Committed</span></span>
+        <span class="lg st-warn"><span class="si si-outcome_unknown" aria-hidden="true"></span><span>Unknown</span></span>
+        <span class="lg st-warn"><span class="si si-interrupted" aria-hidden="true"></span><span>Interrupted</span></span>
+        <span class="lg st-block"><span class="si si-blocked" aria-hidden="true"></span><span>Blocked</span></span>
+        <span class="lg st-stale"><span class="si si-reconnecting" aria-hidden="true"></span><span>Reconnecting</span></span>
+        <span class="lg st-stale"><span class="si si-reconciling" aria-hidden="true"></span><span>Reconciling</span></span>
+        <span class="lg st-muted"><span class="si si-rejected" aria-hidden="true"></span><span>Declined</span></span>
+      </div>
+      <div class="peek-host" data-draw="peek" data-source="runs approvals" aria-live="polite">—</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 05 LOOK ================= -->
+<section class="cv-sec ref" id="look" data-progress>
+  <div class="sec-head">
+    <span class="eyebrow">05</span>
+    <h2>Visual and interaction character</h2>
+    <p>Composed and precise, not theatrical. The one stated brand rule is the palette: lavender on graphite, never violet. Everything else is a <span class="tag tag-prop">Proposal</span>.</p>
+  </div>
+
+  <div class="palette">
+    <div class="sw sw-lav"><i></i><b>Lavender #B3AAEB</b><span class="muted">Selection, focus, the active familiar. Never a status.</span></div>
+    <div class="sw sw-graph"><i></i><b>Graphite</b><span class="muted">Dark surfaces</span></div>
+    <div class="sw sw-near"><i></i><b>Near-black</b><span class="muted">Dark background</span></div>
+    <div class="sw sw-paper"><i></i><b>Paper</b><span class="muted">Light background</span></div>
+    <div class="sw sw-vio"><i></i><b>Not Coven Violet</b><span class="muted">#8e3dff stays out of the UI</span></div>
+  </div>
+
+  <div class="acc">
+    <details open>
+      <summary>Components <span class="sum-sub">One kit, one rule each</span><svg class="ic ic-chev"><use href="#i-chev-right"/></svg></summary>
+      <div class="acc-body">
+        <div class="rows">
+          <div class="row"><span>Rows</span><span>A row is one target. Click opens it; the trailing hint says where. One filled button per view at most.</span></div>
+          <div class="row"><span>Menus</span><span>Familiar, workspace and filters, with arrow keys and a check on the current choice. Context changes only here or in the palette.</span></div>
+          <div class="row"><span>Command palette</span><span>One entry point for chapters, surfaces, familiars, runs and actions. <kbd>⌘</kbd> <kbd>K</kbd> or <kbd>/</kbd>.</span></div>
+          <div class="row"><span>Side panel</span><span>Evidence morphs out of its row, keeps focus inside, and returns it to the row on <kbd>Esc</kbd>.</span></div>
+          <div class="row"><span>Replay timeline</span><span>For time only. Each stop is a real state of the product, not a slide about it.</span></div>
+          <div class="row"><span>Link preview</span><span>Any jump to another app first shows what the link carries and what it doesn’t.</span></div>
+          <div class="row"><span>State icons</span><span>States are icons, never words, in the interface. A one-line legend sits in Cave’s footer, always visible; <kbd>?</kbd> highlights it. Screen readers hear the state name.</span></div>
+          <div class="row"><span>Segmented tabs, accordions</span><span>For reference only. Consequential state is never folded away.</span></div>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>Type, space and identity<svg class="ic ic-chev"><use href="#i-chev-right"/></svg></summary>
+      <div class="acc-body"><p>One sans for the interface, tabular numerals for every time and count, a serif for titles. Nothing below 12px. Hierarchy from size, weight and space, not boxes. Familiars are a monogram sigil with a per-familiar tint, legible at 16px. Never a face.</p></div>
+    </details>
+    <details>
+      <summary>Density, motion and small screens<svg class="ic ic-chev"><use href="#i-chev-right"/></svg></summary>
+      <div class="acc-body">
+        <div class="rows">
+          <div class="row"><span>Density</span><span>Overview rows about 48px; investigation rows about 32px with monospace ids. The default follows the task.</span></div>
+          <div class="row"><span>Motion</span><span>180–260ms, only to show cause and effect: a row becoming its evidence, a timeline advancing. Nothing pulses. Reduced motion turns it all off.</span></div>
+          <div class="row"><span>Touch</span><span>44px targets under a coarse pointer.</span></div>
+          <div class="row"><span>Small screens</span><span>The rail becomes a strip, evidence covers the list, the approval card stacks. The consequence never truncates.</span></div>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>Keyboard<svg class="ic ic-chev"><use href="#i-chev-right"/></svg></summary>
+      <div class="acc-body">
+        <div class="rows">
+          <div class="row"><span><kbd>⌘</kbd> <kbd>K</kbd> or <kbd>/</kbd></span><span>Command palette</span></div>
+          <div class="row"><span><kbd>1</kbd>–<kbd>6</kbd></span><span>Switch surface</span></div>
+          <div class="row"><span><kbd>?</kbd></span><span>Highlight the state legend</span></div>
+          <div class="row"><span><kbd>I</kbd></span><span>Evidence for the focused row</span></div>
+          <div class="row"><span><kbd>←</kbd> <kbd>→</kbd></span><span>Move through the replay</span></div>
+          <div class="row"><span><kbd>Esc</kbd></span><span>Close the top-most panel, menu or preview</span></div>
+          <div class="row"><span>Approve, decline</span><span>Deliberately no shortcut. Focus the button and press Enter.</span></div>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <div class="sec-head">
+    <h2>Customization that is safe and meaningful</h2>
+    <p>People arrange Cave for how they work, without changing what anything means.</p>
+  </div>
+  <div class="cols">
+    <div class="block"><span class="eyebrow">You can change</span><ul class="listx ok">
+      <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Favorites and order in the rail</li>
+      <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Evidence docked or overlaid</li>
+      <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Density and theme</li>
+      <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Saved views, named in the bar</li>
+      <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Which state classes notify you, and where</li></ul></div>
+    <div class="block"><span class="eyebrow">You can’t change</span><ul class="listx not">
+      <li><svg class="ic ic-sm"><use href="#i-minus"/></svg>Authority boundaries or ward rules</li>
+      <li><svg class="ic ic-sm"><use href="#i-minus"/></svg>What a state’s shape, word or color means</li>
+      <li><svg class="ic ic-sm"><use href="#i-minus"/></svg>Whether an approval shows its consequence</li>
+      <li><svg class="ic ic-sm"><use href="#i-minus"/></svg>Provisional versus committed</li>
+      <li><svg class="ic ic-sm"><use href="#i-minus"/></svg>The “elsewhere” count</li></ul></div>
+  </div>
+  <div class="segbox" data-segtabs>
+    <div class="block-h">
+      <h3>Two arrangements, one language</h3>
+      <div class="seg" role="tablist" aria-label="Arrangement">
+        <button type="button" role="tab" data-seg="res" aria-selected="true">Researcher</button>
+        <button type="button" role="tab" data-seg="dev" aria-selected="false">Developer</button>
+      </div>
+    </div>
+    <div data-seg-panel="res">
+      <div class="wire" aria-hidden="true">
+        <div class="wire-bar"><span class="sigil sigil-sm">A</span><b>Astra</b> / wand-onboarding · Comfortable</div>
+        <div class="wire-body">
+          <div class="wire-nav"><span class="fav">Overview</span><span class="fav">Continuity</span><hr><span>Activity</span><span>Approvals</span><span>Connections</span><span>Reliability</span></div>
+          <div class="wire-main"><div class="wire-row tall st-ask"><span class="si si-awaiting_approval"></span>Publish brief as draft PR</div><div class="wire-row tall st-run"><span class="si si-running"></span>Summarize support threads</div><div class="wire-row tall st-ok"><span class="si si-committed"></span>Onboarding patterns brief</div></div>
+        </div>
+      </div>
+    </div>
+    <div data-seg-panel="dev" hidden>
+      <div class="wire" aria-hidden="true">
+        <div class="wire-bar"><span class="sigil sigil-sm">A</span><b>Astra</b> / wand · Compact · view “Unknowns”</div>
+        <div class="wire-body dock">
+          <div class="wire-nav"><span class="fav">Activity</span><span class="fav">Reliability</span><hr><span>Overview</span><span>Approvals</span><span>Continuity</span><span>Connections</span></div>
+          <div class="wire-main"><div class="wire-row st-warn"><span class="si si-outcome_unknown"></span>Refresh source list</div><div class="wire-row st-run"><span class="si si-running"></span>Fix Shelf scroll</div><div class="wire-row st-ok"><span class="si si-committed"></span>Brief saved</div><div class="wire-row st-ok"><span class="si si-committed"></span>Draft PR opened</div></div>
+          <div class="wire-insp">Evidence<i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
+    <p class="muted cap">Screenshots still read the same: same bar, shapes and words, with the saved view named. Extension happens through maintained configuration and first-party extension points, not arbitrary executable plugins.</p>
+  </div>
+</section>
+
+<!-- ================= 06 FAMILY ================= -->
+<section class="cv-sec ref" id="family" data-progress>
+  <div class="sec-head">
+    <span class="eyebrow">06</span>
+    <h2>Connect the product family without rebuilding the monolith</h2>
+    <p>Cave gives context to the other OpenCoven apps and opens them. It doesn’t contain them. The link previews in the mock show the pattern.</p>
+  </div>
+  <div class="segbox" data-segtabs>
+    <div class="seg" role="tablist" aria-label="Product family">
+      <button type="button" role="tab" data-seg="ways" aria-selected="true">Ways to connect</button>
+      <button type="button" role="tab" data-seg="apps" aria-selected="false">App by app</button>
+      <button type="button" role="tab" data-seg="rules" aria-selected="false">Rules</button>
+      <button type="button" role="tab" data-seg="mobile" aria-selected="false">Mobile</button>
+    </div>
+    <div data-seg-panel="ways">
+      <div class="rows">
+        <div class="row row-3"><span>Contextual deep link</span><span>Opens an app at one object by reference; that app checks access again.</span><span class="yes">the main pattern</span></div>
+        <div class="row row-3"><span>Artifact preview</span><span>A read-only render of an output, with provenance and “Open in…”.</span><span class="yes">small, read-only</span></div>
+        <div class="row row-3"><span>Launcher</span><span>Opens an app with no context.</span><span class="some">a menu, not a home screen</span></div>
+        <div class="row row-3"><span>Embedded workspace</span><span>Another app’s editor running inside Cave.</span><span class="no">how the monolith grows back</span></div>
+      </div>
+    </div>
+    <div data-seg-panel="apps" hidden>
+      <div class="rows">
+        <div class="row row-3"><span>Research</span><span>Progress, artifact preview, receipt</span><span class="muted">Writing and editing research</span></div>
+        <div class="row row-3"><span>Chat</span><span>“From Chat” with a link to that conversation</span><span class="muted">Talking to a familiar. No composer in Cave.</span></div>
+        <div class="row row-3"><span>Design</span><span>Previews of design artifacts</span><span class="muted">Editing designs</span></div>
+        <div class="row row-3"><span>Memory</span><span>Provenance and certainty in Continuity</span><span class="muted">Confirming, correcting, forgetting</span></div>
+        <div class="row row-3"><span>Integrations</span><span>Scopes, last seen, revoke</span><span class="muted">Setup and configuration</span></div>
+        <div class="row row-3"><span>Communication</span><span>Outbound messages as approvals and receipts</span><span class="muted">Drafting and conversations</span></div>
+        <div class="row row-3"><span>Orchestration</span><span>Multi-familiar plans as grouped runs</span><span class="muted">Building plans</span></div>
+        <div class="row row-3"><span>Coding (Modex)</span><span>Run state, steps, approvals, receipts</span><span class="muted">The code, the diff, the terminal</span></div>
+      </div>
+    </div>
+    <div data-seg-panel="rules" hidden>
+      <div class="cols">
+        <div class="block"><span class="eyebrow">Shared everywhere</span><ul class="listx ok"><li><svg class="ic ic-sm"><use href="#i-check"/></svg>Familiar identity and sigil</li><li><svg class="ic ic-sm"><use href="#i-check"/></svg>The nine state words and shapes</li><li><svg class="ic ic-sm"><use href="#i-check"/></svg>Provenance: “from Chat”, receipt ids</li></ul></div>
+        <div class="block"><span class="eyebrow">Never through a link</span><ul class="listx not"><li><svg class="ic ic-sm"><use href="#i-minus"/></svg>Bearer credentials</li><li><svg class="ic ic-sm"><use href="#i-minus"/></svg>Inherited approvals</li><li><svg class="ic ic-sm"><use href="#i-minus"/></svg>Wider scope than the target app grants</li></ul></div>
+      </div>
+    </div>
+    <div data-seg-panel="mobile" hidden>
+      <div class="cols">
+        <div class="block"><span class="eyebrow">The companion does</span><ul class="listx ok"><li><svg class="ic ic-sm"><use href="#i-check"/></svg>Inspect runs and their evidence</li><li><svg class="ic ic-sm"><use href="#i-check"/></svg>Notify on exceptions only: a decision, an unknown outcome, access ending</li><li><svg class="ic ic-sm"><use href="#i-check"/></svg>Make supported decisions while connected to Coven</li></ul></div>
+        <div class="block"><span class="eyebrow">It doesn’t</span><ul class="listx not"><li><svg class="ic ic-sm"><use href="#i-minus"/></svg>Run as a perpetual background daemon</li><li><svg class="ic ic-sm"><use href="#i-minus"/></svg>Approve offline</li><li><svg class="ic ic-sm"><use href="#i-minus"/></svg>Become a second Cave with every surface</li></ul></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 07 CHALLENGE ================= -->
+<section class="cv-sec ref" id="challenge" data-progress>
+  <div class="sec-head">
+    <span class="eyebrow">07</span>
+    <h2>Challenge the target before endorsing it</h2>
+    <p>The design and systems voices don’t fully agree. Each concern gets a specific change or a usability test. There is no user research yet, so tests are proposals, not results.</p>
+  </div>
+  <div class="acc">
+    <details>
+      <summary>Is Cave useful, or just attractive observability?<svg class="ic ic-chev"><use href="#i-chev-right"/></svg></summary>
+      <div class="acc-body">
+        <div class="voices"><div class="voice voice-d"><span class="who">Design</span><p>Only useful if people act from it. A beautiful list you only read is a cost.</p></div><div class="voice"><span class="who">Systems</span><p>Its distinct value is honesty after failure. Nothing else can say “outcome unknown” with evidence.</p></div></div>
+        <p><span class="eyebrow">Test</span> Give five people a prepared morning. Time the six first-screen questions in Cave versus Chat plus logs. If Overview isn’t where they act, cut it to Needs you and the readiness line.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Does it reduce load, or add another place to check?<svg class="ic ic-chev"><use href="#i-chev-right"/></svg></summary>
+      <div class="acc-body"><p><span class="eyebrow">Change</span> Cave is pull for detail and push only for exceptions. Each app shows a one-line status for its own runs with a link into Cave, so routine work never requires opening it.</p></div>
+    </details>
+    <details>
+      <summary>Are approvals understandable without specialist knowledge?<svg class="ic ic-chev"><use href="#i-chev-right"/></svg></summary>
+      <div class="acc-body">
+        <p><span class="eyebrow">Change</span> Consequences come from Coven-maintained templates per action type, not the familiar’s free text.</p>
+        <p><span class="eyebrow">Test</span> Show six cards to people who don’t write code. Ask what will happen and how to undo it. Rewrite any card that is misread.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Could navigation grow back into the all-purpose app?<svg class="ic ic-chev"><use href="#i-chev-right"/></svg></summary>
+      <div class="acc-body"><p><span class="eyebrow">Change</span> A written admission rule: a new surface must answer a question none of the six answers, and must not need an editor. Six is a ceiling.</p></div>
+    </details>
+    <details>
+      <summary>Is customization improving work or complicating support?<svg class="ic ic-chev"><use href="#i-chev-right"/></svg></summary>
+      <div class="acc-body"><p><span class="eyebrow">Change</span> The active saved view is named in the bar, and “Reset to standard” is one click. Meanings are locked; only arrangement moves. Links carry Cave’s state, so a shared link reproduces what you saw.</p></div>
+    </details>
+    <details>
+      <summary>Can people tell a stopped process from completed work?<svg class="ic ic-chev"><use href="#i-chev-right"/></svg></summary>
+      <div class="acc-body">
+        <p><span class="eyebrow">Change</span> Only a receipt produces the solid check. Stopped, interrupted and unknown never use green.</p>
+        <p><span class="eyebrow">Test</span> Show a stopped and a committed row side by side; ask “is this done?”. Any confusion is a design failure.</p>
+      </div>
+    </details>
+  </div>
+  <div class="block">
+    <h3>The alternative: a strictly read-only Cave</h3>
+    <div class="cols">
+      <div class="panel"><span class="eyebrow">What it buys</span><p>No submit path to get wrong, simpler authentication, screenshots that can’t be mistaken for a control surface.</p></div>
+      <div class="panel"><span class="eyebrow">What it costs</span><p>Approvals move to Chat, the originating app and the phone; revoking moves to Integrations. Cave becomes a place to discover problems you can’t act on.</p></div>
+    </div>
+    <div class="voices">
+      <div class="voice"><span class="who">Systems</span><p>Read-only is defensible for a first version: fewer authority paths, fewer ways to lie.</p></div>
+      <div class="voice voice-d"><span class="who">Design</span><p>Then every exception must deep-link to the exact place it can be resolved, or it’s a dead end.</p></div>
+    </div>
+    <p><span class="tag tag-prop">Proposal</span> Keep decisions in Cave, only for actions Coven exposes as supported, authenticated decisions. If that isn’t ready, ship read-only with exact deep links, rather than adding another service to avoid the choice.</p>
+  </div>
+</section>
+
+<!-- ================= 08 DONE ================= -->
+<section class="cv-sec ref" id="done" data-progress>
+  <div class="sec-head"><span class="eyebrow">08</span><h2>A shared picture of “done”</h2></div>
+  <p class="definition">Cave is a calm window onto Coven. It opens on what needs you, names who is acting and where, shows evidence in place, and lets you make bounded decisions whose outcomes it reports honestly. It hands real work to the app that owns it, and when things break it says what is known, what is stale and what is uncertain, and never more.</p>
+  <div class="block">
+    <h3>Acceptance criteria</h3>
+    <ol class="accept">
+      <li><b>Identify the acting familiar and where it runs</b><small>From the bar alone, within five seconds, on any surface.</small></li>
+      <li><b>Understand what needs attention</b><small>Including items elsewhere, without opening another surface.</small></li>
+      <li><b>Inspect evidence inline</b><small>From a plain status to attempt, source and receipt without leaving Activity.</small></li>
+      <li><b>Make or decline a bounded decision</b><small>Explain what it will do and how to undo it before clicking.</small></li>
+      <li><b>Tell stale from committed</b><small>During a disconnection, say which rows are confirmed and which are last-known.</small></li>
+      <li><b>Move into a specialist app without losing context</b><small>A deep link lands on the exact object; access is checked again there.</small></li>
+      <li><b>Understand recovery without being misled</b><small>Sort runs into confirmed, resumed and unknown; never read unknown as done.</small></li>
+    </ol>
+  </div>
+  <div class="segbox" data-segtabs>
+    <div class="block-h">
+      <h3>Vision and first version</h3>
+      <div class="seg" role="tablist" aria-label="Scope">
+        <button type="button" role="tab" data-seg="v1" aria-selected="true">Smallest polished version</button>
+        <button type="button" role="tab" data-seg="vision" aria-selected="false">Enduring vision</button>
+      </div>
+    </div>
+    <div data-seg-panel="v1">
+      <ul class="listx ok">
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>The bar: familiar, workspace, core, as-of time</li>
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Overview: Needs you, Running, Committed, readiness</li>
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Activity with inline expansion and the evidence panel</li>
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>All nine states, including stale, reconciling and unknown</li>
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Approvals for one supported action type, end to end</li>
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Deep links to Chat and Research, with previews</li>
+      </ul>
+    </div>
+    <div data-seg-panel="vision" hidden>
+      <ul class="listx ok">
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>All six surfaces, with Trends analytics in Activity</li>
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Continuity ledger with memory actions through Memory</li>
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Connections with revoke</li>
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Command palette, saved views and notification rules</li>
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Mobile companion for exceptions and supported decisions</li>
+        <li><svg class="ic ic-sm"><use href="#i-check"/></svg>Observation of Modex and Orchestration runs</li>
+      </ul>
+    </div>
+  </div>
+  <div class="closing">
+    <span class="eyebrow">The question to close on</span>
+    <p class="big">What could we remove from this design while making its central promise clearer?</p>
+    <p class="muted cap">Candidates to argue about: the Trends view, panel arrangement, artifact previews. Each is useful; none is the promise.</p>
+  </div>
+</section>
+
+</div>
+<script src="vendor/d3.min.js"></script>
+<script src="data.js"></script>
+<script src="dash-shim.js"></script>
+<script src="../src/cave.js"></script>
+
+</div>
+</body>
+</html>
