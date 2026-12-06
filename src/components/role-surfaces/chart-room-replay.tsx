@@ -202,7 +202,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     </div>
     <p aria-live={playing ? "off" : "polite"}>{currentSummary}</p>
     <div className="cr-replay-map" tabIndex={0} aria-label="Scrollable historical graph">
-      <svg width={size.width} height={size.height} role="img" aria-label={`Historical graph with ${frame.length} tasks`}>
+      <svg width={size.width} height={size.height} role="group" aria-label={`Historical graph with ${frame.length} tasks`}>
         <defs><marker id={arrowId} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto">
           <path d="M0 0 L10 5 L0 10 Z" fill="var(--muted-foreground)"/>
         </marker></defs>
@@ -219,9 +219,23 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
           }
           return <line key={step.id + "/" + dep.id} data-state={dep.state} markerEnd={`url(#${arrowId})`} x1={source.x + 176} y1={source.y + 26} x2={target.x} y2={target.y + 26}><title>{dep.label} · {dep.state}</title></line>;
         }))}
-        {frame.map(step => {
+        {frame.map((step, position) => {
           const p = positions.get(step.id)!;
-          return <g key={step.id} transform={`translate(${p.x + 1} ${p.y + 1})`} data-changed={index > 0 && revision.steps.some(s => s.id === step.id)}>
+          return <g key={step.id} role="button" aria-label={`Inspect ${step.title}`} aria-pressed={chosen?.id === step.id}
+            tabIndex={(chosen ? chosen.id === step.id : position === 0) ? 0 : -1}
+            onClick={() => inspectRelated(step.id)}
+            onKeyDown={event => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                inspectRelated(step.id);
+              } else if (["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
+                event.preventDefault();
+                const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
+                const next = forward ? event.currentTarget.nextElementSibling : event.currentTarget.previousElementSibling;
+                if (next instanceof SVGElement && next.getAttribute("role") === "button") next.focus();
+              }
+            }}
+            transform={`translate(${p.x + 1} ${p.y + 1})`} data-changed={index > 0 && revision.steps.some(s => s.id === step.id)}>
             <title>{step.title}</title><rect width={176} height={52} rx={8}/>
             <text x={10} y={21}>{step.title.length > 22 ? step.title.slice(0, 21) + "…" : step.title}</text>
             <text x={10} y={41}>{step.status}</text>
@@ -230,7 +244,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       </svg>
     </div>
     {frame.some(step => step.dependencies.some(dep => dep.taskId && stepsById.has(dep.taskId))) && <small>Arrows point to dependent tasks. Dashed lines show resolved dependencies.</small>}
-    <label>Inspect a step <select ref={inspectorSelect} value={chosen?.id ?? ""} onChange={e => setSelected(e.target.value)}>
+    <label>Inspect a step <select ref={inspectorSelect} value={chosen?.id ?? ""} onChange={e => { setPlaying(false); setSelected(e.target.value); }}>
       <option value="">Choose a step</option>{frame.map(step => <option key={step.id} value={step.id}>{step.title}</option>)}
     </select></label>
     {chosen && <section aria-label="Recorded step"><h3>{chosen.title}</h3><Button disabled={openingLive} onClick={() => void returnLive(true)}>Return to live step</Button><p>{chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>

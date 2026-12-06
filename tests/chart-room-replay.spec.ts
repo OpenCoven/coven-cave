@@ -63,7 +63,13 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(replay.locator("svg").getByText("Referenced before first appearance · unresolved", { exact: true })).toHaveCount(1);
   await expect(slider).toHaveAttribute("aria-valuetext", /^Revision 1 · /);
   const picker = replay.getByLabel("Inspect a step");
-  await picker.selectOption(submit.id);
+  const graph = replay.getByRole("group", { name: "Historical graph with 2 tasks" });
+  await graph.getByRole("button", { name: "Inspect Review proposal" }).press("ArrowRight");
+  const submitNode = graph.getByRole("button", { name: "Inspect Submit proposal" });
+  await expect(submitNode).toBeFocused();
+  await submitNode.press("Enter");
+  await expect(picker).toBeFocused();
+  await expect(submitNode).toHaveAttribute("aria-pressed", "true");
   await replay.getByText("Handoff reference", { exact: true }).click();
   await expect(replay.getByText("proposal-handoff", { exact: true })).toBeVisible();
   const schedule = replay.getByLabel("Recorded schedule");
