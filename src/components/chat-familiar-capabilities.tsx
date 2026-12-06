@@ -216,7 +216,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
     {
       value: "",
       label: familiar.model === "" || runtimeModelInventory.defaultOwner === "runtime"
-        ? "Runtime default"
+        ? "Harness default"
         : "Cave default",
       detail: inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading),
     },
@@ -249,7 +249,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
   return <>
         <div className="familiar-tab__props">
           <StandardSelect
-            label="Runtime"
+            label="Harnesses"
             value={runtimeValue}
             onChange={(v) => void bind({ harness: v, model: modelForRuntimeSwitch(v) })}
             options={runtimeOptions}

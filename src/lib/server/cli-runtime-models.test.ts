@@ -36,6 +36,7 @@ assert.deepEqual(normalizeCliRuntimeModels("claude", [
 const methods: string[] = [];
 const signals: string[] = [];
 let spawns = 0;
+let primaryModel = "gpt-6.1-sol";
 const spawnImpl = ((_command: string, _args: string[], options: { env: NodeJS.ProcessEnv }) => {
   spawns++;
   assert.equal(options.env.TEST_SCOPE, "a");
@@ -52,7 +53,7 @@ const spawnImpl = ((_command: string, _args: string[], options: { env: NodeJS.Pr
     else if (request.method === "model/list") response = {
       id: request.id,
       result: {
-        data: [{ model: request.params.cursor ? "gpt-6-astra" : "gpt-6.1-sol" }],
+        data: [{ model: request.params.cursor ? "gpt-6-astra" : primaryModel }],
         nextCursor: request.params.cursor ? null : "page-2",
       },
     };
@@ -84,6 +85,11 @@ await listCliRuntimeModels("codex", "nova", dependencies);
 assert.equal(spawns, 2, "familiar scopes do not share cached inventories");
 assert.deepEqual((await listCliRuntimeModels("claude", "sage", dependencies)).models,
   [{ id: "anthropic/claude-opus-5-5", label: "claude-opus-5-5" }]);
+primaryModel = "gpt-7-sol";
+const updated = await listCliRuntimeModels("codex", "sage", { ...dependencies, forceRefresh: true });
+assert.equal(updated.provenance, "live");
+assert.deepEqual(updated.models.map(model => model.id), ["openai/gpt-7-sol", "openai/gpt-6-astra"]);
+assert.deepEqual((await listCliRuntimeModels("codex", "sage", dependencies)).models, updated.models);
 assert.ok(signals.every((signal) => signal === "SIGTERM"));
 
 clearCliRuntimeModelCache();

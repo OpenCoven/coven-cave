@@ -173,7 +173,7 @@ import {
 } from "@/lib/initial-prompt-handoff";
 import { useCopy } from "@/lib/use-copy";
 import { authRecoveryHarness, parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
-import { isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
+import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { ComposerModelPopover, runtimeModelLabel } from "@/components/composer-runtime-chip";
 import type { ComposerModelInventory } from "@/components/model-inventory-feedback";
 import type { RuntimeModelOption } from "@/lib/runtime-models";
@@ -1357,14 +1357,14 @@ function UsageLimitFixRow({
   const { announce } = useAnnouncer();
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const exhaustedModel = model ? runtimeModelLabel(model, modelOptions) ?? model : "the runtime default model";
+  const exhaustedModel = model ? runtimeModelLabel(model, modelOptions) ?? model : "the harness default model";
   const otherModels = useMemo(
     () => modelOptions.filter((option) => option.id !== model),
     [modelOptions, model],
   );
   const pick = (next: string | null) => {
     const id = next ?? "";
-    const label = id ? runtimeModelLabel(id, modelOptions) ?? id : "the runtime default model";
+    const label = id ? runtimeModelLabel(id, modelOptions) ?? id : "the harness default model";
     announce(`Retrying with ${label} for this message.`);
     onPickModel(id);
   };
@@ -1397,10 +1397,10 @@ function UsageLimitFixRow({
         modelInventory={modelInventory}
         onPickModel={(id) => { if (id) pick(id); }}
       />
-      <button type="button" disabled={busy} onClick={() => pick(null)} className={buttonClassName}>
+      {!localCodexBackendInfo(harnessId ?? "") && <button type="button" disabled={busy} onClick={() => pick(null)} className={buttonClassName}>
         <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-        Use runtime default
-      </button>
+        Use harness default
+      </button>}
       {harnessId === "claude" && onManageUsage ? (
         <button type="button" onClick={onManageUsage} className={buttonClassName}>
           <Icon name="ph:arrow-square-out" width={11} aria-hidden />
@@ -4410,10 +4410,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           value: composerModelValue,
           showUnlistedValue: true,
           options: [
-            {
-              value: "",
-              label: "Runtime default",
-            },
+            ...(localCodexBackendInfo(modelHarness ?? "") ? [] : [{ value: "", label: "Harness default" }]),
             ...composerModelOptions.map((m) => ({ value: m.id, label: m.label })),
           ],
           onChange: (id: string) => handleSelectModel(id || null),
@@ -5385,7 +5382,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }
       if (isRuntimeDefaultModelArg(args)) {
         handleSelectModel(null);
-        appendSystem("Model reset to the runtime default.");
+        appendSystem("Model reset to the harness default.");
         setInput("");
         return true;
       }
@@ -5745,7 +5742,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         return;
       }
       if (!runtimeSaved) {
-        setError("Runtime selection could not be saved; message not sent.");
+        setError("Harness selection could not be saved. Your message was not sent.");
         return;
       }
     }

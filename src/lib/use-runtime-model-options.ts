@@ -133,7 +133,7 @@ function isInventoryResponse(
       typeof option.id === "string" &&
       typeof option.label === "string"
     ) &&
-    (value.discoveryIssue === undefined || ["discovery-failed", "runtime-managed", "remote-runtime", "local-only", "profile-managed", "local-server-unavailable", "local-endpoint-invalid", "local-no-tool-models", "local-models-on-other-computers", "local-models-in-cloud"].includes(value.discoveryIssue)) &&
+    (value.discoveryIssue === undefined || ["no-models", "discovery-failed", "runtime-managed", "remote-runtime", "local-only", "profile-managed", "local-server-unavailable", "local-endpoint-invalid", "local-no-tool-models", "local-models-on-other-computers", "local-models-in-cloud"].includes(value.discoveryIssue)) &&
     typeof value.provenance === "string" &&
     PROVENANCE.has(value.provenance as RuntimeModelInventoryProvenance) &&
     typeof value.freshness === "string" &&
@@ -189,7 +189,8 @@ export function useRuntimeModelInventory(
   const inventoryRequestGenerationRef = useRef(0);
   const dynamicInventory = DYNAMIC_INVENTORY_RUNTIMES.has(canonicalRuntime);
 
-  const refresh = useCallback(() => {
+  const explicitRefreshKey = useRef<string | null>(null);
+  const scheduleRefresh = useCallback(() => {
     if (!dynamicInventory) return;
     inventoryRequestGenerationRef.current += 1;
     setRuntimeInventory((current) => current.key === inventoryKey
@@ -198,7 +199,12 @@ export function useRuntimeModelInventory(
     setRefreshRevision((revision) => revision + 1);
   }, [dynamicInventory, inventoryKey]);
 
-  usePausablePoll(refresh, INVENTORY_REFRESH_MS, { enabled: dynamicInventory });
+  const refresh = useCallback(() => {
+    explicitRefreshKey.current = inventoryKey;
+    scheduleRefresh();
+  }, [inventoryKey, scheduleRefresh]);
+
+  usePausablePoll(scheduleRefresh, INVENTORY_REFRESH_MS, { enabled: dynamicInventory });
 
   // Runtime/profile edits are persisted before this event is dispatched.
   // Re-read the same key immediately so an optimistic Hermes request that
@@ -236,22 +242,34 @@ export function useRuntimeModelInventory(
     const params = new URLSearchParams();
     if (inventoryFamiliarId) params.set("familiarId", inventoryFamiliarId);
     if (remoteExecution) params.set("remote", "true");
+    if (explicitRefreshKey.current === inventoryKey) params.set("refresh", "1");
+    explicitRefreshKey.current = null;
     const base = `/api/runtime-models/${encodeURIComponent(canonicalRuntime)}`;
     const url = params.size ? `${base}?${params.toString()}` : base;
     void fetch(url, { cache: "no-store", signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: ModelResponse | null) => {
+      .then(async (res) => {
+        if (res.status >= 500) throw new Error("Discovery unavailable");
+        const json: ModelResponse | null = res.ok ? await res.json() : null;
         if (cancelled || requestGeneration !== inventoryRequestGenerationRef.current) return;
+        const inventory = isInventoryResponse(json, canonicalRuntime, inventoryFamiliarId) ? json : fallback;
+        if (inventory !== fallback && inventory.discoveryIssue === "discovery-failed") {
+          throw new Error("Model discovery failed");
+        }
         setRuntimeInventory({
           key: inventoryKey,
-          inventory: isInventoryResponse(json, canonicalRuntime, inventoryFamiliarId) ? json : fallback,
+          inventory,
           loading: false,
         });
       })
       .catch(() => {
-        if (!cancelled && requestGeneration === inventoryRequestGenerationRef.current) {
-          setRuntimeInventory({ key: inventoryKey, inventory: fallback, loading: false });
-        }
+        if (cancelled || requestGeneration !== inventoryRequestGenerationRef.current) return;
+        setRuntimeInventory(current => {
+          const previous = current.key === inventoryKey ? current.inventory : null;
+          const inventory: RuntimeModelInventory = previous?.models.length
+            ? { ...previous, provenance: "cached", freshness: "cached", refreshState: "degraded", availability: "degraded", discoveryIssue: "discovery-failed" }
+            : fallback;
+          return { key: inventoryKey, inventory, loading: false };
+        });
       })
       .finally(() => clearTimeout(timeout));
     return () => {

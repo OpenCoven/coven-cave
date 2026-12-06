@@ -476,7 +476,7 @@ export function QuickChatComposer({
           }
           if (isRuntimeDefaultModelArg(args)) {
             onModelOverrideChange?.("");
-            onLocalNote?.("Model reset to the Runtime default for this thread.");
+            onLocalNote?.("Model reset to the Harness default for this thread.");
             return;
           }
           const id = resolveModelArg(

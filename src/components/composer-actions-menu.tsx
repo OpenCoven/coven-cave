@@ -241,7 +241,7 @@ export function ComposerActionsMenu({
                 <PopoverSeparator />
                 <AddMenuRow
                   icon="ph:sliders-horizontal"
-                  label="Runtime…"
+                  label="Harnesses"
                   hint={context.runtimeName}
                   onSelect={() => openContextPicker("runtime")}
                 />

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
+import { runtimeModelInventoryScope } from "../src/lib/runtime-models";
 import { holdMilestoneToast } from "./fixtures/inbox-toast";
 
 test.beforeEach(async ({ page }) => {
@@ -57,6 +58,17 @@ test("project panes send through their own familiar and retain the focused conve
       },
     }),
   );
+  let releaseSage!: () => void;
+  const sageReady = new Promise<void>(resolve => { releaseSage = resolve; });
+  await page.route("**/api/runtime-models/codex?*", async route => {
+    const familiar = new URL(route.request().url()).searchParams.get("familiarId");
+    if (familiar === "sage") await sageReady;
+    await route.fulfill({ json: {
+      ok: true, runtime: "codex", models: [{ id: `openai/${familiar}`, label: `${familiar} inventory` }],
+      scope: runtimeModelInventoryScope("codex", familiar), provenance: "live", freshness: "fresh",
+      refreshState: "ready", availability: "available", defaultOwner: "runtime", allowCustom: false,
+    } });
+  });
   const sends: Record<string, unknown>[] = [];
   await page.route("**/api/chat/send", (route) => {
     const request = route.request().postDataJSON();
@@ -109,6 +121,18 @@ test("project panes send through their own familiar and retain the focused conve
   const nova = page.getByRole("region", { name: "Pane 2, Nova", exact: true });
   await expect(nova.getByText("Existing proposal notes.", { exact: true })).toBeVisible();
   await expect(nova.locator(".cave-chat-transcript")).toHaveCSS("background-image", "none");
+  const menu = page.getByRole("menu", { name: "Model", exact: true });
+  await nova.getByRole("button", { name: /change model/ }).click();
+  await expect(menu.getByRole("menuitemradio", { name: /nova inventory/ })).toBeVisible();
+  releaseSage();
+  await page.keyboard.press("Escape");
+  await sage.getByRole("button", { name: /change model/ }).click();
+  await expect(menu.getByRole("menuitemradio", { name: /sage inventory/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await nova.getByRole("button", { name: /change model/ }).click();
+  await expect(menu.getByRole("menuitemradio", { name: /nova inventory/ })).toBeVisible();
+  await expect(menu.getByRole("menuitemradio", { name: /sage inventory/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   const closeGroup = workspace.getByRole("button", { name: "Close Alpha group" });
   await closeGroup.click();
   const confirmation = page.getByRole("dialog", { name: "Close Alpha in CMUX?" });
