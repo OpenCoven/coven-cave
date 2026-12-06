@@ -11,6 +11,7 @@ import type { ChartStep } from "./chart-room-model";
 export function ChartRoomHandoff({ step, refresh }: { step: ChartStep; refresh: () => Promise<boolean> }) {
   const { announce } = useAnnouncer();
   const requestId = useRef("");
+  const [manualCopyId, setManualCopyId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   async function prepare(event: FormEvent<HTMLFormElement>) {
@@ -41,24 +42,29 @@ export function ChartRoomHandoff({ step, refresh }: { step: ChartStep; refresh: 
     } finally { setBusy(false); }
   }
   const handoff = step.handoff;
+  const packet = handoff ? [
+    `Task: ${step.title} (${step.id})`,
+    `From: ${handoff.sender}`, `To: ${handoff.recipient}`,
+    `Requested action: ${handoff.instruction}`, `Handoff ID: ${handoff.id}`,
+    `Receipt marker: ${handoff.marker ?? "No marker recorded"}`,
+    `Prepared: ${handoff.preparedAt}`,
+    handoff.marker ? "Please acknowledge receipt with the handoff ID and receipt marker. Record your decision separately." :
+      "Please reference the handoff ID in your reply.",
+  ].join("\n") : "";
   return <details className="cr-claim-list" open={handoff ? true : undefined}>
     <summary className="focus-ring">{handoff ? "Handoff · Prepared, unsent" : "Prepare a handoff"}</summary>
     {handoff ? <div><strong>{handoff.instruction}</strong><p>Next move: {handoff.sender} sends to {handoff.recipient}.</p>
       <ChartRoomHandoffReference handoff={handoff} taskId={step.id}/>
       <Button variant="outline" density="compact" type="button" onClick={async () => {
-        const copied = await copyText([
-          `Task: ${step.title} (${step.id})`,
-          `From: ${handoff.sender}`, `To: ${handoff.recipient}`,
-          `Requested action: ${handoff.instruction}`, `Handoff ID: ${handoff.id}`,
-          `Receipt marker: ${handoff.marker ?? "No marker recorded"}`,
-          `Prepared: ${handoff.preparedAt}`,
-          handoff.marker ? "Please acknowledge receipt with the handoff ID and receipt marker. Record your decision separately." :
-            "Please reference the handoff ID in your reply.",
-        ].join("\n"));
-        const message = copied ? "Handoff copied for relay. Delivery is still pending." : "Copy failed. Select and copy the handoff details.";
+        const copied = await copyText(packet);
+        setManualCopyId(copied ? null : handoff.id);
+        const message = copied ? "Handoff copied for relay. Delivery is still pending." : "Copy failed. Select and copy the relay text below.";
         setStatus(message);
         announce(message, copied ? "polite" : "assertive");
-      }}>Copy handoff for relay</Button></div> :
+      }}>Copy handoff for relay</Button>
+      {manualCopyId === handoff.id && <label>Relay text
+        <textarea readOnly rows={7} value={packet} onFocus={event => event.currentTarget.select()} />
+      </label>}</div> :
       <form onSubmit={prepare}>
         <label>Sender <input name="sender" defaultValue={step.owner ?? ""} maxLength={160} required /></label>
         <label>Recipient <input name="recipient" maxLength={160} required /></label>

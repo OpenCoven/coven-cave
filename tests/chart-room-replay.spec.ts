@@ -553,5 +553,12 @@ test("copying a prepared handoff for relay preserves its marker and delivery sta
     expect(packet).toContain(field);
   }
   await expect(dialog.getByText("Handoff · Prepared, unsent")).toBeVisible();
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new Error("Clipboard unavailable"); };
+    document.execCommand = () => false;
+  });
+  await dialog.getByRole("button", { name: "Copy handoff for relay" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Relay text" })).toHaveValue(packet!);
+  await expect(dialog.getByText("Copy failed. Select and copy the relay text below.")).toBeVisible();
   expect(writes).toEqual([]);
 });
