@@ -141,9 +141,10 @@ test("retained history begins at its actual revision and cannot seek earlier", a
   await prepareRoom(page, "navigator");
   const at = "2026-12-01T12:00:00Z";
   await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [] } }));
+  let baseline = 42;
   await page.route("**/api/board/replay?project=room", route => route.fulfill({ json: { stream: {
-    epoch: "retained", projectId: "room", baseline: { sequence: 42, at, steps: [] },
-    changes: [{ sequence: 43, at, steps: [] }],
+    epoch: "retained", projectId: "room", baseline: { sequence: baseline, at, steps: [] },
+    changes: [{ sequence: baseline + 1, at, steps: [] }],
   } } }));
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
@@ -163,6 +164,14 @@ test("retained history begins at its actual revision and cannot seek earlier", a
   await expect(replay.getByText(/Reviewed through revision 42/)).toBeVisible();
   await replay.getByRole("button", { name: "Go to first unreviewed revision" }).click();
   await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 43 · /);
+  baseline = 46;
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  await replay.getByText("Review progress", { exact: true }).click();
+  await expect(replay.getByText("Unreviewed revisions have expired. The earliest available revision is 46.")).toBeVisible();
+  await replay.getByRole("button", { name: "Go to earliest available revision" }).click();
+  await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 46 · /);
 });
 
 test("arrow keys traverse a branched graph without changing selection", async ({ page }) => {

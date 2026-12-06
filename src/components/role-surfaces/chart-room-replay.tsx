@@ -76,6 +76,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
   });
   const [reviewError, setReviewError] = useState(false);
   const firstUnreviewed = reviewed === null ? -1 : revisions.findIndex(item => item.sequence > reviewed);
+  const reviewGap = reviewed !== null && reviewed + 1 < stream.baseline.sequence;
   function markReviewed() {
     try {
       localStorage.setItem(reviewKey, String(revision.sequence));
@@ -181,8 +182,9 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       <summary className="focus-ring">Review progress</summary>
       <p role="status">{reviewed === null ? "Choose a revision to remember where you finished reviewing this project." :
         `Reviewed through revision ${reviewed}. ${firstUnreviewed < 0 ? "You’re up to date." : "Newer revisions are available."}`}</p>
+      {reviewGap && <p>Unreviewed revisions have expired. The earliest available revision is {stream.baseline.sequence}.</p>}
       <Button disabled={reviewed !== null && reviewed >= revision.sequence} onClick={markReviewed}>Mark reviewed through this revision</Button>
-      {firstUnreviewed >= 0 && <Button onClick={() => seek(firstUnreviewed)}>Go to first unreviewed revision</Button>}
+      {firstUnreviewed >= 0 && <Button onClick={() => seek(firstUnreviewed)}>{reviewGap ? "Go to earliest available revision" : "Go to first unreviewed revision"}</Button>}
       {reviewError && <p role="alert">Review progress could not be saved in this browser.</p>}
     </details>
     {liveError && <p role="alert">{liveError}</p>}
