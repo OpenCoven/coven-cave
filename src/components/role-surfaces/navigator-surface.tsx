@@ -1011,6 +1011,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
     .filter(step => step.stage !== "done" && step.handoff?.state === "prepared")
     .sort((a, b) => a.handoff!.preparedAt.localeCompare(b.handoff!.preparedAt) || a.id.localeCompare(b.id))[0], [scoped]);
   const sourceStep = followUp?.step ?? pendingHandoff;
+  const inspectionId = sourceStep?.id ?? proposals[0]?.stepId;
   const briefLine = owed
     ? `${owed.question}${owed.blocking.length > 0 ? ` — ${owed.blocking.length} step${owed.blocking.length > 1 ? "s" : ""} behind it` : ""}`
     : followUp
@@ -1585,10 +1586,10 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
               open={state.briefOpen}
               openPanel={state.bandPanel}
               briefLine={briefLine}
-              inspectAction={sourceStep ? {
-                label: followUp ? "Inspect wait" : "Inspect handoff",
+              inspectAction={inspectionId ? {
+                label: followUp ? "Inspect wait" : pendingHandoff ? "Inspect handoff" : proposals[0]?.kind === "cycle" ? "Inspect cycle" : "Inspect step",
                 open: () => {
-                  patch({ selectedId: sourceStep.id, briefOpen: false });
+                  patch({ selectedId: inspectionId, briefOpen: false });
                   setTraceOnly(false);
                 },
               } : undefined}
