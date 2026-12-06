@@ -62,7 +62,7 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => renderer?.unmount()); renderer = undefined; vi.unstubAllGlobals(); });
 async function renderGuide() {
   await act(async () => {
-    const element = createElement(LiveRegionProvider, null, createElement(FirstUseGuide, { familiars: [{ id: "nova", display_name: "Nova", role: "General", harness: "hermes" }], onManageFamiliars() {}, onUseDefaults, onStartChat }));
+    const element = createElement(LiveRegionProvider, null, createElement(FirstUseGuide, { rosterStatus: "ready", familiars: [{ id: "nova", display_name: "Nova", role: "General", harness: "hermes" }, { id: "sage", display_name: "Sage", role: "Research", harness: "hermes" }], onUseDefaults, onStartChat }));
     if (renderer) renderer.update(element); else renderer = create(element);
   });
 }
@@ -105,7 +105,6 @@ test("another runtime's completed install cannot mark the selected runtime ready
 test("changing the assistant during fresh setup keeps a single acting familiar", async () => {
   payload().state = createQuickStartState();
   await renderGuide();
-  await act(async () => renderer!.root.findByType(FirstUseAssistantPicker).props.onCreated({ id: "sage", display_name: "Sage", harness: "hermes" }));
   await act(async () => renderer!.root.findByType(FirstUseAssistantPicker).props.onSelect("nova"));
   expect(button("Back to assistants")).toBeDefined();
   const checked = renderer!.root.findAllByType("input").filter((entry: { props: { type: string; checked: boolean } }) => entry.props.type === "checkbox" && entry.props.checked);
@@ -114,8 +113,7 @@ test("changing the assistant during fresh setup keeps a single acting familiar",
 test("resuming an assistant change retains saved members and includes the selected actor", async () => {
   await renderGuide();
   await act(async () => button("Back to assistants").props.onClick());
-  await act(async () => renderer!.root.findByType(FirstUseAssistantPicker).props.onCreated({ id: "sage", display_name: "Sage", harness: "hermes" }));
-  await act(async () => button("Choose a project").props.onClick());
+  await act(async () => renderer!.root.findByType(FirstUseAssistantPicker).props.onSelect("sage"));
   fixture.firstUse.open = false; await renderGuide();
   fixture.firstUse.open = true; await renderGuide();
   const members = renderer!.root.findAllByType("input").filter((entry: { props: { type: string } }) => entry.props.type === "checkbox");
@@ -131,28 +129,6 @@ test("blocked browser storage cannot complete setup with an unsaved access choic
   expect(payload().state.step).toBe("project");
   expect(onUseDefaults).not.toHaveBeenCalled();
   expect(text()).toContain("Couldn't save your access choice");
-});
-
-test("an uncertain familiar creation waits for authoritative refresh before retrying", async () => {
-  let creates = 0;
-  const created = vi.fn();
-  const refreshed = vi.fn(async () => []);
-  vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
-    if (url === "/api/harnesses") return Response.json({ harnesses: [{ id: "codex", installed: true, chatSupported: true }] });
-    if (url === "/api/familiars" && options?.method === "POST") { creates++; return Response.json({ ok: false, error: "Connection lost" }, { status: 503 }); }
-    throw new Error(`Unexpected request: ${url}`);
-  });
-  await act(async () => { renderer = create(createElement(LiveRegionProvider, null, createElement(FirstUseAssistantPicker, { familiars: [], selectedId: "", busy: false, onSelect() {}, onCreated: created, onRefresh: refreshed, onAdvanced() {} }))); });
-  const submit = renderer!.root.findByType("form").props.onSubmit;
-  await act(async () => {
-    submit({ preventDefault() {} });
-    submit({ preventDefault() {} });
-  });
-  expect(creates).toBe(1); expect(created).not.toHaveBeenCalled();
-  expect(button("Create familiar").props.disabled).toBe(true);
-  await act(async () => button("Check creation").props.onClick());
-  expect(refreshed).toHaveBeenCalledOnce();
-  expect(button("Create familiar").props.disabled).toBe(false);
 });
 
 test("the interactive preview reads a chosen file as the human without granting or dispatching", async () => {

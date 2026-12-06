@@ -205,11 +205,13 @@ test("conversation setup keeps the draft and footer available during timeout rec
   expect(f.sends).toEqual([]);
 });
 
-test("workspace setup offers one keyboard-accessible familiar form and focuses its result", async ({ page }, info) => {
+test("empty workspace setup hands off to Summon and waits for an explicit roster selection", async ({ page }) => {
   const f = await fixture(page);
   let created = false;
-  await page.route("**/api/familiars**", (route) => {
+  let posts = 0;
+  await page.route("**/api/familiars**", route => {
     if (route.request().method() === "POST") {
+      posts++;
       expect(route.request().postDataJSON().familiar).toMatchObject({ id: "nova", displayName: "Nova", harness: "codex" });
       created = true;
       return route.fulfill({ json: { ok: true, id: "nova" } });
@@ -218,58 +220,31 @@ test("workspace setup offers one keyboard-accessible familiar form and focuses i
   });
   await page.goto("/");
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
-  await expect(guide.getByRole("heading", { name: "Create a familiar" })).toBeVisible();
-  await expect(guide.getByRole("button", { name: "Choose a project" })).toHaveCount(0);
-  const codex = guide.getByRole("radio", { name: "Codex", exact: true });
-  await expect(codex).toBeChecked();
-  const name = guide.getByRole("textbox", { name: "Familiar name" });
-  await expect(name).toBeVisible();
-  const runtime = guide.getByRole("radiogroup", { name: "Harness" });
-  const form = guide.locator(".first-use-create-form");
-  await expect.poll(async () => Math.abs((await runtime.boundingBox())!.width - (await form.boundingBox())!.width)).toBeLessThanOrEqual(1);
-  await guide.screenshot({ animations: "disabled", path: info.outputPath("create-familiar.png") });
-  const scroll = guide;
-  expect(await scroll.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  await codex.focus();
-  await codex.press("ArrowRight");
-  const claude = guide.getByRole("radio", { name: "Claude Code" });
-  await expect(claude).toBeChecked();
-  await claude.press("ArrowLeft");
-  await name.fill("Nova");
-  await expect(guide.locator(".setup-id-preview")).toContainText("Nova");
-  await name.press("Enter");
-  const createdFamiliar = guide.getByRole("button", { name: /^Nova/ });
-  await expect(createdFamiliar).toBeFocused();
-  await expect(createdFamiliar).toHaveAttribute("aria-pressed", "true");
-  await createdFamiliar.press("Enter");
+  const summon = guide.getByRole("button", { name: "Summon a familiar" });
+  await expect(guide.getByRole("textbox", { name: "Familiar name" })).toHaveCount(0);
+  await summon.click();
+  const circle = page.getByRole("dialog", { name: "Summoning circle" });
+  await expect(guide).toHaveCount(0);
+  await circle.getByRole("button", { name: "Cancel" }).click();
+  await expect(summon).toBeVisible();
+  expect(posts).toBe(0);
+  await summon.click();
+  await circle.getByRole("radio", { name: /This Cave host/ }).click();
+  await circle.getByRole("radio", { name: /Codex/i }).click();
+  const next = circle.getByRole("button", { name: "Continue" });
+  await next.click();
+  await circle.getByPlaceholder("e.g. Wren").fill("Nova");
+  await circle.getByPlaceholder("A short description of this familiar’s focus.").fill("Plan projects.");
+  await next.click();
+  await next.click();
+  await circle.getByRole("button", { name: "Summon", exact: true }).click();
+  await circle.getByRole("button", { name: "Done" }).click();
+  await expect(summon).toHaveCount(0);
+  expect(posts).toBe(1);
+  expect(f.actions).toEqual([]);
+  await guide.getByRole("button", { name: /^Nova/ }).click();
   await expect.poll(() => f.getState().step).toBe("project");
-});
-
-test("a missing runtime installs in the assistant chooser only after explicit action", async ({ page }) => {
-  const f = await fixture(page);
-  let started = false, complete = false, installed = false;
-  const installs: unknown[] = [];
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [] } }));
-  await page.route("**/api/harnesses**", (route) => route.fulfill({ json: { ok: true, harnesses: [{ id: "codex", label: "Codex", installed, chatSupported: true }] } }));
-  await page.route("**/api/onboarding/install**", (route) => {
-    if (route.request().method() === "POST") { installs.push(route.request().postDataJSON()); started = true; return route.fulfill({ status: 202, json: { status: "started" } }); }
-    const target = new URL(route.request().url()).searchParams.get("target");
-    if (!target) return route.fulfill({ json: { status: "idle", npmBusy: started && !complete, npmBusyLabel: "Codex" } });
-    if (target === "codex" && started) { installed = complete; return route.fulfill({ json: complete ? { status: "done", ok: true } : { status: "running" } }); }
-    return route.fulfill({ json: { status: "idle" } });
-  });
-  await page.goto("/?mode=home");
-  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
-  await expect(guide.getByRole("button", { name: "Install Codex", exact: true })).toBeEnabled();
-  expect(installs).toEqual([]);
-  await guide.getByRole("button", { name: "Install Codex", exact: true }).click();
-  await expect.poll(() => installs.length).toBe(1);
-  expect(installs[0]).toEqual({ target: "codex", confirmInstall: true });
-  await expect(guide.getByRole("button", { name: "Installing Codex…", exact: true })).toBeDisabled();
-  complete = true;
-  await expect(guide.getByRole("button", { name: "Create familiar", exact: true })).toBeEnabled({ timeout: 15_000 });
-  await expect(guide).toContainText("Sign in if requested when you first send a message.");
-  expect(f.sends).toEqual([]);
+  expect(posts).toBe(1);
 });
 
 test("short setup retains the first failed request for Retry and Stop reaches cancellation", async ({ page }) => {

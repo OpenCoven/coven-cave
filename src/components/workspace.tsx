@@ -4762,8 +4762,8 @@ export function Workspace() {
 
       <FirstUseGuide
         familiars={resolvedFamiliars}
+        rosterStatus={familiarRosterLoading ? "loading" : familiarRosterLoadedSuccessfully ? "ready" : "failed"}
         canShow={onboardingResolved && !onboardingOpen}
-        onManageFamiliars={() => setMode("agents")}
         onFamiliarsChange={() => { void loadFamiliars({ fresh: true }); }}
         onOpenCommands={() => {
           firstUse.closeGuide();
