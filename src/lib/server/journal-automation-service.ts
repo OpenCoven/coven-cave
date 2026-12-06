@@ -42,6 +42,7 @@ import { callDaemon } from "@/lib/coven-daemon";
 import { caveHome } from "@/lib/coven-paths";
 import { dateSlug } from "@/lib/daily-report";
 import { ensureFamiliarJournalDir, isJournalFamiliarId, readJournalEntry } from "@/lib/server/journal-store";
+import { JOURNAL_CONTEXT_SCRIPT, installRoutineScript } from "@/lib/server/routine-scripts";
 
 export type JournalRoutineView = CovenantAutomation & { hour: number | null; minute: number | null; revision?: number; reviewedSource?: ReviewedAutomationSource };
 
@@ -94,6 +95,8 @@ export type JournalAutomationDeps = {
   boardPath?: string | null;
   /** Reads a session's log lines; defaults to the daemon's /api/v1/sessions/<id>/log. */
   readSessionLog?: (sessionId: string) => Promise<Array<{ message?: unknown }>>;
+  /** Installs `journal-context.sh` and returns its path; defaults to `<caveHome>/routine-scripts`. */
+  installContextScript?: () => Promise<string>;
 };
 
 export type JournalAutomationPut = {
@@ -320,6 +323,9 @@ export async function saveJournalAutomation(
   }
   try {
     const journalDir = await (deps.ensureJournalDir ?? ensureFamiliarJournalDir)(input.familiar);
+    // The prompt runs this script as its one command; install it first so a
+    // run never names a script that isn't there.
+    const contextScriptPath = await (deps.installContextScript ?? (() => installRoutineScript(JOURNAL_CONTEXT_SCRIPT)))();
     const definition = await retainedJournalDefinition(journalDir, mutation.adoptionKey, input, async () => {
       const workspaceDir = deps.workspaceDir ? await deps.workspaceDir(input.familiar).catch(() => null) : null;
       const name = input.familiarName ?? input.familiar;
@@ -335,6 +341,7 @@ export async function saveJournalAutomation(
           journalDir,
           workspaceDir,
           boardPath: deps.boardPath === undefined ? path.join(/* turbopackIgnore: true */ caveHome(), "board.json") : deps.boardPath,
+          contextScriptPath,
         }),
         // An explicit choice wins; otherwise keep whatever the routine runs on
         // (it may have been switched in Routines), and only a new one defaults.
