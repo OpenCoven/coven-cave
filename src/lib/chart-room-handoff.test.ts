@@ -29,7 +29,11 @@ test("a corrected handoff can be retried without overwriting the original recipi
   assert.equal(first.status, 200);
   assert.deepEqual(retry, first);
   assert.equal((await board.prepareTaskHandoff(task.id, { ...corrected, recipient: "Another reviewer" })).status, 409);
+  // A stale full-card object can reach a typed patch through structural typing.
+  const staleCard = { ...task, title: "A stale edit", handoff: undefined };
+  await assert.rejects(board.updateCard(task.id, staleCard), /dedicated handoff or claim operation/);
   const stored = (await board.loadBoard()).cards.find(card => card.id === task.id);
+  assert.equal(stored?.title, task.title);
   assert.deepEqual(stored?.handoff, first.handoff);
   assert.equal(stored?.handoff?.state, "prepared");
   const history = await board.loadProjectReplay(null);

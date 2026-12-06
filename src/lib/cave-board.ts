@@ -1464,6 +1464,9 @@ async function updateCardLocked(
   // a toggle/add/remove on one element can never clobber a concurrent edit to
   // another (the full-array clobber the board audit flagged). The resolved
   // arrays then flow through the exact same normalization as plain patches.
+  if ("handoff" in patchWithOps || "claims" in patchWithOps) {
+    throw new Error("Use the dedicated handoff or claim operation to update task evidence.");
+  }
   const { ops, ...plain } = patchWithOps;
   const patch: Partial<Omit<Card, "id" | "createdAt">> = hasCardOps(ops)
     ? { ...plain, ...applyCardOps(current, ops, new Date().toISOString()) }
