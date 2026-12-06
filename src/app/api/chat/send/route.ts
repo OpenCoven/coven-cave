@@ -392,7 +392,7 @@ import {
   resolveFamiliarWorkspace,
   shouldRetryBlankCopilotResume,
 } from "./chat-send-runtime";
-import { claimGroupReply, GroupChatStoreError, recordGroupReplyRejection } from "@/lib/server/group-chat-store";
+import { claimGroupReply, GroupChatStoreError, recordGroupReplyRejection, revalidateGroupReplyLaunch } from "@/lib/server/group-chat-store";
 import { isLocalOrigin } from "@/lib/server/local-origin";
 import { resolveOpenClawGatewayOutcome } from "./openclaw-gateway-outcome";
 
@@ -2178,6 +2178,7 @@ async function postAdmittedChat(
     );
   }
   let groupAdmission = false;
+  let groupLaunch: { roomId: string; runId: string; projectRoot: string; permissionMode: "read" | "full" } | null = null;
   if (body.groupRoomId !== undefined) {
     if (!isLocalOrigin(req) || surfaceOrigin) {
       return Response.json({ ok: false, error: "Group Chat reply is unavailable." }, { status: 403 });
@@ -2186,13 +2187,20 @@ async function postAdmittedChat(
       return Response.json({ ok: false, error: "Invalid Group Chat reply." }, { status: 400 });
     }
     try {
-      const reserved = await claimGroupReply(body.groupRoomId, body.runId, body.familiarId);
+      const reserved = await claimGroupReply(body.groupRoomId, body.runId, body.familiarId, {
+        prompt: typeof body.prompt === "string" ? body.prompt : "",
+        attachmentCount: attachments.length,
+      });
       body.sessionId = reserved.sessionId;
       body.projectRoot = reserved.project.root;
       body.permissionMode = reserved.permissionMode;
       body.startNewConversation = true;
       body.noProject = false;
       groupAdmission = true;
+      groupLaunch = {
+        roomId: body.groupRoomId, runId: body.runId,
+        projectRoot: reserved.project.root, permissionMode: reserved.permissionMode,
+      };
       admission.groupReply = { roomId: body.groupRoomId, runId: body.runId };
     } catch (error) {
       if (error instanceof GroupChatStoreError) {
@@ -3308,6 +3316,15 @@ async function postAdmittedChat(
   });
   const omittedGrantCount = accessibleProjects.length - effectiveAccessibleProjects.length;
   const assertLaunchFoldersUnchanged = async () => {
+    // A Group Chat reply re-checks its room grants at the spawn boundary (#6700):
+    // access lost or narrowed to Read since the claim refuses this start.
+    if (groupLaunch) {
+      const refusal = await revalidateGroupReplyLaunch(groupLaunch.roomId, groupLaunch.runId, body.familiarId, {
+        projectRoot: groupLaunch.projectRoot,
+        permissionMode: body.permissionMode === "read" ? "read" : groupLaunch.permissionMode,
+      });
+      if (refusal) throw new ChatProjectLaunchError("project_access_denied", 403, refusal);
+    }
     if (sshRuntime) return;
     const currentProjects = await loadProjects();
     assertProjectFoldersUnchanged(currentProjects);
