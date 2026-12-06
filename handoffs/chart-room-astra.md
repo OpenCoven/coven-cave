@@ -16,3 +16,5 @@ Please review the planning vocabulary and evidence table in docs/chart-room/data
 One decision for Astra is whether a due external wait that blocks several tasks should ever outrank a human-attention flag that blocks none. The current precedence gives the human-attention flag priority. Review this case separately from an explicit approval gate, where the existing authority to act must be preserved.
 
 In the Chromium rehearsal, “Confirm project owner” had only a human-attention flag. A separate overdue partner response had three dependent tasks. The briefing displayed “Confirm project owner” with a single **Review in Board** action. Activating it brought the operator to Board, where the named task was visible. The browser observed zero Board PATCH requests during the interaction. This fixture establishes current behavior. Astra's policy decision is pending.
+
+The [five-step walkthrough](../docs/chart-room/data-contract.md#five-step-replay-walkthrough-for-the-isolated-production-preview) uses a persisted dossier claim. Compare revisions 21 and 22. The evidence changes from claimed to verified while the handoff stays prepared and the sender retains responsibility.
