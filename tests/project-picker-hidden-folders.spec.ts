@@ -34,9 +34,7 @@ test("the project folder picker hides dot folders until the reveal toggle is pre
   await page.route("**/api/sessions/list**", (route) =>
     route.fulfill({ json: { ok: true, sessions: [] } }),
   );
-  // One registered project, so the composer renders the project switcher this
-  // test opens the picker from. With none, the chrome is the first-project
-  // gate instead and the trigger below never appears.
+  // Nova can open the folder browser directly from the composer.
   await page.route("**/api/projects**", (route) =>
     route.fulfill({
       json: {
@@ -45,6 +43,7 @@ test("the project folder picker hides dot folders until the reveal toggle is pre
           {
             id: "existing-project",
             name: "Existing project",
+            access: "write",
             root: "/workspace/existing-project",
             createdAt: "2026-01-01T00:00:00.000Z",
             updatedAt: "2026-01-01T00:00:00.000Z",
@@ -103,7 +102,7 @@ test("the project folder picker hides dot folders until the reveal toggle is pre
   });
 
   await page.goto("/?mode=chat");
-  await page.getByRole("button", { name: "Project: Choose project — change project" }).click();
+  await page.getByRole("button", { name: /^Project: .*change project$/ }).click();
   await page.getByText("Add project…", { exact: true }).click();
 
   const dialog = page.getByRole("dialog", { name: "Choose a project folder" });

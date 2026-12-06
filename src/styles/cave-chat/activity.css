@@ -225,7 +225,7 @@
   background: color-mix(in oklch, var(--accent-presence) 7%, var(--bg-panel));
 }
 
-.cave-reasoning-block[data-streaming] > .cave-tool-summary {
+.cave-reasoning-block[data-streaming] > .ui-disclosure__header > .cave-tool-summary {
   color: var(--accent-presence);
 }
 
@@ -272,37 +272,16 @@
 /* One-off wrappers (data-one-off) render their summary hidden/inert — the
    shared display:flex above would override [hidden]{display:none}, so this
    scoped rule wins on specificity to keep the one-off summary truly invisible. */
-details[data-one-off] > .cave-tool-summary {
+[data-one-off] > button.cave-tool-summary {
   display: none;
 }
 
-.cave-tool-summary::-webkit-details-marker {
+button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   display: none;
 }
 
 /* chevron via pseudo */
-.cave-tool-summary::before {
-  content: '';
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  flex-shrink: 0;
-  background-color: currentColor;
-  opacity: 0.55;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' stroke='currentColor' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' stroke='currentColor' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  -webkit-mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  transition: transform var(--duration-fast) var(--ease-standard);
-}
 
-details[open] > .cave-tool-summary::before {
-  transform: rotate(90deg);
-}
 
 .cave-run-activity-context {
   max-height: min(28vh, 180px);
@@ -425,10 +404,6 @@ details[open] > .cave-tool-summary::before {
 .cave-progress-row::-webkit-details-marker { display: none; }
 .cave-progress-label { min-width: 0; overflow-wrap: anywhere; }
 .cave-progress-meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cave-progress-caret { color: var(--text-muted); transition: transform var(--duration-fast) var(--ease-standard); }
-.cave-progress-disclosure[open] .cave-progress-caret { transform: rotate(180deg); }
-.cave-progress-disclosure > summary { cursor: pointer; transition: background var(--duration-fast) var(--ease-standard); }
-.cave-progress-disclosure > summary:hover { background: var(--bg-hover); }
 
 .cave-progress-detail {
   min-width: 0;
@@ -451,17 +426,9 @@ details[open] > .cave-tool-summary::before {
 
 @keyframes cave-progress-spin { to { transform: rotate(360deg); } }
 
-@media (pointer: coarse) {
-  .cave-progress-disclosure > summary { min-height: var(--touch-target); align-items: center; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .cave-progress-step[data-running] .cave-progress-row > svg:first-child { animation: none; }
-  .cave-progress-caret,
-  .cave-progress-disclosure > summary,
-  .cave-tool-summary,
-  .cave-tool-block,
-  .cave-tool-summary::before { transition: none; }
+  .cave-tool-summary, .cave-tool-block { transition: none; }
 }
 
 /* A tool card. Standalone (the turn timeline, the edit-card strip under a
@@ -479,7 +446,7 @@ details[open] > .cave-tool-summary::before {
   transition: background var(--duration-fast) var(--ease-standard);
 }
 
-.cave-tool-block[open] {
+.cave-tool-block[data-expanded="true"] {
   padding-bottom: var(--space-2);
 }
 
@@ -488,7 +455,7 @@ details[open] > .cave-tool-summary::before {
   background: transparent;
 }
 
-.cave-work-line .cave-tool-block[open] {
+.cave-work-line .cave-tool-block[data-expanded="true"] {
   background: color-mix(in oklch, var(--bg-raised) 55%, transparent);
 }
 
@@ -1019,27 +986,16 @@ details[open] > .cave-tool-summary::before {
   .cave-chat-header-row:has(> .cave-chat-meta-line--reward) { animation: none; }
 }
 
-/* Inline remedy inside the offline meta line — a real button (keyboard
-   focusable) styled as a quiet text action so the notice stays one line. */
-.cave-chat-meta-line__action {
-  margin-left: 6px;
-  border-radius: var(--radius-sm);
-  padding: 0 var(--space-1);
-  color: var(--text-primary);
-  font-size: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
+/* Connectivity belongs to the server. Paused describes the conversation. */
+.cave-chat-meta-line__offline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
 }
-.cave-chat-meta-line__action:hover {
-  color: var(--accent-presence);
-}
-.cave-chat-meta-line__action:disabled {
-  color: var(--text-muted);
-  text-decoration: none;
-  cursor: default;
-}
+.cave-chat-meta-line__identity + .cave-chat-meta-line__offline { margin-inline-start: var(--space-2); }
+.cave-chat-header-row .ui-session-pill[data-state="paused"] { text-transform: none; }
 
 /* No context controls on the title row, and no strip beneath it (cave-zfmqm).
  *
@@ -1375,82 +1331,47 @@ details[open] > .cave-tool-summary::before {
   background: color-mix(in oklch, var(--bg-base) 60%, transparent);
 }
 
-/* The design's 37px control row. */
 .cave-find-band__controls {
   display: flex;
   flex-wrap: wrap;
-  min-height: 37px;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
 }
 
-.cave-find-band__glyph {
-  flex: 0 0 auto;
-  color: var(--text-muted);
-}
-
-.cave-find-band__input {
+.cave-find-band__query {
   min-width: min(100%, 10rem);
-  min-height: var(--space-6);
   flex: 1 1 10rem;
-  border: 0;
-  background: transparent;
-  outline: none;
-  color: var(--text-primary);
-  font-size: var(--text-sm);
-  line-height: 20px;
 }
 
-.cave-find-band__input:focus-visible {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: var(--ring-offset-inset);
-  border-radius: var(--radius-control);
+.cave-find-band__group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 @media (max-width: 767px), (pointer: coarse) {
-  .cave-find-band .cave-find-band__input {
+  .cave-find-band__query {
+    flex-basis: 100%;
+  }
+
+  .cave-find-band__query input {
     min-height: var(--touch-target);
     font-size: var(--text-lg);
   }
-  .cave-find-band .cave-find-band__toggle,
-  .cave-find-band .cave-find-band__nav {
+
+  .cave-find-band .cave-find-band__list {
+    max-height: min(15rem, 24dvh);
+  }
+
+  .cave-find-hit {
+    min-height: var(--touch-target);
+  }
+
+  .cave-find-band__group button {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }
-}
-
-.cave-find-band__input::placeholder {
-  color: var(--text-muted);
-}
-
-/* Aa / ab| — pressed state carries the accent so the filter is legible at a
-   glance; an unpressed toggle stays as quiet as the rest of the chrome. */
-.cave-find-band__toggle {
-  display: grid;
-  height: 20px;
-  min-width: 24px;
-  flex: 0 0 auto;
-  place-items: center;
-  padding: 0 var(--space-1);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
-}
-
-.cave-find-band__toggle:hover {
-  background: var(--bg-raised);
-  color: var(--text-primary);
-}
-
-.cave-find-band__toggle[aria-pressed="true"] {
-  border-color: color-mix(in oklch, var(--accent-presence) 48%, transparent);
-  background: color-mix(in oklch, var(--accent-presence) 18%, transparent);
-  color: var(--text-primary);
 }
 
 .cave-find-band__count {
@@ -1465,28 +1386,6 @@ details[open] > .cave-tool-summary::before {
   white-space: nowrap;
 }
 
-.cave-find-band__nav {
-  display: grid;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
-}
-
-.cave-find-band__nav:hover:not(:disabled) {
-  background: var(--bg-raised);
-  color: var(--text-primary);
-}
-
-.cave-find-band__nav:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-
 /* The hit list. Capped so the band never eats the transcript it is searching. */
 .cave-find-band__list {
   max-height: 240px;
@@ -1497,26 +1396,11 @@ details[open] > .cave-tool-summary::before {
 }
 
 .cave-find-hit {
-  display: flex;
   width: 100%;
   min-width: 0;
-  align-items: center;
+  justify-content: flex-start;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
   text-align: left;
-  cursor: pointer;
-}
-
-.cave-find-hit:hover {
-  background: var(--bg-raised);
-}
-
-.cave-find-hit[data-active="true"] {
-  background: color-mix(in oklch, var(--accent-presence) 16%, transparent);
-  color: var(--text-primary);
 }
 
 .cave-find-hit__who {
@@ -1594,15 +1478,6 @@ details[open] > .cave-tool-summary::before {
 .cave-find-band__empty-hint {
   color: var(--text-muted);
   font-size: var(--text-2xs);
-}
-
-.cave-find-band__link {
-  border: 0;
-  background: transparent;
-  color: var(--accent-presence);
-  font-size: inherit;
-  cursor: pointer;
-  text-decoration: underline;
 }
 
 .cave-find-band__kbd {

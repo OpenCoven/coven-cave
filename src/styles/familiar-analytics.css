@@ -86,81 +86,12 @@
 .fa-dock__crumb .fa-icon-btn:last-child { margin-left: auto; }
 
 /* ── Shared controls ────────────────────────────────────────────────────── */
-.fa-icon-btn {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-.fa-icon-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-  border-color: color-mix(in oklch, var(--accent-presence) 50%, var(--border-hairline));
-}
-.fa-icon-btn:disabled { opacity: 0.55; cursor: default; }
-.fa-icon-btn--xs { width: 24px; height: 24px; border-radius: var(--radius-sm); }
 .fa-icon-btn--accent { color: var(--accent-presence); }
 .fa-icon-btn--foot { margin-top: auto; }
 .fa-icon-btn.is-refreshing svg { animation: fa-spin 900ms linear infinite; }
 @keyframes fa-spin { to { transform: rotate(360deg); } }
 
-.fa-ghost-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex: none;
-  height: 24px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-.fa-ghost-btn:hover:not(:disabled) {
-  color: var(--text-primary);
-  border-color: color-mix(in oklch, var(--accent-presence) 50%, var(--border-hairline));
-}
-.fa-ghost-btn:disabled { opacity: 0.55; cursor: default; }
-
-.fa-primary-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  flex: none;
-  height: 32px;
-  padding: 0 var(--space-3);
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 55%, transparent);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--accent-presence) 22%, transparent);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 650;
-  cursor: pointer;
-  transition: box-shadow var(--duration-base) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
-}
-.fa-primary-btn:hover { box-shadow: 0 0 0 4px color-mix(in oklch, var(--accent-presence) 16%, transparent); }
-.fa-primary-btn:active { transform: scale(0.98); }
-.fa-primary-btn--lg { height: 34px; margin-top: auto; }
+.fa-primary-btn--lg { margin-top: auto; }
 
 .fa-segmented {
   display: inline-flex;
@@ -222,17 +153,6 @@
   border-color: color-mix(in oklch, var(--accent-presence) 60%, transparent);
   color: var(--accent-presence);
 }
-.fa-chip__rail {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--text-muted);
-  opacity: 0.35;
-}
-.fa-chip.is-active .fa-chip__rail { opacity: 1; }
-.fa-chip--crit .fa-chip__rail { background: var(--color-danger); }
-.fa-chip--contract .fa-chip__rail { background: var(--color-warning); }
-.fa-chip--skills .fa-chip__rail { background: var(--accent-presence); }
 .fa-chip__n {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
@@ -983,99 +903,107 @@
 }
 
 /* ── Scope bar ──────────────────────────────────────────────────────────── */
-.fa-scope {
-  flex: none;
+.fa-scope { flex: none; }
+.fa-scope .ui-disclosure__trigger {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.fa-scope .ui-disclosure__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  grid-column: 1;
+}
+.fa-scope .ui-disclosure__action { grid-column: 2; grid-row: 1; color: var(--text-secondary); }
+.fa-scope__selection { color: var(--text-secondary); font-size: var(--text-xs); font-weight: 400; }
+.fa-scope .ui-disclosure__preview {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--space-2);
+  grid-column: 3;
+  grid-row: 1;
+  max-width: none;
+  text-align: end;
+}
+.fa-scope .ui-disclosure__preview > span { white-space: nowrap; }
+.fa-scope > .ui-disclosure__body {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+}
+.fa-scope__crest { width: 24px; height: 24px; }
+.fa-scope__field {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
-  background: linear-gradient(120deg, var(--bg-elevated), var(--bg-raised) 60%);
-  flex-wrap: wrap;
-  row-gap: var(--space-2);
+  min-width: 0;
 }
-.fa-scope__legend {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-eyebrow);
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.fa-scope__crest { width: 24px; height: 24px; }
-.fa-scope__chips { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.fa-scope__rule {
-  width: 1px;
-  height: 20px;
-  flex: none;
-  background: var(--border-hairline);
-}
-.fa-scope__summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 210px;
-  height: 26px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-hairline);
+.fa-scope__label { font-size: var(--text-xs); color: var(--text-secondary); }
+.fa-scope__options {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
+  gap: calc(var(--space-1) / 2);
+  padding: calc(var(--space-1) / 2);
   border-radius: var(--radius-control);
   background: var(--bg-sunken);
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-  --fa-scope-dot: var(--color-success);
 }
-.fa-scope__summary--crit { --fa-scope-dot: var(--color-danger); }
-.fa-scope__summary--contract { --fa-scope-dot: var(--color-warning); }
-.fa-scope__summary--skills { --fa-scope-dot: var(--accent-presence); }
-.fa-scope__summary i {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: var(--radius-pill);
-  background: var(--fa-scope-dot);
-  box-shadow: 0 0 8px color-mix(in oklch, var(--fa-scope-dot) 55%, transparent);
-  animation: fa-pulse 2.8s ease-in-out infinite;
-}
-.fa-scope__summary > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fa-scope__reset {
-  margin-left: auto;
+.fa-scope__option, .fa-scope__reset {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-1);
-  flex: none;
-  height: 26px;
-  padding: 0 var(--space-3);
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 45%, transparent);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--accent-presence) 12%, transparent);
-  color: var(--accent-presence);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
   font: inherit;
   font-size: var(--text-xs);
-  font-weight: 650;
+  color: var(--text-secondary);
   cursor: pointer;
 }
-.fa-scope__reset:hover { background: color-mix(in oklch, var(--accent-presence) 26%, transparent); }
+.fa-scope__option {
+  min-height: var(--space-8);
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+  font-weight: 550;
+}
+.fa-scope__option:hover, .fa-scope__reset:hover { background: var(--bg-hover); color: var(--text-primary); }
+.fa-scope__option[aria-pressed="true"] {
+  background: color-mix(in oklch, var(--accent-presence) 18%, var(--bg-raised));
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--accent-presence) 42%, transparent);
+}
+.fa-scope__count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.fa-scope__options--window { grid-template-columns: repeat(4, minmax(var(--space-10), 1fr)); }
+.fa-scope__reset { grid-column: 1 / -1; justify-self: end; min-height: var(--space-6); padding-inline: var(--space-2); }
+@container analytics-stage (max-width: 42rem) {
+  .fa-scope > .ui-disclosure__body { grid-template-columns: minmax(0, 1fr); }
+  .fa-scope__field { display: grid; grid-template-columns: 3rem minmax(0, 1fr); }
+}
+@container analytics-stage (max-width: 26rem) {
+  .fa-scope .ui-disclosure__trigger { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .fa-scope__selection { flex-basis: 100%; }
+  .fa-scope .ui-disclosure__preview { flex-direction: column; }
+  .fa-scope__field { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .fa-scope__options:not(.fa-scope__options--window) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fa-scope__option { min-height: var(--touch-target); }
+}
+@media (pointer: coarse) {
+  .fa-scope__option, .fa-scope__reset { min-height: var(--touch-target); }
+}
 
 /* ── Stat band ──────────────────────────────────────────────────────────── */
 .fa-stats {
   flex: none;
-  display: flex;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
-  height: 104px;
 }
 .fa-stat {
-  flex: 1;
+  min-height: 6.5rem;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1094,7 +1022,19 @@
 .fa-stat--link { cursor: pointer; }
 .fa-stat--link:hover { background: var(--bg-hover); }
 .fa-stat--flip { padding: 0; perspective: 700px; }
-.fa-stat--pulse { flex: 1.6; }
+/* Six metrics fill every row. Give the chart a longer track where the
+   pane has room, and keep visual and keyboard order identical. */
+@container analytics-stage (min-width: 18rem) {
+  .fa-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fa-stats > :first-child, .fa-stat--pulse { grid-column: span 2; }
+}
+@container analytics-stage (min-width: 38rem) {
+  .fa-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container analytics-stage (min-width: 66rem) {
+  .fa-stats { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .fa-stats > :first-child { grid-column: auto; }
+}
 .fa-stat__pivot {
   position: relative;
   display: block;
@@ -1212,7 +1152,19 @@
   font-weight: 600;
   color: var(--text-primary);
 }
-.fa-stat--pulse .pulse-bars { height: 36px; }
+.fa-stat--pulse { gap: var(--space-1); }
+.fa-pulse-reading { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-secondary); }
+.fa-pulse-reading > b { color: var(--text-primary); }
+.fa-pulse-reading__last { margin-inline-start: auto; }
+.fa-stat--pulse .pulse-bars { height: var(--space-6); align-items: stretch; gap: calc(var(--space-1) / 2); }
+.fa-stat--pulse .pulse-bars__day {
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+.fa-stat--pulse .pulse-bars__day i { width: min(65%, var(--space-4)); border-radius: var(--radius-sm); background: var(--accent-presence); }
+.fa-stat--pulse .pulse-bars__day.is-empty i { background: var(--border-strong); }
+.fa-stat--pulse .pulse-bars__day:is(:hover, :focus-visible, .is-selected) { background: var(--bg-hover); }
 
 /* ── Band headers (shared by the strip, panels and overlays) ────────────── */
 .fa-band-head {
@@ -1335,18 +1287,6 @@
 .fa-heal-card--warn { --fa-sev: var(--color-warning); }
 .fa-heal-card--info { --fa-sev: var(--accent-presence); }
 .fa-heal-card:hover { border-color: var(--border-strong); background: var(--bg-elevated); }
-.fa-heal-card__ghost {
-  position: absolute;
-  right: -12px;
-  top: -10px;
-  font-family: var(--font-mono);
-  font-size: 52px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--fa-sev);
-  opacity: 0.08;
-  pointer-events: none;
-}
 .fa-heal-card__wash {
   position: absolute;
   left: 0;
@@ -1420,39 +1360,19 @@
 .fa-heal-card__btn {
   flex: 1;
   min-width: 0;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 45%, transparent);
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
+  height: auto;
+}
+.fa-heal-card__btn > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.fa-heal-card__btn:hover { background: color-mix(in oklch, var(--accent-presence) 28%, transparent); }
-.fa-heal-card__trace {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 24px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-.fa-heal-card__trace:hover { color: var(--text-primary); }
 
 /* ── Stage grid + flip panels ───────────────────────────────────────────── */
 .fa-stage-grid {
-  flex: 1;
-  min-height: 0;
+  flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(20rem, auto);
   gap: var(--space-3);
 }
 .fa-panel-slot { min-height: 0; min-width: 0; perspective: 1400px; }
@@ -2080,21 +2000,6 @@
   justify-content: space-between;
   flex: none;
 }
-.fa-pager__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-.fa-pager__btn:hover:not(:disabled) { color: var(--text-primary); }
-.fa-pager__btn:disabled { opacity: 0.45; cursor: default; }
 .fa-pager__label {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -2776,14 +2681,6 @@
   font-size: var(--text-sm);
   line-height: 1.35;
 }
-.fa-board__grid .fa-heal-card__trace {
-  display: inline-flex;
-  width: auto;
-  min-width: 132px;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-xs);
-}
 .fa-heal-card__trace-note {
   display: inline-flex;
   align-items: center;
@@ -2791,8 +2688,6 @@
   gap: var(--space-1);
   min-width: 132px;
   padding: var(--space-2) var(--space-3);
-  border: 1px dashed var(--border-hairline);
-  border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
@@ -2944,24 +2839,11 @@
 }
 
 /* ── Responsive ─────────────────────────────────────────────────────────── */
-/* Tablet: the stage grid collapses to one column. The dock collapse itself is
+/* Tablet: the dock collapse is
    driven by matchMedia in the component, because the rail is a different tree
    than the expanded dock — CSS can't hide a branch that isn't rendered. */
 @media (max-width: 1180px) {
   .fa-stage { overflow-y: auto; }
-  .fa-stage-grid {
-    flex: 0 0 auto;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .fa-stage-grid > * { min-height: 320px; }
-  .fa-stats { flex-wrap: wrap; height: auto; }
-  .fa-stats > * { flex: 1 1 200px; }
-  .fa-stat--flip { min-height: 102px; }
-  .fa-scope { padding: var(--space-2) var(--space-3); }
-  /* Once the bar wraps, a vertical divider lands mid-air between rows. */
-  .fa-scope__rule { display: none; }
-  .fa-scope__summary { flex: 1 1 100%; order: 9; }
   .fa-foot__meta { display: none; }
   .fa-pulse-panel { left: var(--space-4); }
   .fa-contract-panel { width: calc(100% - var(--space-6)); }
@@ -2980,7 +2862,7 @@
   }
   .fa-board__grid { grid-template-columns: minmax(0, 1fr); }
   .fa-board__grid .fa-heal-card__foot { flex-direction: column; }
-  .fa-board__grid .fa-heal-card__trace,
+  .fa-board__grid .fa-heal-card__foot > .ui-btn,
   .fa-heal-card__trace-note { width: 100%; min-width: 0; }
 }
 
@@ -3008,12 +2890,7 @@
      avatar into a smear and the trust pip into a lozenge. */
   .fa-dock--rail > * { flex: none; }
   .fa-stage { overflow: visible; padding: var(--space-3); }
-  .fa-stats { height: auto; }
-  .fa-stats > * { flex: 1 1 190px; }
   .fa-heal-track { height: 200px; }
-  .fa-stage-grid { display: flex; flex-direction: column; }
-  /* Flip panels need a definite height once the grid stops providing one. */
-  .fa-panel-slot { height: 420px; }
   .fa-foot { padding: 10px var(--space-3); }
   .fa-pulse-panel { position: static; max-height: none; }
   .fa-contract-panel { position: fixed; inset: var(--space-3); width: auto; height: auto; }
@@ -3043,8 +2920,7 @@
   .fa-panel,
   .fa-stat__face { transition: none; }
   .fa-renown__shine { animation: none; opacity: 0; }
-  .fa-identity__active i,
-  .fa-scope__summary i { animation: none; }
+  .fa-identity__active i { animation: none; }
 }
 
 /* ── Thread signals (rendered by ThreadSignalsSection inside the signals
@@ -3244,14 +3120,6 @@
   gap: var(--space-2);
   min-width: 0;
 }
-.fa-thread-table__select-all {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
 .fa-thread-table-wrap {
   min-width: 0;
   /* Scrollable data table: the section spans both analytics columns, so the
@@ -3278,7 +3146,7 @@
   table-layout: fixed;
   font-size: var(--text-base);
 }
-.fa-thread-table__col-select { width: 34px; }
+.fa-thread-table__col-select { width: var(--touch-target); }
 .fa-thread-table__col-signal { width: 23%; }
 .fa-thread-table__col-type { width: 15%; }
 .fa-thread-table__col-state { width: 13%; }
@@ -3424,17 +3292,9 @@
 .fa-thread-table thead th .fa-thread-table__sort:hover {
   color: var(--text-primary);
 }
-.fa-thread-table__select {
+.fa-thread-table td.fa-thread-table__select {
+  padding-inline: 0;
   text-align: center;
-}
-.fa-thread-table__select input[type="checkbox"],
-.fa-thread-table__select-all input[type="checkbox"] {
-  accent-color: var(--accent-presence);
-  cursor: pointer;
-}
-.fa-thread-table__select input[type="checkbox"]:disabled {
-  cursor: default;
-  opacity: 0.4;
 }
 .fa-thread-table__actions {
   text-align: right;
@@ -3670,4 +3530,29 @@
 .fa-trust-bands--ladder { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 900px) {
   .fa-trust-bands--ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.fa-stage { container-type: inline-size; container-name: analytics-stage; overflow-y: auto; }
+.fa-stat__sub, .fa-stat__foot { white-space: normal; overflow-wrap: anywhere; }
+.fa-panel__head { flex-wrap: wrap; row-gap: var(--space-1); }
+.fa-panel__title { white-space: normal; overflow: visible; }
+.fa-panel__body > .ui-empty-state { border: 0; background: transparent; }
+.fa-stage-grid[data-empty="true"] { grid-auto-rows: minmax(16rem, auto); }
+.fa-pulse-panel { overflow: auto; max-height: calc(100% - 2 * var(--space-4)); }
+.fa-pulse-panel__stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+.fa-activity-empty { margin: 0; padding: var(--space-4) 0; color: var(--text-secondary); }
+.fa-lattice__legend { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-muted); }
+.fa-lattice__legend i { width: var(--space-2); height: var(--space-2); }
+.fa-board__summary { flex-wrap: wrap; gap: var(--space-3); background: var(--bg-raised); border-color: var(--border-hairline); }
+.fa-board__summary-stats { display: flex; gap: var(--space-3); justify-content: flex-start; }
+.fa-board__summary-stat { display: inline-flex; flex-direction: row; gap: var(--space-1); align-items: baseline; min-width: 0; padding: 0; background: transparent; border: 0; }
+.fa-board__toolbar, .fa-board { margin-block-start: var(--space-3); }
+.fa-renown-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.fa-renown-table caption { text-align: start; padding-block-end: var(--space-3); color: var(--text-secondary); }
+.fa-renown-table th, .fa-renown-table td { text-align: end; padding: var(--space-2); border-block-end: 1px solid var(--border-hairline); }
+.fa-renown-table th:first-child { text-align: start; }
+.fa-renown-table tfoot { background: var(--bg-raised); font-weight: 600; }
+.fa-trust-bands--ladder { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem),1fr)); margin-block-start: var(--space-4); }
+@container analytics-stage (max-width: 42rem) {
+  .fa-pulse-panel { left: var(--space-3); right: var(--space-3); }
 }

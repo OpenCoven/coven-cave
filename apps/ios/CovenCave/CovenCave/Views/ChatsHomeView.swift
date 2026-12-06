@@ -43,8 +43,8 @@ struct ChatsHomeView: View {
     @FocusState private var searchFocused: Bool
     /// The sidebar selection: a familiar (drills into its threads in the detail
     /// column) or a thread/group (opens the chat directly). On iPad the detail
-    /// fills the pane beside the list; on iPhone `NavigationSplitView` collapses
-    /// and selecting pushes, so the drill-down behaviour is unchanged.
+    /// fills the pane beside the list. In a narrow window this same selection
+    /// is the first push above the chat list.
     @State private var selection: ChatRoute?
     @State private var preferredCompactColumn: NavigationSplitViewColumn = .sidebar
     /// Navigation *within* the detail column — e.g. a familiar's thread list
@@ -176,99 +176,136 @@ struct ChatsHomeView: View {
                 statusFilter: statusFilter
             )
         }
-        return NavigationSplitView(preferredCompactColumn: $preferredCompactColumn) {
-            Group {
-                if snapshot.entries.isEmpty && query.isEmpty && familiarFilter == nil
-                    && snapshot.archivedCount == 0 && projectFilter == nil && statusFilter == nil
-                    && snapshot.reflections.isEmpty {
-                    if let error = app.familiarsError ?? app.sessionsError {
-                        loadFailure(error)
-                    } else {
-                        emptyState
-                    }
-                } else if snapshot.entries.isEmpty && !query.isEmpty && snapshot.reflections.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                } else if snapshot.entries.isEmpty && snapshot.reflections.isEmpty,
-                          familiarFilter != nil || projectFilter != nil {
-                    filterEmptyState(snapshot)
-                } else {
-                    homeList(snapshot)
+        return Group {
+            if sizeClass == .compact {
+                NavigationStack(path: stackedPath) {
+                    sidebar(snapshot)
+                        .navigationDestination(for: ChatRoute.self) { route in
+                            switch route {
+                            case .familiar(let familiar):
+                                familiarChat(familiar)
+                            case .thread(let thread):
+                                chatDestination(thread, applyZoom: route != selection)
+                            }
+                        }
+                }
+                .preference(key: StackedChatBackAction.self, value: selection == nil ? nil : popStackedRoute)
+            } else {
+                NavigationSplitView(preferredCompactColumn: $preferredCompactColumn) {
+                    sidebar(snapshot)
+                        .sidebarColumn()
+                } detail: {
+                    detailColumn
+                        .splitDetailColumn()
+                }
+                .navigationSplitViewStyle(.balanced)
+                .onChange(of: selection) { _, selected in
+                    detailPath = []
+                    preferredCompactColumn = selected == nil ? .sidebar : .detail
                 }
             }
-            .background {
-                if app.performanceRecorder.isEnabled {
-                    let revision = searchMeasurementRevision
-                    let measurement = searchMeasurement
-                    CavePerformanceStableFrame(token: "chat-search-\(revision)") {
-                        guard revision == searchMeasurementRevision else { return }
-                        app.performanceRecorder.end(measurement)
-                    }
-                    .frame(width: 0, height: 0)
-                    .accessibilityHidden(true)
-                }
-            }
-            .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                HiddenUnderSettings { header(snapshot) }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                HiddenUnderSettings { homeSearchBar }
-            }
-            .caveSheet(
-                isPresented: $showNewChat,
-                onDismiss: {
-                    fixedNewChatFamiliarId = nil
-                }
-            ) {
-                NewChatView(
-                    fixedFamiliarId: fixedNewChatFamiliarId
-                ) { thread in
-                    showNewChat = false
-                    open(.thread(thread))
-                }
-            }
-            .refreshable {
-                await app.refreshChats()
-            }
-            // Sessions load once; reconnects and pull-to-refresh handle
-            // subsequent reloads, so re-appearing destinations don't refetch the list.
-            .task { if !app.sessionsLoaded { await app.loadSessions() } }
-            .onAppear {
-                _ = app.resolvePendingProjectNavigationIntent()
-                consumeGlobalRequests()
-                selectMostRecentThreadIfNeeded()
-            }
-            .onChange(of: app.threads.map(\.id)) { _, _ in
-                _ = app.resolvePendingProjectNavigationIntent()
-                selectMostRecentThreadIfNeeded()
-            }
-            // A slash command (`/new`, `/familiar <name>`) or a chat link asked to
-            // open a specific thread — surface it in the detail column.
-            .onChange(of: app.threadToOpen) { _, thread in
-                consumeThreadRequest(thread)
-            }
-            .onChange(of: app.newChatRequested) { _, requested in
-                guard requested else { return }
-                presentContextualNewChat()
-                app.newChatRequested = false
-            }
-            .onChange(of: app.chatSearchRequested) { _, requested in
-                guard requested else { return }
-                revealChatSearch()
-            }
-            .sidebarColumn()
-        } detail: {
-            detailColumn
-                .splitDetailColumn()
         }
-        // Keep the list visible beside the conversation on iPad; on iPhone the
-        // split view still collapses to a single navigation stack.
-        .navigationSplitViewStyle(.balanced)
-        // A new sidebar selection starts a fresh detail navigation (so a familiar
-        // opens at its thread list, not a stale pushed conversation).
-        .onChange(of: selection) { _, selected in
-            detailPath = []
-            preferredCompactColumn = selected == nil ? .sidebar : .detail
+        .caveSheet(
+            isPresented: $showNewChat,
+            onDismiss: {
+                fixedNewChatFamiliarId = nil
+            }
+        ) {
+            NewChatView(
+                fixedFamiliarId: fixedNewChatFamiliarId
+            ) { thread in
+                showNewChat = false
+                open(.thread(thread))
+            }
+        }
+        // Sessions load once; reconnects and pull-to-refresh handle
+        // subsequent reloads, so re-appearing destinations don't refetch the list.
+        .task { if !app.sessionsLoaded { await app.loadSessions() } }
+        .onAppear {
+            _ = app.resolvePendingProjectNavigationIntent()
+            consumeGlobalRequests()
+            selectMostRecentThreadIfNeeded()
+        }
+        .onChange(of: app.threads.map(\.id)) { _, _ in
+            _ = app.resolvePendingProjectNavigationIntent()
+            selectMostRecentThreadIfNeeded()
+        }
+        // A slash command (`/new`, `/familiar <name>`) or a chat link asked to
+        // open a specific thread — surface it in the detail column.
+        .onChange(of: app.threadToOpen) { _, thread in
+            consumeThreadRequest(thread)
+        }
+        .onChange(of: app.newChatRequested) { _, requested in
+            guard requested else { return }
+            presentContextualNewChat()
+            app.newChatRequested = false
+        }
+        .onChange(of: app.chatSearchRequested) { _, requested in
+            guard requested else { return }
+            revealChatSearch()
+        }
+    }
+
+    /// The split's selected row is the first push in a narrow window. Both
+    /// layouts read the same routes, including a familiar's nested thread.
+    private var stackedPath: Binding<[ChatRoute]> {
+        Binding(
+            get: { (selection.map { [$0] } ?? []) + detailPath },
+            set: { routes in
+                selection = routes.first
+                detailPath = Array(routes.dropFirst())
+            }
+        )
+    }
+
+    private func popStackedRoute() {
+        if detailPath.isEmpty {
+            selection = nil
+        } else {
+            detailPath.removeLast()
+        }
+    }
+
+    private func sidebar(_ snapshot: ChatListSnapshot) -> some View {
+        Group {
+            if snapshot.entries.isEmpty && query.isEmpty && familiarFilter == nil
+                && snapshot.archivedCount == 0 && projectFilter == nil && statusFilter == nil
+                && snapshot.reflections.isEmpty {
+                if let error = app.familiarsError ?? app.sessionsError {
+                    loadFailure(error)
+                } else {
+                    emptyState
+                }
+            } else if snapshot.entries.isEmpty && !query.isEmpty && snapshot.reflections.isEmpty {
+                ContentUnavailableView.search(text: query)
+            } else if snapshot.entries.isEmpty && snapshot.reflections.isEmpty,
+                      familiarFilter != nil || projectFilter != nil {
+                filterEmptyState(snapshot)
+            } else {
+                homeList(snapshot)
+            }
+        }
+        .background {
+            if app.performanceRecorder.isEnabled {
+                let revision = searchMeasurementRevision
+                let measurement = searchMeasurement
+                CavePerformanceStableFrame(token: "chat-search-\(revision)") {
+                    guard revision == searchMeasurementRevision else { return }
+                    app.performanceRecorder.end(measurement)
+                }
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HiddenUnderSettings { header(snapshot) }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HiddenUnderSettings { homeSearchBar }
+        }
+        .refreshable {
+            await app.refreshChats()
         }
     }
 
@@ -539,7 +576,10 @@ struct ChatsHomeView: View {
                         Text("All chats").tag(ChatStatusFilter?.none)
                         ForEach(ChatStatusFilter.allCases) { filter in
                             let count = snapshot.statusCounts[filter] ?? 0
-                            if count > 0 || statusFilter == filter {
+                            // Needs you always stays listed so "nothing needs
+                            // you" is one tap to confirm; the other statuses
+                            // appear only while they have chats.
+                            if filter == .needsYou || count > 0 || statusFilter == filter {
                                 Text("\(filter.label), \(count)").tag(Optional(filter))
                             }
                         }

@@ -4,6 +4,8 @@
 // projects.css. Import it directly so the surface is always styled — it's
 // reachable straight from the Chat → Projects tab, before any other surface
 // has ever mounted.
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+import { SearchField } from "@opencoven/ui/components/search-field";
 import "@/styles/projects.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -54,7 +56,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { StandardSelect } from "@/components/ui/select";
-import { Tabs } from "@/components/ui/tabs";
+import { PageTabs } from "@/components/ui/tabs";
 import { AccessGroupsSection } from "@/components/access-groups-section";
 import { FamiliarStudioProjectsTab } from "@/components/familiar-studio-projects-tab";
 import { ProjectSettingsModal } from "@/components/project-settings-modal";
@@ -844,15 +846,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       >
         <span className="projects-access-card-bar" aria-hidden />
         {bulk ? (
-          <label className="projects-access-check">
-            <input
-              type="checkbox"
-              checked={checked}
-              aria-label={`Select ${row.name}`}
-              onChange={() => toggleSelected(row.id)}
-            />
-            <Icon name="ph:check" width={11} aria-hidden />
-          </label>
+          <Checkbox
+            className="projects-access-check"
+            density="compact"
+            checked={checked}
+            aria-label={`Select ${row.name}`}
+            onCheckedChange={() => toggleSelected(row.id)}
+          />
         ) : null}
         <div className="projects-access-card-head">
           <span className={`projects-access-kind is-${row.kind}`} aria-hidden>
@@ -889,14 +889,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
           <span className="projects-access-card-meta" title={row.meta}>
             {row.meta}
           </span>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="projects-access-disclose focus-ring"
             aria-expanded={open}
             aria-label={`${open ? "Hide" : "Show"} details for ${row.name}`}
             onClick={() => toggleExpanded(row.id)}
           >
-            <Icon name="ph:caret-down" width={10} aria-hidden />
           </button>
           <button
             type="button"
@@ -1003,14 +1002,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                   <span className="projects-access-tr-path">{row.project.root}</span>
                   <span className="projects-access-tr-scope">{row.kindLabel}</span>
                   {renderPill(row)}
-                  <button
+                  <button data-disclosure-trigger="verb"
                     type="button"
                     className="projects-access-disclose focus-ring"
                     aria-expanded={open}
                     aria-label={`${open ? "Hide" : "Show"} details for ${row.name}`}
                     onClick={() => toggleExpanded(row.id)}
                   >
-                    <Icon name="ph:caret-down" width={10} aria-hidden />
                   </button>
                 </div>
                 {open ? renderDetail(row) : null}
@@ -1085,7 +1083,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
           return (
             <section key={organization.key} className="projects-access-section" aria-label={organization.label}>
               <header className="projects-access-section-head">
-                <button
+                <button data-disclosure-trigger="verb"
                   type="button"
                   className="projects-access-section-toggle focus-ring"
                   onClick={hasSearch ? undefined : () => toggleSection(organization.key)}
@@ -1093,12 +1091,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                   aria-expanded={organizationVisible}
                   aria-label={organizationLabel}
                 >
-                  <Icon
-                    className={`projects-access-caret${organizationVisible ? "" : " is-closed"}`}
-                    name="ph:caret-down"
-                    width={10}
-                    aria-hidden
-                  />
+
                   <span className="projects-access-section-title">{organization.label}</span>
                   <span className="projects-access-section-count">{rows.length}</span>
                   {/* Folding a section must never hide that something in it is granted. */}
@@ -1141,7 +1134,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                 </span>
               </header>
               {organizationVisible ? (
-                <ul className="projects-access-grid">{rows.map(renderCard)}</ul>
+                <ul data-disclosure-content="" className="projects-access-grid">{rows.map(renderCard)}</ul>
               ) : null}
             </section>
           );
@@ -1197,7 +1190,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
         </header>
 
         <div className="projects-access-panes">
-          <Tabs<ProjectsPane>
+          <PageTabs<ProjectsPane>
             idPrefix="projects-pane"
             ariaLabel="Project access panes"
             value={pane}
@@ -1247,18 +1240,15 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
               className="projects-access-familiar"
             />
           ) : null}
-          <label className="projects-access-search">
-            <Icon name="ph:magnifying-glass" width={14} aria-hidden />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Find a project…"
-              aria-label="Find a project"
-            />
-            <kbd aria-hidden>/</kbd>
-          </label>
+          <SearchField
+            className="projects-access-search"
+            shortcut="/"
+            ref={searchRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find a project…"
+            aria-label="Find a project"
+          />
           <div className="projects-access-views" role="group" aria-label="View mode">
             {(
               [

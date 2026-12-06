@@ -222,7 +222,7 @@ Use an issue-based name such as `fix/issue-123-example`. Record its path,
 purpose, owner, and starting commit on the issue. `--no-track` prevents a
 feature branch from inheriting `origin/main` as its upstream.
 
-The working budget remains 28 registered worktrees. Count the whole checkout,
+The working budget remains 50 registered worktrees. Count the whole checkout,
 including its primary worktree. At the limit, preserve existing units and
 obtain an attributed, scoped exception on the issue before creating another;
 do not remove somebody else's unit to make room.
@@ -262,6 +262,8 @@ remaining blocker, and one imperative next step. If work is only prepared
 locally, say so. A plan or an unmerged implementation does not close the issue.
 Close after merge or the issue's explicit completion criteria, not after
 writing a proposal.
+
+For Cave MVP work, check the [MVP plan](https://github.com/OpenCoven/coven-cave/issues/6396) for dependencies and the [closeout ledger](https://github.com/OpenCoven/coven-cave/issues/6405) for issue-level disposition and acceptance evidence.
 
 ## Preserve before retirement
 

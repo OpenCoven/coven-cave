@@ -225,7 +225,7 @@ test("running rail chats retain runtime, work state and PR actions beneath a sin
     && node.props.className.split(" ").includes(name));
   expect(row.props["data-status"]).toBe("running");
   expect(textContent(findClass("cnav__working").children)).toBe("Working");
-  expect(textContent(findClass("cnav__thread-project").children)).toBe("repo");
+  expect(renderer.root.findByProps({ "aria-label": "repo" }).findAllByProps({ "data-status": "running" })).toHaveLength(1);
   expect(findClass("cnav__thread-title").props.title).toContain("PR #5790");
   expect(
     textContent(findClass("chat-row-title__head").children),
@@ -326,7 +326,7 @@ test("reflection runs sit in their own collapsed section, never among live chats
   await act(async () => renderer.unmount());
 });
 
-test.each([false, true])("thread prefetch and split navigation respect select mode (pinned=%s)", async (pinned) => {
+test.each([false, true])("thread prefetch, direct open and split navigation (pinned=%s)", async (pinned) => {
   let renderer!: ReactTestRenderer;
   const session = makeSession();
   pinnedState.ids = pinned ? [session.id] : [];
@@ -356,18 +356,9 @@ test.each([false, true])("thread prefetch and split navigation respect select mo
   await act(async () => { target().props.onKeyDown({ key: "Enter", altKey: true, preventDefault }); });
   expect(preventDefault).toHaveBeenCalled();
   expect(props.onOpenSessionInSplit).toHaveBeenCalledTimes(1);
-  await act(async () => { renderer.root.findByProps({ className: "cnav__select-enter focus-ring" }).props.onClick(); });
-  prefetchSignals.hover.mockClear();
-  prefetchSignals.prefetch.mockClear();
-  await act(async () => {
-    target().props.onPointerEnter();
-    target().props.onPointerDown();
-    target().props.onFocus();
-    target().props.onKeyDown({ key: "Enter", altKey: true, preventDefault });
-  });
-  expect(prefetchSignals.hover).not.toHaveBeenCalled();
-  expect(prefetchSignals.prefetch).not.toHaveBeenCalled();
-  expect(props.onOpenSessionInSplit).toHaveBeenCalledTimes(1);
+  expect(renderer.root.findAllByProps({ role: "checkbox" })).toHaveLength(0);
+  await act(async () => target().props.onClick({}));
+  expect(props.onOpenSession).toHaveBeenCalledTimes(1);
   await act(async () => renderer.unmount());
 });
 

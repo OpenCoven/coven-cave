@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { SearchInput } from "@/components/ui/search-input";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -577,23 +578,12 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
                       />
                     </div>
                   )}
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={on}
+                  <Switch
+                    checked={on}
                     aria-label={`${on ? "Revoke" : "Grant"} ${project.name} for ${familiar.display_name}`}
                     disabled={busy}
-                    onClick={() => toggle(project.id, !on, readOnly ? "read" : "write")}
-                    className={`focus-ring relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-[var(--radius-pill)] transition-colors duration-150 ${
-                      on ? "bg-[var(--accent-presence)]" : "bg-[var(--bg-elevated)]"
-                    } ${busy ? "opacity-60" : ""}`}
-                  >
-                    <span
-                      className={`pointer-events-none mt-0.5 inline-block h-4 w-4 rounded-[var(--radius-pill)] bg-white shadow transition-transform duration-150 ${
-                        on ? "translate-x-4" : "translate-x-0.5"
-                      }`}
-                    />
-                  </button>
+                    onCheckedChange={() => toggle(project.id, !on, readOnly ? "read" : "write")}
+                  />
                 </div>
               </div>
             );

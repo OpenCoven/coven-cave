@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
-// Home-composer attachment staging, end to end (originally arc #2219→#2234,
-// updated for consolidated toolbar where Task destination moved to board view).
-// Daemon-less: only familiars/sessions/escalations routes are mocked.
-
-test("home composer files stage and display as chips with remove controls", async ({ page }) => {
+test("Chat composer files stage and display as chips with remove controls", async ({ page, isMobile }) => {
+  const project = { id: "alpha", name: "Alpha", root: "/workspace/alpha" };
+  const familiar = { id: "cody", display_name: "Cody", role: "assistant", status: "active" };
+  await installCompletedFirstUse(page, { project, familiarIds: [familiar.id], actingFamiliarId: familiar.id });
+  await page.route("**/api/projects", route => route.fulfill({ json: { ok: true, projects: [project] } }));
   await page.route("**/api/familiars**", (r) =>
-    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, familiars: [] }) }),
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, familiars: [familiar] }) }),
   );
   await page.route("**/api/sessions/list**", (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, sessions: [] }) }),
@@ -16,15 +17,18 @@ test("home composer files stage and display as chips with remove controls", asyn
   );
   await page.addInitScript(() => window.localStorage.setItem("cave:onboarding:dismissed", "1"));
 
-  await page.goto("/");
-  await page.waitForSelector(".shell-frame", { timeout: 60000 });
-  // The app boots into Chat (cave-hsa6); this spec exercises the HOME composer,
-  // so navigate there explicitly.
-  await page.keyboard.press("Meta+1");
-  await page.waitForSelector(".hc-textarea", { timeout: 60000 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
 
   // ── Stage two files ──────────────────────────────────────────────────────────
-  await page.locator(".hc-file-input").setInputFiles([
+  await page.getByTestId("chat-main").getByRole("button", { name: "Tools", exact: true }).click();
+  const attach = page.getByRole("menuitem", { name: "Attach images, videos, or files", exact: true });
+  await expect(attach).toBeVisible();
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    attach.click(),
+  ]);
+  await chooser.setFiles([
     {
       name: "spec.md",
       mimeType: "text/markdown",
@@ -37,18 +41,13 @@ test("home composer files stage and display as chips with remove controls", asyn
     },
   ]);
 
-  // Both chips appear
-  await expect(page.locator(".hc-attachment-name")).toHaveText(["spec.md", "shot.png"]);
-
-  // Count header reads "2/50 attached"
-  await expect(page.locator(".hc-attachments-count")).toHaveText("2/50 attached");
-
-  // ── Per-chip remove ──────────────────────────────────────────────────────────
-  await page.getByRole("button", { name: "Remove spec.md" }).click();
-  await expect(page.locator(".hc-attachment-name")).toHaveText(["shot.png"]);
-  await expect(page.locator(".hc-attachments-count")).toHaveText("1/50 attached");
-
-  // ── Clear all ────────────────────────────────────────────────────────────────
-  await page.locator(".hc-attachments-clear").click();
-  await expect(page.locator(".hc-attachments")).not.toBeVisible();
+  const markdown = page.getByRole("button", { name: "Remove spec.md", exact: true });
+  const screenshot = page.getByRole("button", { name: "Remove shot.png", exact: true });
+  await expect(markdown).toBeVisible();
+  await expect(screenshot).toBeVisible();
+  await markdown.click();
+  await expect(markdown).toHaveCount(0);
+  await expect(screenshot).toBeVisible();
+  await screenshot.click();
+  await expect(screenshot).toHaveCount(0);
 });

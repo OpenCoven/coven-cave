@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "../../node_modules/@opencoven/ui/dist";
 
 /* The vendored Beautiful UI set is utility-heavy and used by exactly one route
  * so far, so its utilities are generated into src/styles/beautiful-ui.css —

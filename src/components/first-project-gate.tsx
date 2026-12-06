@@ -278,7 +278,7 @@ export function FirstProjectGate({
                       already registered. Grant access so this familiar can use it in chat.
                     </>
                   ) : (
-                    "Chat requires a project. Add the absolute root for the codebase you want this familiar to use before you start chatting."
+                    "This action requires a project. Add the absolute path to the folder you want this familiar to use."
                   )}
                 </p>
               </div>

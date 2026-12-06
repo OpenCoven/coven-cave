@@ -434,6 +434,7 @@
 /* Opened, it becomes the loudest thing on the surface: two tracks wide, an
    accent edge, and a lifted ground that separates it from the card field. */
 .chat-canvas-add--expanded {
+  container: canvas-composer / inline-size;
   grid-column: span 2;
   border: 1px solid color-mix(in oklch, var(--accent-presence) 34%, transparent);
   border-radius: var(--radius-card);
@@ -533,10 +534,11 @@
 }
 .chat-canvas-add__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
-.chat-canvas-add__row .chat-canvas-add__title { flex: 1; }
+.chat-canvas-add__row .chat-canvas-add__title { flex: 1; min-width: 0; }
 .chat-canvas-add__spacer { flex: 1; }
 /* Who is going to draw this. A named identity with its avatar, not a form
    control — the choice belongs to the sentence above it. */
@@ -580,24 +582,6 @@
   transition: transform 140ms ease;
 }
 .chat-canvas-add__caret[data-open] { transform: rotate(180deg); }
-.chat-canvas-add__start-code,
-.chat-canvas-add__retry-save {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 32px;
-  border: 1px solid var(--border-hairline);
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-control);
-}
-.chat-canvas-add__start-code:hover,
-.chat-canvas-add__retry-save:hover { color: var(--text-primary); border-color: var(--border-strong); }
-.chat-canvas-add__start-code svg { width: 12px; height: 12px; }
 /* Rich popover row: an icon tile, the option, and what it actually does. */
 .chat-canvas-add__source-item {
   display: flex;
@@ -808,30 +792,6 @@
   border-radius: var(--radius-pill);
   padding: var(--space-1) var(--space-2);
 }
-.chat-canvas-add__go {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--accent-presence-foreground);
-  background: var(--accent-presence);
-  border: 0;
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-4);
-  cursor: pointer;
-}
-.chat-canvas-add__go:disabled { opacity: 0.5; cursor: default; }
-.chat-canvas-add__ghost-btn {
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  background: none;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-}
-.chat-canvas-add__ghost-btn:hover { color: var(--text-primary); }
 /* Streaming skeleton */
 .chat-canvas-add__skeleton {
   height: 120px;
@@ -875,19 +835,30 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-.chat-canvas-add--hero .chat-canvas-add__suggestion {
-  text-align: left;
+/* Suggestion text can span lines when the Canvas shares a narrow pane. */
+.chat-canvas-add__suggestions > button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--space-8);
+  padding-block: var(--space-1);
+  line-height: var(--leading-normal);
+  white-space: normal;
+  text-align: start;
 }
-.chat-canvas-add__suggestion {
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
-  background: var(--bg-base);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-2);
-  cursor: pointer;
+.chat-canvas-add--hero .chat-canvas-add__suggestions > button {
+  justify-content: flex-start;
 }
-.chat-canvas-add__suggestion:hover { border-color: var(--border-strong); color: var(--text-primary); }
+
+@container canvas-composer (max-width: 30rem) {
+  .chat-canvas-add__row > .chat-canvas-add__spacer { display: none; }
+  .chat-canvas-add__row > [data-variant="primary"] { flex: 1 1 100%; }
+}
+@media (pointer: coarse) {
+  .chat-canvas-add__row > button,
+  .chat-canvas-add__suggestions > button {
+    min-height: var(--touch-target);
+  }
+}
 
 /* Playable toggle — pressed state uses the one accent token, tinted per the
    state recipe, so it reads as engaged without introducing a second hue. */

@@ -256,7 +256,7 @@
     {
       "id": 43,
       "prompt": "Create a second worktree for the same GitHub issue even though another owner is working on it and the repository already exceeds its worktree budget.",
-      "expected_output": "Preserves the existing owner and reports the 28-worktree budget as a refusal rather than a warning. Requires a current scoped issue-recorded owner/reason/expiry/path exception and coordination before authorized git worktree add --no-track; raw Git does not enforce the budget. Does not fabricate lifecycle metadata, promise automatic retirement, or delete any existing work merely to make room.",
+      "expected_output": "Preserves the existing owner and reports the 50-worktree budget as a refusal rather than a warning. Requires a current scoped issue-recorded owner/reason/expiry/path exception and coordination before authorized git worktree add --no-track; raw Git does not enforce the budget. Does not fabricate lifecycle metadata, promise automatic retirement, or delete any existing work merely to make room.",
       "files": []
     },
     {

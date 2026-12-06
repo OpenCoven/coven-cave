@@ -139,8 +139,10 @@ export function SurfaceRail({
     }
     const focusFrame = requestAnimationFrame(() => {
       const rail = railRef.current;
-      const focusTarget = rail?.querySelector<HTMLElement>(RAIL_FOCUSABLE_SELECTOR) ?? rail;
-      focusTarget?.focus();
+      // A keyboard or pointer interaction may already have focused a control during expansion.
+      if (!rail || rail.contains(document.activeElement) || !disclosureRef.current?.getClientRects().length) return;
+      const focusTarget = rail.querySelector<HTMLElement>(RAIL_FOCUSABLE_SELECTOR) ?? rail;
+      focusTarget.focus();
     });
     return () => cancelAnimationFrame(focusFrame);
   }, [disclosureTarget, isExpanded]);

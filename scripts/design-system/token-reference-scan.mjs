@@ -72,6 +72,7 @@
 //   node scripts/design-system/token-reference-scan.mjs --check   # exit 1
 //   node scripts/design-system/token-reference-scan.mjs --json
 
+import cssContract from "../css-source-contract.cjs";
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -361,6 +362,7 @@ export function scanTokenReferences(root = repoRoot) {
     // var() usages are framework-internal and never repo reference sites.
     files.push({ path: "tailwindcss/theme.css", kind: "css", source, external: true });
   }
+  files.push({ path: "@opencoven/ui/coven.css", kind: "css", source: cssContract.readCanonicalUiCss(), external: true });
   for (const rel of cssFiles) {
     files.push({ path: rel, kind: "css", source: readFileSync(path.join(root, rel), "utf8") });
   }
@@ -421,26 +423,6 @@ export function tallyByFile(sites) {
  * element inherits.
  */
 export const BANKED_UNDEFINED_NO_FALLBACK = new Map([
-  // Semantic colour names from a vocabulary this repo never adopted. The
-  // foundations sheet spells these --text-primary / --text-secondary /
-  // --bg-panel / --border-hairline; these are the ones that got typed anyway.
-  // cave-z2sbd first slice: direct contract aliases retired in source:
-  // --bg-inset -> --bg-sunken; border-muted/panel/subtle -> --border-hairline;
-  // fg-primary -> --text-primary; surface-raised/sunken -> --bg-raised/sunken;
-  // text-danger -> --danger-text; text-strong -> --text-primary;
-  // text-success/warning -> --color-success/warning; danger -> --color-danger;
-  // focus-ring -> --ring-focus; motion-fast -> --duration-fast;
-  // font-display -> --font-serif.
-  // --bg-surface is gone: defined in foundations.css as an alias of --bg-base
-  // (cave-w387r). It was the worst entry in this bank — the Thread Signal card
-  // asked for a mix with NO transparent component and still rendered
-  // see-through.
-  ["--surface-muted", 1],
-  // Scale steps that do not exist: the space scale is 1/2/3/4/5/6/8/10.
-  ["--space-7", 8],
-  ["--space-9", 3],
-  // Shadow and motion vocabularies that were never defined here.
-  ["--shadow-elevated", 1],
   // Vendored Beautiful UI's own shadow token, which did not come across with
   // the components (src/components/ui/beautiful/, MIT, beautifului.dev).
   ["--bui-shadow-bui-btn", 1],
@@ -461,7 +443,6 @@ export const BANKED_UNDEFINED_WITH_FALLBACK = new Map([
   // that carried a fallback, and its `var(--bg-surface, var(--background))` is
   // what told us the token's intended value.
   ["--citation-card-w", 2],
-  ["--composer-pill-gold", 11],
   ["--gh-diff-gutter", 2],
   ["--shadow-panel", 1],
 ]);

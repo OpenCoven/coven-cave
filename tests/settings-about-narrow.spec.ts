@@ -18,6 +18,7 @@ test("About update recovery stays reachable in a narrow coarse-pointer pane", as
         current: "0.2.0",
         latest: "9.9.9",
         available: true,
+        notes: "Update details for v9.9.9",
         url: "https://github.com/OpenCoven/coven-cave/releases/tag/v9.9.9",
         checkedAt: new Date().toISOString(),
       },
@@ -28,9 +29,19 @@ test("About update recovery stays reachable in a narrow coarse-pointer pane", as
   const row = page.locator(".settings-about-update-row");
   await expect(row).toBeVisible({ timeout: 30_000 });
   await expect(row).toContainText(
-    /Native updater unavailable|Update v9\.9\.9/,
+    /Automatic update unavailable|Update v9\.9\.9/,
     { timeout: 30_000 },
   );
+
+  const notice = page.getByRole("region", { name: "Notifications" }).locator(".shell-banner").filter({ hasText: "v9.9.9" });
+  const notesButton = notice.getByRole("button", { name: "Release notes" });
+  await notesButton.click();
+  const notes = notice.getByRole("region", { name: "Release notes" });
+  await expect(notes).toHaveText("Update details for v9.9.9");
+  await notes.focus();
+  await notes.press("Escape");
+  await expect(notesButton).toBeFocused();
+  await expect(notes).toBeHidden();
 
   const layout = await row.evaluate((element) => {
     const actions = element.querySelector<HTMLElement>(
@@ -62,6 +73,37 @@ test("About update recovery stays reachable in a narrow coarse-pointer pane", as
   }
 });
 
+test("About shows pending release files without workflow instructions", async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("cave:onboarding/dismissed", "1");
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+  });
+  await page.route("**/api/app/latest-release", (route) => route.fulfill({ json: {
+    current: "0.5.23",
+    latest: "0.5.24",
+    available: true,
+    notes: "Release artifacts are still being assembled by the release workflow.\n\n> ⚠️ **Partial updater coverage**: latest.json carries 2/4 platforms — see maintainer instructions.",
+    url: "https://github.com/OpenCoven/coven-cave/releases/tag/v0.5.24",
+    checkedAt: new Date().toISOString(),
+  } }));
+  await page.goto("/settings#about");
+
+  const row = page.locator(".settings-about-update-row");
+  const status = row.getByRole("status");
+  await expect(status).toContainText("Automatic update unavailable");
+  await expect(status).toContainText("v0.5.24 is available.");
+  await expect(status).toContainText("Release files are still being prepared.");
+  await expect(row.getByRole("button", { name: "Retry update" })).toBeEnabled();
+  await expect(row.getByRole("button", { name: "View release" })).toBeEnabled();
+  await expect(row).not.toContainText("Partial updater coverage");
+  await expect(row.getByRole("button", { name: /Release notes/ })).toHaveCount(0);
+  for (const width of [320, 1100]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await row.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await row.screenshot({ path: testInfo.outputPath(`update-pending-${width}.png`) });
+  }
+});
+
 
 test("release notes stay readable and blocked browser handoff is actionable", async ({ page }, testInfo) => {
   await page.addInitScript(() => {
@@ -79,8 +121,8 @@ test("release notes stay readable and blocked browser handoff is actionable", as
   } }));
   await page.goto("/settings#about");
   const row = page.locator(".settings-about-update-row");
-  const disclosure = row.locator("summary");
-  await expect(disclosure).toHaveText("Release notes");
+  const disclosure = row.getByRole("button", { name: /Release notes/ });
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
   await disclosure.focus();
   await page.keyboard.press("Enter");
   const content = row.getByRole("region", { name: "Release notes" });
@@ -109,7 +151,7 @@ test("release notes stay readable and blocked browser handoff is actionable", as
   const warning = page.locator(".shell-banner").filter({ hasText: "Couldn't open system browser" });
   await expect(warning).toBeVisible();
   await expect(warning.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-  await warning.locator("summary").click();
+  await warning.getByRole("button", { name: "Details" }).click();
   await expect(warning.locator("code")).toHaveText("https://github.com/OpenCoven/coven-cave/releases/tag/v9.9.9");
   expect(await page.evaluate(() => document.documentElement.dataset.unexpectedEmbeddedHandoff)).toBeUndefined();
 });

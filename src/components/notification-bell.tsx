@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRow } from "@opencoven/ui/components/ui/list-row";
 import "@/styles/notification-bell.css";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { InboxDailyReportRow } from "@/components/automations/inbox-daily-report-row";
@@ -33,7 +34,7 @@ type Props = {
   prefs: InboxPrefs;
   badgeCount?: number;
   onOpenInbox: () => void;
-  /** Opens what a row is about. The host decides where: Rituals for most
+  /** Opens what a row is about. The host decides where: Routines for most
    *  items, the report page for a daily report, the chat for a waiting reply. */
   onOpenItem?: (item: InboxItem) => void;
   onPrefsChanged: () => void;
@@ -59,7 +60,7 @@ const MUTABLE_KIND_LABELS: Record<MutableKind, string> = {
 /** How long Undo stays offered after a dismiss. */
 const UNDO_WINDOW_MS = 8_000;
 
-/** Rows the popover shows; the rest are a click away in Rituals. */
+/** Rows the popover shows; the rest are a click away in Routines. */
 const MAX_ROWS = 30;
 
 function notificationIcon(kind: ItemKind): IconName {
@@ -74,7 +75,7 @@ function notificationIcon(kind: ItemKind): IconName {
 function openDestination(kind: ItemKind): string {
   if (kind === "response-needed") return "Opens the chat";
   if (kind === "daily-summary") return "Opens the report";
-  return "Opens in Rituals";
+  return "Opens in Routines";
 }
 
 function plural(count: number, one: string, many = `${one}s`): string {
@@ -146,11 +147,6 @@ export function NotificationBell({
     },
     [announce],
   );
-
-  // Trap focus while the popover is open: Escape closes, Tab cycles inside,
-  // and closing restores focus to whatever opened it (the bell trigger for
-  // keyboard users). Same pattern as github-action-popover.
-  useFocusTrap(open, popoverRef, { onEscape: () => setOpen(false) });
 
   const familiarName = useCallback(
     (id: string | null | undefined) =>
@@ -236,8 +232,10 @@ export function NotificationBell({
   // is handled, the chip disappears — fall back to All instead of an empty
   // list with no way out.
   useEffect(() => {
-    if (kindFilter === "past-due" && pastDueGroups.length === 0) setKindFilter("all");
-  }, [kindFilter, pastDueGroups.length]);
+    if (kindFilter === "all") return;
+    const available = kindFilter === "past-due" ? pastDueGroups.length > 0 : grouped.some((group) => group.latest.kind === kindFilter);
+    if (!available) setKindFilter("all");
+  }, [kindFilter, grouped, pastDueGroups.length]);
 
   const filteredGroups = useMemo(
     () =>
@@ -520,6 +518,14 @@ export function NotificationBell({
     [focusShown],
   );
 
+  useFocusTrap(open, popoverRef, {
+    onEscape: () => {
+      if (snoozingRowId) closeSnooze(snoozingRowId);
+      else if (actionsRowId) closeActions(actionsRowId);
+      else setOpen(false);
+    },
+  });
+
   // The first choice takes focus when a row's choices open.
   useEffect(() => {
     if (!snoozingRowId) return;
@@ -535,6 +541,7 @@ export function NotificationBell({
     const members = notificationRowItems(row);
     const count = members.length;
     const title = normalizeInboxTitle(latest.title);
+    const missionName = latest.kind === "milestone" && title.startsWith("Mission complete — ") ? title.slice("Mission complete — ".length).trim() : "";
     const unreadIdsInRow = members.filter(isInboxItemUnread).map((m) => m.id);
     const unread = unreadIdsInRow.length > 0;
     const waiting = latest.kind === "response-needed";
@@ -558,9 +565,9 @@ export function NotificationBell({
     };
 
     return (
-      <li
+      <ListRow
         key={row.id}
-        className={`notification-row reveal-scope${unread ? " notification-row--unread" : ""}${isReports ? " notification-row--reports" : ""}`}
+        className={`notification-row reveal-scope flex-col items-stretch gap-0${unread ? " notification-row--unread" : ""}${isReports ? " notification-row--reports" : ""}`}
         data-kind={latest.kind}
       >
         <div className="notification-row__main">
@@ -593,7 +600,7 @@ export function NotificationBell({
                         <span className="sr-only">Unread: </span>
                       </>
                     ) : null}
-                    <span className="notification-row__title">{title}</span>
+                    <span className="notification-row__title">{missionName || title}</span>
                     {row.kind === "group" && count > 1 ? (
                       <span
                         className="notification-bell__series-count notification-row__tag"
@@ -611,6 +618,7 @@ export function NotificationBell({
                   </span>
                   {latest.body ? <span className="notification-row__text">{latest.body}</span> : null}
                   <span className="notification-row__meta">
+                    {missionName && <span className="notification-row__familiar">Mission complete</span>}
                     {fname ? <span className="notification-row__familiar">{fname}</span> : null}
                     <BellItemTime iso={latest.status === "fired" ? latest.firedAt : latest.updatedAt} waiting={waiting} />
                   </span>
@@ -695,51 +703,55 @@ export function NotificationBell({
             className="notification-row__sheet"
             onKeyDown={closeOnEscape(() => closeActions(row.id))}
           >
-            <button
-              type="button"
-              className="notification-bell__action notification-row__choice focus-ring"
+            <Button
+              variant="secondary"
+              size="xs"
+              className="notification-row__choice"
               data-actions-first=""
               onClick={() => {
-                setActionsRowId(null);
+                closeActions(row.id);
                 toggleRead();
               }}
             >
               {unread ? (count > 1 ? `Mark all ${count} read` : "Mark read") : "Mark unread"}
-            </button>
+            </Button>
             {canSnooze ? (
-              <button
-                type="button"
-                className="notification-bell__action notification-row__choice focus-ring"
+              <Button
+                variant="secondary"
+                size="xs"
+                className="notification-row__choice"
                 onClick={() => {
                   setActionsRowId(null);
                   setSnoozingRowId(row.id);
                 }}
               >
                 Snooze…
-              </button>
+              </Button>
             ) : null}
-            <button
-              type="button"
-              className="notification-bell__action notification-row__choice focus-ring"
+            <Button
+              variant="danger-ghost"
+              size="xs"
+              className="notification-row__choice"
               onClick={() => {
-                setActionsRowId(null);
+                closeActions(row.id);
                 dismissRow();
               }}
             >
               {count > 1 ? `Dismiss all ${count}` : "Dismiss"}
-            </button>
+            </Button>
             {latest.familiarId && fname ? (
-              <button
-                type="button"
-                className="notification-bell__action notification-row__choice focus-ring"
+              <Button
+                variant="secondary"
+                size="xs"
+                className="notification-row__choice"
                 aria-pressed={muted}
                 onClick={() => {
-                  setActionsRowId(null);
+                  closeActions(row.id);
                   toggleRowMute();
                 }}
               >
                 {muted ? `Unmute ${fname}` : `Mute ${fname}`}
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -755,10 +767,11 @@ export function NotificationBell({
               Snooze for
             </span>
             {DEFAULT_SNOOZE_OPTIONS.map((option, index) => (
-              <button
+              <Button
                 key={option.label}
-                type="button"
-                className="notification-bell__action notification-row__choice focus-ring"
+                variant="secondary"
+                size="xs"
+                className="notification-row__choice"
                 data-snooze-first={index === 0 ? "" : undefined}
                 onClick={() => {
                   setSnoozingRowId(null);
@@ -766,18 +779,19 @@ export function NotificationBell({
                 }}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
-            <button
-              type="button"
-              className="notification-bell__action notification-row__choice notification-row__choice--quiet focus-ring"
+            <Button
+              variant="ghost"
+              size="xs"
+              className="notification-row__choice"
               onClick={() => closeSnooze(row.id)}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         ) : null}
-      </li>
+      </ListRow>
     );
   };
 
@@ -828,7 +842,7 @@ export function NotificationBell({
           role="dialog"
           aria-labelledby={titleId}
           tabIndex={-1}
-          className="notification-bell__popover glass-overlay absolute right-0 top-full z-50 mt-1 w-[400px] rounded-xl border border-[var(--border-strong)] shadow-2xl"
+          className="notification-bell__popover absolute right-0 top-full z-50 mt-1 rounded-[var(--radius-panel)] border border-[var(--border-strong)] shadow-2xl"
         >
           <div className="notification-bell__header">
             <div className="notification-bell__heading">
@@ -849,17 +863,6 @@ export function NotificationBell({
                   title={`Mark all ${plural(unreadIds.length, "unread notification")} as read`}
                 >
                   Mark all read
-                </Button>
-              ) : null}
-              {dismissableIds.length > 0 ? (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => void dismissAll()}
-                  className="notification-bell__clear-all"
-                  title={`Dismiss all ${plural(dismissableIds.length, "notification")} — you can undo`}
-                >
-                  Clear all
                 </Button>
               ) : null}
               <IconButton
@@ -979,7 +982,7 @@ export function NotificationBell({
                     aria-pressed={active}
                     className="notification-bell__chip focus-ring"
                   >
-                    {label} <span aria-hidden className="opacity-60">{count}</span>
+                    {label} <span aria-hidden className="notification-bell__filter-count">{count}</span>
                   </button>
                 );
               })}
@@ -993,7 +996,7 @@ export function NotificationBell({
                   title="Only reminders whose time has passed and are still waiting on you"
                   className="notification-bell__past-due-chip notification-bell__chip notification-bell__chip--warning focus-ring"
                 >
-                  Past due <span aria-hidden className="opacity-70">{pastDueGroups.length}</span>
+                  Past due <span aria-hidden className="notification-bell__filter-count">{pastDueGroups.length}</span>
                 </button>
               ) : null}
             </div>
@@ -1031,7 +1034,7 @@ export function NotificationBell({
             {sections.updates.map((day) => (
               <section key={day.day} className="notification-bell__section" aria-labelledby={`${titleId}-${day.day}`}>
                 <h3 id={`${titleId}-${day.day}`} className="notification-bell__section-title">
-                  {day.label}
+                  {day.label} <span className="notification-bell__section-count">{day.rows.length}</span>
                 </h3>
                 <ul className="notification-bell__rows">{day.rows.map(renderRow)}</ul>
               </section>
@@ -1053,20 +1056,33 @@ export function NotificationBell({
                 </Button>
               </div>
             ) : null}
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onOpenInbox();
-              }}
-              className="notification-bell__open-inbox focus-ring"
-            >
-              Open Rituals
-              {sections.hidden > 0 ? (
-                <span className="notification-bell__more-count">· {sections.hidden} more</span>
+            <div className="notification-bell__footer-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onOpenInbox();
+                }}
+                className="notification-bell__open-inbox focus-ring"
+              >
+                Open Routines
+                {sections.hidden > 0 ? (
+                  <span className="notification-bell__more-count">· {sections.hidden} more</span>
+                ) : null}
+                <Icon name="ph:arrow-right" width={12} height={12} aria-hidden />
+              </button>
+              {dismissableIds.length > 0 ? (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => void dismissAll()}
+                  className="notification-bell__clear-all"
+                  title={`Dismiss all ${plural(dismissableIds.length, "notification")} — you can undo`}
+                >
+                  Clear all
+                </Button>
               ) : null}
-              <Icon name="ph:arrow-right" width={12} height={12} aria-hidden />
-            </button>
+            </div>
           </div>
         </div>
       ) : null}

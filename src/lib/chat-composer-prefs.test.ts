@@ -48,3 +48,24 @@ test("automatic updates preserve an explicit local Build choice across a reviewe
   assert.equal(restoreReviewedPermissionMode(storage, "read"), false);
   assert.equal(readChatComposerPrefs(storage).permissionMode, "full");
 });
+
+test("the same conversation shares its access across windows and keeps that explicit choice when another conversation changes the default", async () => {
+  const { bindChatAccess, chooseChatAccess, readChatAccess } = await import("./chat-composer-prefs.ts");
+  const data = new Map<string, string>();
+  const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => data.set(key, value) };
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: Object.assign(new EventTarget(), { localStorage: storage }) });
+  try {
+    assert.equal(bindChatAccess(storage, "already-open"), "full");
+    chooseChatAccess("thread-a", "full");
+    chooseChatAccess("thread-b", "read");
+    assert.equal(readChatAccess(storage, "thread-a"), "full");
+    assert.equal(readChatAccess(storage, "thread-b"), "read");
+    assert.equal(bindChatAccess(storage, "already-open"), "full");
+    assert.equal(bindChatAccess(storage, "opened-later"), "read");
+    assert.equal(readChatAccess(storage, null), "read");
+  } finally {
+    if (original) Object.defineProperty(globalThis, "window", original);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});

@@ -469,7 +469,6 @@
   }
 
   .calendar-toolbar-icon,
-  .calendar-toolbar-button,
   .calendar-heading-button,
   .calendar-empty-action {
     min-height: var(--touch-target);
@@ -482,7 +481,6 @@
     min-width: var(--touch-target);
   }
 
-  .calendar-toolbar-button,
   .calendar-empty-action {
     border-radius: 10px;
     padding-inline: 14px;
@@ -494,50 +492,6 @@
     align-items: center;
     border-radius: 10px;
     padding-inline: var(--space-2);
-  }
-
-  .browser-pane {
-    flex-direction: column;
-  }
-
-  .browser-tab-rail {
-    display: none;
-  }
-
-  .browser-toolbar {
-    position: relative;
-    min-height: calc(var(--touch-target) + 12px);
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 6px;
-    transform: none !important;
-    pointer-events: auto !important;
-  }
-
-  .browser-toolbar-button {
-    width: var(--touch-target);
-    height: var(--touch-target);
-    min-width: var(--touch-target);
-    border-radius: 10px;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .browser-address-form {
-    min-height: var(--touch-target);
-    min-width: 0;
-    order: 10;
-    flex-basis: 100%;
-    border-radius: 10px;
-    padding-inline: var(--space-3);
-  }
-
-  .browser-address-input {
-    min-height: var(--touch-target);
-    font-size: 16px;
-  }
-
-  .browser-toolbar-close {
-    display: none;
   }
 
   .marketplace-view button,

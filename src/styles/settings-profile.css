@@ -861,12 +861,6 @@
   color: var(--accent-presence);
 }
 
-.settings-profile__axes input {
-  width: 100%;
-  accent-color: var(--accent-presence);
-  cursor: pointer;
-}
-
 .settings-profile__axes output {
   font-weight: 500;
   text-align: right;
@@ -1026,7 +1020,8 @@
 @container (max-width: 38rem) {
   .settings-profile__hero-status {
     width: 100%;
-    margin-left: 4.5rem;
+    flex-wrap: wrap;
+    margin-left: 0;
   }
 
   .settings-profile__name-row,

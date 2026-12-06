@@ -12,7 +12,7 @@ for (const t of ["Changes", "Files", "Terminal"]) {
 assert.match(src, /SessionChangesPanel/, "Changes tab reuses SessionChangesPanel");
 // Files tab renders the composed tree + inline-editable file preview panel.
 assert.match(src, /RailFilesPanel/, "Files tab renders RailFilesPanel");
-assert.match(src, /activeTab === "files"/, "Files tab is branched on explicitly");
+assert.match(src, /selectedTab === "files"/, "Files tab is branched on explicitly");
 assert.match(src, /projectRoot=\{projectRoot\}/, "threads projectRoot into the files panel");
 // Terminal tab hosts RailTerminalPanel, mounted lazily (pty must not start early)
 // and kept mounted thereafter (keepalive) — gated behind terminalEverOpened.
@@ -30,16 +30,16 @@ assert.match(src, /sessionId=\{sessionId\}/, "threads the session id into the te
 assert.doesNotMatch(src, /workspace-rail__soon/, "Terminal placeholder is gone");
 assert.match(src, /onTogglePin/, "pin control wired");
 assert.match(src, /onCollapse/, "collapse control wired");
-assert.match(src, /changeCount > 0/, "shows a change-count badge");
+assert.match(src, /<CodeRailChangeCount count=\{changeCount\}/, "shows a change-count badge");
 assert.doesNotMatch(src, /reveal-on-hover|reveal-scope/, "all three Code controls stay visible without hover");
 assert.match(
   src,
-  /focus-ring\$\{pinned \? " is-on" : ""\}/,
+  /aria-pressed=\{pinned\}/,
   "pin stays visible with a pressed state",
 );
 assert.match(
   src,
-  /focus-ring\$\{isFullscreen \? " is-on" : ""\}/,
+  /aria-pressed=\{isFullscreen\}/,
   "fullscreen stays visible",
 );
 assert.doesNotMatch(

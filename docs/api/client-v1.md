@@ -375,7 +375,7 @@ objects.
 The `hpke-bound-v1` protected operation list is exactly `pairing.poll`,
 `pairing.exchange`, `familiars.list`, `familiars.contract.read`,
 `familiars.analytics.read`, `projects.list`, `conversations.list`,
-`conversations.read`, and `messages.list`.
+`conversations.read`, `messages.list`, and `watch.access.read`.
 `health.read` and `pairing.create` carry no credential and remain unbound.
 
 The five administrator operations — `pairing.admin.list`,
@@ -406,14 +406,14 @@ one shape, so a client parses once:
   "capabilities": [
     "health", "pairing", "credentials", "familiars",
     "familiar-contract", "familiar-analytics", "projects",
-    "conversations", "conversation-messages", "cursors"
+    "conversations", "conversation-messages", "cursors", "watch-access"
   ],
   "operations": [
     "health.read", "pairing.create", "pairing.poll", "pairing.exchange",
     "pairing.admin.list", "pairing.admin.decide",
     "credentials.admin.list", "credentials.admin.revoke", "status.admin.read",
     "familiars.list", "familiars.contract.read", "familiars.analytics.read",
-    "projects.list", "conversations.list", "conversations.read", "messages.list"
+    "projects.list", "conversations.list", "conversations.read", "messages.list", "watch.access.read"
   ],
   "data": { }
 }
@@ -526,6 +526,7 @@ contract fixture, which carries the same records — rather than by probing path
 | `conversations.list` | `GET /api/client/v1/conversations` | authenticated | `bearer` | `hpke-bound-v1` | `chat:read` | `conversations`, `cursors` |
 | `conversations.read` | `GET /api/client/v1/conversations/:id` | authenticated | `bearer` | `hpke-bound-v1` | `chat:read` | `conversations` |
 | `messages.list` | `GET /api/client/v1/conversations/:id/messages` | authenticated | `bearer` | `hpke-bound-v1` | `chat:read` | `conversation-messages`, `cursors` |
+| `watch.access.read` | `GET /api/client/v1/watch/access` | authenticated | `bearer` | `hpke-bound-v1` | `watch:read` | `watch-access` |
 
 #### Three authority classes, and why the id tells you which
 
@@ -894,9 +895,7 @@ leading spaces is a 400 even though what would be stored is 125.
 }
 ```
 
-The six scopes are `chat:read`, `chat:write`, `conversations:write`,
-`attachments:write`, `tasks:write`, `github:write`. Nothing enforces them yet —
-see *Known gaps*.
+The available scopes are `chat:read`, `chat:write`, `conversations:write`, `attachments:write`, `tasks:write`, `github:write`, and `watch:read`. Request `watch:read` as the sole scope for a dedicated Watch credential. The pairing approval screen displays the requested scope before issuance.
 
 **201:**
 
@@ -1411,6 +1410,10 @@ the ledger is built and do not exist in the stored file, so serving this from
 the file would answer the same question two different ways depending on which
 route you asked.
 
+### `GET /api/client/v1/watch/access`
+
+This direct-loopback operation verifies the presenting client's current, approved Watch credential. It accepts no query parameters or request body. Success returns HTTP 200 with `data: {"access":true,"scope":"watch:read"}` inside the standard Client v1 envelope and reads no Watch or Cave user records. The `watch:read` credential grants only this operation. The caller must check the live response for each access decision so a revoked credential promptly loses access. Apply the advertised HPKE authority mode and the standard invalid-bearer and authenticated rate limits, including `Retry-After` on 429. An absent, invalid or revoked credential returns 401. An existing credential with a different scope returns 403.
+
 ### `GET /api/client/v1/conversations/:id/messages`
 
 One conversation's transcript, oldest first, paged.
@@ -1806,7 +1809,7 @@ matched against the store as an opaque string.
 The operational state of the client v1 surface itself, for the Settings screen
 that manages it. It answers the two degraded states that otherwise exist only
 on stderr: whether the discovery record was actually published (the
-`CLIENT V1 DISABLED` boot banner), and whether the unverified-ownership waiver
+`CLIENT V1 DISCOVERY UNAVAILABLE` boot banner), and whether the unverified-ownership waiver
 is in force (the `SECURITY WAIVER` line).
 
 **200:** `{ "data": { "status": { "discovery": { "available": true },

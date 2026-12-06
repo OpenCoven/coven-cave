@@ -5,14 +5,10 @@ import path from "node:path";
 import { createSignalSweepStore } from "../src/lib/server/signal-sweep-store";
 import { completedFirstUsePayload } from "./fixtures/first-use";
 
-test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.use({ serviceWorkers: "block", contextOptions: { reducedMotion: "reduce" } });
 
-test("signal fixes warn before dispatch, deduplicate remounts, and explicitly retry repaired prerequisites", async ({ page, context }, testInfo) => {
-  const directory = await mkdtemp(path.join(tmpdir(), "signal-browser-"));
-  const store = createSignalSweepStore(path.join(directory, "receipts.json"));
-  let available = false;
-  let preparations = 0;
-  const report = {
+function signalReport() {
+  return {
     id: "synthetic-report", familiarId: "nova", sessionId: "synthetic-source", reportedAt: new Date().toISOString(),
     overallConfidence: 90, toolReliability: { score: 90, failedTools: [], unreliableTools: [] }, contextPressure: "adequate",
     skillsUsed: [], skillsNeedingAccess: [], skillsNeedingClarity: [], capabilitiesVital: [],
@@ -20,6 +16,14 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
     memoryRecallScore: 90, fileLocatabilityScore: 90,
     persistentBlockers: [{ id: "auth", title: "Synthetic auth prerequisite", category: "auth", impact: "blocking", detail: "Synthetic credential needs repair." }],
   };
+}
+
+test("signal fixes warn before dispatch, deduplicate remounts, and explicitly retry repaired prerequisites", async ({ page, context }, testInfo) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "signal-browser-"));
+  const store = createSignalSweepStore(path.join(directory, "receipts.json"));
+  let available = false;
+  let preparations = 0;
+  const report = signalReport();
   try {
     await page.addInitScript(() => localStorage.setItem("cave:onboarding:dismissed", "1"));
     // Every API, including any popup, is synthetic. No provider is contacted.
@@ -190,4 +194,67 @@ test("the in-chat signal card explains unavailable writes without covering the c
   }
   await expect(chat.locator(".cave-composer-input")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("in-chat-signal-actions.png"), animations: "disabled" });
+});
+
+test("partial signal selection preserves a pending row and retries a failed task", { tag: "@canonical-checkbox" }, async ({ page, isMobile }) => {
+  const report = signalReport();
+  const submitted: string[] = [];
+  let releaseFirst!: () => void;
+  const firstPending = new Promise<void>(resolve => { releaseFirst = resolve; });
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === "/api/board" && request.method() === "POST") {
+      submitted.push(request.postDataJSON().title);
+      if (submitted.length === 1) {
+        await firstPending;
+        return route.fulfill({ status: 503, json: { ok: false } });
+      }
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (pathname === "/api/familiars") return route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "General", status: "active" }] } });
+    if (pathname.endsWith("/self-reports")) return route.fulfill({ json: { ok: true, reports: [report], total: 1 } });
+    return route.fulfill({ json: { ok: false } });
+  });
+  await page.goto("/dashboard/familiars/nova/analytics");
+  await page.getByRole("button", { name: /^Thread signals/ }).first().click();
+  await page.getByRole("button", { name: "Open full view", exact: true }).click();
+  const table = page.getByRole("table", { name: "Thread signal summary" });
+  const blocker = table.getByRole("checkbox", { name: "Select Synthetic auth prerequisite" });
+  const capability = table.getByRole("checkbox", { name: "Select provider-api" });
+  const all = page.getByRole("checkbox", { name: "Select all signals" });
+  const addOne = page.getByRole("button", { name: "Add 1 task", exact: true });
+  await expect(blocker).toHaveAttribute("data-slot", "checkbox");
+  if (isMobile) {
+    await expect.poll(async () => {
+      const target = await blocker.boundingBox();
+      return target ? Math.min(target.height, target.width) : 0;
+    }).toBeGreaterThanOrEqual(44);
+  }
+  await blocker.focus();
+  await blocker.press("Space");
+  await expect(all).toHaveAttribute("aria-checked", "mixed");
+  try {
+    await addOne.click();
+    await expect(blocker).toBeDisabled();
+    await all.click();
+    await expect(capability).toBeChecked();
+    await all.click();
+    await expect(capability).not.toBeChecked();
+    await expect(blocker).toBeChecked();
+  } finally {
+    releaseFirst();
+  }
+  await expect(blocker).toBeEnabled();
+  await expect(all).toHaveAttribute("aria-checked", "mixed");
+  await addOne.click();
+  await expect(blocker).toBeDisabled();
+  await expect(blocker).not.toBeChecked();
+  await all.click();
+  await expect(capability).toBeChecked();
+  await addOne.click();
+  await expect(all).toBeDisabled();
+  expect(submitted).toHaveLength(3);
+  expect(submitted[0]).toBe(submitted[1]);
+  expect(submitted[2]).not.toBe(submitted[0]);
 });

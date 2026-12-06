@@ -1,5 +1,7 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   normalizeChatAutoArchivePolicy,
@@ -60,17 +62,12 @@ function PolicySwitch({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
+    <Switch
+      checked={checked}
       aria-label={label}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`chat-settings__switch focus-ring${checked ? " is-on" : ""}`}
-    >
-      <span className="chat-settings__knob" aria-hidden />
-    </button>
+      onCheckedChange={onChange}
+    />
   );
 }
 
@@ -96,7 +93,7 @@ function PolicyDays({
   };
   return (
     <label className="chat-settings__days">
-      <input
+      <Input
         type="number"
         min={0}
         max={365}
@@ -108,7 +105,7 @@ function PolicyDays({
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         }}
-        className="chat-settings__days-input focus-ring"
+        className="w-16 text-center"
       />
       days
     </label>
@@ -140,7 +137,7 @@ function PolicyTurns({
   return (
     <label className="chat-settings__days">
       every
-      <input
+      <Input
         type="number"
         min={MIN_RENAME_TURNS}
         max={MAX_RENAME_TURNS}
@@ -152,7 +149,7 @@ function PolicyTurns({
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         }}
-        className="chat-settings__days-input focus-ring"
+        className="w-16 text-center"
       />
       turns
     </label>

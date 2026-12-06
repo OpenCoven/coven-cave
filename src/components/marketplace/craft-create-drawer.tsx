@@ -1,8 +1,15 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { Textarea } from "@opencoven/ui/components/ui/textarea";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { DrawerLayer } from "@/components/ui/drawer-layer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { StandardSelect } from "@/components/ui/select";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { useFocusTrap } from "@/lib/use-focus-trap";
@@ -288,11 +295,11 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
     setSelectedRoleIds(selectionsByFamiliar.current.get(next) ?? new Set());
   }, [selectedRoleIds]);
 
-  const toggleRole = useCallback((roleId: string) => {
+  const selectRole = useCallback((roleId: string, checked: boolean) => {
     setSelectedRoleIds((current) => {
       const next = new Set(current);
-      if (next.has(roleId)) next.delete(roleId);
-      else next.add(roleId);
+      if (checked) next.add(roleId);
+      else next.delete(roleId);
       return next;
     });
   }, []);
@@ -384,8 +391,8 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
   if (!open) return null;
 
   return (
-    <div className="craft-create-drawer__backdrop" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -406,9 +413,7 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
                 : "Describe the Craft — a familiar builds and verifies the draft for you."}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="focus-ring craft-create-drawer__close">
-            <Icon name="ph:x" width={16} />
-          </button>
+          <IconButton icon="ph:x" size="lg" aria-label="Close Craft creation" onClick={onClose} />
         </div>
 
         <Tabs
@@ -452,8 +457,7 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
           <>
             <label className="craft-create-drawer__field">
               <span>What should this Craft equip?</span>
-              <textarea
-                className="focus-ring craft-create-drawer__goal"
+              <Textarea
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
                 rows={4}
@@ -514,9 +518,8 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
                   </p>
                   <label className="craft-create-drawer__field">
                     <span>Name (optional)</span>
-                    <input
+                    <Input
                       type="text"
-                      className="focus-ring craft-create-drawer__name"
                       value={customName}
                       maxLength={120}
                       onChange={(e) => setCustomName(e.target.value)}
@@ -566,17 +569,17 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
               ) : (
                 <div className="craft-create-drawer__role-list">
                   {visibleRoles.map((role) => (
-                    <label key={`${role.familiar}:${role.id}`} className="craft-create-drawer__role">
-                      <input
-                        type="checkbox"
-                        checked={selectedRoleIds.has(role.id)}
-                        onChange={() => toggleRole(role.id)}
-                      />
+                    <Checkbox
+                      key={`${role.familiar}:${role.id}`}
+                      className="craft-create-drawer__role"
+                      checked={selectedRoleIds.has(role.id)}
+                      onCheckedChange={(checked) => selectRole(role.id, checked)}
+                    >
                       <span>
                         <strong>{role.name}</strong>
                         <em>{role.description ?? `${role.skills.length} skills · ${role.tools.length} capabilities`}</em>
                       </span>
-                    </label>
+                    </Checkbox>
                   ))}
                 </div>
               )}
@@ -645,7 +648,7 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
             </Button>
           )}
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }

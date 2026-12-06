@@ -58,7 +58,7 @@ assert.match(
 
 assert.match(
   workspace,
-  /const startFamiliarChat = useCallback\([\s\S]*actorHasProjectAccess\?: boolean[\s\S]*setMode\("home"\);[\s\S]*return false;[\s\S]*setPendingChatAction\(\{[\s\S]*kind: "new"[\s\S]*familiarId[\s\S]*projectRoot[\s\S]*nonce: Date\.now\(\)[\s\S]*\}\)[\s\S]*setMode\("chat"\);[\s\S]*return true;/,
+  /const startFamiliarChat = useCallback\([\s\S]*actorHasProjectAccess\?: boolean[\s\S]*if \(!familiarId\)[\s\S]*return false;[\s\S]*setPendingChatAction\(\{[\s\S]*kind: "new"[\s\S]*familiarId[\s\S]*projectRoot[\s\S]*nonce: Date\.now\(\)[\s\S]*\}\)[\s\S]*setMode\("chat"\);[\s\S]*return true;/,
   "New chat should enqueue a pending chat action before entering chat mode",
 );
 
@@ -71,14 +71,10 @@ assert.match(
 assert.match(
   workspace,
   /CustomEvent<AgentsNewChatRequest>[\s\S]*?startWorkspaceChat\(d \?\? \{\}\)/,
-  "Workspace non-chat bridge should carry the complete cave:agents-new-chat request through actor validation",
+  "Workspace should carry the complete cave:agents-new-chat request through actor validation on every surface",
 );
 
-assert.match(
-  workspace,
-  /<HomeComposer[\s\S]*?onStartChat=\{\(prompt, fid, projectRoot, opts\) =>\s*startFamiliarChat\(\s*fid,\s*projectRoot,\s*prompt,\s*opts\?\.initialControls \?\? null,\s*opts\?\.initialAttachments \?\? null,\s*undefined,\s*true,\s*\)\s*\}/,
-  "Workspace HomeComposer handoff should forward controls, attachments, and shell-verified actor access into startFamiliarChat",
-);
+assert.match(workspace, /request\.initialDraft/, "Workspace forwards an editable draft into the Chat launcher");
 
 assert.match(
   workspace,
@@ -182,7 +178,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /const pendingQueueSelectedId = useMemo\(\s*\(\) => resolvePendingCodeOpenSessionId\(sessions, pendingOpen\),[\s\S]*if \(!pendingOpen\) return;[\s\S]*const byId = pendingQueueSelectedId\s*\?\s*queueSessions\.find\(\(row\) => row\.id === pendingQueueSelectedId\)[\s\S]*setTopTab\("sessions"\);[\s\S]*if \(target\) setSelectedId\(target\.id\);[\s\S]*onPendingOpenHandled\?\.\(\)/,
+  /const pendingQueueSelectedId = useMemo\(\s*\(\) => resolvePendingCodeOpenSessionId\(sessions, pendingOpen\),[\s\S]*if \(!pendingOpen\) return;[\s\S]*const byId = pendingQueueSelectedId\s*\?\s*queueSessions\.find\(\(row\) => row\.id === pendingQueueSelectedId\)[\s\S]*setTopTab\("sessions"\);[\s\S]*if \(target\) \{ setSelectedId\(target\.id\); setWorkbenchOpen\(true\); \}[\s\S]*onPendingOpenHandled\?\.\(\)/,
   "CodeView should consume pending opens by selecting the resolved queue-visible workbench session",
 );
 assert.match(
@@ -298,11 +294,8 @@ assert.match(
   /clearPendingAgentsNewChat,[\s\S]*readPendingAgentsNewChat/,
   "Workspace should import non-destructive read and explicit clear helpers",
 );
-assert.match(
-  workspace,
-  /setPendingAgentsNewChat\(readPendingAgentsNewChat\(\)\)[\s\S]*requestActingFamiliarResult\("New chat", pending\.familiarId\)[\s\S]*startFamiliarChat\([\s\S]*pending\.initialControls \?\? null[\s\S]*clearPendingAgentsNewChat\(\)/,
-  "Workspace boot should retain a request until current eligibility validates its preferred or chosen actor",
-);
+assert.match(workspace, /setPendingAgentsNewChat\(readPendingAgentsNewChat\(\)\)/);
+assert.match(workspace, /const launched = startFamiliarChat\([\s\S]{0,540}if \(launched\)[\s\S]{0,120}clearPendingAgentsNewChat\(\)/, "the shared handoff clears durable state on a successful launch");
 const persistedHandoffEffectStart = workspace.indexOf("const pending = pendingAgentsNewChat;");
 assert.notEqual(
   persistedHandoffEffectStart,
@@ -319,21 +312,10 @@ const persistedHandoffEffect = workspace.slice(
   persistedHandoffEffectStart,
   persistedHandoffEffectEnd,
 );
-assert.match(
-  persistedHandoffEffect,
-  /!projectsLoadedSuccessfully[\s\S]{0,220}reportProblem\(projectsError \?\? "Project registry is unavailable"\);\s*return;/,
-  "settled registry failures should announce but retain persisted handoffs for retry",
-);
-assert.match(
-  persistedHandoffEffect,
-  /requestedProjectId === undefined[\s\S]{0,180}reportProblem\("That project is no longer available"\);\s*return;/,
-  "unknown persisted project roots stay available for explicit repair or discard",
-);
-assert.match(
-  persistedHandoffEffect,
-  /const authorityFailed =[\s\S]{0,500}!projectsLoadedSuccessfully[\s\S]{0,500}if \(authorityFailed\) \{[\s\S]{0,240}?reportProblem\([\s\S]{0,180}?\);\s*return;\s*\}/,
-  "ownerless persisted handoffs should remain durable while restored authority is transiently unavailable",
-);
+assert.match(persistedHandoffEffect, /workspaceChatLaunchOwnerRef\.current !== null[\s\S]*startWorkspaceChat\(pending\)/);
+assert.match(workspace, /reportProblem\(authority\.projectsError \?\? "Project registry is unavailable"\);\s*return;/, "registry failures retain the brief");
+assert.match(workspace, /requestedProjectId === undefined\) \{\s*reportProblem\("That project is no longer available"\);\s*return;/, "unknown roots stay available for explicit repair");
+assert.match(workspace, /if \(!authority\.familiarRosterLoadedSuccessfully\) \{\s*reportProblem\([^)]+\);\s*return;/, "roster failures keep pending briefs");
 // The bridge effect registers BOTH cave:agents-new-chat and
 // cave:continue-on-phone; its cleanup must remove both or re-runs/remounts
 // leak continue-on-phone handlers (duplicate pairing-modal opens).
@@ -344,7 +326,7 @@ assert.match(
 );
 
 const sideLaunchStart = workspace.indexOf('if (destination === "right-panel")');
-const sideLaunchEnd = workspace.indexOf('\n    if (\n      actorHasProjectAccess', sideLaunchStart);
+const sideLaunchEnd = workspace.indexOf('\n    if (actorHasProjectAccess === false)', sideLaunchStart);
 assert.ok(sideLaunchStart !== -1 && sideLaunchEnd > sideLaunchStart);
 const sideLaunch = workspace.slice(sideLaunchStart, sideLaunchEnd);
 assert.match(sideLaunch, /!familiarId \|\| actorHasProjectAccess !== true/);
@@ -352,23 +334,23 @@ assert.match(sideLaunch, /setRightChatLaunchRequest\([\s\S]*familiarId, projectR
 assert.match(sideLaunch, /shellRef\.current\?\.openRightChat\(\)/);
 assert.doesNotMatch(sideLaunch, /setMode|setActiveId|setActiveChatSessionId|setPendingChatAction|setPendingProjectChatRoot/, "a side-panel launch cannot mutate main navigation or actor scope");
 assert.match(workspace, /actorHasProjectAccess,\s*request\.destination/, "live requests preserve destination through the existing actor/project gate");
-assert.match(workspace, /actorHasProjectAccess,\s*pending\.destination/, "durable requests preserve destination through the same gate");
+assert.match(persistedHandoffEffect, /startWorkspaceChat\(pending\)/, "replay forwards the full destination request");
 const sideBridge = workspace.slice(workspace.indexOf("const onRightChat ="), workspace.indexOf("// Read a cross-page"));
 assert.match(sideBridge, /event\.preventDefault\(\);\s*startWorkspaceChat\(detail\)/);
 assert.doesNotMatch(sideBridge, /modeRef/, "the side-panel listener remains available while main Chat is mounted");
 assert.match(workspace, /<RightChatPanel\s*launchRequest=\{rightChatLaunchRequest\}/);
 const independentStart = workspace.indexOf("const startIndependentRightChat =");
-const independentEnd = workspace.indexOf("const requestActingFamiliar =", independentStart);
+const independentEnd = workspace.indexOf("const startWorkspaceChat =", independentStart);
 const independentLaunch = workspace.slice(independentStart, independentEnd);
 assert.match(independentLaunch, /resolveRightChatProjectRoot\(request\)/);
 assert.match(independentLaunch, /resolveActorProjectAccess\(familiarId, projectId, projectRoot\)/, "a target outside the main scope gets fresh actor-specific grant proof");
 assert.match(independentLaunch, /projectAccessGenerationRef\.current\.byProject\.get\(projectId\)/, "grant invalidations are checked against the target project");
 assert.doesNotMatch(independentLaunch, /selectWorkspaceProject|setActiveId|setMode\(/, "independent authorization cannot change the main scope");
-assert.match(workspace, /hasIndependentRightChatProject\(pending\)[\s\S]*startIndependentRightChat\(pending, generation\)/, "standalone durable handoffs use identical target authority");
-assert.match(workspace, /projectId !== null && projectRoot === undefined/, "only already crew-verified selected-project requests may skip a grant lookup");
+assert.match(workspace, /hasIndependentRightChatProject\(request\)[\s\S]{0,160}startIndependentRightChat\(request, generation\)/);
+assert.match(workspace, /if \(projectId === null\) return true;\s*if \(!projectRoot\) return false;/, "a tagged project needs a root before checking its grant");
 
 assert.match(workspace, /onFollowMainChat=\{\(\) => setRightChatLaunchRequest\(null\)\}/, "scoped fixes can return to the main familiar");
-assert.match(workspace, /startIndependentRightChat\(pending, generation\)\.then\(\(launched\) => \{[\s\S]*?if \(launched\) \{ clearPendingAgentsNewChat\(\); setPendingAgentsNewChat\(null\); \}/, "independent launch requests clear only after a successful handoff");
+assert.match(workspace, /if \(await startIndependentRightChat\(request, generation\)\) \{\s*clearPendingAgentsNewChat\(\);\s*setPendingAgentsNewChat\(null\);/, "independent launch requests clear only after successful handoff");
 
 assert.match(workspace, /publishRightChatFailure\(request, message\)/, "async launch failures release only the requesting row guard");
 

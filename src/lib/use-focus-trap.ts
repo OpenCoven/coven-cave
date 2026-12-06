@@ -22,6 +22,7 @@ type Options = {
    *  focusable child exists, focuses the container itself — caller MUST give
    *  the container `tabIndex={-1}` so this is reachable. */
   focusFirst?: boolean;
+  initialFocusRef?: RefObject<HTMLElement | null>;
   /** Recapture native Tab focus escapes. Callers with portaled
    *  controls must register them through portalLayers. Defaults to false. */
   containTabFocus?: boolean;
@@ -31,6 +32,8 @@ type Options = {
   cycleTabFocus?: boolean;
   /** Late-bound restoration gate for transitions directly into another layer. */
   restoreFocus?: () => boolean;
+  /** Stable opener when a menu item unmounts during the handoff to a dialog. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
   /** Body-portaled descendants that remain part of this trap's focus boundary. */
   portalLayers?: FocusTrapPortalLayers;
   /** Root shared by nested traps; independent roots compete by activation order. */
@@ -217,6 +220,12 @@ function trapContains(entry: TrapEntry, node: HTMLElement): boolean {
   return entry.container.contains(node) || Boolean(entry.portalLayers?.contains(node));
 }
 
+/** Background surfaces may autofocus only while the active trap contains them. */
+export function canAutofocusElement(element: HTMLElement): boolean {
+  const trap = topmostTrap();
+  return !trap || trapContains(trap, element);
+}
+
 function focusTrap(entry: TrapEntry): void {
   const first =
     entry.container.querySelector<HTMLElement>(FOCUSABLE) ??
@@ -288,9 +297,11 @@ export function useFocusTrap(
   {
     onEscape,
     focusFirst = true,
+    initialFocusRef,
     containTabFocus = false,
     cycleTabFocus = false,
     restoreFocus = () => true,
+    returnFocusTo,
     portalLayers,
     portalRootId,
   }: Options = {},
@@ -324,7 +335,7 @@ export function useFocusTrap(
     const container = containerRef.current;
     if (!container) return;
 
-    returnFocusRef.current = (document.activeElement as HTMLElement) ?? null;
+    returnFocusRef.current = returnFocusTo?.current ?? (document.activeElement as HTMLElement | null);
     const trapId = idRef.current;
     registerTrap(
       trapId,
@@ -336,7 +347,9 @@ export function useFocusTrap(
     );
 
     if (focusFirst && isTopmostTrap(trapId)) {
-      const first = container.querySelector<HTMLElement>(FOCUSABLE);
+      const preferred = initialFocusRef?.current;
+      const first = preferred && container.contains(preferred) && preferred.matches(FOCUSABLE)
+        ? preferred : container.querySelector<HTMLElement>(FOCUSABLE);
       if (first) {
         first.focus();
       } else {
@@ -350,18 +363,20 @@ export function useFocusTrap(
     let tabFocusPending = false;
     let tabResetTimer: ReturnType<typeof setTimeout> | undefined;
     function getFocusables() {
+      const nativeDisclosure = "details > summary:first-child:not([tabindex])";
+      const selector = cycleTabFocus ? `${FOCUSABLE},${nativeDisclosure}` : FOCUSABLE;
       return Array.from(
         new Set([
-          ...container!.querySelectorAll<HTMLElement>(FOCUSABLE),
+          ...container!.querySelectorAll<HTMLElement>(selector),
           ...(portalLayers?.elements() ?? []).flatMap((layer) =>
-            Array.from(layer.querySelectorAll<HTMLElement>(FOCUSABLE)),
+            Array.from(layer.querySelectorAll<HTMLElement>(selector)),
           ),
         ]),
       ).filter(
         (el) =>
           !el.hasAttribute("disabled") &&
           // Roving rows and controls hidden by a dialog mode are not Tab stops.
-          !(el.tabIndex < 0) &&
+          (!(el.tabIndex < 0) || (cycleTabFocus && el.matches(nativeDisclosure))) &&
           (typeof el.getClientRects !== "function" || el.getClientRects().length > 0),
       );
     }
@@ -487,7 +502,9 @@ export function useFocusTrap(
   }, [
     active,
     containerRef,
+    returnFocusTo,
     focusFirst,
+    initialFocusRef,
     containTabFocus,
     cycleTabFocus,
     portalLayers,

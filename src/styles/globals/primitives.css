@@ -42,15 +42,10 @@
   width: 100%;
   max-width: 560px;
   max-height: calc(100vh - 2 * var(--space-4));
-  /* Glassmorphic sheet — the dimmed app blurs through the dialog body. */
-  background: var(--glass-raised);
-  backdrop-filter: blur(calc(var(--glass-blur) + 2px)) saturate(var(--glass-saturate));
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
+  /* DialogSurface provides the opaque theme surface, border, radius and elevation. */
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 24px 64px oklch(0 0 0 / 50%);
   animation: ui-modal-enter var(--duration-base) var(--ease-decelerate);
 }
 
@@ -71,6 +66,15 @@
   border-bottom: 1px solid var(--border-hairline);
   font-size: var(--text-base);
   color: var(--muted-foreground);
+}
+
+.ui-modal-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--text-base);
+  font-weight: 600;
 }
 
 .ui-modal-header-breadcrumb {
@@ -512,29 +516,13 @@
 
 /* ---- Button ------------------------------------------------- */
 .ui-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: var(--space-2);
-  height: 32px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-control);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-primary);
+  height: var(--space-8);
   font-family: inherit;
   font-size: var(--text-sm);
-  font-weight: 500;
   line-height: 1;
   cursor: pointer;
-  white-space: nowrap;
-  user-select: none;
   -webkit-app-region: no-drag;
-  outline: none;
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
 }
 .ui-btn:focus-visible {
   outline: var(--ring-width) solid var(--ring-focus);
@@ -550,34 +538,6 @@
 .ui-btn--sm { height: 26px; padding: 0 10px; font-size: var(--text-xs); }
 .ui-btn--lg { height: 38px; padding: 0 var(--space-4); font-size: var(--text-md); }
 .ui-btn--full { width: 100%; }
-
-.ui-btn--primary {
-  background: var(--accent-presence);
-  border-color: var(--accent-presence);
-  /* Paired on-accent foreground, not --text-primary: monochrome palettes
-     (codex, slate) resolve both to the same tone, vanishing the label. */
-  color: var(--accent-presence-foreground);
-}
-.ui-btn--primary:hover {
-  background: var(--accent-presence-hover);
-  border-color: var(--accent-presence-hover);
-}
-.ui-btn--secondary {
-  background: var(--bg-raised);
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-.ui-btn--secondary:hover {
-  background: var(--bg-elevated);
-}
-.ui-btn--ghost {
-  background: transparent;
-  color: var(--text-secondary);
-}
-.ui-btn--ghost:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 
 /* Settings segmented options (Text size, Reading text, Date & time rows).
    Same cascade problem + cure as .mode-toggle__option below: these render
@@ -610,23 +570,6 @@
 .mode-toggle__option[aria-pressed="true"]:hover {
   background: color-mix(in oklch, var(--accent-presence) 24%, var(--bg-raised)) !important;
 }
-.ui-btn--danger {
-  background: var(--color-danger);
-  border-color: var(--color-danger);
-  color: var(--text-primary);
-}
-.ui-btn--danger:hover {
-  background: color-mix(in oklch, var(--color-danger) 86%, white 14%);
-}
-.ui-btn--danger-ghost {
-  background: transparent;
-  color: var(--color-danger-soft);
-}
-.ui-btn--danger-ghost:hover {
-  background: color-mix(in oklch, var(--color-danger) 14%, transparent);
-  color: var(--color-danger);
-}
-
 .ui-btn-spinner {
   display: none;
   width: 12px;
@@ -731,6 +674,12 @@
 .ui-icon-btn--xs { width: 22px; height: 22px; border-radius: var(--radius-control); }
 .ui-icon-btn--sm { width: 24px; height: 24px; }
 .ui-icon-btn--lg { width: 32px; height: 32px; border-radius: var(--radius-control); }
+@media (pointer: coarse) {
+  .ui-icon-btn--lg {
+    min-inline-size: var(--touch-target);
+    min-block-size: var(--touch-target);
+  }
+}
 .ui-icon-btn--active {
   color: var(--text-primary);
   background: color-mix(in oklch, var(--accent-presence) 18%, transparent);
@@ -743,16 +692,15 @@
   background: color-mix(in oklch, var(--color-danger) 12%, transparent);
 }
 
-/* Code's organization popover keeps desktop density while restoring the
-   44px interaction contract on devices where hover is unavailable. */
+/* Keep dense desktop controls touch-safe on phones. */
 @media (hover: none) and (pointer: coarse) {
+  .ui-icon-btn--lg,
   .github-org-settings__trigger {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }
 
   .github-org-settings__segments button,
-  .github-org-settings__row,
   .github-org-settings__action {
     min-height: var(--touch-target);
   }
@@ -947,15 +895,6 @@
   color: var(--text-secondary);
   font-size: var(--text-sm);
   line-height: var(--leading-relaxed);
-}
-
-.agentic-recommendation-card__why summary,
-.agentic-recommendation-card__checks summary {
-  width: fit-content;
-  border-radius: var(--radius-control);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-weight: 500;
 }
 
 .agentic-recommendation-card__why p,
@@ -1258,6 +1197,8 @@
   min-width: 0;
   background: transparent;
   border: none;
+  /* The frame draws one focus ring around the icon, field and clear action. */
+  box-shadow: none;
   outline: none;
   color: var(--text-primary);
   font-family: inherit;
@@ -1342,26 +1283,24 @@
 }
 
 /* ---- Popover ------------------------------------------------ */
+/* The package popup sits inside a positioned portal child. Apply the layer
+   to that child so the whole menu paints above shell navigation. */
+[data-base-ui-portal] > :has(> [data-slot="dropdown-menu-content"]),
 .ui-popover-portal {
-  position: fixed;
-  inset: 0;
   /* Popovers are the topmost transient layer: they must paint above every
      dialog/drawer they can be opened from — including the board task drawer
      (.board-drawer, z 300/301) — or the drawer's backdrop swallows the click
      and closes the drawer instead. Kept below drag ghosts (1000) and
      tooltips (9000). */
   z-index: 400;
+}
+.ui-popover-portal {
+  position: fixed;
+  inset: 0;
   pointer-events: none;
 }
 .ui-popover {
   position: absolute;
-  /* Glassmorphic overlay: translucent theme surface over blurred content.
-     Opaque fallbacks live in the @supports / reduced-transparency blocks. */
-  background: var(--glass-elevated);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  box-shadow: 0 16px 40px oklch(0 0 0 / 45%);
   min-width: 180px;
   max-width: min(420px, calc(100vw - var(--space-4) * 2));
   pointer-events: auto;
@@ -1398,14 +1337,12 @@ html[data-backdrop-on] .glass-overlay {
  * backdrop-filter support, a translucent fill over scrolling content is
  * unreadable soup — restore the opaque theme surfaces. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .ui-popover,
   .glass-overlay,
   .ui-tooltip,
   .ui-undo-toast,
   .familiar-switcher__popover {
     background: var(--bg-elevated);
   }
-  .ui-modal,
   .ui-dock-chat,
   .cave-cal-detail-panel,
   .familiar-studio__drawer {
@@ -1419,7 +1356,6 @@ html[data-backdrop-on] .glass-overlay {
 /* Native accessibility setting wins: users who asked the OS for less
  * transparency get the opaque surfaces (and their compositor back). */
 @media (prefers-reduced-transparency: reduce) {
-  .ui-popover,
   .glass-overlay,
   .ui-tooltip,
   .ui-undo-toast,
@@ -1427,7 +1363,6 @@ html[data-backdrop-on] .glass-overlay {
     background: var(--bg-elevated);
     backdrop-filter: none;
   }
-  .ui-modal,
   .ui-dock-chat,
   .cave-cal-detail-panel,
   .familiar-studio__drawer {
@@ -1486,6 +1421,7 @@ html[data-backdrop-on] .glass-overlay {
 }
 .ui-popover-item {
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: var(--space-2);
   padding: 6px 10px;
@@ -1700,14 +1636,6 @@ html[data-backdrop-on] .glass-overlay {
   color: var(--text-muted);
 }
 
-/* Session search keeps its specialized shortcut while sharing search focus. */
-.chat-list-search-control { border-color:var(--border-strong); }
-.chat-list-search-control:focus-within { outline:var(--ring-width) solid var(--ring-focus); outline-offset:var(--ring-offset); }
-@media (max-width:767px), (pointer:coarse) {
-  .chat-list-search-control { min-height:var(--touch-target); }
-  .chat-list-search-control input { font-size:var(--text-lg); }
-}
-
 /* Native filter inputs that retain surface-specific keyboard/combobox behavior. */
 input.ui-search-field {
   min-width: 0;
@@ -1715,6 +1643,213 @@ input.ui-search-field {
   border-color: var(--border-strong);
 }
 @media (max-width: 767px), (pointer: coarse) {
+  [data-slot="search-field"] input,
   input.ui-search-field { min-height: var(--touch-target); font-size: var(--text-lg); }
   .ui-search-action { min-width: var(--touch-target); min-height: var(--touch-target); }
 }
+
+/* Inline disclosures keep native keyboard and expanded-state semantics. */
+.ui-disclosure {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-primary);
+}
+.ui-disclosure__header { display: flex; align-items: center; gap: var(--space-2); }
+button.ui-disclosure__trigger {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: var(--touch-target);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: start;
+  white-space: normal;
+  font: 500 var(--text-sm)/var(--leading-normal) var(--font-sans);
+}
+@media (hover: hover) {
+  button.ui-disclosure__trigger:hover { background: var(--bg-hover); }
+}
+.ui-disclosure__label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ui-disclosure__label:has(> svg) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ui-disclosure__preview { max-width: 48%; min-width: 0; color: var(--text-secondary); font-size: var(--text-xs); overflow-wrap: anywhere; text-align: end; font-variant-numeric: tabular-nums; }
+.ui-disclosure__action { flex: none; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); background: var(--bg-elevated); color: var(--text-primary); font-size: var(--text-xs); }
+@container disclosure-heading (max-width: 18rem) {
+  button.ui-disclosure__trigger { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-2); }
+  .ui-disclosure__label, .ui-disclosure__preview { grid-column: 1; max-width: 100%; text-align: start; }
+  .ui-disclosure__action { grid-column: 2; grid-row: 1 / span 2; }
+}
+.ui-disclosure__body {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-base);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  container: disclosure-body / inline-size;
+}
+/* Form and settings disclosures share one card. Transcript rows keep their own surface. */
+.ui-disclosure--card > .ui-disclosure__header { border-radius: inherit; }
+.ui-disclosure--card > .ui-disclosure__header > .ui-disclosure__trigger {
+  border: 0;
+  border-radius: inherit;
+  padding-inline: var(--space-4);
+  background: transparent;
+}
+.ui-disclosure--card > .ui-disclosure__header .ui-disclosure__action {
+  background: transparent;
+  padding: 0;
+}
+.ui-disclosure--card > .ui-disclosure__body {
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border-hairline);
+  border-radius: 0;
+  background: transparent;
+}
+@media (hover: hover) {
+  .ui-disclosure--card > .ui-disclosure__header > .ui-disclosure__trigger:hover { background: var(--bg-hover); }
+}
+.ui-disclosure__body[hidden] { display: none; }
+.ui-disclosure__body > * { min-width: 0; }
+.ui-disclosure__body > :is(.ui-disclosure__list, .ui-disclosure__section):only-child { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.ui-disclosure__section, .ui-disclosure__status, .ui-disclosure__list {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+}
+.ui-disclosure__section, .ui-disclosure__status { padding: var(--space-3) var(--space-4); }
+.ui-disclosure__section { display: grid; gap: var(--space-2); }
+.ui-disclosure__section > * { min-width: 0; max-width: 100%; }
+.ui-disclosure__section > p, .ui-disclosure__note p { margin: 0; }
+.ui-disclosure__section pre { min-width: 0; max-width: 100%; overflow: auto; }
+.ui-disclosure__section-title { color: var(--text-primary); font-size: var(--text-sm); font-weight: 600; }
+.ui-disclosure__statuses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.ui-disclosure__status dt { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-xs); font-weight: 500; }
+.ui-disclosure__status dt svg { flex: none; color: var(--accent-presence); }
+.ui-disclosure__status dd { margin: var(--space-2) 0 0; color: var(--text-primary); font-size: var(--text-base); line-height: 1.45; font-weight: 500; }
+.ui-disclosure__status small { display: block; margin-top: var(--space-1); color: var(--text-secondary); font-size: var(--text-xs); font-weight: 400; }
+.ui-disclosure__fact-card {
+  gap: var(--space-4);
+  padding: var(--space-4) 0 0;
+}
+.ui-disclosure__fact-title {
+  padding-inline: var(--space-4);
+  color: var(--text-primary);
+  font: 500 var(--text-xl)/var(--leading-tight) var(--font-serif);
+}
+.ui-disclosure__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: var(--space-4);
+  margin: 0;
+}
+.ui-disclosure__fact {
+  min-width: 0;
+  padding-inline: var(--space-4);
+}
+.ui-disclosure__fact:nth-child(even) { border-inline-start: 1px solid var(--border-hairline); }
+.ui-disclosure__facts dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+.ui-disclosure__facts dt svg { flex: none; }
+.ui-disclosure__fact dt svg { color: var(--accent-presence); }
+.ui-disclosure__facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ui-disclosure__fact dd {
+  margin-top: var(--space-1);
+  color: var(--text-primary);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  line-height: var(--leading-normal);
+}
+.ui-disclosure__fact small { display: block; }
+.ui-disclosure__fact code, .ui-disclosure__fact small {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.ui-disclosure__fact-footnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  grid-column: 1 / -1;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--bg-base);
+  border-block-start: 1px solid var(--border-hairline);
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+.ui-disclosure__fact-footnote dt { color: var(--text-primary); font-weight: 500; }
+.ui-disclosure__list > li + li { border-top: 1px solid var(--border-hairline); }
+.ui-disclosure__list { list-style: none; padding: 0 var(--space-3); }
+.ui-disclosure__list > li { padding-block: var(--space-2); }
+.ui-disclosure__note { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-1); font-size: var(--text-xs); line-height: 1.5; }
+.ui-disclosure__note > svg { flex: none; }
+.ui-disclosure__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); border-top: 1px solid var(--border-hairline); padding-top: var(--space-3); }
+@container disclosure-body (max-width: 420px) {
+  .ui-disclosure__statuses, .ui-disclosure__facts { grid-template-columns: minmax(0, 1fr); }
+  .ui-disclosure__fact:nth-child(even) { border-inline-start: 0; }
+}
+
+@media (pointer: coarse) {
+  .ui-disclosure__body .ui-btn, .ui-disclosure__section .ui-btn, .ui-disclosure__list .ui-btn {
+    min-inline-size: var(--touch-target);
+    min-block-size: var(--touch-target);
+  }
+}
+
+/* Shared shell and in-page notification surface. */
+.workspace-notice-surface {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+}
+.workspace-notice-surface > svg { flex: none; }
+.workspace-notice-surface > :is(div, span, p) { min-inline-size: 0; overflow-wrap: anywhere; }
+
+.ui-modal-backdrop.ui-drawer-layer {
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 0;
+}
+
+/* Domain rows keep their existing status and actions while sharing the reveal treatment. */
+button[data-disclosure-trigger] {
+  min-height: var(--space-8);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background-color: var(--bg-raised);
+}
+button[data-disclosure-trigger="verb"]::after {
+  content: "Show" / "";
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline: var(--space-1);
+  color: var(--text-secondary);
+  font: 500 var(--text-xs)/var(--leading-normal) var(--font-sans);
+}
+button[data-disclosure-trigger="verb"][aria-expanded="true"]::after { content: "Hide" / ""; }
+[data-disclosure-content] { min-width: 0; padding: var(--space-3) var(--space-4); }
+@media (hover: hover) { button[data-disclosure-trigger]:hover { background-color: var(--bg-hover); } }
+@media (pointer: coarse) { button[data-disclosure-trigger] { min-height: var(--touch-target); } }

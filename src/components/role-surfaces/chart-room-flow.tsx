@@ -11,6 +11,7 @@
  * The right-edge port drags a new dependency onto whatever waits on this step.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { Icon } from "@/lib/icon";
 import { ChartDot, StateTag } from "./chart-room-parts";
@@ -79,16 +80,19 @@ export function ChartRoomFlow({
             <span className="cr-eyebrow">{column.stage.name}</span>
             <span className="cr-mono">{column.steps.length}</span>
             <span className="cr-lens__spacer" />
-            <button
+            <CovenButton
+              variant="ghost"
+              density="compact"
+              size="icon"
               type="button"
-              className="cr-icon-btn focus-ring"
+              className="focus-ring"
               title={`Chart a step in ${column.stage.name}`}
               aria-label={`Chart a step in ${column.stage.name}`}
               disabled={addPending}
               onClick={() => onAddStep(column.stage.id)}
             >
               <Icon name="ph:plus" width={11} height={11} aria-hidden />
-            </button>
+            </CovenButton>
           </div>
         ))}
       </div>
@@ -214,7 +218,7 @@ export function ChartRoomFlow({
                           </span>
                         </div>
                       ) : null}
-                      <button
+                      <button data-disclosure-trigger="verb"
                         type="button"
                         className="cr-node__more focus-ring"
                         aria-expanded={isExpanded}
@@ -225,7 +229,6 @@ export function ChartRoomFlow({
                         }}
                       >
                         {isExpanded ? "less" : "more"}
-                        <Icon name={isExpanded ? "ph:caret-up" : "ph:caret-down"} width={9} height={9} aria-hidden />
                       </button>
                     </div>
                   </li>

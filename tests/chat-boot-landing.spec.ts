@@ -81,11 +81,11 @@ const BOARD = {
 const ACCESSIBLE_PROJECT = {
   ok: true,
   projects: [
-    { id: "p1", name: "Queue", root: "/repo/queue", access: "write" },
+    { id: "p1", name: "Queue", root: "/repo/queue", access: "write", workspaceFamiliarIds: ["nova"] },
   ],
 };
 
-async function seedWithoutActiveFamiliar(page: Page) {
+async function seedCompletedJourney(page: Page) {
   const defaults = { projectId: "p1", familiarIds: ["nova"], actingFamiliarId: "nova" };
   const state = {
     version: 2,
@@ -98,13 +98,6 @@ async function seedWithoutActiveFamiliar(page: Page) {
     practice: { approvalHeld: false, stopped: false, retried: false, verified: false },
     completedAt: new Date(NOW).toISOString(),
   };
-  await page.addInitScript(() => {
-    window.localStorage.setItem("cave:onboarding:dismissed", "1");
-    // An explicit browsing choice keeps this fixture actor-free even when the
-    // installation has a configured default familiar for new work.
-    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    window.localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": [] }));
-  });
   await page.route("**/api/onboarding/journey", (route) => route.fulfill({ json: {
     ok: true,
     state,
@@ -113,13 +106,25 @@ async function seedWithoutActiveFamiliar(page: Page) {
     access: [{ familiarId: "nova", level: "write", direct: "write", groups: [], supreme: false }],
     starterRoot: "/repo/cave-starter",
   } }));
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: FAMILIARS_TWO }));
-  await page.route("**/api/board**", (route) => route.fulfill({ json: BOARD }));
-  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: ACCESSIBLE_PROJECT }));
 }
 
+async function seedWithoutActiveFamiliar(page: Page) {
+  await seedCompletedJourney(page);
+  await page.addInitScript(() => {
+    window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    // An explicit browsing choice keeps this fixture actor-free even when the
+    // installation has a configured default familiar for new work.
+    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
+    window.localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": [] }));
+  });
+  await page.route("**/api/familiars**", (route) => route.fulfill({ json: FAMILIARS_TWO }));
+  await page.route("**/api/board**", (route) => route.fulfill({ json: BOARD }));
+  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
+}
+
 async function seed(page: Page) {
+  await seedCompletedJourney(page);
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
@@ -145,6 +150,7 @@ test.describe("chat boot landing", () => {
     // renders its own ChatNewDashboard while unopened, so an unscoped
     // page-wide `chat-new-dashboard` query now matches two elements.
     await expect(page.getByTestId("chat-main").getByTestId("chat-new-dashboard")).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByTestId("chat-main").locator(".cave-chat-transcript")).toHaveCSS("background-image", /repeating-radial-gradient/);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
@@ -253,7 +259,7 @@ test.describe("chat boot landing", () => {
     // The source switcher states how much of the source there is, so the hero
     // no longer repeats a count that is already there.
     await expect(tasksSource.locator(".cave-sf__source-count")).toHaveText("1");
-    await expect(dash.locator(".home-dash__headline")).toContainText("What should we begin?");
+    await expect(dash.locator(".home-dash__headline")).toContainText("Chat with ");
 
     // The context rail is retired: no quick-start rows, no rail project
     // picker — the composer owns those affordances.
@@ -327,6 +333,7 @@ test("booting with no active familiar asks which one instead of picking", async 
   // shut, not merely not-yet-open.
   await expect(launch).toBeVisible();
   await expect(page.getByRole("heading", { name: "Start a new chat" })).toBeVisible();
+  await expect(launch).toHaveCSS("background-image", /repeating-radial-gradient/);
 
   // The launcher no longer lists familiars inline — it delegates actor choice to
   // the shared acting-familiar gate, and that wiring is pinned separately by

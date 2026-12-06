@@ -1,5 +1,7 @@
 "use client";
 
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { Notice } from "@opencoven/ui/components/ui/notice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OnboardingSetupDiagnosticsModal } from "@/components/onboarding-setup-diagnostics";
 import { Button } from "@/components/ui/button";
@@ -283,17 +285,16 @@ export function OnboardingOverlay({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--backdrop-scrim)] p-4">
-      <div
+      <div className="ui-modal-backdrop">
+      <DialogSurface
         ref={dialogRef}
         role="dialog"
         aria-modal={diagnosticsOpen ? undefined : true}
         inert={diagnosticsOpen || undefined}
         aria-label="Set up Cave"
         tabIndex={-1}
-        className="max-h-full min-h-0 w-full max-w-2xl overflow-y-auto rounded-[var(--radius-panel)]"
+        className="max-h-full min-h-0 w-full max-w-2xl overflow-y-auto rounded-[var(--radius-panel)] border-[var(--border-hairline)] bg-[var(--bg-raised)]"
       >
-      <section className="w-full max-w-2xl rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] shadow-[var(--shadow-elevated)]">
         <header className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] p-5">
           <div>
             <p className="font-mono text-[length:var(--text-2xs)] uppercase tracking-[var(--tracking-eyebrow)] text-[var(--text-muted)]">
@@ -353,7 +354,7 @@ export function OnboardingOverlay({
           ) : null}
 
           {state.failure ? (
-            <div
+            <Notice
               role="alert"
               className="rounded-[var(--radius-card)] border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3"
             >
@@ -388,11 +389,11 @@ export function OnboardingOverlay({
                   </Button>
                 ) : null}
               </div>
-            </div>
+            </Notice>
           ) : null}
 
           {requestError ? (
-            <div
+            <Notice
               role="alert"
               className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3"
             >
@@ -406,7 +407,7 @@ export function OnboardingOverlay({
               >
                 Retry
               </Button>
-            </div>
+            </Notice>
           ) : null}
 
           <div className="grid gap-2 rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 text-[length:var(--text-xs)] leading-4 text-[var(--text-secondary)]">
@@ -470,8 +471,7 @@ export function OnboardingOverlay({
             ) : null}
           </div>
         </footer>
-      </section>
-      </div>
+      </DialogSurface>
       </div>
       {state.failure?.diagnostics && diagnosticsOpen ? (
         <OnboardingSetupDiagnosticsModal

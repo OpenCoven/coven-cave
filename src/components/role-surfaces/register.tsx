@@ -99,7 +99,7 @@ registerRoleSurface({
       state?.lastLiveRunCount ?? null,
     );
     return {
-      notifications: daemonNotices(context),
+      notifications: [],
       statusIndicators: [
         {
           id: "researcher.engine",
@@ -135,7 +135,7 @@ registerRoleSurface({
   shouldDisplay: () => true,
   getContributions(context) {
     return {
-      notifications: daemonNotices(context),
+
       statusIndicators: [
         {
           id: "code.engine",
@@ -145,7 +145,7 @@ registerRoleSurface({
             ? "workbench status unknown"
             : context.runtimeState.daemonRunning ? "workbench live" : "workbench offline",
           tone: context.runtimeState.daemonRunning && !context.runtimeState.daemonStatusUnknown ? "ok" : "warn",
-          detail: "Sessions, diffs, and terminals ride the familiar's live daemon",
+          detail: context.runtimeState.daemonRunning && !context.runtimeState.daemonStatusUnknown ? "Connected to the familiar’s daemon." : "Showing last-known sessions. Live changes and terminals require a connected daemon.",
         },
       ],
     };

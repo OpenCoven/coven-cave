@@ -57,6 +57,7 @@ async function openThread(page: Page) {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     // Keep this layout contract independent of the first-use Explore default.
     localStorage.setItem("cave:chat-composer-controls:v1", JSON.stringify({ permissionMode: "full" }));
+    localStorage.setItem("cave:first-use:suppressed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({
@@ -134,6 +135,11 @@ async function box(locator: Locator) {
 
 test.beforeEach(({ isMobile }) => {
   test.skip(!isMobile, "phone layout contract");
+});
+
+test("a short chat pane can scroll past the filters to open its first thread", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 390 });
+  await openThread(page);
 });
 
 test("an opened thread lands on its last turn, not on reserved blank space", async ({ page }) => {

@@ -224,7 +224,7 @@ assert.match(
 
 assert.match(
   source,
-  /const sendOptions: ChatSendOptions = \{[\s\S]*?projectRoot: requestProjectRoot,[\s\S]*?mentionedFilesRoot: mentionRoot[\s\S]*?modelOverride:[\s\S]*?options: sendOptions,[\s\S]*?permissionMode: effectivePermissionMode,[\s\S]*?queuedRuntimeHost: runtimeHost/,
+  /const sendOptions: ChatSendOptions = \{[\s\S]*?projectRoot: requestProjectRoot,[\s\S]*?mentionedFilesRoot: mentionRoot[\s\S]*?modelOverride:[\s\S]*?options: sendOptions,[\s\S]*?permissionMode: planning \? "read" : effectivePermissionMode,[\s\S]*?queuedRuntimeHost: runtimeHost/,
   "queued messages must retain queue-time model, project, file-mention, access, and host metadata",
 );
 
@@ -254,7 +254,7 @@ assert.match(
 
 assert.match(
   source,
-  /const requestedProjectRoot = opts\?\.projectRoot \?\? requestProjectRoot;[\s\S]*?const mentionedFilesRootForRequest = opts\?\.mentionedFilesRoot \?\? mentionRoot;[\s\S]*?if \(!projectLaunchReadyForRequest\)[\s\S]*?const projectRootForRequest = requestedProjectRoot;[\s\S]*?projectRoot: projectRootForRequest,[\s\S]*?permissionMode: controlsOverride\?\.permissionMode \?\? effectivePermissionMode,[\s\S]*?mentionedFilesRoot: mentionedFilesRootForRequest/,
+  /const requestedProjectRoot = opts\?\.projectRoot \?\? requestProjectRoot;[\s\S]*?const mentionedFilesRootForRequest = opts\?\.mentionedFilesRoot \?\? mentionRoot;[\s\S]*?if \(!projectLaunchReadyForRequest\)[\s\S]*?const projectRootForRequest = requestedProjectRoot;[\s\S]*?projectRoot: projectRootForRequest \}\),[\s\S]*?permissionMode: controlsOverride\?\.permissionMode \?\? effectivePermissionMode,[\s\S]*?mentionedFilesRoot: mentionedFilesRootForRequest/,
   "delayed dispatch must authorize and use queued metadata rather than the latest composer state",
 );
 
@@ -466,13 +466,13 @@ assert.match(
 
 assert.match(
   bubbleSource,
-  /aria-label="Edit message"[\s\S]{0,200}className="cave-copy-btn cave-copy-btn-bubble cave-copy-btn--icon"/,
+  /<IconButton\s+icon="ph:pencil-simple"\s+size="xs"\s+aria-label="Edit message"[\s\S]{0,200}className="cave-copy-btn-bubble"/,
   "Edit renders in the user bubble's CSS-revealed action row with the shared button styling (CHAT-D6-01)",
 );
 
 assert.match(
   bubbleSource,
-  /aria-label="Retry response"[\s\S]{0,200}className="cave-copy-btn cave-copy-btn-bubble cave-response-action focus-ring"/,
+  /aria-label="Retry response"[\s\S]{0,240}leadingIcon="ph:arrow-clockwise"/,
   "Retry renders in the assistant bubble's CSS-revealed action row with the shared button styling (CHAT-D6-02)",
 );
 

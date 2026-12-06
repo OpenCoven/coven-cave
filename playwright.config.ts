@@ -84,8 +84,10 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // grant flags and Chat's Open projects action must work at phone width.
 // chat-access-escape joins too (#6445): the access bar and refusal actions
 // must work in the phone composer as well as on desktop.
+// project-folder-confirm joins too (#6560): Chat's Confirm folder action must
+// stay reachable in the wrapped error strip at phone width.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|first-use-journey|private-state-access|signal-sweep-recovery)\.spec\.ts/;
+  /(?:mobile\/.*|canvas-viewport|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 
@@ -248,6 +250,34 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
+      name: "shared-overlay-iphone",
+      dependencies: ["preferences-iphone-13"],
+      testMatch: /(?:chat-activity-acceptance|chat-sidebar-nav|code-rail-sheet)\.spec\.ts/,
+      grep: /reasoning toggle during streaming|sheet closes from its own header|backdrop closes it|pending broadcast/,
+      use: { ...devices["iPhone 13"] },
+    },
+    {
+      name: "canonical-terminal-iphone",
+      dependencies: ["preferences-iphone-13"],
+      testMatch: /code-desk\.spec\.ts/,
+      grep: /terminal toolbar preserves touch targets/,
+      use: { ...devices["iPhone 13"] },
+    },
+    {
+      name: "canonical-checkbox-iphone",
+      dependencies: ["preferences-iphone-13"],
+      testMatch: /(?:canonical-checkbox|device-access|projects-access|first-use-journey|signal-sweep-recovery|familiar-studio-destinations|marketplace-crafts)\.spec\.ts/,
+      grep: /@canonical-checkbox/,
+      use: { ...devices["iPhone 13"] },
+    },
+    {
+      name: "canonical-files-iphone",
+      dependencies: ["preferences-iphone-13"],
+      use: { ...devices["iPhone 13"] },
+      testMatch: /familiar-studio-destinations\.spec\.ts/,
+      grep: /@canonical-file-picker/,
+    },
+    {
       name: "automations-webkit",
       dependencies: ["preferences-iphone-13"],
       testMatch: /automations-occurrence-reader\.spec\.ts/,
@@ -258,6 +288,27 @@ export default defineConfig({
       dependencies: ["preferences-iphone-13"],
       testMatch: /voice-call\.spec\.ts/,
       use: { ...devices["Desktop Safari"] },
+    },
+    {
+      name: "canonical-search-iphone",
+      dependencies: ["preferences-iphone-13"],
+      testMatch: /(?:projects-access|command-palette-reliability|memories-scale|search-field-layout|chat-sessions-surface|chat-composer-access)\.spec\.ts/,
+      grep: /@canonical-search/,
+      use: { ...devices["iPhone 13"] },
+    },
+    {
+      name: "composer-options-iphone",
+      dependencies: ["preferences-iphone-13"],
+      testMatch: /(?:chat-composer-access|composer-runtime-chip|chat-response-output|chat-ui-block|github-chat-cards)\.spec\.ts/,
+      grep: /@composer-options|@chat-feedback|@composer-submit|@canonical-review-picker/,
+      use: { ...devices["iPhone 13"] },
+    },
+    {
+      name: "canonical-dialog-iphone",
+      dependencies: ["preferences-iphone-13"],
+      testMatch: /(?:image-carousel-fill|marketplace-crafts)\.spec\.ts/,
+      grep: /@canonical-dialog/,
+      use: { ...devices["iPhone 13"] },
     },
     {
       name: "composer-prefill-webkit",

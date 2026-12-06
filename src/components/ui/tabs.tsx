@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import "@/styles/page-tabs.css";
+
+import type { CSSProperties, ReactNode } from "react";
+import { Tabs as CovenTabs, TabsList, TabsTrigger } from "@opencoven/ui/components/ui/tabs";
 import { Icon, type IconName } from "@/lib/icon";
-import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
 
 /**
  * Shared Vercel-style tabs — one coherent tab visual language for the whole app.
@@ -46,6 +48,8 @@ type TabsProps<T extends string> = {
   onChange: (id: T) => void;
   /** "horizontal" (underline, default) or "vertical" (left-border indicator). */
   orientation?: "horizontal" | "vertical";
+  /** Select immediately as keyboard focus moves between locally rendered panels. */
+  activateOnFocus?: boolean;
   /** Stretch tabs to fill the track (equal-width). Horizontal and segment. */
   fill?: boolean;
   /** aria-label for the tablist. */
@@ -71,6 +75,7 @@ export function Tabs<T extends string>({
   value,
   onChange,
   orientation = "horizontal",
+  activateOnFocus = false,
   fill = false,
   ariaLabel,
   className,
@@ -79,29 +84,12 @@ export function Tabs<T extends string>({
   bordered = true,
   variant = "underline",
 }: TabsProps<T>) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const { setActiveIndex } = useRovingTabIndex({
-    containerRef: listRef,
-    itemSelector: '[role="tab"]:not([aria-disabled="true"])',
-    orientation,
-    loop: false,
-  });
-
-  useEffect(() => {
-    const selectedIndex = items
-      .filter((item) => !item.disabled)
-      .findIndex((item) => item.id === value);
-    if (selectedIndex >= 0) {
-      setActiveIndex(selectedIndex);
-    }
-  }, [items, setActiveIndex, value]);
-
   const vertical = orientation === "vertical";
   const sm = size === "sm";
   const segment = variant === "segment";
 
   const listClass = [
-    "flex",
+    "flex justify-start",
     segment
       ? "items-center gap-1 rounded-lg border border-[var(--border-hairline)] p-1"
       : vertical
@@ -113,13 +101,11 @@ export function Tabs<T extends string>({
   ].join(" ");
 
   return (
-    <div
-      ref={listRef}
-      role="tablist"
-      aria-label={ariaLabel}
-      aria-orientation={vertical ? "vertical" : undefined}
-      className={listClass}
-    >
+    <CovenTabs className="contents" value={value} orientation={orientation} onValueChange={next => {
+      const item = items.find(item => item.id === next);
+      if (item && !item.disabled) onChange(item.id);
+    }}>
+      <TabsList aria-label={ariaLabel} activateOnFocus={activateOnFocus} loopFocus={activateOnFocus} variant={segment ? "default" : "line"} density={sm ? "compact" : "default"} className={listClass}>
       {items.map((t) => {
         const isActive = t.id === value;
         const tabId = idPrefix ? `${idPrefix}-tab-${t.id}` : undefined;
@@ -132,21 +118,18 @@ export function Tabs<T extends string>({
             : horizontalTabClass(isActive, fill, sm);
 
         return (
-          <button
+          <TabsTrigger
             key={t.id}
-            type="button"
-            role="tab"
+            value={t.id}
             id={tabId}
-            aria-selected={isActive}
             aria-controls={panelId}
             aria-disabled={t.disabled ? true : undefined}
             disabled={t.disabled}
             title={t.title}
-            onClick={() => !t.disabled && onChange(t.id)}
             className={className}
             style={
               isActive && t.accent
-                ? ({ ["--cv-tab-accent" as string]: t.accent } as React.CSSProperties)
+                ? ({ ["--cv-tab-accent" as string]: t.accent } as CSSProperties)
                 : undefined
             }
           >
@@ -157,10 +140,11 @@ export function Tabs<T extends string>({
                 {t.count}
               </span>
             ) : null}
-          </button>
+          </TabsTrigger>
         );
       })}
-    </div>
+      </TabsList>
+    </CovenTabs>
   );
 }
 
@@ -169,7 +153,7 @@ function horizontalTabClass(isActive: boolean, fill: boolean, sm: boolean): stri
     "relative inline-flex items-center gap-1.5 outline-none",
     sm ? "px-2.5 py-1.5 text-[length:var(--text-xs)]" : "px-3 py-2.5 text-[length:var(--text-sm)]",
     "font-medium transition-colors",
-    fill ? "flex-1 justify-center min-w-0" : "",
+    fill ? "flex-1 justify-center min-w-0" : "flex-none",
     // 2px underline bar that sits flush on the tablist divider; faint preview
     // on hover so the affordance reads before click.
     "after:absolute after:bottom-0 after:left-3 after:right-3 after:h-[2px] after:rounded-full after:transition-colors",
@@ -197,7 +181,7 @@ function segmentTabClass(isActive: boolean, fill: boolean, sm: boolean): string 
   return [
     "relative inline-flex items-center gap-1.5 outline-none rounded-md",
     sm ? "px-2.5 py-1 text-[length:var(--text-xs)]" : "px-3 py-1.5 text-[length:var(--text-sm)]",
-    fill ? "flex-1 justify-center min-w-0" : "",
+    fill ? "flex-1 justify-center min-w-0" : "flex-none",
     // Every tab carries a transparent border so selecting one (which colours
     // the border) never shifts layout.
     "font-medium transition-colors border border-transparent",
@@ -206,4 +190,10 @@ function segmentTabClass(isActive: boolean, fill: boolean, sm: boolean): string 
       : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]",
     "focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] focus-visible:ring-offset-0",
   ].join(" ");
+}
+
+
+/** Workspace page navigation shares Chat's compact underline and type scale. */
+export function PageTabs<T extends string>({ className = "", ...props }: Omit<TabsProps<T>, "orientation" | "size" | "variant" | "bordered">) {
+  return <Tabs {...props} size="sm" bordered={false} className={`cave-page-tabs ${className}`} />;
 }

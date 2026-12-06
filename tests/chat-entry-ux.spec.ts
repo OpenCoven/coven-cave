@@ -27,10 +27,13 @@ async function seed(page: Page, active = true) {
   await page.addInitScript((hasActive) => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("p1"));
-    if (hasActive) localStorage.setItem("cave:active-familiar", "nova");
+    if (hasActive) {
+      localStorage.setItem("cave:active-familiar", "nova");
+      localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId: "p1" }));
+    }
   }, active);
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
-  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT] } }));
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT, { id: "home", name: "Nova workspace", access: "write", root: "/tmp/nova", workspaceFamiliarIds: ["nova"] }] } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: SESSIONS } }));
   await page.route("**/api/board**", (route) => route.fulfill({ json: { ok: true, cards: [] } }));
   await page.route("**/api/inbox**", (route) => route.fulfill({ json: { ok: true, items: [] } }));
@@ -49,46 +52,23 @@ async function seed(page: Page, active = true) {
     : { project: PROJECT, familiarIds: ["former-familiar"], actingFamiliarId: "former-familiar", repairReason: "familiar" });
 }
 
-test("Home names Chat and Task actions and preserves the draft across selection and reload", async ({ page }) => {
-  await seed(page);
-  await page.goto("/?mode=home");
-  const home = page.locator(".home-composer-root");
-  const message = home.getByRole("textbox", { name: "Chat message" });
-  await expect(message).toBeVisible();
-  await message.fill("Keep this brief while I choose where it goes");
-  await expect(home.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
-  await home.getByRole("radio", { name: "Task", exact: true }).click();
-  await expect(home.getByRole("textbox", { name: "Task description" })).toHaveValue("Keep this brief while I choose where it goes");
-  await expect(home.getByRole("button", { name: "Create task", exact: true })).toBeEnabled();
-  await expect(home.locator(".home-composer-guidance")).toContainText("add to Tasks");
-  await home.getByRole("radio", { name: "Chat", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("cave:home-composer-draft:v1"))).toContain("Keep this brief");
-  await page.reload();
-  await expect(message).toHaveValue("Keep this brief while I choose where it goes");
-  await expect(message).toHaveAccessibleDescription("Choose a familiar and describe what you want to work on.");
-});
-
-test("Home creates a task with the chosen familiar and project", async ({ page }) => {
-  await seed(page);
-  let created: Record<string, unknown> | null = null;
-  await page.route("**/api/board", (route) => {
-    if (route.request().method() === "POST") {
-      created = route.request().postDataJSON();
-      return route.fulfill({ json: { ok: true, card: { id: "entry-task" } } });
+async function openMainComposer(page: Page) {
+  const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
+  const newSession = page.getByRole("button", { name: "New session", exact: true });
+  await expect(composer.or(newSession).first()).toBeVisible({ timeout: 45_000 });
+  if (!(await composer.isVisible())) {
+    try {
+      await newSession.click({ timeout: 3_000 });
+    } catch (error) {
+      // On a cold desktop launch the list can yield to the composer first.
+      if (!(await composer.isVisible())) throw error;
     }
-    return route.fulfill({ json: { ok: true, cards: [] } });
-  });
-  await page.goto("/?mode=home");
-  const home = page.locator(".home-composer-root");
-  await home.getByRole("radio", { name: "Task", exact: true }).click();
-  await home.getByRole("textbox", { name: "Task description" }).fill("Refine the first message");
-  await home.getByRole("button", { name: "Create task", exact: true }).click();
-  await expect.poll(() => created).toMatchObject({
-    title: "Refine the first message", familiarId: "nova", projectId: "p1", cwd: PROJECT.root,
-  });
-});
+  }
+  await expect(composer).toBeVisible({ timeout: 45_000 });
+  return composer;
+}
 
-test("Home sends its brief to the chosen familiar and project", async ({ page }) => {
+test("Chat sends its first brief to the chosen familiar and project", async ({ page }) => {
   await seed(page);
   const sends: Record<string, unknown>[] = [];
   await page.route("**/api/chat/send", (route) => {
@@ -101,21 +81,103 @@ test("Home sends its brief to the chosen familiar and project", async ({ page })
       ].join("\n"),
     });
   });
-  await page.goto("/?mode=home");
-  const home = page.locator(".home-composer-root");
-  await home.getByRole("textbox", { name: "Chat message" }).fill("Refine the first message");
-  await home.getByRole("button", { name: "Send message", exact: true }).click();
-  await expect.poll(() => sends.length).toBe(1);
+  await page.goto("/");
+  const composer = await openMainComposer(page);
+  await composer.getByRole("textbox", { name: "Message", exact: true }).fill("Refine the first message");
+  await composer.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect.poll(() => sends.length, { timeout: 15_000 }).toBe(1);
   expect(sends[0]).toMatchObject({
     prompt: "Refine the first message", familiarId: "nova", projectRoot: PROJECT.root,
   });
 });
 
-test("new chat keeps the composer, project default and existing work reachable in narrow short panes", async ({ page }, testInfo) => {
+test("a slow first response keeps one send active and still shows its late answer", async ({ page }) => {
+  await seed(page);
+  await page.goto("/");
+  const composer = await openMainComposer(page);
+  await page.clock.install();
+
+  let sends = 0;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/chat/send", async (route) => {
+    sends++;
+    await held;
+    await route.fulfill({
+      contentType: "text/event-stream",
+      body: 'id: 1\ndata: {"kind":"assistant_chunk","text":"The late answer arrived."}\n\nid: 2\ndata: {"kind":"done","sessionId":"slow-first-send"}\n\n',
+    }).catch(() => {});
+  });
+
+  try {
+    await composer.getByRole("textbox", { name: "Message", exact: true }).fill("Wait for the bridge");
+    await composer.getByRole("button", { name: "Send message", exact: true }).click();
+    await expect.poll(() => sends).toBe(1);
+    const chat = page.getByTestId("chat-main");
+    const conversation = chat.getByLabel("Conversation", { exact: true });
+    await expect(conversation.getByText("Connecting to chat bridge", { exact: true })).toBeVisible();
+    await page.clock.fastForward(16_000);
+    await expect(conversation.getByText("Still waiting for the chat bridge", { exact: true })).toBeVisible();
+    await expect(chat.getByRole("button", { name: "Cancel response" })).toBeVisible();
+    expect(sends).toBe(1);
+
+    release();
+    await expect(chat.getByText("The late answer arrived.", { exact: true })).toBeVisible();
+    await expect(chat.getByText("Still waiting for the chat bridge", { exact: true })).toHaveCount(0);
+    expect(sends).toBe(1);
+  } finally {
+    release();
+  }
+});
+
+test("a denied first send leaves the composer available for a new attempt", async ({ page }) => {
+  await seed(page);
+  await page.route("**/api/chat/send", (route) =>
+    route.fulfill({ status: 403, json: { ok: false, error: "Forbidden" } }));
+  await page.goto("/");
+  const composer = await openMainComposer(page);
+  await composer.getByRole("textbox", { name: "Message", exact: true }).fill("Check Chat access");
+  await composer.getByRole("button", { name: "Send message", exact: true }).click();
+
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.getByRole("alert").filter({ hasText: "Check your project and sign-in before sending again." })).toBeVisible();
+  await expect(chat.getByText("Couldn't load chat history", { exact: true })).toHaveCount(0);
+  await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toBeEditable();
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+});
+
+test("Chat switches a draft to a read-only plan without changing its project", async ({ page, isMobile }) => {
+  await seed(page);
+  const sends: Record<string, unknown>[] = [];
+  await page.route("**/api/chat/send", route => {
+    sends.push(route.request().postDataJSON());
+    return route.fulfill({ contentType: "text/event-stream", body: 'data: {"kind":"done","sessionId":"planned"}\n\n' });
+  });
+  await page.goto("/?mode=chat");
+  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
+  await expect(composer).toBeVisible({ timeout: 30_000 });
+  if (isMobile) await composer.getByRole("textbox", {name:"Message"}).click();
+  const modes = composer.getByRole("tablist", { name: "Composer mode" });
+  await expect(modes.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
+  const input = composer.getByRole("textbox", {name:"Message"});
+  await input.fill("Inspect the deployment steps");
+  await modes.getByRole("tab", {name: "Task"}).click();
+  await modes.getByRole("tab", {name: "Plan"}).click();
+  await expect(input).toHaveValue("Inspect the deployment steps");
+  await input.press("Enter");
+  await expect.poll(() => sends.length, { timeout: 15_000 }).toBe(1);
+  expect(sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECT.root, permissionMode: "read", prompt: expect.stringContaining("Inspect the deployment steps") });
+  expect(sends[0].prompt).toContain("Stop after presenting the plan.");
+});
+
+test("new chat keeps the composer, project default and existing work reachable in narrow short panes", async ({ page, isMobile }, testInfo) => {
   await seed(page);
   await page.goto("/?mode=chat");
+  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
   const dash = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
   await expect(dash).toBeVisible();
+  await expect(page.getByTestId("chat-main").locator(".cave-chat-linear-header")).toHaveCount(0);
   await expect(dash.locator(".cave-sf")).toBeVisible();
   await page.setViewportSize({ width: 600, height: 540 });
   const input = dash.locator("textarea").first();
@@ -127,17 +189,21 @@ test("new chat keeps the composer, project default and existing work reachable i
   expect(composerBox).not.toBeNull();
   expect(workBox).not.toBeNull();
   expect(workBox!.y).toBeGreaterThanOrEqual(composerBox!.y + composerBox!.height);
+  await dash.getByRole("button", { name: /^Project: Cave/ }).click();
+  await page.getByRole("menuitemradio", { name: /Nova workspace/ }).click();
   const defaults = dash.getByRole("button", { name: "Use project by default" });
   await defaults.scrollIntoViewIfNeeded();
   await expect(defaults).toBeInViewport();
+  await page.keyboard.press("Tab");
   await defaults.focus();
   await expect(defaults).toBeFocused();
   expect(await defaults.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
-  await expect(dash.locator(".home-dash__eyebrow")).toContainText("New chat · Nova");
+  await expect(dash.getByRole("heading", { name: "Chat with Nova" })).toBeVisible();
   expect(await input.evaluate((el) => getComputedStyle(el).userSelect)).not.toBe("none");
   await work.scrollIntoViewIfNeeded();
   await expect(work).toBeInViewport();
-  await expect(work).toContainText("Resume a chat, open a task, or start a follow-up.");
+  await expect(work).toContainText("Continue working");
+  await expect(work).toContainText(SESSIONS[0].title);
   const dock = dash.locator(".home-dash__composer .cave-composer-dock");
   await dock.evaluate((element) => element.style.setProperty("--composer-kb-offset", "300px"));
   await expect(dock).toHaveCSS("transform", "none");
@@ -146,57 +212,111 @@ test("new chat keeps the composer, project default and existing work reachable i
   await testInfo.attach("narrow-new-chat", { body: await page.screenshot(), contentType: "image/png" });
 });
 
-test("no-familiar launch asks rather than silently selecting an actor", async ({ page }, testInfo) => {
+test("no-familiar launch asks rather than silently selecting an actor", async ({ page, isMobile }, testInfo) => {
   await seed(page, false);
   await page.goto("/?mode=chat");
-  const launch = page.locator(".cave-launch").first();
-  await expect(launch).toBeVisible();
-  await expect(launch).toContainText("You can write your message next.");
+  const choose = page.getByRole("button", { name: isMobile ? "New session" : "Choose familiar", exact: true });
+  await expect(choose).toBeVisible();
+  if (!isMobile) await expect(page.getByRole("button", { name: "Start a read-only chat" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("choose-familiar.png") });
-  const choose = launch.getByRole("button", { name: "Choose familiar", exact: true });
   await choose.focus();
   await expect(choose).toBeFocused();
   await page.keyboard.press("Enter");
-  const gate = page.getByRole("dialog", { name: /Choose familiar/ });
+  const gate = page.getByRole("dialog", { name: "Choose a familiar", exact: true });
   await expect(gate).toBeVisible();
+  await expect(gate.getByRole("heading", { name: "Choose a familiar" })).toBeVisible();
+  await expect(gate.getByRole("button", { name: "Cody", exact: true })).toHaveAccessibleDescription("Code familiar");
+  await expect(gate.getByRole("searchbox")).toHaveCount(0);
+  await gate.getByRole("button", { name: "Cancel" }).press("Escape");
+  await expect(choose).toBeFocused();
+  await choose.press("Enter");
+  await gate.screenshot({ path: testInfo.outputPath("familiar-chooser.png"), animations: "disabled" });
   await gate.getByRole("button", { name: "Cody", exact: true }).click();
-  await expect(page.getByTestId("chat-main").locator(".home-dash__eyebrow")).toContainText("New chat · Cody");
+  await expect(page.getByTestId("chat-main").getByRole("heading", { name: "Chat with Cody", exact: true })).toBeVisible();
+});
+
+test("the familiar chooser searches a larger roster and distinguishes matching names", async ({ page, isMobile }) => {
+  await seed(page, false);
+  const roster = Array.from({ length: 12 }, (_, i) => ({
+    ...FAMILIARS[0], id: `member-${i}`, display_name: i < 2 ? "Atlas" : `Familiar ${i}`,
+    role: i === 1 ? "Research" : "Planning",
+  }));
+  await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: roster } }));
+  await page.goto("/?mode=chat");
+  const choose = page.getByRole("button", { name: isMobile ? "New session" : "Choose familiar", exact: true });
+  await choose.click();
+  const gate = page.getByRole("dialog", { name: "Choose a familiar" });
+  const search = gate.getByRole("searchbox", { name: "Find a familiar" });
+  await search.fill("research");
+  const match = gate.getByRole("button", { name: "Atlas (member-1)", exact: true });
+  await expect(match).toBeVisible();
+  await expect(gate.getByRole("listitem")).toHaveCount(1);
+  await search.fill("missing");
+  await expect(gate.getByText("No matching familiars")).toBeVisible();
+  await gate.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toBeFocused();
+  await expect(gate.getByRole("listitem")).toHaveCount(12);
+  await search.fill("member-11");
+  await gate.getByRole("button", { name: "Cancel" }).click();
+  await expect(gate).toBeHidden();
+  await choose.click();
+  await expect(search).toHaveValue("");
+  await expect(gate.getByRole("listitem")).toHaveCount(12);
+  await match.press("Space");
+  await expect(gate).toBeHidden();
+  await expect(page.getByTestId("chat-main").getByRole("heading", { name: "Chat with Atlas", exact: true })).toBeVisible();
+});
+
+test("read-only chat carries the selected access into the unsent composer", async ({ page, isMobile }) => {
+  await seed(page, false);
+  await page.goto("/?mode=chat");
+  await page.getByRole("button", { name: isMobile ? "New session" : "Start a read-only chat", exact: true }).click();
+  const gate = page.getByRole("dialog", { name: "Choose a familiar", exact: true });
+  await gate.getByRole("button", { name: "Cody", exact: true }).click();
+  const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
+  if (isMobile) {
+    await composer.getByRole("textbox", { name: "Message" }).tap();
+    await composer.getByRole("button", { name: "Tools" }).tap();
+    await page.getByRole("menuitem", { name: /Response options/ }).tap();
+    await page.getByRole("dialog", { name: "Response options" }).getByRole("radio", { name: "Explore · read only" }).tap();
+  }
+  await expect(composer).toHaveAttribute("data-access-mode", "read");
+  await expect(composer.locator("textarea")).toHaveValue("");
 });
 
 for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]] as const) {
   test(`chat entry surfaces fit and render in ${theme} ${mode}`, async ({ page }, testInfo) => {
     await seed(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    for (const surface of ["home", "chat"]) {
-      await page.setViewportSize({ width: 1280, height: 720 });
-      await page.goto(`/?mode=${surface}`);
-      const entry = surface === "home"
-        ? page.locator(".home-composer-root")
-        : page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
-      await expect(entry).toBeVisible();
-      await page.evaluate(({ theme, mode }) => {
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.dataset.mode = mode;
-      }, { theme, mode });
-      await expect(entry.locator("textarea").first()).toBeVisible();
-      expect(await entry.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      const path = testInfo.outputPath(`${surface}-${theme}-${mode}.png`);
-      await page.screenshot({ path });
-      await testInfo.attach(`${surface}-${theme}-${mode}`, { path, contentType: "image/png" });
-      await page.setViewportSize({ width: 390, height: 844 });
-      expect(await entry.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      await page.screenshot({ path: testInfo.outputPath(`${surface}-${theme}-${mode}-narrow.png`) });
-    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/");
+    await openMainComposer(page);
+    const entry = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
+    await expect(entry).toBeVisible();
+    await page.evaluate(({ theme, mode }) => {
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.mode = mode;
+    }, { theme, mode });
+    await expect(entry.locator("textarea").first()).toBeVisible();
+    expect(await entry.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    const path = testInfo.outputPath(`chat-${theme}-${mode}.png`);
+    await page.screenshot({ path });
+    await testInfo.attach(`chat-${theme}-${mode}`, { path, contentType: "image/png" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openMainComposer(page);
+    const narrowComposer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
+    expect(await narrowComposer.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`chat-${theme}-${mode}-narrow.png`) });
   });
 }
 
-for (const surface of ["Home", "Quick Chat"] as const) {
+for (const surface of ["Chat", "Quick Chat"] as const) {
   test(`${surface} preserves readable attachments and keyboard focus through recovery`, async ({ page }, testInfo) => {
     await seed(page);
     await page.addInitScript(() => localStorage.setItem("cave.quick-chat.last-familiar", "nova"));
-    await page.goto(surface === "Home" ? "/?mode=home" : "/quick-chat");
-    const composer = surface === "Home" ? page.locator(".home-composer-root") : page.locator(".quick-chat-overlay__composer");
-    const input = surface === "Home" ? page.getByRole("textbox", { name: "Chat message" }) : page.getByRole("combobox", { name: "Message", exact: true });
+    await page.goto(surface === "Chat" ? "/" : "/quick-chat");
+    const composer = surface === "Chat" ? await openMainComposer(page) : page.locator(".quick-chat-overlay__composer");
+    const input = surface === "Chat" ? composer.getByRole("textbox", { name: "Message", exact: true }) : page.getByRole("combobox", { name: "Message", exact: true });
     await expect(input).toBeVisible({ timeout: 45_000 });
     await input.fill("Keep this draft through attachment recovery.");
     await page.evaluate(() => {
@@ -333,4 +453,41 @@ test("chat rail resizes with pointer and keyboard, persists, and keeps composer 
   await page.setViewportSize({ width: 800, height: 850 });
   await expect(grip).toBeHidden();
   await expect(page.getByRole("button", { name: "Show chat list", exact: true })).toBeVisible();
+});
+
+async function holdClientScripts(page: Page) {
+  const delayed = Promise.withResolvers<void>();
+  await page.route(url => url.pathname.startsWith("/_next/static/chunks/") && url.pathname.endsWith(".js"), async route => {
+    await delayed.promise;
+    await route.continue();
+  });
+  return delayed.resolve;
+}
+
+test("Quick Chat accepts its first draft after the client can retain edits", async ({ page }) => {
+  await seed(page);
+  const resume = await holdClientScripts(page);
+  const input = page.getByRole("combobox", { name: "Message", exact: true });
+  try {
+    await page.goto("/quick-chat", { waitUntil: "commit" });
+    await expect(input).toBeVisible();
+    await expect(input).toHaveAttribute("readonly", "");
+  } finally {
+    resume();
+  }
+  await expect(input).toBeEditable();
+  await input.press("Tab");
+  const restingBorder = await input.evaluate(el => getComputedStyle(el).borderColor);
+  await input.focus();
+  await expect(input).toBeFocused();
+  await expect(input).not.toHaveCSS("border-color", restingBorder);
+  await expect(input).not.toHaveCSS("box-shadow", "none");
+  await input.fill("Keep the first editable draft");
+  await input.evaluate(el => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["Notes"], "notes.txt", { type: "text/plain" }));
+    el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: transfer }));
+  });
+  await expect(page.getByRole("button", { name: "Remove notes.txt" })).toBeVisible();
+  await expect(input).toHaveValue("Keep the first editable draft");
 });

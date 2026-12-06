@@ -1,7 +1,5 @@
 /* The first conversation uses the production transcript and composer. */
 .cave-chat-linear[data-first-use=true] .home-dash__board { padding: var(--space-6); }
-.cave-chat-linear[data-first-use=true] .home-dash__board-inner { width: 100%; max-width: 1200px; padding: 0; }
-.cave-chat-linear[data-first-use=true] .home-dash__headline { font-family: var(--font-sans); font-size: var(--text-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-tight); color: var(--text-primary); }
 .first-chat-starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .first-chat-starter { display: grid; grid-template-columns: 1fr var(--space-4); gap: var(--space-2); min-width: 0; text-align: left; border: 1px solid var(--border-hairline); border-radius: var(--radius-card); padding: var(--space-5); background: var(--bg-raised); color: var(--text-secondary); cursor: pointer; transition: transform var(--duration-base) var(--ease-standard); }
 .first-chat-starter:hover { border-color: var(--border-strong); background: var(--bg-elevated); transform: translateY(calc(-1 * var(--space-1))); }
@@ -10,8 +8,8 @@
 .first-chat-starter > svg:last-child { grid-column: 2; grid-row: 1; }
 .first-chat-starter span { font-size: var(--text-sm); line-height: var(--leading-relaxed); color: var(--text-muted); }
 .cave-chat-linear[data-first-use=true] .cave-composer { border-color: var(--border-strong); border-radius: var(--radius-card); }
-.cave-chat-linear[data-first-use=true] .cave-composer-input { font-size: var(--text-md); min-height: calc(var(--touch-target) * 2); }
-.cave-chat-linear[data-first-use=true] .cave-composer-send { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: var(--touch-target); min-height: var(--touch-target); padding-inline: var(--space-4); gap: var(--space-3); border-radius: var(--radius-control); }
+.cave-chat-linear[data-first-use=true] .cave-composer-input { font-size: var(--text-md); }
+.cave-chat-linear[data-first-use=true] .cave-composer-send:has(.first-chat-send-label) { width: auto; min-height: var(--touch-target); }
 .first-chat-send-label { font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
 @media (max-width: 850px) {
   .first-chat-starters { grid-template-columns: 1fr; }

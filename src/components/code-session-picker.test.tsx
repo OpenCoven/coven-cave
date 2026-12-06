@@ -88,7 +88,7 @@ describe("CodeSessionPicker neutral landing trigger", () => {
     });
 
     const trigger = renderer.root.find(
-      (node) => node.type === "button" && node.props.className === "focus-ring code-picker__trigger",
+      (node) => node.type === "button" && node.props.className?.split(" ").includes("code-picker__trigger"),
     );
     expect(textContent(trigger.children)).toContain("Search sessions");
 
@@ -137,7 +137,7 @@ describe("CodeSessionPicker neutral landing trigger", () => {
     });
 
     const trigger = renderer.root.find(
-      (node) => node.type === "button" && node.props.className === "focus-ring code-picker__trigger",
+      (node) => node.type === "button" && node.props.className?.split(" ").includes("code-picker__trigger"),
     );
 
     await act(async () => trigger.props.onClick());

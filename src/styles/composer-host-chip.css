@@ -107,11 +107,9 @@
   font-weight: 600;
 }
 
-/* Connect-new-host dialog */
-.cave-connect-host { display: flex; flex-direction: column; gap: 12px; }
-.cave-connect-host__hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
-.cave-connect-host__hint code { font-size: 11px; padding: 0 4px; border-radius: 4px; background: var(--bg-elevated); border: 1px solid var(--border-hairline); }
-.cave-connect-host__field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-secondary); }
-.cave-connect-host__field input { width: 100%; padding: 7px 10px; border-radius: var(--radius-control); border: 1px solid var(--border-strong); background: var(--bg-base); color: var(--text-primary); outline: none; }
-.cave-connect-host__field input:focus { border-color: color-mix(in oklch, var(--accent-presence) 60%, transparent); }
-.cave-connect-host__error { margin: 0; font-size: 11px; line-height: 1.4; color: var(--color-danger); }
+/* Field chrome comes from the public Input component. */
+.cave-connect-host { display: flex; flex-direction: column; gap: var(--space-3); }
+.cave-connect-host__hint { margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--text-muted); }
+.cave-connect-host__hint code { font-size: inherit; padding-inline: var(--space-1); border-radius: var(--radius-sm); background: var(--bg-elevated); }
+.cave-connect-host__field { display: grid; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-secondary); }
+.cave-connect-host__error { margin: 0; font-size: var(--text-xs); line-height: 1.4; color: var(--color-danger); }

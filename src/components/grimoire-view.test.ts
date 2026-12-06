@@ -146,7 +146,7 @@ assert.match(
 // the sidebar no visible name of its own.
 assert.match(
   view,
-  /navigatorCollapsed \? null : \(\s*<h2[\s\S]{0,240}>\s*Navigator\s*<\/h2>\s*\)\}\s*<button[\s\S]{0,200}onClick=\{toggleNavigator\}/,
+  /navigatorCollapsed \? null : \(\s*<h2[\s\S]{0,240}>\s*Navigator\s*<\/h2>\s*\)\}\s*<IconButton[\s\S]{0,200}onClick=\{toggleNavigator\}/,
   "the expanded navigator's toggle row shows a Navigator title to the left of the collapse toggle",
 );
 assert.match(
@@ -172,7 +172,7 @@ assert.match(
 assert.match(view, /memory=\{scopedMemory\}/, "the launcher's Recall rows use the same scoped list as the rail");
 assert.match(
   view,
-  /No memory for \$\{memoryScopeLabel\} yet/,
+  /No memory files for \$\{memoryScopeLabel\}\./,
   "a scoped-but-empty Memory section says which familiars it is narrowed to",
 );
 assert.match(
@@ -324,7 +324,7 @@ assert.match(view, /aria-label=\{`Close \$\{tabTitle\(tab\)\}/, "each tab has a 
 // tab ↔ tabpanel wiring. The strip stays hand-rolled because the shared
 // ui/tabs primitive has no per-tab close button.
 assert.match(view, /useRovingTabIndex\(\{\s*\n\s*containerRef: tabStripRef,\s*\n\s*itemSelector: '\[role="tab"\]',/, "the tab strip roves focus");
-assert.match(view, /if \(selectedTabIndex >= 0\) setTabStopIndex\(selectedTabIndex\)/, "the tab stop follows the selected tab");
+assert.match(view, /if \(selectedTabIndex < 0\) return;\s*setTabStopIndex\(selectedTabIndex\)/, "the tab stop follows the selected tab");
 assert.match(view, /aria-controls=\{`grimoire-tabpanel-\$\{i\}`\}/, "tabs point at their panels");
 assert.match(view, /role="tabpanel"\s*\n\s*id=\{`grimoire-tabpanel-\$\{i\}`\}\s*\n\s*aria-labelledby=\{`grimoire-tab-\$\{i\}`\}/, "panels are labelled by their tabs");
 // The core multi-tab behavior: every open tab's editor stays mounted so
@@ -374,7 +374,7 @@ assert.match(view, /aria-label="Exit focus reading"/, "the focus bar has an expl
 assert.match(view, /const readerTitle =[\s\S]{0,500}knowledgeDrafts/, "focus reading derives its label from the live knowledge draft");
 assert.match(view, /<h1[^>]*>[\s\S]{0,120}\{readerTitle\}[\s\S]{0,40}<\/h1>/, "focus reading retains a live level-one document heading");
 assert.match(view, /if \(focusMode && selectedKey\) requestReaderFocus\(selectedKey\)/, "focus reading hands the keyboard to the document, including after link navigation");
-assert.match(view, /<Icon name="ph:pencil-simple"[\s\S]{0,80}Edit/, "the edit action is visibly labelled Edit");
+assert.match(view, /<Button\s+size="sm"\s+leadingIcon="ph:pencil-simple"[\s\S]{0,200}>\s*Edit\s*<\/Button>/, "the edit action is visibly labelled Edit");
 assert.match(view, /visualLifecycleQueuesRef[\s\S]{0,900}visualLifecycleQueueFor/, "each persistent Grimoire tab owns a stable visual lifecycle queue");
 assert.match(view, /visualLifecycleQueuesRef\.current\.set\(nextKey, queue\)/, "draft-to-saved tab replacement preserves its lifecycle queue");
 assert.match(view, /openTabKeysRef\.current\.has\(key\)[\s\S]{0,500}visualLifecycleQueuesRef\.current\.delete\(key\)/, "closed and evicted tabs release settled visual lifecycle queues");
@@ -382,7 +382,7 @@ assert.match(view, /visualLifecycleQueuesRef\.current\.get\(key\) !== queue/, "q
 assert.match(view, /setKnowledgeDrafts[\s\S]{0,500}openTabKeys\.has\(key\)/, "closed and evicted tabs discard their live knowledge drafts");
 assert.match(view, /const draft = previous\[fromKey\][\s\S]{0,300}\[nextKey\]: draft/, "draft-to-saved tab replacement preserves its live markdown");
 assert.match(view, /const wasEditing = fromKey === "knowledge-new" \|\| previous\[fromKey\] === true/, "a blank entry keeps editing after its first save; a sewn stitch opens to read");
-assert.match(view, /focusMode \? "hidden" : "flex shrink-0 items-center/, "the open-document tab strip is suppressed in focus reading");
+assert.match(view, /focusMode \? "hidden" : "memory-document-tabs"/, "the open-document tab strip is suppressed in focus reading");
 assert.match(view, /selection && selection\.kind !== "knowledge-new" && selection\.kind !== "stitch-new"/, "document links remain reachable beneath the reading canvas");
 assert.match(view, /liveMarkdown=\{selection\.kind === "knowledge"[\s\S]{0,180}knowledgeDrafts\[selectedKey\]/, "doc links resolve from the active live knowledge draft");
 assert.match(view, /liveMarkdown \?\? knowledge\.find/, "persisted knowledge remains the outgoing-link fallback");
@@ -392,7 +392,7 @@ assert.match(grimoireCss, /@container grimoire \(max-width: 760px\)[\s\S]{0,700}
 
 // The Library reader itself.
 assert.match(docReader, /parseMarkdownReaderDocument\(doc\.body, title\)/, "the reader parses the body so a document's own H1 wins over its vault title");
-assert.match(docReader, /const navigation = namedSections >= 2 \? "rail" : "none"/, "the contents rail renders for documents with two or more headings");
+assert.match(docReader, /const navigation = namedSections >= 2 \? "compact" : "none"/, "the Contents menu is available for documents with two or more headings");
 assert.match(docReader, /collapsibleSections=\{false\}/, "headings read as headings, not toggles");
 assert.match(docReader, /scrollLabel="Document reader"/, "the reading column is a focusable, labelled region");
 assert.match(docReader, /formatReadingMeta\(parsed\.stats\)/, "reading mode shows reading time and words (chars and tokens stay in the editor footer)");
@@ -403,7 +403,7 @@ assert.match(docReader, /onScrollProgress=\{onScrollProgress\}/, "the reader dri
 assert.match(docReader, /readerScrollMemory\.set\(docKey, progress\)/, "reading position survives tab switches and edit sessions");
 assert.match(docReader, /LIVE_FOLLOW_INTERVAL_MS/, "an open memory file follows agent writes while it is read");
 assert.match(readerMarkdown, /export const ReaderWikiLinkContext = createContext<ReaderWikiLinks \| null>\(null\)/, "wiki-link handling is opt-in for other readers");
-assert.match(grimoireCss, /--document-reader-prose-measure: var\(--cave-reading-width, 96rem\)/, "the Library reader fills its pane up to max-w-screen-2xl unless a reading width preset narrows it (#5769)");
+assert.match(grimoireCss, /--document-reader-prose-measure: var\(--cave-reading-width, 66ch\)/, "the Library reader uses the shared reading measure unless the user customizes it");
 assert.match(grimoireCss, /--document-reader-wide-measure: min\(max\(88ch, var\(--document-reader-prose-measure\)\), 100cqw\);/, "tables and code in the Library never render narrower than its prose, nor wider than the pane");
 assert.match(grimoireCss, /\.grimoire-reader \.document-reader__scroll \{\s*container-type: inline-size;/, "100cqw measures the scrolling pane, so the Contents rail is not counted as room for tables and code");
 assert.match(grimoireCss, /\.grimoire-reader \.document-reader__wide-block \{\s*max-width: 100cqw;/, "wide blocks are capped at the pane's content box, which already excludes its gutters");
@@ -484,11 +484,11 @@ assert.match(view, /const localGraph = useMemo\([\s\S]{0,200}buildDocGraph\(/, "
 assert.match(view, /markdown: k\.body/, "the fallback graph reads each knowledge body (already loaded)");
 assert.match(view, /const graph = scan\?\.graph \?\? localGraph/, "the server scan wins, the local graph stands in — never blank");
 assert.match(view, /if \(firstLoadDoneRef\.current\) refreshGraph\(\)/, "saves/deletes rescan the graph (mount already fetched)");
-assert.match(view, /aria-label="Memories view"/, "the Docs|Journal|Graph switch is a labelled control group");
+assert.match(view, /ariaLabel="Memories view"/, "the Library, Journal and Relations tab list is labelled");
 assert.match(
   view,
-  /aria-pressed=\{view === "docs"\}[\s\S]{0,900}aria-pressed=\{view === "journal"\}[\s\S]{0,900}aria-pressed=\{view === "graph"\}/,
-  "the three-way segmented control exposes pressed state for docs, journal, and graph",
+  /<PageTabs<GrimoireViewKind>[\s\S]*?value=\{view\}[\s\S]*?onChange=\{setView\}/,
+  "the shared page tabs control the selected Memories view",
 );
 assert.match(
   view,

@@ -10,7 +10,8 @@ import "@/styles/cave-composer.css";
 // (the shared Popover treats a portaled child popover's clicks as "outside" and
 // would close — see ui/popover.tsx).
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { Icon } from "@/lib/icon";
 import { Popover, PopoverBody, usePopoverInitialFocus } from "@/components/ui/popover";
 import {
@@ -51,63 +52,23 @@ export function ComposerOptionRadioGroup({
   note,
   onChange,
 }: ComposerOptionSection) {
-  const groupRef = useRef<HTMLDivElement | null>(null);
   const noteId = useId();
   const visibleOptions =
     showUnlistedValue && value && !options.some((option) => option.value === value)
       ? [{ value, label: `Current selection · ${value} (not in current inventory)` }, ...options]
       : options;
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(e.key)) return;
-    e.preventDefault();
-    const idx = Math.max(0, visibleOptions.findIndex((o) => o.value === value));
-    const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
-    // Arrow keys skip unavailable choices, as they do disabled radios.
-    let nextIdx = idx;
-    for (let step = 0; step < visibleOptions.length; step += 1) {
-      nextIdx = (nextIdx + dir + visibleOptions.length) % visibleOptions.length;
-      if (!visibleOptions[nextIdx]?.disabled) break;
-    }
-    const next = visibleOptions[nextIdx];
-    if (!next || next.disabled || next.value === value) return;
-    onChange(next.value);
-    groupRef.current
-      ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-      ?.[nextIdx]?.focus();
-  };
-
   return (
     <div className="composer-options__section">
       <span className="composer-options__label">{label}</span>
-      <div
-        ref={groupRef}
-        className="composer-options__choices"
-        role="radiogroup"
+      <SegmentedRadioGroup
         aria-label={label}
+        value={value}
+        options={visibleOptions}
+        onValueChange={onChange}
         aria-describedby={note ? noteId : undefined}
-        onKeyDown={onKeyDown}
-      >
-        {visibleOptions.map((opt) => {
-          const checked = opt.value === value;
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              role="radio"
-              aria-checked={checked}
-              aria-disabled={opt.disabled || undefined}
-              tabIndex={checked ? 0 : -1}
-              className={`composer-options__choice focus-ring${checked ? " is-selected" : ""}${opt.disabled ? " cursor-not-allowed opacity-40" : ""}`}
-              onClick={() => {
-                if (!opt.disabled) onChange(opt.value);
-              }}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
+        density="compact"
+      />
       {note ? (
         <p id={noteId} className="mt-1.5 text-[length:var(--text-2xs)] leading-snug text-[var(--text-secondary)]">
           {note}
@@ -312,6 +273,7 @@ export function ComposerOptionsMenu({
       </Popover>
       {connectOpen && (
         <ConnectHostDialog
+          returnFocusTo={anchorRef}
           onClose={() => setConnectOpen(false)}
           onConnected={(host) => {
             onHostPick(host);

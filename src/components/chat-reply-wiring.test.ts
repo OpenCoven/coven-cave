@@ -55,7 +55,7 @@ assert.match(view, /if \(turn\.pending\) return undefined;/, "replyFor hides on 
 // and it persists) — NOT silently discarded.
 assert.match(
   view,
-  /const outgoingText = buildQuotedPrompt\(replyTarget, text\);/,
+  /const quotedText = buildQuotedPrompt\(replyTarget, text\);\s*const outgoingText = planning \? planningPrompt\(quotedText\) : quotedText;/,
   "send() folds the reply target into the outgoing prompt",
 );
 assert.match(view, /setReplyTarget\(null\);/, "the reply target clears after sending");

@@ -60,7 +60,7 @@ assert.match(
 );
 assert.match(
   shell,
-  /const historyNav = historyNavigation \? \(/,
+  /<DesktopHistoryNav navigation=\{historyNavigation\} \/>/,
   "desktop history controls should stay in hydration-stable markup and defer viewport visibility to CSS",
 );
 assert.match(
@@ -82,7 +82,7 @@ assert.match(
 assert.match(
   mobileTabs,
   /PRIMARY_WORKSPACE_NAV_ITEMS\.map/,
-  "Mobile bottom tabs should derive from the shared primary navigation cluster, inheriting canonical names (Rituals included) by construction",
+  "Mobile bottom tabs should derive from the shared primary navigation cluster, inheriting canonical names (Routines included) by construction",
 );
 assert.match(
   mobileTabs,
@@ -214,7 +214,7 @@ assert.match(
 
 assert.match(
   globals,
-  /@media \(max-width: 767px\) \{[\s\S]*\.ui-search-input-field\s*\{[\s\S]*min-height:\s*var\(--touch-target\)/,
+  /@media \(max-width: 767px\)(?:, \(pointer: coarse\))? \{[\s\S]*\.ui-search-input-field\s*\{[\s\S]*min-height:\s*var\(--touch-target\)/,
   "Shared mobile search input fields should fill their touch-sized wrappers",
 );
 

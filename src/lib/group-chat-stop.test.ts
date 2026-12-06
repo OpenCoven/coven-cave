@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   listActiveGroupReplyRuns,
+  readGroupStopOutcome,
   registerActiveGroupReplyRun,
   stopActiveGroupReplyRuns,
   unregisterActiveGroupReplyRun,
@@ -137,3 +138,43 @@ test("idempotent stop outcomes are accepted while endpoint failures still abort 
 });
 
 console.log("group-chat-stop.test.ts: ok");
+
+test("observing a Stop leaves the reply stream open for its terminal event", async () => {
+  const confirmed = makeEntry("rowan", 1);
+  const unresolved = makeEntry("sage", 1);
+  const sibling = makeEntry("iris", 1);
+  await stopActiveGroupReplyRuns({
+    entries: [confirmed, unresolved],
+    observeTerminalEvent: true,
+    stopRun: async ({ runId }) => runId === "rowan"
+      ? { ok: true, stopped: true, status: 200 }
+      : { ok: false, stopped: false, status: 503 },
+  });
+  assert.equal(confirmed.controller.signal.aborted, false);
+  assert.equal(unresolved.controller.signal.aborted, true);
+  assert.equal(sibling.controller.signal.aborted, false);
+});
+
+test("stop reconciliation requires the named assistant turn in the same familiar's session", async t => {
+  const conversation = {
+    familiarId: "sage",
+    sessionId: "room-session",
+    turns: [
+      { id: "first", role: "assistant", cancelled: true },
+      { id: "second", role: "assistant" },
+      { id: "third", role: "user" },
+    ],
+  };
+  const fetchHistory = t.mock.method(globalThis, "fetch", () => Promise.resolve(Response.json({ conversation })));
+  const signal = new AbortController().signal;
+  assert.equal(await readGroupStopOutcome("sage", "room-session", undefined, signal), "unknown");
+  assert.equal(fetchHistory.mock.callCount(), 0);
+  assert.equal(await readGroupStopOutcome("sage", "room-session", "first", signal), "stopped");
+  assert.equal(await readGroupStopOutcome("sage", "room-session", "second", signal), "finished");
+  assert.equal(await readGroupStopOutcome("sage", "room-session", "third", signal), "unknown");
+  assert.equal(await readGroupStopOutcome("iris", "room-session", "first", signal), "unknown");
+  assert.equal(await readGroupStopOutcome("sage", "other-session", "first", signal), "unknown");
+  assert.equal(await readGroupStopOutcome("sage", "room-session", "absent", signal), "unknown");
+  fetchHistory.mock.mockImplementation(() => Promise.reject(new Error("offline")));
+  assert.equal(await readGroupStopOutcome("sage", "room-session", "first", signal), "unknown");
+});

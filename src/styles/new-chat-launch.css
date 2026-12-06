@@ -1,12 +1,11 @@
 .cave-launch {
   display: flex;
-  align-items: safe center;
+  align-items: flex-start;
   justify-content: center;
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: var(--space-6) var(--space-4);
-  background: var(--bg-base);
+  padding: clamp(var(--space-6), 8vh, var(--space-12)) var(--space-4);
   overflow: auto;
 }
 
@@ -18,33 +17,18 @@
 
 .cave-launch__hero {
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: var(--space-2);
-  text-align: center;
-}
-
-.cave-launch__mark {
-  display: grid;
-  place-items: center;
-  width: var(--touch-target);
-  height: var(--touch-target);
-  color: var(--text-secondary);
+  text-align: start;
 }
 
 .cave-launch__title {
   margin: 0;
-  font-family: var(--font-eb-garamond), serif;
+  font-family: var(--font-serif), serif;
   font-size: var(--text-display);
   font-weight: 500;
   color: var(--text-primary);
   line-height: 1.15;
-}
-
-.cave-launch__subtitle {
-  margin: 0;
-  font-size: var(--text-base);
-  color: var(--text-secondary);
-  line-height: var(--leading-relaxed);
 }
 
 .cave-launch__project {
@@ -60,7 +44,6 @@
 
 .cave-launch__project svg { flex: none; }
 .cave-launch__project span { overflow-wrap: anywhere; }
-.cave-launch__choose { justify-self: center; min-height: var(--touch-target); }
 .cave-launch__section { display: grid; gap: var(--space-3); min-width: 0; }
 
 .cave-launch__label {
@@ -126,9 +109,22 @@
   white-space: nowrap;
 }
 
-.cave-launch__card-meta { font-family: var(--font-mono); }
-.cave-launch__recents { display: grid; gap: var(--space-2); }
+.cave-launch__glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-control);
+  color: var(--accent-presence);
+  background: var(--bg-elevated);
+}
+.cave-launch__card { min-height: calc(var(--touch-target) * 2); }
+.cave-launch__card-meta { font-family: var(--font-sans); white-space: normal; }
+
+.cave-launch__recents { display: grid; padding: var(--space-1); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); background: var(--bg-raised); }
 .cave-launch__recent { background: transparent; border-color: transparent; }
+.cave-launch__recent + .cave-launch__recent { border-top-color: var(--border-hairline); }
 .cave-launch__card-go,
 .cave-launch__recent-go,
 .cave-launch__recent-icon { color: var(--text-muted); flex: none; }

@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { reportDevShellFailure } from "@/lib/dev-shell-recovery";
+
 /**
  * Route-level error boundary. Catches render/runtime errors thrown anywhere in
  * the workspace subtree so one broken component recovers gracefully instead of
@@ -18,6 +20,9 @@ export default function AppError({
   useEffect(() => {
     // Diagnostics: `digest` ties a client-visible error to the server logs.
     console.error("Cave surface error:", error);
+    // A stale dev module cannot be cured by `reset()`; let the dev-shell
+    // recovery reload the window instead. A no-op outside development.
+    reportDevShellFailure(error);
   }, [error]);
 
   return (
@@ -40,7 +45,7 @@ export default function AppError({
           textAlign: "center",
           padding: "28px 28px 24px",
           borderRadius: 16,
-          border: "1px solid var(--border-hairline, rgba(255,255,255,0.1))",
+          border: "1px solid var(--border-hairline, rgb(60 60 60))",
           background: "var(--bg-raised, #141414)",
         }}
       >
@@ -80,7 +85,7 @@ export default function AppError({
               fontWeight: 500,
               color: "var(--text-primary, #e8e8ec)",
               background: "transparent",
-              border: "1px solid var(--border-strong, rgba(255,255,255,0.18))",
+              border: "1px solid var(--border-strong, rgb(85 85 85))",
             }}
           >
             Reload app

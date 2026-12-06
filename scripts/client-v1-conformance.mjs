@@ -200,6 +200,7 @@ export const EXPECTED_ASSERTION_IDS = [
   "health.envelope",
   "health.live-inventory",
   "health.instance-stable",
+  "watch.access-isolated-and-revocable",
   "health.discovery-record",
   "ingress.escaped-path.percent",
   "ingress.escaped-path.percent-encoded-separator",
@@ -2230,6 +2231,31 @@ async function runEmptyReadsLeg(client, recorder, bearer) {
   }
 }
 
+async function runWatchAccessLeg(client, recorder, adminToken, readerBearer) {
+  const watch = await pairApproved(client, adminToken, "conformance-watch", ["watch:read"]);
+  const failures = [];
+  const access = await client.read("/watch/access", watch.bearer);
+  const data = access.json?.data;
+  if (access.status !== 200 || data?.access !== true || data?.scope !== "watch:read"
+    || Object.keys(data ?? {}).length !== 2 || access.headers["cache-control"] !== "no-store") {
+    failures.push("dedicated credential did not yield exactly a non-cacheable Watch decision");
+  }
+  for (const [target, bearer] of [["/projects", watch.bearer], ["/watch/access", readerBearer]]) {
+    const refused = await client.read(target, bearer);
+    if (refused.status !== 403 || refused.json?.error?.code !== "scope_denied") {
+      failures.push(`wrong-scope request for ${target} was not denied`);
+    }
+  }
+  const revoke = await client.admin("DELETE", `/admin/credentials/${watch.credential.id}`, adminToken, {
+    body: JSON.stringify({ reason: "client-v1 conformance run" }),
+  });
+  const after = await client.read("/watch/access", watch.bearer);
+  if (revoke.status !== 200 || after.status !== 401 || after.json?.error?.code !== "unauthorized") {
+    failures.push("revoking the Watch credential did not withdraw access");
+  }
+  recorder.expect("watch.access-isolated-and-revocable", failures);
+}
+
 async function runAuthFailureLeg(client, recorder, bearer, writeOnlyBearer) {
   const noBearer = await client.read("/conversations", null);
   const noBearerFailures = [];
@@ -3345,6 +3371,7 @@ async function main(argv) {
     const reader = await pairApproved(client, adminToken, "conformance-reader", ["chat:read"]);
     const writer = await pairApproved(client, adminToken, "conformance-writer", ["chat:write"]);
 
+    await runWatchAccessLeg(client, recorder, adminToken, reader.bearer);
     await runEmptyReadsLeg(client, recorder, reader.bearer);
     await runAuthFailureLeg(client, recorder, reader.bearer, writer.bearer);
     await runFamiliarsLeg(client, recorder, reader.bearer);

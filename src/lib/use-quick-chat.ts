@@ -9,7 +9,7 @@
 // starts a fresh thread; `newThread()` clears the current one on demand.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CaveProject } from "@/lib/cave-projects-types";
+import { defaultFamiliarProject, type CaveProject } from "@/lib/cave-projects-types";
 import {
   stripPreviewOnlyAttachmentFieldsKeepingImages,
   type ChatAttachment,
@@ -24,8 +24,9 @@ import type {
 import { resolveQuickChatTarget, type QuickChatTarget } from "@/lib/quick-chat";
 import { streamFamiliarText } from "@/lib/familiar-stream";
 import type { Familiar } from "@/lib/types";
-import { CHAT_COMPOSER_PREFS_CHANGED_EVENT, readChatComposerPrefs } from "@/lib/chat-composer-prefs";
+import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import type { CommandPermissionMode } from "@/lib/command-controls";
+import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
 import { useFirstUse } from "@/components/first-use-provider";
 import { useProjects } from "@/lib/use-projects";
 
@@ -166,6 +167,7 @@ export type UseQuickChat = {
   projectsError: string | null;
   projectLaunchReady: boolean;
   permissionMode: CommandPermissionMode;
+  selectPermissionMode: (mode: CommandPermissionMode) => void;
   applySavedDefaultContext: () => void;
   /** Why an ordinary message cannot launch yet (no project chosen, access
    *  still loading, …) — the same text a refused send writes to `error`, so
@@ -231,7 +233,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
   const defaultHydratedRef = useRef(false);
   const threadGenerationRef = useRef(0);
   const hydratedDefaultsKeyRef = useRef<string | null>(null);
-  const [defaultDerived, setDefaultDerived] = useState(!options?.preferredFamiliarId);
+  const [defaultDerived, setDefaultDerived] = useState(false);
   const [permissionMode, setPermissionMode] = useState<CommandPermissionMode>("read");
   const permissionModeRef = useRef(permissionMode);
   permissionModeRef.current = permissionMode;
@@ -239,7 +241,8 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
   const enabled = options?.enabled ?? true;
   const [familiars, setFamiliars] = useState<Familiar[]>([]);
   const [selectedFamiliarId, setSelectedFamiliarId] = useState<string | null>(null);
-  const [selectedProjectRoot, setSelectedProjectRoot] = useState<string | null>(null);
+  const [draftProjectRoot, setSelectedProjectRoot] = useState<string | null>();
+  const { defaultId, pinnedIds } = useFamiliarProjectPreferences(selectedFamiliarId);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<QuickChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -270,8 +273,6 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
   // without threading it through a state updater.
   const selectedIdRef = useRef<string | null>(selectedFamiliarId);
   selectedIdRef.current = selectedFamiliarId;
-  const selectedProjectRootRef = useRef<string | null>(selectedProjectRoot);
-  selectedProjectRootRef.current = selectedProjectRoot;
   // Roster-load bookkeeping: fire once (latched on `enabled`), abort via the
   // effect's own cleanup. `rosterLoadedRef` marks a COMPLETED load so the
   // cleanup can tell "hide mid-fetch" (un-latch, the re-run must refetch)
@@ -290,9 +291,14 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     familiarId: selectedFamiliarId,
   });
   const projects = useMemo(
-    () => scopedProjects.filter((project) => project.access !== undefined),
-    [scopedProjects],
+    () => scopedProjects.filter((project) => project.access !== undefined).sort((a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id))),
+    [scopedProjects, pinnedIds],
   );
+  const selectedProjectRoot = draftProjectRoot === undefined
+    ? defaultFamiliarProject(projects, selectedFamiliarId, defaultId)?.root ?? null
+    : draftProjectRoot;
+  const selectedProjectRootRef = useRef<string | null>(selectedProjectRoot);
+  selectedProjectRootRef.current = selectedProjectRoot;
   const selectedProject = useMemo(
     () =>
       selectedProjectRoot
@@ -305,11 +311,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     defaultContextReady &&
     firstUse.payload?.state.step === "complete" &&
     Boolean(selectedFamiliarId) &&
-    projectsLoadedSuccessfully &&
-    !projectsLoading &&
-    !projectsError &&
-    selectedProject?.access !== undefined &&
-    Boolean(selectedProjectRoot);
+    (projectsLoadedSuccessfully && !projectsLoading && !projectsError && selectedProject?.access !== undefined);
   const projectLaunchMessage = firstUse.payload?.state.step !== "complete"
     ? "Complete the introduction in Cave before starting a run. Your draft is kept."
     : !defaultContextReady
@@ -526,6 +528,9 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     setModelOverrideState(null);
     setModelCapabilities([]);
     setModelControls({});
+    selectedProjectRootRef.current = null;
+    setSelectedProjectRoot(undefined);
+    setDefaultDerived(false);
     setSessionId(null);
     setMessages([]);
     setError(null);
@@ -710,19 +715,26 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
 
   useEffect(() => {
     if (defaultHydratedRef.current || userPickedRef.current || preferredFamiliarId || sessionId) return;
-    applySavedDefaultContext();
-  }, [preferredFamiliarId, sessionId, applySavedDefaultContext]);
+    const actor = firstUse.payload?.state.defaults?.actingFamiliarId;
+    if (!actor || !familiars.some(familiar => familiar.id === actor)) return;
+    defaultHydratedRef.current = true;
+    hydratedDefaultsKeyRef.current = JSON.stringify(firstUse.payload?.state.defaults);
+    setDefaultDerived(true);
+    selectedIdRef.current = actor;
+    setSelectedFamiliarId(actor);
+  }, [preferredFamiliarId, sessionId, firstUse.payload, familiars]);
 
   useEffect(() => {
-    const restoreMode = () => {
-      if (sessionIdRef.current || activeSendRef.current) return;
-      try { setPermissionMode(readChatComposerPrefs(window.localStorage).permissionMode); } catch { /* Keep the acknowledged mode. */ }
-    };
-    restoreMode();
-    window.addEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, restoreMode);
-    window.addEventListener("focus", restoreMode);
-    return () => { window.removeEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, restoreMode); window.removeEventListener("focus", restoreMode); };
-  }, [firstUse.loaded]);
+    const restoreMode = () => setPermissionMode(readChatAccess(window.localStorage, sessionId));
+    setPermissionMode(bindChatAccess(window.localStorage, sessionId));
+    return subscribeChatAccess(sessionId, restoreMode);
+  }, [firstUse.loaded, sessionId]);
+
+  function selectPermissionMode(mode: CommandPermissionMode) {
+    chooseChatAccess(sessionId, mode);
+    permissionModeRef.current = mode;
+    setPermissionMode(mode);
+  }
 
   const validateDefaultContext = useCallback(async () => {
     if (sessionIdRef.current || !defaultDerived) return true;
@@ -750,10 +762,11 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
       },
     ): Promise<"done" | "stopped"> => {
       if (!firstUse.ensureIntroduction() || !target.familiarId) return "stopped";
-      if (!projectLaunchReady) {
+      if (!projectLaunchReady || !selectedProjectRoot || target.familiarId !== selectedIdRef.current) {
         setError(projectLaunchMessage);
         return "stopped";
       }
+      setSelectedProjectRoot(selectedProjectRoot);
       const assistantId = nextId("a");
       const startedAt = new Date().toISOString();
       const controller = new AbortController();
@@ -786,7 +799,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
         result = await streamFamiliarText({
           familiarId: target.familiarId,
           prompt: target.prompt,
-          projectRoot: selectedProjectRoot ?? undefined,
+          projectRoot: selectedProjectRoot,
           permissionMode: intent.permissionMode ?? permissionModeRef.current,
           // Staged files: the bridge composes the prompt (text inlined, image
           // payloads written to temp files the harness can Read) — send-body
@@ -964,10 +977,10 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
         selectedIdRef.current = target.familiarId;
         setSelectedFamiliarId(target.familiarId);
         selectedProjectRootRef.current = null;
-        setSelectedProjectRoot(null);
+        setSelectedProjectRoot(undefined);
         writeLastFamiliar(target.familiarId);
         setDraft(raw);
-        setError("Choose a project this familiar can access before starting chat.");
+        setError("Familiar changed. Review the project before sending.");
         return;
       }
 
@@ -1135,7 +1148,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
       if (selectedIdRef.current !== id) {
         newThread();
         selectedProjectRootRef.current = null;
-        setSelectedProjectRoot(null);
+        setSelectedProjectRoot(undefined);
       }
       selectedIdRef.current = id;
       setSelectedFamiliarId(id);
@@ -1146,11 +1159,11 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     (root: string | null) => {
       userPickedRef.current = true;
       setDefaultDerived(false);
-      if (selectedProjectRootRef.current !== root) newThread();
+      if (sessionIdRef.current || activeSendRef.current) return;
       selectedProjectRootRef.current = root;
       setSelectedProjectRoot(root);
     },
-    [newThread],
+    [],
   );
 
   return {
@@ -1164,6 +1177,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     projectLaunchReady,
     projectLaunchMessage,
     permissionMode,
+    selectPermissionMode,
     applySavedDefaultContext,
     selectedProjectRoot,
     setSelectedProjectRoot: pickProjectRoot,

@@ -1,7 +1,7 @@
 // @ts-nocheck — react-test-renderer has no declarations in this repository.
 import { createElement } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("@/components/ui/popover", () => ({
   Popover: ({ children }: { children: unknown }) => <>{children}</>,
@@ -27,6 +27,7 @@ vi.mock("@/lib/project-frecency", () => ({
 vi.mock("@/lib/chat-add-project", () => ({ addChatProject: vi.fn() }));
 vi.mock("@/lib/tauri-platform", () => ({ isTauri: () => false }));
 
+import { LiveRegionProvider } from "./ui/live-region";
 import { ProjectPickerPopover } from "./project-picker";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,7 +42,10 @@ function itemWithText(renderer: ReactTestRenderer, text: string): ReactTestInsta
 }
 
 describe("ProjectPickerPopover expansion focus", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   test("keeps the expansion control mounted after revealing every project", async () => {
+    vi.stubGlobal("window", new EventTarget());
     const projects = Array.from({ length: 10 }, (_, index) => ({
       id: `project-${index}`,
       name: `Project ${index}`,
@@ -50,15 +54,17 @@ describe("ProjectPickerPopover expansion focus", () => {
     let renderer!: ReactTestRenderer;
     await act(async () => {
       renderer = create(
-        <ProjectPickerPopover
-          open
-          onOpenChange={vi.fn()}
-          anchorRef={{ current: null }}
-          projects={projects}
-          value="project-0"
-          onChange={vi.fn()}
-          ariaLabel="Choose project"
-        />,
+        <LiveRegionProvider>
+          <ProjectPickerPopover
+            open
+            onOpenChange={vi.fn()}
+            anchorRef={{ current: null }}
+            projects={projects}
+            value="project-0"
+            onChange={vi.fn()}
+            ariaLabel="Choose project"
+          />
+        </LiveRegionProvider>,
       );
     });
     const expansionControl = itemWithText(renderer, "Show 2 more projects");

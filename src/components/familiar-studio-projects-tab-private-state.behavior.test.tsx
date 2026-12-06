@@ -7,6 +7,8 @@
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
+import { Segmented } from "./ui/settings-controls";
 import { FamiliarStudioProjectsTab } from "./familiar-studio-projects-tab";
 
 const ISO = "2026-11-11T09:00:00.000Z";
@@ -89,7 +91,8 @@ async function mount() {
     grantSwitch: (name) => root.find((node) => node.type === "button" && node.props.role === "switch" && node.props["aria-label"].includes(` ${name} for Nova`)),
     levels: (name) => root.findAll((node) => node.type === "button" && String(node.props["aria-label"] ?? "").startsWith(`Access level for ${name}: `))
       .map((node) => node.props["aria-label"].split(": ")[1]),
-    level: (name, label) => root.find((node) => node.type === "button" && node.props["aria-label"] === `Access level for ${name}: ${label}`),
+    setGrant: (name, checked) => root.find((node) => node.type === Switch && node.props["aria-label"].includes(` ${name} for Nova`)).props.onCheckedChange(checked),
+    setLevel: (name, level) => root.find((node) => node.type === Segmented && node.props.ariaLabel === `Access level for ${name}`).props.onChange(level),
     notes: () => root.findAll((node) => node.type === "p" && node.props["data-private-state"]).map((node) => node.props["data-private-state"]),
     text: () => JSON.stringify(renderer.toJSON()),
   };
@@ -105,7 +108,7 @@ test("a private-state folder is granted Read, never offered Write, and an old Wr
   expect(tab.text()).toContain("Change it to Read.");
 
   await act(async () => {
-    tab.grantSwitch("Cave state").props.onClick();
+    tab.setGrant("Cave state", true);
     await settle();
   });
   expect(requests.at(-1), "the switch asks for Read, the only level this folder can have").toEqual({
@@ -115,12 +118,12 @@ test("a private-state folder is granted Read, never offered Write, and an old Wr
 
   // An ordinary project still defaults to Write.
   await act(async () => {
-    tab.grantSwitch("App").props.onClick();
+    tab.setGrant("App", false);
     await settle();
   });
   expect(requests.at(-1)).toEqual({ method: "DELETE", targetFamiliarId: "nova", projectId: "app" });
   await act(async () => {
-    tab.grantSwitch("App").props.onClick();
+    tab.setGrant("App", true);
     await settle();
   });
   expect(requests.at(-1)).toMatchObject({ method: "POST", projectId: "app", access: "write" });
@@ -132,7 +135,7 @@ test("a refused move from Read to Write leaves the Read grant on and shows the r
   refuseWrite = true;
 
   await act(async () => {
-    tab.level("App", "Read + write").props.onClick();
+    tab.setLevel("App", "write");
     await settle();
   });
 

@@ -13,7 +13,6 @@ const attachmentsLib = readFileSync(new URL("../lib/chat-attachments.ts", import
 // chat and home composers can't drift; the growth-behavior pins live against
 // the hook source, with call-site pins keeping both composers on it.
 const autogrowHook = readFileSync(new URL("../lib/use-autogrow-textarea.ts", import.meta.url), "utf8");
-const homeComposerSource = readFileSync(new URL("./home-composer.tsx", import.meta.url), "utf8");
 
 assert.match(
   autogrowHook,
@@ -45,11 +44,6 @@ assert.match(
   "Chat composer should resize through the shared auto-grow hook whenever input changes",
 );
 
-assert.match(
-  homeComposerSource,
-  /useAutogrowTextarea\(textareaRef, text, \{\s*fallbackMaxHeight: HOME_COMPOSER_MAX_HEIGHT,?\s*\}\)/,
-  "Home composer should share the same auto-grow hook (parity with chat)",
-);
 
 assert.match(
   source,
@@ -105,13 +99,13 @@ assert.match(
 
 assert.match(
   source,
-  /aria-label="Cancel response"[\s\S]*<Icon name="ph:x-bold"/,
-  "Cancel should be a named icon button, not a raw square glyph",
+  /aria-label="Cancel response"\s+aria-keyshortcuts="Escape"\s*>\s*esc · stop/,
+  "Stop exposes its accessible name and keyboard shortcut",
 );
 
 assert.match(
   source,
-  /aria-label="Send message"[\s\S]*<Icon name="ph:arrow-up-bold"/,
+  /<ComposerSubmitButton[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "Send should be a named icon button, not a raw arrow glyph",
 );
 
@@ -123,7 +117,7 @@ assert.match(
 
 assert.match(
   source,
-  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*triggerVariant="tools"[\s\S]*className="cave-composer-edge-actions"[\s\S]*className="cave-composer-control-row"[\s\S]*<ComposerContextMeter[\s\S]*className="cave-composer-submit-row"[\s\S]*<EnhanceControl[\s\S]*aria-label="Voice call"[\s\S]*aria-label="Send message"/,
+  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*triggerVariant="tools"[\s\S]*className="cave-composer-edge-actions"[\s\S]*className="cave-composer-control-row"[\s\S]*<ComposerContextMeter[\s\S]*className="cave-composer-submit-row"[\s\S]*<EnhanceControl[\s\S]*aria-label="Voice call"[\s\S]*aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "Composer should keep Tools at its edge plus context, enhance, voice, and send actions in the command rail",
 );
 assert.doesNotMatch(source, /className="cave-composer-mode-switch"/, "Access should live inside Response options instead of a large direct switch");
@@ -229,8 +223,7 @@ assert.match(
 
 // Options render as inline radio pills — no nested StandardSelect popover in the panel.
 const optionsSource = readFileSync(new URL("./composer-options-menu.tsx", import.meta.url), "utf8");
-assert.match(optionsSource, /role="radio"/, "Options choices are radio pills");
-assert.match(optionsSource, /composer-options__choice/, "Options choices use the choice-pill class");
+assert.match(optionsSource, /<SegmentedRadioGroup/, "Response options use the shared single-select control");
 assert.doesNotMatch(source, /StandardSelect/, "the composer no longer wraps controls in StandardSelect pills");
 
 assert.match(
@@ -256,10 +249,5 @@ assert.match(
   "Composer panel should use the minimal glass treatment",
 );
 
-assert.match(
-  styles,
-  /\.composer-options__choices\s*\{[\s\S]*flex-wrap:\s*wrap/,
-  "Options menu choices wrap instead of clipping when a control has many options",
-);
 
 console.log("chat-view-first-class.test.ts: ok");

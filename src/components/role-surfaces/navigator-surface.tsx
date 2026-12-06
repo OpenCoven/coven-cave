@@ -17,6 +17,10 @@
  * Panels with no backing data say so. The room never renders an example.
  */
 
+import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
 import {
   useCallback,
   useEffect,
@@ -131,12 +135,32 @@ const LANE_LABELS: Record<CardStatus, string> = {
   done: "Done",
 };
 
-const LENSES: Array<{ id: ChartRoomLens; label: string }> = [
-  { id: "flow", label: "Flow" },
-  { id: "graph", label: "Graph" },
-  { id: "orch", label: "Orchestration" },
-  { id: "list", label: "Table" },
-];
+const LENSES = [
+  { value: "flow", label: "Flow" },
+  { value: "graph", label: "Graph" },
+  { value: "orch", label: "Orchestration" },
+  { value: "list", label: "Table" },
+] as const;
+
+const STATE_FILTERS = [
+  { value: "all", label: "All" },
+  { value: "attention", label: "Needs you" },
+  { value: "linked", label: "Linked" },
+  { value: "overdue", label: "Late" },
+  { value: "running", label: "Running" },
+] as const;
+
+const TABLE_SHAPES = [
+  { value: "table", label: <><Icon name="ph:table" aria-hidden />Table</> },
+  { value: "gantt", label: <><Icon name="ph:chart-bar-horizontal" aria-hidden />Gantt</> },
+  { value: "board", label: <><Icon name="ph:kanban" aria-hidden />Board</> },
+] as const;
+
+const ROUTE_VISIBILITY = [
+  { value: "dim", label: "Dim" },
+  { value: "hide", label: "Hide" },
+  { value: "show", label: "Show" },
+] as const;
 
 const HELP: Record<ChartRoomLens, Array<[IconName, string, string]>> = {
   flow: [
@@ -144,7 +168,7 @@ const HELP: Record<ChartRoomLens, Array<[IconName, string, string]>> = {
     ["ph:cursor-click", "Trace a chain", "Hover a step to light its whole chain; click to open it."],
     ["ph:arrows-left-right", "Move it", "Inside a step, walk the lane carousel. Every move writes the real card."],
     ["ph:caret-down", "See more", "Every step has a more toggle — what to do with it, without leaving the board."],
-    ["ph:corners-out", "Run it wide", "Expand hides the briefing and gives the chart the whole room."],
+    ["ph:arrows-out", "Run it wide", "Expand hides the briefing and gives the chart the whole room."],
     ["ph:arrow-arc-left", "Take it back", "Undo reverses the last chart edit or lane move. ⌘Z works too."],
   ],
   graph: [
@@ -153,7 +177,7 @@ const HELP: Record<ChartRoomLens, Array<[IconName, string, string]>> = {
     ["ph:steps", "Break it into steps", "The strip above shows the route root-first, and where it is held."],
     ["ph:hand-grabbing", "Pan and zoom", "Drag the background; Fit re-centres the whole graph."],
     ["ph:arrow-u-up-left", "Backwards edges", "A dotted edge means the flow runs the wrong way — a planning smell."],
-    ["ph:arrows-out-simple", "Open a step", "Open step in the chain strip pulls up the full sheet."],
+    ["ph:arrows-out", "Open a step", "Open step in the chain strip pulls up the full sheet."],
   ],
   orch: [
     ["ph:lock-simple", "Lock the map", "Click any node — familiar, step, capability, or something owed — to focus on it."],
@@ -166,7 +190,7 @@ const HELP: Record<ChartRoomLens, Array<[IconName, string, string]>> = {
     ["ph:arrows-down-up", "Sort", "Click a column header to sort; click again to reverse it."],
     ["ph:funnel", "Filter", "By text, or narrow to what needs you, what's linked, late, or running."],
     ["ph:pencil-simple", "Edit in place", "Every column writes the real card — Waits on included, as canonical dependencies."],
-    ["ph:arrows-out-simple", "Open a step", "The expand icon on a row opens the full step."],
+    ["ph:arrows-out", "Open a step", "The expand icon on a row opens the full step."],
   ],
   decisions: [
     ["ph:scales", "What lands here", "Every card flagged as needing a human, most-blocking first."],
@@ -1304,18 +1328,13 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       drawer={
         <div className="cr-log">
           <section className="cr-log__section" data-open={logSection === "done"}>
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-log__head focus-ring"
               aria-expanded={logSection === "done"}
               onClick={() => setLogSection((current) => (current === "done" ? null : "done"))}
             >
-              <Icon
-                name={logSection === "done" ? "ph:caret-down" : "ph:caret-right"}
-                width={11}
-                height={11}
-                aria-hidden
-              />
+
               <Icon name="ph:flag-checkered" width={13} height={13} aria-hidden />
               <span className="cr-eyebrow">Recently completed</span>
               <span className="cr-mono">{recentlyDone.length}</span>
@@ -1342,7 +1361,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                     const unblocked = allSteps.filter((step) => step.needs.includes(card.id));
                     return (
                       <li key={card.id} className="cr-done__item" data-open={open}>
-                        <button
+                        <button data-disclosure-trigger="verb"
                           type="button"
                           className="cr-done__row focus-ring"
                           aria-expanded={open}
@@ -1351,15 +1370,9 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                           <ChartDot color={projectColor(card.projectId ?? null)} />
                           <span className="cr-chain__title">{card.title}</span>
                           <span className="cr-chip">{relativeTime(card.updatedAt)}</span>
-                          <Icon
-                            name={open ? "ph:caret-up" : "ph:caret-down"}
-                            width={11}
-                            height={11}
-                            aria-hidden
-                          />
                         </button>
                         {open ? (
-                          <div className="cr-done__detail">
+                          <div data-disclosure-content="" className="cr-done__detail">
                             <span className="cr-done__facts">
                               <span>
                                 <Icon name="ph:user-circle" width={10} height={10} aria-hidden />
@@ -1384,21 +1397,25 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                               )}
                             </span>
                             <span className="cr-done__facts">
-                              <button
+                              <CovenButton
+                                variant="outline"
+                                density="compact"
                                 type="button"
-                                className="cr-btn focus-ring"
+                                className="focus-ring"
                                 onClick={() => void moveStage(card.id, "running")}
                               >
                                 <Icon name="ph:arrow-counter-clockwise" width={10} height={10} aria-hidden />
                                 Reopen in Underway
-                              </button>
-                              <button
+                              </CovenButton>
+                              <CovenButton
+                                variant="outline"
+                                density="compact"
                                 type="button"
-                                className="cr-btn focus-ring"
+                                className="focus-ring"
                                 onClick={() => context.focusCard(card.id)}
                               >
                                 <Icon name="ph:kanban" width={10} height={10} aria-hidden /> Board
-                              </button>
+                              </CovenButton>
                             </span>
                           </div>
                         ) : null}
@@ -1411,18 +1428,13 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
           </section>
 
           <section className="cr-log__section" data-open={logSection === "edits"}>
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-log__head focus-ring"
               aria-expanded={logSection === "edits"}
               onClick={() => setLogSection((current) => (current === "edits" ? null : "edits"))}
             >
-              <Icon
-                name={logSection === "edits" ? "ph:caret-down" : "ph:caret-right"}
-                width={11}
-                height={11}
-                aria-hidden
-              />
+
               <Icon name="ph:arrow-u-up-left" width={13} height={13} aria-hidden />
               <span className="cr-eyebrow">Chart edits this session</span>
               <span className="cr-mono">{audit.length}</span>
@@ -1445,18 +1457,13 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
           </section>
 
           <section className="cr-log__section" data-open={logSection === "answered"}>
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-log__head focus-ring"
               aria-expanded={logSection === "answered"}
               onClick={() => setLogSection((current) => (current === "answered" ? null : "answered"))}
             >
-              <Icon
-                name={logSection === "answered" ? "ph:caret-down" : "ph:caret-right"}
-                width={11}
-                height={11}
-                aria-hidden
-              />
+
               <Icon name="ph:path" width={13} height={13} aria-hidden />
               <span className="cr-eyebrow">Decisions answered</span>
               <span className="cr-mono">{answered.length}</span>
@@ -1498,18 +1505,13 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
 
           {!focusMode ? (
             <div className="cr-disclosure">
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 className="cr-disclosure__toggle focus-ring"
                 aria-expanded={state.helpOpen}
                 onClick={() => patch({ helpOpen: !state.helpOpen })}
               >
-                <Icon
-                  name={state.helpOpen ? "ph:caret-down" : "ph:caret-right"}
-                  width={11}
-                  height={11}
-                  aria-hidden
-                />
+
                 <span className="cr-eyebrow">How to work this room</span>
                 <span className="cr-disclosure__fill" />
                 <span className="cr-mono">
@@ -1525,7 +1527,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 </span>
               </button>
               {state.helpOpen ? (
-                <div className="cr-overlay">
+                <div data-disclosure-content="" className="cr-overlay">
                   <div className="cr-help__grid" style={{ "--cr-help-cols": String(helpColumns) } as CSSProperties}>
                     {helpTips.map(([iconName, title, body]) => (
                       <span key={title} className="cr-help__tip">
@@ -1641,22 +1643,17 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 <Icon name="ph:flow-arrow" width={13} height={13} aria-hidden />
                 <span className="cr-eyebrow">Chart</span>
               </span>
-              <span className="cr-seg" role="group" aria-label="Chart lens">
-                {LENSES.map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className="cr-seg__btn focus-ring"
-                    aria-pressed={lens === entry.id}
-                    onClick={() => patch({ lens: entry.id })}
-                  >
-                    {entry.label}
-                  </button>
-                ))}
-              </span>
-              <button
+              <SegmentedControl
+                aria-label="Chart lens"
+                density="compact"
+                options={LENSES}
+                value={lens === "decisions" ? null : lens}
+                onValueChange={next => patch({ lens: next })}
+              />
+              <CovenButton
                 type="button"
-                className="cr-tab-decisions focus-ring"
+                variant={lens === "decisions" ? "secondary" : "outline"}
+                density="compact"
                 aria-pressed={lens === "decisions"}
                 title="Open what is owed — a separate object from the chart, not another view of it"
                 onClick={() => patch({ lens: lens === "decisions" ? "flow" : "decisions" })}
@@ -1666,92 +1663,55 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 <span className="cr-tab-decisions__count" data-empty={decisions.length === 0}>
                   {decisions.length}
                 </span>
-              </button>
+              </CovenButton>
               <span className="cr-lens__spacer" />
               {lens === "list" ? (
                 <>
                   <span className="cr-filter">
                     <Icon name="ph:magnifying-glass" width={12} height={12} aria-hidden />
-                    <input
+                    <CovenInput
                       value={query}
                       onChange={(event) => setQuery(event.target.value)}
                       placeholder="Search steps…"
                       aria-label="Search steps"
                     />
                   </span>
-                  <span className="cr-seg" role="group" aria-label="Filter by state">
-                    {(
-                      [
-                        ["all", "All"],
-                        ["attention", "Needs you"],
-                        ["linked", "Linked"],
-                        ["overdue", "Late"],
-                        ["running", "Running"],
-                      ] as Array<[ChartStateFilter, string]>
-                    ).map(([value, label]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className="cr-seg__btn focus-ring"
-                        aria-pressed={stateFilter === value}
-                        onClick={() => setStateFilter(value)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </span>
-                  <span className="cr-seg" role="group" aria-label="Table shape">
-                    {(
-                      [
-                        ["table", "Table", "ph:table"],
-                        ["gantt", "Gantt", "ph:chart-bar-horizontal"],
-                        ["board", "Board", "ph:kanban"],
-                      ] as Array<[TableMode, string, IconName]>
-                    ).map(([value, label, iconName]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className="cr-seg__btn focus-ring"
-                        aria-pressed={state.tableMode === value}
-                        onClick={() => patch({ tableMode: value })}
-                      >
-                        <Icon name={iconName} width={11} height={11} aria-hidden />
-                        {label}
-                      </button>
-                    ))}
-                  </span>
+                  <SegmentedControl
+                    aria-label="Filter by state"
+                    density="compact"
+                    options={STATE_FILTERS}
+                    value={stateFilter}
+                    onValueChange={setStateFilter}
+                  />
+                  <SegmentedControl
+                    aria-label="Table shape"
+                    density="compact"
+                    options={TABLE_SHAPES}
+                    value={state.tableMode}
+                    onValueChange={next => patch({ tableMode: next })}
+                  />
                 </>
               ) : null}
               {lens === "graph" && selected ? (
-                <span className="cr-seg" role="group" aria-label="Other routes">
-                  {(
-                    [
-                      ["dim", "Dim"],
-                      ["hide", "Hide"],
-                      ["show", "Show"],
-                    ] as Array<[RouteVisibility, string]>
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className="cr-seg__btn focus-ring"
-                      aria-pressed={routeVisibility === value}
-                      onClick={() => setRouteVisibility(value)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </span>
+                <SegmentedControl
+                  aria-label="Other routes"
+                  density="compact"
+                  options={ROUTE_VISIBILITY}
+                  value={routeVisibility}
+                  onValueChange={setRouteVisibility}
+                />
               ) : null}
               {lens === "orch" && lock ? (
-                <button type="button" className="cr-btn cr-btn--on focus-ring" onClick={() => setLock(null)}>
+                <CovenButton variant="outline" density="compact" type="button" className="cr-btn--on focus-ring" onClick={() => setLock(null)}>
                   <Icon name="ph:lock-simple" width={11} height={11} aria-hidden /> Locked
                   <Icon name="ph:x" width={10} height={10} aria-hidden />
-                </button>
+                </CovenButton>
               ) : null}
-              <button
+              <CovenButton
+                variant="outline"
+                density="compact"
                 type="button"
-                className="cr-btn focus-ring"
+                className="focus-ring"
                 disabled={history.length === 0}
                 title={
                   history.length > 0
@@ -1761,16 +1721,19 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 onClick={undo}
               >
                 <Icon name="ph:arrow-arc-left" width={11} height={11} aria-hidden /> Undo
-              </button>
-              <button
+              </CovenButton>
+              <CovenButton
+                variant="outline"
+                density="compact"
                 type="button"
-                className={focusMode ? "cr-btn cr-btn--on focus-ring" : "cr-btn focus-ring"}
+                className={focusMode ? "cr-btn--on focus-ring" : "focus-ring"}
+                aria-pressed={focusMode}
                 title={focusMode ? "Bring the briefing back" : "Hide the briefing and run the chart full width"}
                 onClick={() => setFocusMode((mode) => !mode)}
               >
-                <Icon name={focusMode ? "ph:corners-in" : "ph:corners-out"} width={11} height={11} aria-hidden />
+                <Icon name={focusMode ? "ph:arrows-in" : "ph:arrows-out"} width={11} height={11} aria-hidden />
                 {focusMode ? "Exit" : "Expand"}
-              </button>
+              </CovenButton>
             </div>
 
             {selected && chainOpen && chain.length > 1 && lens !== "decisions" ? (
@@ -1879,7 +1842,7 @@ function StatsModal({
 
   return (
     <div className="cr-modal">
-      <button type="button" className="cr-modal__scrim" aria-label="Close project stats" onClick={onClose} />
+      <DialogBackdrop aria-label="Close project stats" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
@@ -1895,9 +1858,9 @@ function StatsModal({
             overdue
           </span>
           <span className="cr-lens__spacer" />
-          <button type="button" className="cr-icon-btn focus-ring" aria-label="Close" onClick={onClose}>
+          <CovenButton variant="ghost" density="compact" size="icon" type="button" className="focus-ring" aria-label="Close" onClick={onClose}>
             <Icon name="ph:x" width={14} height={14} aria-hidden />
-          </button>
+          </CovenButton>
         </header>
         <div className="cr-modal__body">
           <div className="cr-stats__grid">

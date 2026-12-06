@@ -2,7 +2,19 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
+import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
 import { Popover } from "@/components/ui/popover";
+
+function ContextMenuItems({ children, label }: { children: ReactNode; label: string }) {
+  const menu = useRef<HTMLDivElement>(null);
+  const itemSelector = '[role^="menuitem"]:not([aria-disabled="true"])';
+  useRovingTabIndex({ containerRef: menu, itemSelector, orientation: "vertical", loop: true });
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => menu.current?.querySelector<HTMLElement>(itemSelector)?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <div ref={menu} role="menu" aria-label={label} className="ui-popover-body">{children}</div>;
+}
 
 /** Cursor position for an open context menu, or null when closed. */
 export type ContextMenuState = { x: number; y: number } | null;
@@ -56,9 +68,7 @@ export function ContextMenu({
         placement="bottom-start"
         ariaLabel={ariaLabel}
       >
-        <div role="menu" className="ui-popover-body">
-          {children}
-        </div>
+        <ContextMenuItems label={ariaLabel}>{children}</ContextMenuItems>
       </Popover>
     </>
   );

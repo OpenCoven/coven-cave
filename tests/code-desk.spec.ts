@@ -1,4 +1,6 @@
+import { openDesk, switchWorkbenchSession } from "./fixtures/coding-workbench";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // The Coding Desk overhaul (#5705): six directions over the per-session
 // workbench under Code → Review.
@@ -78,12 +80,12 @@ async function base(
   worktree: ChangesFixture = { current: CHANGED_FILES },
 ) {
   const sends: Sent[] = [];
+  const project = { id: "alpha", name: "Alpha", root: WORK_ROOT };
+  await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude" });
+  await page.route("**/api/projects", route => route.fulfill({ json: { ok: true, projects: [project] } }));
   await page.addInitScript(() => {
-    // This Coding Desk fixture intentionally spans projects for its selected Nova actor.
-    localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": ["nova"] }));
-    window.localStorage.setItem("cave:active-familiar", "nova");
-    window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["nova"]));
+    localStorage.setItem("cave:workspace:familiar-filter:v1", JSON.stringify(["nova"]));
+    localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
@@ -213,14 +215,6 @@ async function recordAnnouncements(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __announced: string[] }).__announced);
 }
 
-async function openDesk(page: Page) {
-  await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
-  const desk = page.getByTestId("code-workbench");
-  await expect(desk).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId("code-workbench-tree")).toBeVisible({ timeout: 30_000 });
-  return desk;
-}
-
 /** A desk narrower than the three-column split, deep-linked past the session
  *  list so the step switcher is what shows. */
 async function openNarrowDesk(page: Page) {
@@ -288,7 +282,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(page.locator(".code-room__facts")).toHaveCount(0);
 
     // An idle session with no PR: the word changes, the PR chip is absent.
-    await page.locator("[data-code-session-id='s-old']").first().click();
+    await switchWorkbenchSession(page, "s-old");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
     await expect(page.getByTestId("code-desk-activity")).toHaveAttribute("data-tone", "neutral");
     await expect(page.getByTestId("code-desk-pr")).toHaveCount(0);
@@ -521,13 +515,13 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(page.getByTestId("code-desk-progress")).toHaveText("1 of 2 viewed");
 
     // Away: the other session starts with nothing of this one's.
-    await page.locator("[data-code-session-id='s-old']").first().click();
+    await switchWorkbenchSession(page, "s-old");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
     await expect(page.getByTestId("code-open-file-tabs")).toHaveCount(0);
     await expect(prompt()).toHaveValue("");
 
     // And back: everything is where it was left.
-    await page.locator("[data-code-session-id='s-new']").first().click();
+    await switchWorkbenchSession(page, "s-new");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/running/);
     const tabs = page.getByTestId("code-open-file-tabs");
     await expect(tabs.getByRole("tab")).toHaveCount(2);
@@ -539,8 +533,8 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     // Sending clears the remembered draft too.
     await page.getByTestId("code-composer").getByRole("button", { name: "Send" }).click();
     await expect(page.getByTestId("code-composer-reply")).toHaveAttribute("data-phase", "done");
-    await page.locator("[data-code-session-id='s-old']").first().click();
-    await page.locator("[data-code-session-id='s-new']").first().click();
+    await switchWorkbenchSession(page, "s-old");
+    await switchWorkbenchSession(page, "s-new");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/running/);
     await expect(prompt()).toHaveValue("");
   });
@@ -565,7 +559,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
     await expect(page.locator("[data-code-session-id='s-new']").first()).toBeVisible({ timeout: 30_000 });
     if (!(await page.getByTestId("code-workbench").isVisible())) {
-      await page.locator("[data-code-session-id='s-new']").first().click();
+      await switchWorkbenchSession(page, "s-new");
     }
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
     const viewer = page.locator(".code-room__viewer");
@@ -619,8 +613,9 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await base(page);
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
-    await page.locator("[data-code-session-id='s-new']").first().click({ timeout: 30_000 });
+    await switchWorkbenchSession(page, "s-new");
     await expect(page.getByTestId("code-workbench")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("tab", {name: "Source pane"}).click();
     const suggestions = page.getByTestId("code-composer-suggestions");
     await expect(suggestions).toBeVisible();
     const visible = suggestions.locator(".code-composer__suggestion:visible");
@@ -701,7 +696,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
 
   test("15. a failed changes request keeps the listed diffstat instead of reading as clean", async ({ page }) => {
     await base(page, [NEWEST, OLDER], { current: "fail" });
-    await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    await page.goto("/?mode=code&session=s-new", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("code-workbench")).toBeVisible({ timeout: 30_000 });
     // The session list says +12 −3; with no snapshot to contradict it, that stands.
     const diffstat = page.getByTestId("code-desk-diffstat");
@@ -910,11 +905,11 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await composer().getByRole("button", { name: "Send" }).click();
     await expect(composer().getByRole("status")).toHaveText(/Replying…/);
 
-    await page.locator("[data-code-session-id='s-old']").first().click();
+    await switchWorkbenchSession(page, "s-old");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
     await expect(composer().getByRole("status")).toHaveCount(0, { timeout: 2_000 });
 
-    await page.locator("[data-code-session-id='s-new']").first().click();
+    await switchWorkbenchSession(page, "s-new");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/running/);
     // The run used to be orphaned: idle, Send enabled, Stop unreachable.
     await expect(composer().getByRole("status")).toHaveText(/Replying…/);
@@ -931,9 +926,9 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const composer = () => page.getByTestId("code-composer");
     await composer().getByRole("textbox", { name: "Follow-up" }).fill("Long job");
     await composer().getByRole("button", { name: "Send" }).click();
-    await page.locator("[data-code-session-id='s-old']").first().click();
+    await switchWorkbenchSession(page, "s-old");
     await page.waitForTimeout(4_000);
-    await page.locator("[data-code-session-id='s-new']").first().click();
+    await switchWorkbenchSession(page, "s-new");
     await expect(composer().getByRole("status")).toHaveText(/Replied/);
     await expect(page.getByTestId("code-composer-reply")).toContainText("Finished while you were away.");
   });
@@ -993,7 +988,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
     await expect(page.locator("[data-code-session-id='s-new']").first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1_000);
-    if (!(await page.getByTestId("code-workbench").isVisible())) await page.locator("[data-code-session-id='s-new']").first().click();
+    if (!(await page.getByTestId("code-workbench").isVisible())) await switchWorkbenchSession(page, "s-new");
     const tree = page.getByTestId("code-workbench-tree");
     await tree.getByRole("button", { name: /changed/ }).click();
     const rows = tree.locator(".code-tree__changed-row");
@@ -1039,7 +1034,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const SELECTORS = [
       ".code-tabs__close",
       '[data-testid="code-review-rail"] .code-rail__action',
-      ".session-changes__viewed",
+      '[data-slot="switch"][data-grid-col="1"]',
       '.code-room__viewer .workspace-rail__preview-action',
       ".code-rail__next",
       ".code-tree__filter",
@@ -1263,7 +1258,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(page.getByRole("button", { name: "Hide the review rail" })).toBeVisible();
   });
 
-  test("32. each desk tablist has one tab stop, arrows move it, and each tab names its panel", async ({ page }) => {
+  test("32. each desk tablist has one tab stop, arrows move it, and each tab names its panel @canonical-terminal", async ({ page }) => {
     await base(page);
     await openDesk(page);
     const rail = page.getByTestId("code-review-rail");
@@ -1355,7 +1350,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     // A plain checkout is not "Reviewable", so pick it from All local.
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
     await page.getByRole("group", { name: "Session scope" }).getByRole("button", { name: /All local/ }).click({ timeout: 30_000 });
-    await page.locator("[data-code-session-id='s-sub']").first().click();
+    await switchWorkbenchSession(page, "s-sub");
     const desk = page.getByTestId("code-workbench");
     await expect(desk).toBeVisible({ timeout: 30_000 });
     await desk.locator(".workspace-rail__empty-change").filter({ hasText: "flux.ts" }).click();
@@ -1415,9 +1410,9 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(editor).toContainText("KEEP-ME");
 
     // A session round trip remounts the desk; the edit comes back with it.
-    await page.locator("[data-code-session-id='s-old']").first().click();
+    await switchWorkbenchSession(page, "s-old");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
-    await page.locator("[data-code-session-id='s-new']").first().click();
+    await switchWorkbenchSession(page, "s-new");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/running/);
     await expect(page.getByTestId("code-workbench").locator(".cm-content")).toContainText("KEEP-ME");
 
@@ -1737,11 +1732,11 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.locator(".code-terminal-workspace__bar").getByRole("button", { name: "Split terminal right" }).click();
     const panes = page.locator('[data-testid="code-terminal-workspace"] section[aria-label^="Terminal "]');
     await expect(panes).toHaveCount(2);
-    await page.locator("[data-code-session-id='s-old']").first().click();
+    await switchWorkbenchSession(page, "s-old");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
     // A session whose drawer never opened starts no terminal at all (#5756).
     await expect(panes).toHaveCount(0);
-    await page.locator("[data-code-session-id='s-new']").first().click();
+    await switchWorkbenchSession(page, "s-new");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/running/);
     await expect(panes).toHaveCount(2);
   });
@@ -1753,7 +1748,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
       return route.fulfill({ json: { ok: true, size: 60, version: "v2" } });
     });
     await openDesk(page);
-    await page.locator("[data-code-session-id='s-old']").first().click();
+    await switchWorkbenchSession(page, "s-old");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
     const desk = page.getByTestId("code-workbench");
     await page.getByTestId("code-workbench-tree").getByText("README.md", { exact: true }).click();
@@ -1773,6 +1768,11 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await base(page);
     await openDesk(page);
     const trigger = page.getByRole("button", { name: /Session inspector/ });
+    await expect(trigger).toHaveAttribute("data-slot", "button");
+    await expect(trigger).toHaveText("Session");
+    const shortcuts = page.getByRole("button", { name: "Keyboard shortcuts", exact: true });
+    await expect(shortcuts).toHaveAttribute("data-slot", "button");
+    await expect(shortcuts).toHaveText("Shortcuts");
     await trigger.focus();
     await page.keyboard.press("Enter");
     await expect
@@ -2052,7 +2052,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     // used to read it once each.
     for (const id of ["s-old", "s-new", "s-old", "s-new"]) {
       const before = reads;
-      await page.locator(`[data-code-session-id='${id}']`).first().click();
+      await switchWorkbenchSession(page, id);
       await expect(page.getByTestId("code-desk-activity")).toHaveText(id === "s-new" ? /running/ : /idle/);
       await page.waitForTimeout(600);
       expect(reads - before, `reads for the switch to ${id}`).toBeLessThanOrEqual(1);
@@ -2158,7 +2158,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.keyboard.type("// survives");
     // A fresh page load. The desk drops `mode` from the URL once it opens, so
     // go back to it by address rather than page.reload().
-    await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    await page.goto("/?mode=code&session=s-new", { waitUntil: "domcontentloaded" });
     const again = page.getByTestId("code-workbench");
     await expect(again).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("code-tab-unsaved")).toHaveCount(1);
@@ -2166,7 +2166,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     // Saving clears the kept copy: the next load has nothing to bring back.
     await again.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByTestId("code-tab-unsaved")).toHaveCount(0);
-    await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    await page.goto("/?mode=code&session=s-new", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("code-workbench")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("code-workbench-tree")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("code-tab-unsaved")).toHaveCount(0);
@@ -2324,7 +2324,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     });
     await openDesk(page);
     for (const id of ["s-old", "s-new", "s-old", "s-new"]) {
-      await page.locator(`[data-code-session-id='${id}']`).first().click();
+      await switchWorkbenchSession(page, id);
       await expect(page.getByTestId("code-desk-activity")).toBeVisible();
     }
     await page.waitForTimeout(1000);
@@ -2571,7 +2571,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Loading Coding Desk…")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("Choose a familiar before entering a room.")).toHaveCount(0);
-    await expect(page.getByTestId("code-workbench")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("navigation", { name:"Coding sessions" })).toBeVisible({ timeout: 30_000 });
   });
 
   test("77. ⌘S on the desk saves the open edit, and never opens the browser's Save page", async ({ page }) => {
@@ -2863,8 +2863,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await base(page, [NEWEST, rootless, broken, OLDER]);
     const desk = await openDesk(page);
     await expect(page.getByText(/couldn't finish loading/)).toHaveCount(0);
-    await page.getByRole("button", { name: /^All local/ }).click();
-    await page.locator("[data-code-session-id='s-rootless']").first().click();
+    await switchWorkbenchSession(page, "s-rootless", true);
     await expect(desk.getByText("This session has no project folder")).toBeVisible();
     await expect(desk.getByText(/Couldn't load/)).toHaveCount(0);
     await expect(desk.getByTestId("code-workbench-tree")).toHaveCount(0);
@@ -4075,4 +4074,48 @@ test.describe("Coding Desk on a phone (#5756)", () => {
       expect((await button.boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
     }
   });
+});
+
+
+test("terminal toolbar preserves touch targets, split guards and drawer height @canonical-terminal", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "The desktop keyboard journey exercises the same controls with a fine pointer.");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await base(page);
+  await page.goto("/?mode=code&session=s-new", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Open the terminal drawer" }).click();
+  const workspace = page.getByTestId("code-terminal-workspace");
+  const bar = workspace.locator(".code-terminal-workspace__actions");
+  await expect(bar.getByRole("button", { name: "Focus current terminal" })).toBeDisabled();
+  await expect(bar.getByRole("button", { name: "Broadcast input" })).toBeDisabled();
+  const height = bar.getByRole("button", { name: "Taller" });
+  await expect(height).toBeEnabled();
+  const initial = await height.getAttribute("aria-pressed");
+  await height.tap();
+  await expect(height).toHaveAttribute("aria-pressed", initial === "true" ? "false" : "true");
+  await height.tap();
+  await expect(height).toHaveAttribute("aria-pressed", initial!);
+  const actions = bar.getByRole("button");
+  await expect(actions).toHaveCount(5);
+  for (const button of await actions.all()) {
+    const box = await button.boundingBox();
+    expect(box).toBeTruthy();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(321);
+  }
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await bar.getByRole("button", { name: "Split terminal right" }).tap();
+  const close = workspace.getByRole("button", { name: /^Close terminal/i });
+  await expect(close).toHaveCount(1);
+  const paneActions = workspace.locator(".code-terminal-pane__actions button");
+  await expect(paneActions).toHaveCount(5);
+  for (const button of await paneActions.all()) {
+    const box = await button.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  await close.tap();
+  await expect(workspace.getByTestId("code-terminal-pane")).toHaveCount(1);
 });

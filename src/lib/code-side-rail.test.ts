@@ -57,6 +57,7 @@ assert.equal(clampCodeRailWidth(Number.NaN, 1400), CODE_RAIL_DEFAULT_WIDTH_PX);
   const half = clampCodeRailWidth(700, 1400);
   assert.equal(toggleCodeRailWidth(CODE_RAIL_DEFAULT_WIDTH_PX, 1400), half);
   assert.equal(toggleCodeRailWidth(half, 1400), CODE_RAIL_DEFAULT_WIDTH_PX);
+  assert.equal(toggleCodeRailWidth(clampCodeRailWidth(Number.MAX_SAFE_INTEGER, 1400), 1400), CODE_RAIL_DEFAULT_WIDTH_PX);
   assert.equal(isCodeRailWide(half, 1400), true);
   assert.equal(isCodeRailWide(CODE_RAIL_DEFAULT_WIDTH_PX, 1400), false);
 }

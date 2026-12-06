@@ -85,6 +85,7 @@
   outline-offset: 1px;
 }
 .cave-code-chevron {
+  display: inline-flex;
   transition: transform 0.12s ease;
 }
 .cave-code-wrap--collapsed .cave-code-chevron {

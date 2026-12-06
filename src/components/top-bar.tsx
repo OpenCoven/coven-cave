@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
 import { NotificationBell } from "@/components/notification-bell";
 import { FamiliarQuickSwitch } from "@/components/familiar-quick-switch";
@@ -165,9 +166,9 @@ export function TopBar(props: Props) {
         }}
       >
         <Icon name="ph:magnifying-glass" width={CAVE_ICON_SIZE.headerSearch} height={CAVE_ICON_SIZE.headerSearch} className="top-bar__search-icon" />
-        <input
+        <Input
           type="search"
-          className="top-bar__search-input"
+          className="top-bar__search-input h-auto px-0 shadow-none focus-visible:ring-0"
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
           // The phone bar fits about eight characters; the label and title carry

@@ -23,6 +23,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { AuthedImage } from "@/components/ui/authed-image";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import { imageLabel, type ImageBlockDescriptor } from "@/lib/image-blocks";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
@@ -107,14 +108,7 @@ function ImageLightbox({
               {index + 1} / {total}
             </span>
           ) : null}
-          <button
-            type="button"
-            onClick={onClose}
-            className="focus-ring ml-2 flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-raised)]/60 hover:text-[var(--text-primary)]"
-            aria-label="Close"
-          >
-            <Icon name="ph:x-bold" width={11} />
-          </button>
+          <IconButton icon="ph:x" size="lg" aria-label="Close" onClick={onClose} />
         </div>
         <div className="flex flex-1 items-center justify-center overflow-hidden p-4">
           {total > 1 ? (

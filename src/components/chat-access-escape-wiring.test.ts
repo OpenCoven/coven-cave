@@ -19,12 +19,12 @@ const bar = await readFile(new URL("./chat-access-bar.tsx", import.meta.url), "u
 
 assert.match(
   source,
-  /const refusalCode = res\.ok\s*\? undefined\s*: await res\.clone\(\)\.json\(\)/,
+  /const refusalBody = res\.ok\s*\? null\s*: await res\.clone\(\)\.json\(\)[\s\S]*?const refusalCode = refusalBody\?\.code;/,
   "the send refusal code is read from a clone before any branch consumes the body",
 );
 assert.match(
   source,
-  /const accessLevelRefusal = refusalCode === "project_write_access_required";\s*if \(\(res\.status === 401 \|\| res\.status === 403\) && !accessLevelRefusal\) \{\s*invalidateChatAccess\(/,
+  /const accessLevelRefusal = refusalCode === "project_write_access_required";[\s\S]*?if \(\(res\.status === 401 \|\| \(res\.status === 403 && !workspaceProjectRequired\)\) && !accessLevelRefusal\) \{\s*invalidateChatAccess\(/,
   "a read-only project's Build refusal does not invalidate chat access",
 );
 assert.match(
@@ -64,10 +64,10 @@ assert.match(source, /const effectivePermissionMode: CommandPermissionMode = cha
 // The first-use guide's access review (#6462) picks the shared default too.
 assert.match(
   source,
-  /const updateUnsentChoice = \(\) => \{\s*setPermissionMode\(readChatComposerPrefs\(window\.localStorage\)\.permissionMode\);\s*setDraftAccessOverride\(null\);\s*pendingDraftAccessRef\.current = null;/,
+  /return subscribeChatAccess\(sessionId, \(\) => \{\s*setPermissionMode\(readChatAccess\(window\.localStorage, sessionId\)\);[\s\S]*?if \(!sessionId\) \{\s*setDraftAccessOverride\(null\);\s*pendingDraftAccessRef\.current = null;/,
   "a new shared default from the guide ends an unsent chat's in-place override",
 );
-assert.match(source, /data-access-mode=\{effectivePermissionMode\}/);
+assert.match(source, /data-access-mode=\{planSelected \? "read" : effectivePermissionMode\}/);
 assert.match(source, /function buildThisPlan\(\) \{[\s\S]*?setChatAccess\("full"\);[\s\S]*?sendRaw\(BUILD_PLAN_PROMPT,[\s\S]*?permissionMode: "full"/);
 
 // The bar never offers Build that the runtime reported unavailable.

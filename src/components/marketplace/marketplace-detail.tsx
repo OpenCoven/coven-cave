@@ -1,14 +1,19 @@
 "use client";
 
+import { requestAgentsNewChat } from "@/lib/agents-new-chat";
+
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { DrawerLayer } from "@/components/ui/drawer-layer";
+import { Disclosure, DisclosureList } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { pluginBadgeState, type MarketplacePlugin } from "@/lib/marketplace-catalog";
 import { openExternalUrl } from "@/lib/open-external";
-import { HOME_DRAFT_KEY, writeComposerDraft } from "@/lib/use-composer-draft";
 import { promptIconName } from "@/components/prompt-snippets-modal";
 import type { PromptOption } from "@/lib/slash-prompt";
 import {
@@ -321,8 +326,8 @@ function DraftCraftDetail({
   }, [announce, onClose, onDeleted, plugin.displayName, plugin.draftId, plugin.id]);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -345,9 +350,7 @@ function DraftCraftDetail({
               <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">{plugin.description}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="focus-ring rounded-md p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
-            <Icon name="ph:x" width={16} />
-          </button>
+          <IconButton icon="ph:x" size="lg" aria-label="Close Craft draft" onClick={onClose} />
         </div>
 
         {/* Lifecycle strip (docs/craft-ux.md F8): where this draft stands and
@@ -377,17 +380,14 @@ function DraftCraftDetail({
               <Icon name="ph:seal-check" width={13} aria-hidden /> Install plan resolves against the catalog.
             </span>
           ) : (
-            <details>
-              <summary>
-                {planState.diagnostics.length} local {planState.diagnostics.length === 1 ? "reference" : "references"} can&apos;t
-                verify until publication
-              </summary>
-              <ul>
+            <Disclosure summary={<>{planState.diagnostics.length} local {planState.diagnostics.length === 1 ? "reference" : "references"} can&apos;t
+                verify until publication</>}>
+              <DisclosureList>
                 {planState.diagnostics.map((diagnostic) => (
                   <li key={diagnostic}>{diagnostic}</li>
                 ))}
-              </ul>
-            </details>
+              </DisclosureList>
+            </Disclosure>
           )}
         </div>
 
@@ -455,8 +455,8 @@ function DraftCraftDetail({
             {armedDelete ? "Really delete?" : "Delete draft"}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }
 
@@ -485,24 +485,18 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
   }, [plugin.id]);
   useFocusTrap(true, ref, { onEscape: onClose });
 
-  // "Try it" hands the template body to the Home composer: write its draft
-  // slot, close the detail, and navigate Home. Race-free — Home reads the
-  // draft at mount and it is unmounted while the marketplace shows, so there
-  // is no live composer to clobber; Tab-cycling picks up any placeholders on
-  // arrival (cave-1f9h).
   const handleTryPrompt = useCallback(
     (body: string) => {
-      writeComposerDraft(HOME_DRAFT_KEY, body);
+      requestAgentsNewChat({ initialDraft: body });
       onClose();
-      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "home" } }));
     },
     [onClose],
   );
   const state = plugin.unlisted ? "added" : pluginBadgeState(plugin);
   const decisionItems = detailDecisionItems(plugin);
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -525,9 +519,7 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
               </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="focus-ring rounded-md p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
-            <Icon name="ph:x" width={16} />
-          </button>
+          <IconButton icon="ph:x" size="lg" aria-label="Close listing details" onClick={onClose} />
         </div>
 
         {plugin.description ? <p className="text-[length:var(--text-base)] text-[var(--text-primary)]">{plugin.description}</p> : null}
@@ -673,8 +665,8 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
             <Button variant="primary" fullWidth leadingIcon="ph:plus" loading={busy} onClick={onAdd}>Add to Cave</Button>
           )}
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }
 

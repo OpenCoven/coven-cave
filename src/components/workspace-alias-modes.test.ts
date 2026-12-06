@@ -48,12 +48,8 @@ assert.match(
   "Tasks should receive the existing ChatView lifecycle callbacks for the embedded task cockpit",
 );
 
-assert.equal(MODE_ALIASES.calendar, "inbox");
-assert.match(
-  workspace,
-  /mode === "inbox" \|\| mode === "calendar"[\s\S]{0,400}?key=\{mode\}\s+initialTab=\{mode === "calendar" \|\| variant === "calendar" \? "calendar" : "overview"\}/,
-  "the calendar alias or page variant renders the Rituals surface on its Calendar tab (keyed remount)",
-);
+assert.ok(!("calendar" in MODE_ALIASES));
+assert.match(workspace, /mode === "calendar" \|\| \(mode === "inbox" && variant === "calendar"\) \? \(\s*<CalendarView/, "Saved calendar panes open the standalone page");
 
 assert.equal(MODE_ALIASES.roles, "marketplace");
 assert.equal(MODE_ALIASES.capabilities, "marketplace");
@@ -91,17 +87,17 @@ assert.doesNotMatch(
 
 assert.match(
   urlState,
-  /function readWorkspacePageParam\(name: string\): WorkspacePageId \| null \{[\s\S]{0,350}?return isWorkspacePageId\(raw\) \? raw : null;[\s\S]*?function readModeParam\(\): WorkspacePageId \| null \{\s*return readWorkspacePageParam\("mode"\);/,
+  /function readWorkspacePageParam\(name: string\): WorkspacePageId \| null \{[\s\S]{0,350}?return isWorkspacePageId\(raw\) \? raw === "home" \? MODE_ALIASES\.home : raw : null;[\s\S]*?function readModeParam\(\): WorkspacePageId \| null \{\s*return readWorkspacePageParam\("mode"\);/,
   "?mode= deep links validate built-in, supplemental, and role-surface pages through the shared registry",
 );
 assert.match(
   workspace,
-  /const \[mode, setModeRaw\] = useState<CaveMode>\("home"\)/,
-  "fresh workspace launches start on Home instead of restoring a familiar-owned surface",
+  /const \[mode, setModeRaw\] = useState<CaveMode>\("chat"\)/,
+  "fresh workspace launches start on Chat instead of restoring a familiar-owned surface",
 );
 assert.match(
   workspace,
-  /const target = readModeParam\(\);[\s\S]{0,500}?if \(isWorkspaceMode\(target\) \|\| isRoleSurfaceMode\(target\)\) setMode\(target\)/,
+  /const target = readModeParam\(\);[\s\S]*?if \(isWorkspaceMode\(target\) \|\| isRoleSurfaceMode\(target\)\) setMode\(target\)/,
   "deep-link restoration validates through the shared mode vocabulary and lets setMode route aliases",
 );
 assert.match(

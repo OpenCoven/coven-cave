@@ -74,7 +74,7 @@ assert.match(
 
 assert.match(
   source,
-  /<input[\s\S]*type="search"[\s\S]*className="top-bar__search-input"/,
+  /<Input[\s\S]*type="search"[\s\S]*className="top-bar__search-input\b/,
   "Top bar search should expose a real search input, not only a button",
 );
 assert.match(

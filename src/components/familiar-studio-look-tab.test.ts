@@ -14,7 +14,7 @@ assert.match(source, /useFamiliarImageUpload/, "Look tab uploads via the shared 
 assert.match(source, /setFamiliarOverride/);
 assert.match(source, /color/);
 assert.match(source, /input.*type="color"/);
-assert.match(source, /input.*type="file"/);
+assert.equal(source.match(/<FilePickerButton\b/g)?.length, 2, "Avatar and backdrop use the keyboard-accessible file picker");
 assert.match(source, /onDrop|onDragOver/, "Drag-drop wired for image upload");
 // Image selection above icons: the "Avatar image" section must render before "Icon".
 assert.match(
@@ -69,12 +69,12 @@ assert.match(
 );
 assert.match(
   source,
-  /role="switch"[\s\S]{0,120}aria-checked=\{enabled\}/,
+  /<Switch\b[\s\S]{0,120}checked=\{enabled\}/,
   "the backdrop switch is an accessible switch control",
 );
 assert.match(
   source,
-  /aria-checked=\{enabled\}\s*aria-label="Show backdrop while this familiar is active"/,
+  /checked=\{enabled\}\s*aria-label="Show backdrop while this familiar is active"/,
   "the switch carries its own accessible name — a label element doesn't name a button",
 );
 assert.match(

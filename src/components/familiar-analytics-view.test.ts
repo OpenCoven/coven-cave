@@ -682,7 +682,7 @@ describe("FamiliarAnalyticsView", () => {
     const faCss = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
     assert.match(contentSource, /className="fa-stage-grid"/, "the two panels share the stage grid");
     assert.match(faCss, /\.fa-stage-grid \{/, ".fa-stage-grid rule exists");
-    assert.match(faCss, /@media \(max-width: 1180px\)/, "tablet tier folds the stage grid to one column");
+    assert.match(faCss, /@media \(max-width: 1180px\)/, "tablet tier adapts the dock");
     assert.match(faCss, /@media \(max-width: 900px\)/, "narrow tier stacks the whole frame");
     // The rail is a different tree than the expanded dock, so the fold has to
     // be real state — CSS cannot hide a branch that was never rendered.
@@ -701,9 +701,9 @@ describe("FamiliarAnalyticsView", () => {
       "the fixed-height tablet stage provides a scroll path for both stacked evidence panels",
     );
     assert.match(
-      tablet,
-      /\.fa-stage-grid \{[^}]*flex: 0 0 auto/,
-      "the stacked tablet grid keeps its content height instead of shrinking two 320px panels into the viewport",
+      faCss,
+      /\.fa-stage-grid \{[^}]*flex: 0 0 auto[^}]*grid-template-columns: minmax\(0, 1fr\)/,
+      "the evidence panels occupy separate full-width rows at every viewport size",
     );
     // It is a BAND, not a ceiling. Below 900px the frame stacks into a page, so
     // the rail saves nothing — and a rail stretched across the width turns the
@@ -1149,18 +1149,12 @@ describe("confidence from thread analysis + metric labeling", () => {
       /className="fa-board__summary-stat fa-board__summary-stat--crit"/,
       "critical work is visible before filtering",
     );
-    assert.match(contentSource, /className="fa-heal-card__evidence"/, "request cards separate evidence from action");
-    assert.match(contentSource, /className="fa-heal-card__next-label">Next step</, "the primary action is clearly named");
-    assert.match(
-      contentSource,
-      /request\.traceSessionId \? \([\s\S]*?Trace source thread[\s\S]*?\) : \([\s\S]*?No source thread/,
-      "board cards expose tracing only when backed by a real thread",
-    );
-    assert.match(
-      stageSource,
-      /request\.traceSessionId \? \([\s\S]*?Trace the thread behind this request[\s\S]*?\) : null/,
-      "the compact self-heal strip also hides untraceable controls",
-    );
+    const cardSource = readFileSync(new URL("./familiar-heal-card.tsx", import.meta.url), "utf8");
+    assert.match(cardSource, /className="fa-heal-card__evidence"/, "request cards separate evidence from action");
+    assert.match(cardSource, /className="fa-heal-card__next-label">Next step</, "the primary action is clearly named");
+    assert.match(contentSource, /presentation="board" onInspect=\{onAction\} onTrace=\{onTrace\}/);
+    assert.match(stageSource, /presentation="strip" onInspect=\{onInspect\} onTrace=\{onTrace\}/);
+    assert.match(cardSource, /request\.traceSessionId \? \([\s\S]*?Trace source thread[\s\S]*?\) : board \? \([\s\S]*?No source thread[\s\S]*?\) : null/, "both presentations distinguish requests with a source thread");
     const css = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
     assert.match(
       css,

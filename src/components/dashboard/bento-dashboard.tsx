@@ -1,8 +1,9 @@
 "use client";
 
+import { DisclosureButton, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/bento-dashboard.css";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { buildDashboardModel, type DashboardModel } from "@/lib/dashboard-model";
 import type { Card } from "@/lib/cave-board-types";
 import type { Familiar, SessionRow } from "@/lib/types";
@@ -263,6 +264,8 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
   const [slide, setSlide] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
+  const heatPanelId = useId();
+  const familiarPanelId = useId();
   const [heatOpen, setHeatOpen] = useState(true);
   const [famOpen, setFamOpen] = useState(true);
   const [selFam, setSelFam] = useState<string | null>(null);
@@ -492,29 +495,12 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
           {/* Center: heatmap + board + familiars */}
           <div className="bd-col">
             <div className="bd-cell bd-heat">
-              <button
-                type="button"
-                className="bd-heat-head focus-ring-inset"
-                aria-expanded={heatOpen}
-                onClick={() => setHeatOpen((v) => !v)}
-              >
-                <span className="bd-label">
-                  <span className="bd-heat-chevron" aria-hidden>
-                    {heatOpen ? "▾" : "▸"}
-                  </span>{" "}
-                  coven session activity · past {heat.windowDays} days
-                </span>
-                <span className="bd-heat-legend" aria-hidden>
-                  less
-                  <span className="bd-heat-swatch bd-heat-l0" />
-                  <span className="bd-heat-swatch bd-heat-l2" />
-                  <span className="bd-heat-swatch bd-heat-l3" />
-                  <span className="bd-heat-swatch bd-heat-l4" />
-                  more
-                </span>
-              </button>
+              <DisclosureButton className="bd-heat-head" expanded={heatOpen} aria-controls={heatPanelId} onClick={() => setHeatOpen((v) => !v)}
+                preview={<span className="bd-heat-legend" aria-hidden>less<span className="bd-heat-swatch bd-heat-l0" /><span className="bd-heat-swatch bd-heat-l2" /><span className="bd-heat-swatch bd-heat-l3" /><span className="bd-heat-swatch bd-heat-l4" />more</span>}>
+                Coven session activity · past {heat.windowDays} days
+              </DisclosureButton>
               {heatOpen ? (
-                <>
+                <DisclosureSection id={heatPanelId}>
                   <div
                     className={`bd-heat-grid bd-heat-grid--${heat.windowDays}`}
                     role="img"
@@ -535,7 +521,7 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
                       <span key={`${m}-${i}`}>{m}</span>
                     ))}
                   </div>
-                </>
+                </DisclosureSection>
               ) : null}
             </div>
 
@@ -547,7 +533,7 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
                   {!attentionComplete ? (
                     <div className="bd-empty" role="status">
                       {attentionFailed ? (
-                        <>Attention updates unavailable. Open <a className="focus-ring-inset" href="/?mode=board">Tasks</a> or <a className="focus-ring-inset" href="/?mode=inbox">Rituals</a> to check.</>
+                        <>Attention updates unavailable. Open <a className="focus-ring-inset" href="/?mode=board">Tasks</a> or <a className="focus-ring-inset" href="/?mode=inbox">Routines</a> to check.</>
                       ) : "Loading attention…"}
                     </div>
                   ) : board.needsYou.length === 0 ? <div className="bd-empty">all clear</div> : null}
@@ -568,17 +554,9 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
 
             <div className="bd-cell bd-fam">
               <div className="bd-fam-head">
-                <button
-                  type="button"
-                  className="bd-label bd-fam-toggle focus-ring-inset"
-                  aria-expanded={famOpen}
-                  onClick={() => setFamOpen((v) => !v)}
-                >
-                  <span className="bd-heat-chevron" aria-hidden>
-                    {famOpen ? "▾" : "▸"}
-                  </span>{" "}
-                  familiars ({data.familiars.length})
-                </button>
+                <DisclosureButton className="bd-fam-toggle" expanded={famOpen} aria-controls={familiarPanelId} onClick={() => setFamOpen((v) => !v)} preview={data.familiars.length}>
+                  Familiars
+                </DisclosureButton>
                 {famOpen && data.familiars.length > 4 ? (
                   <span className="bd-fam-pager">
                     <button type="button" className="bd-pager-btn focus-ring" aria-label="Previous familiars" onClick={() => famPage(-1)}>
@@ -591,14 +569,15 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
                 ) : null}
               </div>
               {famOpen ? (
-                <div className="bd-fam-row" ref={famRowRef} onMouseDown={onFamDragStart}>
+                <DisclosureSection id={familiarPanelId}>
+                  <div className="bd-fam-row" ref={famRowRef} onMouseDown={onFamDragStart}>
                   {data.familiars.map((f) => {
                     const stats = famStats.get(f.id);
                     const name = f.display_name || f.name || f.id;
                     const active = (f.active_sessions ?? 0) > 0 || Boolean(stats?.hasActiveSession);
                     const last = stats?.lastSessionAt ? relativeTime(stats.lastSessionAt, nowMs, "bare") : "—";
                     return (
-                      <button
+                      <Button variant="ghost"
                         key={f.id}
                         type="button"
                         className={`bd-fam-item focus-ring-inset${selFam === f.id ? " bd-fam-item--selected" : ""}`}
@@ -617,11 +596,12 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
                           </span>
                         </span>
                         <span className={`bd-fam-dot${active ? " bd-fam-dot--active" : ""}`} aria-hidden />
-                      </button>
+                      </Button>
                     );
                   })}
                   {data.familiars.length === 0 ? <div className="bd-empty">no familiars yet</div> : null}
-                </div>
+                  </div>
+                </DisclosureSection>
               ) : null}
             </div>
           </div>

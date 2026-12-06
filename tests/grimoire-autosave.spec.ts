@@ -1,3 +1,4 @@
+import { installOfflineDaemon } from "./fixtures/daemon-connection";
 import { expect, test, type Page } from "@playwright/test";
 
 // Grimoire MdEditor autosave — behavioral e2e (cave-78l, follow-up to cave-b2v).
@@ -78,6 +79,7 @@ const EMPTY_RUNNING_ACTIVITY = {
 async function gotoGrimoire(page: Page, readyTimeout = 60_000, extraDocuments = 0, extraMemories = 0) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
     // These fixtures are shared Coven memory and coven-wide journal entries,
     // so save the All projects / All familiars view rather than inheriting
     // the installation's configured default familiar scope.
@@ -184,6 +186,27 @@ async function typeInEditor(page: Page, text: string) {
   await page.keyboard.type(text);
 }
 
+test("Memories Library opens familiar-scoped files and saves against the version that was read", async ({ page }) => {
+  await gotoGrimoire(page);
+  await page.route("**/api/memory?familiarId=nova", route =>
+    route.fulfill({ json: { ok: true, entries: [{ ...MEMORY_ENTRY, familiarId: "nova" }] } }),
+  );
+  await page.getByRole("button", { name: "More Memories actions" }).click();
+  await page.getByRole("menuitem", { name: "Familiar memory", exact: true }).click();
+  const inspector = page.getByRole("dialog", { name: "Familiar memory" });
+  await expect(inspector).toContainText("Remember the thing.");
+  await inspector.getByText("Edit", { exact: true }).click();
+  const edit = inspector.getByRole("textbox", { name: "Edit memory file" });
+  await edit.fill("Keep the Library and familiar memory in sync.");
+  await edit.press("Tab");
+  await expect.poll(() => memoryPuts).toEqual([expect.objectContaining({
+    path: MEMORY_ENTRY.fullPath, expectedMtimeMs: 1000, text: "Keep the Library and familiar memory in sync.",
+  })]);
+  await page.keyboard.press("Escape");
+  await expect(inspector).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Library", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
 test.describe("grimoire autosave (desktop)", () => {
   test("Memories reading surfaces fit narrow panes across supported theme modes", async ({ page }, testInfo) => {
     await gotoGrimoire(page);
@@ -208,7 +231,7 @@ test.describe("grimoire autosave (desktop)", () => {
     await rail(page).getByRole("button", { name: /notes\.md/ }).click();
     await expect(page.getByRole("region", { name: "Document reader" })).toContainText("Remember the thing");
     await capture("memory-reader");
-    await page.getByRole("button", { name: "Journal", exact: true }).click();
+    await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Journal", exact: true }).click();
     await expect(page.getByRole("region", { name: "Journal entry" })).toBeVisible();
     await capture("journal");
   });
@@ -222,7 +245,7 @@ test.describe("grimoire autosave (desktop)", () => {
     await expect(page.locator(".gl-thread")).toHaveCount(1);
     await expect(page.locator(".gl-banner, .gl-bento")).toHaveCount(0);
 
-    await expect(page.getByRole("button", { name: "Library" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("tab", { name: "Library", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("searchbox", { name: "Search memories" })).toHaveCount(1);
     await expect(page.getByRole("textbox", { name: "URL to capture" })).toBeVisible();
     await expect(rail(page).getByRole("region", { name: "Journal" })).toHaveCount(0);
@@ -328,6 +351,7 @@ test.describe("grimoire autosave (desktop)", () => {
   test("Focus reading gives the active document the full canvas and returns with Escape", async ({ page }) => {
     test.setTimeout(120_000);
     await gotoGrimoire(page, 90_000);
+    await page.getByRole("button", { name: "Focus Memories", exact: true }).click();
     await rail(page).getByRole("button", { name: /Release checklist/ }).click();
     await expect(page.getByRole("region", { name: "Document reader" })).toBeVisible({ timeout: 30_000 });
 
@@ -341,6 +365,10 @@ test.describe("grimoire autosave (desktop)", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".grimoire-view")).not.toHaveClass(/grimoire-view--reader/);
     await expect(page.locator(".grimoire-view aside")).toBeVisible();
+    const exitPageFocus = page.getByRole("button", { name: "Exit Memories focus", exact: true });
+    await expect(exitPageFocus).toBeVisible();
+    await exitPageFocus.press("Escape");
+    await expect(page.getByRole("button", { name: "Focus Memories", exact: true })).toBeFocused();
     expect(knowledgePosts).toHaveLength(0);
   });
 
@@ -405,8 +433,8 @@ test.describe("grimoire autosave (desktop)", () => {
     await typeInEditor(page, " Retain this unsaved decision.");
     await expect(page.getByText("Unsaved changes")).toBeVisible();
     for (const view of ["Relations", "Journal"]) {
-      await page.getByRole("button", { name: view, exact: true }).click();
-      await page.getByRole("button", { name: "Library", exact: true }).click();
+      await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: view, exact: true }).click();
+      await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Library", exact: true }).click();
       await expect(page.locator(".cm-content:visible")).toContainText("Retain this unsaved decision.");
       await expect(page.getByText("Unsaved changes")).toBeVisible();
     }
@@ -415,6 +443,39 @@ test.describe("grimoire autosave (desktop)", () => {
     await expect.poll(() => memoryPuts.length).toBe(1);
     expect(memoryPuts[0].text).toContain("Retain this unsaved decision.");
   });
+
+  for (const choice of ["Keep my draft", "Take disk version", "Merge both", "Back to editing"]) {
+    test(`memory conflict: ${choice}`, async ({ page }) => {
+      await installOfflineDaemon(page);
+      await gotoGrimoire(page);
+      await expect(page.getByRole("button", { name: /^Connection status — Daemon offline/ })).toBeVisible();
+      const disk = "A concurrent disk revision.";
+      await page.route("**/api/memory/file", async route => {
+        if (route.request().method() !== "PUT") return route.fallback();
+        memoryPuts.push(route.request().postDataJSON());
+        if (memoryPuts.length === 1) {
+          return route.fulfill({ status: 409, json: { ok: false, currentText: disk, currentMtimeMs: 2000 } });
+        }
+        return route.fulfill({ json: { ok: true, mtimeMs: 3000 } });
+      });
+      await rail(page).getByRole("button", { name: /notes\.md/ }).click();
+      await startEditing(page);
+      await typeInEditor(page, " Local observation.");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      const action = page.getByRole("button", { name: choice, exact: true });
+      await action.click();
+      await expect(action).toHaveCount(0);
+      const editor = page.locator(".grimoire-view .cm-content");
+      if (choice === "Keep my draft") {
+        await expect.poll(() => memoryPuts.length).toBe(2);
+        expect(memoryPuts[1]).toMatchObject({ expectedMtimeMs: 2000, text: memoryPuts[0].text });
+      } else {
+        await expect(editor).toContainText(choice === "Take disk version" ? disk : "Local observation.");
+        if (choice === "Merge both") await expect(editor).toContainText(disk);
+        expect(memoryPuts).toHaveLength(1);
+      }
+    });
+  }
 
   test("memory files never autosave — typing leaves the draft unsaved", async ({ page }) => {
     await gotoGrimoire(page);

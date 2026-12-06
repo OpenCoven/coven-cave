@@ -261,6 +261,7 @@ async function base(
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["nova"]));
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    window.localStorage.setItem("cave:first-use:suppressed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({
@@ -420,6 +421,53 @@ async function mockWorkScheduler(page: Page) {
 test.describe.configure({ mode: "serial" });
 
 test.describe("code surface (Coding familiar's room)", () => {
+  test("the queue distinguishes loading, failed and empty reads, and retries", async ({ page }) => {
+    await base(page, []);
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let failing = true;
+    await page.route("**/api/sessions/list**", async route => {
+      await gate;
+      await route.fulfill(failing
+        ? {status: 503, json: {ok: false}}
+        : {json: {ok: true, sessions: []}});
+    });
+    await page.goto("/?mode=code", {waitUntil:"domcontentloaded"});
+    const list = page.getByRole("navigation", {name:"Coding sessions"});
+    try {
+      await expect(list.getByText("Loading sessions…")).toBeVisible({ timeout: 12_000 });
+      await expect(list.getByText("No GitHub repository sessions need review.")).toHaveCount(0);
+    } finally { release(); }
+    await expect(list.getByText(/Session updates unavailable/)).toBeVisible();
+    failing = false;
+    await list.getByRole("button", {name:"Retry"}).click();
+    await expect(list.getByText("No GitHub repository sessions need review.")).toBeVisible();
+  });
+
+  test("a filtered change opens its diff and returns keyboard focus to the same row", async ({page}) => {
+    await base(page);
+    await page.route("**/api/changes**", route => {
+      if (new URL(route.request().url()).searchParams.get("path") !== "src/flux.ts") return route.fallback();
+      return route.fulfill({json:{ok:true, diff:"--- a/src/flux.ts\n+++ b/src/flux.ts\n@@ -1 +1 @@\n-oldFlux\n+verifiedFlux\n"}});
+    });
+    await page.goto("/?mode=code", {waitUntil:"domcontentloaded"});
+    await page.getByRole("button", {name:"Filter sessions",exact:true}).click();
+    await page.getByRole("menuitemradio",{name:"Running",exact:true}).click();
+    const row = page.locator('.code-tracker__row[data-code-session-id="s-new"]');
+    await row.click();
+    const detail = page.getByRole("complementary", {name:"Session details"});
+    await detail.getByRole("button",{name:"src/flux.ts"}).click();
+    await expect(page.getByTestId("code-review-rail").getByText(/verifiedFlux/).first()).toBeVisible();
+    const draft = page.getByRole("textbox", {name:"Follow-up"});
+    await draft.fill("Check the selected change");
+    await page.getByRole("button",{name:"Focus Coding Desk",exact:true}).click();
+    await page.getByRole("button",{name:"Exit Coding Desk focus"}).press("Escape");
+    await expect(draft).toHaveValue("Check the selected change");
+    await page.getByRole("button",{name:"Back to review"}).click();
+    await expect(row).toBeFocused();
+    await expect(page.getByRole("button",{name:"Edit Status filter"})).toBeVisible();
+  });
+
   test("session header controls stay visible and fit narrower panes", async ({ page }, testInfo) => {
     await base(page);
     await page.route("**/api/inbox**", (route) =>
@@ -458,7 +506,7 @@ test.describe("code surface (Coding familiar's room)", () => {
     await base(page, REVIEW_FIRST_MATRIX);
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
 
-    const rail = page.getByRole("complementary", { name: "Coding sessions" });
+    const rail = page.getByRole("navigation", { name: "Coding sessions" });
     const scope = rail.getByRole("group", { name: "Session scope" });
     const reviewableButton = scope.getByRole("button", { name: /Reviewable/ });
     const allLocalButton = scope.getByRole("button", { name: /All local/ });
@@ -466,8 +514,8 @@ test.describe("code surface (Coding familiar's room)", () => {
 
     await expect(rail).toBeVisible({ timeout: 30_000 });
     await expect(reviewableButton).toHaveAttribute("aria-pressed", "true");
-    await expect(rail.getByText("acme/alpha", { exact: true })).toBeVisible();
-    await expect(page.getByTestId("code-workbench-header").getByRole("button", { name: /Review root checkout/ })).toBeVisible();
+    await expect(rail.getByRole("button", { name: /Review root checkout/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Review root checkout" })).toBeVisible();
     await expect(rail.locator('[data-code-session-id="s-review-linked"]')).toBeVisible();
     await expect.poll(() => visibleCodeSessionIds(rail)).toEqual(REVIEW_FIRST_REVIEWABLE_IDS);
     await expect(rail.locator('[data-code-session-id="s-familiar"]')).toHaveCount(0);
@@ -507,7 +555,7 @@ test.describe("code surface (Coding familiar's room)", () => {
     await expect.poll(() => visibleCodeSessionIds(rail)).toEqual(REVIEW_FIRST_REVIEWABLE_IDS);
 
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
-    const reloadedRail = page.getByRole("complementary", { name: "Coding sessions" });
+    const reloadedRail = page.getByRole("navigation", { name: "Coding sessions" });
     const reloadedScope = reloadedRail.getByRole("group", { name: "Session scope" });
     await expect(reloadedRail).toBeVisible({ timeout: 30_000 });
     await expect(reloadedScope.getByRole("button", { name: /Reviewable/ })).toHaveAttribute("aria-pressed", "true");
@@ -523,13 +571,14 @@ test.describe("code surface (Coding familiar's room)", () => {
     await base(page, REVIEW_FIRST_MATRIX);
     await page.goto("/?mode=code&session=s-non-github", { waitUntil: "domcontentloaded" });
 
-    const rail = page.getByRole("complementary", { name: "Coding sessions" });
+    const rail = page.getByRole("navigation", { name: "Coding sessions" });
     const scope = rail.getByRole("group", { name: "Session scope" });
 
-    await expect(rail).toBeVisible({ timeout: 30_000 });
-    await expect(scope.getByRole("button", { name: /Reviewable/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(rail.getByText("Outside current filter")).toBeVisible();
     await expect(page.getByTestId("code-workbench-header").getByRole("button", { name: /Private forge session/ })).toBeVisible();
+    await page.getByRole("button", {name:"Back to review"}).click();
+    await expect(rail).toBeVisible();
+    await expect(scope.getByRole("button", {name:/Reviewable/})).toHaveAttribute("aria-pressed","true");
+    await expect(rail.getByText("Outside current filter")).toBeVisible();
     await expect(rail.locator("[data-code-session-id]")).toHaveCount(3);
     await expect(rail.locator('[data-code-session-id="s-review-root"]')).toBeVisible();
     await expect(rail.locator('[data-code-session-id="s-review-linked"]')).toBeVisible();
@@ -549,7 +598,7 @@ test.describe("code surface (Coding familiar's room)", () => {
     await base(page, REVIEW_FIRST_EXCLUDED_ONLY);
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
 
-    const rail = page.getByRole("complementary", { name: "Coding sessions" });
+    const rail = page.getByRole("navigation", { name: "Coding sessions" });
     const scope = rail.getByRole("group", { name: "Session scope" });
 
     await expect(rail).toBeVisible({ timeout: 30_000 });
@@ -614,6 +663,8 @@ test.describe("code surface (Coding familiar's room)", () => {
     await expect(rail.getByText("Wire the flux capacitor")).toBeVisible();
     await expect(rail.getByText("Fix login retry")).toBeVisible();
 
+    await expect(page.getByRole("heading", { name: "Wire the flux capacitor" })).toBeVisible();
+    await page.getByRole("button", { name: "Open workbench" }).click();
     // Newest session auto-selected → its workbench header shows the
     // worktree-attributed branch (cave-9q24), PR badge, and diffstat.
     // Scoped to the header testid: the rail row and the nav's Recent
@@ -643,6 +694,7 @@ test.describe("code surface (Coding familiar's room)", () => {
     test.skip(!!isMobile, "desktop-only (mobile drill-in covered in tests/mobile/)");
     await base(page);
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Open workbench" }).click();
     await expect(page.getByTestId("code-workbench-tree")).toBeVisible({ timeout: 30_000 });
 
     // cave-0rcku: the tree carries the working-tree status itself, so "what did
@@ -692,7 +744,7 @@ test.describe("code surface (Coding familiar's room)", () => {
     await expect(olderRow).toBeVisible();
 
     await expect(
-      page.getByTestId("code-workbench-header").getByRole("button", { name: /Wire the flux capacitor/ }),
+      page.getByRole("heading", { name: "Wire the flux capacitor" }),
     ).toBeVisible();
 
     await selectedRow.focus();
@@ -704,7 +756,7 @@ test.describe("code surface (Coding familiar's room)", () => {
       .poll(() => activeCodeSessionId(page))
       .toBe("s-old");
     await expect(
-      page.getByTestId("code-workbench-header").getByRole("button", { name: /Wire the flux capacitor/ }),
+      page.getByRole("heading", { name: "Wire the flux capacitor" }),
     ).toBeVisible();
 
     await page.keyboard.press("j");
@@ -719,7 +771,7 @@ test.describe("code surface (Coding familiar's room)", () => {
 
     await page.keyboard.press("Enter");
     await expect(
-      page.getByTestId("code-workbench-header").getByRole("button", { name: /Fix login retry/ }),
+      page.getByRole("heading", { name: "Fix login retry" }),
     ).toBeVisible();
   });
 
@@ -773,12 +825,13 @@ test.describe("code surface (Coding familiar's room)", () => {
     const newest = rail.locator('button[data-code-session-id="s-new"]');
     await expect(rail).toBeVisible({ timeout: 30_000 });
     await newest.click();
+    await page.getByRole("button", {name:"Open workbench"}).click();
     await expect(
       page.getByTestId("code-workbench-header").getByRole("button", { name: /Wire the flux capacitor/ }),
     ).toBeVisible();
     await expect(page.locator(".code-picker__trigger")).toHaveCount(1);
 
-    await page.getByRole("button", { name: "Back to sessions" }).click();
+    await page.getByRole("button", { name: "Back to review" }).click();
     await expect(page.locator(".code-picker__trigger")).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Search sessions" })).toBeVisible();
 
@@ -804,6 +857,7 @@ test.describe("code surface (Coding familiar's room)", () => {
     test.skip(!!isMobile, "desktop-only (mobile drill-in covered in tests/mobile/)");
     await base(page, [NEWEST, CLEAN]);
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Open workbench" }).click();
 
     await expect(page.getByTestId("code-review-rail")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("button", { name: "Show the review rail" })).toHaveCount(0);
@@ -938,13 +992,13 @@ test.describe("code surface (Coding familiar's room)", () => {
     await expect
       .poll(() => activeCodeSessionId(page))
       .toBe("s-old");
-    await expect(tree).not.toBeFocused();
+    await expect(tree).toHaveCount(0);
 
     await page.keyboard.press("k");
     await expect
       .poll(() => activeCodeSessionId(page))
       .toBe("s-new");
-    await expect(tree).not.toBeFocused();
+    await expect(tree).toHaveCount(0);
   });
 
   test("legacy GitHub mode lands on Activity and preserves notifications", async ({ page }) => {
@@ -1122,7 +1176,32 @@ test.describe("code surface (Coding familiar's room)", () => {
     await expect(page.getByRole("button", { name: "Back to the Cave" })).toBeVisible();
   });
 
-  test("organization settings move focus inside, retain it when selection disappears, and fit narrow panes", async ({
+  test("Code stages fresh worktree selection until session submission @canonical-checkbox", async ({ page }) => {
+    await base(page);
+    const writes: string[] = [];
+    page.on("request", request => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/changes") writes.push(request.postData() ?? "");
+    });
+    await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "New session", exact: true }).first().click();
+    const dialog = page.getByRole("dialog").filter({ has: page.getByRole("textbox", { name: "Kickoff prompt" }) });
+    const fresh = dialog.getByRole("checkbox", { name: "Work in a fresh worktree" });
+    const branch = dialog.getByRole("textbox", { name: "Worktree branch name" });
+    await expect(fresh).toHaveAttribute("data-slot", "checkbox");
+    await expect(fresh).not.toBeChecked();
+    await fresh.focus();
+    await page.keyboard.press("Space");
+    await branch.fill("feature/demo");
+    await fresh.click();
+    await expect(branch).toBeHidden();
+    await fresh.click();
+    await expect(branch).toHaveValue("feature/demo");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    expect(writes).toEqual([]);
+  });
+
+  test("organization settings move focus inside, retain it when selection disappears, and fit narrow panes @canonical-checkbox", async ({
     page,
     isMobile,
   }) => {
@@ -1199,8 +1278,10 @@ test.describe("code surface (Coding familiar's room)", () => {
     await expect(popover.getByText(/Every organization is included/)).toBeVisible();
     await selected.click();
     const checkbox = popover.getByRole("checkbox", { name: /OpenCoven/ });
+    await expect(checkbox).toHaveAttribute("data-slot", "checkbox");
     await expect(checkbox).toBeChecked();
-    await checkbox.click();
+    await checkbox.focus();
+    await page.keyboard.press("Space");
     await expect(all).toBeFocused();
     await expect(popover).toBeVisible();
   });

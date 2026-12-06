@@ -1,3 +1,4 @@
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { memo, useEffect, useRef, useState } from "react";
 import { SyntaxBlock } from "@/components/message-bubble";
 import { Icon } from "@/lib/icon";
@@ -165,7 +166,7 @@ export const FileRow = memo(function FileRow({
         data-grid-row={file.path}
       >
         <td className="min-w-0 overflow-hidden px-2 py-1.5">
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="focus-ring flex w-full min-w-0 items-center gap-2 rounded text-left text-[length:var(--text-xs)]"
             data-grid-col={0}
@@ -174,7 +175,7 @@ export const FileRow = memo(function FileRow({
             aria-expanded={expanded}
             title={describeHiddenUnicode(file.renamedFrom ? `${file.renamedFrom} → ${file.path}` : file.path)}
           >
-            <Icon name={expanded ? "ph:caret-down" : "ph:caret-right"} width={10} aria-hidden className="shrink-0" />
+
             <StatusChip status={file.status} />
             <span className="min-w-0 flex-1">
               {/* Truncated from the START (#5729): sibling files with long
@@ -195,23 +196,15 @@ export const FileRow = memo(function FileRow({
           <td className="px-1 py-1.5 text-right">
             {/* "Viewed" is per-VERSION: the rail clears the tick when the file
                 changes again, so this can never certify unreviewed code. */}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={viewed}
+            <Switch
+              density="compact"
+              checked={viewed}
               data-grid-col={1}
               tabIndex={cellTab(1)}
-              onClick={() => onToggleViewed?.(file)}
+              onCheckedChange={() => onToggleViewed?.(file)}
               title={viewed ? `Mark ${file.path} unviewed` : `Mark ${file.path} viewed`}
-              // A switch's name names the setting; aria-checked carries the
-              // state. A name that flipped with it read "Mark … unviewed,
-              // switch, on" (#5729).
               aria-label={`Viewed: ${file.path}`}
-              className="focus-ring session-changes__viewed"
-              data-on={viewed ? "true" : undefined}
-            >
-              <Icon name={viewed ? "ph:check" : "ph:circle-dashed"} width={10} aria-hidden />
-            </button>
+            />
           </td>
         ) : null}
         <td className="px-2 py-1.5 text-right">
@@ -399,18 +392,17 @@ export function CheckpointSection({
 }) {
   return (
     <div className="mt-3 border-t border-[var(--border-hairline)] pt-2">
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         onClick={onToggleOpen}
         aria-expanded={open}
         className="focus-ring flex w-full items-center gap-1.5 text-left text-[length:var(--text-2xs)] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
       >
-        <Icon name={open ? "ph:caret-down" : "ph:caret-right"} width={10} aria-hidden />
         Checkpoints
         <span className="font-mono font-normal normal-case text-[var(--text-muted)]">{checkpoints.length}</span>
       </button>
       {open ? (
-        <div className="mt-1.5 flex flex-col gap-1">
+        <div data-disclosure-content="" className="mt-1.5 flex flex-col gap-1">
           {checkpoints.map((cp) => (
             <CheckpointRow
               key={cp.name}

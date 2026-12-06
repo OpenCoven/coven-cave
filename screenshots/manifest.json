@@ -9,14 +9,15 @@
   "ready": "body",
   "fixtures": "fixtures.json",
   "storage": {
-    "cave:shell:nav-open": "1"
+    "cave:shell:nav-open": "1",
+    "cave:first-use:suppressed": "1"
   },
   "captures": [
     {
       "file": "home.png",
       "alt": "Coven Cave home surface",
       "mode": "home",
-      "waitFor": "text=What are we casting today?",
+      "waitFor": "role=heading[name=\"Start a conversation\"]",
       "storage": {
         "cave:active-familiar": "cody",
         "cave:familiar:cody:last-surface": "chat"

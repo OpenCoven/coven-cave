@@ -20,8 +20,8 @@ const assistantContentRule = styles.match(/\.cave-turn-content\s*\{(?<body>[^}]*
 const source = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
 const sessionHeader = readFileSync(new URL("./chat-session-header.tsx", import.meta.url), "utf8");
 
-assert.match(source, /const offlineReadOnly = historyState === "offline" \|\| flowBackedSession/,
-  "Bookmarked Flow transcripts must use the same mutation gate as offline copies, not merely hide the composer");
+assert.match(source, /const offlineReadOnly = historyState === "offline" \|\| historyDenied \|\| flowBackedSession/,
+  "Flow transcripts, offline copies, and denied history all use the same mutation gate");
 assert.match(source, /<TranscriptRows[\s\S]*?readOnly=\{offlineReadOnly\}/,
   "Flow transcript rows must not expose edit, reply, or regenerate actions");
 
@@ -249,7 +249,7 @@ assert.doesNotMatch(
 // supplies the authorization and visible access level.
 assert.match(
   source,
-  /const activeProjectRoot =\s*projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root/,
+  /const activeProjectRoot =\s*explicitNoProject \? "" : projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root/,
   "ChatView should keep an authorized worktree hand-off as the active root",
 );
 

@@ -21,7 +21,6 @@ const css = readFileSync(
   new URL("../styles/globals/shared-pickers-and-toasts.css", import.meta.url),
   "utf8",
 );
-const homeComposer = readFileSync(new URL("./home-composer.tsx", import.meta.url), "utf8");
 const contextPill = readFileSync(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
 const addMenu = readFileSync(new URL("./composer-add-menu.tsx", import.meta.url), "utf8");
 const actionsMenu = readFileSync(new URL("./composer-actions-menu.tsx", import.meta.url), "utf8");
@@ -113,17 +112,6 @@ assert.doesNotMatch(
   "picker should use shared CSS/tokenized radii instead of hard-coded rounded classes",
 );
 
-// ── Home composer: the shell rail owns project selection ────────────────────
-assert.match(
-  homeComposer,
-  /<ComposerContextChips[\s\S]*?showProject=\{false\}/,
-  "Home suppresses its redundant project picker while retaining model context",
-);
-assert.doesNotMatch(
-  homeComposer,
-  /plusAddProject|setSelectedProjectId/,
-  "Home no longer owns a second add/select project flow",
-);
 assert.match(contextPill, /export type ComposerContextProps = \{/, "context props are reusable");
 assert.match(
   contextPill,

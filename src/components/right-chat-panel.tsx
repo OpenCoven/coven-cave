@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import type { ChatRouterHandle } from "@/components/chat-router";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { Button } from "@/components/ui/button";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { StandardSelect } from "@/components/ui/select";
@@ -119,25 +120,29 @@ function RightChatPanelFrame({
           <Icon name="ph:chats" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
         </span>
         {onPopOut ? (
-          <button
+          <CovenButton
             type="button"
-            className="focus-ring right-chat__icon-button"
+            variant="ghost"
+            size="icon"
+            className="right-chat__icon-button"
             aria-label="Open Chat in its own window"
             title="Open in its own window"
             onClick={onPopOut}
           >
             <Icon name="ph:arrow-square-out" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-          </button>
+          </CovenButton>
         ) : null}
         <span className="right-chat__rail-spacer" aria-hidden />
-        <button
+        <CovenButton
           type="button"
-          className="focus-ring right-chat__icon-button"
+          variant="ghost"
+          size="icon"
+          className="right-chat__icon-button"
           aria-label="Close Chat panel"
           onClick={onClose}
         >
           <Icon name="ph:x" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-        </button>
+        </CovenButton>
       </div>
       <div className="right-chat__body">
         <h2 className="sr-only">{title}</h2>
@@ -150,6 +155,8 @@ function RightChatPanelFrame({
 type Props = {
   launchRequest?: RightChatLaunchRequest | null;
   onFollowMainChat?: () => void;
+  /** Keep the panel on its familiar's roster when the workspace browses all chats. */
+  fetchFamiliarSessions?: boolean;
   open: boolean;
   familiars: Familiar[];
   activeFamiliar: Familiar | null;
@@ -233,46 +240,56 @@ export function RightChatPanel(props: Props) {
     if (props.open) setHasOpened(true);
   }, [props.open]);
   const launch = props.launchRequest;
-  const familiarId = launch?.familiarId ?? null;
+  const familiarId = launch?.familiarId
+    ?? (props.fetchFamiliarSessions ? props.activeFamiliar?.id ?? null : null);
   const [roster, setRoster] = useState<{
     familiarId: string | null; sessions: SessionRow[]; loaded: boolean; error: boolean;
   }>({ familiarId: null, sessions: [], loaded: false, error: false });
   const requestGeneration = useRef(0);
+  const listInFlightRef = useRef<{ familiarId: string; generation: number; promise: Promise<void> } | null>(null);
   // Last accepted payload per familiar, replayed on a 304 (#5594), the same
   // conditional read the workspace poll uses (#5579).
   const lastListRef = useRef<{ familiarId: string; etag: string; json: { ok?: boolean; sessions?: unknown } } | null>(null);
-  const refresh = useCallback(async () => {
-    if (!familiarId) return;
+  const refresh = useCallback((options?: { fresh?: boolean }) => {
+    if (!familiarId) return Promise.resolve();
+    const pending = listInFlightRef.current;
+    if (!options?.fresh && pending?.familiarId === familiarId && pending.generation === requestGeneration.current) return pending.promise;
     const generation = ++requestGeneration.current;
-    try {
-      const params = new URLSearchParams({ familiarId, classifyFamiliarWorkspace: "1" });
-      const cached = lastListRef.current?.familiarId === familiarId ? lastListRef.current : null;
-      const response = await fetch(`/api/sessions/list?${params}`, {
-        cache: "no-store",
-        // Bounded, so a stalled request can't hold the serialized poll.
-        signal: AbortSignal.timeout(15_000),
-        ...(cached ? { headers: { "If-None-Match": cached.etag } } : {}),
-      });
-      let json;
-      if (response.status === 304 && cached) {
-        json = cached.json;
-      } else {
-        json = await response.json();
-        const etag = response.headers?.get?.("ETag");
-        if (response.ok && json?.ok && etag) lastListRef.current = { familiarId, etag, json };
+    const promise = (async () => {
+      try {
+        const params = new URLSearchParams({ familiarId, classifyFamiliarWorkspace: "1" });
+        const cached = lastListRef.current?.familiarId === familiarId ? lastListRef.current : null;
+        const response = await fetch(`/api/sessions/list?${params}`, {
+          cache: "no-store",
+          // Bounded, so a stalled request can't hold the serialized poll.
+          signal: AbortSignal.timeout(15_000),
+          ...(cached ? { headers: { "If-None-Match": cached.etag } } : {}),
+        });
+        let json;
+        if (response.status === 304 && cached) {
+          json = cached.json;
+        } else {
+          json = await response.json();
+          const etag = response.headers?.get?.("ETag");
+          if (generation === requestGeneration.current && response.ok && json?.ok && etag) lastListRef.current = { familiarId, etag, json };
+        }
+        if (!(response.ok || response.status === 304) || !json.ok || !Array.isArray(json.sessions)) throw new Error("Couldn't load chats");
+        if (generation !== requestGeneration.current) return;
+        setRoster({ familiarId, sessions: json.sessions, loaded: true, error: false });
+      } catch {
+        if (generation !== requestGeneration.current) return;
+        setRoster((previous) => ({
+          familiarId,
+          sessions: previous.familiarId === familiarId ? previous.sessions : [],
+          loaded: true,
+          error: true,
+        }));
       }
-      if (!(response.ok || response.status === 304) || !json.ok || !Array.isArray(json.sessions)) throw new Error("Couldn't load chats");
-      if (generation !== requestGeneration.current) return;
-      setRoster({ familiarId, sessions: json.sessions, loaded: true, error: false });
-    } catch {
-      if (generation !== requestGeneration.current) return;
-      setRoster((previous) => ({
-        familiarId,
-        sessions: previous.familiarId === familiarId ? previous.sessions : [],
-        loaded: true,
-        error: true,
-      }));
-    }
+    })().finally(() => {
+      if (listInFlightRef.current?.generation === generation) listInFlightRef.current = null;
+    });
+    listInFlightRef.current = { familiarId, generation, promise };
+    return promise;
   }, [familiarId]);
   useEffect(() => {
     if (!familiarId || !props.open) return;
@@ -287,9 +304,11 @@ export function RightChatPanel(props: Props) {
   // A fix's actor is independent of the main surface's familiar filter. In
   // particular ChatRouter.newChat calls onSetActiveFamiliar synchronously;
   // forwarding that callback here would replace an already-open main chat.
-  if (!launch) return <RightChatPanelContent {...props} hasOpened={hasOpened} consumedLaunchRef={consumedLaunchRef} />;
-  const launchFamiliar = props.familiars.find((familiar) => familiar.id === familiarId) ?? null;
-  if (props.familiarsLoaded && !props.familiarsError && !launchFamiliar) {
+  if (!familiarId) return <RightChatPanelContent {...props} hasOpened={hasOpened} consumedLaunchRef={consumedLaunchRef} />;
+  const panelFamiliar = launch
+    ? props.familiars.find((familiar) => familiar.id === familiarId) ?? null
+    : props.activeFamiliar;
+  if (props.familiarsLoaded && !props.familiarsError && !panelFamiliar) {
     return (
       <RightChatPanelFrame open={props.open} onClose={props.onClose}>
         <ErrorState compact headline="Familiar is unavailable" subtitle="Close the panel and choose an available familiar to try again." />
@@ -302,19 +321,20 @@ export function RightChatPanel(props: Props) {
       {...props}
       hasOpened={hasOpened}
       consumedLaunchRef={consumedLaunchRef}
-      activeFamiliar={launchFamiliar}
+      activeFamiliar={panelFamiliar}
       sessions={scoped ? roster.sessions : []}
       sessionsLoaded={scoped && roster.loaded}
       sessionsError={scoped && roster.error}
       sessionsScopeFamiliarId={familiarId}
-      onSetActiveFamiliar={() => {}}
+      onSetActiveFamiliar={launch ? () => {} : props.onSetActiveFamiliar}
       onRetrySessions={() => void refresh()}
-      onSessionStarted={() => { void refresh(); props.onSessionStarted(); }}
-      onSessionsChanged={() => { void refresh(); props.onSessionsChanged(); }}
+      onSessionStarted={() => { void refresh({ fresh: true }); props.onSessionStarted(); }}
+      onSessionsChanged={() => { void refresh({ fresh: true }); props.onSessionsChanged(); }}
       onSessionsDeleted={(ids) => {
         setRoster((previous) => ({ ...previous, sessions: previous.sessions.filter((row) => !ids.includes(row.id)) }));
         props.onSessionsDeleted(ids);
-        void refresh();
+        lastListRef.current = null;
+        void refresh({ fresh: true });
       }}
     />
   );
@@ -902,46 +922,54 @@ function RightChatPanelContent(props: Props & { hasOpened: boolean; consumedLaun
             })),
           ]}
         />
-        <button
+        <CovenButton
           type="button"
-          className="focus-ring right-chat__icon-button"
+          variant="ghost"
+          size="icon"
+          className="right-chat__icon-button"
           aria-label="New Chat panel chat"
           disabled={!routerReady}
           onClick={startNewChat}
         >
           <Icon name="ph:plus" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-        </button>
+        </CovenButton>
         {props.onPopOut ? (
-          <button
+          <CovenButton
             type="button"
-            className="focus-ring right-chat__icon-button"
+            variant="ghost"
+            size="icon"
+            className="right-chat__icon-button"
             aria-label="Open Chat in its own window"
             title="Open in its own window"
             onClick={() => props.onPopOut?.({ familiarId: activeFamiliar.id, sessionId: selectedSessionId })}
           >
             <Icon name="ph:arrow-square-out" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-          </button>
+          </CovenButton>
         ) : null}
         {props.launchRequest && props.onFollowMainChat ? (
-          <button
+          <CovenButton
             type="button"
-            className="focus-ring right-chat__icon-button"
+            variant="ghost"
+            size="icon"
+            className="right-chat__icon-button"
             aria-label="Follow main chat"
             title="Follow main chat"
             onClick={() => { props.onFollowMainChat?.(); announce("Chat panel follows the main familiar"); }}
           >
             <Icon name="ph:arrow-left" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-          </button>
+          </CovenButton>
         ) : null}
         <span className="right-chat__rail-spacer" aria-hidden />
-        <button
+        <CovenButton
           type="button"
-          className="focus-ring right-chat__icon-button"
+          variant="ghost"
+          size="icon"
+          className="right-chat__icon-button"
           aria-label="Close Chat panel"
           onClick={props.onClose}
         >
           <Icon name="ph:x" width={CAVE_ICON_SIZE.sidePanelAction} aria-hidden />
-        </button>
+        </CovenButton>
       </div>
       {/*
         FocusTrapOwnerHiddenContext.Provider value={!open} (cave-rl980 Task 5

@@ -292,63 +292,15 @@
   padding: var(--space-2) var(--space-3);
 }
 
-/* ── Agent-work line (chat-revamp 1b) ───────────────────────────────────────
-   Settled tool activity collapses to ONE bordered inline row above the answer:
-   chevron + "Worked for <duration> · <N> steps · ran <cmd>". Collapsed, the
-   <details> shrinks to a fit-content chip (the border rides the summary);
-   open, it widens back into the familiar full-width activity panel. These
-   rules sit AFTER the .cave-chat-linear .cave-tool-group override above so
-   the compound class wins at equal specificity. */
-.cave-tool-group.cave-work-line {
-  width: fit-content;
-  max-width: 100%;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  padding: 0;
-}
+/* The tool group shares the same full-width disclosure as other transcript details. */
+.cave-tool-group.cave-work-line { width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; }
 
-.cave-tool-group.cave-work-line > .cave-tool-summary {
-  display: inline-flex;
-  min-height: var(--space-8);
-  max-width: 100%;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  padding: 0 var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-.cave-tool-group.cave-work-line > .cave-tool-summary:hover {
-  border-color: color-mix(in oklch, var(--border-strong) 70%, var(--border-hairline));
-  color: var(--text-secondary);
-}
-
-.cave-tool-group.cave-work-line[open] {
+.cave-tool-group.cave-work-line[data-expanded="true"] {
   width: 100%;
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control);
   background: color-mix(in oklch, var(--bg-panel) 26%, transparent);
   padding: var(--space-2) var(--space-3);
-}
-
-/* Open, the chip becomes the panel's header row and takes the shared
-   summary grammar back: no border, the bleed margin, the hover fill. */
-.cave-tool-group.cave-work-line[open] > .cave-tool-summary {
-  min-height: var(--space-6);
-  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
-  border: 0;
-  border-radius: var(--radius-control);
-  padding: var(--space-1) var(--space-2);
-  color: var(--text-secondary);
 }
 
 .cave-work-line__label {
@@ -596,6 +548,7 @@
 }
 
 .cave-chat-linear .cave-composer-controls {
+  container: chat-controls / inline-size;
   padding: 0 var(--space-2) var(--space-1);
 }
 
@@ -617,40 +570,47 @@
   min-height: var(--space-8);
 }
 
-.cave-chat-linear .cave-composer-send {
-  width: var(--space-8);
-  height: var(--space-8);
-  border-color: transparent;
-  border-radius: var(--radius-control);
-  background: var(--text-primary);
-  color: var(--bg-panel);
+/* Size the outer tracks and standalone actions from the same control height. */
+.cave-chat-linear .cave-composer-panel { --composer-action-height: var(--space-8); }
+@media (max-width: 767px), (pointer: coarse) {
+  .cave-chat-linear .cave-composer-panel { --composer-action-height: var(--touch-target); }
+}
+.cave-chat-linear[data-first-use="true"] .cave-composer-panel { --composer-action-height: var(--touch-target); }
+
+.cave-composer-panel :is(.cave-composer-tools-tab, .hc-modes, .composer-enhance-control, .cave-composer-stop),
+.cave-composer-panel .cave-composer-submit-row > button,
+.cave-composer-panel .cave-composer-plus {
+  box-sizing: border-box;
+  height: var(--composer-action-height);
+  min-height: var(--composer-action-height);
+}
+.cave-composer-panel .hc-modes {
+  padding-block: 0;
+  border-block-width: 0;
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+.cave-composer-panel .hc-modes > [role="tab"],
+.cave-composer-panel .composer-enhance-control__segment {
+  height: 100%;
+  min-height: 0;
+}
+.cave-composer-panel .composer-enhance-control {
+  border-block-width: 0;
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
 }
 
-.cave-chat-linear .cave-composer-send:hover:not(:disabled):not(.cave-composer-send--busy) {
-  background: color-mix(in oklch, var(--text-primary) 84%, var(--bg-hover));
-}
-
-.cave-chat-linear .cave-composer-send[data-typing="true"],
-.cave-chat-linear .cave-composer-send--queue {
-  background: var(--text-primary);
-}
-
-/* The glyph rides ON the danger fill, so it needs the on-danger foreground —
-   --danger-text is `var(--color-danger)` (red type for neutral surfaces) and
-   painted the cancel ✕ the same color as the button, leaving a blank square. */
-.cave-chat-linear .cave-composer-send--busy,
-.cave-chat-linear .cave-composer-send--busy:hover {
-  background: var(--color-danger);
-  color: var(--color-danger-foreground);
-}
-
-.cave-chat-linear .cave-composer-send--busy {
-  width: auto;
-  padding-inline: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 650;
-  white-space: nowrap;
+@container chat-controls (max-width: 34rem) {
+  .cave-chat-linear .cave-composer-control-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .cave-chat-linear .cave-composer-utility-row,
+  .cave-chat-linear .cave-composer-submit-row {
+    flex-wrap: wrap;
+  }
+  .cave-chat-linear .cave-composer-submit-row {
+    margin-inline-start: auto;
+  }
 }
 
 .cave-new-response-content {
@@ -722,6 +682,13 @@
   }
 }
 
+.cave-mobile-header-identity,
+.cave-mobile-header-task,
+.cave-mobile-action-strip,
+.cave-mobile-context {
+  display: none;
+}
+
 /* Mobile composer dock — keep the textarea visible above the on-screen
    keyboard. position:sticky pins it to the bottom of the chat surface,
    safe-area-inset-bottom respects the iPhone home indicator. The
@@ -732,18 +699,13 @@
    the keyboard rather than getting pinned under it. */
 @media (max-width: 767px) {
   .cave-chat-linear .cave-composer-footer-action,
-  .cave-chat-linear .cave-composer-plus,
-  .cave-chat-linear .cave-composer-send {
+  .cave-chat-linear .cave-composer-plus {
     width: var(--touch-target);
     height: var(--touch-target);
   }
 
   .cave-chat-linear .cave-composer-control-row {
     min-height: var(--touch-target);
-  }
-
-  .cave-chat-linear .cave-composer-send--busy {
-    width: auto;
   }
 
   .cave-chat-linear-header {
@@ -787,7 +749,8 @@
   }
 
   .cave-chat-header-row > .cave-chat-meta-line > :not(.cave-chat-meta-line__details),
-  .cave-chat-header-row .cave-chat-meta-line__meta {
+  .cave-chat-header-row .cave-chat-meta-line__meta,
+  .cave-chat-meta-line__details > .cave-chat-meta-setup {
     display: none;
   }
 
@@ -1036,6 +999,7 @@
      Enhance, voice, context meter) and the context chips never vanish under
      the control being used. A running reply clears data-composer-rest, so
      the busy Cancel control never hides. */
+  .cave-chat-linear[data-composer-rest="true"] .cave-composer-edge-actions > .hc-modes,
   .cave-chat-linear[data-composer-rest="true"] .cave-composer-controls,
   .cave-chat-linear[data-composer-rest="true"] .cave-composer-footer-band {
     display: none;
@@ -1102,6 +1066,15 @@
     background: transparent;
   }
 
+  /* Keep the usage meter with the context chips so the draft keeps its writing width. */
+  .cave-chat-linear:not([data-composer-rest="true"]) .cave-composer-panel .cave-composer-utility-row {
+    order: 5;
+    flex: none;
+  }
+  .cave-chat-linear:not([data-composer-rest="true"]) .cave-composer-utility-row:empty {
+    display: none;
+  }
+
   .cave-chat-linear:not([data-composer-rest="true"]) .cave-composer-panel .composer-enhance-control {
     order: 5;
     flex: none;
@@ -1125,7 +1098,7 @@
 
   .cave-composer-popover {
     max-height: min(42dvh, 300px);
-    border-radius: 10px;
+    border-radius: var(--radius-card);
   }
 
   .cave-composer-popover > ul {

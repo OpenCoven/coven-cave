@@ -142,16 +142,70 @@ export const PROJECT_ACCESS_REVOKED_MESSAGE =
 export class ChatProjectLaunchError extends Error {
   readonly code: ChatProjectLaunchErrorCode;
   readonly status: 400 | 403 | 409;
+  /** The registered project the server refused, when it resolved one. */
+  readonly projectId?: string;
 
   constructor(
     code: ChatProjectLaunchErrorCode,
     status: 400 | 403 | 409,
     message: string,
+    projectId?: string,
   ) {
     super(message);
     this.name = "ChatProjectLaunchError";
     this.code = code;
     this.status = status;
+    if (projectId) this.projectId = projectId;
+  }
+}
+
+/**
+ * The JSON body a route returns for a launch refusal. Only an unconfirmed
+ * folder names its project: Chat and Board then offer Confirm folder for that
+ * exact project, through the same human ceremony settings uses (#6560).
+ */
+export function chatProjectLaunchRefusalBody(error: ChatProjectLaunchError): {
+  ok: false;
+  error: string;
+  code: ChatProjectLaunchErrorCode;
+  projectId?: string;
+} {
+  return {
+    ok: false,
+    error: error.message,
+    code: error.code,
+    ...(error.code === "project_root_unconfirmed" && error.projectId
+      ? { projectId: error.projectId }
+      : {}),
+  };
+}
+
+/** A unique registration for the actor's exact directory uses normal project authorization. */
+export function exactFamiliarWorkspaceProject<T extends { root: string }>(
+  workspace: string,
+  projects: readonly T[],
+): T | undefined {
+  const matches = projects.filter(project => realpathNativeOrResolve(project.root) === workspace);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** An untagged chat runs only in its actor's workspace. A project that
+ * overlaps that directory must go through the ordinary project grant checks. */
+export function assertUntaggedWorkspace(
+  workspace: string,
+  projects: readonly { id?: string; root: string; rootRealpath?: string | null }[],
+  authorizedExactId?: string,
+): void {
+  const root = realpathNativeOrResolve(workspace);
+  const conflicts = projects.some(project => {
+    if (authorizedExactId && project.id === authorizedExactId) return false;
+    // A grant on this exact directory already bounds the turn inside a larger
+    // registered parent. Other registrations inside the directory still overlap.
+    return [realpathNativeOrResolve(project.root), project.rootRealpath].some(folder =>
+      folder && (isInsideRoot(root, folder) || (!authorizedExactId && isInsideRoot(folder, root))));
+  });
+  if (root !== workspace || conflicts) {
+    throw new ChatProjectLaunchError("project_access_denied", 403, "The familiar workspace overlaps a registered project. Select the project to continue.");
   }
 }
 
@@ -272,6 +326,7 @@ export async function authorizeChatProjectLaunch(
       "project_root_unconfirmed",
       409,
       `Confirm ${name}’s folder in project settings before starting chat. Projects added before folder pinning need this once.`,
+      projectId,
     );
   }
   // Compare the registered folder itself by equality. Containment is only

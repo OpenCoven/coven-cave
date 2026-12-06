@@ -105,10 +105,7 @@ for (const selector of [
     `${selector} follows the selected design's control radius`,
   );
 }
-assert.equal(
-  (controls.match(/rounded-\[var\(--radius-control\)\]/g) ?? []).length,
-  2,
-  "the segmented track and each option follow the selected design's control radius",
-);
+assert.match(controls, /<SegmentedControl\s+aria-label=\{ariaLabel\}\s+density="compact"/, "settings delegates segment sizing and radii to the compact shared control");
+assert.doesNotMatch(controls, /rounded-|borderRadius/, "settings cannot override the shared track and option radii");
 
 console.log("settings-action-buttons.test.ts OK");

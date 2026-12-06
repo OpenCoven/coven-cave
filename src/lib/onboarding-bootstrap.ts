@@ -1,3 +1,4 @@
+import type { MobileGatewayFailure } from "./daemon-mobile-gateway-failure.ts";
 export const ONBOARDING_BOOTSTRAP_STAGES = [
   {
     id: "core-tools",
@@ -82,7 +83,7 @@ export type OnboardingSetupDiagnostics = {
     localService: OnboardingComponentReadiness;
   };
   service?: {
-    code: "spawn_failed" | "runner_exited" | "readiness_timeout" | "runtime_incompatible" | "restart_throttled" | "owner_unreachable" | "address_in_use";
+    code: "spawn_failed" | "runner_exited" | "readiness_timeout" | "runtime_incompatible" | "restart_throttled" | "owner_unreachable" | "address_in_use" | MobileGatewayFailure;
     launchMode: "none" | "shell" | "direct" | "service";
     readinessAttempts: number | null;
     elapsedMs: number | null;

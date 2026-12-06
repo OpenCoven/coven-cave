@@ -1,7 +1,7 @@
 /* cave-composer.css — composer chrome shared by the home intent
  * surface and chat (panel, options, enhance control, model control,
  * drop overlay, mobile action strip). Split out of cave-chat.css
- * (#3264). Import alongside home-composer.css / cave-chat.css. */
+ * (#3264). Import alongside cave-chat.css. */
 
 .cave-composer-dock {
   border-top: 1px solid color-mix(in oklch, var(--foreground) 8%, transparent);
@@ -12,9 +12,9 @@
 
 .cave-composer-panel {
   overflow: visible;
-  /* Chat revamp 1d: quieter card — hairline border, 14px radius token. */
+  /* The footer follows the same panel corners across appearance settings. */
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-panel);
   background:
     linear-gradient(
       180deg,
@@ -46,6 +46,11 @@
   overflow-y: hidden;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklch, var(--accent-presence) 22%, transparent) transparent;
+}
+
+/* Reserve writing space through the first draft. */
+.cave-chat-linear[data-new-chat] .cave-composer-input {
+  min-height: clamp(calc(var(--touch-target) * 2), 14dvh, calc(var(--touch-target) * 3));
 }
 
 /* The textarea's 44px floor is exactly one line — 24px line-height plus its
@@ -95,6 +100,10 @@
   min-height: calc(var(--space-8) - var(--space-1));
   padding: 0 var(--space-3);
   transform: translateY(-50%);
+  pointer-events: none;
+}
+.cave-composer-edge-actions > * {
+  pointer-events: auto;
 }
 
 /* Desktop has nothing floating on the edge unless a task is linked (#5954). */
@@ -103,7 +112,7 @@
 }
 
 /* Desktop's Tools sits in the action cluster, not floating on the edge. */
-.cave-composer-control-row > .cave-composer-tools-tab {
+.cave-composer-utility-row > .cave-composer-tools-tab {
   justify-self: start;
   box-shadow: none;
 }
@@ -134,6 +143,12 @@
     color var(--duration-fast) var(--ease-standard);
 }
 
+.cave-composer-tools-tab {
+  aspect-ratio: 1;
+  justify-content: center;
+  padding-inline: 0;
+}
+
 .cave-composer-tools-tab:hover:not(:disabled),
 .cave-composer-task-tab:hover {
   border-color: color-mix(in oklch, var(--accent-presence) 48%, var(--border-strong));
@@ -156,7 +171,7 @@
 
 .cave-composer-tools-tab:disabled {
   cursor: default;
-  opacity: 0.4;
+  opacity: var(--opacity-disabled);
 }
 
 .cave-composer-context-meter {
@@ -283,7 +298,7 @@
   min-width: 0;
   padding: var(--space-1) var(--space-2);
   border-top: 1px solid var(--border-hairline);
-  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
   background: color-mix(in oklch, var(--bg-base) 62%, transparent);
 }
 
@@ -346,10 +361,7 @@
 
 .cave-composer-select svg {
   flex-shrink: 0;
-  /* Warm gold accent for the control-pill icons (matches the reference
-     composer) — deliberately independent of the app's accent so the pills read
-     the same across themes. */
-  color: var(--composer-pill-gold, oklch(0.81 0.105 83));
+  color: var(--text-secondary);
 }
 
 .cave-composer-select__label {
@@ -454,33 +466,6 @@
   color: var(--text-muted);
 }
 
-.composer-options__choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.composer-options__choice {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: var(--space-1) 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-hairline);
-  background: color-mix(in oklch, var(--bg-surface) 50%, transparent);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
-}
-
-.composer-options__choice:hover {
-  background: var(--bg-raised);
-  color: var(--text-primary);
-}
-
 .cave-composer-input::-webkit-scrollbar { width: 4px; }
 .cave-composer-input::-webkit-scrollbar-track { background: transparent; }
 .cave-composer-input::-webkit-scrollbar-thumb {
@@ -530,13 +515,6 @@
   font-size: var(--text-base);
   color: var(--text-primary);
   box-shadow: 0 8px 24px color-mix(in oklch, var(--bg-base) 60%, transparent);
-}
-
-.cave-mobile-header-identity,
-.cave-mobile-header-task,
-.cave-mobile-action-strip,
-.cave-mobile-context {
-  display: none;
 }
 
 .cave-chat-model-wrap {
@@ -765,9 +743,8 @@
   list-style: none;
 }
 
-.cave-mobile-context-trigger::-webkit-details-marker {
-  display: none;
-}
+.cave-mobile-context .ui-disclosure__body { display: contents; }
+.cave-mobile-context .ui-disclosure__body[hidden] { display: none; }
 
 .cave-mobile-context-panel {
   position: absolute;
@@ -781,7 +758,7 @@
   gap: var(--space-2);
   overflow: hidden;
   border: 1px solid var(--border-hairline);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: color-mix(in oklch, var(--bg-panel) 95%, var(--bg-base));
   box-shadow: 0 18px 60px oklch(0 0 0 / 34%);
   opacity: 0;
@@ -789,7 +766,7 @@
   transition: max-height var(--duration-base) var(--ease-decelerate), opacity var(--duration-fast) var(--ease-standard);
 }
 
-.cave-mobile-context[open] .cave-mobile-context-panel {
+.cave-mobile-context[data-expanded="true"] .cave-mobile-context-panel {
   max-height: min(52vh, 360px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -998,16 +975,6 @@
   }
 }
 
-/* Second-pass move from cave-chat.css (#3264). */
-
-
-.composer-options__choice.is-selected {
-  border-color: color-mix(in oklch, var(--accent-presence) 40%, transparent);
-  background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
 /* Composer dictation (voice new-chat): live-partial caption + pulsing mic. */
 .hc-dictation-caption {
   padding: 0 var(--space-4) var(--space-2);
@@ -1054,19 +1021,17 @@
   opacity: 0.4;
 }
 
-/* The composer's single resting utility button. 30px, control radius (8px),
-   6% text tint — highlights with an accent border + ~12% accent tint while
-   its popover is open. */
+/* Shared add-actions trigger on Home and in conversations. */
 .cave-composer-plus {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: var(--space-8);
+  height: var(--space-8);
   flex: 0 0 auto;
   border: 1px solid color-mix(in oklch, var(--foreground) 10%, transparent);
   border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--text-primary) 6%, transparent);
-  color: var(--text-primary);
+  background: color-mix(in oklch, var(--accent-presence) 8%, var(--bg-raised));
+  color: var(--accent-presence);
   cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--ease-standard),
@@ -1129,13 +1094,17 @@
   padding-left: var(--space-2);
 }
 
-/* "+" popover rows: icon · label · trailing shortcut hint. */
-.composer-plus__panel {
-  padding: var(--space-1);
+.composer-plus__panel .ui-popover-body { padding: var(--space-2); max-height: min(32rem, 70dvh); overflow-y: auto; }
+.composer-plus__panel .ui-popover-label { font: 500 var(--text-xs) var(--font-sans); color: var(--text-secondary); text-transform: none; letter-spacing: normal; padding: var(--space-2) var(--space-2) var(--space-1); }
+.composer-plus__panel .ui-popover-item, .composer-actions__panel .ui-popover-item, .ui-popover-submenu:has(.composer-plus__item) .ui-popover-item { min-height: var(--space-8); border-radius: var(--radius-control); }
+.composer-plus__description { display: block; white-space: normal; font-size: var(--text-xs); color: var(--text-secondary); margin-top: var(--space-1); }
+.composer-plus__shortcut { padding-inline: var(--space-1); color: var(--text-secondary); background: var(--bg-base); border-radius: var(--radius-sm); font: var(--text-xs) var(--font-mono); }
+@media (pointer: coarse) {
+  .composer-plus__panel .ui-popover-item, .composer-actions__panel .ui-popover-item, .ui-popover-submenu:has(.composer-plus__item) .ui-popover-item { min-height: var(--touch-target); }
 }
 
 .composer-plus__item {
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .composer-plus__item-label {
@@ -1215,38 +1184,10 @@
   flex: 1 1 0;
 }
 
+/* The package owns compact button styling. Cave bounds long context labels. */
 .cave-context-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   max-width: 13rem;
   min-width: 0;
-  height: 28px;
-  padding: 0 var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  font-weight: 450;
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-}
-
-.cave-context-chip:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--foreground) 6%, transparent);
-  color: var(--text-primary);
-}
-
-.cave-context-chip[aria-expanded="true"] {
-  border-color: color-mix(in oklch, var(--accent-presence) 45%, var(--border-strong));
-  background: color-mix(in oklch, var(--accent-presence) 10%, transparent);
-  color: var(--text-primary);
-}
-
-.cave-context-chip:disabled {
-  cursor: default;
-  opacity: 0.55;
 }
 
 .cave-context-chip__lead {
@@ -1289,47 +1230,16 @@
   flex: 0 0 auto;
 }
 
-/* Circular 32px send: accent outline on transparent at rest; ~18% accent tint
-   once the draft is non-empty; the busy variant keeps cancel's red ✕ in the
-   same circle. */
+/* Submit and Stop use the public button treatments. Layout owns their touch target. */
 .cave-composer-send {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
-  border: 1px solid var(--accent-presence);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--accent-presence);
-  cursor: pointer;
+  width: var(--space-8);
+  height: var(--space-8);
 }
-
-.cave-composer-send[data-typing="true"] {
-  background: color-mix(in oklch, var(--accent-presence) 18%, transparent);
-}
-
-.cave-composer-send:hover:not(:disabled):not(.cave-composer-send--busy) {
-  background: color-mix(in oklch, var(--accent-presence) 26%, transparent);
-}
-
-.cave-composer-send:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-
-.cave-composer-send--busy {
-  border-color: transparent;
-  background: color-mix(in oklch, var(--color-danger) 90%, transparent);
-  color: var(--color-danger-foreground);
-}
-
-.cave-composer-send--busy:hover {
-  background: var(--color-danger);
-}
-
-.cave-composer-send--queue {
-  background: color-mix(in oklch, var(--accent-presence) 18%, transparent);
+.cave-composer-stop {
+  width: auto;
+  padding-inline: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }
 
 /* Input wrap — positioning anchor for affordances layered over the input
@@ -1500,8 +1410,7 @@
 }
 
 @media (max-width: 767px) {
-  /* Grow the new controls to touch size (radius language stays — the plus
-     keeps its 8px corner, the send its circle). */
+  /* Grow the composer controls together for touch. */
   .cave-composer-footer-action,
   .cave-composer-plus,
   .cave-composer-send {
@@ -1511,6 +1420,8 @@
     min-height: var(--touch-target);
     -webkit-tap-highlight-color: transparent;
   }
+
+  .cave-composer-stop { min-height: var(--touch-target); }
 
   .cave-composer-tools-tab,
   .cave-composer-task-tab {
@@ -1569,7 +1480,6 @@
     max-height: min(13rem, 30vh);
   }
 
-  .composer-actions__response .composer-options__choices {
-    gap: var(--space-2);
-  }
 }
+
+.composer-plus__item:disabled:has(.composer-plus__description) { opacity: 1; color: var(--text-muted); }

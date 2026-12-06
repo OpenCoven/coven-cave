@@ -1,5 +1,9 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+
+import { Notice } from "@opencoven/ui/components/ui/notice";
+
 import { useEffect, useState } from "react";
 
 import { Icon } from "@/lib/icon";
@@ -36,7 +40,7 @@ export function SettingsSaveToast() {
   if (!notice) return null;
 
   return (
-    <div
+    <Notice
       key={notice.id}
       className="ui-undo-toast ui-save-toast"
       role="status"
@@ -50,15 +54,15 @@ export function SettingsSaveToast() {
           aria-hidden
         />
         <span className="ui-undo-toast__label">{notice.message}</span>
-        <button
+        <CovenButton variant="ghost"
           type="button"
           className="ui-undo-toast__dismiss"
           onClick={() => setNotice(null)}
           aria-label="Dismiss saved notification"
         >
           <Icon name="ph:x-bold" aria-hidden />
-        </button>
+        </CovenButton>
       </div>
-    </div>
+    </Notice>
   );
 }

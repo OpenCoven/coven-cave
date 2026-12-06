@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Familiar } from "@/lib/types";
 import type { XScope } from "@/lib/x-api";
@@ -901,34 +902,24 @@ export function FamiliarXSection({ familiar }: { familiar: Pick<Familiar, "id" |
             <div className="familiar-studio-brain__row">
               <span className="familiar-studio-brain__label">Allow X research</span>
               <div className="familiar-studio-brain__control">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={researchEnabled}
+                <Switch
+                  checked={researchEnabled}
                   aria-label={`Allow X research for ${familiar.display_name}`}
                   disabled={connectionControlsBusy}
-                  onClick={() => void toggleResearch()}
-                  className={`settings-switch focus-ring${researchEnabled ? " is-on" : ""}`}
-                >
-                  <span className="settings-switch__knob" aria-hidden />
-                </button>
+                  onCheckedChange={() => void toggleResearch()}
+                />
               </div>
             </div>
 
             <div className="familiar-studio-brain__row">
               <span className="familiar-studio-brain__label">Allow X publishing</span>
               <div className="familiar-studio-brain__control">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={publishEnabled}
+                <Switch
+                  checked={publishEnabled}
                   aria-label={`Allow X publishing for ${familiar.display_name}`}
                   disabled={connectionControlsBusy}
-                  onClick={() => void togglePublishing()}
-                  className={`settings-switch focus-ring${publishEnabled ? " is-on" : ""}`}
-                >
-                  <span className="settings-switch__knob" aria-hidden />
-                </button>
+                  onCheckedChange={() => void togglePublishing()}
+                />
               </div>
             </div>
           </div>

@@ -471,121 +471,117 @@ button:active > .edge-rail-chip {
    (Phase 4, shell-ia-redesign)
    ──────────────────────────────────────────────── */
 
-.shell-banner-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.shell-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--text-sm);
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.shell-banner--error {
-  background: color-mix(in oklch, var(--color-danger) 12%, var(--bg-base));
-  color: var(--color-danger);
-}
-
-.shell-banner--warning {
-  background: color-mix(in oklch, var(--color-warning) 10%, var(--bg-base));
+.shell-connection-trigger {
+  flex: none;
   color: var(--color-warning);
 }
-
-.shell-banner--info {
-  background: color-mix(in oklch, var(--accent-presence) 8%, var(--bg-base));
-  color: var(--text-primary);
+.shell-connection-popover {
+  container: banner-strip / inline-size;
+  inline-size: min(26rem, calc(100vw - var(--space-4)));
+}
+@media (max-width: 1023px) {
+  .shell-connection-trigger {
+    min-inline-size: var(--touch-target);
+    min-block-size: var(--touch-target);
+    padding-inline: 0;
+  }
+  .shell-connection-trigger__label { display: none; }
 }
 
-.shell-banner__title {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.4;
-  /* Wrap on narrow widths instead of truncating mid-sentence — the
-   * second half of these messages often carries the operative info
-   * (e.g. "…but new tasks may not start"). */
+.shell-notice-overlay {
+  position: absolute;
+  inset: auto 0 calc(var(--space-10) + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  max-block-size: 50%;
+  overflow-y: auto;
+  pointer-events: none;
+}
+/* In an existing conversation the transcript sits between the navigation and
+   the composer, including attachment and retry controls. A new chat uses an
+   inline composer inside that region, so its notices keep the footer position. */
+.shell-detail:has(.cave-chat-linear:not([data-new-chat]) .cave-chat-transcript) > .shell-notice-overlay {
+  inset-block: calc(var(--space-12) + var(--space-6)) auto;
 }
 
-/* Diagnostic detail (#5530): "Details" sits inline with the banner. Opened,
- * it takes its own full-width row, so a long socket path wraps there instead
- * of pushing Retry and dismiss off screen. */
-.shell-banner {
-  flex-wrap: wrap;
+@supports (top: anchor(--chat-transcript top)) {
+  .shell-detail { anchor-scope: --chat-transcript; }
+  .shell-detail .cave-chat-linear:not([data-new-chat]) .cave-chat-transcript { anchor-name: --chat-transcript; }
+  .shell-detail:has(.cave-chat-linear:not([data-new-chat]) .cave-chat-transcript) > .shell-notice-overlay {
+    inset-block-start: calc(anchor(--chat-transcript top, var(--space-12)) + var(--space-2));
+    max-block-size: min(50%, calc(anchor-size(--chat-transcript block, 50%) - var(--space-2)));
+  }
 }
 
-.shell-banner__detail {
-  font-size: var(--text-xs);
+.shell-notice-overlay > .first-use-nudge { margin-block: 0; }
+.shell-notice-overlay > .first-use-nudge button { pointer-events: auto; }
+.shell-notice-overlay .shell-banner-stack { pointer-events: auto; }
+.shell-notice-overlay .shell-banner-strip { width: 100%; padding: 0; }
+.shell-banner-strip {
+  container: banner-strip / inline-size;
+  padding: var(--space-2) var(--space-3);
+  min-inline-size: 0;
+  flex: none;
 }
-
-.shell-banner__detail[open] {
-  order: 1;
-  flex-basis: 100%;
-  min-width: 0;
+.shell-banner-stack {
+  inline-size: fit-content;
+  max-inline-size: min(100%, 52rem);
+  max-block-size: 36svh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-inline: auto;
 }
-
-.shell-banner__detail > summary {
-  cursor: pointer;
-  opacity: 0.8;
-  border-radius: var(--radius-control);
-}
-
-.shell-banner__detail > summary:focus-visible {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 2px;
-}
-
-.shell-banner__detail > code {
-  display: block;
-  margin-top: var(--space-1);
-  overflow-wrap: anywhere;
-  font-family: var(--font-mono);
-  color: var(--text-secondary);
-}
-
-.shell-banner__cta {
-  background: transparent;
-  border: 1px solid currentColor;
-  color: currentColor;
-  border-radius: var(--radius-control);
-  padding: 3px 10px;
-  font-size: var(--text-xs);
-  cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard);
-}
-
-.shell-banner__cta:hover {
-  background: color-mix(in oklch, currentColor 14%, transparent);
-}
-
-.shell-banner__cta:focus-visible {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 2px;
-}
-
-.shell-banner__dismiss {
-  background: transparent;
-  border: 0;
-  color: currentColor;
-  opacity: 0.6;
+.shell-banner { --notice-tone: var(--accent-presence); }
+.shell-banner + .shell-banner { border-block-start: 1px solid var(--border-hairline); }
+.shell-banner--error { --notice-tone: var(--color-danger); }
+.shell-banner--warning { --notice-tone: var(--color-warning); }
+.shell-banner__inner {
   display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: opacity var(--duration-fast) var(--ease-standard);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
 }
-
-.shell-banner__dismiss:hover {
-  opacity: 1;
+.shell-banner__message { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.shell-banner__mark { display: grid; flex: none; place-items: center; color: var(--notice-tone); }
+.shell-banner__title { font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.shell-banner__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.shell-banner button.shell-banner__toggle {
+  width: auto;
+  min-height: var(--space-8);
+  padding: 0 var(--space-2);
+  gap: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  background: transparent;
 }
-
-.shell-banner__dismiss:focus-visible {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 1px;
-  opacity: 1;
+.shell-banner button.shell-banner__toggle:is(:hover, [aria-expanded="true"]) { background: var(--bg-hover); color: var(--text-primary); }
+.shell-banner .shell-banner__cta {
+  max-inline-size: 100%;
+  min-height: var(--space-8);
+  height: auto;
+  white-space: normal;
+  border-color: var(--border-hairline);
+  background: var(--bg-raised);
+}
+.shell-banner .shell-banner__cta:hover { background: var(--bg-hover); }
+.shell-banner .shell-banner__dismiss { grid-column: 3; grid-row: 1; inline-size: var(--space-8); min-height: var(--space-8); padding: 0; color: var(--text-secondary); }
+.shell-banner__detail { grid-column: 1 / -1; min-inline-size: 0; padding-block: var(--space-1) var(--space-2); }
+.shell-banner__detail .ui-disclosure__section { padding: var(--space-2) var(--space-3); background: var(--bg-base); }
+.shell-banner__detail code { display: block; color: var(--text-secondary); font: var(--text-xs)/var(--leading-relaxed) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.shell-banner__detail .update-release-notes__text { margin: 0; background: transparent; }
+@container banner-strip (max-width: 34rem) {
+  .shell-banner__inner { grid-template-columns: minmax(0, 1fr) auto; }
+  .shell-banner .shell-banner__dismiss { grid-column: 2; }
+  .shell-banner__actions { grid-column: 1 / -1; grid-row: 2; padding-inline-start: var(--space-6); padding-block-end: var(--space-1); }
+}
+@media (pointer: coarse) {
+  .shell-banner button:is(.shell-banner__toggle, .shell-banner__cta, .shell-banner__dismiss) { min-width: var(--touch-target); min-height: var(--touch-target); }
 }
 
 .cave-migration-review-backdrop {
@@ -747,27 +743,14 @@ button:active > .edge-rail-chip {
 }
 
 @media (max-width: 767px) {
-  .shell-banner {
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  }
-
-  .shell-banner__cta {
+  .shell-banner .shell-banner__cta {
     min-height: var(--touch-target);
-    border-radius: 10px;
-    padding-inline: 14px;
-    font-size: var(--text-base);
-    white-space: nowrap;
-    -webkit-tap-highlight-color: transparent;
   }
-
-  .shell-banner__dismiss {
+  .shell-banner .shell-banner__dismiss {
     width: var(--touch-target);
     height: var(--touch-target);
-    min-width: var(--touch-target);
-    border-radius: 10px;
-    -webkit-tap-highlight-color: transparent;
   }
+  .shell-banner button.shell-banner__toggle { min-height: var(--touch-target); }
 
   .cave-migration-review-backdrop {
     align-items: end;
@@ -858,7 +841,7 @@ button:active > .edge-rail-chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) 10px;
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control);
   /* Phase-D command bar: the field sits on the panel surface so it reads as a
@@ -950,10 +933,7 @@ button:active > .edge-rail-chip {
   width: 28px;
   height: 28px;
   padding: 0;
-  /* Same square family as the shell toggles and the mobile top-bar action row:
-     hairline-bordered 28px squares, transparent at rest (cave-e3ui follow-up).
-     Count badges float over the corner so the boxes stay uniform. */
-  border: 1px solid var(--border-hairline);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-muted);
@@ -1097,6 +1077,8 @@ button:active > .edge-rail-chip {
  * Compact running-session status and notification controls anchor the bar's
  * right edge. */
 .menu-bar__group--status {
+  padding-inline-start: var(--space-2);
+  border-inline-start: 1px solid var(--border-hairline);
   flex: 0 0 auto;
 }
 

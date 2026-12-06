@@ -1,3 +1,4 @@
+import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { createElement, type ReactNode } from "react";
 // @ts-expect-error -- react-test-renderer has no declarations in this repository.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -67,13 +68,15 @@ async function renderGuide() {
 }
 function button(label: string) { return renderer!.root.findAllByType("button").find((entry: { children: unknown[] }) => entry.children.filter((child) => typeof child === "string").join("") === label)!; }
 function text() { return JSON.stringify(renderer!.toJSON()); }
-async function selectAccess(value: string) { await act(async () => renderer!.root.findAllByType("input").find((entry: { props: { name: string; value: string } }) => entry.props.name === "setup-access" && entry.props.value === value)!.props.onChange()); }
+async function selectAccess(value: "read" | "full") {
+  await act(async () => renderer!.root.findByType(SegmentedRadioGroup).props.onValueChange(value));
+}
 
 test("short setup offers Read and Full without mandatory fictional practice", async () => {
   await renderGuide();
   expect(renderer!.root.findAllByType("input").filter((entry: { props: { name: string } }) => entry.props.name === "setup-access").map((entry: { props: { value: string } }) => entry.props.value)).toEqual(["read", "full"]);
   expect(text()).not.toContain("Practice outcome"); expect(text()).not.toContain("Wait for approval");
-  expect(button("Continue with Read").props.disabled).toBe(true);
+  expect(button("Choose access to continue").props.disabled).toBe(true);
 });
 test("a failed progress read remains visible and retryable inside the guide", async () => {
   fixture.firstUse.payload = null;
@@ -140,7 +143,11 @@ test("an uncertain familiar creation waits for authoritative refresh before retr
     throw new Error(`Unexpected request: ${url}`);
   });
   await act(async () => { renderer = create(createElement(LiveRegionProvider, null, createElement(FirstUseAssistantPicker, { familiars: [], selectedId: "", busy: false, onSelect() {}, onCreated: created, onRefresh: refreshed, onAdvanced() {} }))); });
-  await act(async () => { const action = button("Create with Codex").props.onClick; action(); action(); });
+  const submit = renderer!.root.findByType("form").props.onSubmit;
+  await act(async () => {
+    submit({ preventDefault() {} });
+    submit({ preventDefault() {} });
+  });
   expect(creates).toBe(1); expect(created).not.toHaveBeenCalled();
   expect(button("Create with Codex").props.disabled).toBe(true);
   await act(async () => button("Refresh familiars").props.onClick());
