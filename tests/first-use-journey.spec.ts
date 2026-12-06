@@ -173,6 +173,13 @@ test("conversation setup keeps the draft and footer available during timeout rec
   await expect(improve).toHaveAttribute("aria-pressed", "false");
   await page.setViewportSize({ width: 320, height: 568 });
   const launch = guide.getByRole("button", { name: "Open in Chat" });
+  await expect(draft).toHaveAccessibleDescription(/Draft only.*You choose when to send/);
+  await expect(launch).toHaveAccessibleDescription(/Draft only.*You choose when to send/);
+  const footer = guide.locator("footer");
+  expect(await footer.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const commands = footer.getByRole("button", { name: "Open command menu" });
+  await expect(commands).toBeInViewport({ ratio: 1 });
+  expect(Math.abs((await commands.boundingBox())!.y - (await launch.boundingBox())!.y)).toBeLessThan(4);
   await expect(launch).toBeInViewport({ ratio: 1 });
   await page.route("**/api/onboarding/journey", async (route) => {
     await route.fulfill({ status: 503, json: { ok: false, error: "signal timed out" } });
