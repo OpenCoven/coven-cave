@@ -353,7 +353,7 @@ test("the closing-date briefing opens the recorded window for the earliest open 
   ];
   await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards } }));
   await page.goto("/?mode=surface:navigator-chart-room");
-  await expect(page.getByRole("button", { name: /^Briefing/ })).toContainText("Submit proposal · Scheduled to close 2027-01-02");
+  await expect(page.getByRole("button", { name: /^Briefing/ })).toContainText("Room · Submit proposal · Scheduled to close 2027-01-02");
   const briefing = page.getByRole("button", { name: /^Briefing/ });
   await briefing.click();
   await page.getByText("Why this?", { exact: true }).press("Enter");

@@ -1015,6 +1015,10 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   const sourceStep = followUp?.step ?? pendingHandoff ?? closing;
   const stale = !sourceStep && !proposals.length ? inactivity[0] : undefined;
   const inspectionId = sourceStep?.id ?? proposals[0]?.stepId ?? stale?.step.id;
+  const findingId = owed?.stepId ?? inspectionId;
+  const findingStep = state.scope.length !== 1 && findingId
+    ? scoped.find(step => step.id === findingId)
+    : undefined;
   const [briefLine, briefReason] = (() => {
     if (owed) return [
       `${owed.question}${owed.blocking.length > 0 ? ` — ${owed.blocking.length} step${owed.blocking.length > 1 ? "s" : ""} behind it` : ""}`,
@@ -1611,7 +1615,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
             <ChartRoomBand
               open={state.briefOpen}
               openPanel={state.bandPanel}
-              briefLine={briefLine}
+              briefLine={findingStep ? `${projectName(findingStep.project)} · ${briefLine}` : briefLine}
               briefReason={briefReason}
               inspectAction={inspectionId ? {
                 label: followUp ? "Inspect wait" : pendingHandoff ? "Inspect handoff" : closing ? "Inspect schedule" : proposals[0]?.kind === "cycle" ? "Inspect cycle" : stale ? "Inspect inactive task" : "Inspect step",
