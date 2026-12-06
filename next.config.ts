@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 import { researchPackageConfig } from "./scripts/research-package-config.mjs";
 import { submissionsBuildConfig } from "./scripts/submissions-build-config.mjs";
 import bundleAnalyzer from "@next/bundle-analyzer";
@@ -30,6 +31,7 @@ const typecheckedBeforeCompile =
 
 const researchPackage = researchPackageConfig();
 const submissionsBuild = submissionsBuildConfig();
+const optionalBuildAliases = { ...researchPackage.aliases, ...submissionsBuild.aliases };
 
 const nextConfig: NextConfig = {
   transpilePackages: researchPackage.available ? ["@opencoven/research"] : [],
@@ -55,7 +57,19 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: process.cwd(),
   turbopack: {
     root: process.cwd(),
-    resolveAlias: { ...researchPackage.aliases, ...submissionsBuild.aliases },
+    resolveAlias: optionalBuildAliases,
+  },
+  // Keep optional-feature inclusion identical when the documented Webpack dev
+  // fallback is selected. TypeScript paths intentionally point at full sources
+  // for typechecking, so they cannot decide the runtime's absent profile.
+  webpack(config) {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      ...Object.fromEntries(Object.entries(optionalBuildAliases).map(([key, target]) => [
+        key, target.startsWith(".") ? path.resolve(target) : target,
+      ])),
+    };
+    return config;
   },
   // Standalone output produces a self-contained Node server at
   // .next/standalone/ that we can bundle as a Tauri sidecar.

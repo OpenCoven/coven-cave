@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // instrumentation.ts, only in the Node runtime and only when the plane is
 // switched on (#5843). With it off there is no daemon poll and no file watch.
 const source = readFileSync(new URL("./instrumentation.ts", import.meta.url), "utf8");
-const nodeGate = source.indexOf('if (process.env.NEXT_RUNTIME !== "nodejs") return;');
+const nodeGate = source.indexOf('if (process.env.NEXT_RUNTIME === "nodejs") {');
 const planeGate = source.indexOf("if (isEventPlaneEnabled(process.env)) {");
 const daemon = source.indexOf("startDaemonEventWatcher();");
 const familiars = source.indexOf("startFamiliarRosterWatch();");

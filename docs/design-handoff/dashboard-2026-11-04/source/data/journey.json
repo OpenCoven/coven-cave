@@ -1,0 +1,10 @@
+[
+ {"beat":1,"time":"2026-11-03T09:12:30","state":"running","row":"Compare onboarding in menu-bar apps","detail":"Started from Chat · step 1 of ~4","freshness":"Live","receipt":""},
+ {"beat":2,"time":"2026-11-03T09:58:04","state":"committed","row":"Compare onboarding in menu-bar apps","detail":"Artifact: Onboarding patterns · Open in Research","freshness":"Live","receipt":"rcpt-7f3a"},
+ {"beat":3,"time":"2026-11-03T10:14:12","state":"awaiting_approval","row":"Publish brief as a draft PR","detail":"Needs your decision · expires 10:44","freshness":"Live","receipt":""},
+ {"beat":4,"time":"2026-11-03T10:16:02","state":"running","row":"Publish brief as a draft PR","detail":"You approved at 10:16 · Coven is applying it · not done yet","freshness":"Live","receipt":""},
+ {"beat":5,"time":"2026-11-03T10:16:40","state":"committed","row":"Publish brief as a draft PR","detail":"Draft PR opened on astra/wand-onboarding","freshness":"Live","receipt":"rcpt-81c0"},
+ {"beat":6,"time":"2026-11-03T11:02:15","state":"reconnecting","row":"Summarize Wand support threads","detail":"Last known: clustering themes","freshness":"Stale since 11:02","receipt":""},
+ {"beat":7,"time":"2026-11-03T11:05:48","state":"reconciling","row":"Summarize Wand support threads","detail":"Core restarted at 11:04 · checking 2 runs against receipts","freshness":"Reconciling","receipt":""},
+ {"beat":8,"time":"2026-11-03T11:20:00","state":"running","row":"Add onboarding checklist to Wand","detail":"Handed to Modex · Coven-managed · observed here","freshness":"Live","receipt":""}
+]

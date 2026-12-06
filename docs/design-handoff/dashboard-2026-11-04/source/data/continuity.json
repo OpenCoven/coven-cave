@@ -1,0 +1,6 @@
+[
+ {"item_id":"rev14","kind":"Identity revision","at":"2026-10-21T16:10:00","change":"Ward: added must-ask before repo writes","provenance":"Edited by Val in ward.toml","certainty":"Recorded"},
+ {"item_id":"rev13","kind":"Identity revision","at":"2026-10-02T12:00:00","change":"Model changed for Astra","provenance":"Changed by Val in settings","certainty":"Recorded; behavior may differ from before"},
+ {"item_id":"m1","kind":"Memory","at":"2026-09-30T14:22:00","change":"Prefers primary sources over summaries","provenance":"Said by Val in Chat; confirmed","certainty":"Confirmed"},
+ {"item_id":"m2","kind":"Memory","at":"2026-10-28T09:05:00","change":"Wand targets recent macOS versions","provenance":"Read from repo README by Astra","certainty":"Unconfirmed: inferred"}
+]

@@ -138,7 +138,10 @@ export function createDeviceAccessGateway(options: {
     timer = null;
   }
   let managedObserved = false;
-  const actor = `desktop:${userInfo().username}`;
+  // Audit metadata is needed only for guarded desktop mutations. An OS account
+  // lookup failure must not prevent unrelated local app reads from starting;
+  // the mutation's existing error boundary still refuses without an actor.
+  const actor = () => `desktop:${userInfo().username}`;
 
   function closeLegacy() {
     for (const response of legacy) response.destroy();
@@ -234,7 +237,7 @@ export function createDeviceAccessGateway(options: {
             if (!Array.isArray(input.tailnets) || !input.tailnets.every((entry) => typeof entry === "string")) {
               throw new DeviceAccessError("invalid_request", "Expected a list of tailnets.", 400);
             }
-            await store.setAllowedTailnets(input.tailnets, actor);
+            await store.setAllowedTailnets(input.tailnets, actor());
             await currentPolicy();
             await revalidateActive();
             json(res, 200, { ok: true });
@@ -245,7 +248,7 @@ export function createDeviceAccessGateway(options: {
             if (input.decision !== "allowed" && input.decision !== "denied" && input.decision !== "revoked") {
               throw new DeviceAccessError("invalid_request", "Invalid device decision.", 400);
             }
-            const device = await store.decide(stringField(input.id), input.decision, actor);
+            const device = await store.decide(stringField(input.id), input.decision, actor());
             if (device.status !== "allowed") closeDevice(device.id);
             json(res, 200, { ok: true, device });
             return true;

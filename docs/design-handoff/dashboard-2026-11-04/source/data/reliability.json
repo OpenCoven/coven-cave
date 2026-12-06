@@ -1,0 +1,7 @@
+[
+ {"event_id":"e5","at":"2026-11-03T08:47:31","kind":"Recovery","event":"Recovery finished","detail":"3 runs confirmed from receipts; 1 outcome unknown","outcome":"Needs a look"},
+ {"event_id":"e4","at":"2026-11-03T08:47:20","kind":"Core","event":"Core started","detail":"studio-mac; client and core versions compatible","outcome":"OK"},
+ {"event_id":"e3","at":"2026-11-03T08:46:51","kind":"Core","event":"Core stopped","detail":"Restart requested for an update","outcome":"Expected"},
+ {"event_id":"e2","at":"2026-11-03T02:00:12","kind":"Backup","event":"Nightly backup","detail":"Store snapshot written and verified","outcome":"OK"},
+ {"event_id":"e1","at":"2026-11-03T02:00:00","kind":"Storage","event":"Storage check","detail":"Store integrity check passed","outcome":"OK"}
+]

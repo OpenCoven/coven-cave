@@ -1,0 +1,3 @@
+[
+ {"approval_id":"a1","run_id":"r2","familiar":"Astra","action":"Create a branch and open a draft pull request","target":"OpenCoven/docs, branch astra/wand-onboarding","host":"Coven core on studio-mac","scope":"Write repository contents on this one branch; no merge, no other branches","requested":"2026-11-03T10:14:12","expires":"2026-11-03T10:44:12","consequence":"Creates a draft PR that people in the org can see. You can undo it by closing the PR. Nothing is merged.","reversible":"Yes, by closing the PR","rule":"ward.toml: must ask before repo writes"}
+]

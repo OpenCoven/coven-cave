@@ -2253,7 +2253,9 @@ const hostname = loopbackHostname();
 const port = cavePort();
 
 ownStartupWorkerShutdown();
-const app = next({ dev, hostname, port });
+// Next supports an explicit Webpack dev path for hosts without FSEvents.
+// The default remains Turbopack; production builds are selected separately.
+const app = next({ dev, hostname, port, ...(dev && process.argv.includes("--webpack") ? { webpack: true } : {}) });
 const handle = app.getRequestHandler();
 // src/instrumentation.ts starts background services explicitly; routes load on demand.
 

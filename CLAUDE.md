@@ -199,6 +199,10 @@ Use the default browser for web-only work, not a Codex browser preview.
 
 ### Long-running dev-server memory
 
+On a host where Turbopack cannot start an FSEvent stream, the custom server also accepts `WATCHPACK_POLLING=1000 pnpm dev --webpack`. The optional Research and Submissions aliases use the same selected build profile in either bundler. Keep Node-only instrumentation imports inside the positive `NEXT_RUNTIME === "nodejs"` branch so the Webpack edge graph excludes them.
+
+The device gateway resolves the desktop username only when an authenticated local administration request is ready to write an audit event. Missing OS account metadata does not block shell startup or reads; identity-dependent mutations still refuse with the existing unavailable response and persist no substitute actor.
+
 Turbopack HMR generations, React dev debug capture, and Flight registries can
 retain memory during extended edit churn. The existing investigation found no
 Cave constructor among the leading retainers (issue #3803).
