@@ -241,3 +241,39 @@ test("arrow keys traverse a branched graph without changing selection", async ({
   await root.press("ArrowRight");
   await expect(lowerCard).toBeFocused();
 });
+
+test("returning to a historical step rechecks its live project and preserves the frame on failure", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  const at = "2026-12-01T12:00:00Z";
+  const step: ReplayStep = {
+    id: "review", title: "Review brief", projectId: "room", status: "backlog", owner: null,
+    needsHuman: false, requiresApproval: false, nextActor: null, startDate: null, endDate: null, dependencies: [],
+  };
+  let moved = false;
+  const boardWrites: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("/api/board") && request.method() !== "GET") boardWrites.push(request.method());
+  });
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: moved ? [{
+    ...step, projectId: "another-project", title: "Title in another project", priority: "medium",
+    createdAt: at, updatedAt: at, notes: "", labels: [], steps: [], links: [], github: [], asana: [],
+  }] : [] } }));
+  await page.route("**/api/board/replay?project=room", route => route.fulfill({ json: { stream: {
+    projectId: "room", epoch: "deleted", baseline: { sequence: 7, at, steps: [step] }, changes: [],
+  } } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  const replay = page.getByRole("region", { name: "Chart Room replay" });
+  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  await replay.getByLabel("Inspect a step").selectOption(step.id);
+  const openLive = replay.getByRole("button", { name: "Return to live step" });
+  await openLive.click();
+  await expect(replay.getByRole("alert")).toContainText("This step has been removed");
+  moved = true;
+  await openLive.click();
+  await expect(replay.getByRole("alert")).toContainText("no longer in the recorded project");
+  await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 7 · /);
+  await expect(replay.getByRole("region", { name: "Recorded step" })).toContainText(step.title);
+  await expect(replay.getByText("Title in another project")).toHaveCount(0);
+  expect(boardWrites).toEqual([]);
+});
