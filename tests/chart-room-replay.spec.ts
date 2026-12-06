@@ -379,6 +379,7 @@ test("the cycle briefing opens its members and restores keyboard focus", async (
   await briefing.click();
   await page.getByText("Why this?", { exact: true }).press("Enter");
   await expect(page.getByText("Task owner: navigator", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Tier: Dependency cycle.*Impact and time tied.*Task ID “0” came first in lexical order/)).toBeVisible();
   await page.getByText("Affected tasks (1)", { exact: true }).press("Enter");
   await expect(page.getByRole("listitem").filter({ hasText: "Review proposal" }).first()).toBeVisible();
   await briefing.click();

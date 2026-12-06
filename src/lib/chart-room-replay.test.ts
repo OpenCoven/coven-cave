@@ -58,6 +58,10 @@ test("dependency transitions name the blocker and keep evidence separate from it
     { kind: "Approval", text: "Created with approval required" },
     { kind: "Dependency", text: "Created with human dependency “Approve funding” (unresolved)" },
   ]);
+  const gated = { ...before, needsHuman: true, requiresApproval: true };
+  assert.deepEqual(replayEvents(gated, { ...gated, needsHuman: false }), [
+    { kind: "Status", text: "Human attention flag cleared" },
+  ]);
   const after = { ...base, dependencies: [{ ...dep, state: "resolved" as const, evidence: "Review receipt 17" }] };
   assert.deepEqual(replayEvents(before, after), [
     { kind: "Dependency", text: "“Approve funding”: unresolved → resolved" },

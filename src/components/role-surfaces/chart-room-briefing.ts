@@ -1,5 +1,11 @@
 import { earliestDueFollowUp, nextClosingWindow, type ChartProposal, type ChartStep } from "./chart-room-model.ts";
 
+const tierNames: Record<number, string> = {
+  1: "Approval or human dependency", 2: "Dependency cycle", 3: "Overdue external follow-up",
+  3.5: "Due external follow-up", 4: "Window closing within two days", 5: "Human attention",
+  6: "Prepared handoff", 7: "Window closing in three to six days", 8: "Inactive work", 9: "Graph suggestion",
+};
+
 type Finding = {
   step: ChartStep;
   tier: number;
@@ -93,6 +99,22 @@ export function leadingFinding(
       winnerIds = seen;
     }
   }
-  if (winner) winner.affected = steps.filter(step => winnerIds.has(step.id));
+  if (winner) {
+    winner.affected = steps.filter(step => winnerIds.has(step.id));
+    const peers = eligible.filter(candidate => candidate.step.id !== winner.step.id);
+    let decision = "";
+    if (peers.length) {
+      const sameImpact = peers.filter(candidate => candidate.downstream === winner.downstream);
+      if (!sameImpact.length) decision = " It leads this tier because more open tasks depend on it.";
+      else if (sameImpact.some(candidate => candidate.time === winner.time)) {
+        decision = ` Impact and time tied. Task ID “${winner.step.id}” came first in lexical order.`;
+      } else {
+        decision = Number.isFinite(winner.time) && sameImpact.every(candidate => !Number.isFinite(candidate.time))
+          ? " Impact tied. Only this task has a recorded ranking time."
+          : " Impact tied. This task has the earliest ranking time.";
+      }
+    }
+    winner.reason = `Tier: ${tierNames[winner.tier]}. ${winner.reason}${decision}`;
+  }
   return winner;
 }
