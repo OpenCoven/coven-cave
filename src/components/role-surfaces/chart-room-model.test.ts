@@ -890,6 +890,8 @@ test("Astra briefing ranks consequences, distinct transitive impact, time and le
   const cycle = [step("loop-a", { needs: ["loop-b"] }), step("loop-b", { needs: ["loop-a"] })];
   assert.equal(lead([flag, wait])?.step.id, "wait");
   assert.equal(lead([flag, ...cycle, wait])?.tier, 2);
+  assert.equal(lead([...cycle].reverse())?.step.id, "loop-a");
+  assert.equal(lead([cycle[0], { ...cycle[1], updatedAt: "2019-01-01" }])?.step.id, "loop-b");
   assert.equal(lead([...cycle, wait, gate])?.step.id, "gate");
   const urgent = step("soon", { endDate: "2026-12-08" });
   const later = step("later", { endDate: "2026-12-09" });

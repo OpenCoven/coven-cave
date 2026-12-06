@@ -498,6 +498,7 @@ export type ChartProposalKind = "cycle" | "backwards" | "unblocked" | "stalled";
 export type ChartProposal = {
   id: string;
   kind: ChartProposalKind;
+  cycleMembers?: readonly string[];
   /** The step the repair acts on. */
   stepId: string;
   text: string;
@@ -589,6 +590,7 @@ export function chartProposals(steps: readonly ChartStep[]): ChartProposal[] {
     out.push({
       id: `cycle:${key}`,
       kind: "cycle",
+      cycleMembers: loop,
       stepId: loop[0],
       text: describeCycle(loop, byId),
       action: cut

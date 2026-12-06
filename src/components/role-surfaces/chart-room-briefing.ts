@@ -57,11 +57,13 @@ export function leadingFinding(
     }
   }
   for (const proposal of proposals) {
-    const step = byId.get(proposal.stepId);
-    if (!step || step.stage === "done" || step.state === "done") continue;
-    add(step, proposal.kind === "cycle" ? 2 : 9, Date.parse(step.updatedAt), proposal.text,
-      proposal.kind === "cycle" ? "Recorded dependencies form a closed loop." : "The recorded dependency graph supports this finding.",
-      proposal.kind === "cycle" ? "Inspect cycle" : "Inspect step");
+    for (const id of proposal.cycleMembers ?? [proposal.stepId]) {
+      const step = byId.get(id);
+      if (!step || step.stage === "done" || step.state === "done") continue;
+      add(step, proposal.kind === "cycle" ? 2 : 9, Date.parse(step.updatedAt), proposal.text,
+        proposal.kind === "cycle" ? "Recorded dependencies form a closed loop." : "The recorded dependency graph supports this finding.",
+        proposal.kind === "cycle" ? "Inspect cycle" : "Inspect step");
+    }
   }
   for (const { step, ageDays, thresholdDays } of inactive) {
     add(step, 8, Date.parse(step.updatedAt), `${step.title} · ${ageDays} days since update · ${thresholdDays}-day threshold`,
