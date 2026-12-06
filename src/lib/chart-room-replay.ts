@@ -46,7 +46,7 @@ function validReplayEvidence(step: ReplayStep): boolean {
   return claims == null || (Array.isArray(claims) && claims.every(claim => claim &&
     ["claimed", "acknowledged", "verified"].includes(claim.state) && text(claim.id) &&
     text(claim.subject) && (claim.operatorVerifiedWithoutSource === true
-      ? claim.state === "claimed" && claim.source === "" : text(claim.source)) && text(claim.observer) && text(claim.revision) && timestamp(claim.observedAt)));
+      ? claim.state === "claimed" && claim.source === "" : claim.operatorVerifiedWithoutSource === undefined && text(claim.source)) && text(claim.observer) && text(claim.revision) && timestamp(claim.observedAt)));
 }
 
 export function replayMatchesProject(stream: ProjectReplay, projectId: string | null): boolean {

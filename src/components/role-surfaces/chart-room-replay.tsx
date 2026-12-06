@@ -265,7 +265,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
         })}
       </svg>
     </div>
-    {frame.some(step => step.dependencies.some(dep => dep.taskId && stepsById.has(dep.taskId))) && <small>Arrows point to dependent tasks. Dashed lines show unresolved dependencies. Solid lines show resolved dependencies.</small>}
+    {frame.some(step => step.dependencies.some(dep => dep.taskId && stepsById.has(dep.taskId))) && <small>Arrows point to dependent tasks. Dashed lines show unresolved dependencies. Solid lines show resolved dependencies.{frame.some(step => step.dependencies.some(dep => dep.state === "waived" && dep.taskId && stepsById.has(dep.taskId))) && " Dotted lines show waived dependencies."}</small>}
     <label>Inspect a step <select ref={inspectorSelect} value={chosen?.id ?? ""} onChange={e => { setPlaying(false); setSelected(e.target.value); }}>
       <option value="">Choose a step</option>{frame.map(step => <option key={step.id} value={step.id}>{step.title}</option>)}
     </select></label>

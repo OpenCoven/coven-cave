@@ -7,6 +7,7 @@
 .cr-replay-map { overflow: auto; max-height: 50vh; border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2); }
 .cr-replay-map :is(line, .cr-replay-return-edge) { fill: none; stroke: var(--muted-foreground); }
 .cr-replay-map :is(line, .cr-replay-return-edge)[data-state="unresolved"] { stroke-dasharray: 5 4; }
+.cr-replay-map :is(line, .cr-replay-return-edge)[data-state="waived"] { stroke-dasharray: 1 4; stroke-linecap: round; }
 .cr-replay-map rect { fill: var(--bg-raised); stroke: var(--border); }
 .cr-replay-map [data-changed="true"] rect { stroke: var(--foreground); stroke-width: 2; }
 .cr-replay-map g[role="button"] { cursor: pointer; }

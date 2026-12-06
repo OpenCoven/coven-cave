@@ -128,7 +128,11 @@ test("replay verifies claim provenance and prepared handoff fields when present"
   }
   assert.equal(admits({}), true);
   assert.equal(admits({ claims: [claim], handoff }), true);
+  const unsourced = { ...claim, state: "claimed", source: "", operatorVerifiedWithoutSource: true };
+  assert.equal(admits({ claims: [unsourced] }), true);
   for (const fields of [
+    { claims: [{ ...claim, operatorVerifiedWithoutSource: "true" }] },
+    { claims: [{ ...unsourced, state: "verified" }] },
     { claims: [null] }, { claims: [{}] }, { claims: [{ ...claim, source: "" }] },
     { claims: [{ ...claim, observedAt: "unknown" }] }, { claims: [{ ...claim, state: "accepted" }] },
     { handoff: { ...handoff, state: "sent" } }, { handoff: { ...handoff, recipient: {} } },
