@@ -15,11 +15,11 @@ import "@/styles/familiar-settings-navigation.css";
 export type { FamiliarSettingsTab } from "@/lib/chat-tab-events";
 
 const SETTINGS_TABS = [
-  { id: "identity", label: "Identity", description: "Name, role, and appearance." },
-  { id: "brain", label: "Brain", description: "Runtime, model, voice, and tools." },
-  { id: "memory", label: "Memory", description: "Durable memory and daily notes." },
-  { id: "vault", label: "Vault", description: "Credentials available to this familiar." },
-  { id: "chat", label: "Chat", description: "Shared chat preferences for your Cave." },
+  { id: "identity", label: "Identity", icon: "ph:user-circle", description: "Name, role, and appearance." },
+  { id: "brain", label: "Brain", icon: "ph:brain", description: "Runtime, model, voice, and tools." },
+  { id: "memory", label: "Memory", icon: "ph:books", description: "Durable memory and daily notes." },
+  { id: "vault", label: "Vault", icon: "ph:key", description: "Credentials available to this familiar." },
+  { id: "chat", label: "Chat", icon: "ph:chat-circle-dots", description: "Conversation preferences across familiars." },
 ] as const;
 type VisibleTab = typeof SETTINGS_TABS[number]["id"];
 
@@ -78,10 +78,10 @@ function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, o
   return (
     <section className="familiar-tab__settings" aria-label={`Settings for ${familiar.display_name}`}>
       <div className="familiar-settings-nav">
-        <h3 className="familiar-tab__card-title">Settings</h3>
+        <span className="familiar-settings-nav__label" aria-hidden>Settings sections</span>
         <div className="familiar-settings-nav__wide">
           <Tabs<FamiliarSettingsTab> orientation="vertical" size="sm" idPrefix={idPrefix}
-            ariaLabel="Familiar settings" value={displayedTab} onChange={select} items={SETTINGS_TABS} />
+            ariaLabel="Familiar settings" className="familiar-settings-nav__tabs" value={displayedTab} onChange={select} items={SETTINGS_TABS} />
         </div>
         <label className="familiar-settings-nav__compact">
           <span className="sr-only">Settings section</span>
@@ -93,7 +93,10 @@ function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, o
       </div>
       <div className="familiar-settings-content">
         <header className="familiar-settings-content__heading">
-          <h4>{current.label}</h4>
+          <div className="familiar-settings-content__title">
+            <h3>{current.label}</h3>
+            <span className="familiar-settings-content__scope">{displayedTab === "chat" ? "Entire workspace" : familiar.display_name}</span>
+          </div>
           <p>{current.description}</p>
         </header>
         <div ref={body} className="familiar-tab__settings-body familiar-studio__body"

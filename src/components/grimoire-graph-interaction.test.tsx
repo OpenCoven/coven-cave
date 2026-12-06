@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 // @ts-expect-error -- react-test-renderer has no bundled declarations.
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { GrimoireGraphView } from "./grimoire-graph-view";
@@ -66,7 +66,7 @@ function textContent(node: unknown): string {
   if (node && typeof node === "object" && "children" in node) return (node.children as unknown[]).map(textContent).join("");
   return "";
 }
-function button(text: string) { return root!.root.findAllByType("button").find((node: unknown) => textContent(node).trim() === text)!; }
+function button(text: string) { return root!.root.findAllByType("button").find((node: ReactTestInstance) => (node.props["aria-label"] ?? textContent(node).trim()) === text)!; }
 function chooseOption(label: string, option: string) {
   act(() => root!.root.findByProps({ "aria-label": label }).props.onClick({ detail: 1 }));
   act(() => button(option).props.onClick());
@@ -138,7 +138,7 @@ test("a 2D selection flight stays continuous and centered when the explorer resi
     canvasProps().onPointerDown(pointer("pointerdown", 1, x, y));
     canvasProps().onPointerUp(pointer("pointerup", 1, x, y));
   });
-  expect(button("Hide explorer")).toBeDefined();
+  expect(button("Collapse explorer")).toBeDefined();
   frame(1200);
   const before = [...arcs[0]];
   viewport.width = 450;
@@ -224,7 +224,7 @@ for (const modifier of ["metaKey", "ctrlKey"]) {
     act(() => root!.unmount());
     root = undefined;
     mount(graph, { initialNavigation: navigation });
-    expect(button(explorerOpen ? "Hide explorer" : "Explore")).toBeDefined();
+    expect(button(explorerOpen ? "Collapse explorer" : "Explore")).toBeDefined();
   });
 
   test(`${modifier} drag over a node pans without moving or opening it`, () => {
