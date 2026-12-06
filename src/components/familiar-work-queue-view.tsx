@@ -577,7 +577,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
     if (!readinessUnavailable && readiness?.code === "no-project") {
       return (
         <div ref={queueSurfaceRef} className="fwq" tabIndex={-1}>
-          <div className="fwq-body fwq-setup workspace-empty-field">
+          <div className="fwq-body fwq-setup" data-empty-workspace>
             <Card className="fwq-setup-card">
               <CardContent className="fwq-setup-content">
                 <span className="fwq-setup-icon" aria-hidden><Icon name="ph:git-branch" width={22} /></span>

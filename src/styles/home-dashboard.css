@@ -24,7 +24,6 @@
 .home-dash--embed {
   flex: 1;
   min-height: 0;
-  background: var(--bg-base);
   overflow: hidden;
   container: chat-entry / inline-size;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/empty-workspace.css";
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useShowThinking } from "@/lib/reasoning-visibility";
 import { DisclosurePanel } from "@/components/ui/disclosure";
@@ -8006,6 +8007,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // before the daemon assigns a session id. The new-chat dashboard disappears
   // as soon as that happens, so move the same composer into the reply dock.
   const inlineComposer = sessionId === null && turns.length === 0;
+  const showEmptyBackground = !flowTranscriptFallback && (inlineComposer || (historyState === "loaded" && turns.length === 0));
   const guidanceLabel = firstUse.payload?.state.step !== "complete" ? "Continue introduction" : firstUse.payload.resolution.kind === "repair" ? "Review default context" : "Working with familiars";
   const historyDenied = historyState === "denied";
   const offlineReadOnly = historyState === "offline" || historyDenied || flowBackedSession;
@@ -9032,6 +9034,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ref={scrollRef}
         tabIndex={0}
         className="cave-chat-transcript relative h-full min-h-0 overflow-y-auto"
+        data-empty-workspace={showEmptyBackground || undefined}
         onDragOver={!offlineReadOnly && familiarDrag ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setDropHover(true); } : undefined}
         onDragLeave={!offlineReadOnly && familiarDrag ? () => setDropHover(false) : undefined}
         onDrop={!offlineReadOnly && familiarDrag ? handleFamiliarDrop : undefined}
