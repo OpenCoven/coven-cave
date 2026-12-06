@@ -37,4 +37,27 @@ assert.match(
 );
 assert.doesNotMatch(css, /\.shell-nav-panel:has\(> \.shell-nav--peek\)/, "peek overlay CSS is removed");
 
+// #6687: the icon-only rail reads as one step below the panel floor in every
+// palette. It derives from --bg-panel, as --bg-sunken does from --bg-base, so
+// no theme needs its own value; light surfaces take a smaller step.
+const titlebarCss = readFileSync(
+  new URL("../styles/desktop-titlebar.css", import.meta.url),
+  "utf8",
+);
+assert.match(
+  titlebarCss,
+  /\n  \.shell-compact-nav \{[^}]*background: color-mix\(in oklch, var\(--bg-panel\) 88%, black\);/,
+  "the collapsed rail is darker than the panel floor it sits beside",
+);
+assert.match(
+  titlebarCss,
+  /:root\[data-mode="light"\] \.shell-compact-nav \{\s*background: color-mix\(in oklch, var\(--bg-panel\) 96%, black\);/,
+  "light mode darkens the collapsed rail by a smaller step",
+);
+assert.match(
+  titlebarCss,
+  /\.shell-nav-panel > \.shell-nav:not\(\.shell-nav--rail\) \{[^}]*background: var\(--bg-panel\);/,
+  "the expanded navigation keeps the panel floor",
+);
+
 console.log("sidepanel-nav-peek.test.ts: ok");
