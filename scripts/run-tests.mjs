@@ -2374,6 +2374,7 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+  "src/app/api/chat/groups/route.test.ts",
   "src/lib/server/familiar-workspace-projects.test.ts",
   "src/lib/chat-loading-recovery.test.ts",
   "src/lib/signal-sweep-identity.test.ts",

@@ -1019,7 +1019,9 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
           signal: AbortSignal.any([signal, replyController.signal]),
         });
         if (!res.ok || !res.body) {
-          apply((r) => applyGroupEvent(r, { kind: "error", message: `request failed (${res.status})` }));
+          const failure = !res.ok ? await res.json().catch(() => null) : null;
+          const message = typeof failure?.error === "string" ? failure.error : `Request failed (${res.status}).`;
+          apply((r) => applyGroupEvent(r, { kind: "error", message }));
           return settled;
         }
         readingReply = true;

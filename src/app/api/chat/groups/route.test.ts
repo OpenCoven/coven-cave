@@ -24,7 +24,7 @@ test("shared Group Chat persists and fences recovery by the original project gra
     const { GET, POST } = await import("./route.ts");
     const { createProject } = await import("../../../../lib/cave-projects.ts");
     const { saveConversation } = await import("../../../../lib/cave-conversations.ts");
-    const { claimGroupReply, GroupChatStoreError } = await import("../../../../lib/server/group-chat-store.ts");
+    const { claimGroupReply, GroupChatStoreError, recordGroupReplyRejection } = await import("../../../../lib/server/group-chat-store.ts");
     const { grantProjectToFamiliar, revokeProjectFromFamiliar } = await import("../../../../lib/project-permissions.ts");
     const projectRoot = path.join(root, "project");
     await mkdir(projectRoot);
@@ -76,6 +76,10 @@ test("shared Group Chat persists and fences recovery by the original project gra
     assert.deepEqual(first, second);
     assert.deepEqual(first.transcript.map((turn: { status?: string }) => turn.status ?? "user"), ["user", "done", "streaming"]);
     assert.equal(first.transcript[1].text, "Amber finished");
+    await recordGroupReplyRejection(group.id, birch.runId, "The runtime could not start this reply.");
+    const refusal = await (await request()).json();
+    assert.equal(refusal.transcript[2].status, "error");
+    assert.equal(refusal.transcript[2].error, "The runtime could not start this reply.");
     assert.equal((await GET(makeRequest({ host: "elsewhere.invalid", id: group.id }))).status, 403);
     await revokeProjectFromFamiliar({ familiarId: "birch", projectId: project.id });
     const denied = await request();

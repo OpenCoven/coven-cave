@@ -20,6 +20,7 @@ type Dispatch = {
   sessionId: string;
   createdAt: string;
   claimedAt?: string;
+  rejection?: string;
 };
 
 type Exchange = {
@@ -196,7 +197,17 @@ export async function claimGroupReply(id: string, runId: string, familiarId: str
   });
 }
 
+export async function recordGroupReplyRejection(id: string, runId: string, reason: string) {
+  return mutateStore(async store => {
+    const room = requireRoom(store, id);
+    const reply = room.exchanges.flatMap(exchange => exchange.replies)
+      .find(item => item.runId === runId && item.claimedAt);
+    if (reply) reply.rejection = reason;
+  });
+}
+
 function dispatchActive(dispatch: Dispatch): boolean {
+  if (dispatch.rejection) return false;
   const buffer = getRunBufferStatus(dispatch.runId);
   return buffer ? !buffer.done : Date.now() - Date.parse(dispatch.claimedAt ?? dispatch.createdAt) < ADMISSION_GRACE_MS;
 }
@@ -222,6 +233,7 @@ export async function reserveGroupRetry(id: string, expectedRevision: number, re
     reply.runId = randomUUID();
     reply.createdAt = new Date().toISOString();
     delete reply.claimedAt;
+    delete reply.rejection;
     return { reply, revision: ++room.revision };
   });
 }
@@ -235,7 +247,8 @@ function formatReply(exchange: Exchange, dispatch: Dispatch): GroupReply {
     runId: dispatch.runId,
     sessionId: dispatch.claimedAt ? dispatch.sessionId : null,
     text: "",
-    status: dispatch.claimedAt ? "streaming" : "queued",
+    status: dispatch.rejection ? "error" : dispatch.claimedAt ? "streaming" : "queued",
+    error: dispatch.rejection,
     createdAt: dispatch.createdAt,
   };
 }

@@ -392,7 +392,7 @@ import {
   resolveFamiliarWorkspace,
   shouldRetryBlankCopilotResume,
 } from "./chat-send-runtime";
-import { claimGroupReply, GroupChatStoreError } from "@/lib/server/group-chat-store";
+import { claimGroupReply, GroupChatStoreError, recordGroupReplyRejection } from "@/lib/server/group-chat-store";
 import { isLocalOrigin } from "@/lib/server/local-origin";
 import { resolveOpenClawGatewayOutcome } from "./openclaw-gateway-outcome";
 
@@ -863,6 +863,7 @@ function finalizeRuntimeHandoff(
 }
 
 type ChatRunAdmission = {
+  groupReply?: { roomId: string; runId: string };
   handle: ChatRunHandle | null;
   streamOwnsAdmission: boolean;
   transportRegistered: boolean;
@@ -2039,7 +2040,18 @@ async function postChat(
     handle: null, streamOwnsAdmission: false, transportRegistered: false,
   };
   try {
-    return await postAdmittedChat(req, dependencies, admission, surfaceOrigin);
+    const response = await postAdmittedChat(req, dependencies, admission, surfaceOrigin);
+    if (!response.ok && admission.groupReply) {
+      const { roomId, runId } = admission.groupReply;
+      const failure = await response.clone().json().catch(() => null);
+      const message = typeof failure?.error === "string" ? failure.error.slice(0, 1_024) : "This reply could not start.";
+      try {
+        await recordGroupReplyRejection(roomId, runId, message);
+      } catch (error) {
+        console.warn("[group-chat] could not record reply refusal", error);
+      }
+    }
+    return response;
   } finally {
     if (!admission.streamOwnsAdmission && admission.handle) unregisterChatRun(admission.handle);
   }
@@ -2181,6 +2193,7 @@ async function postAdmittedChat(
       body.startNewConversation = true;
       body.noProject = false;
       groupAdmission = true;
+      admission.groupReply = { roomId: body.groupRoomId, runId: body.runId };
     } catch (error) {
       if (error instanceof GroupChatStoreError) {
         return Response.json({ ok: false, error: error.message }, { status: error.status });
