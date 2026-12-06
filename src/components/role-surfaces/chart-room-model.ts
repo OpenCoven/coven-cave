@@ -161,7 +161,7 @@ export function stepState(
 }
 
 /** Describe recorded dependencies without promising permission to dispatch. */
-export function graphStatusLabel(step: ChartStep): string {
+export function graphStatusLabel(step: ChartStep, scopedIds?: ReadonlySet<string>): string {
   if (step.stage === "done") return "Done";
   if (step.readiness === "cyclic") return "Dependency cycle";
   if (step.requiresApproval) return "Awaiting approval";
@@ -171,6 +171,7 @@ export function graphStatusLabel(step: ChartStep): string {
   if (step.needsHuman) return "Needs a person";
   if (step.readiness === "incomplete") return "Blocker details incomplete";
   if (step.readiness === "waiting") return "Waiting on dependency";
+  if (step.missingPrerequisite || (scopedIds && step.needs.some(id => !scopedIds.has(id)))) return "Prerequisite unavailable";
   if (step.state === "running") return "Running";
   if (step.stage === "review") return "In review";
   if (step.readiness === "ready") return "Dependencies clear";

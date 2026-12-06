@@ -1092,6 +1092,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       return (
         <ChartRoomGraph
           steps={scoped}
+          scopedIds={scopedIds}
           layout={graph}
           selectedId={state.selectedId}
           chain={chainIds}

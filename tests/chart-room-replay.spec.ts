@@ -383,6 +383,7 @@ test("a scheduled task with an unavailable prerequisite routes to Board review",
   const landed = { ...draft, id: "landed", title: "Prepare proposal", status: "done", dependencies: [] };
   await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [draft, landed] } }));
   await page.goto("/?mode=surface:navigator-chart-room");
+  await expect(page.locator('button[data-step-id="draft"]')).toContainText("Prerequisite unavailable");
   await page.getByRole("button", { name: "Inspect schedule" }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Step — Review synthetic proposal" });
   await expect(dialog.getByText(/A prerequisite is unavailable in this view/)).toBeVisible();

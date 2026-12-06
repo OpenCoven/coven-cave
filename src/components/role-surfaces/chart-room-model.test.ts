@@ -542,6 +542,7 @@ test("a visible completed parent cannot establish completion of an unavailable p
   ]) {
     const visible = [landed, task];
     assert.equal(chartProposals(visible).some(p => p.kind === "unblocked"), false);
+    assert.equal(graphStatusLabel(task, new Set(visible.map(step => step.id))), "Prerequisite unavailable");
     const recommendation = stepRecommendation(task, visible);
     assert.match(recommendation.text, /prerequisite is unavailable/);
     assert.deepEqual(recommendation.action, { type: "review-card", stepId: "draft" });
@@ -826,7 +827,7 @@ test("graph labels keep unresolved approval, incomplete blockers and clear depen
     card("clear"),
     card("complete", { status: "done", nextStep: { requiresApproval: true } }),
   ], "2026-07-31");
-  assert.deepEqual(steps.map(graphStatusLabel), ["Awaiting approval", "Blocker details incomplete", "Dependencies clear", "Done"]);
+  assert.deepEqual(steps.map(step => graphStatusLabel(step)), ["Awaiting approval", "Blocker details incomplete", "Dependencies clear", "Done"]);
 });
 
 test("a finished parent cannot clear an independent approval or external wait", () => {

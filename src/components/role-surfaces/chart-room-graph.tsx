@@ -18,6 +18,7 @@ export type RouteVisibility = "dim" | "hide" | "show";
 
 export function ChartRoomGraph({
   steps,
+  scopedIds,
   layout,
   selectedId,
   chain,
@@ -37,6 +38,7 @@ export function ChartRoomGraph({
   onReset,
 }: {
   steps: readonly ChartStep[];
+  scopedIds: ReadonlySet<string>;
   layout: GraphLayout;
   selectedId: string | null;
   chain: ReadonlySet<string>;
@@ -172,7 +174,7 @@ export function ChartRoomGraph({
             >
               <span className="cr-node__title">{step.title}</span>
               <span className="cr-node__top">
-                <span className="cr-state" data-state={step.state}>{graphStatusLabel(step)}</span>
+                <span className="cr-state" data-state={step.state}>{graphStatusLabel(step, scopedIds)}</span>
                 <ChartDot color={projectColor(step.project)} />
                 <span className="cr-mono">{projectName(step.project)}</span>
               </span>
