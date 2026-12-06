@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { completedFirstUsePayload } from "./fixtures/first-use";
 
 // #6451: a folder that holds Cave's private state can't get Write. Projects
 // and Access groups flag a Write grant made before that rule and skip Write
@@ -6,7 +7,8 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 // names the folder and grant behind a refused Full access turn and opens
 // Projects at that project.
 //
-// Daemon-less (COVEN_CAVE_E2E=1): every API is a scoped page.route mock.
+// Daemon-less (COVEN_CAVE_E2E=1): every API is a scoped page.route mock,
+// including a completed first-use journey (an unverified one holds every send).
 // Listed in MOBILE_SURFACE_SPECS so it runs on desktop, Pixel 5 and iPhone 13.
 
 const ISO = "2026-11-11T09:00:00.000Z";
@@ -53,6 +55,19 @@ async function setup(page: Page, options: {
     localStorage.setItem("cave:chat-composer-controls:v1", JSON.stringify({ permissionMode: "full" }));
     if (pane) localStorage.setItem("cave:projects:pane", pane);
   }, options.pane ?? null);
+  // An already-introduced installation whose saved context is the chat's own
+  // project. The grant route keeps this file's mock below.
+  const firstUse = completedFirstUsePayload({
+    project: PROJECTS[2], familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full",
+  });
+  await page.route("**/api/onboarding/journey**", (route) => {
+    const request = route.request();
+    if (request.method() !== "GET") return route.fulfill({ status: 403, json: { ok: false, error: "This fixture has already completed its introduction." } });
+    const familiarId = new URL(request.url()).searchParams.get("runtimeFamiliarId");
+    return route.fulfill({ json: familiarId
+      ? { ok: true, runtime: { familiarId, harness: "claude", transport: "local", state: "ready" } }
+      : { ok: true, ...firstUse } });
+  });
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: {
     ok: true,
     familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" }],
