@@ -14,6 +14,7 @@ export function projectReplaySteps(cards: readonly Card[]) {
     needsHuman: card.needsHuman === true,
     requiresApproval: card.nextStep?.requiresApproval === true,
     nextActor: card.nextStep?.actorFamiliarId ?? null,
+    nextInstruction: card.nextStep?.summary ?? null,
     startDate: card.startDate ?? null,
     endDate: card.endDate ?? null,
     ...(card.dependencies != null && (!Array.isArray(card.dependencies) || card.dependencies.some(dep => !dep || typeof dep !== "object"))
@@ -27,7 +28,8 @@ export function projectReplaySteps(cards: readonly Card[]) {
   }));
 }
 
-export type ReplayStep = ReturnType<typeof projectReplaySteps>[number];
+type ProjectedStep = ReturnType<typeof projectReplaySteps>[number];
+export type ReplayStep = Omit<ProjectedStep, "nextInstruction"> & { nextInstruction?: string | null };
 export type ReplayRevision = { sequence: number; at: string; steps: ReplayStep[] };
 export type ProjectReplay = {
   projectId: string | null;
@@ -54,7 +56,7 @@ export function replayMatchesProject(stream: ProjectReplay, projectId: string | 
     [stream.baseline, ...stream.changes].every(revision => Number.isSafeInteger(revision?.sequence) && revision.sequence >= 0 &&
       typeof revision.at === "string" && Number.isFinite(Date.parse(revision.at)) && Array.isArray(revision.steps) &&
       revision.steps.every(step => step?.projectId === projectId && typeof step.id === "string" &&
-        typeof step.title === "string" && validReplayEvidence(step) && Array.isArray(step.dependencies) &&
+        typeof step.title === "string" && (step.nextInstruction == null || typeof step.nextInstruction === "string") && validReplayEvidence(step) && Array.isArray(step.dependencies) &&
         step.dependencies.every(dep => dep && typeof dep.id === "string" && typeof dep.label === "string" &&
           ["task", "github", "human", "credential", "service", "execution", "external"].includes(dep.kind) &&
           ["unresolved", "resolved", "waived"].includes(dep.state) &&
@@ -118,7 +120,7 @@ export function captureBoardReplay(previous: BoardReplay | undefined, before: re
   return { version: 1, projects };
 }
 
-export type ReplayEventKind = "Task" | "Status" | "Owner" | "Approval" | "Schedule" | "Dependency" | "Evidence" | "Handoff";
+export type ReplayEventKind = "Task" | "Next step" | "Status" | "Owner" | "Approval" | "Schedule" | "Dependency" | "Evidence" | "Handoff";
 type ReplayEvent = { kind: ReplayEventKind; text: string };
 
 export function replayEvents(previous: ReplayStep | undefined, step: ReplayStep): ReplayEvent[] {
@@ -142,6 +144,11 @@ export function replayEvents(previous: ReplayStep | undefined, step: ReplayStep)
     if (previous.needsHuman !== step.needsHuman) add("Status", step.needsHuman ? "Human attention requested" : "Human attention flag cleared");
     if (previous.startDate !== step.startDate) add("Schedule", `Start: ${previous.startDate ?? "unset"} → ${step.startDate ?? "unset"}`);
     if (previous.endDate !== step.endDate) add("Schedule", `End: ${previous.endDate ?? "unset"} → ${step.endDate ?? "unset"}`);
+  }
+  if (step.nextInstruction && previous?.nextInstruction !== step.nextInstruction) {
+    add("Next step", `Recorded instruction: ${step.nextInstruction}`);
+  } else if (previous?.nextInstruction && step.nextInstruction === null) {
+    add("Next step", "Recorded instruction cleared");
   }
   if (step.handoff && previous?.handoff?.id !== step.handoff.id) add("Handoff", `Prepared for ${step.handoff.recipient}. ${step.handoff.sender} owns sending.`);
   const priorClaims = new Map(previous?.claims?.map(claim => [claim.id, claim]));

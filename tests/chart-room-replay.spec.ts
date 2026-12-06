@@ -492,6 +492,7 @@ test("replay distinguishes waiving a prerequisite from resolving it across revis
   };
   const dependent = (state: "unresolved" | "waived" | "resolved"): ReplayStep => ({
     ...parent, id: "submit", title: "Submit proposal",
+    nextActor: "Reviewer", nextInstruction: state === "waived" ? "Record the waiver" : null,
     dependencies: [{ id: "approval", kind: "task", state, taskId: parent.id,
       primary: true, label: "Proposal review", evidence: null }],
   });
@@ -514,7 +515,12 @@ test("replay distinguishes waiving a prerequisite from resolving it across revis
   await slider.press("ArrowRight");
   await expect(replay.locator('line[data-state="waived"]')).toHaveCSS("stroke-dasharray", "1px, 4px");
   await expect(waiverLegend).toBeVisible();
+  await replay.getByLabel("Inspect a step").selectOption("submit");
+  const nextStep = replay.getByRole("group", { name: "Recorded next step" });
+  await expect(nextStep).toContainText("Record the waiver");
+  await expect(nextStep).toContainText("Assigned to: Reviewer");
   await slider.press("ArrowRight");
+  await expect(nextStep).not.toContainText("Record the waiver");
   await expect(replay.locator('line[data-state="resolved"]')).toHaveCSS("stroke-dasharray", "none");
   await expect(waiverLegend).toHaveCount(0);
 });

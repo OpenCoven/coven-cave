@@ -155,3 +155,19 @@ test("the first recorded task frame exposes its existing evidence, dates and pen
   ]);
   assert.deepEqual(replayEvents(step, step), []);
 });
+
+test("instruction-only edits create seekable revisions without inventing earlier instructions", () => {
+  const first = card("a", "p", "Review");
+  const step = { summary: "Request a reviewer", origin: "human" as const, requiresApproval: true, updatedAt: at };
+  const assigned = { ...first, nextStep: step };
+  const revised = { ...assigned, nextStep: { ...step, summary: "Confirm the review date" } };
+  const initial = captureBoardReplay(undefined, [], [assigned], at, epoch);
+  const journal = captureBoardReplay(initial, [assigned], [revised], at, epoch);
+  const earlier = replayFrame(journal.projects[0], 1)[0];
+  const later = replayFrame(journal.projects[0], 2)[0];
+  assert.equal(earlier.nextInstruction, step.summary);
+  assert.deepEqual(replayEvents(earlier, later), [{ kind: "Next step", text: "Recorded instruction: Confirm the review date" }]);
+  const legacy = { ...earlier };
+  delete legacy.nextInstruction;
+  assert.deepEqual(replayEvents(earlier, legacy), []);
+});
