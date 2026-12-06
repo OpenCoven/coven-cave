@@ -89,6 +89,36 @@
 
 .board-clear-confirm { display:flex; gap:6px; }
 
+.board-header-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.board-header-navigation .board-token-search {
+  flex: 1 1 12rem;
+  max-inline-size: 26rem;
+  min-inline-size: 0;
+}
+.board-header .ui-view-header-search {
+  min-inline-size: 0;
+}
+.board-header .board-view-toggle,
+.board-header .board-group-toggle {
+  border-radius: var(--radius-control);
+}
+@container board (max-width: 1100px) {
+  .board-header.ui-view-header {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  .board-header .ui-view-header-actions {
+    flex-wrap: wrap;
+  }
+}
+
 /* Tasks|Queue segment tabs (shared Tabs, variant=segment) — matched to the
    bordered segment groups: hairline container, rounded active pill. */
 .board-header-tabs { flex:0 0 auto; height:calc(var(--board-control-h,34px) + 2px); padding:2px; border-radius:6px; }

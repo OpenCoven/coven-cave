@@ -309,7 +309,7 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
   const resolvedFamiliars = useResolvedFamiliars(familiars, { includeArchived: true });
   const familiarById = useMemo(() => new Map(resolvedFamiliars.map((f) => [f.id, f])), [resolvedFamiliars]);
   const sessionById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
-  const showSwimlanes = true;
+  const showSwimlanes = groupBy !== "status";
 
   const grouped = (gc: Card[]) => {
     const m = new Map<CardStatus, Card[]>();
@@ -490,7 +490,7 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
   return (
     <div ref={rootRef} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflowY: showSwimlanes ? "auto" : "hidden" }}>
       {groups.map(({ key, label, cards: gc }) => {
-        const isCollapsed = collapsedGroups.has(key);
+        const isCollapsed = showSwimlanes && collapsedGroups.has(key);
         const grpGrouped = grouped(gc);
         // Project lanes lead with the project's identity tile (image/monogram);
         // the "No project" lane and familiar/status grouping stay text-only.
@@ -498,8 +498,7 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
           groupBy === "project" && key !== NO_PROJECT_KEY
             ? projects.find((p) => p.id === key)
             : undefined;
-        const isStatusGroup = groupBy === "status"; // single-group, full-height
-        const isMultiSwimlane = showSwimlanes && !isStatusGroup;
+        const isMultiSwimlane = showSwimlanes;
         return (
           <div key={key} className={isMultiSwimlane ? "board-swimlane" : ""} style={isMultiSwimlane ? {} : { display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
             {showSwimlanes && (

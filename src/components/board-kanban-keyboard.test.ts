@@ -83,3 +83,6 @@ assert.match(source, /board-swimlane-toggle/, "swimlane toggle is a button");
 assert.match(source, /aria-expanded=\{!isCollapsed\}/, "swimlane toggle announces expanded state");
 
 console.log("board-kanban-keyboard.test.ts OK");
+
+assert.match(source, /const showSwimlanes = groupBy !== "status";/, "Status columns have no anonymous Hide row");
+assert.match(source, /const isCollapsed = showSwimlanes && collapsedGroups.has\(key\);/, "status columns always remain visible");

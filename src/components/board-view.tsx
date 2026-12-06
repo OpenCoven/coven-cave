@@ -1227,21 +1227,11 @@ export function BoardView({
       <SurfaceToolbar
         title="Tasks"
         className="board-header"
-        search={activeTab === "tasks" ? (
-          <BoardTokenSearch
-            value={searchQuery}
-            onChange={setSearchQuery}
-            familiars={familiars}
-            cards={cards}
-            inputRef={searchRef}
-          />
-        ) : undefined}
-        filters={(
-          <>
+        search={(
+          <div className="board-header-navigation">
             {queueSlot ? (
               <PageTabs
                 className="board-header-tabs"
-
                 ariaLabel="Tasks tabs"
                 idPrefix="tasks"
                 value={activeTab}
@@ -1252,6 +1242,19 @@ export function BoardView({
                 ]}
               />
             ) : null}
+            {activeTab === "tasks" ? (
+              <BoardTokenSearch
+                value={searchQuery}
+                onChange={setSearchQuery}
+                familiars={familiars}
+                cards={cards}
+                inputRef={searchRef}
+              />
+            ) : null}
+          </div>
+        )}
+        filters={(
+          <>
             {activeTab === "tasks" ? (
               <>
           {/* Grouping drives status columns (kanban) / status rows (table) when
@@ -1325,17 +1328,17 @@ export function BoardView({
           {/* Kanban/Table toggle — hidden on phones; BoardCardStack
               replaces both at <768px (see render branch below). */}
           <div className="board-view-toggle hidden md:flex" role="group" aria-label="Tasks view mode">
-            <button type="button" aria-label="Kanban view"
+            <button type="button" aria-label="Kanban view" title="Kanban view" aria-pressed={viewMode === "kanban"}
               className={`board-view-toggle-btn${viewMode === "kanban" ? " board-view-toggle-btn--active" : ""}`}
               onClick={() => setViewMode("kanban")}>
               <Icon name="ph:columns" width={14} />
             </button>
-            <button type="button" aria-label="Table view"
+            <button type="button" aria-label="Table view" title="Table view" aria-pressed={viewMode === "table"}
               className={`board-view-toggle-btn${viewMode === "table" ? " board-view-toggle-btn--active" : ""}`}
               onClick={() => setViewMode("table")}>
               <Icon name="ph:rows" width={14} />
             </button>
-            <button type="button" aria-label="Timeline view"
+            <button type="button" aria-label="Timeline view" title="Timeline view" aria-pressed={viewMode === "gantt"}
               className={`board-view-toggle-btn${viewMode === "gantt" ? " board-view-toggle-btn--active" : ""}`}
               onClick={() => setViewMode("gantt")}>
               <Icon name="ph:chart-bar-bold" width={14} />
