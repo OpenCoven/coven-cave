@@ -116,6 +116,9 @@ export function replayEvents(previous: ReplayStep | undefined, step: ReplayStep)
     }
     return events;
   }
+  if (Boolean(previous.incompleteDependencies) !== Boolean(step.incompleteDependencies)) {
+    add("Dependency", step.incompleteDependencies ? "Some dependency records became unreadable" : "Dependency records are readable again");
+  }
   if (previous.title !== step.title) add("Task", `Renamed from “${previous.title}”`);
   if (previous.status !== step.status) add("Status", `${previous.status} → ${step.status}`);
   if (previous.owner !== step.owner) add("Owner", `Owner: ${previous.owner ?? "unassigned"} → ${step.owner ?? "unassigned"}`);

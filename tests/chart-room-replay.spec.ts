@@ -35,7 +35,7 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   };
   const stream: ProjectReplay = {
     projectId: "room", epoch: "synthetic-history",
-    baseline: { sequence: 0, at, steps: [{ ...review, dependencies: [{
+    baseline: { sequence: 0, at, steps: [{ ...review, incompleteDependencies: true, dependencies: [{
       id: "future", kind: "task", state: "unresolved", taskId: submit.id,
       primary: false, label: "Referenced before first appearance", evidence: null,
     }] }] },
@@ -62,9 +62,13 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   const picker = replay.getByLabel("Inspect a step");
   await picker.selectOption(review.id);
   const unavailable = replay.getByText(/Prerequisite details are unavailable at this revision/);
+  const partial = replay.getByText("Some dependency records were unreadable at this revision.", { exact: true });
+  await expect(partial).toBeVisible();
+  await expect(replay.getByRole("list", { name: "Dependencies", exact: true })).toContainText("Referenced before first appearance");
   await expect(unavailable).toBeVisible();
   await expect(replay.getByRole("button", { name: /^Inspect prerequisite/ })).toHaveCount(0);
   await slider.press("ArrowRight");
+  await expect(partial).toHaveCount(0);
   await expect(unavailable).toHaveCount(0);
   await expect(replay.getByRole("button", { name: "Inspect prerequisite · Submit proposal" })).toBeVisible();
   await expect(replay.locator("svg").getByText("Referenced before first appearance · unresolved", { exact: true })).toHaveCount(1);
@@ -94,7 +98,7 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(picker).toBeFocused();
   await slider.press("Home");
   await replay.getByText("Voyage log", { exact: true }).click();
-  await replay.getByRole("button", { name: /^Revision 1 · Review proposal · Owner/ }).click();
+  await replay.getByRole("button", { name: /^Revision 1 · Review proposal · Dependency records are readable again/ }).click();
   await expect(picker).toHaveValue(review.id);
   await replay.getByRole("button", { name: /^Revision 1 · Submit proposal · Added task/ }).click();
   await expect(picker).toBeFocused();
