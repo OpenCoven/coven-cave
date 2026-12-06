@@ -280,6 +280,12 @@ test("returning to a historical step rechecks its live project and preserves the
   await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
   await replay.getByLabel("Inspect a step").selectOption(step.id);
   await replay.getByRole("slider").press("Home");
+  const play = replay.getByRole("button", { name: "Play", exact: true });
+  await play.click();
+  await expect(replay.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await replay.getByText("Step history", { exact: true }).focus();
+  await expect(play).toBeVisible();
+  await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 7 · /);
   const openLive = replay.getByRole("button", { name: "Return to live step" });
   await openLive.click();
   await expect(replay.getByRole("alert")).toContainText("This step has been removed");

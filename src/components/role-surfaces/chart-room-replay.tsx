@@ -250,7 +250,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     <label>Inspect a step <select ref={inspectorSelect} value={chosen?.id ?? ""} onChange={e => { setPlaying(false); setSelected(e.target.value); }}>
       <option value="">Choose a step</option>{frame.map(step => <option key={step.id} value={step.id}>{step.title}</option>)}
     </select></label>
-    {chosen && <section aria-label="Recorded step"><h3>{chosen.title}</h3><Button disabled={openingLive} onClick={() => void returnLive(true)}>Return to live step</Button><p>{chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
+    {chosen && <section aria-label="Recorded step" onFocusCapture={() => setPlaying(false)}><h3>{chosen.title}</h3><Button disabled={openingLive} onClick={() => void returnLive(true)}>Return to live step</Button><p>{chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
       <ChartRoomSchedule label="Recorded schedule" startDate={chosen.startDate} endDate={chosen.endDate}/>
       {chosen.handoff && <><p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p><ChartRoomHandoffReference handoff={chosen.handoff}/></>}
       {chosen.claims?.map(claim => <ChartRoomClaimRecord key={claim.id} claim={claim}/>)}
