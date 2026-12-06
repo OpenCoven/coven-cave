@@ -476,3 +476,40 @@ test("Board review rechecks a gated task's project before navigating", async ({ 
   await expect(page.getByRole("region", { name: "Chart", exact: true })).toBeVisible();
   expect(writes).toEqual([]);
 });
+
+test("replay distinguishes waiving a prerequisite from resolving it across revisions", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  const at = "2026-12-01T12:00:00Z";
+  const parent: ReplayStep = {
+    id: "review", title: "Review proposal", projectId: "room", status: "backlog",
+    owner: null, needsHuman: false, requiresApproval: false, nextActor: null,
+    startDate: null, endDate: null, dependencies: [],
+  };
+  const dependent = (state: "unresolved" | "waived" | "resolved"): ReplayStep => ({
+    ...parent, id: "submit", title: "Submit proposal",
+    dependencies: [{ id: "approval", kind: "task", state, taskId: parent.id,
+      primary: true, label: "Proposal review", evidence: null }],
+  });
+  const stream: ProjectReplay = {
+    projectId: "room", epoch: "waiver-review",
+    baseline: { sequence: 0, at, steps: [parent, dependent("unresolved")] },
+    changes: [{ sequence: 1, at, steps: [dependent("waived")] }, { sequence: 2, at, steps: [dependent("resolved")] }],
+  };
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [] } }));
+  await page.route("**/api/board/replay?project=room", route => route.fulfill({ json: { stream } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  const replay = page.getByRole("region", { name: "Chart Room replay" });
+  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  const slider = replay.getByRole("slider", { name: "Replay position" });
+  const waiverLegend = replay.getByText(/Dotted lines show waived dependencies/);
+  await slider.press("Home");
+  await expect(replay.locator('line[data-state="unresolved"]')).toHaveCSS("stroke-dasharray", "5px, 4px");
+  await expect(waiverLegend).toHaveCount(0);
+  await slider.press("ArrowRight");
+  await expect(replay.locator('line[data-state="waived"]')).toHaveCSS("stroke-dasharray", "1px, 4px");
+  await expect(waiverLegend).toBeVisible();
+  await slider.press("ArrowRight");
+  await expect(replay.locator('line[data-state="resolved"]')).toHaveCSS("stroke-dasharray", "none");
+  await expect(waiverLegend).toHaveCount(0);
+});
