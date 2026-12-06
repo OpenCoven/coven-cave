@@ -84,3 +84,13 @@ test("scope validation covers prior revisions even when the final task is in sco
   assert.equal(replayMatchesProject(stream, "p"), false);
   assert.equal(replayMatchesProject({ ...stream, changes: [restored] }, "p"), true);
 });
+
+test("unusable recording coordinates fail validation before a frame is displayed", () => {
+  const baseline = { sequence: 4, at, steps: [] };
+  const stream = { projectId: "p", epoch: epoch(), baseline, changes: [] };
+  for (const sequence of [-1, 1.5, NaN, Infinity]) {
+    assert.equal(replayMatchesProject({ ...stream, baseline: { ...baseline, sequence } }, "p"), false);
+  }
+  assert.equal(replayMatchesProject({ ...stream, changes: [{ ...baseline, at: "missing" }] }, "p"), false);
+  assert.equal(replayMatchesProject({ ...stream, epoch: "" }, "p"), false);
+});

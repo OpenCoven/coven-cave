@@ -142,6 +142,8 @@ test("replay distinguishes unavailable and empty history and rejects a wrong-pro
     { status: 200, json: {} },
     { status: 200, json: { stream: { projectId: "another-project", epoch: "foreign",
       baseline: { sequence: 0, at: "2026-12-01T12:00:00Z", steps: [] }, changes: [] } } },
+    { status: 200, json: { stream: { projectId: "room", epoch: "invalid-time",
+      baseline: { sequence: 0, at: "unavailable", steps: [] }, changes: [] } } },
     { status: 200, json: { stream: null } },
   ];
   await page.route("**/api/board/replay?*", route => route.fulfill(cases[response]));
@@ -149,7 +151,7 @@ test("replay distinguishes unavailable and empty history and rejects a wrong-pro
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   const replay = page.getByRole("region", { name: "Chart Room replay" });
   await expect(replay.getByRole("heading", { name: "Chart Room replay" })).toBeFocused();
-  for (const next of [1, 2, 3]) {
+  for (const next of [1, 2, 3, 4]) {
     await expect(replay.getByRole("alert")).toContainText("could not be verified");
     await expect(replay.getByRole("slider")).toHaveCount(0);
     response = next;
