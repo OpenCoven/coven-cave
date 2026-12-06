@@ -1,7 +1,8 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
-import { captureBoardReplay, projectReplaySteps, replayFrame, replayMatchesProject, type BoardReplay } from "./chart-room-replay.ts";
+import { captureBoardReplay, projectReplaySteps, replayFrame, replayMatchesProject, type ReplayStep, type BoardReplay } from "./chart-room-replay.ts";
 import { caveHome } from "./coven-paths.ts";
 import { writeJsonAtomic } from "./server/atomic-write.ts";
 import { markResourceChanged } from "./server/cave-event-plane-publisher.ts";
@@ -425,10 +426,27 @@ export async function loadProjectReplay(projectId: string | null) {
   if (!stream) return null;
   if (!replayMatchesProject(stream, projectId)) throw new Error("Replay contains tasks outside the project");
   const live = projectReplaySteps(board.cards).filter(step => step.projectId === projectId);
-  const current = new Map(live.map(step => [step.id, JSON.stringify(step)]));
+  const current = new Map<string, ReplayStep>(live.map(step => [step.id, step]));
   const last = stream.changes.at(-1) ?? stream.baseline;
   const frame = replayFrame(stream, last.sequence);
-  if (frame.length !== current.size || frame.some(step => current.get(step.id) !== JSON.stringify(step))) {
+  const matchesLive = (recorded: ReplayStep) => {
+    const projected = current.get(recorded.id);
+    if (!projected) return false;
+    if (recorded.projectionVersion === undefined) {
+      // These facts were introduced prospectively. An older frame can only
+      // corroborate fields it recorded. The returned history stays untouched.
+      delete projected.projectionVersion;
+      if (!Object.hasOwn(recorded, "nextInstruction")) delete projected.nextInstruction;
+      const oldDependencies = new Map(recorded.dependencies.map(dep => [dep.id, dep]));
+      for (const dep of projected.dependencies) {
+        const old = oldDependencies.get(dep.id);
+        if (!old || !Object.hasOwn(old, "resolvedAt")) delete dep.resolvedAt;
+        if (!old || !Object.hasOwn(old, "resolvedBy")) delete dep.resolvedBy;
+      }
+    }
+    return isDeepStrictEqual(recorded, projected);
+  };
+  if (frame.length !== current.size || !frame.every(matchesLive)) {
     throw new Error("Replay coverage no longer matches the current Board");
   }
   return stream;

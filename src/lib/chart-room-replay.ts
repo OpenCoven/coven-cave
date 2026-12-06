@@ -4,6 +4,7 @@ import type { Card } from "./cave-board-types.ts";
 export function projectReplaySteps(cards: readonly Card[]) {
   const projects = new Map(cards.map(card => [card.id, card.projectId ?? null]));
   return cards.map(card => ({
+    projectionVersion: 2 as const,
     id: card.id,
     projectId: card.projectId ?? null,
     title: card.title,
@@ -31,7 +32,7 @@ export function projectReplaySteps(cards: readonly Card[]) {
 }
 
 type ProjectedStep = ReturnType<typeof projectReplaySteps>[number];
-export type ReplayStep = Omit<ProjectedStep, "nextInstruction"> & { nextInstruction?: string | null };
+export type ReplayStep = Omit<ProjectedStep, "nextInstruction" | "projectionVersion"> & { nextInstruction?: string | null; projectionVersion?: 2 };
 export type ReplayRevision = { sequence: number; at: string; steps: ReplayStep[] };
 export type ProjectReplay = {
   projectId: string | null;
@@ -58,7 +59,7 @@ export function replayMatchesProject(stream: ProjectReplay, projectId: string | 
     [stream.baseline, ...stream.changes].every(revision => Number.isSafeInteger(revision?.sequence) && revision.sequence >= 0 &&
       typeof revision.at === "string" && Number.isFinite(Date.parse(revision.at)) && Array.isArray(revision.steps) &&
       revision.steps.every(step => step?.projectId === projectId && typeof step.id === "string" &&
-        typeof step.title === "string" && (step.nextInstruction == null || typeof step.nextInstruction === "string") && validReplayEvidence(step) && Array.isArray(step.dependencies) &&
+        (step.projectionVersion === undefined || step.projectionVersion === 2) && typeof step.title === "string" && (step.nextInstruction == null || typeof step.nextInstruction === "string") && validReplayEvidence(step) && Array.isArray(step.dependencies) &&
         step.dependencies.every(dep => dep && typeof dep.id === "string" && typeof dep.label === "string" &&
           ["task", "github", "human", "credential", "service", "execution", "external"].includes(dep.kind) &&
           ["unresolved", "resolved", "waived"].includes(dep.state) &&
