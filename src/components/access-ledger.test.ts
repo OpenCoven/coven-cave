@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-// The access ledger (#5897): one row grammar for every surface that decides
-// who may reach the Cave. These pins keep the three panels on it, keep the
+// The access ledger (#5897): one row grammar for client and device access,
+// where a request waits on the human. Groups are standing configuration and
+// keep their own rows. These pins keep the two panels on the ledger, keep the
 // seal's motion honest, and keep destructive actions behind a named confirm.
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
@@ -13,7 +14,7 @@ const clientAccess = read("./settings-client-access.tsx");
 const deviceAccess = read("./settings-device-access.tsx");
 const accessGroups = read("./access-groups-section.tsx");
 
-test("the three access surfaces share one ledger", () => {
+test("client and device access share one ledger, and groups own their sheet", () => {
   for (const [name, source] of [["client access", clientAccess], ["device access", deviceAccess]] as const) {
     assert.match(source, /from "@\/components\/access-ledger"/, `${name} imports the shared ledger`);
     assert.match(source, /<AccessRow/, `${name} renders records as ledger rows`);
