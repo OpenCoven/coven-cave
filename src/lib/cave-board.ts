@@ -1602,6 +1602,9 @@ async function updateCardLocked(
 
 export async function prepareTaskHandoff(taskId: string, raw: unknown) {
   if (!raw || typeof raw !== "object") return { status: 400, error: "Invalid handoff." } as const;
+  if (Object.keys(raw).some(key => !["id", "sender", "recipient", "instruction", "projectId"].includes(key))) {
+    return { status: 400, error: "Preparation accepts only the handoff ID, project, sender, recipient and instruction." } as const;
+  }
   const { id, sender, recipient, instruction, projectId } = raw as Record<string, unknown>;
   if (typeof id !== "string" || !id.trim() || id.length > 128 ||
       typeof sender !== "string" || !sender.trim() || sender.length > 160 ||

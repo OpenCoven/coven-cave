@@ -18,6 +18,10 @@ test("a corrected handoff can be retried without overwriting the original recipi
   const draft = { id: "review-brief", projectId: null, sender: "Planner", recipient: "Planner", instruction: "Check dates" };
   assert.equal((await board.prepareTaskHandoff(task.id, draft)).status, 400);
   const corrected = { ...draft, recipient: "Reviewer" };
+  for (const claim of [{ state: "sent", receipt: "sender-supplied" }, { acceptedAt: new Date().toISOString() }]) {
+    assert.equal((await board.prepareTaskHandoff(task.id, { ...corrected, ...claim })).status, 400);
+  }
+  assert.deepEqual(await board.loadProjectReplay(null), before);
   const [first, retry] = await Promise.all([
     board.prepareTaskHandoff(task.id, corrected),
     board.prepareTaskHandoff(task.id, corrected),
