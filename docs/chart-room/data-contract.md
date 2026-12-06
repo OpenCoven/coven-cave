@@ -82,3 +82,15 @@ On the isolated production server, two synthetic tasks were created through the 
 Each observation identifies a claim subject, evidence state, source record, observer and server recording time. A stable claim ID keeps separate subjects independent. An update supplies the previous revision, and a retry reuses its operation ID. The operator records what they inspected or who acknowledged receipt. The application does not independently authenticate source documents or the observer's typed identity.
 
 Chromium created “Application submitted” and “Interview scheduled” as separate claims on one disposable task. Updating the submission to verified with a receipt left the interview claimed. The UI test forwarded requests to the real claim route handler and read the stored Board after each edit. The development proxy and event publisher were outside this test.
+
+## Five-step replay walkthrough for the isolated production preview
+
+This rehearsal used build `ecf1a3e29` and a disposable Board. The revision numbers identify this recording. Shell onboarding and familiar discovery used fixtures. The Board, claim, handoff preparation and replay routes served persisted local data.
+
+1. Open the [local production preview](http://127.0.0.1:3223/?mode=surface:navigator-chart-room), select **Replay**, and choose **Unassigned work**.
+2. Seek to revision 19. In **Inspect a step**, select the synthetic grant dossier named in that revision’s change summary. Its history begins with task creation.
+3. Seek to revision 20 and expand **Dossier received**. The coordinator recorded a claim based on a synthetic progress note.
+4. Advance to revision 21. The handoff asks the synthetic reviewer to review the dossier. Its state is **Prepared, unsent**. The coordinator still owns transmission.
+5. Advance to revision 22 and expand the claim again. It identifies **Synthetic register entry 07** as the inspected source. Seek backward to 20 and forward to 22 to compare the evidence. The handoff remains prepared throughout revisions 21 and 22.
+
+Chromium inspected the four frames in both directions and matched the final evidence source to the live task. The verified dossier claim establishes nothing about handoff delivery. The remaining handoff acceptance test requires a receiver-issued receipt bound to this task and handoff, followed by a distinct receiver acceptance record.
