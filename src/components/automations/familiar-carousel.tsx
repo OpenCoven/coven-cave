@@ -148,6 +148,7 @@ export function FamiliarCarousel({ familiars, selected, onChange, countById, tot
               ref={combineRef}
               type="button"
               className="rituals-fam-card rituals-fam-card--combine focus-ring"
+              title={`Select multiple familiars here or ${keys.mod}-click filters to combine them.`}
               aria-haspopup="menu"
               aria-expanded={combineOpen}
               onClick={() => setCombineOpen((value) => !value)}
