@@ -3,3 +3,16 @@
 Prepared for Astra. Delivery, receipt and acceptance are pending.
 
 Please review the planning vocabulary and evidence table in docs/chart-room/data-contract.md. Specify the ranking precedence and deterministic tie-breakers when an approval, approaching external deadline, cycle or unsent handoff compete. Confirm which evidence establishes receipt versus acceptance and which live action the Navigator may take for each. Return a receipt identifying this handoff and record any requested changes separately from final acceptance.
+
+## Candidate rules to review
+
+| When several findings compete | What the current briefing does | Evidence to inspect |
+| --- | --- | --- |
+| Human action is recorded | Leads with an open task flagged for human attention, requiring approval, or carrying an unresolved human dependency. Ranks by the number of dependent tasks, then oldest update, then task ID. | Inspect the specific reason in the decision panel. Clearing an attention flag cannot satisfy an approval requirement. |
+| An external follow-up is due | With no human decision selected, shows the earliest due unresolved external follow-up on an open task. Equal due times on different tasks break by task ID. | Open **Inspect wait** and compare the follow-up time to the Board refresh time. |
+| A handoff is waiting to be sent | With neither higher-ranked finding, shows the oldest prepared handoff on an open task, breaking ties by task ID. | Open **Inspect handoff** and compare the sender, recipient, preparation time, and handoff ID. The sender owns the next move. |
+| A project has an inactivity preference | Lists eligible open tasks in the Voyage log, ordered by oldest recorded update. The threshold applies only to the Navigator's saved preference for that project. | Reopen the project after setting its threshold and compare the task age with the displayed number of days. |
+
+One decision for Astra is whether a due external wait that blocks several tasks should ever outrank a human-attention flag that blocks none. The current precedence gives the human-attention flag priority. Review this case separately from an explicit approval gate, where the existing authority to act must be preserved.
+
+In the Chromium rehearsal, “Confirm project owner” had only a human-attention flag. A separate overdue partner response had three dependent tasks. The briefing displayed “Confirm project owner” with a single **Review in Board** action. Activating it brought the operator to Board, where the named task was visible. The browser observed zero Board PATCH requests during the interaction. This fixture establishes current behavior. Astra's policy decision is pending.
