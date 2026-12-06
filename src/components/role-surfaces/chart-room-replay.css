@@ -2,7 +2,7 @@
 .cr-replay header, .cr-replay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .cr-replay header h2 { margin-inline-end: auto; }
 .cr-replay label, .cr-replay select { max-inline-size: 100%; }
-.cr-replay section button, .cr-replay details button { max-inline-size: 100%; white-space: normal; height: auto; }
+.cr-replay section button, .cr-replay details button { max-inline-size: 100%; white-space: normal; height: auto; min-block-size: var(--space-8); }
 .cr-replay select { color: var(--foreground); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-1); }
 .cr-replay-map { overflow: auto; max-height: 50vh; border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2); }
 .cr-replay-map :is(line, .cr-replay-return-edge) { fill: none; stroke: var(--muted-foreground); }
@@ -10,3 +10,7 @@
 .cr-replay-map rect { fill: var(--bg-raised); stroke: var(--border); }
 .cr-replay-map [data-changed="true"] rect { stroke: var(--foreground); stroke-width: 2; }
 .cr-replay-map text { fill: var(--foreground); font-size: var(--text-sm); }
+.cr-replay section { display: grid; justify-items: start; gap: var(--space-2); }
+.cr-replay section h3 { font-size: var(--text-base); font-weight: 600; }
+.cr-replay section li > button { margin-inline-start: var(--space-2); }
+.cr-replay input[type="range"] { accent-color: var(--accent); }

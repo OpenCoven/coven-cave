@@ -131,7 +131,7 @@ export function replayEvents(previous: ReplayStep | undefined, step: ReplayStep)
     }
     if (before?.waitStartedAt !== dep.waitStartedAt) add("Schedule", `“${dep.label}” waiting since ${dep.waitStartedAt ?? "unknown"}`);
     if (before?.followUpAt !== dep.followUpAt) add("Schedule", `“${dep.label}” follow-up: ${before?.followUpAt ?? "unscheduled"} → ${dep.followUpAt ?? "unscheduled"}`);
-    if ((before?.evidence ?? null) !== dep.evidence) add("Evidence", `“${dep.label}”: ${dep.evidence ?? "evidence removed"}`);
+    if ((before?.evidence ?? null) !== (dep.evidence ?? null)) add("Evidence", `“${dep.label}”: ${dep.evidence ?? "evidence removed"}`);
   }
   for (const dep of old.values()) add("Dependency", `Removed ${dep.kind} dependency “${dep.label}”`);
   return events;
