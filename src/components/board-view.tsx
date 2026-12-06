@@ -530,7 +530,7 @@ export function BoardView({
     prevViewModeRef.current = viewMode;
     if (!switched || !selectedCardId) return;
     // Two-frame retry: the mounted view may still be revealing the
-    // default-collapsed group / unscheduled tray that holds the selection
+    // default-collapsed table group that holds the selection
     // (cave-iote), so a missing node gets exactly one more frame to appear.
     let attempts = 0;
     let frame = requestAnimationFrame(function locate() {

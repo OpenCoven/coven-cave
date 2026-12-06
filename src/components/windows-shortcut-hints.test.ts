@@ -73,7 +73,7 @@ assert.match(familiarMultiSelect, /\$\{keys\.mod\}-click to multi-select[\s\S]*\
 
 const familiarCarousel = await read("./automations/familiar-carousel.tsx");
 assert.doesNotMatch(familiarCarousel, /(aria-label|__role">)[^\n]*⌘-click/, "FamiliarCarousel no longer hard-codes ⌘-click in rendered copy");
-assert.match(familiarCarousel, /\$\{keys\.mod\}-click to combine\.[\s\S]*\{keys\.mod\}-click cards/, "FamiliarCarousel reads the modifier from useKeySymbols");
+assert.match(familiarCarousel, /\$\{keys\.mod\}-click to combine\.[\s\S]*\{keys\.mod\}-click filters/, "FamiliarCarousel reads the modifier from useKeySymbols");
 
 const familiarSwitcher = await read("./familiar-switcher.tsx");
 assert.doesNotMatch(familiarSwitcher, /checkbox or ⌘-click multi-selects/, "FamiliarSwitcher no longer hard-codes ⌘-click");

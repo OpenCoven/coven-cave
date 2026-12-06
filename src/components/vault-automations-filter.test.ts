@@ -15,7 +15,7 @@ assert.match(vault, /No secrets match/, "vault shows a no-matches message");
 const auto = read("./automations-view.tsx");
 assert.match(auto, /import \{ SearchInput \} from "@\/components\/ui\/search-input"/, "automations imports SearchInput");
 assert.match(auto, /placeholder="Filter routines…"[\s\S]*?aria-label="Filter routines"/, "the Routines overview exposes its text filter");
-assert.match(auto, /placeholder="Filter crons…"[\s\S]*?aria-label="Filter crons"/, "Cron management retains a scoped text filter");
+assert.match(auto, /placeholder="Filter jobs…"[\s\S]*?aria-label="Filter jobs"/, "Cron management retains a scoped text filter");
 // The text filter applies to both modes' source derivations (the overview is
 // the selection universe, so a live search term = "every match").
 assert.match(auto, /items\.filter\(\(it\) => !hiddenIds\.has\(it\.id\) && \(!q \|\| \(it\.title \?\? ""\)\.toLowerCase\(\)\.includes\(q\)\)\)/, "the inbox feed honors the text filter");

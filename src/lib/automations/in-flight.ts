@@ -85,11 +85,11 @@ export function inFlightDescription(entry: InFlightEntry, formatTime: (iso: stri
  * running. Null while it is live and complete.
  */
 export function inFlightNote(cache: InFlightCache, nowMs: number, formatTime: (iso: string) => string): string | null {
-  if (cache.latest === "unsupported") return "This daemon doesn't report occurrences, so rows don't show what is running.";
+  if (cache.latest === "unsupported") return "This daemon does not report live run status.";
   if (cache.latest === "unavailable") {
     return cache.lastGood
       ? `Couldn't re-read what is running. Row states are from ${formatTime(cache.lastGood.readAt)} and may be out of date.`
-      : "Couldn't read what is running from Coven, so rows don't show it.";
+      : "Live run status is unavailable.";
   }
   if (!cache.lastGood) return null;
   if (nowMs - Date.parse(cache.lastGood.readAt) > LIFECYCLE_STALE_AFTER_MS) {

@@ -65,7 +65,7 @@ Compose each disclosure body from shared parts. Use `DisclosureStatusCards` for 
 | Setup and recovery | First-use guidance, familiar creation, setup diagnostics, installation output, shell alerts, phone pairing, and release notes |
 | Work and decisions | Board proposals and verification, task creation options, recommendation checks, composer rationale, revision conflicts, and marketplace diagnostics |
 | Content and configuration | Journal automation and entry errors, familiar note backfill, familiar capabilities, vault storage options, chat document metadata, and filesystem tool parameters |
-| Parent-controlled sections | The dashboard heatmap and familiar roster, and the Gantt unscheduled tray use `DisclosureButton` to keep existing state and adjacent controls. |
+| Parent-controlled sections | The dashboard heatmap and familiar roster use `DisclosureButton` to keep existing state and adjacent controls. |
 
 Specialized Home observation rows and chat transcript, progress, and tool rows keep their own summary layouts for identity, live status, and lazy loading. The compact chat context trigger opens an action panel. Selection menus use the existing menu, listbox, or select primitives.
 

@@ -304,7 +304,7 @@ assert.doesNotMatch(
 );
 assert.match(
   scheduleList,
-  /\$\{cronRunVerb\(health\)\} \$\{relTime\(lastRun\.startedAt\)\}/,
+  /\$\{cronRunVerb\(runHealth\)\} \$\{relTime\(lastRun\.startedAt\)\}/,
   "the last-run cell reads verb + state — a bare \"Run <date>\" is the ambiguity the handoff spec files as a P1",
 );
 assert.doesNotMatch(
@@ -340,7 +340,7 @@ assert.match(
 );
 assert.match(
   familiarCarousel,
-  /role="group"[\s\S]{0,120}aria-label="Filter crons by familiar"/,
+  /role="group"[\s\S]{0,120}aria-label="Filter jobs by familiar"/,
   "the familiar carousel is a toggle GROUP, not a listbox — the strip also carries the non-option combine action",
 );
 assert.match(
