@@ -315,3 +315,24 @@ test("returning to a historical step rechecks its live project and preserves the
   await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 10 · /);
   expect(boardWrites).toEqual([]);
 });
+
+test("the cycle briefing opens its members and restores keyboard focus", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  const at = "2026-12-01T12:00:00Z";
+  const cards = ["Prepare proposal", "Review proposal"].map((title, index) => ({
+    id: String(index), title, projectId: "room", status: "backlog", priority: "medium",
+    familiarId: "navigator", createdAt: at, updatedAt: at, notes: "", labels: [], steps: [], links: [], github: [], asana: [],
+    dependencies: [{ id: "prerequisite", kind: "task", taskId: String(1 - index), label: "Proposal prerequisite",
+      state: "unresolved", origin: "human", createdAt: at }],
+  }));
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  const inspect = page.getByRole("button", { name: "Inspect cycle", exact: true });
+  await inspect.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Dependency cycle (2)", { exact: true }).press("Enter");
+  await expect(dialog.getByRole("list", { name: "Dependency cycle members" }).getByRole("listitem")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(inspect).toBeFocused();
+});
