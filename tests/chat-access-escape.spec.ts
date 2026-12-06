@@ -58,6 +58,8 @@ async function setup(page: Page, fixture: Fixture) {
     localStorage.setItem("cave:active-familiar", "nova");
     localStorage.setItem("cave:familiar:nova:last-surface", "chat");
     localStorage.setItem("cave:onboarding:dismissed", "1");
+    // A new chat launches only in an explicit project: Nova's saved default.
+    localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId: "p1" }));
     localStorage.setItem(key, JSON.stringify({ permissionMode: access }));
   }, { access: fixture.access ?? "full", key: PREFS_KEY });
   // An already-introduced installation whose saved context is this fixture's
@@ -216,7 +218,7 @@ test("a runtime that cannot apply Build explains why instead of offering it", as
   await expect(dialog).toBeVisible();
   const access = dialog.getByRole("radiogroup", { name: "Access" });
   const build = access.getByRole("radio", { name: "Build · full access" });
-  await expect(build).toHaveAttribute("aria-disabled", "true");
+  await expect(build).toBeDisabled();
   await expect(access).toHaveAccessibleDescription(`Build isn't available here: ${reason}`);
   await build.dispatchEvent("click");
   await expect(access.getByRole("radio", { name: "Explore · read only" })).toHaveAttribute("aria-checked", "true");
