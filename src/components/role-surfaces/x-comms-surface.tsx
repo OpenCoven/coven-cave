@@ -803,7 +803,7 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
           <>
             {/* The room's one unavoidable disclaimer. It sits above everything
                 because a console this faithful would otherwise read as live. */}
-            <div className="x-comms-banner" data-tone="demo">
+            <div className="x-comms-banner workspace-notice-surface" data-tone="demo">
               <span className="x-comms-banner-icon">
                 <Icon name="ph:warning" width={12} height={12} aria-hidden />
               </span>
@@ -838,7 +838,7 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
               <div
                 role="status"
                 aria-live="polite"
-                className="x-comms-banner"
+                className="x-comms-banner workspace-notice-surface"
                 data-tone={connection === "disconnected" ? "danger" : "warn"}
               >
                 <span className="x-comms-banner-icon">

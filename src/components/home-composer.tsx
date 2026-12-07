@@ -28,6 +28,7 @@ import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { InitialCommandControls } from "@/lib/command-controls";
 import type { ModelControlFamily, ModelControlValues } from "@/lib/model-control-capabilities";
 import { Icon } from "@/lib/icon";
+import { Tabs } from "@/components/ui/tabs";
 import { isRuntimeDefaultModelArg, resolveModelArg } from "@/lib/slash-model";
 import {
   resolveSkillInvocation,
@@ -55,7 +56,6 @@ import { ComposerAttachmentFeedback } from "@/components/composer-attachment-fee
 import { useInlineSlashMenus } from "@/lib/use-inline-slash-menus";
 import { canonicalize, inlineSlashCommandPrompt, splitSlashCommandPrompt } from "@/lib/slash-commands";
 import { ComposerOptionsMenu, type ComposerOptionSection } from "@/components/composer-options-menu";
-import { StandardSelect } from "@/components/ui/select";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import { ComposerPlusMenu } from "@/components/composer-plus-menu";
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,7 @@ import {
 } from "@/lib/chat-attachments";
 import { usePromptEnhance } from "@/lib/use-prompt-enhance";
 import { EnhanceStrip } from "@/components/composer-enhance";
+import { CHAT_COMPOSER_PREFS_CHANGED_EVENT, readChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import { greetingForHour } from "@/lib/home-greeting";
 import { DESTINATIONS, homeSubmitLabel, placeholderFor, type Destination } from "@/components/home/home-destinations";
 import { publishBoardChanged } from "@/lib/board-cache-events";
@@ -101,6 +102,7 @@ type Props = {
    *  empty `familiars` means "none exist" rather than "still loading". */
   rosterReady?: boolean;
   project: CaveProject | null;
+  projectPending?: boolean;
   projects: CaveProject[];
   projectValue: string | null;
   onProjectChange: (id: string | null) => void;
@@ -164,7 +166,7 @@ export function HomeComposer({
   overview,
   familiars,
   rosterReady = false,
-  project, projects, projectValue, onProjectChange, projectOpenRequest, createProjectOrThrow,
+  project, projectPending = false, projects, projectValue, onProjectChange, projectOpenRequest, createProjectOrThrow,
   onRequestProject,
   taskOrigin = null,
   actingFamiliarId,
@@ -180,6 +182,8 @@ export function HomeComposer({
   onStartVoiceCall,
 }: Props) {
   const guidanceId = useId();
+  const modeTabsId = useId();
+  const modePanelId = `${modeTabsId}-input`;
   // Hydrate from the same empty draft SSR emitted, then restore local storage
   // before paint so textarea and Send-button state update in one React commit.
   const [text, setText] = useState("");
@@ -229,6 +233,7 @@ export function HomeComposer({
   }, []);
   const { announce } = useAnnouncer();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const executionOptionsRef = useRef<HTMLButtonElement>(null);
   const completeComposerText = useCallback((nextText: string, nextCaret: number) => {
     setText(nextText);
     setComposerCaret(nextCaret);
@@ -280,6 +285,20 @@ export function HomeComposer({
   // for a familiar first — before any project check — and the hero offers the
   // Summoning Circle. Creation never routes through the onboarding wizard.
   const noFamiliars = rosterReady && familiars.length === 0;
+  const projectUnavailable = Boolean(projectValue && projectValue !== NO_PROJECT_ID && !project);
+  const [savedAccess, setSavedAccess] = useState(() => readChatComposerPrefs(null).permissionMode);
+  useEffect(() => {
+    const sync = () => setSavedAccess(readChatComposerPrefs(window.localStorage).permissionMode);
+    sync();
+    window.addEventListener("storage", sync);
+    window.addEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, sync);
+    };
+  }, []);
+  const access = destination === "plan" || project?.access === "read" ? "read"
+    : destination === "board" && project?.access === "write" ? "full" : savedAccess;
   const summonCtaRef = useRef<HTMLButtonElement>(null);
   const requireFamiliar = useCallback((): boolean => {
     if (!noFamiliars) return true;
@@ -341,6 +360,7 @@ export function HomeComposer({
   // Host chip: where the opened chat should execute. Per-composer state, not a
   // sticky pref — mirrors the chat composer's Host chip (#2337/#2340).
   const [runtimeHost, setRuntimeHost] = useState<string | null>(null);
+  const [runtimeOverride, setRuntimeOverride] = useState<{ familiarId: string; runtime: string } | null>(null);
   const submitLabel = homeSubmitLabel(destination, runtimeHost, text);
   // Carry an explicit Home model intent through the new-chat handoff. This is
   // needed even when the familiar-default PATCH is still in flight: Home
@@ -556,17 +576,12 @@ export function HomeComposer({
     return m;
   }, [familiars]);
 
-  // Live-context subtitle under the heading: familiar · role only. The
-  // runtime/model already reads verbatim in the composer's context pill one
-  // line below — repeating it in the hero was chrome, not information.
-  const contextLine = useMemo(() => {
-    return [
-      selectedFamiliar?.display_name ?? null,
-      selectedFamiliar?.role?.trim() || null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  }, [selectedFamiliar]);
+  const subtitle = noFamiliars ? "Summon a familiar to get started." : null;
+  const projectBlocked = projectUnavailable && !(destination === "chat" && runtimeHost && isOmnigentHostOptionId(runtimeHost));
+  const planRuntimeBlocked = destination === "plan" && runtimeHost !== null && isOmnigentHostOptionId(runtimeHost);
+  const taskTitleMissing = destination === "board" && !text.trim() && attachments.length > 0;
+  const submitStatus = taskTitleMissing ? "Add a task title."
+    : !rosterReady && text.trim() ? "Checking familiars…" : null;
 
   // Auto-grow textarea — chat-composer sizing, shared hook (use-autogrow-textarea).
   useAutogrowTextarea(textareaRef, text, {
@@ -723,6 +738,10 @@ export function HomeComposer({
       return;
     }
 
+    if (projectBlocked) {
+      if (!projectPending) onRequestProject?.();
+      return;
+    }
     if (destination === "board" && !prompt) {
       onToast("Add a task title.");
       return;
@@ -803,7 +822,7 @@ export function HomeComposer({
             ? ["Draft a step-by-step plan for the request below. Identify any open questions and how to verify the result. Stop after presenting the plan.", prompt].filter(Boolean).join("\n\n")
             : prompt;
           onStartChat(request, actionFamiliarId, actionFamiliar.project?.root ?? null, {
-            initialControls: planning ? { ...initialChatControls, permissionMode: "read" } : initialChatControls,
+            initialControls: { ...initialChatControls, permissionMode: planning || actionFamiliar.project?.access === "read" ? "read" : savedAccess },
             initialAttachments: outgoing,
           });
           break;
@@ -847,6 +866,9 @@ export function HomeComposer({
     project,
     selectedProjectRoot,
     resolveActionFamiliar,
+    projectBlocked,
+    projectPending,
+    savedAccess,
     onValidateActingFamiliar,
     modelState,
     modelHarness,
@@ -918,29 +940,8 @@ export function HomeComposer({
           <span className="home-composer-eyebrow-dot" aria-hidden />
           {greeting ?? "\u00A0"}
         </p> : null}
-        {overview ? <h2 className="home-composer-headline">Start a conversation</h2> : <h1 className="home-composer-headline">What are we casting today?</h1>}
-        {contextLine ? <p className="home-composer-sub">{contextLine}</p> : null}
-        <p className="home-composer-guidance" id={guidanceId}>
-          {noFamiliars
-            ? "No familiars yet. Summon one to start a chat."
-            : destination === "board"
-              ? "Describe a task to add to Tasks. Your familiar can pick it up there."
-              : destination === "plan"
-                ? "Your familiar will draft a plan in a read-only chat."
-                : "Describe what you want to work on."}
-        </p>
-        {noFamiliars ? (
-          <div className="home-composer-summon">
-            <Button
-              ref={summonCtaRef}
-              variant="primary"
-              leadingIcon="ph:magic-wand-fill"
-              onClick={() => requestSummonFamiliar()}
-            >
-              Summon a familiar
-            </Button>
-          </div>
-        ) : null}
+        {overview ? <h2 className="home-composer-headline">{destination === "plan" ? "Draft a plan" : destination === "board" ? "Create a task" : "Start a conversation"}</h2> : <h1 className="home-composer-headline">What are we casting today?</h1>}
+        {subtitle ? <p className="home-composer-guidance" id={guidanceId}>{subtitle}</p> : null}
       </div>
 
       {/* Composer card — wrapped so the slash menu can render above the
@@ -1100,12 +1101,12 @@ export function HomeComposer({
         )}
 
         {/* Textarea */}
-        <div className="cave-composer-input-wrap">
+        <div className="cave-composer-input-wrap" role="tabpanel" id={modePanelId} aria-labelledby={`${modeTabsId}-tab-${destination}`}>
         <textarea
           ref={textareaRef}
           className="hc-textarea cave-composer-input w-full resize-none bg-transparent px-4 pt-3 pb-2 leading-6 text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] md:text-sm"
           placeholder={placeholderFor(destination, selectedFamiliar?.display_name ?? null)}
-          rows={1}
+          rows={3}
           value={text}
           readOnly={!draftRestored}
           onChange={(e) => {
@@ -1119,7 +1120,7 @@ export function HomeComposer({
           onKeyDown={handleKeyDown}
           disabled={sending}
           aria-label={destination === "board" ? "Task description" : destination === "plan" ? "Plan request" : "Chat message"}
-          aria-describedby={guidanceId}
+          aria-describedby={subtitle ? guidanceId : undefined}
           aria-autocomplete="list"
           aria-haspopup="listbox"
           aria-expanded={menuOpen}
@@ -1231,58 +1232,62 @@ export function HomeComposer({
                   unavailableReason: promptEnhance.unavailableReason,
                 }}
                 promptSnippets={{ onSelect: () => setSnippetsBrowserOpen(true) }}
-                onOpenModelTuning={
-                  selectedFamiliar ? () => setOptionsOpen(true) : undefined
-                }
               />
-              <StandardSelect<Destination>
-                label="Composer mode"
+              <Tabs
+                variant="segment"
+                size="sm"
+                className="hc-modes"
+                ariaLabel="Composer mode"
+                idPrefix={modeTabsId}
+                activateOnFocus
+                items={DESTINATIONS.map(({ value, label, icon }) => ({
+                  id: value, label, icon, disabled: sending, controlsId: modePanelId,
+                }))}
                 value={destination}
-                options={DESTINATIONS}
                 onChange={setDestination}
-                disabled={sending}
-                className="hc-mode-picker"
-                popoverClassName="hc-mode-menu"
-                renderValue={option => option && <>
-                  {option.icon && <Icon name={option.icon} width={14} aria-hidden />}
-                  <span>{option.label}</span>
-                </>}
               />
 
             </div>
             <div className="cave-composer-submit-row">
-              {/* Circular 32px send (chat revamp 1d): accent outline at rest,
-                  ~18% accent tint while the draft is non-empty. */}
-              <button
-                type="button"
-                onClick={() => void handleSubmit()}
-                disabled={
-                  (!text.trim() && attachments.length === 0) ||
-                  !rosterReady || attachmentsReading || sending
-                }
-                data-typing={text.trim() ? "true" : undefined}
-                className="cave-composer-send focus-ring transition-colors"
-                title={`${submitLabel} (${keys.enter})`}
-                aria-label={submitLabel}
-              >
-                {sending ? (
-                  <span className="hc-spinner" />
-                ) : (
-                  <Icon name="ph:arrow-up-bold" width={13} aria-hidden />
-                )}
-              </button>
+              {noFamiliars ? (
+                <Button ref={summonCtaRef} variant="primary" size="sm" onClick={() => requestSummonFamiliar()}>
+                  Summon a familiar
+                </Button>
+              ) : projectBlocked ? (
+                <>
+                  <span role="status" className="home-composer-recovery">
+                    {projectPending ? "Checking project access…" : "Project unavailable"}
+                  </span>
+                  {!projectPending ? <Button variant="primary" size="sm" onClick={onRequestProject}>Choose a project</Button> : null}
+                </>
+              ) : planRuntimeBlocked ? (
+                <>
+                  <span role="status" className="home-composer-recovery">Plan needs a chat runtime.</span>
+                  <Button variant="primary" size="sm" onClick={() => setOptionsOpen(true)}>Choose runtime</Button>
+                </>
+              ) : (<>
+                {submitStatus ? <span role="status" className="home-composer-recovery">{submitStatus}</span> : null}
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void handleSubmit()}
+                  disabled={(!text.trim() && attachments.length === 0) || !rosterReady || attachmentsReading || taskTitleMissing || sending}
+                  className="home-composer-send"
+                  title={`${submitLabel} (${keys.enter})`}
+                  aria-label={submitLabel}
+                  aria-busy={sending || undefined}
+                >
+                  {sending ? "Starting…" : destination === "chat" && submitLabel === "Send message" ? "Send" : submitLabel}
+                </Button>
+              </>)}
             </div>
           </div>
 
-          {/* Model & tuning panel — the existing Options popover, opened from
-              the "+" menu and anchored to it (host/runtime/model selection stays
-              here; selected-model controls appear in Chat after capability resolution;
-              the context pill on the footer band carries project ·
-              model). */}
+          {/* Runtime and model share one Home context control. */}
           <ComposerOptionsMenu
             open={optionsOpen}
             onOpenChange={setOptionsOpen}
-            anchorRef={plusAnchorRef}
+            anchorRef={executionOptionsRef}
             hostValue={runtimeHost ?? LOCAL_HOST_ID}
             onHostPick={setRuntimeHost}
             disabled={sending || !selectedFamiliar}
@@ -1295,7 +1300,10 @@ export function HomeComposer({
                 label: "Runtime",
                 value: selectedRuntime,
                 options: runtimeSectionOptions,
-                onChange: (id: string) => handleSelectRuntime(id),
+                onChange: (id: string) => {
+                  setRuntimeOverride({ familiarId: selectedFamiliarId, runtime: id });
+                  handleSelectRuntime(id);
+                },
               } satisfies ComposerOptionSection,
               ...(runtimeOwnsDefault || runtimeModelOptions.length > 0 || runtimeModelInventory.loading
                 ? [{
@@ -1324,7 +1332,10 @@ export function HomeComposer({
             above. Send hugs bottom-right, vertically aligned. */}
         <div className="cave-composer-footer-band home-composer-toolbar">
           <div className="home-composer-toolbar__left">
+            <span className="home-composer-context-label">Familiar <strong>{selectedFamiliar?.display_name ?? "Choose on send"}</strong></span>
             <ComposerContextChips
+              showProjectLabel
+              showExecution={false}
               projects={projects}
               projectValue={projectValue ?? NO_PROJECT_ID}
               allowNoProject
@@ -1347,6 +1358,16 @@ export function HomeComposer({
               onModelControlChange={handleModelControlChange}
               disabled={sending || !selectedFamiliar}
             />
+            <span className="home-composer-context-label home-composer-context-access">Access <strong>{projectBlocked ? "Unavailable" : access === "read" ? "Read-only" : "Full"}</strong></span>
+            <Button ref={executionOptionsRef} variant="ghost" size="xs" aria-expanded={optionsOpen}
+              disabled={sending || !selectedFamiliar}
+              aria-label="Runtime & model"
+              onClick={() => setOptionsOpen(open => !open)}>
+              {runtimeHost || pendingModelOverride || modelState?.source === "familiar-default"
+                || (runtimeOverride?.familiarId === selectedFamiliarId && runtimeOverride.runtime === selectedRuntime)
+                ? `${runtimeHost ?? selectedRuntime}${selectedModelId ? ` · ${selectedModelId}` : ""}`
+                : "Runtime & model"}
+            </Button>
           </div>
         </div>
         </div>

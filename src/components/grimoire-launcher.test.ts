@@ -35,7 +35,7 @@ assert.match(view, /className="focus-ring grimoire-tab"[\s\S]{0,60}>\s*Library/,
 assert.match(view, /className="focus-ring grimoire-tab"[\s\S]{0,60}>\s*Relations/, "the graph tab is labeled Relations");
 assert.match(
   view,
-  /\{view === "docs" \? \(\s*<button[\s\S]{0,260}grimoire-newstitch/,
+  /\{view === "docs" && !readerEligible \? \(\s*<button[\s\S]{0,260}grimoire-newstitch/,
   "the New stitch control is contextual to the Library tab",
 );
 assert.match(view, /<OverflowMenu[\s\S]*?ariaLabel="More Memories actions"/, "Weaves and Blank entry move to overflow");

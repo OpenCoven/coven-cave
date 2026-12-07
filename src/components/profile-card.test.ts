@@ -87,7 +87,7 @@ describe("Profile card wiring (cave-ujbr)", () => {
   it("keeps the profile card fixed-dark and monospace, scoped under .pfc-*", () => {
     const css = readFileSync(new URL("../styles/profile-card.css", import.meta.url), "utf8");
     assert.match(css, /\.pfc-page \{/);
-    assert.match(css, /--font-jetbrains-mono/);
+    assert.match(css, /--font-mono/);
     assert.match(
       css,
       /\.pfc-heatmap-grid \{[\s\S]{0,180}?width: 100%;[\s\S]{0,80}?min-width: 0;/,

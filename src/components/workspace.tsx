@@ -4505,8 +4505,9 @@ export function Workspace() {
         familiars={resolvedFamiliars}
         rosterReady={familiarsLoaded && familiarRosterLoadedSuccessfully}
         project={homeProject}
+        projectPending={!homeProjects.loadedSuccessfully && !homeProjects.error}
         projects={homeProjects.projects.filter(project => project.access !== undefined)}
-        projectValue={homeDraftProjectId ?? homeProject?.id ?? NO_PROJECT_ID}
+        projectValue={preferredHomeProjectId ?? NO_PROJECT_ID}
         onProjectChange={(id) => {
           setHomeDraftProjectId(id);
           if (id && homeActorId) setHomeDraftActorId(homeActorId);
@@ -4672,7 +4673,7 @@ export function Workspace() {
           aria-hidden={firstProjectGateOpen ? true : undefined}
           inert={firstProjectGateOpen || undefined}
         >
-          {pendingAgentsNewChat && pendingChatProblem ? <section role="region" aria-label="Pending chat needs review" className="first-use-nudge"><div><p>{pendingChatProblem}</p>{pendingAgentsNewChat.projectRoot ? <p>Requested project: <code>{pendingAgentsNewChat.projectRoot}</code></p> : null}{pendingAgentsNewChat.familiarId ? <p>Requested actor: {pendingAgentsNewChat.familiarId}</p> : null}{pendingAgentsNewChat.initialPrompt ? <p>{pendingAgentsNewChat.initialPrompt}</p> : null}<p>Retry keeps this context. Using the saved default explicitly replaces the project and actor for this brief.</p></div><Button variant="ghost" size="xs" onClick={() => { setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button><Button variant="ghost" size="xs" onClick={firstUse.openGuide}>Review default context</Button><Button variant="ghost" size="xs" disabled={firstUse.payload?.resolution.kind !== "ready"} onClick={() => {
+          {pendingAgentsNewChat && pendingChatProblem ? <section role="region" aria-label="Pending chat needs review" className="first-use-nudge workspace-notice-surface"><div><p>{pendingChatProblem}</p>{pendingAgentsNewChat.projectRoot ? <p>Requested project: <code>{pendingAgentsNewChat.projectRoot}</code></p> : null}{pendingAgentsNewChat.familiarId ? <p>Requested actor: {pendingAgentsNewChat.familiarId}</p> : null}{pendingAgentsNewChat.initialPrompt ? <p>{pendingAgentsNewChat.initialPrompt}</p> : null}<p>Retry keeps this context. Using the saved default explicitly replaces the project and actor for this brief.</p></div><Button variant="ghost" size="xs" onClick={() => { setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button><Button variant="ghost" size="xs" onClick={firstUse.openGuide}>Review default context</Button><Button variant="ghost" size="xs" disabled={firstUse.payload?.resolution.kind !== "ready"} onClick={() => {
             const payload = firstUse.payload;
             if (payload?.resolution.kind !== "ready" || !payload.project) return;
             const revised = { ...pendingAgentsNewChat, projectRoot: payload.project.root, familiarId: payload.resolution.context.actingFamiliarId, sourceSessionId: undefined };

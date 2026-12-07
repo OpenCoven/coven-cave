@@ -80,6 +80,12 @@ test.describe("daemon status banner", () => {
     await expect(banner).toHaveCount(1, { timeout: 20_000 });
     await expect(banner.locator(".shell-banner__title")).toHaveText("Can’t reach the Coven daemon");
     await expect(banner.getByRole("button", { name: "Retry" })).toBeVisible();
+    const tray = page.getByRole("region", { name: "Notifications" }).locator(".shell-banner-stack");
+    await expect(tray).toBeVisible();
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      const compact = await tray.evaluate(el => el.getBoundingClientRect().width < el.parentElement!.getBoundingClientRect().width);
+      expect(compact).toBe(true);
+    }
 
     // The raw socket error is not visible anywhere until Details is opened.
     await expect(page.getByText("connect EINVAL", { exact: false }).filter({ visible: true })).toHaveCount(0);
@@ -93,6 +99,17 @@ test.describe("daemon status banner", () => {
     const detail = banner.locator(".shell-banner__detail code");
     await expect(detail).toBeVisible();
     await expect(detail).toHaveText(RAW);
+    await page.setViewportSize({ width: 320, height: 720 });
+    expect(await banner.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    const title = await banner.locator(".shell-banner__title").boundingBox();
+    const retry = await banner.getByRole("button", { name: "Retry" }).boundingBox();
+    expect(title).not.toBeNull();
+    expect(retry!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
+    expect(retry!.height).toBeGreaterThanOrEqual(44);
+    await banner.getByRole("button", { name: "Details" }).press("Escape");
+    await expect(detail).toBeHidden();
+    await expect(banner.getByRole("button", { name: "Details" })).toBeFocused();
+    await banner.getByRole("button", { name: "Details" }).click();
     await expect(page.getByText("connect EINVAL", { exact: false }).filter({ visible: true })).toHaveCount(1);
   });
 

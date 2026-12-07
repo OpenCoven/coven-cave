@@ -15,7 +15,7 @@ import "@/styles/cave-chat.css";
 // come from the shared pure model in `@/lib/chat-start-from`, never from the
 // caller's own arithmetic.
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
 import { Icon } from "@/lib/icon";
 import type { StartFromGroupMeta, StartFromKind } from "@/lib/chat-start-from";
@@ -61,6 +61,7 @@ export function ChatStartFromBands({
   note?: string;
   label?: string;
 }) {
+  const tabsId = useId();
   const [activeKind, setActiveKind] = useState<StartFromKind | null>(bands[0]?.meta.kind ?? null);
   const [pageByKind, setPageByKind] = useState<Partial<Record<StartFromKind, number>>>({});
   const activeBand = bands.find((band) => band.meta.kind === activeKind) ?? bands[0] ?? null;
@@ -100,22 +101,37 @@ export function ChatStartFromBands({
       <div className="cave-sf__head">
         <span className="cave-sf__head-label">{label}</span>
         <span className="cave-sf__head-rule" aria-hidden />
-        <span className="cave-sf__head-note">{note}</span>
+        {note && <span className="cave-sf__head-note">{note}</span>}
       </div>
 
       <div className="cave-sf__sources" role="tablist" aria-label="Start-from sources">
-        {bands.map(({ meta }) => {
+        {bands.map(({ meta }, index) => {
           const active = meta.kind === activeBand.meta.kind;
           return (
             <button
               key={meta.kind}
               type="button"
               role="tab"
-              id={`cave-sf-tab-${meta.kind}`}
-              aria-controls={`cave-sf-panel-${meta.kind}`}
+              id={`${tabsId}-tab-${meta.kind}`}
+              aria-controls={`${tabsId}-panel`}
               aria-selected={active}
               className="cave-sf__source focus-ring"
               data-kind={meta.kind}
+              tabIndex={active ? 0 : -1}
+              onKeyDown={(event) => {
+                let next = index;
+                switch (event.key) {
+                  case "ArrowRight": next = (index + 1) % bands.length; break;
+                  case "ArrowLeft": next = (index + bands.length - 1) % bands.length; break;
+                  case "Home": next = 0; break;
+                  case "End": next = bands.length - 1; break;
+                  default: return;
+                }
+                event.preventDefault();
+                const kind = bands[next].meta.kind;
+                setActiveKind(kind);
+                document.getElementById(`${tabsId}-tab-${kind}`)?.focus();
+              }}
               onClick={() => setActiveKind(meta.kind)}
               title={meta.note}
             >
@@ -131,8 +147,8 @@ export function ChatStartFromBands({
         <div
           className="cave-sf__deck"
           role="tabpanel"
-          id={`cave-sf-panel-${activeBand.meta.kind}`}
-          aria-labelledby={`cave-sf-tab-${activeBand.meta.kind}`}
+          id={`${tabsId}-panel`}
+          aria-labelledby={`${tabsId}-tab-${activeBand.meta.kind}`}
           data-kind={activeBand.meta.kind}
           // Column count follows the item count so a short deck fills the row
           // instead of leaving the remainder of a fixed 4-up grid empty. A
@@ -146,7 +162,7 @@ export function ChatStartFromBands({
                 type="button"
                 className="cave-sf__tile focus-ring"
                 disabled={item.tile.disabled || Boolean(item.tile.busyLabel)}
-                title={item.tile.hint}
+                title={item.tile.hint ?? item.tile.title}
                 aria-label={item.tile.ariaLabel ?? item.tile.title}
                 onClick={item.tile.onPick}
               >

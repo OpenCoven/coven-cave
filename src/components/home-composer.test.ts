@@ -145,8 +145,8 @@ assert.match(
 );
 assert.match(
   source,
-  /onOpenModelTuning=\{\s*selectedFamiliar \? \(\) => setOptionsOpen\(true\) : undefined\s*\}/,
-  "aggregate Home omits the external Model & tuning action",
+  /disabled=\{sending \|\| !selectedFamiliar\}[\s\S]*aria-label="Runtime & model"/,
+  "aggregate Home keeps the runtime and model control unavailable until one familiar is resolved",
 );
 assert.match(
   source,
@@ -250,13 +250,13 @@ assert.match(
 );
 assert.match(
   source,
-  /No familiars yet\. Summon one to start a chat\./,
+  /Summon a familiar to get started\./,
   "the guidance line explains the empty roster",
 );
 assert.match(
   source,
-  /home-composer-summon[\s\S]{0,200}?leadingIcon="ph:magic-wand-fill"[\s\S]{0,120}?onClick=\{\(\) => requestSummonFamiliar\(\)\}[\s\S]{0,60}?Summon a familiar/,
-  "the hero CTA routes to the Summoning Circle through summon-events",
+  /cave-composer-submit-row[\s\S]{0,350}?onClick=\{\(\) => requestSummonFamiliar\(\)\}[\s\S]{0,100}?Summon a familiar/,
+  "the blocked composer offers the Summoning Circle as its recovery action",
 );
 assert.doesNotMatch(source, /cave:onboarding-open/, "Home never opens the setup wizard to create a familiar");
 assert.match(source, /if \(!requireFamiliar\(\)\) return;/);

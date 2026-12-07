@@ -74,7 +74,13 @@ export function homeOverviewRows(input: {
 }) {
   const empty = { attention: [] as SessionRow[], running: [] as SessionRow[], outcomes: [] as SessionRow[], elsewhere: [] as SessionRow[], unbound: 0 };
   if (input.observation.scopeFamiliarId !== input.scopeFamiliarId || input.dataScopeFamiliarId !== input.scopeFamiliarId || !input.observation.loaded || !input.observation.checkedAt || input.observation.accessDenied) return empty;
-  const reachable = input.sessions.filter((row) => !row.archived_at && (!row.generated || row.hasLocalConversation === true));
+  const reachableById = new Map<string, SessionRow>();
+  for (const row of input.sessions) {
+    if (row.archived_at || (row.generated && row.hasLocalConversation !== true)) continue;
+    const previous = reachableById.get(row.id);
+    if (!previous || (row.updated_at ?? "") > (previous.updated_at ?? "")) reachableById.set(row.id, row);
+  }
+  const reachable = [...reachableById.values()];
   const unbound = reachable.filter((row) => !row.familiarId || (
     (input.familiarIds.length === 0 || input.familiarIds.includes(row.familiarId))
     && input.projectRoot !== null && !row.project_root?.trim()

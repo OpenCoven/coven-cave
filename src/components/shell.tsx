@@ -1,9 +1,11 @@
 "use client";
 
+import { DisclosureButton, DisclosureSection } from "@/components/ui/disclosure";
+import { Button } from "@/components/ui/button";
 import "@/styles/desktop-titlebar.css";
 
-import { UpdateReleaseNotes } from "@/components/update-release-notes";
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { ReleaseNotesText } from "@/components/update-release-notes";
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { ForwardedRef } from "react";
 import { forwardRef } from "react";
 import {
@@ -15,7 +17,7 @@ import {
   type PanelImperativeHandle,
 } from "react-resizable-panels";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
-import { useShellBanners } from "@/lib/shell-banners";
+import { useShellBanners, type ShellBanner } from "@/lib/shell-banners";
 import { SidecarRecoveryTrigger } from "@/components/sidecar-recovery";
 import { UpdateBannerTrigger } from "@/components/update-available";
 import { OpenCovenToolsBannerTrigger } from "@/components/open-coven-tools-update";
@@ -1662,41 +1664,63 @@ function ShellBannerStrip() {
   }, [banners]);
   if (banners.length === 0) return null;
   return (
-    <div className="shell-banner-strip">
-      {banners.map((b) => (
-        <div
-          key={b.id}
-          className={`shell-banner shell-banner--${b.severity}`}
-          role={b.severity === "error" ? "alert" : "status"}
-        >
-          <span className="shell-banner__title">{b.title}</span>
-          <UpdateReleaseNotes key={b.title} notes={b.releaseNotes} />
-          {b.detail ? (
-            <details className="shell-banner__detail">
-              <summary>Details</summary>
-              <code>{b.detail}</code>
-            </details>
-          ) : null}
-          {b.cta ? (
-            <button
-              type="button"
-              className="shell-banner__cta"
-              onClick={b.cta.onClick}
-            >
-              {b.cta.label}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="shell-banner__dismiss"
-            aria-label="Dismiss"
-            onClick={() => { b.onDismiss?.(); dismissBanner(b.id); }}
-            title="Dismiss"
-          >
-            <Icon name="ph:x" width={CAVE_ICON_SIZE.shellDismiss} height={CAVE_ICON_SIZE.shellDismiss} />
-          </button>
+    <section className="shell-banner-strip" aria-label="Notifications">
+      <div className="shell-banner-stack workspace-notice-surface">
+        {banners.map((banner) => (
+          <ShellBannerRow key={banner.releaseNotes ? `${banner.id}:${banner.title}` : banner.id} banner={banner} onDismiss={() => { banner.onDismiss?.(); dismissBanner(banner.id); }} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ShellBannerRow({ banner, onDismiss }: { banner: ShellBanner; onDismiss: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailId = useId();
+  const detailTrigger = useRef<HTMLButtonElement>(null);
+  const { severity, title, detail, cta } = banner;
+  const notes = banner.releaseNotes?.trim() ? banner.releaseNotes : undefined;
+  const hasDetails = Boolean(detail || notes);
+  const glyph = { warning: "ph:warning", error: "ph:warning-circle", info: "ph:info" } as const;
+
+  useEffect(() => { window.dispatchEvent(new Event("cave:native-webview-layout")); }, [expanded]);
+
+  return (
+    <div className={`shell-banner shell-banner--${severity}`} onKeyDown={(event) => {
+      if (expanded && event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        setExpanded(false);
+        detailTrigger.current?.focus();
+      }
+    }}>
+      <div className="shell-banner__inner">
+        <div className="shell-banner__message" role={severity === "error" ? "alert" : "status"}>
+          <span className="shell-banner__mark" aria-hidden><Icon name={glyph[severity]} width={16} height={16} /></span>
+          <span className="sr-only">{severity === "info" ? "Notice" : severity}. </span>
+          <span className="shell-banner__title">{title}</span>
         </div>
-      ))}
+        {(hasDetails || cta) && (
+          <div className="shell-banner__actions">
+            {hasDetails && (
+              <DisclosureButton ref={detailTrigger} className="shell-banner__toggle" expanded={expanded} aria-controls={detailId} onClick={() => setExpanded(!expanded)}>
+                {detail ? "Details" : "Release notes"}
+              </DisclosureButton>
+            )}
+            {cta && <Button className="shell-banner__cta" variant="secondary" size="sm" onClick={cta.onClick}>{cta.label}</Button>}
+          </div>
+        )}
+        <Button className="shell-banner__dismiss" variant="ghost" size="sm" aria-label="Dismiss" title="Dismiss" onClick={onDismiss}>
+          <Icon name="ph:x" width={CAVE_ICON_SIZE.shellDismiss} height={CAVE_ICON_SIZE.shellDismiss} />
+        </Button>
+        {hasDetails && (
+          <div className="shell-banner__detail" id={detailId} hidden={!expanded}>
+            <DisclosureSection>
+              {detail && <code>{detail}</code>}
+              {notes && <ReleaseNotesText notes={notes} />}
+            </DisclosureSection>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

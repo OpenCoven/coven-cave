@@ -1085,11 +1085,11 @@ export function CanvasEditor(props: {
               <section className="canvas-editor__delivery" aria-label="Sketch delivery">
                 <div className="canvas-editor__delivery-route" aria-label="GitHub delivery path">
                   <span data-ready><Icon name="ph:github-logo" width={12} aria-hidden /> {gitHubRepoSlug(source.repoUrl)}</span>
-                  <span aria-hidden>→</span>
+                  <Icon name="ph:arrow-right" />
                   <span data-ready={Boolean(sourceProject) || undefined}>{sourceProject?.name ?? "Cave project"}</span>
-                  <span aria-hidden>→</span>
+                  <Icon name="ph:arrow-right" />
                   <span data-ready={Boolean(commitResult) || undefined}>{commitResult?.branch ?? "Sketch branch"}</span>
-                  <span aria-hidden>→</span>
+                  <Icon name="ph:arrow-right" />
                   <span data-ready={Boolean(prUrl) || undefined}>Pull request</span>
                 </div>
                 <div className="canvas-editor__delivery-file">

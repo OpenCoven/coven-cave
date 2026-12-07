@@ -50,7 +50,7 @@
   --crepe-color-surface-low: color-mix(in oklch, white 8%, transparent);
   --crepe-color-on-surface: #c9c2dc;
   --crepe-color-on-surface-variant: #8f86ab;
-  --crepe-color-outline: color-mix(in oklch, white 18%, transparent);
+  --crepe-color-outline: color-mix(in oklch, var(--crepe-color-on-surface-variant) 35%, var(--code-surface));
   --crepe-color-hover: color-mix(in oklch, white 10%, transparent);
   --crepe-color-background: var(--code-surface);
 

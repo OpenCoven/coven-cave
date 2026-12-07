@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import { SearchInput } from "@/components/ui/search-input";
 
 import { useEffect, useRef, useState } from "react";
@@ -1132,7 +1133,7 @@ function StepsSection({
                   onChange={(e) => setStepDate(step.id, "startDate", e.target.value)}
                   className="[font-size:var(--text-xs)]! [padding:1px_var(--space-1)]! [border-radius:4px]! [border:1px_solid_var(--border-hairline)]! [background:var(--bg-base)]! [color:var(--text-secondary)]!"
                 />
-                <span className="[font-size:var(--text-xs)]! [color:var(--text-muted)]!" aria-hidden>→</span>
+                <Icon name="ph:arrow-right" className="[font-size:var(--text-xs)]! [color:var(--text-muted)]!" />
                 <input
                   type="date"
                   aria-label={`End date for step: ${step.text}`}
@@ -1617,15 +1618,16 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
 
                     {proposalPatchRows(card, proposalDisplayPatch(proposal))}
 
-                    <details className="board-agentic-enhance__details">
-                      <summary className="focus-ring">Why this?</summary>
-                      <p>{proposal.recommendation.rationale}</p>
-                      {proposal.recommendation.rankReasons.length > 0 ? (
-                        <ul>
-                          {proposal.recommendation.rankReasons.map((reason) => <li key={reason}>{reason}</li>)}
-                        </ul>
-                      ) : null}
-                    </details>
+                    <Disclosure className="board-agentic-enhance__details" summary="Why this?">
+                      <DisclosureSection>
+                        <p>{proposal.recommendation.rationale}</p>
+                        {proposal.recommendation.rankReasons.length > 0 ? (
+                          <DisclosureList>
+                            {proposal.recommendation.rankReasons.map((reason) => <li key={reason}>{reason}</li>)}
+                          </DisclosureList>
+                        ) : null}
+                      </DisclosureSection>
+                    </Disclosure>
 
                     <div className="board-agentic-enhance__evidence" aria-label="Evidence">
                       <span>Evidence</span>
@@ -1654,14 +1656,13 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
                       </ul>
                     ) : null}
                     {proposal.validation.checks.length > 0 ? (
-                      <details className="board-agentic-enhance__details">
-                        <summary className="focus-ring">Verification details</summary>
-                        <ul>
+                      <Disclosure className="board-agentic-enhance__details" summary="Verification details" preview={proposal.validation.checks.length}>
+                        <DisclosureList>
                           {proposal.validation.checks.map((check) => (
                             <li key={check.id}>{check.state} — {check.detail}</li>
                           ))}
-                        </ul>
-                      </details>
+                        </DisclosureList>
+                      </Disclosure>
                     ) : null}
                     {proposalErrors[proposal.id] ? (
                       <p className="board-agentic-enhance__errors" role="alert">{proposalErrors[proposal.id]}</p>

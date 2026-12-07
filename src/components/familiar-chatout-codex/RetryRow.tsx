@@ -1,3 +1,4 @@
+import { Icon } from "@/lib/icon";
 import styles from "./styles.module.css";
 
 export function RetryRow() {
@@ -7,8 +8,8 @@ export function RetryRow() {
         retry
       </button>
       <div className={styles.retryIcons} aria-hidden>
-        <span>⧉</span>
-        <span>↻</span>
+        <span><Icon name="ph:copy" /></span>
+        <span><Icon name="ph:arrow-clockwise" /></span>
       </div>
     </div>
   );

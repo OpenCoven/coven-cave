@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon, type IconName } from "@/lib/icon";
+
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /* CAVE PORT: upstream fires a full-spectrum WebGL rainbow across the composer
@@ -17,19 +19,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  * Variants: Rounded (card radius) · Pill (full radius).
  * ───────────────────────────────────────────────────────── */
 
-function Icon({ children, size = 15, strokeWidth = 1.8 }: { children: React.ReactNode; size?: number; strokeWidth?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {children}
-    </svg>
-  );
-}
 
-const GLYPHS: Record<string, React.ReactNode> = {
-  clip: <path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />,
-  chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
-  layers: <g><path d="M12 2 2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5M2 12l10 5 10-5" /></g>,
-  globe: <g><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></g>,
+const GLYPHS: Record<string, IconName> = {
+  clip: "ph:paperclip",
+  chart: "ph:chart-bar",
+  layers: "ph:stack",
+  globe: "ph:globe",
 };
 
 /* real product marks, inline so the file stays self-contained.
@@ -374,7 +369,7 @@ export function PromptBar({ variant = "Rounded" }: { variant?: string }) {
               >
                 {source && (
                   <span className="flex size-5.5 shrink-0 items-center justify-center text-bui-ink-2">
-                    {source.brand ? BRANDS[source.brand] : <Icon size={15}>{GLYPHS[source.glyph ?? "clip"]}</Icon>}
+                    {source.brand ? BRANDS[source.brand] : <Icon name={GLYPHS[source.glyph ?? "clip"]} width={15} height={15} />}
                   </span>
                 )}
                 <span className="shrink-0 text-[length:var(--text-base)] font-medium text-bui-ink">
@@ -446,7 +441,7 @@ export function PromptBar({ variant = "Rounded" }: { variant?: string }) {
               <span className="min-w-0 flex-1 truncate text-[length:var(--text-base)] font-medium text-bui-ink">{m.name}</span>
               <span className="shrink-0 text-[length:var(--text-xs)] text-bui-ink-3">{m.tag}</span>
               <span className={`shrink-0 text-bui-ink ${m.key === model.key ? "" : "invisible"}`}>
-                <Icon size={13} strokeWidth={2.5}><path d="M20 6L9 17l-5-5" /></Icon>
+                <Icon name="ph:check" width={13} height={13} />
               </span>
             </button>
           ))}
@@ -477,7 +472,7 @@ export function PromptBar({ variant = "Rounded" }: { variant?: string }) {
                   pill ? "rounded-full" : "rounded-bui-chip"
                 }`), "[animation:bui-pop-in_200ms_cubic-bezier(0.23,1,0.32,1)_both]!"].filter(Boolean).join(" ")}
               >
-                <Icon size={12}><g><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></g></Icon>
+                <Icon name="ph:file-text" width={12} height={12} />
                 <span className="max-w-36 truncate">{file}</span>
                 <button
                   type="button"
@@ -487,7 +482,7 @@ export function PromptBar({ variant = "Rounded" }: { variant?: string }) {
                     pill ? "rounded-full" : "rounded-[4px]"
                   }`}
                 >
-                  <Icon size={10} strokeWidth={2.5}><path d="M18 6L6 18M6 6l12 12" /></Icon>
+                  <Icon name="ph:x" width={10} height={10} />
                 </button>
               </span>
             ))}
@@ -515,7 +510,7 @@ export function PromptBar({ variant = "Rounded" }: { variant?: string }) {
               pill ? "rounded-full" : "rounded-[var(--radius-control)]"
             } ${plusOpen ? "bg-bui-hover text-bui-ink" : ""} ${expanded ? "col-start-1 row-start-2" : "col-start-1 row-start-1"}`}
           >
-            <Icon size={16} strokeWidth={2}><path d="M12 5v14M5 12h14" /></Icon>
+            <Icon name="ph:circles-three-plus" width={16} height={16} />
           </button>
 
           <textarea
@@ -574,7 +569,7 @@ export function PromptBar({ variant = "Rounded" }: { variant?: string }) {
           >
             {model.name}
             <span className="text-bui-ink-3">
-              <Icon size={11} strokeWidth={2.4}><path d="M6 9l6 6 6-6" /></Icon>
+              <Icon name="ph:caret-down" width={11} height={11} />
             </span>
           </button>
 
@@ -601,7 +596,7 @@ export function PromptBar({ variant = "Rounded" }: { variant?: string }) {
                 ))}
               </span>
             ) : (
-              <Icon size={15} strokeWidth={2}><g><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" /></g></Icon>
+              <Icon name="ph:microphone" width={15} height={15} />
             )}
           </button>
 
@@ -619,7 +614,7 @@ export function PromptBar({ variant = "Rounded" }: { variant?: string }) {
               color: canSend ? "var(--bui-surface)" : "var(--bui-ink-2)",
             }}
           >
-            <Icon size={16} strokeWidth={2.4}><path d="M12 19V5M5 12l7-7 7 7" /></Icon>
+            <Icon name="ph:arrow-up-bold" width={16} height={16} />
           </button>
         </div>
       </div>

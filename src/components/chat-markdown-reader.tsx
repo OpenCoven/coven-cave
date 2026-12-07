@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/chat-spec-card.css";
 
 import {
@@ -285,10 +286,11 @@ export function ChatMarkdownReader({
               ) : markdown ? (
                 <>
                   {metadata ? (
-                    <details className="chat-spec-reader__metadata">
-                      <summary className="focus-ring">Document details</summary>
-                      <pre>{metadata}</pre>
-                    </details>
+                    <Disclosure className="chat-spec-reader__metadata" summary="Document details">
+                      <DisclosureSection>
+                        <pre>{metadata}</pre>
+                      </DisclosureSection>
+                    </Disclosure>
                   ) : null}
                   <MarkdownBlock
                     text={parsedDocument.body}

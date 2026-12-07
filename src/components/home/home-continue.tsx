@@ -47,7 +47,13 @@ export function resumableSessions(sessions: SessionRow[], max?: number): Session
   const ordered = sessions
     .filter((s) => !s.archived_at && !s.generated && Boolean(s.title?.trim()))
     .sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""));
-  return typeof max === "number" ? ordered.slice(0, max) : ordered;
+  const seen = new Set<string>();
+  const unique = ordered.filter(row => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
+  return typeof max === "number" ? unique.slice(0, max) : unique;
 }
 
 /** Where focus must land once the next page has rendered. The two card
@@ -164,16 +170,43 @@ export function HomeContinue({ sessions, familiarNameById, onOpenSession }: Prop
       aria-label="Continue where you left off"
       aria-roledescription="carousel"
     >
-      {/* No visible heading (2026-07-22): the cards read as resumable sessions
-          on their own — title, "Edited N ago", resume arrow — so the label is
-          screen-reader-only via the section's aria-label. */}
+      <header className="home-continue__header">
+        <h2 className="home-section-heading">Recent chats</h2>
+        {page.count > 1 ? (
+          <div className="home-continue__pager" ref={pagerRef}>
+            <button
+              type="button"
+              className="home-continue__page home-continue__page--previous focus-ring"
+              aria-label="Previous sessions"
+              disabled={page.index === 0}
+              onClick={() => step(-1)}
+            >
+              <Icon name="ph:caret-left" width={12} aria-hidden />
+            </button>
+            {/* The live region below carries this for screen readers, so the
+                visible counter is decorative and must not be read twice. */}
+            <span className="home-continue__pager-count" aria-hidden>
+              {page.index + 1} / {page.count}
+            </span>
+            <button
+              type="button"
+              className="home-continue__page home-continue__page--next focus-ring"
+              aria-label="More sessions"
+              disabled={page.index === page.count - 1}
+              onClick={() => step(1)}
+            >
+              <Icon name="ph:caret-right" width={12} aria-hidden />
+            </button>
+          </div>
+        ) : null}
+      </header>
       <div
         // Keyed by page so the entrance animation replays on every turn; the
         // cards inside are keyed by session id and would remount regardless.
         key={page.index}
         ref={deckRef}
         className="home-continue__cards"
-        data-count={pageRows.length}
+        data-columns={Math.min(rows.length, HOME_CONTINUE_PAGE_SIZE)}
         data-page={page.index}
         role="group"
         aria-label={pageLabel}
@@ -199,13 +232,11 @@ export function HomeContinue({ sessions, familiarNameById, onOpenSession }: Prop
               </span>
               <span className="home-continue__body">
                 <span className="home-continue__title">{s.title}</span>
-                <span className="home-continue__sub">{subtitle}</span>
               </span>
               <span className="home-continue__foot">
-                <span
-                  className={`home-continue__dot${running ? " is-running" : ""}`}
-                  aria-hidden
-                />
+                <span className="home-continue__sub">{subtitle}</span>
+                <span aria-hidden>·</span>
+                {running && <span className="home-continue__running">Running</span>}
                 <span className="home-continue__age">{ageLabel}</span>
               </span>
               <Icon
@@ -218,34 +249,6 @@ export function HomeContinue({ sessions, familiarNameById, onOpenSession }: Prop
           );
         })}
       </div>
-
-      {page.count > 1 ? (
-        <div className="home-continue__pager" ref={pagerRef}>
-          <button
-            type="button"
-            className="home-continue__page home-continue__page--previous focus-ring"
-            aria-label="Previous sessions"
-            disabled={page.index === 0}
-            onClick={() => step(-1)}
-          >
-            <Icon name="ph:caret-left" width={12} aria-hidden />
-          </button>
-          {/* The live region below carries this for screen readers, so the
-              visible counter is decorative and must not be read twice. */}
-          <span className="home-continue__pager-count" aria-hidden>
-            {page.index + 1} / {page.count}
-          </span>
-          <button
-            type="button"
-            className="home-continue__page home-continue__page--next focus-ring"
-            aria-label="More sessions"
-            disabled={page.index === page.count - 1}
-            onClick={() => step(1)}
-          >
-            <Icon name="ph:caret-right" width={12} aria-hidden />
-          </button>
-        </div>
-      ) : null}
 
       <span className="home-continue__live sr-only" role="status">
         {announcement}

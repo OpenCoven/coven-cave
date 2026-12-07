@@ -178,7 +178,7 @@ export function ComposerActionsMenu({
           setOpen(true);
         }}
       >
-        <Icon name={isToolsTrigger ? "ph:sparkle" : "ph:plus"} width="var(--icon-md)" aria-hidden />
+        <Icon name={isToolsTrigger ? "ph:sparkle" : "ph:circles-three-plus"} width={isToolsTrigger ? "var(--icon-md)" : 18} height={isToolsTrigger ? "var(--icon-md)" : 18} aria-hidden />
         {isToolsTrigger ? <span>Tools</span> : null}
         {showIndicator ? <span className="composer-actions__indicator" aria-hidden /> : null}
       </button>

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { parse, type Block, type TextSpan } from "@create-markdown/core";
+import { parse, parseInlineContent, type Block, type TextSpan } from "@create-markdown/core";
 import { copyText } from "@/lib/clipboard";
 import { useAnnouncer } from "@/components/ui/live-region";
 
@@ -195,6 +195,7 @@ export function ReaderTable({
   headers: string[];
   rows: string[][];
 }) {
+  const wiki = useContext(ReaderWikiLinkContext);
   return (
     <div
       className="document-reader__table-frame document-reader__wide-block focus-ring"
@@ -207,7 +208,7 @@ export function ReaderTable({
           <tr>
             {headers.map((header, index) => (
               <th key={`header:${index}`} scope="col">
-                {header}
+                {renderInline(parseInlineContent(header), `header:${index}`, wiki)}
               </th>
             ))}
           </tr>
@@ -216,7 +217,7 @@ export function ReaderTable({
           {rows.map((row, rowIndex) => (
             <tr key={`row:${rowIndex}`}>
               {row.map((cell, cellIndex) => (
-                <td key={`cell:${rowIndex}:${cellIndex}`}>{cell}</td>
+                <td key={`cell:${rowIndex}:${cellIndex}`}>{renderInline(parseInlineContent(cell), `cell:${rowIndex}:${cellIndex}`, wiki)}</td>
               ))}
             </tr>
           ))}

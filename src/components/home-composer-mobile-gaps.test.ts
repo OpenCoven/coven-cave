@@ -45,7 +45,7 @@ assert.match(
 // touch targets from the container query.
 assert.match(
   css,
-  /@container \(max-width: 620px\)\s*\{[\s\S]*?\.hc-mode-picker\s*\{[\s\S]*?min-height:\s*var\(--touch-target\);/,
+  /@container \(max-width: 620px\)\s*\{[\s\S]*?\.hc-modes > :is\(\[role="tab"\], \.hc-mode\)\s*\{[\s\S]*?min-height:\s*var\(--touch-target\);/,
   "phone composer keeps thumb-sized home-only controls (mode picker)",
 );
 

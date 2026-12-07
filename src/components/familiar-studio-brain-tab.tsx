@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import {
@@ -1555,56 +1556,48 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
           ) : null}
 
           {harnessId ? (
-            <details
+            <Disclosure
               className="familiar-studio-brain__capabilities"
               open={capsOpen}
-              onToggle={(e) => setCapsOpen((e.currentTarget as HTMLDetailsElement).open)}
+              onToggle={(event) => setCapsOpen(event.currentTarget.open)}
+              summary="Capabilities"
+              preview={manifestState === "loading" ? "Scanning…" : manifestState === "error" ? "Daemon offline" : manifest ? `${capabilityCount} item${capabilityCount === 1 ? "" : "s"}` : undefined}
             >
-              <summary className="familiar-studio-brain__capabilities-summary">
-                <span>Capabilities</span>
-                {manifestState === "loading" ? (
-                  <span className="familiar-studio-brain__capabilities-meta">scanning…</span>
-                ) : manifestState === "error" ? (
-                  <span className="familiar-studio-brain__capabilities-meta">daemon offline</span>
-                ) : manifest ? (
-                  <span className="familiar-studio-brain__capabilities-meta">
-                    {capabilityCount} item{capabilityCount === 1 ? "" : "s"}
-                  </span>
-                ) : null}
-              </summary>
-              {manifest ? (
-                <div className="familiar-studio-brain__capabilities-body">
-                  <p className="familiar-studio-brain__capabilities-line">
-                    <strong>AGENTS.md:</strong>{" "}
-                    {manifest.global_instructions.present
-                      ? manifest.global_instructions.path?.replace(/^\/Users\/[^/]+/, "~") ?? "present"
-                      : "not present"}
-                  </p>
-                  <p className="familiar-studio-brain__capabilities-line">
-                    <strong>Skills:</strong> {manifest.skills.length}
-                    {manifest.skills.length > 0 && (
-                      <> · {manifest.skills.slice(0, 3).map((s) => s.name).join(", ")}
-                        {manifest.skills.length > 3 ? ` +${manifest.skills.length - 3} more` : ""}</>
-                    )}
-                  </p>
-                  {/* Skills are building blocks for Flow nodes and capability assignments. */}
-                  {manifest.warnings.length > 0 && (
-                    <p className="familiar-studio-brain__capabilities-line familiar-studio-brain__capabilities-line--warn">
-                      {manifest.warnings.length} parse warning
-                      {manifest.warnings.length === 1 ? "" : "s"}
+              <DisclosureSection>
+                {manifest ? (
+                  <div className="familiar-studio-brain__capabilities-body">
+                    <p className="familiar-studio-brain__capabilities-line">
+                      <strong>AGENTS.md:</strong>{" "}
+                      {manifest.global_instructions.present
+                        ? manifest.global_instructions.path?.replace(/^\/Users\/[^/]+/, "~") ?? "present"
+                        : "not present"}
                     </p>
-                  )}
-                </div>
-              ) : manifestState === "error" ? (
-                <p className="familiar-studio-brain__capabilities-empty">
-                  Coven daemon is offline — capabilities require the daemon.
-                </p>
-              ) : manifestState === "ready" ? (
-                <p className="familiar-studio-brain__capabilities-empty">
-                  No capabilities reported for {harnessId}.
-                </p>
-              ) : null}
-            </details>
+                    <p className="familiar-studio-brain__capabilities-line">
+                      <strong>Skills:</strong> {manifest.skills.length}
+                      {manifest.skills.length > 0 && (
+                        <> · {manifest.skills.slice(0, 3).map((s) => s.name).join(", ")}
+                          {manifest.skills.length > 3 ? ` +${manifest.skills.length - 3} more` : ""}</>
+                      )}
+                    </p>
+                    {/* Skills are building blocks for Flow nodes and capability assignments. */}
+                    {manifest.warnings.length > 0 && (
+                      <p className="familiar-studio-brain__capabilities-line familiar-studio-brain__capabilities-line--warn">
+                        {manifest.warnings.length} parse warning
+                        {manifest.warnings.length === 1 ? "" : "s"}
+                      </p>
+                    )}
+                  </div>
+                ) : manifestState === "error" ? (
+                  <p className="familiar-studio-brain__capabilities-empty">
+                    Coven daemon is offline — capabilities require the daemon.
+                  </p>
+                ) : manifestState === "ready" ? (
+                  <p className="familiar-studio-brain__capabilities-empty">
+                    No capabilities reported for {harnessId}.
+                  </p>
+                ) : null}
+              </DisclosureSection>
+            </Disclosure>
           ) : null}
         </aside>
       </div>

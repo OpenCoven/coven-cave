@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -242,14 +243,13 @@ export function OnboardingSetupDiagnosticsModal({
         </dl>
 
         {installer?.outputTail.length ? (
-          <details className="rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
-            <summary className="focus-ring cursor-pointer rounded-[var(--radius-control)] px-3 py-2 text-[length:var(--text-xs)] font-medium text-[var(--text-primary)]">
-              Sanitized installer output
-            </summary>
-            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words border-t border-[var(--border-hairline)] p-3 font-mono text-[length:var(--text-2xs)] leading-4 text-[var(--text-secondary)] select-text">
-              {installer.outputTail.join("\n")}
-            </pre>
-          </details>
+          <Disclosure className="rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]" summary="Sanitized installer output">
+            <DisclosureSection>
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words border-t border-[var(--border-hairline)] p-3 font-mono text-[length:var(--text-2xs)] leading-4 text-[var(--text-secondary)] select-text">
+                {installer.outputTail.join("\n")}
+              </pre>
+            </DisclosureSection>
+          </Disclosure>
         ) : null}
 
         {copyStatus !== "idle" ? (

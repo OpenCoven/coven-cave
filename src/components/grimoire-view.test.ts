@@ -324,7 +324,7 @@ assert.match(view, /aria-label=\{`Close \$\{tabTitle\(tab\)\}/, "each tab has a 
 // tab ↔ tabpanel wiring. The strip stays hand-rolled because the shared
 // ui/tabs primitive has no per-tab close button.
 assert.match(view, /useRovingTabIndex\(\{\s*\n\s*containerRef: tabStripRef,\s*\n\s*itemSelector: '\[role="tab"\]',/, "the tab strip roves focus");
-assert.match(view, /if \(selectedTabIndex >= 0\) setTabStopIndex\(selectedTabIndex\)/, "the tab stop follows the selected tab");
+assert.match(view, /if \(selectedTabIndex < 0\) return;\s*setTabStopIndex\(selectedTabIndex\)/, "the tab stop follows the selected tab");
 assert.match(view, /aria-controls=\{`grimoire-tabpanel-\$\{i\}`\}/, "tabs point at their panels");
 assert.match(view, /role="tabpanel"\s*\n\s*id=\{`grimoire-tabpanel-\$\{i\}`\}\s*\n\s*aria-labelledby=\{`grimoire-tab-\$\{i\}`\}/, "panels are labelled by their tabs");
 // The core multi-tab behavior: every open tab's editor stays mounted so
@@ -382,7 +382,7 @@ assert.match(view, /visualLifecycleQueuesRef\.current\.get\(key\) !== queue/, "q
 assert.match(view, /setKnowledgeDrafts[\s\S]{0,500}openTabKeys\.has\(key\)/, "closed and evicted tabs discard their live knowledge drafts");
 assert.match(view, /const draft = previous\[fromKey\][\s\S]{0,300}\[nextKey\]: draft/, "draft-to-saved tab replacement preserves its live markdown");
 assert.match(view, /const wasEditing = fromKey === "knowledge-new" \|\| previous\[fromKey\] === true/, "a blank entry keeps editing after its first save; a sewn stitch opens to read");
-assert.match(view, /focusMode \? "hidden" : "flex shrink-0 items-center/, "the open-document tab strip is suppressed in focus reading");
+assert.match(view, /focusMode \? "hidden" : "memory-document-tabs"/, "the open-document tab strip is suppressed in focus reading");
 assert.match(view, /selection && selection\.kind !== "knowledge-new" && selection\.kind !== "stitch-new"/, "document links remain reachable beneath the reading canvas");
 assert.match(view, /liveMarkdown=\{selection\.kind === "knowledge"[\s\S]{0,180}knowledgeDrafts\[selectedKey\]/, "doc links resolve from the active live knowledge draft");
 assert.match(view, /liveMarkdown \?\? knowledge\.find/, "persisted knowledge remains the outgoing-link fallback");
@@ -392,7 +392,7 @@ assert.match(grimoireCss, /@container grimoire \(max-width: 760px\)[\s\S]{0,700}
 
 // The Library reader itself.
 assert.match(docReader, /parseMarkdownReaderDocument\(doc\.body, title\)/, "the reader parses the body so a document's own H1 wins over its vault title");
-assert.match(docReader, /const navigation = namedSections >= 2 \? "rail" : "none"/, "the contents rail renders for documents with two or more headings");
+assert.match(docReader, /const navigation = namedSections >= 2 \? "compact" : "none"/, "the Contents menu is available for documents with two or more headings");
 assert.match(docReader, /collapsibleSections=\{false\}/, "headings read as headings, not toggles");
 assert.match(docReader, /scrollLabel="Document reader"/, "the reading column is a focusable, labelled region");
 assert.match(docReader, /formatReadingMeta\(parsed\.stats\)/, "reading mode shows reading time and words (chars and tokens stay in the editor footer)");
@@ -403,7 +403,7 @@ assert.match(docReader, /onScrollProgress=\{onScrollProgress\}/, "the reader dri
 assert.match(docReader, /readerScrollMemory\.set\(docKey, progress\)/, "reading position survives tab switches and edit sessions");
 assert.match(docReader, /LIVE_FOLLOW_INTERVAL_MS/, "an open memory file follows agent writes while it is read");
 assert.match(readerMarkdown, /export const ReaderWikiLinkContext = createContext<ReaderWikiLinks \| null>\(null\)/, "wiki-link handling is opt-in for other readers");
-assert.match(grimoireCss, /--document-reader-prose-measure: var\(--cave-reading-width, 96rem\)/, "the Library reader fills its pane up to max-w-screen-2xl unless a reading width preset narrows it (#5769)");
+assert.match(grimoireCss, /--document-reader-prose-measure: var\(--cave-reading-width, 66ch\)/, "the Library reader uses the shared reading measure unless the user customizes it");
 assert.match(grimoireCss, /--document-reader-wide-measure: min\(max\(88ch, var\(--document-reader-prose-measure\)\), 100cqw\);/, "tables and code in the Library never render narrower than its prose, nor wider than the pane");
 assert.match(grimoireCss, /\.grimoire-reader \.document-reader__scroll \{\s*container-type: inline-size;/, "100cqw measures the scrolling pane, so the Contents rail is not counted as room for tables and code");
 assert.match(grimoireCss, /\.grimoire-reader \.document-reader__wide-block \{\s*max-width: 100cqw;/, "wide blocks are capped at the pane's content box, which already excludes its gutters");

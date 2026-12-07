@@ -63,13 +63,13 @@ assert.doesNotMatch(css, /\.hc-keyboard-hint\b/, "unused .hc-keyboard-hint CSS i
 // screen readers.
 assert.match(source, /const submitLabel = homeSubmitLabel\(destination, runtimeHost, text\)/, "submit names the selected destination and runtime action");
 assert.match(source, /const actionLabel = homeSubmitLabel\(destination, runtimeHost, prompt\)/, "dispatch shares the button's action semantics");
-assert.doesNotMatch(source, /className="hc-send-label"/, "visible Send text label removed (button is icon-only)");
+assert.match(source, /submitLabel === "Send message" \? "Send" : submitLabel/, "Send is labeled and other modes name their action");
 assert.doesNotMatch(css, /\.hc-send-label\s*\{/, "old .hc-send-label rule removed");
 assert.doesNotMatch(css, /\.hc-send-btn\s*\{/, "bespoke .hc-send-btn CSS removed (chat composer button styles apply)");
 assert.match(
   source,
-  /cave-composer-send[\s\S]{0,400}?aria-label=\{submitLabel\}/,
-  "send button uses the chat composer's circular accent-outline send chrome",
+  /home-composer-send[\s\S]{0,400}?aria-label=\{submitLabel\}/,
+  "Send uses the shared primary button and mode-specific accessible name",
 );
 
 // ───────── Command-bar hierarchy ─────────
@@ -77,7 +77,7 @@ assert.match(
 // dictation · call · enhance · Model & tuning) leads the utility row, then the
 // Chat/Task pills; the circular send hugs the right. The model context anchors
 // the footer band beneath; project context is owned by the shell rail.
-assert.match(source, /cave-composer-utility-row[\s\S]*?<ComposerPlusMenu[\s\S]*?<StandardSelect<Destination>[\s\S]*?label="Composer mode"/, "one mode picker lives inside the input beside the attachment menu");
+assert.match(source, /cave-composer-utility-row[\s\S]*?<ComposerPlusMenu[\s\S]*?<Tabs[\s\S]*?variant="segment"[\s\S]*?ariaLabel="Composer mode"/, "one mode picker lives inside the input beside the attachment menu");
 assert.match(
   source,
   /className="cave-composer-footer-band[^"]*"[^>]*>[\s\S]*?<ComposerContextChips/,
@@ -86,7 +86,7 @@ assert.match(
 assert.match(
   source,
   /cave-composer-submit-row[\s\S]*?aria-label=\{submitLabel\}/,
-  "the submit cluster is the circular send alone (enhance moved into the + menu)",
+  "the submit cluster contains the mode-specific action",
 );
 assert.doesNotMatch(
   source,
@@ -95,8 +95,8 @@ assert.doesNotMatch(
 );
 assert.match(
   source,
-  /<ComposerOptionsMenu\s*\n\s*open=\{optionsOpen\}\s*\n\s*onOpenChange=\{setOptionsOpen\}\s*\n\s*anchorRef=\{plusAnchorRef\}/,
-  "the Options panel (Model & tuning) chains off the + anchor, caller-owned",
+  /<ComposerOptionsMenu\s*\n\s*open=\{optionsOpen\}\s*\n\s*onOpenChange=\{setOptionsOpen\}\s*\n\s*anchorRef=\{executionOptionsRef\}/,
+  "Runtime and model have one direct control",
 );
 assert.doesNotMatch(
   source,
@@ -111,7 +111,7 @@ assert.doesNotMatch(
 assert.doesNotMatch(source, /<FamiliarQuickSwitch/);
 assert.match(
   source,
-  /actingFamiliarId: string \| null;[\s\S]*selectedFamiliar \? \(\) => setOptionsOpen\(true\) : undefined/,
+  /disabled=\{sending \|\| !selectedFamiliar\}[\s\S]*aria-label="Runtime & model"/,
   "Home exposes per-familiar tuning only when the shell resolves one acting familiar",
 );
 assert.doesNotMatch(
@@ -160,7 +160,7 @@ assert.match(
 );
 assert.match(
   css,
-  /@container \(max-width: 620px\)\s*\{[\s\S]*?\.hc-mode-picker\s*\{[\s\S]*?min-height:\s*var\(--touch-target\);/,
+  /@container \(max-width: 620px\)\s*\{[\s\S]*?\.hc-modes > :is\(\[role="tab"\], \.hc-mode\)\s*\{[\s\S]*?min-height:\s*var\(--touch-target\);/,
   "phone composer keeps thumb-sized home-only mode picker",
 );
 

@@ -5,7 +5,7 @@
 
 .grimoire-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
 }
 
@@ -130,10 +130,8 @@
    * set --accent to a surface tone, which made those disappear. */
   --document-reader-accent: var(--accent-presence);
   --document-reader-accent-soft: color-mix(in oklch, var(--accent-presence) 12%, transparent);
-  /* Full width by default, capped at max-w-screen-2xl (96rem) so lines stay
-   * bounded on very wide windows. Aa → Width → Medium/Narrow and the column's
-   * drag handle narrow it (#5769). */
-  --document-reader-prose-measure: var(--cave-reading-width, 96rem);
+  /* Use the shared reading measure until a preference or manual resize overrides it. */
+  --document-reader-prose-measure: var(--cave-reading-width, 66ch);
   /* Tables and code break out to at least the shared wide track, never
    * render narrower than the prose around them, and never wider than the
    * scrolling pane (see the pane container below). */
@@ -387,7 +385,9 @@
 }
 
 .grimoire-header .surface-compact-actions {
-  justify-self: end;
+  justify-self: stretch;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .grimoire-tabs {

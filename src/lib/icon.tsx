@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { Icon as IconifyIcon, addCollection } from "@iconify/react";
 // Trimmed Phosphor collection — only the icons in ICON_NAMES below, generated
 // by scripts/generate-icon-subset.mjs. Importing the full
@@ -388,6 +389,20 @@ export const ICON_NAMES = [
   "ph:calendar-x",
   "ph:eye-slash",
   "ph:eye",
+  "ph:arrow-bend-down-left",
+  "ph:caret-right-fill",
+  "ph:chat-text",
+  "ph:gear",
+  "ph:heart",
+  "ph:lightning",
+  "ph:list-plus",
+  "ph:microphone-fill",
+  "ph:microphone-slash-fill",
+  "ph:paper-plane-tilt-fill",
+  "ph:pulse",
+  "ph:sidebar",
+  "ph:sparkle-fill",
+  "ph:terminal",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -409,6 +424,7 @@ export const CAVE_ICON_SIZE = {
 } as const;
 
 type IconProps = {
+  style?: CSSProperties;
   name: IconName;
   className?: string;
   width?: number | string;
@@ -418,7 +434,7 @@ type IconProps = {
   title?: string;
 };
 
-export function Icon({ name, className, width, height, title, ...aria }: IconProps) {
+export function Icon({ name, className, width, height, title, style, ...aria }: IconProps) {
   ensureRegistered();
   // `title` isn't a first-class prop on `IconifyIcon`, so we wrap when the
   // caller wants a native tooltip. Same width/height defaults either way so
@@ -427,6 +443,7 @@ export function Icon({ name, className, width, height, title, ...aria }: IconPro
     <IconifyIcon
       icon={name}
       className={className}
+      style={style}
       width={width ?? "1em"}
       height={height ?? "1em"}
       aria-hidden={aria["aria-hidden"] ?? !aria["aria-label"]}

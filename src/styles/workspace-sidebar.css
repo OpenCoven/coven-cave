@@ -11,11 +11,39 @@
   border-bottom: 0;
 }
 .workspace-sidebar.cnav .cnav__select-enter {
-  flex: none;
-  width: auto;
-  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-8);
+  margin-inline-end: var(--space-2);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font: 500 var(--text-xs) var(--font-sans);
+}
+.workspace-sidebar.cnav .cnav__select-enter:is(:hover, [aria-pressed="true"]) { color: var(--text-primary); background: var(--bg-hover); }
+.workspace-sidebar.cnav .cnav__select-bar { padding: var(--space-2); }
+.workspace-sidebar.cnav .cnav__select-bar [role="toolbar"] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
   padding: var(--space-2);
-  font-size: var(--text-xs);
+  margin: 0;
+  border-radius: var(--radius-control);
+}
+.workspace-sidebar.cnav .cnav__select-bar [role="toolbar"] > div { justify-content: space-between; }
+.workspace-sidebar.cnav .cnav__select-bar button { min-height: var(--space-8); }
+.workspace-sidebar.cnav .cnav__broadcast-open { flex: 1; }
+.workspace-sidebar.cnav .cnav__thread:has([aria-checked="true"]) {
+  border-color: var(--accent-presence);
+  background: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-raised));
+}
+@media (pointer: coarse) {
+  .workspace-sidebar.cnav .cnav__select-enter,
+  .workspace-sidebar.cnav .cnav__select-bar button { min-height: var(--touch-target); }
 }
 .workspace-sidebar.cnav .cnav__label {
   padding: var(--space-5) var(--space-3) var(--space-2);
@@ -48,14 +76,15 @@
 .workspace-sidebar.cnav {
   --cnav-gutter: var(--space-6);
   --cnav-gutter-mark: var(--space-5);
-  --cnav-gutter-top: calc(var(--space-2) + var(--space-4) + var(--space-1));
+  --cnav-gutter-top: var(--space-2);
 }
 .workspace-sidebar.cnav .cnav__thread {
   margin: 0 var(--space-2) var(--space-1);
   padding: 0;
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control);
-  background: var(--bg-subtle);
+  background: transparent;
+  border-color: transparent;
   color: var(--text-primary);
   transition: background var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard);
@@ -66,7 +95,7 @@
   border-color: var(--border-strong);
 }
 .workspace-sidebar.cnav .cnav__thread.is-active {
-  --cnav-active-background: color-mix(in oklch, var(--color-warning) 6%, var(--bg-raised));
+  --cnav-active-background: color-mix(in oklch, var(--accent-presence) 10%, var(--bg-raised));
   background: var(--cnav-active-background);
   border-color: var(--border-strong);
 }
@@ -107,7 +136,7 @@
 .workspace-sidebar.cnav .cnav__thread:has([role="checkbox"]) .cnav__pr-badge { display: none; }
 .workspace-sidebar.cnav .cnav__thread-copy { gap: var(--space-1); }
 .workspace-sidebar.cnav .cnav__thread-head {
-  order: -1;
+  order: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);

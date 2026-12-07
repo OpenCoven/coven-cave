@@ -114,6 +114,8 @@ export type ComposerContextProps = {
   popoverPlacement?: "bottom-start" | "top-start";
   disabled?: boolean;
   ariaLabel?: string;
+  showProjectLabel?: boolean;
+  showExecution?: boolean;
 };
 
 export type ComposerContextController = ReturnType<typeof useComposerContextActions>;
@@ -145,7 +147,8 @@ export function useComposerContextActions(config: ComposerContextProps) {
   const canAddProject = Boolean(config.createProject || config.createProjectOrThrow);
 
   const runtimeName = runtimeDisplayName(config.runtime);
-  const modelLabel = runtimeModelLabel(config.modelValue, config.modelOptions) ?? "Runtime default (not reported yet)";
+  const reportedModel = runtimeModelLabel(config.modelValue, config.modelOptions);
+  const modelLabel = reportedModel ?? "Runtime default";
   const controlChips = useMemo(
     () => composerControlChips(config.modelCapabilities ?? []),
     [config.modelCapabilities],
@@ -176,6 +179,7 @@ export function useComposerContextActions(config: ComposerContextProps) {
    canAddProject,
     runtimeName,
     modelLabel,
+    modelReported: Boolean(reportedModel),
     controlChips,
     root,
     loaded,
@@ -381,10 +385,11 @@ export function ComposerContextChips(props: ComposerContextProps) {
               <Icon name="ph:folder" width={13} aria-hidden />
             )}
           </span>
-          <span className="cave-context-chip__text">{projectLabel}</span>
+          <span className="cave-context-chip__text">{props.showProjectLabel ? `Project: ${context.selectedProject?.name ?? context.emptyProjectLabel}` : projectLabel}</span>
           <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
         </button>
       ) : null}
+      {props.showExecution !== false ? <>
       <button
         ref={runtimeRef}
         type="button"
@@ -409,8 +414,8 @@ export function ComposerContextChips(props: ComposerContextProps) {
         disabled={props.disabled || context.config.modelDisabled}
         aria-haspopup="menu"
         aria-expanded={menu === "model"}
-        aria-label={`Selected model: ${modelLabel} — change model`}
-        title={`Selected for the next message: ${modelLabel}`}
+        aria-label={!context.modelReported ? "Selected model: Runtime default (not reported yet) — change model" : `Selected model: ${modelLabel} — change model`}
+        title={!context.modelReported ? "The runtime has not reported a model yet" : `Selected for the next message: ${modelLabel}`}
         onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "model" ? null : "model")); }}
       >
         <span className="cave-context-chip__lead" aria-hidden>
@@ -419,6 +424,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
         <span className="cave-context-chip__text">{modelLabel}</span>
         <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
       </button>
+      </> : null}
       {(context.hasGit || context.controlChips.length > 0) ? (
         <button
           ref={optionsRef}

@@ -920,7 +920,7 @@
 }
 
 .settings-tool-action--primary {
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 72%, white 18%);
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 72%, var(--border-hairline));
   box-shadow:
     0 0 0 1px color-mix(in oklch, var(--accent-presence) 24%, transparent) inset,
     0 8px 18px color-mix(in oklch, var(--accent-presence) 18%, transparent);
@@ -929,7 +929,7 @@
 
 .settings-tool-action--primary:hover {
   background: var(--accent-presence-hover);
-  border-color: color-mix(in oklch, var(--accent-presence) 82%, white 18%);
+  border-color: color-mix(in oklch, var(--accent-presence) 82%, var(--border-strong));
   box-shadow:
     0 0 0 1px color-mix(in oklch, var(--accent-presence) 32%, transparent) inset,
     0 10px 22px color-mix(in oklch, var(--accent-presence) 24%, transparent);

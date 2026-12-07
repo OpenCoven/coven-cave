@@ -100,6 +100,27 @@ test.describe("sessions list", () => {
     await openSessionsList(page);
   });
 
+  test("list and rail selections keep checked state and return keyboard focus", async ({ page }) => {
+    await page.getByRole("button", { name: "Select multiple chats", exact: true }).click();
+    const first = rows(page).first();
+    await first.press("Space");
+    await expect(first).toBeChecked();
+    await expect(first).toHaveAttribute("data-selected", "true");
+    await page.getByRole("button", { name: "Exit select mode", exact: true }).click();
+    const expand = page.getByRole("button", { name: "Expand chat list", exact: true });
+    if (await expand.isVisible()) await expand.click();
+    const rail = page.locator(".workspace-sidebar:visible").first();
+    const select = rail.getByRole("button", { name: "Select", exact: true });
+    await select.click();
+    const chats = rail.getByRole("checkbox");
+    await chats.first().press("Space");
+    await chats.nth(1).press("Space");
+    await expect(chats.first()).toBeChecked();
+    await expect(rail.getByRole("button", { name: "Broadcast", exact: true })).toBeEnabled();
+    await chats.nth(1).press("Escape");
+    await expect(select).toBeFocused();
+  });
+
   test("status chips filter the list and count what the search found", async ({ page }) => {
     // An active chat may have persisted its project for router continuity. The
     // Sessions view starts from familiar scope instead of reviving that filter.

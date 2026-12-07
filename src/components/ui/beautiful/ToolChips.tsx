@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon, type IconName } from "@/lib/icon";
+
 import { useEffect, useState } from "react";
 
 /* ─────────────────────────────────────────────────────────
@@ -12,11 +14,11 @@ import { useEffect, useState } from "react";
 
 const STEP_MS = 700;
 
-const Icons: Record<string, React.ReactNode> = {
-  think: <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />,
-  write: <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" /></g>,
-  run: <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 17l6-5-6-5M12 19h8" /></g>,
-  read: <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></g>,
+const TOOL_ICONS: Record<string, IconName> = {
+  think: "ph:sparkle-fill",
+  write: "ph:pencil-simple",
+  run: "ph:terminal-window",
+  read: "ph:file-text",
 };
 
 type DetailLine = { text: string; tone?: "add" };
@@ -86,9 +88,7 @@ export function ToolChips() {
         onClick={() => setOpen((current) => !current)}
         className="-mx-1.5 flex w-fit items-center gap-1.5 rounded-bui-control px-1.5 py-1 text-[length:var(--text-base)] text-bui-ink-2 transition-colors duration-100 hover:bg-bui-hover-2"
       >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform duration-200" style={{ transform: open ? "rotate(0deg)" : "rotate(-90deg)" }}>
-          <path d="M6 9l6 6 6-6" />
-        </svg>
+        <Icon name="ph:caret-down" width={12} height={12} className="transition-transform duration-200" style={{ transform: open ? "rotate(0deg)" : "rotate(-90deg)" }} />
         <span className="tabular-nums">4 tool calls, 2 messages</span>
       </button>
 
@@ -109,19 +109,8 @@ export function ToolChips() {
                 className="group/row -mx-[3px] flex h-7 w-[calc(100%+6px)] min-w-0 items-center gap-2 rounded-bui-control px-[3px] text-left transition-colors duration-100 hover:bg-bui-hover-2"
               >
                 <span className="relative flex size-4 shrink-0 items-center justify-center text-bui-ink-3">
-                  <svg
-                    width="13" height="13" viewBox="0 0 24 24" fill={row.icon === "think" ? "currentColor" : "none"} stroke="currentColor"
-                    className={`transition-opacity duration-100 group-hover/row:opacity-0 ${rowOpen ? "opacity-0" : ""}`}
-                  >
-                    {Icons[row.icon]}
-                  </svg>
-                  <svg
-                    width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
-                    className={`absolute transition-[opacity,transform] duration-150 group-hover/row:opacity-100 ${rowOpen ? "opacity-100" : "opacity-0"}`}
-                    style={{ transform: rowOpen ? "rotate(0deg)" : "rotate(-90deg)" }}
-                  >
-                    <path d="M6 9l6 6 6-6" />
-                  </svg>
+                  <Icon name={TOOL_ICONS[row.icon]} width={13} height={13} className={`transition-opacity duration-100 group-hover/row:opacity-0 ${rowOpen ? "opacity-0" : ""}`} />
+                  <Icon name="ph:caret-down" width={12} height={12} className={`absolute transition-[opacity,transform] duration-150 group-hover/row:opacity-100 ${rowOpen ? "opacity-100" : "opacity-0"}`} style={{ transform: rowOpen ? "rotate(0deg)" : "rotate(-90deg)" }} />
                 </span>
                 <span className="shrink-0 text-[length:var(--text-base)] font-medium text-bui-ink">{row.label}</span>
                 <span
