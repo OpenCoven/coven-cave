@@ -68,6 +68,7 @@ import { useProjectFamiliars } from "@/lib/use-project-familiars";
 import { useProjects } from "@/lib/use-projects";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { BoardGateReview } from "./board-gate-review";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { caveAgenticRecommendations } from "@/lib/feature-flags";
 
@@ -2110,6 +2111,7 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
             )}
           </div>
 
+          <BoardGateReview key={card.id + card.updatedAt} card={card} onSaved={onCardReplaced}/>
           <div className="board-drawer-meta-card">
             <h3 className="board-drawer-section-title">Properties</h3>
             <div className="board-drawer-grid-2">

@@ -1,3 +1,4 @@
+import { recordedGateApprovals } from "../../lib/chart-room-approval.ts";
 /**
  * chart-room-model — the Chart Room's charting rules.
  *
@@ -18,8 +19,10 @@ import type {
   TaskDependencyKind,
   TaskDependencyState,
   TaskRecordOrigin,
+  TaskReadiness,
+  TaskClaim,
 } from "@/lib/cave-board-types";
-import { dependenciesOf, isGraphEdge } from "../../lib/task-orchestration.ts";
+import { cyclicIds, dependenciesOf, deriveReadiness, isGraphEdge } from "../../lib/task-orchestration.ts";
 import { COURSE_LANES } from "./navigator-charts.ts";
 
 // ── Stages ───────────────────────────────────────────────────────────────────
@@ -94,6 +97,8 @@ export type ChartStepEdge = {
  *  external. Terminal by contract (invariant I3): it renders as a chip and
  *  never enters depth or cycle math. */
 export type ChartExternalBlocker = {
+  waitStartedAt?: string;
+  followUpAt?: string;
   kind: Exclude<TaskDependencyKind, "task">;
   label: string;
   state: TaskDependencyState;
@@ -117,13 +122,23 @@ export type ChartStep = {
   /** Upstream card ids — the card's canonical task dependencies. Empty when
    *  nothing blocks it. */
   needs: string[];
+  /** A recorded prerequisite was absent from the board snapshot. */
+  missingPrerequisite?: boolean;
   /** The same upstreams with their canonical facts, in card priority order. */
   edges: ChartStepEdge[];
   /** Non-task blockers, rendered terminally and excluded from graph math. */
   external: ChartExternalBlocker[];
   /** True when the card is flagged as needing a human. */
   needsHuman: boolean;
+  requiresApproval?: boolean;
+  readiness?: TaskReadiness;
+  approvals?: ReturnType<typeof recordedGateApprovals>;
+  claims?: TaskClaim[];
+  handoff?: Card["handoff"];
+  nextActor?: string | null;
+  nextInstruction?: string | null;
   labels: string[];
+  startDate?: string | null;
   endDate: string | null;
   updatedAt: string;
 };
@@ -147,17 +162,41 @@ export function stepState(
   return "queued";
 }
 
+/** Describe recorded dependencies without promising permission to dispatch. */
+export function graphStatusLabel(step: ChartStep, scopedIds?: ReadonlySet<string>): string {
+  if (step.stage === "done") return "Done";
+  if (step.readiness === "cyclic") return "Dependency cycle";
+  if (step.requiresApproval) return "Awaiting approval";
+  const primary = step.external.find(dep => dep.primary && dep.state === "unresolved");
+  if (primary) return primary.kind === "human" ? "Awaiting a person" : `Blocked · ${primary.kind}`;
+  if (step.handoff?.state === "prepared") return "Handoff unsent";
+  if (step.needsHuman) return "Needs a person";
+  if (step.readiness === "incomplete") return "Blocker details incomplete";
+  if (step.readiness === "waiting") return "Waiting on dependency";
+  if (step.missingPrerequisite || (scopedIds && step.needs.some(id => !scopedIds.has(id)))) return "Prerequisite unavailable";
+  if (step.state === "running") return "Running";
+  if (step.stage === "review") return "In review";
+  if (step.readiness === "ready") return "Dependencies clear";
+  return step.stage;
+}
+
 // ── Card → step ──────────────────────────────────────────────────────────────
 
 export function toChartSteps(cards: readonly Card[], today: string): ChartStep[] {
   const live = new Set(cards.map((card) => card.id));
+  const cyclic = cyclicIds(cards);
   return cards.map((card) => {
     const canonical = dependenciesOf(card);
+    let missingPrerequisite = false;
     const edges: ChartStepEdge[] = [];
     for (const dep of canonical) {
       if (!isGraphEdge(dep)) continue;
       const target = dep.taskId as string;
-      if (target === card.id || !live.has(target)) continue;
+      if (!live.has(target)) {
+        missingPrerequisite = true;
+        continue;
+      }
+      if (target === card.id) continue;
       const primary = card.primaryBlockerId != null && card.primaryBlockerId === dep.id;
       const existing = edges.findIndex((edge) => edge.needs === target);
       const edge: ChartStepEdge = {
@@ -181,6 +220,7 @@ export function toChartSteps(cards: readonly Card[], today: string): ChartStep[]
       owner: card.familiarId ?? null,
       project: card.projectId ?? null,
       needs: edges.map((edge) => edge.needs),
+      ...(missingPrerequisite ? { missingPrerequisite } : {}),
       edges,
       external: canonical
         .filter((dep) => !isGraphEdge(dep))
@@ -189,13 +229,23 @@ export function toChartSteps(cards: readonly Card[], today: string): ChartStep[]
           return {
             kind: dep.kind as ChartExternalBlocker["kind"],
             label: dep.label,
+            ...(dep.waitStartedAt ? { waitStartedAt: dep.waitStartedAt } : {}),
+            ...(dep.followUpAt ? { followUpAt: dep.followUpAt } : {}),
             state: dep.state,
             primary: isPrimary,
             pinned: isPrimary && card.primaryBlockerPinned === true,
           };
         }),
+      nextActor: card.nextStep?.actorFamiliarId ?? null,
+      nextInstruction: card.nextStep?.summary ?? null,
+      approvals: recordedGateApprovals(card),
+      claims: card.claims,
+      handoff: card.handoff,
+      readiness: deriveReadiness(card, cards, cyclic),
       needsHuman: card.needsHuman === true,
+      requiresApproval: card.nextStep?.requiresApproval === true,
       labels: card.labels ?? [],
+      startDate: card.startDate ?? null,
       endDate: card.endDate ?? null,
       updatedAt: card.updatedAt,
     };
@@ -220,6 +270,11 @@ function parentsOf(byId: Map<string, ChartStep>, id: string): string[] {
 /** Everything waiting directly on this step. */
 export function dependants(steps: readonly ChartStep[], id: string): ChartStep[] {
   return steps.filter((step) => step.needs.includes(id));
+}
+
+function waitingDependants(steps: readonly ChartStep[], parentId: string): ChartStep[] {
+  return steps.filter(other => other.id !== parentId && other.state !== "done" && other.stage !== "done" &&
+    other.edges.some(edge => edge.needs === parentId && edge.state === "unresolved"));
 }
 
 /**
@@ -446,6 +501,7 @@ export type ChartProposalKind = "cycle" | "backwards" | "unblocked" | "stalled";
 export type ChartProposal = {
   id: string;
   kind: ChartProposalKind;
+  cycleMembers?: readonly string[];
   /** The step the repair acts on. */
   stepId: string;
   text: string;
@@ -457,6 +513,7 @@ export type ChartProposal = {
 export type ChartProposalAction =
   | { type: "cut-dependency"; stepId: string; needs: string }
   | { type: "move-stage"; stepId: string; stage: ChartStageId }
+  | { type: "review-card"; stepId: string }
   | { type: "trace"; stepId: string };
 
 const clip = (text: string, at = 28): string =>
@@ -496,6 +553,27 @@ export function weakestCycleEdge(
   return best ? { stepId: best.stepId, needs: best.needs } : null;
 }
 
+function recordedHold(step: ChartStep, visible: ReadonlyMap<string, ChartStep>): string | null {
+  if (step.requiresApproval) return "The next step requires human approval.";
+  const unresolved = step.external.filter(blocker => blocker.state === "unresolved");
+  const blocker = unresolved.find(entry => entry.primary) ?? unresolved[0];
+  if (blocker) return `Open ${blocker.kind} dependency: ${blocker.label}.`;
+  if (step.handoff?.state === "prepared") return `Handoff prepared. ${step.handoff.sender} still needs to send it to ${step.handoff.recipient}.`;
+  if (step.needsHuman) return "The Board task requests human attention.";
+  if (step.readiness === "incomplete") return "The Board has incomplete blocker details.";
+  if (step.missingPrerequisite || step.needs.some(id => !visible.has(id))) return "A prerequisite is unavailable in this view. Review the recorded dependencies in Board.";
+  return null;
+}
+
+function describeCycle(loop: readonly string[], byId: ReadonlyMap<string, ChartStep>): string {
+  const names = loop.map(id => clip(byId.get(id)?.title ?? id));
+  const unresolved = loop.filter((id, index) => {
+    const next = loop[(index + 1) % loop.length];
+    return byId.get(id)?.edges.some(edge => edge.needs === next && edge.state === "unresolved");
+  }).length;
+  return `Dependency loop: ${names.join(" → ")}. ${unresolved} of ${loop.length} links unresolved.`;
+}
+
 /**
  * Standing repairs the room would make to the chart. Structural faults only —
  * a loop, an edge running backwards, a leg stalled behind something late.
@@ -511,16 +589,13 @@ export function chartProposals(steps: readonly ChartStep[]): ChartProposal[] {
     const key = [...loop].sort().join("|");
     if (seenCycles.has(key)) continue;
     seenCycles.add(key);
-    const names = loop.map((id) => clip(byId.get(id)?.title ?? id));
     const cut = weakestCycleEdge(steps, loop);
     out.push({
       id: `cycle:${key}`,
       kind: "cycle",
+      cycleMembers: loop,
       stepId: loop[0],
-      text:
-        loop.length === 2
-          ? `${names[0]} and ${names[1]} wait on each other — neither can start.`
-          : `${loop.length} steps wait on each other in a loop (${names.join(" → ")}) — none of them can start.`,
+      text: describeCycle(loop, byId),
       action: cut
         ? { type: "cut-dependency", stepId: cut.stepId, needs: cut.needs }
         : { type: "trace", stepId: loop[0] },
@@ -530,35 +605,33 @@ export function chartProposals(steps: readonly ChartStep[]): ChartProposal[] {
 
   const cyclic = cyclicStepIds(steps);
   for (const step of steps) {
-    if (cyclic.has(step.id)) continue;
+    if (cyclic.has(step.id) || recordedHold(step, byId)) continue;
 
     // Both sides have to be pipeline lanes. Blocked and Done are exception
     // states, not positions — advising a move across them would be nonsense.
     const stepStage = CHART_STAGES[stageIndex(step.stage)];
-    for (const parentId of step.needs) {
-      const dep = byId.get(parentId);
+    for (const edge of step.edges) {
+      if (edge.state !== "unresolved") continue;
+      const dep = byId.get(edge.needs);
       if (!dep) continue;
       const depStage = CHART_STAGES[stageIndex(dep.stage)];
       if (stepStage?.pipeline && depStage?.pipeline && stageIndex(dep.stage) > stageIndex(step.stage)) {
-        const to = CHART_STAGES[stageIndex(dep.stage) + 1];
-        if (to && to.id !== step.stage) {
-          out.push({
-            id: `backwards:${step.id}`,
-            kind: "backwards",
-            stepId: step.id,
-            text: `${clip(step.title)} sits before ${clip(dep.title)}, the step it waits on.`,
-            action: { type: "move-stage", stepId: step.id, stage: to.id },
-            actionLabel: `Move to ${to.name}`,
-          });
-          break; // One repositioning proposal per step, whichever edge trips first.
-        }
+        out.push({
+          id: `backwards:${step.id}`,
+          kind: "backwards",
+          stepId: step.id,
+          text: `${clip(step.title)} is in ${stepStage.name} and depends on ${clip(dep.title)} in ${depStage.name}.`,
+          action: { type: "trace", stepId: step.id },
+          actionLabel: "Inspect dependency",
+        });
+        break;
       }
     }
 
     // Unblocked only when every upstream has landed — with fan-in, one parent
     // done and another live is still blocked, so the room stays quiet.
     const parents = step.needs.map((parentId) => byId.get(parentId)).filter(Boolean) as ChartStep[];
-    if (parents.length > 0 && parents.every((parent) => parent.state === "done") && step.stage !== "done") {
+    if ((step.readiness === undefined || step.readiness === "ready") && parents.length > 0 && parents.every((parent) => parent.state === "done") && step.stage !== "done") {
       const gate = gateParent(steps, step.id);
       const to = nextStage(step.stage);
       if (to && to.id !== "blocked") {
@@ -576,13 +649,13 @@ export function chartProposals(steps: readonly ChartStep[]): ChartProposal[] {
 
   for (const step of steps) {
     if (step.state !== "overdue") continue;
-    const waiting = dependants(steps, step.id);
+    const waiting = waitingDependants(steps, step.id);
     if (waiting.length === 0) continue;
     out.push({
       id: `stalled:${step.id}`,
       kind: "stalled",
       stepId: step.id,
-      text: `${clip(step.title)} is overdue with ${waiting.length} step${waiting.length > 1 ? "s" : ""} behind it — the whole leg is stalled.`,
+      text: `${clip(step.title)} is overdue. ${waiting.length} open task${waiting.length === 1 ? " has" : "s have"} an unresolved dependency on it.`,
       action: { type: "trace", stepId: step.id },
       actionLabel: "Trace the path",
     });
@@ -612,10 +685,19 @@ export function stepRecommendation(
   const byId = indexById(steps);
   const parents = step.needs.map((parentId) => byId.get(parentId)).filter(Boolean) as ChartStep[];
   const gate = gateParent(steps, step.id);
-  const waiting = dependants(steps, step.id);
+  const waiting = waitingDependants(steps, step.id);
   const here = stageName(step.stage);
   const onward = nextStage(step.stage);
 
+  const hold = recordedHold(step, byId);
+  if (hold && step.stage !== "done") {
+    return {
+      iconName: "ph:scales",
+      text: [hold, step.nextInstruction].filter(Boolean).join(" "),
+      action: { type: "review-card", stepId: step.id },
+      actionLabel: "Review in Board",
+    };
+  }
   const loop = cycleFor(steps, step.id);
   if (loop) {
     const cut = weakestCycleEdge(steps, loop);
@@ -623,19 +705,20 @@ export function stepRecommendation(
       const parent = byId.get(cut.needs);
       return {
         iconName: "ph:arrows-clockwise",
-        text: `This step sits in a loop with ${clip(parent?.title ?? "another")} — nothing on it can start. Cut one edge; this is the one to drop.`,
+        text: `${describeCycle(loop, byId)} Review the link from ${clip(byId.get(cut.stepId)?.title ?? cut.stepId)} to ${clip(parent?.title ?? cut.needs)}.`,
         action: { type: "cut-dependency", stepId: cut.stepId, needs: cut.needs },
         actionLabel: "Cut this edge",
       };
     }
     return {
       iconName: "ph:arrows-clockwise",
-      text: `This step sits in a loop of ${loop.length} — nothing on it can start. Every edge is operator-made or pinned, so pick the one to cut yourself.`,
+      text: `${describeCycle(loop, byId)} Every link is human-authored or pinned.`,
       action: { type: "trace", stepId: step.id },
       actionLabel: "Trace the loop",
     };
   }
-  const overdueParent = parents.find((parent) => parent.state === "overdue");
+  const overdueParent = parents.find(parent => parent.state === "overdue" &&
+    step.edges.some(edge => edge.needs === parent.id && edge.state === "unresolved"));
   if (overdueParent) {
     return {
       iconName: "ph:warning-diamond",
@@ -647,7 +730,7 @@ export function stepRecommendation(
   if (step.state === "decision") {
     return {
       iconName: "ph:scales",
-      text: "This one is waiting on you, not on work. Answer it and the step is free to move.",
+      text: "Review the recorded decision and any remaining dependencies in Board.",
       action: null,
       actionLabel: null,
     };
@@ -667,7 +750,7 @@ export function stepRecommendation(
           actionLabel: null,
         };
   }
-  if (parents.length > 0 && parents.every((parent) => parent.state === "done") && onward) {
+  if ((step.readiness === undefined || step.readiness === "ready") && parents.length > 0 && parents.every((parent) => parent.state === "done") && onward) {
     return {
       iconName: "ph:arrow-right",
       text: `${clip(gate?.title ?? parents[0].title)} landed, so nothing holds this. Move it to ${onward.name}.`,
@@ -675,10 +758,14 @@ export function stepRecommendation(
       actionLabel: `Move to ${onward.name}`,
     };
   }
+  if (step.readiness === "waiting") {
+    return { iconName: "ph:flow-arrow", text: "An unresolved dependency remains on the Board task.",
+      action: { type: "review-card", stepId: step.id }, actionLabel: "Review dependencies" };
+  }
   if (parents.length === 0 && waiting.length >= 2) {
     return {
       iconName: "ph:flow-arrow",
-      text: `${waiting.length} steps wait on this and nothing blocks it — it is the head of the critical path. Start it before anything else in ${here}.`,
+      text: `${waiting.length} downstream steps link to this task. Inspect their dependencies in the graph.`,
       action: { type: "trace", stepId: step.id },
       actionLabel: "Show what waits",
     };
@@ -686,17 +773,55 @@ export function stepRecommendation(
   if (step.state === "running" && onward) {
     return {
       iconName: "ph:check-circle",
-      text: `Running clean, nothing blocked behind it. When it lands it belongs in ${onward.name}.`,
+      text: `This task is running. Review its outcome before moving it to ${onward.name}.`,
       action: { type: "move-stage", stepId: step.id, stage: onward.id },
       actionLabel: `Move to ${onward.name}`,
     };
   }
   return {
     iconName: "ph:check-circle",
-    text: `Nothing blocks it and nothing waits on it. Leave it in ${here} — it is not costing you anything where it is.`,
+    text: `Recorded stage: ${here}. Review the task for its next action.`,
     action: null,
     actionLabel: null,
   };
+}
+
+/** The earliest recorded outstanding follow-up in the displayed project scope. */
+export function inactiveProjectSteps(steps: readonly ChartStep[], thresholds: ReadonlyMap<string, number>, asOf: number) {
+  return steps.flatMap(step => {
+    const days = step.project ? thresholds.get(step.project) : undefined;
+    if (step.stage === "done" || days === undefined || !Number.isSafeInteger(days) || days < 1) return [];
+    const updated = Date.parse(step.updatedAt);
+    const ageDays = Math.floor((asOf - updated) / 86_400_000);
+    return ageDays >= days ? [{ step, ageDays, thresholdDays: days, updated }] : [];
+  }).sort((a, b) => a.updated - b.updated || a.step.id.localeCompare(b.step.id));
+}
+
+/** Board schedule fields are calendar dates. Include today and the next six local dates. */
+export function nextClosingWindow(steps: readonly ChartStep[], asOf: Date) {
+  const today = Date.UTC(asOf.getFullYear(), asOf.getMonth(), asOf.getDate());
+  const end = today + 7 * 86_400_000;
+  return steps.filter(step => {
+    if (!step.endDate || step.stage === "done" || step.state === "done") return false;
+    const date = Date.parse(step.endDate + "T00:00:00Z");
+    return date >= today && date < end && new Date(date).toISOString().slice(0, 10) === step.endDate;
+  }).sort((a, b) => a.endDate!.localeCompare(b.endDate!) || a.id.localeCompare(b.id))[0];
+}
+
+export function earliestDueFollowUp(steps: readonly ChartStep[], asOf: number) {
+  let first: { step: ChartStep; label: string; at: string; time: number } | null = null;
+  for (const step of steps) {
+    if (step.stage === "done") continue;
+    for (const blocker of step.external) {
+      if (blocker.kind !== "external" || blocker.state !== "unresolved" || !blocker.followUpAt) continue;
+      const time = Date.parse(blocker.followUpAt);
+      if (!Number.isFinite(time) || time > asOf) continue;
+      if (!first || time < first.time || (time === first.time && step.id < first.step.id)) {
+        first = { step, label: blocker.label, at: blocker.followUpAt, time };
+      }
+    }
+  }
+  return first;
 }
 
 // ── Decisions owed ───────────────────────────────────────────────────────────
@@ -710,28 +835,39 @@ export function stepRecommendation(
 export type ChartDecision = {
   stepId: string;
   question: string;
+  nextActor: string | null;
+  nextInstruction: string | null;
+  reasons: string[];
   /** The card's own notes, or null when it carries none. */
   framing: string | null;
   project: string | null;
   stage: ChartStageId;
-  /** Steps that cannot start until this is answered. */
+  /** Directly linked downstream steps within the selected scope. */
   blocking: ChartStep[];
   updatedAt: string;
 };
 
 export function decisionsOwed(steps: readonly ChartStep[]): ChartDecision[] {
   return steps
-    .filter((step) => step.needsHuman && step.state !== "done")
+    .filter((step) => step.state !== "done" && step.stage !== "done" && (step.needsHuman || step.requiresApproval ||
+      step.external.some((blocker) => blocker.kind === "human" && blocker.state === "unresolved")))
     .map((step) => ({
       stepId: step.id,
       question: step.title,
+      nextActor: step.nextActor ?? null,
+      nextInstruction: step.nextInstruction ?? null,
+      reasons: [
+        ...(step.requiresApproval ? ["The recorded next step requires approval."] : []),
+        ...step.external.filter(dep => dep.kind === "human" && dep.state === "unresolved").map(dep => `Unresolved human dependency: ${dep.label}`),
+        ...(step.needsHuman ? ["The task is flagged for human attention."] : []),
+      ],
       framing: step.notes.trim() === "" ? null : step.notes.trim(),
       project: step.project,
       stage: step.stage,
-      blocking: dependants(steps, step.id),
+      blocking: waitingDependants(steps, step.id),
       updatedAt: step.updatedAt,
     }))
-    .sort((a, b) => b.blocking.length - a.blocking.length || a.updatedAt.localeCompare(b.updatedAt));
+    .sort((a, b) => b.blocking.length - a.blocking.length || a.updatedAt.localeCompare(b.updatedAt) || a.stepId.localeCompare(b.stepId));
 }
 
 // ── Capabilities ─────────────────────────────────────────────────────────────
@@ -925,11 +1061,11 @@ export function flowLayout(
 
 // ── Graph layout ─────────────────────────────────────────────────────────────
 
-export type GraphNodePosition = { x: number; y: number; column: number; row: number };
+export type GraphNodePosition = { x: number; y: number; column: number; row: number; dependantCount: number };
 
 export type GraphLayout = {
   positions: Record<string, GraphNodePosition>;
-  /** Column labels, left to right: "Can start now", "After 1 step", … */
+  /** Structural depth of the visible task graph. */
   rankLabels: Array<{ depth: number; label: string; x: number }>;
   edges: Array<{ id: string; d: string; tone: "live" | "late" | "backwards"; lit: boolean; arrow: string | null }>;
   width: number;
@@ -937,9 +1073,7 @@ export type GraphLayout = {
 };
 
 /**
- * Laid out by dependency depth, not by stage: column one is everything that
- * can start today. A traced route is pulled to the top row of every column it
- * passes through, so the chain reads as one line instead of a zigzag.
+ * Lay out by dependency depth. Highlighting a route preserves node positions.
  */
 export function graphLayout(
   steps: readonly ChartStep[],
@@ -962,7 +1096,6 @@ export function graphLayout(
     const bucket = byDepth.get(rank) ?? [];
     bucket.sort(
       (a, b) =>
-        (chain.has(b.id) ? 1 : 0) - (chain.has(a.id) ? 1 : 0) ||
         (a.project ?? "").localeCompare(b.project ?? "") ||
         a.title.localeCompare(b.title),
     );
@@ -973,6 +1106,7 @@ export function graphLayout(
         y: row * (nodeHeight + rowGap),
         column,
         row,
+        dependantCount: 0,
       };
     });
   });
@@ -983,10 +1117,11 @@ export function graphLayout(
   const byId = indexById(steps);
   const edges: GraphLayout["edges"] = [];
   for (const step of steps) {
-    for (const parentId of step.needs) {
+    for (const parentId of new Set(step.needs)) {
       const from = positions[parentId];
       const to = positions[step.id];
       if (!from || !to) continue;
+      from.dependantCount += 1;
       const source = byId.get(parentId);
       const backwards = from.column >= to.column;
       const isLit = chain.has(step.id) && chain.has(parentId);
@@ -1010,7 +1145,7 @@ export function graphLayout(
     positions,
     rankLabels: ranks.map((depthValue, column) => ({
       depth: depthValue,
-      label: depthValue === 0 ? "Can start now" : `After ${depthValue} step${depthValue > 1 ? "s" : ""}`,
+      label: depthValue === 0 ? "First steps" : depthValue === 1 ? "After 1 step" : `After ${depthValue} steps`,
       x: column * (nodeWidth + columnGap),
     })),
     edges,

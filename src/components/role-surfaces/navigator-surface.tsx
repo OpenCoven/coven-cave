@@ -17,6 +17,7 @@
  * Panels with no backing data say so. The room never renders an example.
  */
 
+import { leadingFinding } from "./chart-room-briefing";
 import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
@@ -36,6 +37,7 @@ import type { Card, CardStatus } from "@/lib/cave-board-types";
 import type { DependencyOp } from "@/lib/board-card-ops";
 import type { CaveProject } from "@/lib/cave-projects-types";
 import type { RoleSurfaceContext } from "@/lib/role-surfaces";
+import { ChartRoomReplay, type ReplayCursor } from "./chart-room-replay";
 import { useRoleSurfaceState } from "@/lib/role-surface-state";
 import { useLatestAsyncData } from "@/lib/use-role-surfaces";
 import { relativeTime } from "@/lib/relative-time";
@@ -64,6 +66,7 @@ import {
   chainSummary,
   chartProposals,
   decisionsOwed,
+  inactiveProjectSteps,
   dependencyDepth,
   filterSteps,
   flowLayout,
@@ -97,7 +100,11 @@ export type ChartRoomLens = "flow" | "graph" | "orch" | "list" | "decisions";
 export type NavigatorState = {
   /** Project ids the room is scoped to; empty means every project. */
   scope: string[];
+  inactivityDays?: Record<string, number>;
   lens: ChartRoomLens;
+  replayCursor?: ReplayCursor | null;
+  graphFrame?: { width: number; height: number };
+  graphViewport: { zoom: number; pan: { x: number; y: number } };
   tableMode: TableMode;
   selectedId: string | null;
   drawerOpen: boolean;
@@ -113,7 +120,8 @@ export type NavigatorState = {
 
 export const NAVIGATOR_INITIAL_STATE: NavigatorState = {
   scope: [],
-  lens: "flow",
+  lens: "graph",
+  graphViewport: { zoom: 1, pan: { x: 24, y: 18 } },
   tableMode: "table",
   selectedId: null,
   drawerOpen: false,
@@ -172,11 +180,11 @@ const HELP: Record<ChartRoomLens, Array<[IconName, string, string]>> = {
     ["ph:arrow-arc-left", "Take it back", "Undo reverses the last chart edit or lane move. ⌘Z works too."],
   ],
   graph: [
-    ["ph:columns", "Read the columns", "Laid out by dependency depth, not lane — column one can start today."],
-    ["ph:cursor-click", "Trace, don't open", "A click lights the chain and dims the rest; the chain strip is the drilldown."],
+    ["ph:columns", "Read the columns", "Columns show dependency depth. Inspect a task to check approvals and external waits."],
+    ["ph:cursor-click", "Trace a task", "Use the arrow keys to move between cards. Press Enter or click a card to trace its chain."],
     ["ph:steps", "Break it into steps", "The strip above shows the route root-first, and where it is held."],
     ["ph:hand-grabbing", "Pan and zoom", "Drag the background; Fit re-centres the whole graph."],
-    ["ph:arrow-u-up-left", "Backwards edges", "A dotted edge means the flow runs the wrong way — a planning smell."],
+    ["ph:arrow-u-up-left", "Backwards edges", "A dotted edge points back toward an earlier column. Inspect the linked tasks to understand the relationship."],
     ["ph:arrows-out", "Open a step", "Open step in the chain strip pulls up the full sheet."],
   ],
   orch: [
@@ -194,7 +202,7 @@ const HELP: Record<ChartRoomLens, Array<[IconName, string, string]>> = {
   ],
   decisions: [
     ["ph:scales", "What lands here", "Every card flagged as needing a human, most-blocking first."],
-    ["ph:check", "Answering it", "Mark answered clears the flag on the real card, for every surface."],
+    ["ph:check", "Review the decision", "Open the Board task to inspect its current blocker and approval requirements."],
     ["ph:note", "Framing", "The card's own notes. Where it has none, the ledger says so instead of inventing one."],
   ],
 };
@@ -209,7 +217,7 @@ type UndoEntry =
       label: string;
     };
 
-type AuditEntry = { id: string; iconName: IconName; text: string };
+type AuditEntry = { taskIds: string[]; id: string; iconName: IconName; text: string };
 
 export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   const familiarId = context.activeFamiliar.id;
@@ -224,20 +232,22 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   // ── Sources ────────────────────────────────────────────────────────────────
 
   const fetchBoard = useCallback(async () => {
-    const res = await fetch("/api/board", { cache: "no-store" });
+    const res = await fetch("/api/board", { cache: "no-store", headers: { "x-cave-complete-board": "1" } });
     const json = res.ok ? ((await res.json()) as { ok?: boolean; cards?: Card[] }) : null;
     if (!json?.ok || !Array.isArray(json.cards)) throw new Error("bad response");
-    return json.cards;
+    return { cards: json.cards, refreshedAt: new Date().toISOString() };
   }, []);
   const {
-    data: cards,
+    data: snapshot,
     error: boardError,
     reload: loadBoard,
-  } = useLatestAsyncData<Card[]>({
+  } = useLatestAsyncData<{ cards: Card[]; refreshedAt: string }>({
     scopeKey: familiarId,
     load: fetchBoard,
     errorMessage: "Couldn't load the board.",
   });
+
+  const cards = snapshot?.cards ?? null;
 
   const [projects, setProjects] = useState<CaveProject[]>([]);
   const [familiars, setFamiliars] = useState<Array<{ id: string; name: string; role?: string }>>([]);
@@ -343,6 +353,9 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
     [scoped, state.dismissedProposals],
   );
   const decisions = useMemo(() => decisionsOwed(scoped), [scoped]);
+  const monitoredProjects = projects.filter(project => (!state.scope.length || state.scope.includes(project.id)) && state.inactivityDays?.[project.id]);
+  const inactivity = useMemo(() => snapshot ? inactiveProjectSteps(scoped,
+    new Map(Object.entries(state.inactivityDays ?? {})), Date.parse(snapshot.refreshedAt)) : [], [scoped, snapshot, state.inactivityDays]);
   const overdueCount = useMemo(() => scoped.filter((step) => step.state === "overdue").length, [scoped]);
 
   useEffect(() => {
@@ -357,17 +370,18 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
 
   // ── Ephemeral room state ───────────────────────────────────────────────────
 
+  const restoreReplayFocus = useRef(false);
+  const [replaying, setReplaying] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [drag, setDrag] = useState<FlowDrag | null>(null);
   const [history, setHistory] = useState<UndoEntry[]>([]);
-  const [audit, setAudit] = useState<AuditEntry[]>([]);
-  const [answered, setAnswered] = useState<Array<{ id: string; title: string }>>([]);
+  const [allAudit, setAudit] = useState<AuditEntry[]>([]);
   const [flipped, setFlipped] = useState<BandPanelId | null>(null);
   const [owedIndex, setOwedIndex] = useState(0);
   const [openDecision, setOpenDecision] = useState<string | null>(null);
   const [chainShape, setChainShape] = useState<ChainShape>("strip");
   const [chainOpen, setChainOpen] = useState(true);
-  const [traceOnly, setTraceOnly] = useState(false);
+  const [traceOnly, setTraceOnly] = useState(state.lens === "graph");
   const [routeVisibility, setRouteVisibility] = useState<RouteVisibility>("dim");
   const [focusMode, setFocusMode] = useState(false);
   const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
@@ -377,12 +391,12 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   const [stateFilter, setStateFilter] = useState<ChartStateFilter>("all");
   const [sortKey, setSortKey] = useState<ChartSortKey>("stage");
   const [sortDirection, setSortDirection] = useState<1 | -1>(1);
-  const [graphZoom, setGraphZoom] = useState(1);
-  const [graphPan, setGraphPan] = useState({ x: 0, y: 0 });
-  const [graphPanning, setGraphPanning] = useState(false);
+  const { zoom: graphZoom, pan: savedPan } = state.graphViewport;
+  const [dragPan, setDragPan] = useState<{ x: number; y: number } | null>(null);
+  const graphPan = dragPan ?? savedPan;
   const [upstreamPickerOpen, setUpstreamPickerOpen] = useState(false);
   const [downstreamPickerOpen, setDownstreamPickerOpen] = useState(false);
-  const [logSection, setLogSection] = useState<"done" | "edits" | "answered" | null>("done");
+  const [logSection, setLogSection] = useState<"done" | "edits" | null>("done");
   const [openDone, setOpenDone] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -396,10 +410,13 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
 
   // A monotonic id, not the text: the same move made twice is two entries, and
   // two rows keyed alike would make React reuse one of them.
+  const scopedIds = useMemo(() => new Set(scoped.map(step => step.id)), [scoped]);
+  const audit = useMemo(() => state.scope.length === 0 ? allAudit :
+    allAudit.filter(entry => entry.taskIds.length > 0 && entry.taskIds.every(id => scopedIds.has(id))), [allAudit, scopedIds, state.scope.length]);
   const auditSeq = useRef(0);
-  const note = useCallback((iconName: IconName, text: string) => {
+  const note = useCallback((iconName: IconName, text: string, taskIds: string[]) => {
     auditSeq.current += 1;
-    setAudit((entries) => [{ id: `edit-${auditSeq.current}`, iconName, text }, ...entries].slice(0, 12));
+    setAudit((entries) => [{ id: `edit-${auditSeq.current}`, iconName, text, taskIds }, ...entries].slice(0, 12));
   }, []);
 
   // ── Board writes (real cards) ──────────────────────────────────────────────
@@ -489,7 +506,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
             ...entries,
           ].slice(0, 25),
         );
-        note("ph:link", label);
+        note("ph:link", label, [stepId, parentId]);
       }
     },
     [allSteps, cardById, note, patchCard],
@@ -535,7 +552,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
             ...entries,
           ].slice(0, 25),
         );
-        note("ph:scissors", label);
+        note("ph:scissors", label, [stepId, parentId]);
       }
     },
     [allSteps, cardById, note, patchCard],
@@ -564,27 +581,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
         `Moved "${step.title}" to ${LANE_LABELS[stage]}.`,
         "Move failed — the board didn't accept the change.",
       );
-      if (ok) note("ph:arrows-left-right", `Moved “${step.title}” to ${stageName(stage)}`);
-    },
-    [allSteps, note, patchCard],
-  );
-
-  const answerDecision = useCallback(
-    async (id: string) => {
-      const step = allSteps.find((entry) => entry.id === id);
-      if (!step) return;
-      const ok = await patchCard(
-        id,
-        { needsHuman: false },
-        `Marked "${step.title}" answered.`,
-        "Couldn't mark it answered — the board didn't accept the change.",
-      );
-      if (ok) {
-        setAnswered((entries) => [{ id, title: step.title }, ...entries].slice(0, 12));
-        note("ph:check", `Answered “${step.title}”`);
-        setOpenDecision(null);
-        setOwedIndex(0);
-      }
+      if (ok) note("ph:arrows-left-right", `Moved “${step.title}” to ${stageName(stage)}`, [id]);
     },
     [allSteps, note, patchCard],
   );
@@ -610,7 +607,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
         publishBoardChanged();
         await loadBoard({ retainData: true });
         if (json.card?.id) patch({ selectedId: json.card.id });
-        note("ph:plus", `Charted a step in ${stageName(stage)}`);
+        note("ph:plus", `Charted a step in ${stageName(stage)}`, json.card ? [json.card.id] : []);
         announce(`Charted a step in ${LANE_LABELS[stage]}.`);
       } catch {
         const message = "Couldn't chart the step — the board didn't accept it.";
@@ -635,7 +632,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
         publishBoardChanged();
         patch({ selectedId: null });
         await loadBoard({ retainData: true });
-        note("ph:trash", `Removed “${step.title}”`);
+        note("ph:trash", `Removed “${step.title}”`, [id]);
         announce(`Removed "${step.title}" from the board.`);
       } catch {
         const message = "Couldn't remove it — the board didn't accept the change.";
@@ -693,15 +690,35 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
         "Undid the last dependency edit.",
         "Undo failed — the board didn't accept the change.",
       );
-      note("ph:arrow-arc-left", `Undid — ${entry.label}`);
+      note("ph:arrow-arc-left", "Undid a chart edit.", [entry.id]);
     } else {
       void moveStage(entry.id, entry.stage, { record: false });
-      note("ph:arrow-arc-left", `Undid — ${entry.label}`);
+      note("ph:arrow-arc-left", "Undid a chart edit.", [entry.id]);
     }
   }, [history, moveStage, note, patchCard]);
 
+  const reviewInBoard = useCallback(async (id: string) => {
+    const original = cardById(id);
+    let available = false;
+    const refreshed = await loadBoard({ retainData: true, onLoaded: ({ cards }) => {
+      available = !!original && cards.some(card => card.id === id && (card.projectId ?? null) === (original.projectId ?? null));
+    } });
+    if (refreshed && available) {
+      setWriteError(null);
+      context.focusCard(id);
+    } else {
+      const message = refreshed ? "This task is no longer in its original project." : "The Board could not be refreshed. Retry the review.";
+      setWriteError(message);
+      announce(message, "assertive");
+    }
+  }, [announce, cardById, context.focusCard, loadBoard]);
+
   const applyAction = useCallback(
     (action: ChartProposalAction) => {
+      if (action.type === "review-card") {
+        void reviewInBoard(action.stepId);
+        return;
+      }
       if (action.type === "cut-dependency") {
         void unlinkSteps(action.stepId, action.needs);
         return;
@@ -714,18 +731,18 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       setTraceOnly(false);
       setChainOpen(true);
     },
-    [moveStage, patch, unlinkSteps],
+    [reviewInBoard, moveStage, patch, unlinkSteps],
   );
 
   // ── Selection, hover, route ────────────────────────────────────────────────
 
   const selected = useMemo(
-    () => allSteps.find((step) => step.id === state.selectedId) ?? null,
-    [allSteps, state.selectedId],
+    () => scoped.find((step) => step.id === state.selectedId) ?? null,
+    [scoped, state.selectedId],
   );
-  const focusId = state.selectedId ?? hoverId;
+  const focusId = selected?.id ?? hoverId;
   const route = useMemo(() => (focusId == null ? null : routeSet(scoped, focusId)), [focusId, scoped]);
-  const chain = useMemo(() => (selected ? chainOf(allSteps, selected.id) : []), [allSteps, selected]);
+  const chain = useMemo(() => (selected ? chainOf(scoped, selected.id) : []), [scoped, selected]);
   const chainIds = useMemo(() => new Set(chain.map((step) => step.id)), [chain]);
 
   const select = useCallback(
@@ -858,10 +875,10 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
     const queue = [selected.id];
     while (queue.length > 0) {
       const id = queue.shift() as string;
-      const node = allSteps.find((step) => step.id === id);
+      const node = scoped.find((step) => step.id === id);
       const neighbours: string[] = [];
       for (const parentId of node?.needs ?? []) neighbours.push(parentId);
-      for (const step of allSteps) if (step.needs.includes(id)) neighbours.push(step.id);
+      for (const step of scoped) if (step.needs.includes(id)) neighbours.push(step.id);
       for (const neighbour of neighbours) {
         if (!seen.has(neighbour) && seen.size < 16) {
           seen.add(neighbour);
@@ -869,7 +886,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
         }
       }
     }
-    const nodes = allSteps.filter((step) => seen.has(step.id));
+    const nodes = scoped.filter((step) => seen.has(step.id));
     const depth = dependencyDepth(nodes);
     const columns: ChartStep[][] = [];
     for (const step of nodes) {
@@ -921,7 +938,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       nodes: nodes.map((step) => ({ step, ...(at.get(step.id) ?? { x: 0, y: 0 }) })),
       edges,
     };
-  }, [allSteps, chain, selected]);
+  }, [scoped, chain, selected]);
 
   // ── Table rows ─────────────────────────────────────────────────────────────
 
@@ -933,19 +950,20 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       sortDirection,
       ownerName,
       projectName,
-      (id) => allSteps.find((step) => step.id === id)?.title ?? "",
+      (id) => scoped.find((step) => step.id === id)?.title ?? "",
     );
-  }, [allSteps, flowSteps, ownerName, projectName, query, sortDirection, sortKey, stateFilter]);
+  }, [scoped, flowSteps, ownerName, projectName, query, sortDirection, sortKey, stateFilter]);
 
   // ── Voyage log ─────────────────────────────────────────────────────────────
 
+  const scopedCards = useMemo(() => (cards ?? []).filter(card => scopedIds.has(card.id)), [cards, scopedIds]);
   const recentlyDone = useMemo(
     () =>
-      (cards ?? [])
+      scopedCards
         .filter((card) => card.status === "done")
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, 8),
-    [cards],
+    [scopedCards],
   );
 
   // ── Stats ──────────────────────────────────────────────────────────────────
@@ -965,7 +983,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
         late: mine.filter((step) => step.state === "overdue").length,
         running: mine.filter((step) => step.state === "running").length,
         waiting: mine.filter((step) => step.needs.length > 0).length,
-        percent: mine.length > 0 ? Math.max(6, Math.round((shipped / mine.length) * 100)) : 0,
+        percent: mine.length > 0 ? Math.round((shipped / mine.length) * 100) : 0,
       };
     });
   }, [allSteps, projects, state.scope]);
@@ -974,16 +992,16 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   // board can answer for. A line reading zero is dropped, never shown as a tick.
   const changes = useMemo(() => {
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const touched = (cards ?? []).filter((card) => card.updatedAt > yesterday);
+    const touched = scopedCards.filter((card) => card.updatedAt > yesterday);
     const rows: Array<{ n: string; label: string; tone: "up" | "warn" | "accent" | "plain" }> = [];
     const landed = touched.filter((card) => card.status === "done").length;
-    if (landed > 0) rows.push({ n: `+${landed}`, label: "cards reached Done", tone: "up" });
+    if (landed > 0) rows.push({ n: String(landed), label: "updated cards currently done", tone: "up" });
     const moved = touched.length - landed;
     if (moved > 0) rows.push({ n: String(moved), label: "cards changed", tone: "plain" });
     if (overdueCount > 0) rows.push({ n: String(overdueCount), label: "steps overdue", tone: "warn" });
     if (decisions.length > 0) rows.push({ n: String(decisions.length), label: "decisions owed", tone: "accent" });
     return rows;
-  }, [cards, decisions.length, overdueCount]);
+  }, [scopedCards, decisions.length, overdueCount]);
 
   // ── Scope ──────────────────────────────────────────────────────────────────
 
@@ -1005,9 +1023,11 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
   const helpColumns = Math.min(3, helpTips.length);
   const owedIndexSafe = Math.min(owedIndex, Math.max(decisions.length - 1, 0));
   const owed = decisions[owedIndexSafe] ?? null;
-  const briefLine = owed
-    ? `${owed.question}${owed.blocking.length > 0 ? ` — ${owed.blocking.length} step${owed.blocking.length > 1 ? "s" : ""} behind it` : ""}`
-    : "Nothing owed. The chart is yours to run.";
+  const finding = useMemo(() => snapshot ? leadingFinding(scoped, proposals, inactivity, new Date(snapshot.refreshedAt), ownerName) : undefined,
+    [snapshot, scoped, proposals, inactivity, ownerName]);
+  const impact = finding?.downstream ?? 0;
+  const briefLine = finding ? finding.line + (finding.action === "Review in Board" && impact ? ` — ${impact} step${impact === 1 ? "" : "s"} behind it` : "") : "No decisions pending.";
+  const briefReason = finding ? `${finding.reason} ${impact} distinct open downstream tasks, direct and transitive. Within this tier, more downstream tasks rank first, then the earlier deadline or follow-up, or older update, then lexical task ID.` : "";
 
   const lensBody = () => {
     if (boardError && cards == null) {
@@ -1028,17 +1048,16 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       return (
         <ChartRoomDecisions
           decisions={decisions}
+          ownerName={ownerName}
           openId={openDecision}
-          resolvedCount={answered.length}
-          pendingId={saving ? openDecision : null}
           projectColor={projectColor}
           projectName={projectName}
           scopeLabel={scopeLabel}
           onToggle={(id) => setOpenDecision((current) => (current === id ? null : id))}
-          onAnswer={(id) => void answerDecision(id)}
+          onReview={reviewInBoard}
           onReveal={(id) => {
-            patch({ lens: "flow", selectedId: id });
-            setTraceOnly(false);
+            patch({ lens: "graph", selectedId: id });
+            setTraceOnly(true);
           }}
           onOpenStep={(id) => {
             patch({ selectedId: id });
@@ -1052,45 +1071,54 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       return (
         <ChartRoomGraph
           steps={scoped}
+          scopedIds={scopedIds}
           layout={graph}
           selectedId={state.selectedId}
           chain={chainIds}
           routeVisibility={routeVisibility}
           zoom={graphZoom}
           pan={graphPan}
-          panning={graphPanning}
+          panning={dragPan !== null}
           nodeHeight={GRAPH_NODE_H}
           ownerName={ownerName}
           projectColor={projectColor}
           projectName={projectName}
           onTrace={(id) => {
             patch({ selectedId: state.selectedId === id ? null : id });
-            setTraceOnly(true);
+            setTraceOnly(chainOf(scoped, id).length > 1);
             setChainOpen(true);
           }}
-          onZoomIn={() => setGraphZoom((zoom) => Math.min(1.6, Number((zoom + 0.15).toFixed(2))))}
-          onZoomOut={() => setGraphZoom((zoom) => Math.max(0.5, Number((zoom - 0.15).toFixed(2))))}
-          onFit={() => {
-            setGraphZoom(1);
-            setGraphPan({ x: 0, y: 0 });
-          }}
+          onZoomIn={() => patch({ graphViewport: { zoom: Math.min(1.6, graphZoom + 0.15), pan: graphPan } })}
+          onZoomOut={() => patch({ graphViewport: { zoom: Math.max(Math.min(graphZoom, 0.1), graphZoom - 0.15), pan: graphPan } })}
+          fittedFrame={state.graphFrame}
+          onFit={(zoom, pan, graphFrame) => patch({ graphViewport: { zoom, pan }, graphFrame })}
+          onReset={() => patch({ graphViewport: NAVIGATOR_INITIAL_STATE.graphViewport })}
           onPanStart={(event) => {
             if (typeof window === "undefined") return;
-            if ((event.target as HTMLElement).closest("button")) return;
+            if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest("button")) return;
             event.preventDefault();
             const startX = event.clientX;
             const startY = event.clientY;
             const base = { ...graphPan };
-            setGraphPanning(true);
-            const move = (moveEvent: PointerEvent) =>
-              setGraphPan({ x: base.x + (moveEvent.clientX - startX), y: base.y + (moveEvent.clientY - startY) });
-            const up = () => {
-              setGraphPanning(false);
-              window.removeEventListener("pointermove", move);
-              window.removeEventListener("pointerup", up);
+            const target = event.currentTarget;
+            const pointerId = event.pointerId;
+            target.setPointerCapture(pointerId);
+            let pan = base;
+            setDragPan(pan);
+            const move = (next: PointerEvent) => {
+              if (next.pointerId !== pointerId) return;
+              pan = { x: base.x + next.clientX - startX, y: base.y + next.clientY - startY };
+              setDragPan(pan);
             };
-            window.addEventListener("pointermove", move);
-            window.addEventListener("pointerup", up);
+            const end = (next: PointerEvent) => {
+              if (next.pointerId !== pointerId) return;
+              target.removeEventListener("pointermove", move);
+              target.removeEventListener("lostpointercapture", end);
+              setDragPan(null);
+              patch({ graphViewport: { zoom: graphZoom, pan } });
+            };
+            target.addEventListener("pointermove", move);
+            target.addEventListener("lostpointercapture", end);
           }}
         />
       );
@@ -1127,7 +1155,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
         <ChartRoomTable
           mode={state.tableMode}
           rows={tableRows}
-          allSteps={allSteps}
+          allSteps={scoped}
           sortKey={sortKey}
           sortDirection={sortDirection}
           collapsedColumns={state.collapsedColumns}
@@ -1209,6 +1237,27 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
     );
   };
 
+  if (replaying) return <ChartRoomReplay projects={projects.filter(project => !state.scope.length || state.scope.includes(project.id))}
+    cursor={state.replayCursor ?? null}
+    initialProject={state.replayCursor && (!state.scope.length || state.scope.includes(state.replayCursor.project ?? ""))
+      ? state.replayCursor.project : state.scope[0] ?? projects[0]?.id ?? null}
+    onLive={async (cursor, inspect) => {
+      let stepError: string | null = null;
+      const refreshed = await loadBoard({ retainData: true, onLoaded: ({ cards }) => {
+        if (!inspect || !cursor?.stepId) return;
+        const current = cards.find(card => card.id === cursor.stepId);
+        if (!current) stepError = "This step has been removed. Its recorded frame is still open.";
+        else if ((current.projectId ?? null) !== cursor.project) stepError = "This step is no longer in the recorded project.";
+      } });
+      if (!refreshed) return "The live Board could not be refreshed. Retry when connected.";
+      if (stepError) return stepError;
+      patch({ replayCursor: cursor, ...(inspect && cursor ? { selectedId: cursor.stepId, lens: "graph" as const } : {}) });
+      if (inspect) setTraceOnly(false);
+      restoreReplayFocus.current = !inspect;
+      setReplaying(false);
+      return null;
+    }} />;
+
   return (
     <SurfaceRoom
       accentHue={105}
@@ -1216,14 +1265,9 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       drawerTitle="Voyage log"
       drawerOpen={state.drawerOpen}
       onToggleDrawer={() => patch({ drawerOpen: !state.drawerOpen })}
-      drawerSummary={`${recentlyDone.length} completed · ${audit.length} chart edits · ${answered.length} answered`}
+      drawerSummary={`${recentlyDone.length} completed · ${audit.length} chart edits`}
       header={
         <header className="cr-head">
-          <span className="cr-head__title">
-            <Icon name="ph:compass" width={16} height={16} aria-hidden />
-            <h2>Chart Room</h2>
-          </span>
-          <span className="cr-head__rule" />
           <nav className="cr-scope" aria-label="Project scope">
             <button
               type="button"
@@ -1306,27 +1350,41 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
               </button>
             ) : null}
           </nav>
-          <span className="cr-head__status">
-            <span className="cr-mono">
-              {state.scope.length === 0
-                ? `${allSteps.length} steps across ${projects.length} project${projects.length === 1 ? "" : "s"}`
-                : `${scoped.length} steps in ${picked.map((project) => project.name).join(" + ")}`}
-            </span>
-            <span>
-              <span className={decisions.length > 0 ? "cr-pip cr-pip--owed" : "cr-pip cr-pip--clear"} />
-              {decisions.length > 0
-                ? `${decisions.length} decision${decisions.length > 1 ? "s" : ""} owed`
-                : "no decision owed"}
-            </span>
-            <span>
-              <span className={overdueCount > 0 ? "cr-pip cr-pip--warn" : "cr-pip cr-pip--clear"} />
-              {overdueCount > 0 ? `${overdueCount} overdue step${overdueCount > 1 ? "s" : ""}` : "nothing overdue"}
-            </span>
-          </span>
+          <div className="cr-head__status">
+            {snapshot && <time dateTime={snapshot.refreshedAt} title={new Date(snapshot.refreshedAt).toLocaleString()}>
+              Updated {new Date(snapshot.refreshedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            </time>}
+            <CovenButton variant="ghost" density="compact" aria-expanded={state.helpOpen}
+              aria-controls="chart-room-help" onClick={() => patch({ helpOpen: !state.helpOpen })}>Help</CovenButton>
+          </div>
         </header>
       }
       drawer={
         <div className="cr-log">
+          <details className="cr-log__section">
+            <summary className="focus-ring">Inactive work{snapshot && !boardError && monitoredProjects.length > 0 ? ` (${inactivity.length})` : ""}</summary>
+            {state.scope.length === 1 ? <form key={state.scope[0]} onSubmit={event => {
+              event.preventDefault();
+              const value = new FormData(event.currentTarget).get("days");
+              const thresholds = { ...state.inactivityDays };
+              if (value) thresholds[state.scope[0]] = Number(value);
+              else delete thresholds[state.scope[0]];
+              patch({ inactivityDays: thresholds });
+              announce("Inactivity preference saved.");
+            }}>
+              <label>Days without an update in {projectName(state.scope[0])}
+                <input type="number" name="days" min={1} step={1} defaultValue={state.inactivityDays?.[state.scope[0]] ?? ""}/>
+              </label>
+              <CovenButton type="submit">Save threshold</CovenButton>
+            </form> : <p>Select one project to set its inactivity threshold.</p>}
+            {boardError ? <p>Inactivity could not be evaluated. Refresh the Board.</p> : !snapshot ? <p>Loading Board…</p> :
+              !monitoredProjects.length ? <p>No inactivity threshold set for this scope.</p> :
+              !inactivity.length ? <p>No dated open tasks meet the configured thresholds.</p> :
+              inactivity.map(({ step, ageDays, thresholdDays }) => <div key={step.id}>
+                <CovenButton onClick={() => { patch({ selectedId: step.id }); setTraceOnly(false); }}>{step.title}</CovenButton>
+                <span>{ageDays} days since update · {thresholdDays}-day threshold</span>
+              </div>)}
+          </details>
           <section className="cr-log__section" data-open={logSection === "done"}>
             <button data-disclosure-trigger="verb"
               type="button"
@@ -1358,7 +1416,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 <ul aria-label="Recently completed cards">
                   {recentlyDone.map((card) => {
                     const open = openDone === card.id;
-                    const unblocked = allSteps.filter((step) => step.needs.includes(card.id));
+                    const downstream = scoped.filter((step) => step.needs.includes(card.id));
                     return (
                       <li key={card.id} className="cr-done__item" data-open={open}>
                         <button data-disclosure-trigger="verb"
@@ -1385,11 +1443,11 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                             </span>
                             {card.notes.trim() !== "" ? <span className="cr-help__body">{card.notes}</span> : null}
                             <span className="cr-done__facts">
-                              <span className="cr-eyebrow">Unblocked</span>
-                              {unblocked.length === 0 ? (
-                                <span className="cr-mono">nothing was waiting on it</span>
+                              <span className="cr-eyebrow">Downstream</span>
+                              {downstream.length === 0 ? (
+                                <span className="cr-mono">No linked downstream steps</span>
                               ) : (
-                                unblocked.map((step) => (
+                                downstream.map((step) => (
                                   <span key={step.id} className="cr-chip">
                                     {step.title}
                                   </span>
@@ -1456,39 +1514,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
             ) : null}
           </section>
 
-          <section className="cr-log__section" data-open={logSection === "answered"}>
-            <button data-disclosure-trigger="verb"
-              type="button"
-              className="cr-log__head focus-ring"
-              aria-expanded={logSection === "answered"}
-              onClick={() => setLogSection((current) => (current === "answered" ? null : "answered"))}
-            >
 
-              <Icon name="ph:path" width={13} height={13} aria-hidden />
-              <span className="cr-eyebrow">Decisions answered</span>
-              <span className="cr-mono">{answered.length}</span>
-              <span className="cr-log__hint">
-                {answered[0] ? `latest — ${answered[0].title}` : "nothing answered this session"}
-              </span>
-            </button>
-            {logSection === "answered" ? (
-              answered.length === 0 ? (
-                <SurfaceEmpty
-                  title="Nothing answered this session."
-                  hint="Clearing a card's needs-a-human flag records it here."
-                />
-              ) : (
-                <ul>
-                  {answered.map((entry) => (
-                    <li key={entry.id} className="cr-audit">
-                      <Icon name="ph:check" width={11} height={11} aria-hidden />
-                      <span>{entry.title}</span>
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : null}
-          </section>
         </div>
       }
     >
@@ -1503,31 +1529,9 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
           ) : null}
           {writeError ? <p className="cr-note">{writeError}</p> : null}
 
-          {!focusMode ? (
+          {state.helpOpen ? (
             <div className="cr-disclosure">
-              <button data-disclosure-trigger="verb"
-                type="button"
-                className="cr-disclosure__toggle focus-ring"
-                aria-expanded={state.helpOpen}
-                onClick={() => patch({ helpOpen: !state.helpOpen })}
-              >
-
-                <span className="cr-eyebrow">How to work this room</span>
-                <span className="cr-disclosure__fill" />
-                <span className="cr-mono">
-                  {lens === "flow"
-                    ? "drag, link, reorder"
-                    : lens === "graph"
-                      ? "trace, pan, drill in"
-                      : lens === "orch"
-                        ? "lock onto anything"
-                        : lens === "decisions"
-                          ? "answer what is owed"
-                          : "sort, filter, edit inline"}
-                </span>
-              </button>
-              {state.helpOpen ? (
-                <div data-disclosure-content="" className="cr-overlay">
+                <div id="chart-room-help" className="cr-overlay">
                   <div className="cr-help__grid" style={{ "--cr-help-cols": String(helpColumns) } as CSSProperties}>
                     {helpTips.map(([iconName, title, body]) => (
                       <span key={title} className="cr-help__tip">
@@ -1585,23 +1589,35 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                     </div>
                   ) : null}
                 </div>
-              ) : null}
             </div>
           ) : null}
 
-          {!focusMode ? (
+          {!focusMode && cards && (finding || state.briefOpen) ? (
             <ChartRoomBand
               open={state.briefOpen}
               openPanel={state.bandPanel}
-              briefLine={briefLine}
+              briefLine={finding ? `${projectName(finding.step.project)} · ${briefLine}` : briefLine}
+              findingStep={finding?.step}
+              affectedSteps={finding?.affected ?? []}
+              briefReason={briefReason}
+              inspectAction={finding ? {
+                label: finding.action,
+                open: () => {
+                  if (finding.action === "Review in Board") {
+                    void reviewInBoard(finding.step.id);
+                    return;
+                  }
+                  patch({ selectedId: finding.step.id, briefOpen: false });
+                  setTraceOnly(false);
+                },
+              } : undefined}
               proposals={proposals}
               decisions={decisions}
+              ownerName={ownerName}
               owedIndex={owedIndexSafe}
-              overdueCount={overdueCount}
               changes={changes}
               progress={progress}
               flipped={flipped}
-              answering={saving}
               projectColor={projectColor}
               projectName={projectName}
               onToggleOpen={() => patch({ briefOpen: !state.briefOpen })}
@@ -1614,10 +1630,10 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 setOwedIndex((index) => (index - 1 + decisions.length) % Math.max(decisions.length, 1))
               }
               onOwedNext={() => setOwedIndex((index) => (index + 1) % Math.max(decisions.length, 1))}
-              onAnswer={(id) => void answerDecision(id)}
+              onReview={reviewInBoard}
               onReveal={(id) => {
-                patch({ lens: "flow", selectedId: id, briefOpen: false });
-                setTraceOnly(false);
+                patch({ lens: "graph", selectedId: id, briefOpen: false });
+                setTraceOnly(true);
               }}
               onCompare={() => {
                 patch({ lens: "decisions", briefOpen: false });
@@ -1650,6 +1666,12 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 value={lens === "decisions" ? null : lens}
                 onValueChange={next => patch({ lens: next })}
               />
+              <CovenButton variant="outline" density="compact" ref={button => {
+                if (button && restoreReplayFocus.current) {
+                  restoreReplayFocus.current = false;
+                  button.focus();
+                }
+              }} onClick={() => setReplaying(true)}>Replay</CovenButton>
               <CovenButton
                 type="button"
                 variant={lens === "decisions" ? "secondary" : "outline"}
@@ -1711,7 +1733,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 variant="outline"
                 density="compact"
                 type="button"
-                className="focus-ring"
+                className="cr-lens__undo focus-ring"
                 disabled={history.length === 0}
                 title={
                   history.length > 0
@@ -1760,7 +1782,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
         <StatsModal
           progress={progress}
           changes={changes}
-          totalSteps={allSteps.length}
+          totalSteps={scoped.length}
           overdueCount={overdueCount}
           onClose={() => setStatsOpen(false)}
         />
@@ -1768,8 +1790,9 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
 
       {selected && !traceOnly ? (
         <ChartRoomStepSheet
+          thresholdDays={selected.project ? state.inactivityDays?.[selected.project] : undefined}
           step={withDraftTitles([selected])[0]}
-          steps={allSteps}
+          steps={scoped}
           familiars={familiars}
           projects={projects}
           upstreamOpen={upstreamPickerOpen}
@@ -1816,7 +1839,8 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
           }}
           onRecommendation={applyAction}
           onDelete={() => void removeStep(selected.id)}
-          onFocusCard={() => context.focusCard(selected.id)}
+          refresh={() => loadBoard({ retainData: true })}
+          onFocusCard={() => void reviewInBoard(selected.id)}
         />
       ) : null}
     </SurfaceRoom>

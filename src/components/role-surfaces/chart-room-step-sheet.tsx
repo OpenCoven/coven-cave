@@ -9,6 +9,9 @@
  * dependency is a place something goes, and it should look like one.
  */
 
+import { ChartRoomSchedule } from "./chart-room-schedule";
+import { ChartRoomHandoff } from "./chart-room-handoff";
+import { ChartRoomClaims } from "./chart-room-claims";
 import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
@@ -19,6 +22,7 @@ import { ChartDot, ChartSelect, StateTag } from "./chart-room-parts";
 import {
   CHART_STAGES,
   ancestorsOf,
+  cycleFor,
   nextStage,
   previousStage,
   stageIndex,
@@ -96,8 +100,11 @@ export function ChartRoomStepSheet({
   onRecommendation,
   onDelete,
   onFocusCard,
+  refresh,
+  thresholdDays,
 }: {
   step: ChartStep;
+  thresholdDays?: number;
   steps: readonly ChartStep[];
   familiars: ReadonlyArray<{ id: string; name: string; role?: string }>;
   projects: ReadonlyArray<{ id: string; name: string }>;
@@ -120,6 +127,7 @@ export function ChartRoomStepSheet({
   onRecommendation: (action: ChartProposalAction) => void;
   onDelete: () => void;
   onFocusCard: () => void;
+  refresh: () => Promise<boolean>;
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(true, dialogRef, { onEscape: onClose });
@@ -128,7 +136,10 @@ export function ChartRoomStepSheet({
     edge,
     step: steps.find((other) => other.id === edge.needs),
   }));
-  const downstream = steps.filter((other) => other.needs.includes(step.id));
+  const downstream = steps.flatMap((other) =>
+    other.edges.filter((edge) => edge.needs === step.id).map((edge) => ({ step: other, edge })),
+  );
+  const cycle = step.readiness === "cyclic" ? cycleFor(steps, step.id) : null;
   const recommendation = stepRecommendation(step, steps);
   const before = previousStage(step.stage);
   const after = nextStage(step.stage);
@@ -182,6 +193,10 @@ export function ChartRoomStepSheet({
             ) : null}
           </div>
 
+          {step.approvals?.map(gate => <p key={gate.id}><strong>{gate.label}</strong> · {gate.outcome}</p>)}
+          <ChartRoomSchedule label="Task schedule" startDate={step.startDate} endDate={step.endDate}/>
+          <ChartRoomHandoff key={"handoff-" + step.id} step={step} refresh={refresh}/>
+          <ChartRoomClaims thresholdDays={thresholdDays} key={step.id} step={step} refresh={refresh}/>
           <div className="cr-sheet__fields">
             <span className="cr-eyebrow">Owner</span>
             <ChartSelect
@@ -252,6 +267,16 @@ export function ChartRoomStepSheet({
           </div>
 
           <div className="cr-conn">
+            {cycle && <details>
+              <summary className="focus-ring">Dependency cycle ({cycle.length})</summary>
+              <ol aria-label="Dependency cycle members">
+                {cycle.map(id => <li key={id}>
+                  <button type="button" className="cr-conn__jump focus-ring" aria-current={id === step.id ? "step" : undefined}
+                    onClick={() => onSelect(id)}>{steps.find(member => member.id === id)?.title ?? id}</button>
+                </li>)}
+              </ol>
+              <p>Each task depends on the next. The last depends on the first.</p>
+            </details>}
             <span className="cr-conn__label">
               <Icon name="ph:flow-arrow" width={12} height={12} aria-hidden />
               <span className="cr-eyebrow">Connections</span>
@@ -263,7 +288,7 @@ export function ChartRoomStepSheet({
 
             <span className="cr-conn__label">
               <Icon name="ph:arrow-bend-left-up" width={11} height={11} aria-hidden />
-              <span className="cr-eyebrow">Waits on</span>
+              <span className="cr-eyebrow">Upstream dependencies</span>
             </span>
             {upstreams.map(({ edge, step: upstream }) => (
               <span key={edge.needs} className="cr-conn__current">
@@ -279,7 +304,8 @@ export function ChartRoomStepSheet({
                   <span className="cr-chain__title">{edge.needs}</span>
                 )}
                 {upstream ? <StateTag state={upstream.state} /> : null}
-                {edge.primary ? (
+                <span className="cr-mono">Dependency {edge.state}</span>
+                {edge.primary && edge.state === "unresolved" ? (
                   <span className="cr-chip" title={edge.pinned ? "Primary blocker, pinned by hand" : "Primary blocker"}>
                     <Icon name={edge.pinned ? "ph:push-pin" : "ph:target"} width={9} height={9} aria-hidden />
                     primary
@@ -301,7 +327,12 @@ export function ChartRoomStepSheet({
             {step.external.map((blocker) => (
               <span key={`${blocker.kind}:${blocker.label}`} className="cr-conn__current" data-terminal>
                 <Icon name="ph:link-simple" width={11} height={11} aria-hidden />
-                <span className="cr-chain__title">{blocker.label}</span>
+                <span className="cr-chain__title">{blocker.label}
+                  {blocker.kind === "external" && <span className="cr-wait-dates">
+                    <span>Waiting since {blocker.waitStartedAt ? <time dateTime={blocker.waitStartedAt}>{new Date(blocker.waitStartedAt).toLocaleString()}</time> : "unknown"}</span>
+                    <span>Follow up {blocker.followUpAt ? <time dateTime={blocker.followUpAt}>{new Date(blocker.followUpAt).toLocaleString()}</time> : "unscheduled"}</span>
+                  </span>}
+                </span>
                 <span className="cr-chip">{blocker.kind}</span>
                 <span className="cr-mono">{blocker.state}</span>
               </span>
@@ -331,11 +362,11 @@ export function ChartRoomStepSheet({
               <span className="cr-eyebrow">Connects to</span>
               <span className="cr-mono">
                 {downstream.length > 0
-                  ? "these can't start until this one lands"
-                  : "nothing is waiting on this step"}
+                  ? "downstream steps"
+                  : "no downstream connections"}
               </span>
             </span>
-            {downstream.map((other) => (
+            {downstream.map(({ step: other, edge }) => (
               <span
                 key={other.id}
                 className="cr-conn__downstream"
@@ -350,6 +381,7 @@ export function ChartRoomStepSheet({
                   {other.title}
                 </button>
                 <StateTag state={other.state} />
+                <span className="cr-mono">Dependency {edge.state}</span>
                 <CovenButton
                   variant="destructive-ghost"
                   density="compact"

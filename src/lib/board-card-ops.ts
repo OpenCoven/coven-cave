@@ -71,7 +71,7 @@ export type CardOps = {
 };
 
 /** A board PATCH: plain field replacement plus optional intent ops. */
-export type CardPatch = Partial<Omit<Card, "id" | "createdAt">> & { ops?: CardOps };
+export type CardPatch = Partial<Omit<Card, "id" | "createdAt" | "handoff" | "claims">> & { ops?: CardOps };
 
 const MAX_STEP_TEXT = 500;
 const MAX_LIST_VALUE = 2_000;
