@@ -118,6 +118,8 @@ for (const sel of ["ui-tooltip", "familiar-switcher__popover", "cave-cal-detail-
 const featureSheets: Array<[string, string[]]> = [
   // The shared sparkline's sheet, imported by src/components/ui/sparkline.tsx.
   ["../styles/sparkline.css", ["spark-tip"]],
+  // The chart tooltip, imported by src/components/ui/chart.tsx.
+  ["../styles/charts.css", ["cave-chart-tooltip"]],
   ["../styles/dash-act.css", ["dash-snooze__menu"]],
   ["../styles/voice-call.css", ["voice-call-overlay__dialog"]],
   // flow.css left with the retired FlowView surface (cave-c3yt).

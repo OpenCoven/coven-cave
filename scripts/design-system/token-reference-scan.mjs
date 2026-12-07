@@ -471,6 +471,10 @@ export const BANKED_DYNAMIC_SITES = new Map([
   // Resolves a themed terminal colour by name, falling back to `var(${name})`
   // when getComputedStyle has nothing yet.
   ["src/components/bottom-terminal.tsx", 2],
+  // The chart base turns a ChartConfig key into its series colour,
+  // `var(--color-<key>)`. ChartStyle declares that property on the chart's own
+  // element from the same config, so the name exists wherever it is read.
+  ["src/components/ui/chart.tsx", 1],
   // Appearance settings write the user's chosen palette, font and radius onto
   // <html> by name; the names are the settings keys.
   ["src/components/settings-appearance.tsx", 5],

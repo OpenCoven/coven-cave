@@ -1326,6 +1326,7 @@ export const SUITES = {
     "src/components/chat-archive-nudge.test.ts",
     "src/lib/theme-palettes.test.ts",
     "src/lib/theme-contrast-audit.test.ts",
+    "src/lib/chart-palette.test.ts",
     "src/lib/design-token-drift.test.ts",
     "src/lib/undefined-token-reference.test.ts",
     "src/lib/design-handoff-ledger.test.ts",
@@ -1492,6 +1493,9 @@ export const SUITES = {
     "src/lib/cave-board-review-reason.test.ts",
     "src/components/ui/tabs.test.ts",
     "src/components/ui/charts/charts.test.ts",
+    "src/components/ui/charts/chart-summary.test.ts",
+    "src/components/ui/chart-import-boundary.test.ts",
+    "src/components/ui/chart.test.tsx",
     "src/components/security/sidecar-auth-bridge.test.ts",
     "src/components/familiar-switcher.test.ts",
     "src/components/familiar-menu-bar.test.ts",
@@ -2994,6 +2998,8 @@ const VITEST_TESTS = new Set([
   "src/components/streaming-turn-response.test.tsx",
   // renders coven:ui blocks (native UI tier) through react-test-renderer (JSX)
   "src/components/chat-ui-block.test.tsx",
+  // renders the chart base's style, tooltip and legend (JSX)
+  "src/components/ui/chart.test.tsx",
   "src/components/chat-title-sparkle-behavior.test.tsx",
   "src/components/right-chat-panel-behavior.test.tsx",
   "src/components/chat-router-removal-race.test.tsx",
