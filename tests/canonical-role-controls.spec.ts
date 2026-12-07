@@ -94,7 +94,13 @@ test("the Chart Room keeps its table search when expanded and restored", async (
 
 test("the project stats backdrop returns to the chart briefing", async ({ page }) => {
   await prepareRoom(page, "navigator");
-  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [] } }));
+  const updatedAt = new Date().toISOString();
+  const card = {
+    id: "briefing-step", title: "Review the release", status: "backlog", projectId: "room", needsHuman: true,
+    notes: "", priority: "medium", familiarId: null, sessionId: null, links: [], labels: [], steps: [],
+    github: [], asana: [], dependencies: [], createdAt: updatedAt, updatedAt,
+  };
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [card] } }));
   await page.goto("/?mode=surface:navigator-chart-room");
   const briefing = page.getByRole("button", { name: /Briefing/ });
   await expect(briefing).toBeVisible();
@@ -127,7 +133,7 @@ test("Chart Room choices retain a single selection across lenses, filters and ch
   await expect(lenses).toHaveAttribute("data-slot", "segmented-control");
   const flow = lenses.getByRole("button", { name: "Flow", exact: true });
   const graph = lenses.getByRole("button", { name: "Graph", exact: true });
-  await flow.focus();
+  await flow.click();
   await flow.press("ArrowRight");
   await expect(graph).toBeFocused();
   await expect(flow).toHaveAttribute("aria-pressed", "true");
