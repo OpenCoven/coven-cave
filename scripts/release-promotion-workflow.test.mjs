@@ -325,6 +325,9 @@ test("release and candidate validation run the Client v1 gates after the web bui
   assert.equal(shared.on.workflow_call.inputs.candidate.default, false);
   assert.equal(shared.on.workflow_call.inputs.ref.required, true);
   assert.deepEqual(job.steps[0].with, { ref: "${{ inputs.ref }}", "persist-credentials": false });
+  assert.equal(job["cache-mode"], "none", "the selected release revision cannot access shared Actions caches");
+  const setupNode = job.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
+  assert.equal(setupNode?.with?.cache, undefined, "web validation installs without a package cache");
   for (const caller of [release.jobs["release-web-core"], full.jobs.frontend]) {
     assert.equal(caller.uses, webValidationPath, "both callers resolve tooling at the workflow revision");
     assert.equal(caller.if, undefined, "the web validation job cannot be conditioned off");
