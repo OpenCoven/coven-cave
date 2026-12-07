@@ -394,6 +394,7 @@ jobs:
       ref: ${{ needs.source-version.outputs.release-commit }}
 
   release-e2e:
+    if: github.event_name == 'push'
     name: Validate release E2E (${{ matrix.shard }}/6)
     needs:
       - daemon-package
