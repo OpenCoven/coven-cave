@@ -39,11 +39,18 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
+  if (Object.hasOwn(payload, "access") && payload.access !== "read" && payload.access !== "write") {
+    return NextResponse.json(
+      { ok: false, error: "access must be read or write" },
+      { status: 400 },
+    );
+  }
   try {
     const proposal = await createGrantProposal({
       proposedBy: proposedBy,
       targetFamiliarId: targetFamiliarId,
       projectId: projectId,
+      access: payload.access as "read" | "write" | undefined,
       claimedHumanApproval: payload.claimedHumanApproval === true,
     });
     return NextResponse.json({ ok: true, proposal }, { status: 201 });

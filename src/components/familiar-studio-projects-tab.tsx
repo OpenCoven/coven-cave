@@ -42,7 +42,7 @@ import {
   type ConsoleProposal,
   type Tone,
 } from "@/lib/permissions-console";
-import type { ProjectAccessLevel } from "@/lib/project-access-levels";
+import { normalizeAccessLevel, type ProjectAccessLevel } from "@/lib/project-access-levels";
 import { publishProjectAccessChanged } from "@/lib/project-access-events";
 import {
   PRIVATE_STATE_READ_ONLY_NOTE,
@@ -651,13 +651,14 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
         <SettingsGroup label={`Access requests (${pendingProposals.length})`}>
           {pendingProposals.map((p) => {
             const busy = resolving.has(p.id);
+            const level = normalizeAccessLevel(p.access) === "read" ? "Read" : "Write";
+            const target = `${familiar.display_name} ${level} access to ${projectName(p.projectId)}`;
             if (p.status === "accepting") {
               return (
                 <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">
                     <p className="text-[length:var(--text-base)] text-[var(--text-primary)]">
-                      Granting <span className="font-medium">{projectName(p.projectId)}</span> to
-                      this familiar
+                      Granting {target}
                     </p>
                     <p className="mt-0.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
                       <FinalizeCountdown finalizesAt={p.finalizesAt} onElapsed={load} />
@@ -668,7 +669,7 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
                       variant="ghost"
                       onClick={() => resolveProposal(p.id, "undo")}
                       disabled={busy}
-                      aria-label={`Undo granting ${projectName(p.projectId)} to ${familiar.display_name}`}
+                      aria-label={`Undo: Grant ${target}`}
                     >
                       <Icon name="ph:arrow-counter-clockwise" width={14} height={14} aria-hidden />
                       Undo
@@ -681,8 +682,7 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
               <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-[length:var(--text-base)] text-[var(--text-primary)]">
-                    Grant <span className="font-medium">{projectName(p.projectId)}</span> to this
-                    familiar
+                    Grant {target}
                   </p>
                   <p className="mt-0.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
                     proposed by the Supreme familiar · <RelativeTime iso={p.createdAt} />
@@ -693,7 +693,7 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
                     variant="ghost"
                     onClick={() => resolveProposal(p.id, "rejected")}
                     disabled={busy}
-                    aria-label={`Reject granting ${projectName(p.projectId)} to ${familiar.display_name}`}
+                    aria-label={`Reject: Grant ${target}`}
                   >
                     Reject
                   </Button>
@@ -701,7 +701,7 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
                     variant="primary"
                     onClick={() => resolveProposal(p.id, "accepted")}
                     disabled={busy}
-                    aria-label={`Accept granting ${projectName(p.projectId)} to ${familiar.display_name}`}
+                    aria-label={`Accept: Grant ${target}`}
                   >
                     Accept
                   </Button>
@@ -716,11 +716,12 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
         <SettingsGroup label="Request history">
           {resolvedProposals.map((p) => {
             const meta = proposalStatusMeta(p.status);
+            const level = normalizeAccessLevel(p.access) === "read" ? "Read" : "Write";
             return (
               <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-[length:var(--text-base)] text-[var(--text-secondary)]">
-                    Grant {projectName(p.projectId)} to this familiar
+                    Grant {familiar.display_name} {level} access to {projectName(p.projectId)}
                   </p>
                   <p className="mt-0.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
                     <RelativeTime iso={p.createdAt} />

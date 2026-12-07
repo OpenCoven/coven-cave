@@ -237,7 +237,9 @@ test("Accepting an old Write request on a private-state folder is refused in the
   await setup(page, { requests: true });
   await openProjects(page);
   await page.getByRole("tab", { name: "Activity" }).click();
-  await page.getByRole("button", { name: "Accept granting Coven home to Nova" }).click();
+  const accept = page.getByRole("button", { name: "Accept: Grant Nova Write access to Coven home", exact: true });
+  await expect(accept).toHaveText("Accept");
+  await accept.click();
   await expect(page.getByText("Coven home (/home/cave/.coven) contains Cave’s private state, so no familiar can have Write access to it. Choose Read instead.")).toBeVisible();
   await expect(page.getByText("Couldn’t record that decision.")).toHaveCount(0);
 });

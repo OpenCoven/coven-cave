@@ -45,6 +45,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let grants;
 let requests;
 let refuseWrite;
+let proposals;
 
 beforeEach(() => {
   grants = [
@@ -52,12 +53,13 @@ beforeEach(() => {
     { familiarId: "nova", projectId: "app", access: "read", source: "human", grantedAt: ISO },
   ];
   requests = [];
+  proposals = [];
   refuseWrite = false;
   globalThis.fetch = vi.fn(async (url, init) => {
     const json = (body, status = 200) => ({ ok: status < 300, status, json: async () => body, clone() { return this; } });
     if (!init?.method) {
       if (String(url).startsWith("/api/projects")) return json({ ok: true, projects: PROJECTS });
-      if (String(url).startsWith("/api/grant-proposals")) return json({ ok: true, proposals: [] });
+      if (String(url).startsWith("/api/grant-proposals")) return json({ ok: true, proposals });
       return json({ ok: true, grants, accessGroups: [], supremeFamiliarId: null, audit: [], grantChanges: [], privateStateProjectIds: ["home", "state"] });
     }
     const body = JSON.parse(init.body);
@@ -71,7 +73,7 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 async function settle() {
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
@@ -139,4 +141,45 @@ test("a refused move from Read to Write leaves the Read grant on and shows the r
   expect(tab.grantSwitch("App").props["aria-checked"], "the grant is still on: the server kept Read").toBe(true);
   expect(tab.levels("App"), "and its level can still be chosen").toEqual(["Read", "Read + write"]);
   expect(tab.text()).toContain(REFUSAL);
+});
+
+// #6567: render the actual Activity component, including stored legacy records.
+test.each(["read", "write", undefined])("proposal lifecycle names the familiar, project and stored access (%s)", async (access) => {
+  vi.stubGlobal("window", { setInterval, clearInterval });
+  const level = access === "read" ? "Read" : "Write";
+  const label = `Grant Sage ${level} access to research-fixture`;
+  const proposal = { id: "proposal", proposedBy: "supreme", targetFamiliarId: "sage", projectId: "research", access, status: "pending", createdAt: ISO };
+  proposals = [proposal];
+  globalThis.fetch = vi.fn(async () => ({ json: async () => ({
+    projects: [{ id: "research", name: "research-fixture" }], proposals,
+    grants: [], accessGroups: [], audit: [], grantChanges: [],
+  }) }));
+  let renderer;
+  const render = async () => {
+    await act(async () => {
+      renderer = create(<FamiliarStudioProjectsTab familiar={{ id: "sage", display_name: "Sage" }} variant="activity" />);
+      await settle();
+    });
+  };
+  const text = () => {
+    const flatten = (node) => typeof node === "string" ? node : (node?.children ?? []).map(flatten).join("");
+    return flatten(renderer.toJSON());
+  };
+  await render();
+  expect(text()).toContain(label);
+  const buttons = () => renderer.root.findAllByType("button").map((node) => node.props["aria-label"]);
+  expect(buttons()).toContain(`Accept: ${label}`);
+  expect(buttons()).toContain(`Reject: ${label}`);
+  await act(async () => renderer.unmount());
+  proposals = [{ ...proposal, status: "accepting", finalizesAt: new Date(Date.now() + 60_000).toISOString() }];
+  await render();
+  expect(text()).toContain(`Granting Sage ${level} access to research-fixture`);
+  expect(buttons()).toContain(`Undo: ${label}`);
+  await act(async () => renderer.unmount());
+  for (const status of ["accepted", "rejected"]) {
+    proposals = [{ ...proposal, status }];
+    await render();
+    expect(text()).toContain(label);
+    await act(async () => renderer.unmount());
+  }
 });
