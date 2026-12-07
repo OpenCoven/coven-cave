@@ -2,6 +2,7 @@
 
 import { ChartRoomClaimRecord } from "./chart-room-claim-record";
 import { ChartRoomHandoffReference } from "./chart-room-handoff-reference";
+import { StandardSelect } from "@/components/ui/select";
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import { CHART_STAGES } from "./chart-room-model";
 import { ChartRoomSchedule } from "./chart-room-schedule";
@@ -45,10 +46,8 @@ export function ChartRoomReplay({ projects, initialProject, cursor, onLive }: {
   });
   return <section className="cr-replay" aria-label="Chart Room replay">
     <header><h2 ref={heading} tabIndex={-1}>Chart Room replay</h2>
-      <label>Project <select value={project} onChange={e => setProject(e.target.value)}>
-        <option value="">Unassigned work</option>
-        {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select></label>
+      <div className="cr-replay-picker"><span>Project</span><StandardSelect label="Project" value={project} onChange={setProject}
+        options={[{ value: "", label: "Unassigned work" }, ...projects.map(p => ({ value: p.id, label: p.name }))]}/></div>
       {!data?.stream && <Button variant="primary" onClick={async () => setReturnError(await onLive(null, false))}>Return to live</Button>}
     </header>
     {returnError && <p role="alert">{returnError}</p>}
@@ -120,9 +119,8 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
   });
   const historyFilters = <>
       <div className="cr-replay-controls">
-        <label>Change type <select value={eventFilter} onChange={e => setEventFilter(e.target.value)}>
-          <option value="">All changes</option>{eventKinds.map(kind => <option key={kind}>{kind}</option>)}
-        </select></label>
+        <div className="cr-replay-picker"><span>Change type</span><StandardSelect label="Change type" value={eventFilter} onChange={setEventFilter}
+          options={[{ value: "", label: "All changes" }, ...eventKinds.map(kind => ({ value: kind, label: kind }))]}/></div>
         <label>From date <input type="date" max={until || undefined} value={since} onChange={e => setSince(e.target.value)}/></label>
         <label>Through date <input type="date" min={since || undefined} value={until} onChange={e => setUntil(e.target.value)}/></label>
         {(eventFilter || since || until) && <Button onClick={() => {
@@ -191,11 +189,11 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     observer.observe(map);
     return () => observer.disconnect();
   }, [chosen, positions]);
-  const inspectorSelect = useRef<HTMLSelectElement>(null);
+  const inspectorId = useId();
   function inspectRelated(id: string) {
     setPlaying(false);
     setSelected(id);
-    inspectorSelect.current?.focus();
+    document.getElementById(inspectorId)?.focus();
   }
   async function returnLive(inspect: boolean) {
     setPlaying(false);
@@ -291,9 +289,9 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       </svg>
     </div>
     {frame.some(step => step.dependencies.some(dep => dep.taskId && stepsById.has(dep.taskId))) && <small>Arrows point to dependent tasks. Dashed lines show unresolved dependencies. Solid lines show resolved dependencies.{frame.some(step => step.dependencies.some(dep => dep.state === "waived" && dep.taskId && stepsById.has(dep.taskId))) && " Dotted lines show waived dependencies."}</small>}
-    <label>Inspect a step <select ref={inspectorSelect} value={chosen?.id ?? ""} onChange={e => { setPlaying(false); setSelected(e.target.value); }}>
-      <option value="">Choose a step</option>{frame.map(step => <option key={step.id} value={step.id}>{step.title}</option>)}
-    </select></label>
+    <div className="cr-replay-picker"><span>Inspect a step</span><StandardSelect id={inspectorId} label="Inspect a step" value={chosen?.id ?? ""}
+      onChange={id => { setPlaying(false); setSelected(id); }}
+      options={[{ value: "", label: "Choose a step" }, ...frame.map(step => ({ value: step.id, label: step.title }))]}/></div>
     {chosen && <section aria-label="Recorded step" onFocusCapture={() => setPlaying(false)}><h3>{chosen.title}</h3><Button variant="ghost" disabled={openingLive} onClick={() => void returnLive(true)}>Inspect live task</Button><p>{stageNames.get(chosen.status) ?? chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
       <ChartRoomSchedule label="Recorded schedule" startDate={chosen.startDate} endDate={chosen.endDate}/>
       {chosen.handoff && <><p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p><ChartRoomHandoffReference handoff={chosen.handoff} taskId={chosen.id}/></>}
@@ -334,7 +332,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       <ol>{filteredLog.map(({ i, stepId, title, text }) => <li key={JSON.stringify([i, stepId])}><button type="button" className="focus-ring" aria-current={i === index && selected === stepId ? "step" : undefined} onClick={() => {
         seek(i);
         setSelected(stepId);
-        if (stepId) inspectorSelect.current?.focus();
+        if (stepId) document.getElementById(inspectorId)?.focus();
       }}>
         Revision {revisions[i].sequence} · {title && title + " · "}{text}
       </button></li>)}</ol>

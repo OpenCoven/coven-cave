@@ -1,9 +1,8 @@
 .cr-replay { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; align-content: start; gap: var(--space-3); padding: var(--space-4); overflow: auto; min-width: 0; }
 .cr-replay header, .cr-replay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .cr-replay header h2 { margin-inline-end: auto; font-size: var(--text-xl); font-weight: 600; line-height: var(--leading-tight); color: var(--text-primary); }
-.cr-replay label, .cr-replay select { max-inline-size: 100%; }
+.cr-replay label { max-inline-size: 100%; }
 .cr-replay section button, .cr-replay details button { max-inline-size: 100%; white-space: normal; height: auto; min-block-size: var(--space-8); }
-.cr-replay select { color: var(--foreground); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-1); }
 .cr-replay-map { overflow: auto; max-height: 50vh; border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2); }
 .cr-replay-map :is(line, .cr-replay-return-edge) { fill: none; stroke: var(--muted-foreground); }
 .cr-replay-map :is(line, .cr-replay-return-edge)[data-state="unresolved"] { stroke-dasharray: 5 4; }
@@ -75,3 +74,7 @@
 .cr-replay-transport { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .cr-replay-node-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--foreground); font-size: var(--text-sm); line-height: var(--space-4); }
 .cr-replay-map { background: var(--bg-base); min-block-size: min(8rem, 40vh); }
+
+.cr-replay-picker { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.cr-replay-picker > span { flex: none; color: var(--text-muted); font-size: var(--text-sm); }
+.cr-replay-picker > button { max-width: 100%; min-width: 0; }

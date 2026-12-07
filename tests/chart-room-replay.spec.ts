@@ -2,6 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 import type { ProjectReplay, ReplayStep } from "../src/lib/chart-room-replay";
 
+async function pickReplayOption(page: Page, label: string, option: string) {
+  await page.getByRole("region", { name: "Chart Room replay" }).getByRole("button", { name: label, exact: true }).press("Enter");
+  await page.getByRole("menu", { name: label + " options" }).getByText(option, { exact: true }).click();
+}
+
 async function prepareRoom(page: Page, role: string) {
   const familiar = { id: role, display_name: role, role, status: "active", icon: "ph:sparkle" };
   const project = { id: "room", name: "Room", root: "/workspace/room" };
@@ -49,7 +54,7 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   const replay = page.getByRole("region", { name: "Chart Room replay" });
-  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  await pickReplayOption(page, "Project", "Room");
   await expect(replay.getByRole("alert")).toContainText("history has a gap");
   await expect(replay.getByRole("slider")).toHaveCount(0);
   gap = false;
@@ -60,7 +65,7 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(replay.locator("svg").getByText("Referenced before first appearance · unresolved", { exact: true })).toHaveCount(0);
   await expect(replay.getByText(/Arrows point to dependent tasks/)).toHaveCount(0);
   const picker = replay.getByLabel("Inspect a step");
-  await picker.selectOption(review.id);
+  await pickReplayOption(page, "Inspect a step", review.title);
   const unavailable = replay.getByText(/Prerequisite details are unavailable at this revision/);
   const partial = replay.getByText("Some dependency records were unreadable at this revision.", { exact: true });
   await expect(partial).toBeVisible();
@@ -86,7 +91,7 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(schedule.locator("time")).toHaveText(["2026-12-16", "2027-01-13"]);
   await replay.getByRole("button", { name: "Inspect prerequisite · Review proposal" }).press("Enter");
   await expect(picker).toBeFocused();
-  await expect(picker).toHaveValue(review.id);
+  await expect(picker).toHaveText(review.title);
   await expect(schedule).toHaveCount(0);
   await expect(replay.getByText("Handoff reference", { exact: true })).toHaveCount(0);
   await replay.getByRole("button", { name: "Dependent tasks (1)", exact: true }).press("Enter");
@@ -94,15 +99,15 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await page.keyboard.press("Tab");
   await expect(replay.getByRole("button", { name: submit.title, exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(picker).toHaveValue(submit.id);
+  await expect(picker).toHaveText(submit.title);
   await expect(picker).toBeFocused();
   await slider.press("Home");
   await replay.getByText("Voyage log", { exact: true }).click();
   await replay.getByRole("button", { name: /^Revision 1 · Review proposal · Dependency records are readable again/ }).click();
-  await expect(picker).toHaveValue(review.id);
+  await expect(picker).toHaveText(review.title);
   await replay.getByRole("button", { name: /^Revision 1 · Submit proposal · Added task/ }).click();
   await expect(picker).toBeFocused();
-  await expect(picker).toHaveValue(submit.id);
+  await expect(picker).toHaveText(submit.title);
   await expect(replay.locator("output")).toContainText("Revision 1");
   const stepHistory = replay.getByRole("region", { name: "Step history" });
   await stepHistory.getByRole("button", { name: "Step history", exact: true }).click();
@@ -111,7 +116,8 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(stepHistory.getByRole("listitem")).toHaveCount(0);
   await stepHistory.getByRole("button", { name: "Clear history filters" }).click();
   await expect(stepHistory.getByRole("button", { name: /^Revision 1 · Added task/ })).toBeVisible();
-  await stepHistory.getByLabel("Change type").selectOption("Handoff");
+  await stepHistory.getByRole("button", { name: "Change type" }).press("Enter");
+  await page.getByRole("menu", { name: "Change type options" }).getByText("Handoff", { exact: true }).click();
   await expect(stepHistory.getByRole("button", { name: /Revision 1 · Prepared for Reviewer/ })).toBeVisible();
   await expect(stepHistory.getByRole("listitem")).toHaveCount(1);
   await stepHistory.getByRole("button", { name: "Clear history filters" }).click();
@@ -179,7 +185,7 @@ test("replay distinguishes unavailable and empty history and rejects a wrong-pro
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   const replay = page.getByRole("region", { name: "Chart Room replay" });
   await expect(replay.getByRole("heading", { name: "Chart Room replay" })).toBeFocused();
-  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  await pickReplayOption(page, "Project", "Room");
   for (let next = 1; next < cases.length; next++) {
     await expect(replay.getByRole("alert")).toContainText("could not be verified");
     await expect(replay.getByRole("slider")).toHaveCount(0);
@@ -205,7 +211,7 @@ test("retained history begins at its actual revision and cannot seek earlier", a
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   const replay = page.getByRole("region", { name: "Chart Room replay" });
-  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  await pickReplayOption(page, "Project", "Room");
   await expect(replay.getByText("Earlier revisions have expired. Replay starts at revision 42.")).toBeVisible();
   await replay.getByRole("slider").press("Home");
   await expect(replay.getByText("Earliest retained snapshot", { exact: true })).toBeVisible();
@@ -215,7 +221,7 @@ test("retained history begins at its actual revision and cannot seek earlier", a
   await replay.getByRole("button", { name: "Mark reviewed through this revision" }).click();
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
-  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  await pickReplayOption(page, "Project", "Room");
   await replay.getByText("Review progress", { exact: true }).click();
   await expect(replay.getByText(/Reviewed through revision 42/)).toBeVisible();
   await replay.getByRole("button", { name: "Go to first unreviewed revision" }).click();
@@ -223,7 +229,7 @@ test("retained history begins at its actual revision and cannot seek earlier", a
   baseline = 46;
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
-  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  await pickReplayOption(page, "Project", "Room");
   await replay.getByText("Review progress", { exact: true }).click();
   await expect(replay.getByText("Unreviewed revisions have expired. The earliest available revision is 46.")).toBeVisible();
   await replay.getByRole("button", { name: "Go to earliest available revision" }).click();
@@ -325,8 +331,8 @@ test("returning to a historical step rechecks its live project and preserves the
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   const replay = page.getByRole("region", { name: "Chart Room replay" });
-  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
-  await replay.getByLabel("Inspect a step").selectOption(step.id);
+  await pickReplayOption(page, "Project", "Room");
+  await pickReplayOption(page, "Inspect a step", "Later brief");
   await replay.getByRole("slider").press("Home");
   const play = replay.getByRole("button", { name: "Play", exact: true });
   await play.click();
@@ -346,7 +352,7 @@ test("returning to a historical step rechecks its live project and preserves the
   liveState = "offline";
   await openLive.click();
   await expect(replay.getByRole("alert")).toContainText("live Board could not be refreshed");
-  await expect(replay.getByLabel("Inspect a step")).toHaveValue(step.id);
+  await expect(replay.getByLabel("Inspect a step")).toHaveText(step.title);
   liveState = "restored";
   await openLive.click();
   await expect(replay).toHaveCount(0);
@@ -354,7 +360,7 @@ test("returning to a historical step rechecks its live project and preserves the
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 7 · /);
-  await expect(replay.getByLabel("Inspect a step")).toHaveValue(step.id);
+  await expect(replay.getByLabel("Inspect a step")).toHaveText(step.title);
   await expect(replay.getByRole("region", { name: "Recorded step" }).getByRole("heading")).toHaveText(step.title);
   await replay.getByRole("button", { name: "Return to live", exact: true }).click();
   firstRetained = 10;
@@ -507,7 +513,7 @@ test("replay distinguishes waiving a prerequisite from resolving it across revis
   await page.goto("/?mode=surface:navigator-chart-room");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   const replay = page.getByRole("region", { name: "Chart Room replay" });
-  await replay.getByRole("combobox", { name: "Project", exact: true }).selectOption("room");
+  await pickReplayOption(page, "Project", "Room");
   const slider = replay.getByRole("slider", { name: "Replay position" });
   const waiverLegend = replay.getByText(/Dotted lines show waived dependencies/);
   await slider.press("Home");
@@ -516,7 +522,7 @@ test("replay distinguishes waiving a prerequisite from resolving it across revis
   await slider.press("ArrowRight");
   await expect(replay.locator('line[data-state="waived"]')).toHaveCSS("stroke-dasharray", "1px, 4px");
   await expect(waiverLegend).toBeVisible();
-  await replay.getByLabel("Inspect a step").selectOption("submit");
+  await pickReplayOption(page, "Inspect a step", "Submit proposal");
   await expect(replay.getByRole("list", { name: "Dependencies", exact: true })).toContainText("Resolution recorded by Review coordinator");
   const nextStep = replay.getByRole("group", { name: "Recorded next step" });
   await expect(nextStep).toContainText("Record the waiver");
