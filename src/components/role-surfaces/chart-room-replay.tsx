@@ -307,7 +307,9 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       {chosen.incompleteDependencies && <p>Some dependency records were unreadable at this revision.</p>}
       <ul aria-label="Dependencies">{chosen.dependencies.map(dep => {
         const prerequisite = dep.taskId && stepsById.get(dep.taskId);
-        return <li key={dep.id}>{dep.kind} · {dep.label} · {dep.state}
+        const kindLabel = { task: "Prerequisite", github: "GitHub", human: "Human input", credential: "Credential", service: "Service", execution: "Execution", external: "External dependency" }[dep.kind];
+        const stateLabel = { unresolved: "Open", resolved: "Resolved", waived: "Waived" }[dep.state];
+        return <li key={dep.id}><strong>{dep.label}</strong> · {kindLabel} · {stateLabel}
           {dep.kind === "external" && ` · Waiting since ${dep.waitStartedAt ?? "unknown"} · Follow up ${dep.followUpAt ?? "unscheduled"}`}
           {dep.state !== "unresolved" && <span> · Resolution recorded by {dep.resolvedBy ?? "unknown"}
             {dep.resolvedAt && <> · <time dateTime={dep.resolvedAt}>{new Date(dep.resolvedAt).toLocaleString()}</time></>}
