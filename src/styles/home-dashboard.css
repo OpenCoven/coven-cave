@@ -35,49 +35,6 @@
   display: flex;
   align-items: stretch;
 }
-.home-dash__section-label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font: 600 10px var(--font-mono), monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-/* Chat.dc.html 2b: each launcher group states how much of its source is on
-   screen ("3 of 12"), so a capped strip never reads as the whole set. */
-.home-dash__section-count {
-  display: inline-flex;
-  align-items: center;
-  height: 15px;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: color-mix(in oklch, var(--foreground) 10%, transparent);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-}
-
-/* The band that turns the board into a launcher: a mono label, a rule out to
-   the edge, and the promise the tiles keep. */
-.home-dash__startfrom {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font: 600 10px var(--font-mono), monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.home-dash__startfrom-rule {
-  flex: 1 1 auto;
-  height: 1px;
-  background: var(--border-hairline);
-}
-
-
 /* ── Work board ─────────────────────────────────────────────────────────── */
 .home-dash__board {
   flex: 1;
@@ -109,16 +66,6 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-.home-dash__eyebrow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font: 600 10.5px var(--font-mono), monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  flex-wrap: wrap;
 }
 /* The serif heading is the only expressive gesture; the composer owns focus. */
 .home-dash__board-head {
@@ -239,15 +186,6 @@
   font: inherit;
 }
 
-/* Empty board — the one state with no band to show. */
-.home-dash__work-empty {
-  margin: 0;
-  padding: var(--space-3) 0;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  text-align: center;
-}
-
 /* Wide launchers fit the source switch beside its heading, leaving the full
    reading width to the cards. Narrow panes retain the stacked controls. */
 @container chat-entry (min-width: 44rem) {
@@ -297,11 +235,6 @@
 
   .home-dash__save-default {
     min-height: var(--touch-target);
-  }
-
-  .home-dash__eyebrow {
-    font-size: var(--text-2xs);
-    letter-spacing: 0.08em;
   }
 }
 

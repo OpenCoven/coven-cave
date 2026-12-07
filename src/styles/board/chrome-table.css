@@ -231,7 +231,7 @@
 .board-table--grid .board-table-title { max-width:none; font-size:13px; color:var(--text-primary); }
 .board-table--grid .board-table-cell-status,
 .board-table--grid .board-table-cell-priority,
-.board-table--grid .board-table-cell-familiar { font-size:12.5px; }
+.board-table--grid .board-table-cell-familiar,
 .board-table--grid .board-table-cell-date,
 .board-table--grid .board-table-cell-time { font-size:12.5px; }
 .board-table--grid .board-table-familiar-select { font-size:12.5px; max-width:none; }
@@ -277,8 +277,7 @@
 .board-header [aria-label^="Filter tasks"]:hover { background: var(--bg-hover); }
 .board-header .ui-view-header-search { min-width: 0; }
 @container board (max-width: 767px) {
-  .board-header .ui-view-header-meta { flex: 0 0 auto; }
-  .board-header .board-header-tabs { flex: 0 0 auto; }
+  .board-header .ui-view-header-meta, .board-header .board-header-tabs { flex: 0 0 auto; }
 }
 
 @container board (max-width: 520px) {

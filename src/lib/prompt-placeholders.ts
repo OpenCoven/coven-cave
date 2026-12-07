@@ -68,6 +68,24 @@ export function acceptPlaceholderDefault(
   };
 }
 
+/** Focus the current field after a controlled edit commits, then restore its selection. */
+export function focusTextareaAfterEdit(
+  ref: { current: HTMLTextAreaElement | null } | undefined,
+  insertion?: { text: string; selectStart?: number; selectEnd?: number },
+): void {
+  requestAnimationFrame(() => {
+    const field = ref?.current;
+    if (!field) return;
+    field.focus();
+    if (insertion?.selectStart !== undefined && insertion.selectEnd !== undefined) {
+      field.setSelectionRange(insertion.selectStart, insertion.selectEnd);
+      return;
+    }
+    const end = insertion?.text.length ?? field.value.length;
+    field.setSelectionRange(end, end);
+  });
+}
+
 /** Composer keydown helper: owns Tab/Shift+Tab while the draft carries
  *  placeholder tokens. Returns true when it consumed the event.
  *

@@ -5,6 +5,7 @@ import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { catalogForRuntime, runtimeModelInventoryScope } from "../src/lib/runtime-models";
 import { chatComposerDraftKey } from "../src/lib/use-composer-draft";
 import { installCompletedFirstUse } from "./fixtures/first-use";
+import { waitForChangesListResponse } from "./fixtures/coding-workbench";
 
 const ISO = "2026-08-11T05:00:00.000Z";
 const PROJECT_ROOT = "/repo/alpha";
@@ -729,17 +730,6 @@ function expectBoundsNear(actual: Bounds, expected: Bounds, tolerance = 1) {
     expect(actual[key], `${key} geometry`).toBeGreaterThanOrEqual(expected[key] - tolerance);
     expect(actual[key], `${key} geometry`).toBeLessThanOrEqual(expected[key] + tolerance);
   }
-}
-
-function waitForChangesListResponse(page: Page, projectRoot: string) {
-  return page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return url.pathname === "/api/changes" &&
-      url.searchParams.get("projectRoot") === projectRoot &&
-      !url.searchParams.has("path") &&
-      !url.searchParams.has("checkpoints") &&
-      !url.searchParams.has("branches");
-  });
 }
 
 async function finishAnimations(page: Page, selector: string) {

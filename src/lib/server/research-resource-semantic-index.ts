@@ -1,11 +1,8 @@
 import {
-  chmodSync,
   closeSync,
   existsSync,
   fstatSync,
-  fsyncSync,
   lstatSync,
-  mkdirSync,
   openSync,
   readdirSync,
   realpathSync,
@@ -16,13 +13,14 @@ import { rename as renameFile } from "node:fs/promises";
 import path from "node:path";
 
 import { caveHome } from "../coven-paths.ts";
+import { createResearchIndexFileAccess } from "./research-resource-index-files.ts";
+import { fsyncResearchRestoreDirectorySync } from "./research-resource-restore-durability.ts";
 // Persisted index format; offline recovery must not import an embedding HTTP client.
 const RESEARCH_VECTOR_ENCODING_VERSION = "float32le-v1";
 import type { ResearchLexicalAuthority, ResearchLexicalChunk } from "./research-resource-lexical-index.ts";
 import { RESEARCH_LEXICAL_CHUNKER_VERSION } from "./research-resource-lexical-index.ts";
 
 export const RESEARCH_SEMANTIC_SCHEMA_VERSION = 1;
-const DIRECTORY_MODE = 0o700;
 const FILE_MODE = 0o600;
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const SAFE_MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$/;
@@ -222,24 +220,8 @@ export function researchResourceSemanticIndexPath(root?: string): string {
     : semanticIndexPath();
 }
 
-function assertOwner(metadata: { uid?: number }, label: string): void {
-  if (process.platform === "win32" || typeof process.getuid !== "function") return;
-  if (metadata.uid !== process.getuid()) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", `${label} is not owned by the current user`);
-  }
-}
-
-function ensureDirectory(directory: string): void {
-  mkdirSync(directory, { recursive: true, mode: DIRECTORY_MODE });
-  const metadata = lstatSync(directory);
-  if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", "semantic index directory is unsafe");
-  }
-  assertOwner(metadata, "semantic index directory");
-  if (process.platform !== "win32" && (metadata.mode & 0o777) !== DIRECTORY_MODE) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", "semantic index directory must be private");
-  }
-}
+const { assertOwner, assertPrivateDirectory, ensureDirectory, ensurePrivateFile, hardenSqliteFiles } =
+  createResearchIndexFileAccess("semantic", ResearchResourceSemanticIndexError);
 
 type StableDirectoryIdentity = {
   path: string;
@@ -256,13 +238,7 @@ function inspectPrivateDirectory(directory: string, label: string): StableDirect
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return null;
     throw error;
   }
-  if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", `${label} is unsafe`);
-  }
-  assertOwner(metadata, label);
-  if (process.platform !== "win32" && (metadata.mode & 0o777) !== DIRECTORY_MODE) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", `${label} must be private`);
-  }
+  assertPrivateDirectory(metadata, label);
   const descriptor = openSync(directory, "r");
   try {
     const opened = fstatSync(descriptor);
@@ -324,38 +300,6 @@ function assertStableDeletionLayout(
   }
 }
 
-function ensurePrivateFile(file: string): boolean {
-  if (!existsSync(file)) {
-    closeSync(openSync(file, "wx", FILE_MODE));
-    return true;
-  }
-  const metadata = lstatSync(file);
-  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", "semantic index file is unsafe");
-  }
-  assertOwner(metadata, "semantic index file");
-  if (process.platform !== "win32" && (metadata.mode & 0o777) !== FILE_MODE) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", "semantic index file must be private");
-  }
-  return false;
-}
-
-function hardenSqliteFiles(file: string, safetyCheck: () => void = () => {}): void {
-  for (const candidate of [file, `${file}-wal`, `${file}-shm`]) {
-    safetyCheck();
-    if (!existsSync(/* turbopackIgnore: true */ candidate)) continue;
-    const metadata = lstatSync(/* turbopackIgnore: true */ candidate);
-    if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1) {
-      throw new ResearchResourceSemanticIndexError("unsafe-path", "semantic SQLite sidecar is unsafe");
-    }
-    assertOwner(metadata, "semantic SQLite sidecar");
-    if (process.platform !== "win32" && (metadata.mode & 0o777) !== FILE_MODE) {
-      safetyCheck();
-      chmodSync(/* turbopackIgnore: true */ candidate, FILE_MODE);
-    }
-  }
-}
-
 function rebuildMarkerPrefix(file: string): string {
   return `.${path.basename(file)}.rebuild-`;
 }
@@ -394,7 +338,7 @@ function hasActiveRebuildMarker(file: string): boolean {
       removed = true;
     }
   }
-  if (removed) syncDirectory(directory);
+  if (removed) fsyncResearchRestoreDirectorySync(directory);
   return active;
 }
 
@@ -404,7 +348,7 @@ function beginRebuild(file: string): string {
     `${rebuildMarkerPrefix(file)}${process.pid}-${randomBytes(12).toString("hex")}`,
   );
   closeSync(openSync(marker, "wx", FILE_MODE));
-  syncDirectory(path.dirname(file));
+  fsyncResearchRestoreDirectorySync(path.dirname(file));
   for (const controller of [...(canonicalHandleControllers.get(file) ?? [])]) {
     controller.closeForRebuild();
   }
@@ -419,17 +363,11 @@ function finishRebuild(marker: string): void {
   }
   assertOwner(metadata, "semantic rebuild marker");
   rmSync(marker);
-  syncDirectory(path.dirname(marker));
+  fsyncResearchRestoreDirectorySync(path.dirname(marker));
 }
 
 function staleIndex(message = "Research semantic index was replaced"): ResearchResourceSemanticIndexError {
   return new ResearchResourceSemanticIndexError("stale", message);
-}
-
-function syncDirectory(directory: string): void {
-  if (process.platform === "win32") return;
-  const descriptor = openSync(directory, "r");
-  try { fsyncSync(descriptor); } finally { closeSync(descriptor); }
 }
 
 async function renameWithRetry(source: string, destination: string): Promise<void> {
@@ -476,7 +414,7 @@ function purgeResidualFiles(
   }
   if (removed) {
     safetyCheck();
-    syncDirectory(directory);
+    fsyncResearchRestoreDirectorySync(directory);
   }
 }
 
@@ -501,7 +439,7 @@ function purgeOrphanedCanonicalSidecars(
   }
   if (removed) {
     safetyCheck();
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
   }
 }
 
@@ -1020,7 +958,7 @@ export async function removeResearchResourceSemanticPublication(input: {
     assertStableDeletionLayout(deletionLayout);
     purgeResidualFiles(file, () => assertStableDeletionLayout(deletionLayout));
     assertStableDeletionLayout(deletionLayout);
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
     assertStableDeletionLayout(deletionLayout);
   }
 }
@@ -1043,11 +981,11 @@ export async function rebuildResearchResourceSemanticIndex(
     candidate = await openResearchResourceSemanticIndex({ file: temporary });
     candidate.close();
     candidate = null;
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
   } catch (error) {
     try { candidate?.close(); } catch { /* reconstruction error wins */ }
     for (const suffix of ["", "-wal", "-shm"]) rmSync(`${temporary}${suffix}`, { force: true });
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
     throw error;
   }
   const marker = beginRebuild(file);
@@ -1065,7 +1003,7 @@ export async function rebuildResearchResourceSemanticIndex(
         && currentIdentity.ino === expectedIdentity.ino;
     if (!sameFile) {
       for (const suffix of ["", "-wal", "-shm"]) rmSync(`${temporary}${suffix}`, { force: true });
-      syncDirectory(path.dirname(file));
+      fsyncResearchRestoreDirectorySync(path.dirname(file));
       lostRace = true;
     } else {
       quarantinePath = existsSync(/* turbopackIgnore: true */ file)
@@ -1085,15 +1023,15 @@ export async function rebuildResearchResourceSemanticIndex(
             }
           }
         }
-        syncDirectory(path.dirname(file));
+        fsyncResearchRestoreDirectorySync(path.dirname(file));
       }
       try {
         await renameWithRetry(temporary, file);
-        syncDirectory(path.dirname(file));
+        fsyncResearchRestoreDirectorySync(path.dirname(file));
       } catch (error) {
         if (quarantinePath && !existsSync(/* turbopackIgnore: true */ file)) {
           await renameWithRetry(quarantinePath, file);
-          syncDirectory(path.dirname(file));
+          fsyncResearchRestoreDirectorySync(path.dirname(file));
         }
         throw error;
       }

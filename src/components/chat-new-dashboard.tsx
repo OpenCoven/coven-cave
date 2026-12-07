@@ -43,11 +43,11 @@ import { useQueueFollowUps } from "@/lib/use-queue-followups";
 import { reviewRequestLabel, reviewRequestSub } from "@/lib/chat-review-requests";
 import { useReviewRequests } from "@/lib/use-review-requests";
 import { useDashboardBoard } from "@/components/home/use-dashboard-board";
+import { runningTimeoutBadge } from "@/lib/board-running-timeout";
 import {
   filterFamiliarOwned,
   filterOpenWork,
   openWorkRows,
-  runningTimeoutBadge,
   type OpenWorkFilter,
 } from "@/components/home/dashboard-open-work";
 import { useRefreshOnFocus } from "@/lib/use-refresh-on-focus";

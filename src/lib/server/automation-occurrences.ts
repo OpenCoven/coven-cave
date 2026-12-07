@@ -9,19 +9,13 @@ import {
   type AutomationOccurrenceView,
 } from "../automations/occurrences.ts";
 import { AUTOMATION_ID_PATTERN } from "../automations/lifecycle.ts";
-import { createAutomationReadClient } from "./coven-automations-sdk.ts";
+import { automationErrorCode, createAutomationReadClient } from "./coven-automations-sdk.ts";
 
 type ReadClient = Pick<ReturnType<typeof createAutomationReadClient>, "occurrenceHistory" | "getOccurrence">;
 
-function errorCode(error: unknown): string | undefined {
-  return typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
-    ? error.code
-    : undefined;
-}
-
 /** A refused option (a cursor Coven does not recognise) is the request's fault, not the daemon's. */
 function classify(error: unknown): "invalid" | "unsupported" | "unavailable" {
-  const code = errorCode(error);
+  const code = automationErrorCode(error);
   if (code === "capability_unsupported" || code === "unsupported_operation") return "unsupported";
   if (code === "invalid_options") return "invalid";
   return "unavailable";

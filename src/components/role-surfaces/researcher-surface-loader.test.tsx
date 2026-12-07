@@ -19,16 +19,10 @@ afterEach(async () => {
   vi.doUnmock("@opencoven/research-room");
 });
 
-function deferred() {
-  let resolve!: () => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<void>((done, fail) => { resolve = done; reject = fail; });
-  return { promise, resolve, reject };
-}
 const context = (id: string) => ({ activeFamiliar: { id } }) as RoleSurfaceContext;
 
 async function fixture() {
-  const gate = deferred();
+  const gate = Promise.withResolvers<void>();
   const rendered = vi.fn();
   const imported = vi.fn(async () => {
     await gate.promise;

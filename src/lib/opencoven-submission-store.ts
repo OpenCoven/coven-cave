@@ -1,6 +1,6 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { writeJsonAtomic } from "@/lib/server/atomic-write.ts";
+import { createTransactionQueue, writeJsonAtomic } from "@/lib/server/atomic-write.ts";
 import { submissionsStorePath } from "@/lib/server/opencoven-submissions-retained.ts";
 import {
   coerceSubmissionManifest,
@@ -18,7 +18,7 @@ const storePath = submissionsStorePath;
 
 // Publishes read, merge and write the whole file. Serialized so two concurrent
 // publishes can't lose one another's entry.
-let writeQueue: Promise<unknown> = Promise.resolve();
+const enqueueWrite = createTransactionQueue();
 
 export async function loadOpenCovenSubmissions(): Promise<OpenCovenSubmissionManifest[]> {
   try {
@@ -36,9 +36,7 @@ export async function loadOpenCovenSubmissions(): Promise<OpenCovenSubmissionMan
 export function saveOpenCovenSubmission(
   manifest: OpenCovenSubmissionManifest,
 ): Promise<OpenCovenSubmissionManifest[]> {
-  const result = writeQueue.then(() => writeSubmission(manifest));
-  writeQueue = result.catch(() => undefined);
-  return result;
+  return enqueueWrite(() => writeSubmission(manifest));
 }
 
 async function writeSubmission(

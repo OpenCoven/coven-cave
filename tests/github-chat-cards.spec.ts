@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { seedChatAcrossProjects } from "./fixtures/chat-scope";
 import { measureThemeContrast } from "./fixtures/theme-contrast";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
@@ -74,17 +75,7 @@ async function boot(
   page: Page,
   opts: { mergedRef: { merged: boolean }; mergeCalls: unknown[]; viewerIsAuthor?: boolean; proposal?: string },
 ) {
-  await page.addInitScript(() => {
-    window.localStorage.setItem("cave:active-familiar", "nova");
-    // This session-list fixture browses across projects, independent of saved defaults.
-    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    window.localStorage.setItem("cave:familiar:nova:last-surface", "chat");
-    window.localStorage.setItem("cave:onboarding:dismissed", "1");
-    // Nav is minimized-by-default; keep it expanded so the sidebar thread
-    // titles are clickable (code-rail.spec idiom).
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3", "1");
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3.two-pane", "1");
-  });
+  await seedChatAcrossProjects(page, "nova");
   await page.route("**/api/familiars", (route) => route.fulfill({ json: FAMILIARS }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [SESSION] } }));
   await page.route("**/api/board**", (route) => route.fulfill({ json: { ok: true, cards: [] } }));

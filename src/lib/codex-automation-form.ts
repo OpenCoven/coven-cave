@@ -1,3 +1,5 @@
+import { asciiSlug } from "./ascii-slug.ts";
+
 // Pure helpers for Codex automation scheduling and prompt authoring.
 // Extracted from automations-view.tsx so they can be tested independently
 // and reused across other surfaces (e.g. automation authoring dialogs).
@@ -106,10 +108,6 @@ export function composeAutomationPrompt(
 
 /** Lowercase kebab id from a name, safe as an automation dir name. */
 export function slugifyAutomationId(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .replace(/-{2,}/g, "-");
+  const slug = asciiSlug(name);
   return slug.length > 0 ? slug.slice(0, 80) : "automation";
 }

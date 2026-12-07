@@ -6,7 +6,6 @@ import cssContract from "../../scripts/css-source-contract.cjs";
 
 const shell = readFileSync(new URL("./settings-shell.tsx", import.meta.url), "utf8");
 const daemon = readFileSync(new URL("./settings-daemon.tsx", import.meta.url), "utf8");
-const picker = readFileSync(new URL("./settings-familiar-picker.tsx", import.meta.url), "utf8");
 const controls = readFileSync(new URL("./ui/settings-controls.tsx", import.meta.url), "utf8");
 const css = cssContract.readEffectiveCssSync("src/app/globals.css", "utf8");
 const studioSources = [
@@ -54,7 +53,6 @@ const reviewedSemanticControl = (button: string): boolean =>
 for (const [name, source] of [
   ["settings shell", shell],
   ["settings daemon", daemon],
-  ["settings familiar picker", picker],
   ["settings segmented control", controls],
   ...studioSources,
 ] as const) {
@@ -94,17 +92,6 @@ assert.match(
   /\.ui-icon-btn--xs\s*\{[^}]*border-radius:\s*var\(--radius-control\)/,
   "shared icon buttons follow the selected design's control radius",
 );
-for (const selector of [
-  ".familiar-studio-picker__trigger",
-  ".familiar-studio-picker__option",
-]) {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  assert.match(
-    css,
-    new RegExp(`${escaped}\\s*\\{[^}]*border-radius:\\s*var\\(--radius-control\\)`),
-    `${selector} follows the selected design's control radius`,
-  );
-}
 assert.match(controls, /<SegmentedControl\s+aria-label=\{ariaLabel\}\s+density="compact"/, "settings delegates segment sizing and radii to the compact shared control");
 assert.doesNotMatch(controls, /rounded-|borderRadius/, "settings cannot override the shared track and option radii");
 

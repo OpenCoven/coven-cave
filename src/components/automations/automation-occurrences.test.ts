@@ -119,16 +119,11 @@ test("an empty history says how occurrences appear", async () => {
   } finally { await act(async () => renderer?.unmount()); globalThis.fetch = original; }
 });
 
-function deferred() {
-  let resolve;
-  const promise = new Promise((done) => { resolve = done; });
-  return { promise, resolve };
-}
 const answer = (value) => ({ ok: true, json: async () => value });
 
 test("closing the reader aborts its pending older-page request", async () => {
   const original = globalThis.fetch;
-  const pending = deferred();
+  const pending = Promise.withResolvers();
   let signal;
   globalThis.fetch = async (url, options) => {
     if (String(url).includes("cursor=")) { signal = options?.signal; return pending.promise; }
@@ -149,7 +144,7 @@ test("closing the reader aborts its pending older-page request", async () => {
 
 test("a superseded older response cannot append data or clear a newer refresh failure", async () => {
   const original = globalThis.fetch;
-  const pending = deferred();
+  const pending = Promise.withResolvers();
   let refreshed = false;
   let signal;
   globalThis.fetch = async (url, options) => {
@@ -178,7 +173,7 @@ test("a superseded older response cannot append data or clear a newer refresh fa
 
 test("two older-page clicks before React commits share one owned request", async () => {
   const original = globalThis.fetch;
-  const pending = deferred();
+  const pending = Promise.withResolvers();
   let olderReads = 0;
   globalThis.fetch = async (url) => {
     if (String(url).includes("cursor=")) { olderReads += 1; return pending.promise; }
@@ -263,7 +258,7 @@ for (const [destination, expectedCalls, name] of [
 ]) {
   test(name, async (t) => {
     const original = globalThis.fetch;
-    const pending = deferred();
+    const pending = Promise.withResolvers();
     globalThis.fetch = async (url) => String(url).includes("cursor=")
       ? pending.promise : answer({ ...pageAnswer, nextCursor: "page-2" });
     // Only the DOM focus boundary is substituted; real state, reads and effects run.
@@ -305,7 +300,7 @@ for (const [action, automatic] of [["Show older", false], ["Re-read now", false]
   for (const movedToField of [false, true]) {
     test(`${automatic ? "automatic refresh of " : ""}${action} ${movedToField ? "preserves a user-selected field" : "repairs disabled-button focus"}`, async (t) => {
       const original = globalThis.fetch;
-      const pending = deferred();
+      const pending = Promise.withResolvers();
       let initial = true;
       globalThis.fetch = async () => {
         if (initial) { initial = false; return answer({ ...pageAnswer, nextCursor: "page-2" }); }

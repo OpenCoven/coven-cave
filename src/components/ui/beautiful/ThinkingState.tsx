@@ -2,7 +2,9 @@
 
 import { Icon } from "@/lib/icon";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+
+import { useTimedStages } from "./use-timed-stages";
 
 /* ─────────────────────────────────────────────────────────
  * THINKING — expandable agent trace, four variants
@@ -15,17 +17,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  * The trace runs once, settles, and remains expandable.
  * ───────────────────────────────────────────────────────── */
 
-const STAGES = [800, 600, 1800, 2600, 1600];
-
-function useSequence(steps: number[]) {
-  const [stage, setStage] = useState(0);
-  useEffect(() => {
-    if (stage >= steps.length - 1) return;
-    const t = setTimeout(() => setStage((s) => s + 1), steps[stage]);
-    return () => clearTimeout(t);
-  }, [stage, steps]);
-  return stage;
-}
+const STAGES = [800, 600, 1800, 2600];
 
 type Row = {
   primary: string;
@@ -94,7 +86,7 @@ const TONES = [
 ];
 
 export function ThinkingState({ variant = "Steps" }: { variant?: string }) {
-  const stage = useSequence(STAGES);
+  const stage = useTimedStages(STAGES);
   const [manualExpanded, setManualExpanded] = useState<boolean | null>(null);
   const [selectedTool, setSelectedTool] = useState<string | null>(null);
   const v = VARIANTS[variant] ?? VARIANTS.Steps;

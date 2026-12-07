@@ -611,25 +611,7 @@ struct ConnectionView: View {
         // remains authoritative if a same-runloop tap still races this guard.
         guard appLock.canBeginAuthentication else { return }
         host = invite.host
-        busy = true
-        liveCheck = .idle
-        Task {
-            let pairingIntent = PairingIntent(invite: invite)
-            app.stagePairingDestination(pairingIntent)
-            let result = await configurePairing(pairingIntent)
-            busy = false
-            handleApprovalOutcome(result.outcome)
-            if result.outcome == .authorized, let lease = result.lease {
-                app.armPairingDestination(pairingIntent, lease: lease)
-            } else {
-                app.cancelPairingDestination(matching: pairingIntent.id)
-            }
-            if result.outcome == .authorized,
-               result.lease != nil,
-               app.connectionState == .connected {
-                Haptics.success()
-            }
-        }
+        authenticateInvite(invite)
     }
 
     /// Fill the field from the clipboard (only read on this explicit tap).
@@ -664,29 +646,33 @@ struct ConnectionView: View {
             pendingManualInvite = nil
             // Same synchronous fast-path as `connect()`; QR scans route here too.
             guard appLock.canBeginAuthentication else { return }
-            busy = true
-            liveCheck = .idle
-            Task {
-                let pairingIntent = PairingIntent(invite: invite)
-                app.stagePairingDestination(pairingIntent)
-                let result = await configurePairing(pairingIntent)
-                busy = false
-                handleApprovalOutcome(result.outcome)
-                if result.outcome == .authorized, let lease = result.lease {
-                    app.armPairingDestination(pairingIntent, lease: lease)
-                } else {
-                    app.cancelPairingDestination(matching: pairingIntent.id)
-                }
-                if result.outcome == .authorized,
-                   result.lease != nil,
-                   app.connectionState == .connected {
-                    Haptics.success()
-                }
-            }
+            authenticateInvite(invite)
         } else {
             pendingManualInvite = invite
             manualEntry = true
             focused = true
+        }
+    }
+
+    private func authenticateInvite(_ invite: CaveInvite) {
+        busy = true
+        liveCheck = .idle
+        Task {
+            let pairingIntent = PairingIntent(invite: invite)
+            app.stagePairingDestination(pairingIntent)
+            let result = await configurePairing(pairingIntent)
+            busy = false
+            handleApprovalOutcome(result.outcome)
+            if result.outcome == .authorized, let lease = result.lease {
+                app.armPairingDestination(pairingIntent, lease: lease)
+            } else {
+                app.cancelPairingDestination(matching: pairingIntent.id)
+            }
+            if result.outcome == .authorized,
+               result.lease != nil,
+               app.connectionState == .connected {
+                Haptics.success()
+            }
         }
     }
 

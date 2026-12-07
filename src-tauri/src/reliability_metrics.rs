@@ -1,8 +1,9 @@
+use super::wall_clock::{now_unix_ms, unix_millis_saturated};
 use super::*;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 pub(super) const RELIABILITY_SCHEMA_VERSION: u8 = 1;
 pub(super) const RELIABILITY_RECORD_LIMIT: usize = 512;
@@ -149,7 +150,7 @@ impl ReliabilityRecorder {
                 return;
             }
         }
-        let now = unix_time_ms();
+        let now = now_unix_ms();
         let cleanup_failed = cleanup_stale_backups(&path, now).is_err();
         let prune_failed = prune_store(&path, now).is_err();
         if cleanup_failed || prune_failed {
@@ -158,7 +159,7 @@ impl ReliabilityRecorder {
     }
 
     fn record(&self, input: ReliabilityMeasurementInput, source: ReliabilitySource) {
-        let now = unix_time_ms();
+        let now = now_unix_ms();
         let mut cleanup_failed = false;
         let result = self
             .state
@@ -182,14 +183,6 @@ impl ReliabilityRecorder {
             log::warn!("[cave] daemon reliability measurement persistence is unavailable");
         }
     }
-}
-
-fn unix_time_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis()
-        .min(u128::from(u64::MAX)) as u64
 }
 
 fn normalized_measurement(
@@ -430,13 +423,7 @@ fn cleanup_stale_backups(path: &Path, recorded_at_unix_ms: u64) -> Result<(), St
                 continue;
             }
         };
-        let modified_unix_ms = metadata
-            .modified()
-            .unwrap_or(UNIX_EPOCH)
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis()
-            .min(u128::from(u64::MAX)) as u64;
+        let modified_unix_ms = unix_millis_saturated(metadata.modified().unwrap_or(UNIX_EPOCH));
         candidates.push(ReliabilityBackupCandidate {
             path: entry.path(),
             modified_unix_ms,
@@ -740,12 +727,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
-    #[test]
-    fn invalid_store_is_preserved_instead_of_treated_as_empty() {
-        let path = test_path("invalid-store");
+    fn assert_unwritable_store_is_preserved(name: &str, original: &[u8]) {
+        let path = test_path(name);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let original = b"{not valid json".to_vec();
-        std::fs::write(&path, &original).unwrap();
+        std::fs::write(&path, original).unwrap();
 
         assert!(append_measurement(
             &path,
@@ -759,27 +744,19 @@ mod tests {
     }
 
     #[test]
-    fn oversized_store_is_rejected_before_read_and_preserved() {
-        let path = test_path("oversized-store");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let original = vec![b'x'; RELIABILITY_BYTE_LIMIT + 1];
-        std::fs::write(&path, &original).unwrap();
+    fn invalid_store_is_preserved_instead_of_treated_as_empty() {
+        assert_unwritable_store_is_preserved("invalid-store", b"{not valid json");
+    }
 
-        assert!(append_measurement(
-            &path,
-            input(ReliabilityOutcome::Failure),
-            ReliabilitySource::Native,
-            10,
-        )
-        .is_err());
-        assert_eq!(std::fs::read(&path).unwrap(), original);
-        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    #[test]
+    fn oversized_store_is_rejected_before_read_and_preserved() {
+        assert_unwritable_store_is_preserved("oversized-store", &vec![b'x'; RELIABILITY_BYTE_LIMIT + 1]);
     }
 
     #[test]
     fn configure_prunes_expired_records_before_the_next_append() {
         let path = test_path("configure-prune");
-        let now = unix_time_ms();
+        let now = now_unix_ms();
         let store = ReliabilityStore {
             schema_version: RELIABILITY_SCHEMA_VERSION,
             records: vec![

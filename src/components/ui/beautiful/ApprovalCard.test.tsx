@@ -8,20 +8,12 @@
 //     props (title/description/verb labels/kind/resource/scopes/allow-deny/
 //     children/footer) render and fire their callbacks.
 import { act, create } from "react-test-renderer";
+import { textContent } from "../../../../tests/fixtures/react-rendered-text.ts";
 import { expect, test, vi } from "vitest";
 
 import { ApprovalCard } from "./ApprovalCard";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-function textContent(node: unknown): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textContent).join("");
-  if (node && typeof node === "object" && "children" in node) {
-    return textContent((node as { children: unknown }).children);
-  }
-  return "";
-}
 
 function buttons(renderer: { root: { findAllByType: (t: string) => unknown[] } }) {
   return renderer.root.findAllByType("button");

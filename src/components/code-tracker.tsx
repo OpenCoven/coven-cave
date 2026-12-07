@@ -1,5 +1,6 @@
 "use client";
 
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeReviewQueueControls } from "@/components/code-review-queue-controls";
@@ -370,12 +371,7 @@ export function CodeTracker({
                 data-status={status}
                 aria-expanded={!folded.has(status)}
                 onClick={() =>
-                  setFolded((previous) => {
-                    const next = new Set(previous);
-                    if (next.has(status)) next.delete(status);
-                    else next.add(status);
-                    return next;
-                  })
+                  setFolded((previous) => toggleSetMember(previous, status))
                 }
               >
                 <Icon name={icons[status] || "ph:circle"} width={14} /> {display(status)}{" "}

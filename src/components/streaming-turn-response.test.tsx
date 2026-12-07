@@ -1,5 +1,6 @@
 // @ts-nocheck — react-test-renderer ships no types; matches the repository convention.
-import { Children, isValidElement, type ReactNode } from "react";
+import { Children, isValidElement, useState, type ReactNode } from "react";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -237,12 +238,6 @@ function buttons(renderer: ReactTestRenderer, ariaLabel?: string): ReactTestInst
       node.type === "button" &&
       (ariaLabel === undefined || node.props["aria-label"] === ariaLabel),
   );
-}
-
-function textContent(node: ReactTestInstance): string {
-  return node.children
-    .map((child) => (typeof child === "string" ? child : textContent(child)))
-    .join("");
 }
 
 function routineResponseMetadata(
@@ -638,11 +633,19 @@ describe("StreamingTurnResponse", () => {
     }
   });
 
-  it("preserves an explicit user disclosure choice across working to complete", async () => {
+  it("preserves the open activity panel and tool state across working to complete", async () => {
+    function ToolDetail({ label }: { label: string }) {
+      const [open, setOpen] = useState(false);
+      return (
+        <button data-tool-detail={true} aria-expanded={open} onClick={() => setOpen(true)}>
+          {label}
+        </button>
+      );
+    }
     const renderer = await render(
       response({
         model: model({ status: "working" }),
-        activityDetails: <div>Activity detail</div>,
+        activityDetails: <ToolDetail label="Activity detail" />,
       }),
     );
     let disclosure = renderer.root.findByProps({ "data-turn-activity": true });
@@ -653,6 +656,9 @@ describe("StreamingTurnResponse", () => {
       disclosure.findByType("button").props.onClick({ defaultPrevented: false });
     });
     expect(renderer.root.findByProps({ "data-turn-activity": true }).props.open).toBe(true);
+    await act(async () => {
+      renderer.root.findByProps({ "data-tool-detail": true }).props.onClick();
+    });
 
     const secondActivity = {
       id: "progress:2",
@@ -669,14 +675,17 @@ describe("StreamingTurnResponse", () => {
             activity: [firstActivity, secondActivity],
             currentActivity: secondActivity,
           }),
-          activityDetails: <div>Updated activity detail</div>,
+          activityDetails: <ToolDetail label="Updated activity detail" />,
         }),
       );
     });
 
     disclosure = renderer.root.findByProps({ "data-turn-activity": true });
     expect(disclosure.props.open).toBe(true);
-    expect(textContent(disclosure.findByType("button"))).toContain("2 activity updates");
+    expect(textContent(disclosure)).toContain("2 activity updates");
+    const tool = disclosure.findByProps({ "data-tool-detail": true });
+    expect(tool.props["aria-expanded"]).toBe(true);
+    expect(textContent(tool)).toBe("Updated activity detail");
   });
 
   it("keeps reasoning mounted while tools stay lazy in live, completed, and reloaded turns", async () => {

@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  loadDaemonConnectionSnapshot,
-} from "@/lib/server/daemon-connection-snapshot";
+import { daemonConnectionErrorCode, loadDaemonConnectionSnapshot } from "@/lib/server/daemon-connection-snapshot";
 import {
   reconcileDaemonTravelHeartbeatSnapshot,
 } from "@/lib/server/daemon-travel-reconcile";
@@ -13,13 +11,6 @@ type DaemonTravelReconcileRouteDependencies = {
   loadDaemonConnectionSnapshot: typeof loadDaemonConnectionSnapshot;
   reconcileDaemonTravelHeartbeatSnapshot: typeof reconcileDaemonTravelHeartbeatSnapshot;
 };
-
-function stableErrorCode(error: unknown): string {
-  if (typeof error === "object" && error !== null && "code" in error) {
-    return String((error as NodeJS.ErrnoException).code ?? "daemon-travel-reconcile");
-  }
-  return "daemon-travel-reconcile";
-}
 
 function failureResponse() {
   return NextResponse.json(
@@ -41,7 +32,7 @@ export function createDaemonTravelReconcilePostHandler(
       }
       return NextResponse.json({ ok: true });
     } catch (error) {
-      console.warn(stableErrorCode(error));
+      console.warn(daemonConnectionErrorCode(error, "daemon-travel-reconcile"));
       return failureResponse();
     }
   };

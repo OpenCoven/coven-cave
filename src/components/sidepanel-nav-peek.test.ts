@@ -56,7 +56,7 @@ assert.match(
 );
 assert.match(
   titlebarCss,
-  /\.shell-nav-panel > \.shell-nav:not\(\.shell-nav--rail\) \{[^}]*background: var\(--bg-panel\);/,
+  /\.shell-nav-panel > \.shell-nav \{[^}]*background: var\(--bg-panel\);/,
   "the expanded navigation keeps the panel floor",
 );
 

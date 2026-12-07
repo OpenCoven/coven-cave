@@ -23,22 +23,15 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import type { RetroFamiliarState, RetroRunsSnapshot } from "@/lib/retro-runs";
 import type { Familiar, SessionRow } from "@/lib/types";
-
-type FamiliarsResponse =
-  | { ok: true; familiars: Familiar[] }
-  | { ok: false; familiars?: Familiar[]; error?: string };
-
-type SessionsResponse =
-  | { ok: true; sessions: SessionRow[] }
-  | { ok: false; sessions?: SessionRow[]; error?: string };
-
-type RetroApiResponse =
-  | { ok: true; snapshot: RetroRunsSnapshot }
-  | { ok: false; snapshot?: RetroRunsSnapshot; error?: string };
-
-type FileMemoryResponse =
-  | { ok: true; entries: FamiliarFileMemoryStat[] }
-  | { ok: false; entries?: FamiliarFileMemoryStat[]; error?: string };
+import {
+  EMPTY_RETRO_SNAPSHOT,
+  fetchResource,
+  responseError,
+  type FamiliarsResponse,
+  type FileMemoryResponse,
+  type RetroApiResponse,
+  type SessionsResponse,
+} from "./familiar-report-data.ts";
 
 export type FamiliarGrowthInitialData = {
   familiars: Familiar[];
@@ -48,27 +41,12 @@ export type FamiliarGrowthInitialData = {
   retroSnapshot: RetroRunsSnapshot;
 };
 
-const EMPTY_SNAPSHOT: RetroRunsSnapshot = {
-  generatedAt: new Date(0).toISOString(),
-  summary: {
-    totalRuns: 0,
-    accepted: 0,
-    reverted: 0,
-    runningFamiliars: 0,
-    familiarsWithData: 0,
-    trackCounts: { synthesis: 0, prompt: 0, memory: 0 },
-    lastRun: null,
-  },
-  familiars: [],
-  runs: [],
-};
-
 const EMPTY_DATA: FamiliarGrowthInitialData = {
   familiars: [],
   sessions: [],
   memoryAvailability: "unavailable",
   fileEntries: [],
-  retroSnapshot: EMPTY_SNAPSHOT,
+  retroSnapshot: EMPTY_RETRO_SNAPSHOT,
 };
 
 /** Attention-first roster order — the familiars that need nurturing come first. */
@@ -95,22 +73,6 @@ type RosterRow = {
   retro: RetroFamiliarState | null;
   report: GrowthReportModel;
 };
-
-async function getJson<T extends { ok: boolean; error?: string }>(
-  url: string,
-  fallback: T,
-): Promise<T> {
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return { ...fallback, error: `HTTP ${res.status}` };
-    return ((await res.json()) ?? fallback) as T;
-  } catch (error) {
-    return {
-      ...fallback,
-      error: error instanceof Error ? error.message : "request failed",
-    };
-  }
-}
 
 function stateByFamiliar(snapshot: RetroRunsSnapshot): Map<string, RetroFamiliarState> {
   return new Map(snapshot.familiars.map((state) => [state.familiarId, state]));
@@ -156,10 +118,10 @@ export function FamiliarGrowthView({
     else setLoading(true);
     try {
       const [familiarsJson, sessionsJson, fileMemoryJson, retroJson] = await Promise.all([
-        getJson<FamiliarsResponse>("/api/familiars", { ok: false, familiars: [] }),
-        getJson<SessionsResponse>("/api/sessions/list", { ok: false, sessions: [] }),
-        getJson<FileMemoryResponse>("/api/memory", { ok: false, entries: [] }),
-        getJson<RetroApiResponse>("/api/retro-runs", { ok: false }),
+        fetchResource<FamiliarsResponse>("/api/familiars", { ok: false, familiars: [] }, { allowEmpty: true }),
+        fetchResource<SessionsResponse>("/api/sessions/list", { ok: false, sessions: [] }, { allowEmpty: true }),
+        fetchResource<FileMemoryResponse>("/api/memory", { ok: false, entries: [] }, { allowEmpty: true }),
+        fetchResource<RetroApiResponse>("/api/retro-runs", { ok: false }, { allowEmpty: true }),
       ]);
       if (generation.current !== gen) return;
 
@@ -172,15 +134,15 @@ export function FamiliarGrowthView({
         sessions: sessionsJson.sessions ?? [],
         fileEntries,
         memoryAvailability: fileMemoryReady ? "ready" : "unavailable",
-        retroSnapshot: retroJson.snapshot ?? EMPTY_SNAPSHOT,
+        retroSnapshot: retroJson.snapshot ?? EMPTY_RETRO_SNAPSHOT,
       };
       const errors = [
-        familiarsJson.ok ? null : familiarsJson.error ?? "familiars unavailable",
-        sessionsJson.ok ? null : sessionsJson.error ?? "sessions unavailable",
+        responseError(familiarsJson, "familiars unavailable"),
+        responseError(sessionsJson, "sessions unavailable"),
         fileMemoryJson.ok
           ? fileMemoryReady ? null : "workspace memory returned invalid payload"
           : fileMemoryJson.error ?? "workspace memory unavailable",
-        retroJson.ok ? null : retroJson.error ?? "retro runs unavailable",
+        responseError(retroJson, "retro runs unavailable"),
       ].filter(Boolean);
 
       setData(nextData);

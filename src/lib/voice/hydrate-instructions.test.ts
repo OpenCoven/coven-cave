@@ -1,12 +1,16 @@
 // @ts-nocheck
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const TMP = mkdtempSync(join(tmpdir(), "voice-hydrate-"));
-process.env.HOME = TMP;
+const covenHome = join(TMP, ".coven");
+const caveHome = join(covenHome, "cave");
+process.env.COVEN_HOME = covenHome;
+process.env.COVEN_CAVE_HOME = caveHome;
+after(() => rmSync(TMP, { recursive: true, force: true }));
 
 const { hydrateForVoiceCall, VOICE_INSTRUCTIONS_CHARS } = await import("./hydrate-instructions.ts");
 
@@ -14,7 +18,7 @@ const FAMILIAR_ID = "milo";
 const SESSION_ID = "sess-1";
 
 function writeConvFile(turns: Array<{ role: string; text: string }>) {
-  const dir = join(TMP, ".coven", "cave", "conversations");
+  const dir = join(caveHome, "conversations");
   mkdirSync(dir, { recursive: true });
   const conv = {
     sessionId: SESSION_ID,
@@ -36,10 +40,9 @@ function writeFamiliarConfig(
   familiar: Record<string, unknown>,
   extra: Record<string, unknown> = {},
 ) {
-  const dir = join(TMP, ".coven", "cave");
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(caveHome, { recursive: true });
   writeFileSync(
-    join(dir, "config.json"),
+    join(caveHome, "config.json"),
     JSON.stringify({ familiars: { [FAMILIAR_ID]: familiar }, ...extra }),
   );
 }
@@ -169,7 +172,7 @@ test("an invalid familiar id degrades to persona defaults without throwing", asy
 });
 
 function writeContractFile(name: string, content: string) {
-  const dir = join(TMP, ".coven", "workspaces", "familiars", FAMILIAR_ID);
+  const dir = join(covenHome, "workspaces", "familiars", FAMILIAR_ID);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, name), content);
 }
@@ -207,7 +210,7 @@ test("an oversized SOUL.md is clamped and can never fail the mint", async () => 
 });
 
 function writeVaultEntry(id: string, frontmatter: string, body: string) {
-  const dir = join(TMP, ".coven", "knowledge");
+  const dir = join(covenHome, "knowledge");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${id}.md`), `---\n${frontmatter}\n---\n${body}\n`);
 }

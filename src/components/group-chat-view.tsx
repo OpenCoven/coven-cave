@@ -69,8 +69,8 @@ import {
   resolveGroupMessageTargets,
   mentionSuggestionAuthor,
   setGroupResponseMode,
-  setGroupDetails,
-  setGroupTopicGoal,
+  setGroupText,
+  type GroupTextPatch,
   setGroupParticipantIncluded,
   moveGroupParticipant,
   includedGroupParticipants,
@@ -791,34 +791,14 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
     [persistGroups],
   );
 
-  // Details drawer: subject/summary commit on blur through the same
-  // saveGroups path as every other group mutation. setGroupDetails returns
-  // the identical object on a no-op commit, so an untouched blur neither
-  // persists nor reorders the rail.
-  const commitDetails = useCallback(
-    (patch: { subject?: string; summary?: string }) => {
+  const commitGroupText = useCallback(
+    (patch: GroupTextPatch, confirmation: string) => {
       const group = activeGroupRef.current;
       if (!group) return;
-      const next = setGroupDetails(group, patch, nowIso());
+      const next = setGroupText(group, patch, nowIso());
       if (next === group) return;
       persistGroups(upsertGroup(groupsRef.current, next));
-      announce("Coven details saved.");
-    },
-    [persistGroups, announce],
-  );
-
-  // Shared brief (topic / goal): always-visible in the header, committed on
-  // blur through the same saveGroups path. setGroupTopicGoal returns the
-  // identical object on a no-op commit, so an untouched blur neither persists
-  // nor reorders the rail.
-  const commitTopicGoal = useCallback(
-    (patch: { topic?: string; goal?: string }) => {
-      const group = activeGroupRef.current;
-      if (!group) return;
-      const next = setGroupTopicGoal(group, patch, nowIso());
-      if (next === group) return;
-      persistGroups(upsertGroup(groupsRef.current, next));
-      announce("Conversation brief saved.");
+      announce(confirmation);
     },
     [persistGroups, announce],
   );
@@ -2085,7 +2065,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
                   defaultValue={activeGroup.topic ?? ""}
                   placeholder="Add a shared topic…"
                   aria-label="Shared conversation topic"
-                  onBlur={(event) => commitTopicGoal({ topic: event.target.value })}
+                  onBlur={(event) => commitGroupText({ topic: event.target.value }, "Conversation brief saved.")}
                 />
               </label>
               <label className="coven-tab__brief-field">
@@ -2096,7 +2076,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
                   defaultValue={activeGroup.goal ?? ""}
                   placeholder="Add a shared goal…"
                   aria-label="Shared conversation goal"
-                  onBlur={(event) => commitTopicGoal({ goal: event.target.value })}
+                  onBlur={(event) => commitGroupText({ goal: event.target.value }, "Conversation brief saved.")}
                 />
               </label>
             </div>
@@ -2578,7 +2558,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
                   participants={participants}
                   projectName={selectedGroupProject?.name ?? null}
                   onClose={() => setInspectorOpen(false)}
-                  onCommitDetails={commitDetails}
+                  onCommitDetails={(patch) => commitGroupText(patch, "Coven details saved.")}
                   onDebugSession={onDebugSession}
                 />
               ) : null}

@@ -267,8 +267,10 @@ assert.match(source, /const onSchedulesReload = \(\) => \{ void reloadAfterMutat
 assert.match(source, /onClick=\{\(\) => void load\(true\)\}[\s\S]{0,180}>\s*Retry/, "the error retry bypasses a fresh warm cache");
 // Selected-detail syncs only adopt content changes — a new-but-identical
 // reference would re-fire the form reset (cron) or is pointless churn (reminder).
-assert.match(source, /if \(JSON\.stringify\(fresh\) !== JSON\.stringify\(selectedCodex\)\) setSelectedCodex\(fresh\)/, "cron detail sync is content-guarded");
-assert.match(source, /if \(JSON\.stringify\(fresh\) !== JSON\.stringify\(selectedItem\)\) setSelectedItem\(fresh\)/, "reminder detail panel re-syncs after polls");
+const detailSync = readFileSync(new URL("../lib/use-synced-detail-selection.ts", import.meta.url), "utf8");
+assert.match(automationsView, /useSyncedDetailSelection\(codexAutos, selectedCodex\?\.id, setSelectedCodex\)/, "cron details reconcile against the latest automations");
+assert.match(automationsView, /useSyncedDetailSelection\(items, selectedItem\?\.id, setSelectedItem\)/, "reminder details reconcile after polls");
+assert.match(detailSync, /JSON\.stringify\(current\) === JSON\.stringify\(fresh\) \? current : fresh/, "equivalent data preserves the form reference");
 assert.match(
   automationsView,
   /const openInboxItem = useCallback\(\(item: InboxItem\) => \{\s*if \(item\.kind === "daily-summary" && item\.link && onOpenLink\) \{\s*onOpenLink\(item\.link\);\s*return;\s*\}\s*setSelectedItem\(item\);\s*setSelectedCodex\(null\);/,

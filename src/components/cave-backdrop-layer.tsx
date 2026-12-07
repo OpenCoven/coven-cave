@@ -1,12 +1,11 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, type CSSProperties } from "react";
 import "@/styles/backdrop.css";
 import {
   applyBackdropToDocument,
   isFamiliarBackdropOn,
-  readBackdropImage,
-  readFamiliarBackdropImage,
+  useBackdropObjectUrl,
   useBackdropImageRevision,
   useBackdropPrefs,
   useFamiliarBackdropRevision,
@@ -46,10 +45,7 @@ export function CaveBackdropLayer({
   const prefs = useBackdropPrefs();
   const imageRevision = useBackdropImageRevision();
   const familiarRevision = useFamiliarBackdropRevision(familiarId);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [familiarUrl, setFamiliarUrl] = useState<string | null>(null);
-  const urlRef = useRef<string | null>(null);
-  const familiarUrlRef = useRef<string | null>(null);
+  const familiarUrl = useBackdropObjectUrl({ scope: "familiar", id: familiarId }, familiarRevision);
 
   // Per-familiar enablement (cave-kf8p): the explicit switch wins; with no
   // entry, an uploaded image means on (cave-j0dz compat). The switch only
@@ -65,6 +61,7 @@ export function CaveBackdropLayer({
   const wantsAppImage =
     prefs.style === "image" &&
     (prefs.enabled || (familiarId ? prefs.familiars[familiarId] === true : false));
+  const imageUrl = useBackdropObjectUrl({ scope: "app", enabled: wantsAppImage }, imageRevision);
   const familiarImageShowing = familiarOn && familiarUrl !== null;
   const effectiveUrl = familiarImageShowing ? familiarUrl : imageUrl;
   const effectiveEnabled = prefs.enabled || familiarOn;
@@ -73,52 +70,6 @@ export function CaveBackdropLayer({
   const accentWash = accent?.trim() || null;
   const accentShowing =
     effectiveEnabled && !scenicStyle && effectiveUrl === null && accentWash !== null;
-
-  // Load (or clear) the stored image whenever the backdrop is toggled or its
-  // bytes change. writeBackdropImage publishes the latter independently from
-  // the enabled preference, so replacing an enabled image updates live.
-  useEffect(() => {
-    let cancelled = false;
-    if (!wantsAppImage) {
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-      urlRef.current = null;
-      setImageUrl(null);
-      return;
-    }
-    void readBackdropImage().then((blob) => {
-      if (cancelled) return;
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-      urlRef.current = blob ? URL.createObjectURL(blob) : null;
-      setImageUrl(urlRef.current);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [wantsAppImage, imageRevision]);
-
-  // Load (or clear) the active familiar's override. Independent of the
-  // app-wide enablement: a familiar backdrop shows even when the generic one
-  // is off — that's the per-familiar opt-in.
-  useEffect(() => {
-    let cancelled = false;
-    if (!familiarId) {
-      if (familiarUrlRef.current) URL.revokeObjectURL(familiarUrlRef.current);
-      familiarUrlRef.current = null;
-      setFamiliarUrl(null);
-      return;
-    }
-    void readFamiliarBackdropImage(familiarId)
-      .catch(() => null)
-      .then((blob) => {
-        if (cancelled) return;
-        if (familiarUrlRef.current) URL.revokeObjectURL(familiarUrlRef.current);
-        familiarUrlRef.current = blob ? URL.createObjectURL(blob) : null;
-        setFamiliarUrl(familiarUrlRef.current);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [familiarId, familiarRevision]);
 
   // Push prefs + image to <html>; re-fit the accent when the mode flips.
   // While the familiar's own image shows, the generic image's sampled accent
@@ -145,15 +96,6 @@ export function CaveBackdropLayer({
       delete root.dataset.backdropOn;
     };
   }, [effectiveEnabled, active]);
-
-  // Revoke the object URLs when the layer unmounts for good.
-  useEffect(
-    () => () => {
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-      if (familiarUrlRef.current) URL.revokeObjectURL(familiarUrlRef.current);
-    },
-    [],
-  );
 
   if (!effectiveEnabled) return null;
   return (

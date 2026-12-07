@@ -59,30 +59,6 @@ html[data-backdrop] .cave-backdrop-layer::after {
   );
 }
 
-/* ── Blaze style (cave-99s9) ─────────────────────────────────────────────────
-   The animated option: the vendored Canvas UI Blaze renders inside the same
-   fixed layer the image uses, so enablement, the intensity opacity, the
-   scrim above, and the glass contracts below all apply unchanged. The canvas
-   is decorative and inert (aria-hidden; the layer already ignores pointers). */
-.cave-backdrop-blaze {
-  position: absolute;
-  inset: 0;
-}
-
-.cave-backdrop-blaze__fill {
-  width: 100%;
-  height: 100%;
-}
-
-/* No frozen fire frame: reduced motion drops the animated style entirely
-   (the component also skips mounting — this rule is the CSS belt to that
-   suspender). The static image style is unaffected. */
-@media (prefers-reduced-motion: reduce) {
-  html[data-backdrop] .cave-backdrop-layer[data-backdrop-style="blaze"] {
-    display: none;
-  }
-}
-
 /* Crossfade the surface/thread washes in step with the scrim's opacity fade.
    Toggling a backdrop (entering chat, switching familiar/mode) flips
    html[data-backdrop-on], which swaps these backgrounds and blurs; without a
@@ -98,7 +74,6 @@ html[data-backdrop] .cave-backdrop-layer::after {
 .cave-chat-linear-header,
 .cave-group-chat-shell,
 .cave-chat-empty-shell,
-.home-hearth-card,
 .familiar-tab {
   transition:
     background var(--duration-slow, 260ms) ease,
@@ -113,7 +88,6 @@ html[data-backdrop] .cave-backdrop-layer::after {
   .cave-chat-linear-header,
   .cave-group-chat-shell,
   .cave-chat-empty-shell,
-  .home-hearth-card,
   .familiar-tab {
     transition: none;
   }
@@ -245,20 +219,6 @@ html[data-backdrop-on] .cave-group-chat-shell {
   --text-muted: var(--text-secondary);
 }
 
-/* ── Hero + empty-state legibility (cave-8pk2) ───────────────────────────────
-   The Home headline/eyebrow and the chat landing cluster sit straight on the
-   photo with only the layer's global gradient behind them — busy imagery
-   (faces, props) fights the copy. Ground the centered content clusters
-   without dulling the scene at its edges. */
-
-/* Keep the backdrop visible around the hearth. The opaque reading surface
-   gives the heading and composer a consistent background across images. */
-html[data-backdrop-on] .home-hearth-card {
-  background: var(--bg-base);
-  padding-block-start: var(--space-2);
-  border-radius: var(--radius-xl);
-}
-
 /* Chat landing (no thread yet): the greeting/identity/suggestions cluster
    gets the same glass ground the live transcript already earns. */
 html[data-backdrop-on] .cave-chat-empty-shell {
@@ -320,10 +280,6 @@ html[data-backdrop-on] .chat-settings-view {
 
   html[data-backdrop-on] .cave-chat-linear .cave-chat-thread {
     padding-inline: 0;
-  }
-
-  html[data-backdrop-on] .home-hearth-card {
-    background: var(--bg-panel);
   }
 
   html[data-backdrop-on] .cave-chat-empty-shell {

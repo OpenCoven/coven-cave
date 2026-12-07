@@ -1,5 +1,6 @@
 import { githubTokenIdentity } from "./github-item-cache.ts";
-import { UPSTREAM_COOLDOWN_HEADER, UpstreamCooldownError, upstreamFetch } from "./upstream-fetch.ts";
+import { readGitHubRest } from "./github-rest-read.ts";
+import { UPSTREAM_COOLDOWN_HEADER, UpstreamCooldownError } from "./upstream-fetch.ts";
 
 /**
  * The GitHub login a token belongs to (#5930).
@@ -61,21 +62,8 @@ export async function githubViewerLogin(
     // failure backoff: the next card asks again once the host is back.
     let cooling = false;
     try {
-      const res = await upstreamFetch(
-        "github",
-        "https://api.github.com/user",
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-          },
-          cache: "no-store",
-        },
-        { fetchImpl: options.fetchImpl, retries: 0 },
-      );
+      const { res, data } = await readGitHubRest("/user", token, { fetchImpl: options.fetchImpl, retries: 0 });
       cooling = res.headers.has(UPSTREAM_COOLDOWN_HEADER);
-      const data = (await res.json().catch(() => null)) as { login?: unknown } | null;
       if (res.ok && typeof data?.login === "string" && data.login.trim()) login = data.login.trim();
     } catch (error) {
       cooling = error instanceof UpstreamCooldownError;

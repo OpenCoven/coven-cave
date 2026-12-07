@@ -336,6 +336,45 @@ test("corner radius follows a saved preference that arrives after Settings opens
   await expect(group).toHaveCSS("border-top-left-radius", "2px");
 });
 
+test("reading and corner radius preferences replay after another tab saves them", async ({ page }) => {
+  const preferences = [
+    ["cave:reading-leading", "relaxed", "normal", "--cave-reading-leading", "2"],
+    ["cave:reading-tracking", "wide", "normal", "--cave-reading-tracking", "0.02em"],
+    ["cave:reading-align", "justify", "left", "--cave-reading-align", "justify"],
+    ["cave:reading-width", "narrow", "full", "--cave-reading-width", "50ch"],
+    ["cave:reading-weight", "light", "normal", "--cave-reading-weight", "300"],
+    ["cave:reading-hyphens", "on", "off", "--cave-reading-hyphens", "auto"],
+    ["cave:corner-radius", "sharp", "default", "--radius-control", "2px"],
+  ];
+  await page.route("**/api/preferences", route => route.fulfill({ status: 503, json: { ok: false } }));
+  await page.goto("/settings#appearance", { waitUntil: "domcontentloaded" });
+  await page.getByRole("tab", { name: "Interface", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Corner radius", exact: true })).toBeVisible();
+  const readOverrides = () => page.evaluate(names =>
+    names.map(name => document.documentElement.style.getPropertyValue(name)),
+    preferences.map(([, , , name]) => name),
+  );
+  await expect.poll(readOverrides).toEqual(preferences.map(() => ""));
+
+  const writer = await page.context().newPage();
+  try {
+    await writer.route("**/test-appearance-storage", route =>
+      route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Appearance storage fixture</title>" }),
+    );
+    await writer.goto(new URL("/test-appearance-storage", page.url()).href);
+    await writer.evaluate(values => {
+      for (const [key, value] of values) localStorage.setItem(key, value);
+    }, preferences);
+    await expect.poll(readOverrides).toEqual(preferences.map(([, , , , value]) => value));
+    await writer.evaluate(values => {
+      for (const [key, , fallback] of values) localStorage.setItem(key, fallback);
+    }, preferences);
+    await expect.poll(readOverrides).toEqual(preferences.map(() => ""));
+  } finally {
+    await writer.close();
+  }
+});
+
 test("Backdrop saves slider edits and profile axes wait for Save changes", async ({ page }) => {
   const preferences = createDefaultPreferences(true);
   Object.assign(preferences.appearance.theme, { id: "tide", modePreference: "light", resolvedMode: "light" });

@@ -95,7 +95,12 @@ assert.match(
 );
 assert.match(
   trustedGate,
-  /isVerifiedMobileRequest\(req\)[\s\S]*loadMobileWriteAccess\(\)[\s\S]*if \(allowMobileGrantMutations\) return null;/,
+  /function requireTrustedHumanGrantMutation\(req: Request\)[^\n]*\{\s*return requireTrustedHumanMutation\(\s*req,\s*"allowMobileGrantMutations"/,
+  "grant changes use their own phone opt-in",
+);
+assert.match(
+  trustedGate,
+  /isVerifiedMobileRequest\(req\)[\s\S]*loadMobileWriteAccess\(\)[\s\S]*if \(access\[optIn\]\) return null;/,
   "trusted-human gate should admit the paired phone only behind the allowMobileGrantMutations opt-in",
 );
 assert.match(
@@ -117,7 +122,7 @@ assert.match(
 );
 assert.match(
   grantsRoute,
-  /rejectRelayedApproval\(payload\)/,
+  /rejectRelayedApproval\(payload, "grant changes must be confirmed directly by the human"\)/,
   "direct grant mutations should reject actor/relayed-human fields instead of trusting familiar claims",
 );
 assert.match(
@@ -196,7 +201,7 @@ assert.match(
 );
 assert.match(
   proposalItemRoute,
-  /rejectRelayedApproval\(payload\)/,
+  /rejectRelayedApproval\(payload, "proposal decisions must be confirmed directly by the human"\)/,
   "proposal resolution should reject relayed human approval claims",
 );
 assert.match(

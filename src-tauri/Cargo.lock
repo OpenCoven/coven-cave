@@ -128,7 +128,6 @@ dependencies = [
  "objc2-avf-audio",
  "objc2-foundation",
  "objc2-speech",
- "once_cell",
  "parking_lot",
  "portable-pty",
  "rand 0.8.6",

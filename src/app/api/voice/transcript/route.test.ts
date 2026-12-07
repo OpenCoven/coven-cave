@@ -1,17 +1,21 @@
 // @ts-nocheck
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const TMP = mkdtempSync(join(tmpdir(), "voice-transcript-"));
-process.env.HOME = TMP;
+const covenHome = join(TMP, ".coven");
+const caveHome = join(covenHome, "cave");
+process.env.COVEN_HOME = covenHome;
+process.env.COVEN_CAVE_HOME = caveHome;
+after(() => rmSync(TMP, { recursive: true, force: true }));
 
 const SESSION_ID = "sess-tr";
 
 function seedConv() {
-  const dir = join(TMP, ".coven", "cave", "conversations");
+  const dir = join(caveHome, "conversations");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${SESSION_ID}.json`), JSON.stringify({
     sessionId: SESSION_ID, familiarId: "m", harness: "claude",
@@ -21,7 +25,7 @@ function seedConv() {
 }
 
 function readConv() {
-  return JSON.parse(readFileSync(join(TMP, ".coven", "cave", "conversations", `${SESSION_ID}.json`), "utf8"));
+  return JSON.parse(readFileSync(join(caveHome, "conversations", `${SESSION_ID}.json`), "utf8"));
 }
 
 const { POST } = await import("./route.ts");

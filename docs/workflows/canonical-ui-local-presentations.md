@@ -77,7 +77,6 @@ After removing repetitions, run `node scripts/ui-consistency.mjs --ratchet-prese
 | [familiar-studio-brain-tab.tsx](../../src/components/familiar-studio-brain-tab.tsx) · 943, 995, 1019, 1043, 1227, 1337, 1447 | Input (adopted) | Preserve provider drafts, datalist suggestions and blur or Enter commits. |
 | [familiar-summoning-circle.tsx](../../src/components/familiar-summoning-circle.tsx) · 568, 1731 | IconButton | Close the summoning or enhancement layer and restore focus to its trigger. |
 | [familiar-switcher.tsx](../../src/components/familiar-switcher.tsx) · 388, 395 | Button | Keep familiar management and reorder mode distinct in the switcher. |
-| [familiar-tab-analytics.tsx](../../src/components/familiar-tab-analytics.tsx) · 275, 370 | Button | Retry only the analytics request that failed. |
 | [familiar-work-queue-sections.tsx](../../src/components/familiar-work-queue-sections.tsx) · 612, 630 | Button | Claim work or add handoff notes subject to the existing availability rules. |
 | [familiar-work-queue-sections.tsx](../../src/components/familiar-work-queue-sections.tsx) · 678, 684, 687, 690 | Button | Keep selection and editor focus when inserting code, quotes, lists and links. |
 | [github-card/meta-section.tsx](../../src/components/github-card/meta-section.tsx) · 78, 130 | IconButton | Remove only the named assignee or label. |
@@ -108,7 +107,6 @@ After removing repetitions, run `node scripts/ui-consistency.mjs --ratchet-prese
 | [mobile-handoff-modal.tsx](../../src/components/mobile-handoff-modal.tsx) · 455, 496 | Button | Retain explicit copy of the selected handoff address and copy feedback. |
 | [new-chat-launch.tsx](../../src/components/new-chat-launch.tsx) · 63, 68 | Card action | Retain familiar selection and the read-only chat destination as distinct launch options. |
 | [notification-bell.tsx](../../src/components/notification-bell.tsx) · 919, 947 | Button | Preserve independent pressed states for muted event kinds and muted familiars. |
-| [onboarding-overlay.tsx](../../src/components/onboarding-overlay.tsx) · 2417, 2449 | Button | Preserve pending connection checks and cancellation inside setup. |
 | [projects-view.tsx](../../src/components/projects-view.tsx) · 892, 1006 | Disclosure | Keep each project access detail panel associated with its trigger. |
 | [proposal-approval.tsx](../../src/components/proposal-approval.tsx) · 75, 416 | Button | Refresh only the requested outcome or proposal feed. |
 | [rail-file-preview.tsx](../../src/components/rail-file-preview.tsx) · 623, 643, 682, 692, 726, 740, 749 | Button | Retain edit, copy and conflict-resolution actions for the selected file. |

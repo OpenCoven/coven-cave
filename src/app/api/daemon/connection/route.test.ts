@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { daemonConnectionErrorCode } from "@/lib/server/daemon-connection-snapshot";
 
 const source = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
 
@@ -54,7 +55,7 @@ assert.match(
 
 assert.match(
   source,
-  /function stableErrorCode\(error: unknown\): string \{[\s\S]*?String\(\(error as NodeJS\.ErrnoException\)\.code \?\? "connection-snapshot"\)/,
+  /daemonConnectionErrorCode\(error, "connection-snapshot"\)/,
   "daemon connection route should derive a privacy-safe stable fallback code",
 );
 
@@ -87,5 +88,9 @@ assert.doesNotMatch(
   /executorStatusesForConfig|installedCovenVersion|target:\s*target|targetSummary|daemonTargetForConfig|loadDaemonStatusSnapshot/,
   "daemon connection route should not build broader daemon-status metadata or target summaries",
 );
+
+assert.equal(daemonConnectionErrorCode(new Error("private exception detail"), "connection-snapshot"), "connection-snapshot");
+assert.equal(daemonConnectionErrorCode({ code: "EPIPE", message: "private exception detail" }, "connection-snapshot"), "EPIPE");
+assert.equal(daemonConnectionErrorCode({ code: 0 }, "daemon-travel-reconcile"), "0");
 
 console.log("daemon connection route.test.ts: ok");

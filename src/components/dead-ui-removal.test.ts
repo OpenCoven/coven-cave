@@ -9,6 +9,7 @@ const retiredPaths = [
   "../app/mockup/mockup.css",
   "../app/mockup/familiar-chatout-codex/page.tsx",
   "../app/preview/fonts/page.tsx",
+  "../../public/preview/fonts.html",
   "./code-quick-open.tsx",
   "./familiar-panel.tsx",
   "./familiar-studio-contract-tab.tsx",

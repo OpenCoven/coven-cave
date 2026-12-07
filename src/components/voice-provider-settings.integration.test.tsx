@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const preferenceStore = vi.hoisted(() => ({
@@ -43,12 +44,6 @@ function jsonResponse(body: unknown, status = 200) {
   return Response.json(body, { status });
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
-  return { promise, resolve };
-}
-
 function setVoice(voice: typeof preferenceStore.snapshot.voice) {
   preferenceStore.snapshot = { voice };
   for (const listener of preferenceStore.listeners) listener();
@@ -58,15 +53,6 @@ function trigger(renderer: ReactTestRenderer, label: string) {
   return renderer.root.find(
     (node) => node.type === "button" && node.props["aria-label"] === label,
   );
-}
-
-function textContent(node: unknown): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textContent).join("");
-  if (node && typeof node === "object" && "children" in node) {
-    return textContent((node as { children: unknown }).children);
-  }
-  return "";
 }
 
 beforeEach(() => {
@@ -189,7 +175,7 @@ test("real Button primitives reference each visible credential and preview diagn
 });
 
 test("real Button primitives expose no credential editor while ownership is loading", async () => {
-  const pending = deferred<Response>();
+  const pending = Promise.withResolvers<Response>();
   globalThis.fetch = vi.fn(async (url: string) => {
     if (url === "/api/voice/credential-status") return pending.promise;
     if (url === "/api/voice/elevenlabs/catalog") return jsonResponse({ ok: true, voices: [], models: [] });

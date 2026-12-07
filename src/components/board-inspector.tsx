@@ -19,7 +19,8 @@ import type {
 import { withAgenticEnhance } from "@/lib/board-list-card";
 import { STATUSES, PRIORITIES } from "@/lib/cave-board-types";
 import type { CaveProject } from "@/lib/cave-projects";
-import { LifecycleBadge, formatTimeoutBadge } from "@/components/ui/lifecycle-badge";
+import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
+import { runningTimeoutBadge } from "@/lib/board-running-timeout";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { assignedDisclosure, isPartial, type AssignedSourcesMeta } from "@/lib/github-assigned-meta";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
@@ -136,9 +137,11 @@ function TimeoutBadge({ runningSince, timeoutMs }: { runningSince?: string; time
   // Re-render once a minute so the relative "running for…" text advances — paused
   // while the tab is hidden, refreshed on return (see usePausablePoll).
   usePausablePoll(() => setTick((n) => n + 1), 60_000);
-  const text = formatTimeoutBadge(runningSince, timeoutMs, DEFAULT_TIMEOUT_MS);
+  const now = Date.now();
+  const timeout = timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const text = runningTimeoutBadge(runningSince, timeout, now);
   if (!text) return null;
-  const over = runningSince ? Date.now() - new Date(runningSince).getTime() > (timeoutMs ?? DEFAULT_TIMEOUT_MS) : false;
+  const over = runningSince ? now - new Date(runningSince).getTime() > timeout : false;
   return (
     <span className={`rounded border px-1.5 py-px text-[length:var(--text-2xs)] uppercase tracking-widest ${over ? "border-[color-mix(in_oklch,var(--color-danger)_40%,transparent)] bg-[color-mix(in_oklch,var(--color-danger)_10%,transparent)] text-[var(--color-danger)]" : "border-border bg-card text-muted-foreground"}`}>
       {text}

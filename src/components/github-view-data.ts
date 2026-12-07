@@ -106,9 +106,3 @@ export const KIND_COLOR: Record<string, string> = {
   review_request: "var(--color-warning)",
   notification: "var(--text-muted)",
 };
-export const KIND_ORDER: Record<string, number> = {
-  review_request: 0,
-  pr: 1,
-  issue: 2,
-  notification: 3,
-};

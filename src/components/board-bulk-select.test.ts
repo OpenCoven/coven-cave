@@ -11,8 +11,8 @@ assert.match(view, /useMultiSelect\(filtered, \(c\) => c\.id\)/, "board uses the
 assert.match(view, /import \{ SelectionToolbar \}/, "board imports the shared SelectionToolbar");
 assert.match(view, /<SelectionToolbar/, "select mode renders the shared SelectionToolbar");
 // The three bulk actions exist.
-assert.match(view, /const bulkMove = async \(status: CardStatus\)/, "bulk move-to-status is wired");
-assert.match(view, /const bulkAssign = async \(familiarId: string\)/, "bulk assign-familiar is wired");
+assert.match(view, /const bulkMove = \(status: CardStatus\) => runBulkEdit\(\(id\) => moveCardToStatus\(id, status\)\)/, "bulk move-to-status is wired");
+assert.match(view, /const bulkAssign = \(familiarId: string\) => runBulkEdit\(\(id\) => patchCard\(id, \{ familiarId \}\)\)/, "bulk assign-familiar is wired");
 assert.match(view, /const bulkDelete = \(\) =>/, "bulk delete is wired");
 // Bulk delete is deferred + undoable (no native confirm): it routes through the
 // shared useUndoDelete helper and raises an UndoToast instead of window.confirm.
@@ -37,7 +37,7 @@ assert.match(table, /onClick=\{\(\) => \(selectMode \? onToggleSelect\?\.\(card\
 assert.match(table, /aria-selected=\{isSel\}/, "table rows expose selection without overriding native row semantics");
 
 // ── Extended bulk-edit: priority + label (#4) ──
-assert.match(view, /const bulkSetPriority = async \(priority: CardPriority\)/, "bulk set-priority handler");
+assert.match(view, /const bulkSetPriority = \(priority: CardPriority\) => runBulkEdit\(\(id\) => patchCard\(id, \{ priority \}\)\)/, "bulk set-priority handler");
 assert.match(view, /const bulkAddLabel = async \(raw: string\)/, "bulk add-label handler");
 assert.match(view, /\.filter\(\(c\) => !c\.labels\.includes\(label\)\)/, "bulk label skips cards that already have it");
 assert.match(view, /id="board-bulk-priority"/, "toolbar exposes a priority control");

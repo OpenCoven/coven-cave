@@ -5,18 +5,13 @@
 // device can't be edited, and a save re-reads the server and tells model
 // menus to refresh.
 import { act, create } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LiveRegionProvider } from "@/components/ui/live-region";
 import { LocalModelsSection, serverStatusLine } from "./settings-local-models";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-function textContent(node: { children?: unknown[] }): string {
-  return (node.children ?? [])
-    .map((child) => typeof child === "string" ? child : child && typeof child === "object" ? textContent(child) : "")
-    .join("");
-}
 
 const backend = (overrides) => ({
   backend: "ollama",

@@ -1,4 +1,4 @@
-import { markdownCodeRanges } from "./github-blocks.ts";
+import { hasUnquotedTagClose, markdownCodeRanges } from "./github-blocks.ts";
 
 export type PreviewBlock = {
   url: string;
@@ -65,22 +65,13 @@ function inRanges(ranges: Array<[number, number]>, index: number): boolean {
   return ranges.some(([start, end]) => index >= start && index < end);
 }
 
-function hasUnquotedGt(text: string, from: number): boolean {
-  let inQuote = false;
-  for (let index = from; index < text.length; index += 1) {
-    if (text[index] === '"') inQuote = !inQuote;
-    else if (text[index] === ">" && !inQuote) return true;
-  }
-  return false;
-}
-
 /** Hide an unterminated preview-marker tail outside Markdown code fences. */
 export function stripIncompletePreviewMarker(text: string): string {
   if (!text || !text.includes("<coven:p")) return text;
   const tail = text.lastIndexOf("<coven:p");
   if (
     tail === -1
-    || hasUnquotedGt(text, tail)
+    || hasUnquotedTagClose(text, tail)
     || inRanges(markdownCodeRanges(text), tail)
   ) {
     return text;

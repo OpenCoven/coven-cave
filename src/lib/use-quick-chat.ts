@@ -794,6 +794,13 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
       ]);
       setSendState("sending");
 
+      const canPublish = () => !controller.signal.aborted && activeSendRef.current === activeSend;
+      const updateAssistant = (patch: Partial<Pick<QuickChatMessage, "text" | "responseMetadata">>) => {
+        if (!canPublish()) return;
+        setMessages((previous) => previous.map((message) =>
+          message.id === assistantId ? { ...message, ...patch } : message
+        ));
+      };
       let result: Awaited<ReturnType<typeof streamFamiliarText>>;
       try {
         result = await streamFamiliarText({
@@ -826,23 +833,13 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
           // and Open-in-full-chat still works. The aborted guard keeps a late
           // frame from resurrecting a session newThread() just cleared.
           onSession: (sid) => {
-            if (controller.signal.aborted || activeSendRef.current !== activeSend) return;
+            if (!canPublish()) return;
             activeSend.sessionId = sid;
             sessionIdRef.current = sid;
             setSessionId(sid);
           },
-          onText: (t) => {
-            if (controller.signal.aborted || activeSendRef.current !== activeSend) return;
-            setMessages((prev) =>
-              prev.map((m) => (m.id === assistantId ? { ...m, text: t } : m)),
-            );
-          },
-          onResponseMetadata: (metadata) => {
-            if (controller.signal.aborted || activeSendRef.current !== activeSend) return;
-            setMessages((prev) =>
-              prev.map((m) => (m.id === assistantId ? { ...m, responseMetadata: metadata } : m)),
-            );
-          },
+          onText: (text) => updateAssistant({ text }),
+          onResponseMetadata: (responseMetadata) => updateAssistant({ responseMetadata }),
         });
       } catch (err) {
         // A mid-stream abort (Stop / unmount) rejects the reader; keep whatever

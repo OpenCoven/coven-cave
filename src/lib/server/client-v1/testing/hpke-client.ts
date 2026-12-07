@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 import canonicalize from "canonicalize";
@@ -48,6 +49,23 @@ export type ClientV1HpkeTestClient = {
   }>;
   responsePublicKey: Uint8Array;
 };
+
+export async function openBoundJson(
+  prepared: ClientV1HpkeTestClient,
+  response: Response,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  assert.equal(response.status, 200);
+  assert.equal(
+    response.headers.get("content-type"),
+    CLIENT_V1_HPKE_RESPONSE_MEDIA_TYPE,
+  );
+  const inner = await prepared.open(response);
+  return {
+    status: inner.status,
+    body: JSON.parse(new TextDecoder().decode(inner.body)) as
+      Record<string, unknown>,
+  };
+}
 
 function asciiCompare(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;

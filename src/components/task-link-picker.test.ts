@@ -19,7 +19,7 @@ assert.match(
 assert.match(source, /data-embedded=\{embedded \|\| undefined\}/);
 assert.match(source, /tabIndex=\{-1\}/);
 assert.match(source, /<SearchField\s+autoFocus[\s\S]*?aria-label="Search tasks to link"/);
-assert.match(source, /document\.addEventListener\("mousedown", onDown\);/);
+assert.match(source, /useOutsidePress\(ref, onClose, \{ target: "document" \}\);/);
 assert.match(source, /if \(e\.key === "Escape"\) onClose\(\);/);
 assert.match(
   source,

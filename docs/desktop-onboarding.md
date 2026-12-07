@@ -101,10 +101,7 @@ layouts belong in expandable technical details, not the standard path.
 | First task | Choose a starter or write a request, then open an editable real Chat draft. | The existing Chat launcher binds the actor, project and mode; sending remains explicit. | Account/provider readiness and a completed first response are distinct from setup completion. |
 | Success | The first completed assistant response is timestamped. | `first-run-stamps.ts` records first open and first reply. | No completion receipt explains runtime, access, activity, revocation, or next actions. |
 
-The active first-run import is in `src/components/lazy-surfaces.tsx`. The
-2,498-line `src/components/onboarding-overlay.tsx` remains in the repository but
-is not the active first-run surface. Its runtime and recovery contracts are
-useful evidence; reactivating the monolith is not the proposed architecture.
+The first-run surface loads `onboarding-bootstrap-overlay.tsx` through `src/components/lazy-surfaces.tsx`. The bootstrap overlay prepares local components and hands off to the guided first-use flow.
 
 ## Platform comparison
 

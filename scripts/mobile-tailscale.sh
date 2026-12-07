@@ -376,13 +376,15 @@ wait_for_server() {
 
 start_with_owned_group() {
   local launch_result launch_status
-  launch_result=""
+  local -a launch_env=(env)
   if [ "${CAVE_MOBILE_APP:-0}" = "1" ]; then
     # Native SwiftUI app over Tailscale: protect the full API surface with the
     # same mobile access token used by invite mode. Tailscale membership is not
     # sufficient authorization because Serve exposes every /api route.
-    if launch_result="$(
-      env -u COVEN_CAVE_AUTH_TOKEN -u COVEN_CAVE_BUNDLE -u COVEN_CAVE_TAILNET_TRUST \
+    launch_env+=(-u COVEN_CAVE_AUTH_TOKEN -u COVEN_CAVE_BUNDLE -u COVEN_CAVE_TAILNET_TRUST)
+  fi
+  if launch_result="$(
+    "${launch_env[@]}" \
       COVEN_CAVE_ACCESS_TOKEN="$ACCESS_TOKEN" \
       HOSTNAME="$HOST" \
       PORT="$PORT" \
@@ -392,28 +394,10 @@ start_with_owned_group() {
         --cwd "$PWD" \
         --log "$LOG_FILE" \
         -- pnpm dev
-    )"; then
-      launch_status=0
-    else
-      launch_status=$?
-    fi
+  )"; then
+    launch_status=0
   else
-    if launch_result="$(
-      env \
-        COVEN_CAVE_ACCESS_TOKEN="$ACCESS_TOKEN" \
-        HOSTNAME="$HOST" \
-        PORT="$PORT" \
-        node --experimental-strip-types "$PROCESS_OWNERSHIP_HELPER" launch \
-          --state "$OWNER_FILE" \
-          --backend "$(backend_url)" \
-          --cwd "$PWD" \
-          --log "$LOG_FILE" \
-          -- pnpm dev
-    )"; then
-      launch_status=0
-    else
-      launch_status=$?
-    fi
+    launch_status=$?
   fi
   if [ "$launch_status" -ne 0 ] || [[ "$launch_result" != *'"kind":"launched"'* ]]; then
     echo "Could not launch an identity-owned mobile backend; no untracked process was accepted: ${launch_result:-no result}" >&2
@@ -669,6 +653,18 @@ status_command() {
   warn_if_serve_targets_other_backend
 }
 
+clear_stopped_instance_state() {
+  local dir="$1" owner_file="$2"
+  rm -f \
+    "$owner_file" \
+    "$dir/next.pid" \
+    "$dir/next.identity" \
+    "$dir/access-token" \
+    "$dir/invite.url" \
+    "$dir/invite.expires" \
+    "$dir/server.mode"
+}
+
 stop_tracked_instance() {
   local dir="$1" owner_file backend serve_result serve_status
   owner_file="$dir/next.owner.json"
@@ -692,14 +688,7 @@ stop_tracked_instance() {
         echo "Tailscale Serve ownership returned an inconsistent removal result; tracked state was retained: ${serve_result}" >&2
         return 1
       fi
-      rm -f \
-        "$owner_file" \
-        "$dir/next.pid" \
-        "$dir/next.identity" \
-        "$dir/access-token" \
-        "$dir/invite.url" \
-        "$dir/invite.expires" \
-        "$dir/server.mode"
+      clear_stopped_instance_state "$dir" "$owner_file"
       echo "Stopped tracked backend: ${backend}"
       ;;
     *'"kind":"not-owned"'*)
@@ -722,14 +711,7 @@ stop_tracked_instance() {
           return 1
           ;;
       esac
-      rm -f \
-        "$owner_file" \
-        "$dir/next.pid" \
-        "$dir/next.identity" \
-        "$dir/access-token" \
-        "$dir/invite.url" \
-        "$dir/invite.expires" \
-        "$dir/server.mode"
+      clear_stopped_instance_state "$dir" "$owner_file"
       echo "Tailscale Serve belongs to another backend; preserving the foreign Serve route after stopping this tracked Cave backend: ${backend}" >&2
       ;;
     *)
