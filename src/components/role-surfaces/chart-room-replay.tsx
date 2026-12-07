@@ -241,7 +241,10 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       <Button disabled={index + 1 >= revisions.length} onClick={() => seek(index + 1)}>Next change</Button>
       </div>
       <Button variant="ghost" disabled={nextPlanningChange < 0} title="Skip task additions and renames" onClick={() => seek(nextPlanningChange)}>Next planning change</Button>
-      <input type="range" aria-label="Replay position" aria-valuetext={revisionLabel} min={0} max={revisions.length - 1} value={index} onChange={e => seek(Number(e.target.value))}/>
+      <div className="cr-replay-scrubber">
+        <progress aria-hidden="true" max={Math.max(1, revisions.length - 1)} value={index}/>
+        <input className="focus-ring" type="range" aria-label="Replay position" aria-valuetext={revisionLabel} min={0} max={revisions.length - 1} value={index} onChange={e => seek(Number(e.target.value))}/>
+      </div>
       <output>{revisionLabel}</output>
     </div>
     <p aria-live={playing ? "off" : "polite"}>{currentSummary}</p>
