@@ -75,11 +75,12 @@ async function openSessionsList(page: Page, seededSessions = sessions) {
   await page.route("**/api/sessions/list**", (r) => r.fulfill({ json: { ok: true, sessions: seededSessions } }));
   await page.goto("/?mode=chat");
   await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
-  // The surface lands on the new-chat launcher with Chats already selected,
-  // so clicking that tab fires no onChange. Bounce off Group chat to make the
-  // router hand back the list.
-  await page.locator(".chat-scope-tabs .chat-scope-group-btn").click();
-  await page.locator('.chat-scope-tabs [role="tab"]', { hasText: /chats/i }).first().click();
+  // The surface lands on the new-chat launcher. The Group button is a toggle,
+  // and leaving Group makes the router hand back the list.
+  const group = page.locator(".chat-scope-tabs .chat-scope-group-btn");
+  await group.click();
+  await expect(group).toHaveAttribute("aria-pressed", "true");
+  await group.click();
   await expect(rows(page).first()).toBeVisible({ timeout: 30_000 });
 }
 

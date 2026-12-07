@@ -106,8 +106,7 @@ test("Familiar Identity Open Contract reaches the focused Grimoire section", asy
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 60_000 });
 
-  const chatSections = page.getByRole("tablist", { name: "Chat sections" });
-  await expect(chatSections).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".chat-surface .chat-scope-tabs")).toBeVisible({ timeout: 60_000 });
   await openPrimaryDestination(page, "Familiar");
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
