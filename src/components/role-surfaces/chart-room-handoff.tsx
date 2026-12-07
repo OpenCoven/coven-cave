@@ -1,5 +1,8 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { Textarea } from "@opencoven/ui/components/ui/textarea";
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { ChartRoomHandoffReference } from "./chart-room-handoff-reference";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@opencoven/ui/components/ui/button";
@@ -51,8 +54,7 @@ export function ChartRoomHandoff({ step, refresh }: { step: ChartStep; refresh: 
     handoff.marker ? "Please acknowledge receipt with the handoff ID and receipt marker. Record your decision separately." :
       "Please reference the handoff ID in your reply.",
   ].join("\n") : "";
-  return <details className="cr-claim-list" open={handoff ? true : undefined}>
-    <summary className="focus-ring">{handoff ? "Handoff · Prepared, unsent" : "Prepare a handoff"}</summary>
+  return <DisclosurePanel className="cr-claim-list" key={handoff?.id ?? "prepare"} defaultOpen={Boolean(handoff)} summary={handoff ? "Handoff · Prepared, unsent" : "Prepare a handoff"}>
     {handoff ? <div><strong>{handoff.instruction}</strong><p>Next move: {handoff.sender} sends to {handoff.recipient}.</p>
       <ChartRoomHandoffReference handoff={handoff} taskId={step.id}/>
       <Button variant="outline" density="compact" type="button" onClick={async () => {
@@ -63,14 +65,14 @@ export function ChartRoomHandoff({ step, refresh }: { step: ChartStep; refresh: 
         announce(message, copied ? "polite" : "assertive");
       }}>Copy handoff for relay</Button>
       {manualCopyId === handoff.id && <label>Relay text
-        <textarea readOnly rows={7} value={packet} onFocus={event => event.currentTarget.select()} />
+        <Textarea readOnly rows={7} value={packet} onFocus={event => event.currentTarget.select()} />
       </label>}</div> :
       <form onSubmit={prepare}>
-        <label>Sender <input name="sender" defaultValue={step.owner ?? ""} maxLength={160} required /></label>
-        <label>Recipient <input name="recipient" maxLength={160} required /></label>
-        <label>Requested action <input name="instruction" maxLength={1024} required /></label>
+        <label>Sender <Input density="compact" name="sender" defaultValue={step.owner ?? ""} maxLength={160} required /></label>
+        <label>Recipient <Input density="compact" name="recipient" maxLength={160} required /></label>
+        <label>Requested action <Input density="compact" name="instruction" maxLength={1024} required /></label>
         <Button type="submit" disabled={busy}>Save preparation</Button>
       </form>}
     {status && <p role="status">{status}</p>}
-  </details>;
+  </DisclosurePanel>;
 }

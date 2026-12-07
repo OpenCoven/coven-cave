@@ -1,5 +1,6 @@
 "use client";
 
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
 import { ChartRoomClaimRecord } from "./chart-room-claim-record";
 import { ChartRoomHandoffReference } from "./chart-room-handoff-reference";
 import { StandardSelect } from "@/components/ui/select";
@@ -244,7 +245,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       {nextPlanningChange >= 0 && <Button variant="ghost" title="Skip task additions and renames" onClick={() => seek(nextPlanningChange)}>Next planning change</Button>}
       <div className="cr-replay-scrubber">
         <progress aria-hidden="true" max={Math.max(1, revisions.length - 1)} value={index}/>
-        <input className="focus-ring" type="range" aria-label="Replay position" aria-valuetext={revisionLabel} min={0} max={revisions.length - 1} value={index} onChange={e => seek(Number(e.target.value))}/>
+        <RangeInput className="focus-ring" aria-label="Replay position" aria-valuetext={revisionLabel} min={0} max={revisions.length - 1} value={index} onChange={e => seek(Number(e.target.value))}/>
       </div>
       <output>{revisionLabel}</output>
     </div>

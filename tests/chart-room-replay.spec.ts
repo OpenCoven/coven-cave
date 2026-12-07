@@ -383,16 +383,16 @@ test("the cycle briefing opens its members and restores keyboard focus", async (
   await page.goto("/?mode=surface:navigator-chart-room");
   const briefing = page.getByRole("button", { name: /^Briefing/ });
   await briefing.click();
-  await page.getByText("Why this?", { exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Why this?", exact: true }).press("Enter");
   await expect(page.getByText("Task owner: navigator", { exact: true })).toBeVisible();
   await expect(page.getByText(/Tier: Dependency cycle.*Impact and time tied.*Task ID “0” came first in lexical order/)).toBeVisible();
-  await page.getByText("Affected tasks (1)", { exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Affected tasks (1)", exact: true }).press("Enter");
   await expect(page.getByRole("listitem").filter({ hasText: "Review proposal" }).first()).toBeVisible();
   await briefing.click();
   const inspect = page.getByRole("button", { name: "Inspect cycle", exact: true });
   await inspect.press("Enter");
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("Dependency cycle (2)", { exact: true }).press("Enter");
+  await dialog.getByRole("button", { name: "Dependency cycle (2)", exact: true }).press("Enter");
   await expect(dialog.getByRole("list", { name: "Dependency cycle members" }).getByRole("listitem")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -419,7 +419,7 @@ test("the closing-date briefing opens the recorded window for the earliest open 
   await expect(page.getByRole("button", { name: /^Briefing/ })).toContainText("Room · Submit proposal · Scheduled to close 2027-01-02");
   const briefing = page.getByRole("button", { name: /^Briefing/ });
   await briefing.click();
-  await page.getByText("Why this?", { exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Why this?", exact: true }).press("Enter");
   await expect(page.getByText(/recorded window closes in 3 local calendar days/)).toBeVisible();
   await expect(page.getByText("Task owner: navigator", { exact: true })).toBeVisible();
   const next = page.getByRole("group", { name: "Recorded next step" });

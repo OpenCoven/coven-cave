@@ -14,6 +14,7 @@
  * offers it on request has not.
  */
 
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import type { CSSProperties, ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
@@ -175,8 +176,7 @@ export function ChartRoomBand({
       {open ? (
         <section data-disclosure-content="" className="cr-overlay" aria-label="Current position">
           {briefReason && (
-            <details key={briefLine}>
-              <summary className="focus-ring">Why this?</summary>
+            <DisclosurePanel key={briefLine} summary="Why this?">
               <p>{briefReason}</p>
               <p>Task owner: {ownerName(findingStep?.owner ?? null)}</p>
               {findingStep?.nextInstruction && (
@@ -185,11 +185,10 @@ export function ChartRoomBand({
                   <p>Assigned to: {ownerName(findingStep.nextActor ?? null)}</p>
                 </div>
               )}
-              {affectedSteps.length > 0 && <details>
-                <summary className="focus-ring">Affected tasks ({affectedSteps.length})</summary>
+              {affectedSteps.length > 0 && <DisclosurePanel summary={<>Affected tasks ({affectedSteps.length})</>}>
                 <ul>{affectedSteps.map(step => <li key={step.id}>{step.title}</li>)}</ul>
-              </details>}
-            </details>
+              </DisclosurePanel>}
+            </DisclosurePanel>
           )}
           <div className="cr-band">
             {/* ── Decision owed ─────────────────────────────────────────── */}

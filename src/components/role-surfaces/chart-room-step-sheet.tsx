@@ -9,6 +9,7 @@
  * dependency is a place something goes, and it should look like one.
  */
 
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { ChartRoomSchedule } from "./chart-room-schedule";
 import { ChartRoomHandoff } from "./chart-room-handoff";
 import { ChartRoomClaims } from "./chart-room-claims";
@@ -267,8 +268,7 @@ export function ChartRoomStepSheet({
           </div>
 
           <div className="cr-conn">
-            {cycle && <details>
-              <summary className="focus-ring">Dependency cycle ({cycle.length})</summary>
+            {cycle && <DisclosurePanel summary={<>Dependency cycle ({cycle.length})</>}>
               <ol aria-label="Dependency cycle members">
                 {cycle.map(id => <li key={id}>
                   <button type="button" className="cr-conn__jump focus-ring" aria-current={id === step.id ? "step" : undefined}
@@ -276,7 +276,7 @@ export function ChartRoomStepSheet({
                 </li>)}
               </ol>
               <p>Each task depends on the next. The last depends on the first.</p>
-            </details>}
+            </DisclosurePanel>}
             <span className="cr-conn__label">
               <Icon name="ph:flow-arrow" width={12} height={12} aria-hidden />
               <span className="cr-eyebrow">Connections</span>

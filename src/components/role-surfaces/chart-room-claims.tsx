@@ -1,5 +1,8 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { StandardSelect } from "@/components/ui/select";
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { ChartRoomClaimRecord } from "./chart-room-claim-record";
 import { useState, type FormEvent } from "react";
 import { Button } from "@opencoven/ui/components/ui/button";
@@ -31,7 +34,7 @@ export function ChartRoomClaims({ step, refresh, thresholdDays }: { step: ChartS
       const response = await fetch(`/api/board/${encodeURIComponent(step.id)}/claims`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: existing?.id ?? requestId, revision: requestId, expectedRevision: existing?.revision ?? null,
-          projectId: step.project, subject: existing?.subject ?? form.get("subject"), state: form.get("state"),
+          projectId: step.project, subject: existing?.subject ?? form.get("subject"), state: requestedState,
           source: form.get("source"), observer: form.get("observer") }),
       });
       if (!response.ok) {
@@ -51,7 +54,7 @@ export function ChartRoomClaims({ step, refresh, thresholdDays }: { step: ChartS
       announce(text, "assertive");
     } finally { setBusy(false); }
   }
-  return <details className="cr-claim-list"><summary className="focus-ring">Evidence ({step.claims?.length ?? 0})</summary>
+  return <DisclosurePanel className="cr-claim-list" summary={<>Evidence ({step.claims?.length ?? 0})</>}>
     {step.claims?.map(claim => <div key={claim.id}>
       <ChartRoomClaimRecord claim={claim}/>
       {claim.state === "claimed" && <Button disabled={busy} onClick={() => edit(claim)}>Attach evidence</Button>}
@@ -62,18 +65,18 @@ export function ChartRoomClaims({ step, refresh, thresholdDays }: { step: ChartS
     </div>)}
     {!editing && <Button onClick={() => edit("new")}>Record a claim</Button>}
     {editing && <form key={requestId} onSubmit={submit}>
-      <label>Claim <input name="subject" required maxLength={256} defaultValue={existing?.subject} readOnly={!!existing}/></label>
-      <label>Evidence state <select name="state" value={requestedState} onChange={event => setRequestedState(event.target.value as TaskClaim["state"])}>
-        <option value="claimed">Claimed · reported by a source</option>
-        <option value="acknowledged">Acknowledged · receipt confirmed</option>
-        <option value="verified">Verified · primary record inspected</option>
-      </select></label>
-      <label>Source record <input name="source" required={requestedState !== "verified"} maxLength={1024}/></label>
+      <label>Claim <Input density="compact" name="subject" required maxLength={256} defaultValue={existing?.subject} readOnly={!!existing}/></label>
+      <div>Evidence state <StandardSelect label="Evidence state" value={requestedState} onChange={setRequestedState} options={[
+        { value: "claimed", label: "Claimed · reported by a source" },
+        { value: "acknowledged", label: "Acknowledged · receipt confirmed" },
+        { value: "verified", label: "Verified · primary record inspected" },
+      ]}/></div>
+      <label>Source record <Input density="compact" name="source" required={requestedState !== "verified"} maxLength={1024}/></label>
       {requestedState === "verified" && <p>Without a source reference, this observation is saved as claimed.</p>}
-      <label>Observed by <input name="observer" required maxLength={160}/></label>
+      <label>Observed by <Input density="compact" name="observer" required maxLength={160}/></label>
       <div><Button type="submit" disabled={busy}>Record evidence</Button>
         <Button type="button" variant="ghost" disabled={busy} onClick={() => setEditing(null)}>Cancel</Button></div>
     </form>}
     {message && <p role="status">{message}</p>}
-  </details>;
+  </DisclosurePanel>;
 }

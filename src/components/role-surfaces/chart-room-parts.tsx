@@ -8,6 +8,7 @@
  * table and the step sheet both edit through.
  */
 
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import type { CSSProperties } from "react";
 import type { ChartDecision, ChartStepState } from "./chart-room-model";
 
@@ -86,11 +87,10 @@ export function DecisionEvidence({ decision, ownerName }: { decision: ChartDecis
   return <div className="cr-decision-evidence">
     <p><strong>Next actor</strong> {decision.nextActor ? ownerName(decision.nextActor) : "Unspecified"}</p>
     {decision.nextInstruction && <p>{decision.nextInstruction}</p>}
-    <details>
-      <summary className="focus-ring">Why this?</summary>
+    <DisclosurePanel summary="Why this?">
       <ul>{decision.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>
       <p>Each open task in this scope with an unresolved dependency on this step counts once, even if it also has other blockers. Decisions with more waiting tasks rank first. Ties use the oldest task update, then task ID.</p>
       <p>Board task <code>{decision.stepId}</code></p>
-    </details>
+    </DisclosurePanel>
   </div>;
 }

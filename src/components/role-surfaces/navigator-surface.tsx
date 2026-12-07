@@ -17,6 +17,7 @@
  * Panels with no backing data say so. The room never renders an example.
  */
 
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { leadingFinding } from "./chart-room-briefing";
 import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
@@ -1361,8 +1362,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
       }
       drawer={
         <div className="cr-log">
-          <details className="cr-log__section">
-            <summary className="focus-ring">Inactive work{snapshot && !boardError && monitoredProjects.length > 0 ? ` (${inactivity.length})` : ""}</summary>
+          <DisclosurePanel className="cr-log__section" summary={<>Inactive work{snapshot && !boardError && monitoredProjects.length > 0 ? ` (${inactivity.length})` : ""}</>}>
             {state.scope.length === 1 ? <form key={state.scope[0]} onSubmit={event => {
               event.preventDefault();
               const value = new FormData(event.currentTarget).get("days");
@@ -1384,7 +1384,7 @@ export function NavigatorSurface({ context }: { context: RoleSurfaceContext }) {
                 <CovenButton onClick={() => { patch({ selectedId: step.id }); setTraceOnly(false); }}>{step.title}</CovenButton>
                 <span>{ageDays} days since update · {thresholdDays}-day threshold</span>
               </div>)}
-          </details>
+          </DisclosurePanel>
           <section className="cr-log__section" data-open={logSection === "done"}>
             <button data-disclosure-trigger="verb"
               type="button"

@@ -1,3 +1,4 @@
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { Input } from "@opencoven/ui/components/ui/input";
 import { useState, type FormEvent } from "react";
 import type { Card } from "@/lib/cave-board-types";
@@ -43,12 +44,12 @@ export function BoardGateReview({ card, onSaved }: { card: Card; onSaved: (card:
     }
   }
 
-  return <details><summary className="focus-ring">Review approval gate · {gate.label}</summary>
+  return <DisclosurePanel summary={<>Review approval gate · {gate.label}</>}>
     <form onSubmit={resolve} aria-label="Record gate decision">
       <label>Recorded by <Input density="compact" name="actor" className="focus-ring" required/></label>
       <label>Decision record <Input density="compact" name="evidence" className="focus-ring" required/></label>
       {error && <p role="alert">{error}</p>}
       <Button type="submit" disabled={pending}>Record approval</Button>
     </form>
-  </details>;
+  </DisclosurePanel>;
 }
