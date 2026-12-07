@@ -148,8 +148,9 @@ test.describe("mobile code-rail slide-over sheet", () => {
     const controls = sheet.locator(".workspace-rail__strip button, .workspace-rail__actions button");
     for (const control of await controls.all()) {
       const box = await control.boundingBox();
-      expect(box!.width).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      // WebKit can measure a 44 CSS pixel target as 43.999996 after a transform.
+      expect(Math.round(box!.width * 100) / 100).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box!.height * 100) / 100).toBeGreaterThanOrEqual(44);
     }
     await files.click();
     await expect(files).toHaveAttribute("aria-pressed", "true");

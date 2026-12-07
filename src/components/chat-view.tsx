@@ -520,6 +520,7 @@ type Props = {
    * Allow that one first prompt to send into the reserved, otherwise-empty
    * conversation instead of treating it as a resumed thread. */
   autoSendInitialPrompt?: boolean;
+  taskTitle?: string;
   /** Stable id for THIS handoff, for callers that can remount the view while
    * `initialPrompt` is still set. The auto-send guard is otherwise an instance
    * ref, so a remount re-arms it and sends the prompt twice — which is what the
@@ -1818,6 +1819,7 @@ function UsagePlanChip({ usagePlan }: { usagePlan: ChatUsagePlanSnapshot | null 
  *  carrying the response state and transport indicator. */
 function MetaLine({
   session,
+  taskTitle,
   hasResponse,
   checkingHistory,
   historyDenied,
@@ -1840,6 +1842,7 @@ function MetaLine({
   children,
 }: {
   session: SessionRow | null;
+  taskTitle?: string;
   hasResponse: boolean;
   checkingHistory: boolean;
   historyDenied: boolean;
@@ -1925,6 +1928,16 @@ function MetaLine({
     session && task && (session.title ?? "").startsWith("Task context:")
       ? `Task: ${task.title}`
       : null;
+  if (taskTitle && state !== "streaming") {
+    return (
+      <div className="cave-chat-meta-line">
+        {session && (titleOverride ?? session.title) !== taskTitle ? (
+          <ChatTitleEditable session={session} displayTitleOverride={titleOverride} onSessionsChanged={onSessionsChanged} generateTitle={generateTitle} readOnly={readOnly} />
+        ) : null}
+        {children}
+      </div>
+    );
+  }
   return (
     // The live region is the META SPAN, not this row. It used to be the row
     // itself, which meant every interactive control on the header — the
@@ -1937,7 +1950,7 @@ function MetaLine({
       <span className="cave-chat-header-avatar" aria-hidden="true">
         <FamiliarIcon familiar={familiar} size={session || hasResponse ? "lg" : "sm"} />
       </span>
-      {session ? (
+      {session && (!taskTitle || (titleOverride ?? session.title) !== taskTitle) ? (
         <ChatTitleEditable
           session={session}
           displayTitleOverride={titleOverride}
@@ -2269,7 +2282,7 @@ function conciseStreamError(error: unknown, fallback: string): string {
 const ACCESS_FOCUS_RETURN_MS = 5000;
 
 export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
-  { familiar, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, paneFocused, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, onPanePreview, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
+  { familiar, taskTitle, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, paneFocused, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, onPanePreview, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
   ref,
 ) {
   const firstUse = useFirstUse();
@@ -9148,7 +9161,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         <header className="cave-chat-linear-header reveal-scope">
           <div className="cave-mobile-header-identity">
             <ChatPhoneThreadsToggle />
-            <div className="cave-mobile-header-familiar">
+            {!taskTitle && <div className="cave-mobile-header-familiar">
                     <FamiliarIcon familiar={familiar} size="sm" />
               <div className="min-w-0">
                 <div className="truncate text-[length:var(--text-base)] font-semibold leading-tight text-[var(--text-primary)]">{familiar.display_name}</div>
@@ -9160,15 +9173,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   {composerModelValue ? ` · ${composerModelValue}` : ""}
                 </div>
               </div>
-            </div>
-            <span className={[
+            </div>}
+            {!taskTitle && <span className={[
               "cave-mobile-daemon-pill",
               daemonRunning === false ? "cave-mobile-daemon-pill--offline" : "cave-mobile-daemon-pill--ready",
             ].join(" ")}>
               <span aria-hidden />
               {daemonRunning === false ? "offline" : "ready"}
-            </span>
-            {daemonRunning === false ? <MetaLineStartDaemon /> : null}
+            </span>}
+            {!taskTitle && daemonRunning === false ? <MetaLineStartDaemon /> : null}
             <ChatPhoneCodeRailToggle />
             <MobileChatContextMenu
               familiar={familiar}
@@ -9180,11 +9193,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               onOpenDebug={sessionId ? () => setDebugModalOpen(true) : undefined}
             />
           </div>
-          {linkedContext?.task ? (
+          {!taskTitle && linkedContext?.task ? (
             <MobileHeaderTask task={linkedContext.task} onOpenTask={onOpenTask} />
           ) : null}
           <div className="cave-chat-header-row">
             <MetaLine
+              taskTitle={taskTitle}
               session={session ?? launchStubSession}
               hasResponse={Boolean(activePendingTurn || lastSettledAssistantTurn)}
               linkedContext={linkedContext}

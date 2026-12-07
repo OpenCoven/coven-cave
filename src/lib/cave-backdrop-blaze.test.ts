@@ -103,25 +103,7 @@ assert.match(
 
 // ── Layer integration ────────────────────────────────────────────────────────
 const layer = readFileSync(new URL("../components/cave-backdrop-layer.tsx", import.meta.url), "utf8");
-assert.match(
-  layer,
-  /prefs\.style === "blaze" && !familiarImageShowing/,
-  "a familiar's own image still overrides the Blaze style while active",
-);
-assert.match(
-  layer,
-  /\{blazeShowing && active \? <CaveBackdropBlaze \/> : null\}/,
-  "the GPU loop unmounts whenever no backdrop surface is frontmost",
-);
-// Blaze is the FIRST branch, so it still owns the layer whenever it is
-// selected. Deliberately open-ended after that: the accent wash added a third
-// value (backdrop-scrim.test.ts owns the full ordering), and pinning the whole
-// ternary here made this fail for a change that never touched Blaze.
-assert.match(
-  layer,
-  /data-backdrop-style=\{blazeShowing \? "blaze" : /,
-  "CSS can target the active backdrop style, and Blaze outranks the others",
-);
+assert.doesNotMatch(layer, /<CaveBackdropBlaze/, "the retired Blaze renderer cannot mount");
 assert.match(
   layer,
   /prefs\.style === "image" &&\n\s*\(prefs\.enabled \|\|/,
@@ -164,7 +146,7 @@ assert.match(
 );
 assert.match(
   settings,
-  /if \(prefs\.style === "blaze" && prefs\.enabled\) return;/,
+  /if \(prefs\.style === style && prefs\.enabled\) return;/,
   "re-clicking Blaze re-asserts enablement (heals a stomped enabled:false, e.g. a clear that raced the switch)",
 );
 assert.match(
@@ -188,12 +170,12 @@ assert.match(
   const schema = readFileSync(new URL("./preferences-schema.ts", import.meta.url), "utf8");
   assert.match(
     schema,
-    /export const BACKDROP_STYLES = \["off", "image", "blaze"\] as const;/,
+    /export const BACKDROP_STYLES = \["off", "image", "waves", "letter-glitch"\] as const;/,
     "Off is a first-class style segment (Segmented renders BACKDROP_STYLES directly)",
   );
   assert.match(
     schema,
-    /enabled: backdrop\.enabled === true && oneOf\(backdrop\.style, BACKDROP_STYLES, "image"\) !== "off",/,
+    /enabled: backdrop\.enabled === true && backdropStyle !== "off",/,
     "normalize coerces the off style to disabled — {style:'off', enabled:true} cannot paint an empty scrim",
   );
   const store = readFileSync(new URL("./cave-backdrop.ts", import.meta.url), "utf8");
@@ -221,21 +203,10 @@ assert.match(
   /backdropEnabled && backdropStyle === "image" && backdropPrefs\.matchAccent !== false/,
   "the pre-paint sampled-accent branch is image-style-only, matching applyBackdropToDocument's guard",
 );
-assert.match(
-  boot,
-  /style: backdrop\.style === "blaze" \? "blaze" : backdrop\.style === "off" \? "off" : "image"/,
-  "the boot legacy-mirror write carries style (including explicit off), so it round-trips instead of being stomped every boot",
-);
-
 // ── Familiar Look tab: fallback copy knows about the Blaze style ─────────────
 const lookTab = readFileSync(
   new URL("../components/familiar-studio-look-tab.tsx", import.meta.url),
   "utf8",
-);
-assert.match(
-  lookTab,
-  /the animated Blaze backdrop shows/,
-  "the no-familiar-image fallback note describes Blaze when that style is selected",
 );
 assert.match(
   lookTab,

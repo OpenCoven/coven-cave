@@ -2,8 +2,6 @@
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 
-import { Notice } from "@opencoven/ui/components/ui/notice";
-
 import { useEffect, useState } from "react";
 
 import { Icon } from "@/lib/icon";
@@ -40,7 +38,7 @@ export function SettingsSaveToast() {
   if (!notice) return null;
 
   return (
-    <Notice
+    <div
       key={notice.id}
       className="ui-undo-toast ui-save-toast"
       role="status"
@@ -63,6 +61,6 @@ export function SettingsSaveToast() {
           <Icon name="ph:x-bold" aria-hidden />
         </CovenButton>
       </div>
-    </Notice>
+    </div>
   );
 }

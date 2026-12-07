@@ -83,6 +83,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "appearance", group: "Theme", keywords: "theme color palette swatch preset" },
   { section: "appearance", group: "Theme tokens", keywords: "theme tokens colors hex custom customize picker swatch background accent border" },
   { section: "appearance", group: "Import from tweakcn", keywords: "import tweakcn css variables theme" },
+  { section: "appearance", group: "Backdrop", keywords: "background backdrop gradient waves letter glitch image intensity" },
+  { section: "appearance", group: "Pointer", keywords: "splash cursor pointer trail effects motion" },
   { section: "appearance", group: "Corners", keywords: "corners radius rounded sharp square" },
   { section: "appearance", group: "Typography", keywords: "typography font pair typeface interface code terminal text size scale" },
   { section: "appearance", group: "Reading text", keywords: "font typeface family size reading text density relative time chat" },
