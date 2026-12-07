@@ -96,6 +96,22 @@ assert.match(
   "input route must limit request body size to prevent memory exhaustion",
 );
 
+// The daemon's input contract (coven `record_input`) requires a string field
+// named `data`. A `{ text }` body is rejected with 400 "input payload requires
+// string field `data`", so every live send through this route came back 502.
+// The client-facing field stays `text`; the daemon payload must be `data`.
+assert.match(
+  inputSource,
+  /body:\s*\{\s*data:\s*text\s*\}/,
+  "input route must forward the text to the daemon as the `data` field",
+);
+
+assert.doesNotMatch(
+  inputSource,
+  /body:\s*\{\s*text\s*\}/,
+  "input route must not forward a `text` field the daemon rejects",
+);
+
 // ── session route (kill / general) ───────────────────────────────────────────
 
 // PATCH/DELETE admit the proxy-authenticated mobile marker so the phone can

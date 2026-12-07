@@ -33,7 +33,9 @@ export async function POST(
   const res = await callDaemon({
     method: "POST",
     path: `/api/v1/sessions/${encodeURIComponent(id)}/input`,
-    body: { text },
+    // The daemon's input payload field is `data` (coven `record_input`); a
+    // `text` field is rejected with 400.
+    body: { data: text },
     timeoutMs: 4000,
   });
 
