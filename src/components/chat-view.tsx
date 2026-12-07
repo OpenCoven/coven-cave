@@ -208,6 +208,7 @@ import {
   MAX_FILE_MENTIONS,
 } from "@/lib/file-mention";
 import { Modal } from "@/components/ui/modal";
+import { DirectChatHandoffDialog } from "@/components/direct-chat-handoff-dialog";
 import { Button } from "@/components/ui/button";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
@@ -2206,6 +2207,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [historyState, setHistoryState] = useState<ChatHistoryState>("idle");
   const [flowTranscriptFallback, setFlowTranscriptFallback] = useState<string | null>(null);
   const [debugModalOpen, setDebugModalOpen] = useState(false);
+  const [handoffDraft, setHandoffDraft] = useState<{ sessionId: string; project: { id: string; name: string }; brief: string } | null>(null);
   const [reflecting, setReflecting] = useState(false);
   const [reflectError, setReflectError] = useState<string | null>(null);
   const [threadSignalReport, setThreadSignalReport] = useState<ThreadSelfReport | null>(null);
@@ -8774,6 +8776,27 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 <Icon name="ph:magnifying-glass" width={12} aria-hidden />
               </button>
             ) : null}
+            {sessionId && !offlineReadOnly && selectedProject && promotableFamiliars.length > 0 && (
+              <CovenButton
+                type="button"
+                variant="ghost"
+                onClick={() => setHandoffDraft({
+                  sessionId,
+                  project: selectedProject,
+                  brief: activePath.findLast((turn) => turn.role === "assistant" && !turn.pending && !turn.error)?.text ?? "",
+                })}
+              >
+                Review handoff
+              </CovenButton>
+            )}
+            {handoffDraft && handoffDraft.sessionId === sessionId && (
+              <DirectChatHandoffDialog
+                {...handoffDraft}
+                destinations={promotableFamiliars.map(({ id, display_name }) => ({ id, name: display_name || id }))}
+                onClose={() => setHandoffDraft(null)}
+                onDelivered={onSessionsChanged}
+              />
+            )}
             {sessionId && !offlineReadOnly && (
               <SessionOverflowMenu
                 key={sessionId}
