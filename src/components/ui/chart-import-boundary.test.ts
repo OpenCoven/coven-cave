@@ -26,6 +26,8 @@ function walk(dir: string, out: string[] = []): string[] {
 const files = walk(SRC);
 const rel = (file: string) => path.relative(SRC, file).split(path.sep).join("/");
 const isChartBody = (file: string) => file.endsWith(".recharts.tsx");
+/** Escape every regular-expression metacharacter, backslash included. */
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const IMPORTS_RECHARTS = /(?:from\s+|import\s*\(\s*|require\(\s*)["']recharts(?:\/[^"']*)?["']/;
 const IMPORTS_CHART_BASE = /from\s+["'](?:@\/components\/ui\/chart|(?:\.\.?\/)+(?:ui\/)?chart)["']/;
@@ -58,16 +60,17 @@ assert.ok(chartBodies.length >= 4, `found the chart bodies (${chartBodies.length
 // Every chart body is reached only through next/dynamic with ssr off.
 for (const body of chartBodies) {
   const base = path.basename(body, ".tsx"); // "bar-chart.recharts"
-  const specifier = new RegExp(`["'][^"']*/${base.replace(/\./g, "\\.")}["']`);
+  const baseSource = escapeRegExp(base);
+  const specifier = new RegExp(`["'][^"']*/${baseSource}["']`);
   const importers = files.filter((file) => rel(file) !== body && specifier.test(readFileSync(file, "utf8")));
   assert.ok(importers.length > 0, `${body} is loaded by a facade`);
   for (const importer of importers) {
     const source = readFileSync(importer, "utf8");
     const dynamicImport = new RegExp(
-      `dynamic\\(\\s*\\(\\)\\s*=>\\s*import\\(\\s*["'][^"']*/${base.replace(/\./g, "\\.")}["']\\s*\\)\\s*,\\s*\\{[\\s\\S]{0,200}?ssr:\\s*false`,
+      `dynamic\\(\\s*\\(\\)\\s*=>\\s*import\\(\\s*["'][^"']*/${baseSource}["']\\s*\\)\\s*,\\s*\\{[\\s\\S]{0,200}?ssr:\\s*false`,
     );
     assert.match(source, dynamicImport, `${rel(importer)} loads ${body} with next/dynamic and ssr: false`);
-    const staticImport = new RegExp(`^import\\s[^;]*from\\s+["'][^"']*/${base.replace(/\./g, "\\.")}["']`, "m");
+    const staticImport = new RegExp(`^import\\s[^;]*from\\s+["'][^"']*/${baseSource}["']`, "m");
     assert.doesNotMatch(source, staticImport, `${rel(importer)} does not also import ${body} statically`);
   }
 }
