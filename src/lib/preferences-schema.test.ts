@@ -20,6 +20,10 @@ assert.equal(defaults.appearance.fonts.sans, "inter");
 assert.equal(defaults.appearance.datetime.clock, "12h");
 assert.equal(defaults.general.celebrations, true, "progression celebrations default on");
 assert.equal(defaults.phone.mobileMode, true);
+assert.equal(defaults.appearance.splashCursor, false);
+assert.equal(normalizeCavePreferences({ appearance: {} }).appearance.splashCursor, false);
+assert.equal(applyPreferencesPatch(defaults, validatePreferencesPatch({ appearance: { splashCursor: true } })).appearance.splashCursor, true);
+assert.throws(() => validatePreferencesPatch({ appearance: { splashCursor: "true" } }), PreferencesValidationError);
 
 const fullPatch = validatePreferencesPatch({
   appearance: {
@@ -333,7 +337,7 @@ assert.equal(
   "an unknown style still defaults to image",
 );
 assert.equal(
-  normalizeCavePreferences({ appearance: { backdrop: { style: "blaze", enabled: true } } })
+  normalizeCavePreferences({ appearance: { backdrop: { style: "waves", enabled: true } } })
     .appearance.backdrop.enabled,
   true,
   "the off coercion leaves the other styles' enablement alone",
@@ -388,16 +392,16 @@ console.log("preferences-schema.test.ts: ok");
 // ── Backdrop style option set (cave-99s9) ────────────────────────────────────
 // "image" is the compatible default; unknown styles normalize back to it, the
 // strict patch path rejects them, and the legacy mirror round-trips the choice.
-assert.equal(defaults.appearance.backdrop.style, "image");
+assert.equal(defaults.appearance.backdrop.style, "off");
 {
-  const normalized = normalizeCavePreferences({ appearance: { backdrop: { style: "blaze" } } });
-  assert.equal(normalized.appearance.backdrop.style, "blaze");
+  const normalized = normalizeCavePreferences({ appearance: { backdrop: { style: "waves" } } });
+  assert.equal(normalized.appearance.backdrop.style, "waves");
   const coerced = normalizeCavePreferences({ appearance: { backdrop: { style: "confetti" } } });
   assert.equal(coerced.appearance.backdrop.style, "image", "unknown styles fall back to image");
 }
 {
-  const patch = validatePreferencesPatch({ appearance: { backdrop: { style: "blaze" } } });
-  assert.equal(patch.appearance?.backdrop?.style, "blaze");
+  const patch = validatePreferencesPatch({ appearance: { backdrop: { style: "waves" } } });
+  assert.equal(patch.appearance?.backdrop?.style, "waves");
   assert.throws(
     () => validatePreferencesPatch({ appearance: { backdrop: { style: "confetti" } } }),
     PreferencesValidationError,
@@ -406,11 +410,11 @@ assert.equal(defaults.appearance.backdrop.style, "image");
 }
 {
   const prefs = createDefaultPreferences(true);
-  prefs.appearance.backdrop.style = "blaze";
+  prefs.appearance.backdrop.style = "waves";
   const mirrored = preferencesToLegacyStorage(prefs);
-  assert.equal(JSON.parse(mirrored["cave:backdrop:v1"]).style, "blaze", "legacy mirror carries the style");
+  assert.equal(JSON.parse(mirrored["cave:backdrop:v1"]).style, "waves", "legacy mirror carries the style");
   const imported = legacyStorageToPreferencesPatch(mirrored);
-  assert.equal(imported.appearance?.backdrop?.style, "blaze", "legacy import restores the style");
+  assert.equal(imported.appearance?.backdrop?.style, "waves", "legacy import restores the style");
 }
 
 // ── GitHub organization scope (issue #3701) ──────────────────────────────────
@@ -729,4 +733,19 @@ assert.equal(defaults.appearance.backdrop.style, "image");
   assert.equal(on.general.celebrations, true, "turning it on leaves other general preferences alone");
   const off = applyPreferencesPatch(on, validatePreferencesPatch({ general: { quickChatShortcut: false } }));
   assert.equal(off.general.quickChatShortcut, false, "and back off");
+}
+
+for (const style of ["waves", "letter-glitch"]) {
+  const patch = validatePreferencesPatch({ appearance: { backdrop: { style, enabled: true } } });
+  const saved = applyPreferencesPatch(defaults, patch);
+  assert.equal(normalizeCavePreferences(saved).appearance.backdrop.style, style);
+  assert.equal(legacyStorageToPreferencesPatch(preferencesToLegacyStorage(saved)).appearance.backdrop.style, style);
+}
+
+for (const style of ["blaze", "galaxy", "ripple"]) {
+  const saved = { style, enabled: true };
+  const normalized = normalizeCavePreferences({ appearance: { backdrop: saved } }).appearance.backdrop;
+  assert.equal(normalized.style, "off");
+  assert.equal(normalized.enabled, false);
+  assert.deepEqual(legacyStorageToPreferencesPatch({ "cave:backdrop:v1": JSON.stringify(saved) }).appearance?.backdrop, { style: "off", enabled: false });
 }

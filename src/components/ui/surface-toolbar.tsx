@@ -7,6 +7,7 @@ import {
   type SurfaceToolbarActionBase,
 } from "@/lib/surface-toolbar-actions";
 import { Button } from "./button";
+import { IconButton } from "./icon-button";
 import { OverflowMenu } from "./overflow-menu";
 import { PopoverItem } from "./popover";
 import { ViewHeader } from "./view-header";
@@ -16,12 +17,15 @@ export type SurfaceToolbarAction = SurfaceToolbarActionBase & {
   icon?: IconName;
   onSelect: () => void;
   title?: string;
+  iconOnly?: boolean;
+  outlined?: boolean;
 };
 
 export type SurfaceToolbarProps = {
   eyebrow?: ReactNode;
   title?: ReactNode;
   subtitle?: ReactNode;
+  navigation?: ReactNode;
   search?: ReactNode;
   filters?: ReactNode;
   trailingControl?: ReactNode;
@@ -36,6 +40,7 @@ export function SurfaceToolbar({
   eyebrow,
   title,
   subtitle,
+  navigation,
   search,
   filters,
   actions = NO_ACTIONS,
@@ -65,7 +70,19 @@ export function SurfaceToolbar({
       {filters != null ? <div className="ui-surface-toolbar__filters">{filters}</div> : null}
       {partitioned.visible.length > 0 ? (
         <div className="ui-surface-toolbar__visible-actions">
-          {partitioned.visible.map((action) => (
+          {partitioned.visible.map((action) => action.iconOnly && action.icon ? (
+            <IconButton
+              key={action.id}
+              icon={action.icon}
+              variant={action.placement === "primary" ? "primary" : action.outlined ? "secondary" : "ghost"}
+              aria-label={action.label}
+              title={action.title ?? action.label}
+              active={action.active}
+              aria-pressed={action.active}
+              disabled={action.disabled}
+              onClick={action.onSelect}
+            />
+          ) : (
             <Button
               key={action.id}
               variant={action.placement === "primary" ? "primary" : "ghost"}
@@ -106,6 +123,7 @@ export function SurfaceToolbar({
     <ViewHeader
       title={titleNode}
       eyebrow={eyebrow}
+      navigation={navigation}
       search={search}
       actions={controls}
       className={["ui-surface-toolbar", className ?? ""].filter(Boolean).join(" ")}

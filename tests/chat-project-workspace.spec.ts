@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 import { holdMilestoneToast } from "./fixtures/inbox-toast";
 
@@ -11,6 +12,7 @@ test.beforeEach(async ({ page }) => {
 test("project panes send through their own familiar and retain the focused conversation's terminal", async ({
   page,
 }) => {
+  await page.route("**/api/preferences", route => route.fulfill({ json: { ok: true, preferences: createDefaultPreferences(true) } }));
   const project = { id: "alpha", name: "Alpha", root: "/tmp/cave-pane-alpha", access: "write" };
   const crew = ["Sage", "Nova"].map((name) => ({
     id: name.toLowerCase(),
@@ -102,7 +104,7 @@ test("project panes send through their own familiar and retain the focused conve
   await add.click();
   await page.getByRole("menuitemradio", { name: "Sage", exact: true }).click();
   const sage = page.getByRole("region", { name: "Pane 1, Sage", exact: true });
-  await expect(sage.locator(".cave-chat-transcript")).toHaveCSS("background-image", /repeating-radial-gradient/);
+  await expect(sage.locator(".cave-chat-transcript")).toHaveCSS("background-image", /^radial-gradient/);
   await sage.locator("textarea.cave-composer-input").fill("Draft a proposal");
   await add.click();
   await page.getByRole("menuitemradio", { name: /Existing proposal/ }).click();

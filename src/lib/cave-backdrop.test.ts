@@ -331,6 +331,7 @@ assert.match(
   const background = "#15121b";
   preferences.appearance.backdrop = {
     ...preferences.appearance.backdrop,
+    style: "image",
     enabled: true,
     matchAccent: true,
     accentSeed: seed,
@@ -456,12 +457,11 @@ assert.match(
 );
 
 // ── Backdrop style plumbing (cave-99s9) ──────────────────────────────────────
-// The client store mirrors the central style choice; the default stays the
-// image so existing setups don't change visuals on upgrade.
+// The client store starts still and mirrors the saved style after hydration.
 {
   const src = await readFile(new URL("./cave-backdrop.ts", import.meta.url), "utf8");
   assert.match(src, /style: CaveBackdropStyle;/, "BackdropPrefs carries the style choice");
-  assert.match(src, /style: "image",\n  familiars: \{\},/, "the default style is the image");
+  assert.match(src, /style: "off",\n  familiars: \{\},/, "a fresh workspace starts with a static backdrop");
   assert.match(src, /style: central\.style,/, "readBackdropPrefs mirrors the central style");
 }
 

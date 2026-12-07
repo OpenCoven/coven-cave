@@ -128,11 +128,11 @@ assert.match(
 // when both images are absent, and must never pre-empt Blaze.
 assert.match(
   layer,
-  /accentShowing =\s*\n?\s*effectiveEnabled && !blazeShowing && effectiveUrl === null && accentWash !== null/,
+  /accentShowing =\s*\n?\s*effectiveEnabled && !scenicStyle && effectiveUrl === null && accentWash !== null/,
   "the wash requires no image of either kind and yields to Blaze",
 );
 assert.match(
   layer,
-  /data-backdrop-style=\{blazeShowing \? "blaze" : accentShowing \? "accent" : "image"\}/,
+  /data-backdrop-style=\{scenicStyle \?\? \(accentShowing \? "accent" : "image"\)\}/,
   "Blaze outranks the wash, which outranks the image style",
 );

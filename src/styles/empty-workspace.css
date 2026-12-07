@@ -1,10 +1,6 @@
-/* A low-contrast field around the task at hand. All ink follows Appearance. */
-[data-empty-workspace] {
-  background-color: var(--bg-base);
-  background-image:
-    radial-gradient(ellipse at 50% 47%, var(--bg-base) 2%, transparent 59%),
-    radial-gradient(ellipse at 13% 106%, color-mix(in oklch, var(--accent-presence) 13%, transparent), transparent 51%),
-    repeating-radial-gradient(ellipse at 93% -43%, transparent 0 3.75rem, color-mix(in oklch, var(--accent-presence) 8%, transparent) calc(3.75rem + 1px), transparent calc(3.75rem + 2px) 4rem);
+[data-empty-workspace],
+.cave-backdrop-preview[data-style="off"] {
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in oklch, var(--bg-raised) 65%, var(--bg-base)), var(--bg-base) 75%);
 }
 /* Empty chats have no transcript text that needs a glass reading surface. */
 html[data-backdrop-on] .cave-chat-linear [data-empty-workspace] > .cave-chat-thread {
@@ -13,4 +9,12 @@ html[data-backdrop-on] .cave-chat-linear [data-empty-workspace] > .cave-chat-thr
 }
 @media (forced-colors: active) {
   [data-empty-workspace] { background-image: none; }
+}
+
+@media (prefers-reduced-transparency: no-preference) {
+  html[data-backdrop-on] [data-empty-workspace],
+  html[data-backdrop-on] .chat-project-grid,
+  html[data-backdrop-on] .chat-project-pane {
+    background: transparent;
+  }
 }
