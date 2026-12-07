@@ -395,6 +395,10 @@ test("the cycle briefing opens its members and restores keyboard focus", async (
   await dialog.getByRole("button", { name: "Dependency cycle (2)", exact: true }).press("Enter");
   await expect(dialog.getByRole("list", { name: "Dependency cycle members" }).getByRole("listitem")).toHaveCount(2);
   await page.keyboard.press("Escape");
+  const cycleToggle = dialog.getByRole("button", { name: "Dependency cycle (2)", exact: true });
+  await expect(cycleToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(cycleToggle).toBeFocused();
+  await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(inspect).toBeFocused();
 });
