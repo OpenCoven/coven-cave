@@ -334,7 +334,7 @@ test("returning to a historical step rechecks its live project and preserves the
   await replay.getByText("Step history", { exact: true }).focus();
   await expect(play).toBeVisible();
   await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 7 · /);
-  const openLive = replay.getByRole("button", { name: "Return to live step" });
+  const openLive = replay.getByRole("button", { name: "Inspect live task" });
   await openLive.click();
   await expect(replay.getByRole("alert")).toContainText("This step has been removed");
   liveState = "moved";

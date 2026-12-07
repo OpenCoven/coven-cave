@@ -2,7 +2,9 @@
 
 CHART-ROOM-LUCIAN-6c597d988
 
-Val, please relay this packet to Lucian. His external handoff approved the direction and requested changes against the captures at `65491172d`. This follow-up is prepared, not sent. Candidate sign-off is pending.
+Val relayed this packet. Lucian’s receiver-written receipt echoed the marker above. He approved the live Chart Room across desktop, split and phone layouts in light and dark. Replay requires further visual changes. Candidate sign-off remains pending.
+
+Receipt: `/Users/buns/.coven/workspaces/familiars/lucian/handoffs/chart-room-lucian-receipt-v2-20261206.md`. Decision: `/Users/buns/.coven/workspaces/familiars/lucian/deliverables/reviews/2026-12-06-chart-room/REVIEW-v2.md`.
 
 All 16 captures came from the development preview on port 3217 at signed candidate `6c597d988`. Before capture, `git status --short` produced no output. Images were captured outside the worktree, then copied into evidence. The browser used the Cave theme in light and dark mode. It used synthetic Board, familiar and replay responses. The fixture retains the original project, task titles and dependency. Only the first task now requires approval. The original capture fixture explicitly required approval on both tasks.
 

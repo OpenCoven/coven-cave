@@ -168,6 +168,25 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
         return links.length ? [{ step, links }] : [];
       })
     : [], [frame, selected]);
+  const mapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !chosen) return;
+    const reveal = () => {
+      const node = map.querySelector('[aria-pressed="true"]');
+      if (!node) return;
+      const bounds = map.getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      if (box.right > bounds.right) map.scrollLeft += box.right - bounds.right + 8;
+      else if (box.left < bounds.left) map.scrollLeft -= bounds.left - box.left + 8;
+      if (box.bottom > bounds.bottom) map.scrollTop += box.bottom - bounds.bottom + 8;
+      else if (box.top < bounds.top) map.scrollTop -= bounds.top - box.top + 8;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(map);
+    return () => observer.disconnect();
+  }, [chosen, positions]);
   const inspectorSelect = useRef<HTMLSelectElement>(null);
   function inspectRelated(id: string) {
     setPlaying(false);
@@ -223,7 +242,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       <output>{revisionLabel}</output>
     </div>
     <p aria-live={playing ? "off" : "polite"}>{currentSummary}</p>
-    <div className="cr-replay-map" tabIndex={0} onFocusCapture={() => setPlaying(false)} aria-label="Scrollable historical graph">
+    <div ref={mapRef} className="cr-replay-map" tabIndex={0} onFocusCapture={() => setPlaying(false)} aria-label="Scrollable historical graph">
       <svg width={size.width} height={size.height} role="group" aria-label={`Historical graph with ${frame.length} ${frame.length === 1 ? "task" : "tasks"}`}>
         <defs><marker id={arrowId} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto">
           <path d="M0 0 L10 5 L0 10 Z" fill="var(--muted-foreground)"/>
@@ -269,7 +288,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     <label>Inspect a step <select ref={inspectorSelect} value={chosen?.id ?? ""} onChange={e => { setPlaying(false); setSelected(e.target.value); }}>
       <option value="">Choose a step</option>{frame.map(step => <option key={step.id} value={step.id}>{step.title}</option>)}
     </select></label>
-    {chosen && <section aria-label="Recorded step" onFocusCapture={() => setPlaying(false)}><h3>{chosen.title}</h3><Button disabled={openingLive} onClick={() => void returnLive(true)}>Return to live step</Button><p>{chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
+    {chosen && <section aria-label="Recorded step" onFocusCapture={() => setPlaying(false)}><h3>{chosen.title}</h3><Button variant="ghost" disabled={openingLive} onClick={() => void returnLive(true)}>Inspect live task</Button><p>{chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
       <ChartRoomSchedule label="Recorded schedule" startDate={chosen.startDate} endDate={chosen.endDate}/>
       {chosen.handoff && <><p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p><ChartRoomHandoffReference handoff={chosen.handoff} taskId={chosen.id}/></>}
       {(chosen.nextInstruction || chosen.nextActor) && <div role="group" aria-label="Recorded next step">

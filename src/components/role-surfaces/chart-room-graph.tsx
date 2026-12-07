@@ -62,7 +62,7 @@ export function ChartRoomGraph({
   const viewport = useRef<HTMLDivElement>(null);
   const selectedNode = useRef<HTMLButtonElement>(null);
 
-  function fit(selection: boolean, maximumZoom = 1.6) {
+  function fit(selection: boolean, maximumZoom = 1.6, minimumZoom = 0) {
     const frame = viewport.current;
     if (!frame) return;
     const node = selection ? selectedNode.current : null;
@@ -71,9 +71,9 @@ export function ChartRoomGraph({
     const availableWidth = frame.clientWidth - 32;
     const availableHeight = frame.clientHeight - 64;
     if (availableWidth <= 0 || availableHeight <= 0) return;
-    const scale = Math.min(maximumZoom, availableWidth / width, availableHeight / height);
+    const scale = Math.max(minimumZoom, Math.min(maximumZoom, availableWidth / width, availableHeight / height));
     onFit(scale, {
-      x: 16 + (availableWidth - width * scale) / 2 - (node?.offsetLeft ?? 0) * scale,
+      x: 16 + Math.max(0, (availableWidth - width * scale) / 2) - (node?.offsetLeft ?? 0) * scale,
       y: 16 + (availableHeight - height * scale) / 2 - (node?.offsetTop ?? 0) * scale,
     }, { width: frame.clientWidth, height: frame.clientHeight });
   }
@@ -82,7 +82,7 @@ export function ChartRoomGraph({
     const frame = viewport.current;
     if (!frame || steps.length === 0) return;
     if (fittedFrame?.width === frame.clientWidth && fittedFrame.height === frame.clientHeight) return;
-    fit(false, 1);
+    fit(false, 1, frame.clientWidth <= 480 ? 0.75 : 0);
   });
   useEffect(() => {
     const frame = viewport.current;
