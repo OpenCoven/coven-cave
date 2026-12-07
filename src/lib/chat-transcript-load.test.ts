@@ -17,17 +17,10 @@ test("pending history may retain informational notices, but not replace sends, e
   assert.equal(pendingHistorySystemTurns([], []), null, "clear during an initially empty load remains a reset");
 });
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-}
-
 test("network starts immediately alongside cache and never awaits slow decryption", async () => {
   const order: string[] = [];
-  const cache = deferred<string | null>();
-  const network = deferred<string | null>();
+  const cache = Promise.withResolvers<string | null>();
+  const network = Promise.withResolvers<string | null>();
   const painted: string[] = [];
   const load = startChatTranscriptLoad({
     loadNetwork: () => { order.push("network"); return network.promise; },
@@ -43,8 +36,8 @@ test("network starts immediately alongside cache and never awaits slow decryptio
 });
 
 test("fast durable cache paints once while network is pending", async () => {
-  const cache = deferred<string | null>();
-  const network = deferred<string | null>();
+  const cache = Promise.withResolvers<string | null>();
+  const network = Promise.withResolvers<string | null>();
   const painted: string[] = [];
   const load = startChatTranscriptLoad({
     loadNetwork: () => network.promise,
@@ -59,8 +52,8 @@ test("fast durable cache paints once while network is pending", async () => {
 });
 
 test("network failure settles promptly and durable stays available for explicit fallback", async () => {
-  const cache = deferred<string | null>();
-  const network = deferred<string | null>();
+  const cache = Promise.withResolvers<string | null>();
+  const network = Promise.withResolvers<string | null>();
   const painted: string[] = [];
   const load = startChatTranscriptLoad({
     loadNetwork: () => network.promise,
@@ -87,8 +80,8 @@ test("cache failure cannot fail successful network history", async () => {
 
 test("caller ownership guards can refuse cache paint after a live generation or switch", async () => {
   for (const reason of ["live", "switched"]) {
-    const cache = deferred<string | null>();
-    const network = deferred<string | null>();
+    const cache = Promise.withResolvers<string | null>();
+    const network = Promise.withResolvers<string | null>();
     let ownsHistory = true;
     const painted: string[] = [];
     const load = startChatTranscriptLoad({

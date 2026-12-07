@@ -1,5 +1,6 @@
 "use client";
 
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import "@/styles/thread-signal-launch.css";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
@@ -303,12 +304,7 @@ function ThreadSignalsTable({
   }
 
   function toggleRow(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    setSelected((prev) => toggleSetMember(prev, id));
   }
 
   function toggleAll(checked: boolean) {

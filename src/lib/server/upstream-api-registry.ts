@@ -69,16 +69,13 @@ export const UPSTREAM_APIS: readonly UpstreamApiEntry[] = [
       "src/app/api/app/latest-release/route.ts",
       "src/app/api/board/enrich-steps/route.ts",
       "src/app/api/canvas/github-source/route.ts",
-      "src/app/api/github/activity/route.ts",
       "src/app/api/github/assigned/route.ts",
-      "src/app/api/github/checks/route.ts",
       "src/app/api/github/comment/route.ts",
       "src/app/api/github/comments/route.ts",
       "src/app/api/github/commit/route.ts",
       "src/app/api/github/diff/route.ts",
       "src/app/api/github/dispatch/route.ts",
       "src/app/api/github/issue/route.ts",
-      "src/app/api/github/item/route.ts",
       "src/app/api/github/labels/route.ts",
       "src/app/api/github/merge/route.ts",
       "src/app/api/github/pat/route.ts",
@@ -89,12 +86,11 @@ export const UPSTREAM_APIS: readonly UpstreamApiEntry[] = [
       "src/app/api/github/resolve-thread/route.ts",
       "src/app/api/github/review/route.ts",
       "src/app/api/github/runs/route.ts",
-      "src/app/api/github/user/route.ts",
       "src/lib/github-watcher.ts",
       "src/lib/secret-validators.ts",
       "src/lib/server/github-merged.ts",
       "src/lib/server/github-review-revision.ts",
-      "src/lib/server/github-viewer.ts",
+      "src/lib/server/github-rest-read.ts",
       "src/lib/server/pin-sources.ts",
       "src/lib/server/runtime-compatibility-registry.ts",
     ],
@@ -130,9 +126,8 @@ export const UPSTREAM_APIS: readonly UpstreamApiEntry[] = [
     hosts: ["api.openai.com"],
     auth: "vault",
     callers: [
-      "src/app/api/images/generate/route.ts",
-      "src/app/api/projects/icon/route.ts",
       "src/app/api/voice/preview/route.ts",
+      "src/lib/server/image-provider-request.ts",
       "src/lib/voice/openai-realtime.ts",
     ],
   },
@@ -143,8 +138,7 @@ export const UPSTREAM_APIS: readonly UpstreamApiEntry[] = [
     hosts: ["generativelanguage.googleapis.com"],
     auth: "vault",
     callers: [
-      "src/app/api/images/generate/route.ts",
-      "src/app/api/projects/icon/route.ts",
+      "src/lib/server/image-provider-request.ts",
     ],
   },
   {
@@ -261,6 +255,8 @@ export const UPSTREAM_APIS: readonly UpstreamApiEntry[] = [
  */
 export const LINK_ONLY_HOSTS: Readonly<Record<string, string>> = {
   "github.com": "Release pages, repository links and the rss User-Agent string; the API host is api.github.com.",
+  "login.tailscale.com": "Administrator sign-in link for enabling tailnet HTTPS in the mobile handoff error.",
+  "testflight.apple.com": "Optional user-opened iOS install link in mobile handoff metadata.",
   "x.com": "Post permalinks parsed from prose; the API host is api.x.com.",
 };
 

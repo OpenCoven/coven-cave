@@ -1,14 +1,16 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { formatAttachmentBytes } from "../lib/chat-attachments.ts";
 
 const cards = await readFile(new URL("./chat-attachment-cards.tsx", import.meta.url), "utf8");
 const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
 const readerStyles = await readFile(new URL("../styles/chat-attachment-reader.css", import.meta.url), "utf8");
 
-assert.match(cards, /export function formatAttachmentBytes/, "attachment byte formatting has a dedicated presentation boundary");
-assert.match(cards, /if \(size == null\) return "unknown"/, "unknown attachment sizes retain their existing label");
-assert.match(cards, /const units = \["KB", "MB", "GB"\]/, "attachment byte formatting retains GB support");
+assert.match(cards, /export \{ formatAttachmentBytes \}/, "Chat attachments expose the shared display formatter");
+assert.equal(formatAttachmentBytes(undefined), "unknown");
+assert.equal(formatAttachmentBytes(undefined, "unknown size"), "unknown size");
+assert.equal(formatAttachmentBytes(1024 ** 3), "1.0 GB");
 assert.match(cards, /createPortal\([\s\S]*document\.body/, "attachment preview portals outside transcript containing blocks");
 assert.match(cards, /useFocusTrap\(true, dialogRef, \{[\s\S]*?onEscape: onClose,[\s\S]*?portalLayers,[\s\S]*?portalRootId: portalLayerRootId/, "attachment preview includes reader popovers in keyboard focus containment");
 assert.match(cards, /<FocusTrapPortalLayersContext.Provider value=\{portalLayers\}>[\s\S]*?<PortalLayerRootContext.Provider value=\{portalLayerRootId\}>[\s\S]*?<PortalLayerDepthContext.Provider value=\{ownerLayerDepth \+ 1\}>[\s\S]*?<DocumentReader/, "reader menus share the lightbox portal registry and nesting identity");

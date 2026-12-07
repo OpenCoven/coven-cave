@@ -207,13 +207,6 @@ export async function buildCheckpointPatch(
   }
 }
 
-/** Untracked files a checkpoint left out for their size. */
-export function checkpointSkippedOf(patch: string): string[] {
-  const firstDiff = patch.search(/^diff --git /m);
-  const head = firstDiff < 0 ? patch : patch.slice(0, firstDiff);
-  return [...head.matchAll(/^coven-cave checkpoint skipped (".*")$/gm)].map((match) => JSON.parse(match[1]) as string);
-}
-
 /** `git` with `input` on stdin. */
 function gitWithInput(repoRoot: string, args: string[], input: string, env?: Record<string, string>): Promise<void> {
   return new Promise((resolve, reject) => {

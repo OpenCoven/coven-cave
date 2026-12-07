@@ -161,6 +161,15 @@ assert.ok(
   "Craft categories remain available when the Crafts flag is enabled",
 );
 
+const pack = { ...merged[0], id: "knowledge-pack", kind: "knowledge-pack", category: "Knowledge" };
+const mixedCatalog = [...merged, craftOnly, pack];
+assert.deepEqual(filterPlugins(mixedCatalog, { kind: "craft" }), [craftOnly]);
+for (const craftsEnabled of [false, true]) {
+  const visible = visibleMarketplacePlugins(mixedCatalog, craftsEnabled);
+  assert.deepEqual(filterPlugins(visible, { category: "Research Crafts" }), craftsEnabled ? [craftOnly] : []);
+  assert.deepEqual(filterPlugins(visible, { category: "Knowledge" }), [pack]);
+}
+
 // --- requiredConfig + configured + badge state (credential collection) ---
 const rcManifests = {
   github: { userConfig: { github_token: { required: true, sensitive: true, title: "GitHub Token", description: "PAT", env: "GITHUB_PAT" } } },

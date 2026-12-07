@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { consumeProjectFocusPending, markProjectFocusPending } from "@/lib/chat-tab-events";
@@ -82,15 +83,6 @@ function response(body: unknown, status = 200) {
 
 function project(id: string, root: string, name = id) {
   return { id, name, root, repoUrl: null };
-}
-
-function textContent(node: unknown): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textContent).join("");
-  if (node && typeof node === "object" && "children" in node) {
-    return textContent((node as { children: unknown }).children);
-  }
-  return "";
 }
 
 function repairButton(renderer: ReactTestRenderer) {

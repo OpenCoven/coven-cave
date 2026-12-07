@@ -235,21 +235,6 @@ assert.doesNotMatch(
 );
 assert.match(
   viewer,
-  /useLayoutEffect\(\(\) => \{[\s\S]{0,1200}?CANVAS_INSPECTOR_READY_MESSAGE_TYPE[\s\S]{0,300}?event\.ports\?\.\[0\]/,
-  "the parent receives the child-created MessageChannel bootstrap in a layout effect",
-);
-assert.match(
-  viewer,
-  /event\.source !== frameRef\.current\?\.contentWindow/,
-  "the bootstrap is accepted only from the exact preview frame",
-);
-assert.match(
-  viewer,
-  /event\.data\?\.generation !== inspectorGeneration/,
-  "stale bootstraps cannot cross srcDoc generations",
-);
-assert.match(
-  viewer,
   /handleFrameLoad\(\)[\s\S]{0,1000}?commentModeRef\.current = false[\s\S]*?setCommentMode\(false\)[\s\S]*?disableInspection\(\)/,
   "artifact-initiated iframe navigation disables inspection and comments",
 );

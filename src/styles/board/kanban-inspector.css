@@ -155,8 +155,7 @@
 .board-kanban-card-chip-dot { width:5px; height:5px; border-radius:var(--radius-pill); background:currentColor; flex-shrink:0; }
 .board-kanban-card-chip--chat-done { color:var(--color-success); background:color-mix(in oklch,var(--color-success) 10%,transparent); border-color:color-mix(in oklch,var(--color-success) 32%,var(--border-hairline)); }
 .board-kanban-card-chip--chat-failed { color:var(--color-danger); background:color-mix(in oklch,var(--color-danger) 10%,transparent); border-color:color-mix(in oklch,var(--color-danger) 32%,var(--border-hairline)); }
-.board-kanban-card-chip--chat-idle { color:var(--text-secondary); background:var(--bg-elevated); border-color:var(--border-hairline); }
-.board-kanban-card-chip--schedule { color:var(--text-secondary); background:var(--bg-elevated); border-color:var(--border-hairline); }
+.board-kanban-card-chip--chat-idle, .board-kanban-card-chip--schedule { color:var(--text-secondary); background:var(--bg-elevated); border-color:var(--border-hairline); }
 .board-kanban-card-chip--schedule svg { color:var(--text-muted); }
 .board-kanban-card-chip--due-soon { color:var(--color-warning); background:color-mix(in oklch,var(--color-warning) 12%,transparent); border-color:color-mix(in oklch,var(--color-warning) 32%,var(--border-hairline)); }
 .board-kanban-card-chip--due-soon svg { color:var(--color-warning); }

@@ -5,6 +5,7 @@ import {
   normalizeChatAttentionOperationLineage,
   type ChatAttention,
 } from "./chat-attention.ts";
+import { setNewestMapEntry, trimOldestMapEntries } from "./ordered-map-cache.ts";
 import type { SessionRow } from "./types.ts";
 
 type PendingProjection = {
@@ -68,13 +69,16 @@ function tombstoneKey(sessionId: string, operationId: string): string {
   return `${sessionId.length}:${sessionId}${operationId}`;
 }
 
-function tombstonesForState(state: ChatAttentionProjectionState): Map<string, true> {
-  let tombstones = chatAttentionTombstones.get(state);
-  if (!tombstones) {
-    tombstones = new Map();
-    chatAttentionTombstones.set(state, tombstones);
+function projectionCacheFor<Value>(
+  caches: WeakMap<ChatAttentionProjectionState, Map<string, Value>>,
+  state: ChatAttentionProjectionState,
+): Map<string, Value> {
+  let cache = caches.get(state);
+  if (!cache) {
+    cache = new Map();
+    caches.set(state, cache);
   }
-  return tombstones;
+  return cache;
 }
 
 function tombstoneChatAttentionOperation(
@@ -82,15 +86,10 @@ function tombstoneChatAttentionOperation(
   sessionId: string,
   operationId: string,
 ): void {
-  const tombstones = tombstonesForState(state);
+  const tombstones = projectionCacheFor(chatAttentionTombstones, state);
   const key = tombstoneKey(sessionId, operationId);
-  tombstones.delete(key);
-  tombstones.set(key, true);
-  while (tombstones.size > CHAT_ATTENTION_TOMBSTONE_LIMIT) {
-    const oldestKey = tombstones.keys().next().value;
-    if (oldestKey === undefined) break;
-    tombstones.delete(oldestKey);
-  }
+  setNewestMapEntry(tombstones, key, true);
+  trimOldestMapEntries(tombstones, CHAT_ATTENTION_TOMBSTONE_LIMIT);
 }
 
 // Insertion order alone can't survive an operation's removal from the live
@@ -128,32 +127,16 @@ const chatAttentionCausalEvidence = new WeakMap<
   Map<string, ChatAttentionCausalEvidence>
 >();
 
-function causalEvidenceForState(
-  state: ChatAttentionProjectionState,
-): Map<string, ChatAttentionCausalEvidence> {
-  let evidence = chatAttentionCausalEvidence.get(state);
-  if (!evidence) {
-    evidence = new Map();
-    chatAttentionCausalEvidence.set(state, evidence);
-  }
-  return evidence;
-}
-
 function recordChatAttentionCausalEvidence(
   state: ChatAttentionProjectionState,
   sessionId: string,
   operationId: string,
   entry: ChatAttentionCausalEvidence,
 ): void {
-  const evidence = causalEvidenceForState(state);
+  const evidence = projectionCacheFor(chatAttentionCausalEvidence, state);
   const key = tombstoneKey(sessionId, operationId);
-  evidence.delete(key);
-  evidence.set(key, entry);
-  while (evidence.size > CHAT_ATTENTION_CAUSAL_EVIDENCE_LIMIT) {
-    const oldestKey = evidence.keys().next().value;
-    if (oldestKey === undefined) break;
-    evidence.delete(oldestKey);
-  }
+  setNewestMapEntry(evidence, key, entry);
+  trimOldestMapEntries(evidence, CHAT_ATTENTION_CAUSAL_EVIDENCE_LIMIT);
 }
 
 function chatAttentionCausalEvidenceFor(
@@ -198,31 +181,15 @@ const lastKnownCanonicalAttention = new WeakMap<
   Map<string, CanonicalAttentionTrackerEntry>
 >();
 
-function canonicalAttentionTrackerFor(
-  state: ChatAttentionProjectionState,
-): Map<string, CanonicalAttentionTrackerEntry> {
-  let tracker = lastKnownCanonicalAttention.get(state);
-  if (!tracker) {
-    tracker = new Map();
-    lastKnownCanonicalAttention.set(state, tracker);
-  }
-  return tracker;
-}
-
 function trackCanonicalAttention(
   state: ChatAttentionProjectionState,
   sessionId: string,
   attention: ChatAttention,
   scopeKey: string,
 ): void {
-  const tracker = canonicalAttentionTrackerFor(state);
-  tracker.delete(sessionId);
-  tracker.set(sessionId, { attention, scopeKey });
-  while (tracker.size > CHAT_ATTENTION_CANONICAL_TRACKER_LIMIT) {
-    const oldestSessionId = tracker.keys().next().value;
-    if (oldestSessionId === undefined) break;
-    tracker.delete(oldestSessionId);
-  }
+  const tracker = projectionCacheFor(lastKnownCanonicalAttention, state);
+  setNewestMapEntry(tracker, sessionId, { attention, scopeKey });
+  trimOldestMapEntries(tracker, CHAT_ATTENTION_CANONICAL_TRACKER_LIMIT);
 }
 
 function forgetLastKnownCanonicalAttention(state: ChatAttentionProjectionState, sessionId: string): void {
@@ -246,19 +213,8 @@ function trackOrForgetCanonicalAttention(
 
 const sessionBucketAccessOrder = new WeakMap<ChatAttentionProjectionState, Map<string, true>>();
 
-function sessionBucketAccessOrderFor(state: ChatAttentionProjectionState): Map<string, true> {
-  let accessOrder = sessionBucketAccessOrder.get(state);
-  if (!accessOrder) {
-    accessOrder = new Map();
-    sessionBucketAccessOrder.set(state, accessOrder);
-  }
-  return accessOrder;
-}
-
 function touchSessionProjectionBucket(state: ChatAttentionProjectionState, sessionId: string): void {
-  const accessOrder = sessionBucketAccessOrderFor(state);
-  accessOrder.delete(sessionId);
-  accessOrder.set(sessionId, true);
+  setNewestMapEntry(projectionCacheFor(sessionBucketAccessOrder, state), sessionId, true);
 }
 
 function dropSessionProjectionBucket(state: ChatAttentionProjectionState, sessionId: string): void {
@@ -315,7 +271,7 @@ function evictOldestSessionOperations(
 }
 
 function evictOldestSessionProjectionBuckets(state: ChatAttentionProjectionState): void {
-  const accessOrder = sessionBucketAccessOrderFor(state);
+  const accessOrder = projectionCacheFor(sessionBucketAccessOrder, state);
   while (state.size > CHAT_ATTENTION_SESSION_BUCKET_LIMIT) {
     let oldestSessionId: string | undefined;
     let oldestPendingSessionId: string | undefined;
@@ -365,6 +321,15 @@ export function isCurrentSessionListRequest(args: {
     args.capturedScopeKey === args.currentScopeKey;
 }
 
+/** Use a canonical pending state ahead of the event's possibly stale snapshot. */
+export function chooseChatAttentionClearBaseline(
+  accepted: ChatAttention | null | undefined,
+  eventBaseline: ChatAttention | null | undefined,
+): ChatAttention | null | undefined {
+  if (accepted && accepted.state !== "none") return accepted;
+  return eventBaseline ?? accepted;
+}
+
 export function recordChatAttentionClear(
   state: ChatAttentionProjectionState,
   sessionId: string,
@@ -390,7 +355,7 @@ export function recordChatAttentionClear(
   }
   const hasCanonicalAttention = canonicalAttention != null;
   const normalizedCanonical = hasCanonicalAttention ? normalizeAttentionSnapshot(canonicalAttention) : null;
-  const canonicalTracker = canonicalAttentionTrackerFor(state);
+  const canonicalTracker = projectionCacheFor(lastKnownCanonicalAttention, state);
   // The caller may already be looking at a projected "none", so overlap cases
   // must prefer the last accepted canonical row over event-carried fallback
   // evidence. The event baseline is only for cases where no accepted evidence
@@ -556,7 +521,7 @@ export function applyChatAttentionProjections(
   responseRequestId: number,
   currentScopeKey?: string,
 ): SessionRow[] {
-  const canonicalTracker = canonicalAttentionTrackerFor(state);
+  const canonicalTracker = projectionCacheFor(lastKnownCanonicalAttention, state);
   let changed = false;
   const projectedRows = rows.map((row) => {
     // Normalize once so every read below is safe even for rows whose list

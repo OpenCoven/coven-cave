@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
+import { createWebGlProgram } from '@/lib/webgl-program';
 import './GradientWaves.css';
 
 const ROOT = 'gradient-waves-container';
@@ -195,19 +196,6 @@ const parseColor = (value, fallback) => {
   return [Number(match[1]) / 255, Number(match[2]) / 255, Number(match[3]) / 255];
 };
 
-const compile = (gl, type, source) => {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.error(gl.getShaderInfoLog(shader));
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-};
-
 const rayAt = (point, aspect, s, look) => {
   const uvx = (point[0] - 0.5) * aspect;
   const uvy = point[1] - 0.5;
@@ -334,21 +322,8 @@ export default function GradientWaves({
       canvas.remove();
       return undefined;
     }
-    const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
-    const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
-    const program = gl.createProgram();
-    if (!vertex || !fragment || !program) {
-      canvas.remove();
-      return undefined;
-    }
-    gl.attachShader(program, vertex);
-    gl.attachShader(program, fragment);
-    gl.bindAttribLocation(program, 0, 'aPosition');
-    gl.linkProgram(program);
-    gl.deleteShader(vertex);
-    gl.deleteShader(fragment);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      gl.deleteProgram(program);
+    const program = createWebGlProgram(gl, VERTEX, FRAGMENT, { positionAttribute: 'aPosition', logShaderErrors: true });
+    if (!program) {
       canvas.remove();
       return undefined;
     }

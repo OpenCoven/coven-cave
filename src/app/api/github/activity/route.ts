@@ -29,14 +29,13 @@ import {
 } from "@/lib/github-activity";
 import { resolveGitHubToken } from "@/lib/github-token";
 import { summarizeChecks, type CheckSummary } from "@/lib/github-checks";
-import { upstreamFetch } from "@/lib/server/upstream-fetch";
+import { GITHUB_API_ORIGIN, readGitHubRest } from "@/lib/server/github-rest-read";
 import { login as loginField } from "@/lib/server/upstream-answer";
 import { resolveSecret } from "@/lib/vault";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const GH = "https://api.github.com";
 // Cap per-PR check enrichment so a long PR list can't blow the rate budget.
 const CHECK_ENRICH_CAP = 15;
 const CHECK_ENRICH_CONCURRENCY = 3;
@@ -134,17 +133,11 @@ function githubResponseMessage(data: unknown): string | null {
 }
 
 async function ghFetch(path: string, token: string | null, signal?: AbortSignal) {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await upstreamFetch("github", `${GH}${path}`, { headers, cache: "no-store", signal });
+  const { res, data } = await readGitHubRest(path, token, { signal });
   const rateRemaining = Number(res.headers.get("x-ratelimit-remaining") ?? -1);
   const rateLimit = Number(res.headers.get("x-ratelimit-limit") ?? -1);
   const retryAfter = res.headers.get("retry-after");
   const rateLimitReset = res.headers.get("x-ratelimit-reset");
-  const data = await res.json().catch(() => null);
   return { res, data, rateRemaining, rateLimit, retryAfter, rateLimitReset };
 }
 
@@ -235,7 +228,7 @@ function nextGitHubPagePath(link: string | null): string | null {
   if (!nextUrl) return null;
   try {
     const parsed = new URL(nextUrl);
-    return parsed.origin === GH ? `${parsed.pathname}${parsed.search}` : null;
+    return parsed.origin === GITHUB_API_ORIGIN ? `${parsed.pathname}${parsed.search}` : null;
   } catch {
     return null;
   }

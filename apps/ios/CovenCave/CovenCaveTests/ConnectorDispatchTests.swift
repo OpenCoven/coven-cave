@@ -2,28 +2,9 @@ import Foundation
 import XCTest
 @testable import CovenCave
 
-/// Captures every `POST /api/chat/send` body and refuses it, so a dispatch
-/// ends after one request and the test can read what went over the wire.
-private final class ConnectorSendCaptureURLProtocol: URLProtocol {
-    nonisolated(unsafe) static var sentBodies: [[String: Any]] = []
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-
-    override func startLoading() {
-        if request.httpMethod == "POST", request.url?.path == "/api/chat/send",
-           let data = try? request.bodyDataForTesting(),
-           let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            Self.sentBodies.append(body)
-        }
-        let response = HTTPURLResponse(url: request.url!, statusCode: 400, httpVersion: nil,
-                                       headerFields: ["Content-Type": "application/json"])!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(#"{"error":"refused by the test"}"#.utf8))
-        client?.urlProtocolDidFinishLoading(self)
-    }
-
-    override func stopLoading() {}
+private final class ConnectorSendCaptureURLProtocol: ChatSendCaptureURLProtocol {
+    private static let buffer = Capture()
+    override class var capture: Capture { buffer }
 }
 
 /// Per-chat connectors (#5845; Val, 19 November): the chat keeps the
@@ -34,19 +15,12 @@ private final class ConnectorSendCaptureURLProtocol: URLProtocol {
 final class ConnectorDispatchTests: XCTestCase {
     override func setUp() {
         super.setUp()
-        ConnectorSendCaptureURLProtocol.sentBodies = []
+        ConnectorSendCaptureURLProtocol.capture.reset()
     }
 
     override func tearDown() {
-        ConnectorSendCaptureURLProtocol.sentBodies = []
+        ConnectorSendCaptureURLProtocol.capture.reset()
         super.tearDown()
-    }
-
-    private func client() -> CaveClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [ConnectorSendCaptureURLProtocol.self]
-        return CaveClient(connection: CaveConnection(host: "http://cave.test:3000"),
-                          session: URLSession(configuration: configuration))
     }
 
     private func thread(messages: [DisplayMessage] = []) -> ChatThread {
@@ -56,10 +30,10 @@ final class ConnectorDispatchTests: XCTestCase {
     }
 
     private func firstSentBody(file: StaticString = #filePath, line: UInt = #line) async throws -> [String: Any] {
-        for _ in 0..<200 where ConnectorSendCaptureURLProtocol.sentBodies.isEmpty {
+        for _ in 0..<200 where ConnectorSendCaptureURLProtocol.capture.isEmpty {
             try await Task.sleep(for: .milliseconds(10))
         }
-        return try XCTUnwrap(ConnectorSendCaptureURLProtocol.sentBodies.first,
+        return try XCTUnwrap(ConnectorSendCaptureURLProtocol.capture.first,
                              "the turn reached the send route", file: file, line: line)
     }
 
@@ -119,7 +93,7 @@ final class ConnectorDispatchTests: XCTestCase {
                   liveDispatchLeaseIsCurrent: { true },
                   persistBeforeDispatch: { true },
                   persistAfterRollback: { true },
-                  client: client()) {}
+                  client: ConnectorSendCaptureURLProtocol.makeClient()) {}
 
         let body = try await firstSentBody()
         XCTAssertEqual(body["connectors"] as? [String], ["github", "asana"])
@@ -149,7 +123,7 @@ final class ConnectorDispatchTests: XCTestCase {
         chat.setConnector("github", enabled: true)
 
         let task = try XCTUnwrap(chat.retry(
-            chat.messages[1].id, client: client(),
+            chat.messages[1].id, client: ConnectorSendCaptureURLProtocol.makeClient(),
             liveDispatchLeaseIsCurrent: { true },
             persistAfterRefusal: { true },
             onRefusal: {},
@@ -168,7 +142,7 @@ final class ConnectorDispatchTests: XCTestCase {
         chat.setConnector("github", enabled: true)
 
         let task = try XCTUnwrap(chat.retry(
-            chat.messages[1].id, client: client(),
+            chat.messages[1].id, client: ConnectorSendCaptureURLProtocol.makeClient(),
             liveDispatchLeaseIsCurrent: { true },
             persistAfterRefusal: { true },
             onRefusal: {},
@@ -188,7 +162,7 @@ final class ConnectorDispatchTests: XCTestCase {
         let chat = thread(messages: [queued])
 
         await chat.replayQueued(
-            client: client(),
+            client: ConnectorSendCaptureURLProtocol.makeClient(),
             onConnectionFailure: { _ in },
             dispatchLeaseIsCurrent: { true },
             targetAccessIsCurrent: { _, _ in true },

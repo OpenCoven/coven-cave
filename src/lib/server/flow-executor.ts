@@ -15,7 +15,6 @@ import {
   type DaemonResponse,
   type DaemonTarget,
 } from "@/lib/coven-daemon";
-import { catalogNode } from "@/lib/flow/flow-catalog";
 import {
   flowRunRedactsData,
   type FlowDoc,
@@ -29,15 +28,13 @@ import {
   type FlowTriggerInput,
 } from "@/lib/flow/flow-compile";
 import { flowMissingRequiredInputs } from "@/lib/required-inputs";
-import { realpath, stat } from "node:fs/promises";
-import { familiarWorkspace } from "@/lib/coven-paths";
-import { isValidFamiliarId } from "@/lib/server/familiar-id";
-import { extractFlowCustomData } from "@/lib/flow/flow-execution-data";
-import type { FlowRunRecord, FlowRunStepStatus } from "@/lib/flows";
+import { extractFlowCustomData, initialFlowRunSteps } from "@/lib/flow/flow-execution-data";
+import type { FlowRunRecord } from "@/lib/flows";
 import { recordFlowRun, updateFlowRun } from "@/lib/server/flow-store";
 import { prepareLocalCodexLaunch } from "@/lib/server/local-codex-launch";
 import { emitFlowRunAttention } from "@/lib/server/flow-attention";
 import {
+  copilotFamiliarWorkspaceAddDirs,
   startCopilotFlowRunWithTransportBoundary,
 } from "@/lib/server/flow-copilot-session";
 import {
@@ -143,51 +140,6 @@ function flowFamiliar(flow: FlowDoc): string | null {
     if (typeof familiar === "string" && familiar.trim()) return familiar.trim();
   }
   return null;
-}
-
-/**
- * The familiar's own workspace as a harness-level trust grant for the direct
- * copilot flow spawn. Flow prompts direct familiars to write memory and
- * self-reports into their workspace, but the spawn cwd is the project root —
- * and a non-interactive run can't prompt for permission, so every access to
- * an untrusted workspace hard-fails (the recurring "filesystem access to own
- * workspace" familiar self-report). Resolved conservatively: strict slug id,
- * an existing real directory, and never the spawn cwd itself (cave-n1yc).
- */
-async function flowFamiliarAddDirs(
-  familiarId: string | null,
-  projectRoot: string,
-): Promise<string[]> {
-  if (!familiarId || !isValidFamiliarId(familiarId)) return [];
-  try {
-    const workspace = await realpath(await familiarWorkspace(familiarId));
-    if (!(await stat(workspace)).isDirectory()) return [];
-    let root = projectRoot;
-    try {
-      root = await realpath(projectRoot);
-    } catch {
-      /* keep the normalized form for comparison */
-    }
-    return workspace === root ? [] : [workspace];
-  } catch {
-    return [];
-  }
-}
-
-function initialFlowRunStepStatus(
-  flow: FlowDoc,
-  stepId: string,
-  seenActiveAgentStep: { value: boolean },
-): FlowRunStepStatus {
-  const node = flow.nodes.find((item) => item.id === stepId);
-  const def = node ? catalogNode(node.type) : undefined;
-  if (def?.isTrigger) return "succeeded";
-  if (node?.type.startsWith("input.")) return "succeeded";
-  if (!seenActiveAgentStep.value) {
-    seenActiveAgentStep.value = true;
-    return "running";
-  }
-  return "pending";
 }
 
 export async function startFlowSession(
@@ -362,10 +314,8 @@ export async function startFlowSession(
     ]);
 
     const order = options.targetNodeId ? flowPartialExecutionOrder(flow, options.targetNodeId) : flowExecutionOrder(flow);
-    const byId = new Map(flow.nodes.map((node) => [node.id, node]));
     const customData = extractFlowCustomData(flow);
     const redacted = flowRunRedactsData(flow, options.mode ?? "manual");
-    const seenActiveAgentStep = { value: false };
     const run = await recordFlowRun({
       flowId: flow.id,
       flowName: flow.name,
@@ -375,11 +325,7 @@ export async function startFlowSession(
       ...(Object.keys(customData).length > 0 ? { customData } : {}),
       ...(redacted ? { redacted: true } : {}),
       startedAt: new Date().toISOString(),
-      steps: order.map((stepId) => ({
-        id: stepId,
-        type: byId.get(stepId)?.type ?? "unknown",
-        status: initialFlowRunStepStatus(flow, stepId, seenActiveAgentStep),
-      })),
+      steps: initialFlowRunSteps(flow, order),
       summary: `agent session ${sessionId.slice(0, 8)}`,
       source: "cave",
       sessionId,
@@ -421,7 +367,7 @@ export async function startFlowSession(
       capability.launchCommand,
     );
     if (spec) {
-      const familiarAddDirs = await flowFamiliarAddDirs(familiarId, projectRoot);
+      const familiarAddDirs = await copilotFamiliarWorkspaceAddDirs(familiarId, projectRoot);
       if (options.publishSessionOwner && !await researchSessionOwnerWriteRootsArePrivate([
         projectRoot,
         ...(options.addDirs ?? []),

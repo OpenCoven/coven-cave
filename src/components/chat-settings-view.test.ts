@@ -53,7 +53,7 @@ assert.match(
 );
 assert.match(
   settingsView,
-  /method: "PATCH",[\s\S]*?JSON\.stringify\(\{ chatAutoArchive: patch \}\)/,
+  /fetch\("\/api\/config", \{\s*method: "PATCH",[\s\S]*?body: JSON\.stringify\(patch\)/,
   "settings view persists partial policies through the config PATCH merge",
 );
 
@@ -93,7 +93,7 @@ assert.match(
 // A failed save must not lie about state: revert the optimistic change.
 assert.match(
   settingsView,
-  /\.catch\(\(\) => \{\s*setPolicy\(previous\);/,
+  /persistPolicy\(\{ chatAutoArchive: patch \}, \(\) => setPolicy\(previous\)\);/,
   "failed PATCHes revert the optimistic policy update",
 );
 
@@ -105,7 +105,7 @@ assert.match(
 );
 assert.match(
   settingsView,
-  /JSON\.stringify\(\{ chatAutoRename: patch \}\)/,
+  /persistPolicy\(\{ chatAutoRename: patch \}, \(\) => setRenamePolicy\(previous\)\);/,
   "auto-rename edits persist through the same config PATCH merge",
 );
 for (const field of ["enabled", "everyTurns", "preserveManualTitles"]) {
@@ -117,7 +117,7 @@ for (const field of ["enabled", "everyTurns", "preserveManualTitles"]) {
 }
 assert.match(
   settingsView,
-  /\.catch\(\(\) => \{\s*setRenamePolicy\(previous\);/,
+  /\.catch\(\(\) => \{\s*restore\(\);\s*setSaveState\("error"\);/,
   "failed auto-rename PATCHes revert the optimistic update",
 );
 assert.match(settingsView, /Auto-rename/, "the auto-rename card is labeled");

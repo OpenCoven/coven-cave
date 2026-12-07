@@ -375,18 +375,21 @@ function optional<T>(
   return parser(record[key], childPath(path, key));
 }
 
-function parseStringArray(
+type ProtocolArrayOptions = { nonEmpty?: boolean; unique?: boolean };
+
+function parseProtocolArray<T extends string>(
   value: unknown,
   path: string,
   label: string,
-  { nonEmpty = false, unique = true }: { nonEmpty?: boolean; unique?: boolean } = {},
-): ProtocolParseResult<string[]> {
+  parseItem: (value: unknown, path: string, label: string) => ProtocolParseResult<T>,
+  { nonEmpty = false, unique = true }: ProtocolArrayOptions = {},
+): ProtocolParseResult<T[]> {
   if (!Array.isArray(value)) return fail("invalid_type", path, `${label} must be an array`);
   if (nonEmpty && value.length === 0) return fail("invalid_value", path, `${label} must not be empty`);
-  const result: string[] = [];
+  const result: T[] = [];
   const seen = new Set<string>();
   for (const [index, item] of value.entries()) {
-    const parsed = identifier(item, indexPath(path, index), `${label} item`);
+    const parsed = parseItem(item, indexPath(path, index), `${label} item`);
     if (!parsed.ok) return parsed;
     if (unique) {
       if (seen.has(parsed.value)) return fail("invalid_value", indexPath(path, index), `${label} must not contain duplicates`);
@@ -397,24 +400,22 @@ function parseStringArray(
   return pass(result);
 }
 
+function parseStringArray(
+  value: unknown,
+  path: string,
+  label: string,
+  options?: ProtocolArrayOptions,
+): ProtocolParseResult<string[]> {
+  return parseProtocolArray(value, path, label, identifier, options);
+}
+
 function parseEnumArray<const T extends readonly string[]>(
   value: unknown,
   allowed: T,
   path: string,
   label: string,
 ): ProtocolParseResult<T[number][]> {
-  if (!Array.isArray(value)) return fail("invalid_type", path, `${label} must be an array`);
-  if (value.length === 0) return fail("invalid_value", path, `${label} must not be empty`);
-  const result: T[number][] = [];
-  const seen = new Set<string>();
-  for (const [index, item] of value.entries()) {
-    const parsed = enumValue(item, allowed, indexPath(path, index), `${label} item`);
-    if (!parsed.ok) return parsed;
-    if (seen.has(parsed.value)) return fail("invalid_value", indexPath(path, index), `${label} must not contain duplicates`);
-    seen.add(parsed.value);
-    result.push(parsed.value);
-  }
-  return pass(result);
+  return parseProtocolArray(value, path, label, (item, itemPath, itemLabel) => enumValue(item, allowed, itemPath, itemLabel), { nonEmpty: true });
 }
 
 function prepare(value: unknown, path: string): ProtocolParseResult<Record<string, unknown>> {

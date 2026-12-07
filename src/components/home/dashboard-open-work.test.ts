@@ -1,13 +1,13 @@
 // @ts-nocheck
 // Pure derivations for the Home dashboard's Open-work board (launcher 3a).
 import assert from "node:assert/strict";
+import { runningTimeoutBadge } from "../../lib/board-running-timeout.ts";
 import {
   filterFamiliarOwned,
   filterOpenWork,
   openWorkCounts,
   openWorkPriorityLabel,
   openWorkRows,
-  runningTimeoutBadge,
   OPEN_WORK_FILTERS,
 } from "./dashboard-open-work.ts";
 

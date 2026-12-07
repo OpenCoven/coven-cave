@@ -19,17 +19,6 @@ final class LaunchThreadIntentTests: XCTestCase {
         AppModel(defaults: defaults, restoreLocalState: false)
     }
 
-    private func project(_ id: String, _ name: String) -> ProjectInfo {
-        ProjectInfo(
-            id: id,
-            name: name,
-            root: "/repos/\(id)",
-            color: nil,
-            updatedAt: nil,
-            access: nil
-        )
-    }
-
     func testPendingThreadNavigationWaitsForHydrationAndConsumesOnlyOnce() {
         let app = makeApp()
         let expectedIntent = ProjectNavigationIntent(
@@ -77,7 +66,7 @@ final class LaunchThreadIntentTests: XCTestCase {
     func testWarmTaskDeepLinkIsRejectedAsDesktopOnlyEvenWhenHydrated() throws {
         let app = makeApp()
         app.selectedTab = .settings
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let target = BoardCard(
             id: "warm-task",
             title: "Warm task",

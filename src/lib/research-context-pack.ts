@@ -176,14 +176,6 @@ export function contextPackResourceId(
 
 // ── Parsers ────────────────────────────────────────────────────────────────
 
-function hasOwn(record: Record<string, unknown>, key: string): boolean {
-  return Object.prototype.hasOwnProperty.call(record, key);
-}
-
-function childPath(path: string, key: string): string {
-  return `${path}.${key}`;
-}
-
 function parseText(value: unknown, path: string, label: string, maxChars: number): ProtocolParseResult<string> {
   if (typeof value !== "string" || value.length === 0 || value.length > maxChars) {
     return fail("invalid_value", path, `${label} must be a 1..=${maxChars} character string`);
@@ -443,5 +435,3 @@ export function parseContextPackPreviewV1(value: unknown): ProtocolParseResult<C
     requiresConfirmation: value.requiresConfirmation,
   });
 }
-
-export { hasOwn, childPath };

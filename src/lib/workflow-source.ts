@@ -1,3 +1,4 @@
+import { createTransactionQueue } from "./server/atomic-write.ts";
 import { chmod, copyFile, mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -604,12 +605,7 @@ async function removeStoredWorkflowFiles(storage: WorkflowStorageScope, source: 
 
 // Writes are serialized through a promise chain (same pattern as cave-inbox)
 // so concurrent saves cannot interleave partial file states.
-let workflowWriteChain: Promise<unknown> = Promise.resolve();
-function withWorkflowWriteLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = workflowWriteChain.then(fn, fn);
-  workflowWriteChain = next.catch(() => undefined);
-  return next;
-}
+const withWorkflowWriteLock = createTransactionQueue();
 
 /**
  * Persist a manifest as `<id>.yaml` under {@link workflowsDir}. The manifest

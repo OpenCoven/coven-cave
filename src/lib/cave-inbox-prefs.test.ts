@@ -9,37 +9,22 @@ const src = readFileSync(new URL("./cave-inbox-prefs.ts", import.meta.url), "utf
 // PATCHes (mute toggle from two surfaces, rapid toggles) last-writer-wins and
 // silently dropped a change. A globalThis promise-chain (like withInboxLock)
 // serializes them.
-assert.match(src, /var __inboxPrefsWriteChain: Promise<unknown> \| undefined/, "a hot-reload-safe prefs write chain exists on globalThis");
-assert.match(
-  src,
-  /function withPrefsLock<T>\(fn: \(\) => Promise<T>\): Promise<T> \{[\s\S]*?__inboxPrefsWriteChain[\s\S]*?prev\.then\(fn, fn\)/,
-  "withPrefsLock chains each mutation after the previous",
-);
+assert.match(src, /import \{ runProcessWrite \} from "\.\/server\/keyed-transaction-lock\.ts";/);
+assert.match(src, /return runProcessWrite\("__inboxPrefsWriteChain", async \(\) => \{/);
+const lock = readFileSync(new URL("./server/keyed-transaction-lock.ts", import.meta.url), "utf8");
+assert.match(lock, /const processWriteChains = globalThis/, "a hot-reload-safe write chain exists on globalThis");
+assert.match(lock, /const previous = processWriteChains\[key\] \?\? Promise\.resolve\(\)/);
+assert.match(lock, /const next = previous\.then\(operation, operation\)/, "later mutations run even after a failure");
+assert.match(lock, /processWriteChains\[key\] = next\.catch\(\(\) => undefined\)/);
 
-// The actual load→merge→save is the *unlocked* internal; the exported patchPrefs
-// wraps it in the lock.
-assert.match(src, /async function patchPrefsUnlocked\(/, "the raw read-modify-write is an unlocked internal");
 assert.match(
   src,
-  /export function patchPrefs\([\s\S]*?return withPrefsLock\(\(\) => patchPrefsUnlocked\(patch\)\)/,
-  "patchPrefs runs its read-modify-write under the lock",
+  /function updatePrefs\([\s\S]*?runProcessWrite\("__inboxPrefsWriteChain", async \(\) => \{\s*const current = await loadPrefs\(\);\s*const patch = update\(current\);[\s\S]*?await savePrefs\(next\)/,
+  "one locked read, merge, and save applies every preference patch",
 );
-
-// toggleMute reads the current set AND writes under ONE lock acquisition (else two
-// toggles read the same set and one flip is lost), using the unlocked inner patch
-// to avoid re-entrant deadlock on the single-acquisition chain.
-assert.match(
-  src,
-  /export function toggleMute\([\s\S]*?return withPrefsLock\(async \(\) => \{[\s\S]*?loadPrefs\(\)[\s\S]*?patchPrefsUnlocked\(/,
-  "toggleMute takes the lock once and reads+writes atomically via the unlocked patch",
-);
-
-// Kind muting (cave-uu2d) follows the same atomicity contract as familiar muting.
-assert.match(
-  src,
-  /export function toggleMuteKind\([\s\S]*?return withPrefsLock\(async \(\) => \{[\s\S]*?loadPrefs\(\)[\s\S]*?patchPrefsUnlocked\(/,
-  "toggleMuteKind takes the lock once and reads+writes atomically via the unlocked patch",
-);
+assert.match(src, /export function patchPrefs\(patch: PrefsPatch\)[\s\S]*?return updatePrefs\(\(\) => patch\)/);
+assert.match(src, /export function toggleMute\(familiarId: string\)[\s\S]*?return updatePrefs\(\(current\) => \(\{ mutedFamiliars: \[\.\.\.toggleSetMember\(current\.mutedFamiliars, familiarId\)/);
+assert.match(src, /export function toggleMuteKind\(kind: MutableKind\)[\s\S]*?return updatePrefs\(\(current\) => \(\{ mutedKinds: \[\.\.\.toggleSetMember\(current\.mutedKinds, kind\)/);
 
 // mutedKinds is validated on BOTH load and patch — a hand-edited prefs file or
 // a stale client can't persist kinds the delivery gate doesn't know (and

@@ -1,5 +1,6 @@
 "use client";
 
+import { asciiSlug } from "@/lib/ascii-slug";
 import { Button as CaveAction } from "@/components/ui/button";
 import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import "@/styles/chat-spec-card.css";
@@ -26,11 +27,7 @@ import { MarkdownBlock } from "@/components/message-bubble";
 const HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6";
 
 export function readerExportFilename(title: string, fallback: string): string {
-  const slug = title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
+  const slug = asciiSlug(title).slice(0, 64);
   return `${slug || fallback}.md`;
 }
 

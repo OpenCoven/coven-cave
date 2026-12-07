@@ -10,9 +10,7 @@ import type { Familiar, SessionRow } from "@/lib/types";
 import { FamiliarIcon } from "@/components/familiar-icon";
 import { ProjectPickerPopover } from "@/components/project-picker";
 import { Popover, PopoverBody, PopoverItem, PopoverLabel, PopoverSeparator } from "@/components/ui/popover";
-
-const ENABLED_MENU_ITEM_SELECTOR =
-  '[role="menuitem"]:not(:disabled):not([aria-disabled="true"]), [role="menuitemradio"]:not(:disabled):not([aria-disabled="true"]), [role="menuitemcheckbox"]:not(:disabled):not([aria-disabled="true"])';
+import { useMenuKeyboard } from "@/components/ui/use-menu-keyboard";
 
 /** Slim overflow kebab (cave-zolo): secondary tools, plus Delete in its own
  *  danger section (#5953). Archive and the voice call are direct header
@@ -71,8 +69,6 @@ export function SessionOverflowMenu({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [showThinking, setShowThinking] = useShowThinking();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const keyboardOpenRequested = useRef(false);
   const activeProject =
     (projectId ? chatProjectById(projectId, projects) : projects[0]) ?? null;
 
@@ -95,61 +91,7 @@ export function SessionOverflowMenu({
     setOpen(next);
   }, []);
 
-  const getEnabledItems = useCallback(
-    () =>
-      Array.from(
-        menuRef.current?.querySelectorAll<HTMLElement>(ENABLED_MENU_ITEM_SELECTOR) ?? [],
-      ),
-    [],
-  );
-
-  const focusFirstEnabledItem = useCallback(() => {
-    keyboardOpenRequested.current = false;
-    getEnabledItems()[0]?.focus();
-  }, [getEnabledItems]);
-
-  useEffect(() => {
-    if (!open || !keyboardOpenRequested.current) return;
-    const focusFrame = requestAnimationFrame(focusFirstEnabledItem);
-    return () => cancelAnimationFrame(focusFrame);
-  }, [focusFirstEnabledItem, open]);
-
-  const onTriggerKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
-        keyboardOpenRequested.current = true;
-        e.stopPropagation();
-      }
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        if (open) {
-          requestAnimationFrame(focusFirstEnabledItem);
-        } else {
-          setSessionMenuOpen(true);
-        }
-      }
-    },
-    [focusFirstEnabledItem, open, setSessionMenuOpen],
-  );
-
-  const onBodyKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
-      const items = getEnabledItems();
-      if (items.length === 0) return;
-      e.preventDefault();
-      e.stopPropagation();
-
-      const currentIndex = items.indexOf(document.activeElement as HTMLElement);
-      let nextIndex: number;
-      if (e.key === "Home") nextIndex = 0;
-      else if (e.key === "End") nextIndex = items.length - 1;
-      else if (e.key === "ArrowDown") nextIndex = (currentIndex + 1) % items.length;
-      else nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
-      items[nextIndex]?.focus();
-    },
-    [getEnabledItems],
-  );
+  const { menuRef, onTriggerKeyDown, onTriggerPointerDown, onBodyKeyDown } = useMenuKeyboard(open, setSessionMenuOpen);
 
   const handlers: Record<SessionMenuItemId, () => void> = {
     "continue-on-phone": () => {
@@ -197,9 +139,7 @@ export function SessionOverflowMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         title="Session options"
-        onPointerDown={() => {
-          keyboardOpenRequested.current = false;
-        }}
+        onPointerDown={onTriggerPointerDown}
         onKeyDown={onTriggerKeyDown}
         onClick={() => {
           setSessionMenuOpen(!open);

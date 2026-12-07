@@ -1,5 +1,6 @@
 "use client";
 
+import { setMemberPresence } from "@/lib/toggle-set-member";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -40,12 +41,7 @@ export function MarketplaceConfigure({ pluginId, displayName, open, onClose, onC
   // other (mirrors the parent's busyIds).
   const [busyKeys, setBusyKeys] = useState<Set<string>>(new Set());
   const setKeyBusy = useCallback((key: string, busy: boolean) => {
-    setBusyKeys((prev) => {
-      const next = new Set(prev);
-      if (busy) next.add(key);
-      else next.delete(key);
-      return next;
-    });
+    setBusyKeys((prev) => setMemberPresence(prev, key, busy));
   }, []);
   type ValidationResult = { state: "idle" | "testing" | "valid" | "invalid"; message?: string };
   const [results, setResults] = useState<Record<string, ValidationResult>>({});

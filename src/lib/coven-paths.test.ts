@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { captureTestEnv } from "./testing/capture-test-env.ts";
 import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -15,24 +16,14 @@ import {
   readFamiliarWorkspacesStrict,
 } from "./coven-paths.ts";
 
-const originalEnv = {
-  COVEN_HOME: process.env.COVEN_HOME,
-  COVEN_CAVE_HOME: process.env.COVEN_CAVE_HOME,
-  COVEN_WORKSPACES_ROOT: process.env.COVEN_WORKSPACES_ROOT,
-  COVEN_WORKSPACE_ROOT: process.env.COVEN_WORKSPACE_ROOT,
-  WORKSPACE_ROOT: process.env.WORKSPACE_ROOT,
-  NEXT_PUBLIC_WORKSPACE_ROOT: process.env.NEXT_PUBLIC_WORKSPACE_ROOT,
-};
-
-function restoreEnv() {
-  for (const [key, value] of Object.entries(originalEnv)) {
-    if (value === undefined) {
-      delete process.env[key];
-    } else {
-      process.env[key] = value;
-    }
-  }
-}
+const restoreEnv = captureTestEnv(
+  "COVEN_HOME",
+  "COVEN_CAVE_HOME",
+  "COVEN_WORKSPACES_ROOT",
+  "COVEN_WORKSPACE_ROOT",
+  "WORKSPACE_ROOT",
+  "NEXT_PUBLIC_WORKSPACE_ROOT",
+);
 
 const workspaces = parseFamiliarWorkspaces(`
 [[familiar]]

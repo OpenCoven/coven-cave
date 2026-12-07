@@ -1,19 +1,11 @@
 // @ts-nocheck — react-test-renderer ships no types; rendered control behavior test.
 import { act, create } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { expect, test, vi } from "vitest";
 
 import { CodeReviewQueueControls } from "./code-review-queue-controls";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-function textContent(node: unknown): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textContent).join("");
-  if (node && typeof node === "object" && "children" in node) {
-    return textContent((node as { children: unknown }).children);
-  }
-  return "";
-}
 
 function findButton(renderer: ReturnType<typeof create>, label: string) {
   return renderer.root.find(

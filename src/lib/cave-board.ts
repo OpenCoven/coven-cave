@@ -1,11 +1,12 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { caveHome } from "./coven-paths.ts";
-import { writeJsonAtomic } from "./server/atomic-write.ts";
+import { createTransactionQueue, writeJsonAtomic } from "./server/atomic-write.ts";
 import { markResourceChanged } from "./server/cave-event-plane-publisher.ts";
 
 import {
   DEFAULT_MAX_RETRIES,
+  lifecycleForStatus,
   type Card,
   type BoardAgenticEnhanceState,
   type BoardAgenticPatch,
@@ -88,19 +89,6 @@ export { OrchestrationValidationError } from "@/lib/task-orchestration";
 const BOARD_PATH = path.join(/* turbopackIgnore: true */ caveHome(), "board.json");
 export const MAX_BOARD_AGENTIC_PROPOSALS = 16;
 export const MAX_BOARD_AGENTIC_AUDIT_ENTRIES = 64;
-
-/**
- * Old cards predate the lifecycle machine. Map their column `status` to the
- * closest lifecycle state so visuals look sane the first time a user opens
- * the Board after upgrading.
- */
-function inferLifecycle(status: CardStatus): CardLifecycle {
-  if (status === "running") return "running";
-  if (status === "review") return "review";
-  if (status === "done") return "completed";
-  if (status === "blocked") return "failed";
-  return "queued";
-}
 
 function statusForLifecycle(lifecycle: CardLifecycle, currentStatus: CardStatus): CardStatus {
   if (lifecycle === "dispatched" || lifecycle === "running") return "running";
@@ -271,7 +259,7 @@ function normalizeAgenticEnhance(value: unknown): BoardAgenticEnhanceState {
 }
 
 function backfillCard(c: Card | LegacyCard): Card {
-  const lifecycle = c.lifecycle ?? inferLifecycle(c.status);
+  const lifecycle = c.lifecycle ?? lifecycleForStatus(c.status);
   // Derived links FILL GAPS; they never overwrite what is already stored.
   //
   // Both merges resolve a clash with `title: item.title || previous.title`, so
@@ -411,12 +399,7 @@ export async function loadBoard(): Promise<BoardFile> {
 // serialization two concurrent mutations both read the same snapshot and the
 // second save clobbers the first (lost update). Same pattern as cave-inbox /
 // workflow-source.
-let boardWriteChain: Promise<unknown> = Promise.resolve();
-function withBoardLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = boardWriteChain.then(fn, fn);
-  boardWriteChain = next.catch(() => undefined);
-  return next;
-}
+const withBoardLock = createTransactionQueue();
 
 /**
  * Persist the board, then tell event-plane subscribers it changed (#5835).
@@ -1185,7 +1168,7 @@ export async function createCard(input: NewCardInput): Promise<Card> {
     template: input.template ?? null,
     createdAt: now,
     updatedAt: now,
-    lifecycle: inferLifecycle(status),
+    lifecycle: lifecycleForStatus(status),
     lifecycleAt: now,
     retryCount: 0,
     maxRetries: DEFAULT_MAX_RETRIES,
@@ -1441,7 +1424,7 @@ async function updateCardLocked(
   const requestedStatus = "status" in patch ? patch.status : undefined;
   const nextLifecycle =
     ("lifecycle" in patch ? patch.lifecycle : undefined) ??
-    (requestedStatus ? inferLifecycle(requestedStatus) : current.lifecycle);
+    (requestedStatus ? lifecycleForStatus(requestedStatus) : current.lifecycle);
   const nextStatus =
     "status" in patch || "lifecycle" in patch
       ? statusForWrite(nextLifecycle, requestedStatus, current.status)

@@ -11,13 +11,6 @@ import { useOpenAiVoicePreview } from "./use-openai-voice-preview";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
-  return { promise, resolve, reject };
-}
-
 function audioResponse() {
   return new Response(new Blob(["audio"]), {
     status: 200,
@@ -100,7 +93,7 @@ afterEach(async () => {
 
 describe("useOpenAiVoicePreview ownership", () => {
   test("stale non-ok JSON cannot stop or publish over a replacement preview", async () => {
-    const staleJson = deferred<unknown>();
+    const staleJson = Promise.withResolvers<unknown>();
     globalThis.fetch = vi.fn(async (url: string) => {
       if (url.endsWith("alloy")) {
         return { ok: false, json: () => staleJson.promise } as Response;
@@ -165,7 +158,7 @@ describe("useOpenAiVoicePreview ownership", () => {
   });
 
   test("play rejection revokes the owned URL and reports only static failure", async () => {
-    const playFailure = deferred<void>();
+    const playFailure = Promise.withResolvers<void>();
     playResults.push(playFailure.promise);
     await mount();
     await start();

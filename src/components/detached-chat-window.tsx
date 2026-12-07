@@ -64,6 +64,7 @@ import { useChatSessionList } from "@/lib/use-chat-session-list";
 import { useFamiliarRoster } from "@/lib/use-familiar-roster";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { useMediaQuery } from "@/lib/use-viewport";
 import type { Familiar, SessionRow } from "@/lib/types";
 
 /**
@@ -176,18 +177,6 @@ function useDaemonRunning(): boolean {
   }, [check]);
   usePausablePoll(check, 10_000, { serialize: true });
   return running;
-}
-
-function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    const sync = () => setMatches(media.matches);
-    sync();
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, [query]);
-  return matches;
 }
 
 function readStored(key: string): string | null {

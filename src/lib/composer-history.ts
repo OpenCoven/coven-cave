@@ -3,18 +3,13 @@
 // sent prompts; these helpers persist it to localStorage so ↑ still recalls
 // past prompts after a page reload. Pure + SSR-guarded (no `node:` imports).
 
+import { readStoredStringArray } from "./local-json-storage.ts";
+
 // Cap the stored history so localStorage can't grow without bound.
 const HISTORY_CAP = 50;
 
 export function readComposerHistory(key: string): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
+  return readStoredStringArray(key);
 }
 
 export function writeComposerHistory(key: string, history: string[]): void {

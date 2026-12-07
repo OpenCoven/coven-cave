@@ -1,6 +1,6 @@
 import type { ChatReasoningBlock } from "../chat-reasoning-blocks.ts";
 import { normalizeReasoningBlock } from "../chat-reasoning-blocks.ts";
-import { projectDisplayId, projectDisplayText } from "./chat-display-projection.ts";
+import { projectDisplayId, projectDisplayText, rebaseDisplayOffsets } from "./chat-display-projection.ts";
 import type { ToolObservationContext } from "./chat-activity-projection.ts";
 
 /** Only complete, provider-designated display fields enter here. No raw frame,
@@ -67,11 +67,6 @@ export class ReasoningBlockTracker {
 
   /** Match the tool tracker's response to an authoritative text correction. */
   rebaseTextOffsets(after: number, delta: number): void {
-    if (!delta) return;
-    for (const [id, block] of this.blocks) {
-      if (block.textOffset !== undefined && block.textOffset >= after) {
-        this.blocks.set(id, { ...block, textOffset: Math.max(after, block.textOffset + delta) });
-      }
-    }
+    rebaseDisplayOffsets(this.blocks, after, delta);
   }
 }

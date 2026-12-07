@@ -15,8 +15,7 @@ const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8
 
 // The host coordinates with the drag source over the window-event protocol
 // (same idiom as page-drag → DetailSplitHost).
-assert.match(host, /CHAT_SESSION_DRAG_START/, "host listens for drag start");
-assert.match(host, /CHAT_SESSION_DRAG_END/, "host listens for drag end");
+assert.match(host, /return listenForChatSessionDrag\(/, "host listens for the session drag lifecycle");
 assert.match(
   host,
   /getData\(CHAT_SESSION_DRAG_MIME\)/,

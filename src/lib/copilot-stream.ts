@@ -185,6 +185,11 @@ function semver(value: string): Semver | null {
   };
 }
 
+/** A complete SemVer string suitable for runtime schema or catalog comparison. */
+export function isRuntimeClientVersion(value: string): boolean {
+  return semver(value) !== null;
+}
+
 function compareNumericSemverIdentifier(a: string, b: string): number {
   if (a.length !== b.length) return a.length - b.length;
   return compareAscii(a, b);

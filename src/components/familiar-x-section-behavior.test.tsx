@@ -51,19 +51,6 @@ import { FamiliarXSection } from "./familiar-x-section";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve(value: T): void;
-};
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 function jsonResponse(body: unknown, ok = true) {
   return {
     ok,
@@ -119,6 +106,39 @@ async function renderWithConnection(familiar: typeof familiarA, connected: boole
   return renderer;
 }
 
+function mockPendingAuthorization(onCancel: (flowId: string, keepalive?: boolean) => void) {
+  let flowId = "";
+  globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === "/api/x/oauth/start" && init?.method === "POST") {
+      flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
+      return jsonResponse({ ok: true, flowId, authorizationUrl: "https://x.com/i/oauth2/authorize" });
+    }
+    if (url === "/api/x/oauth/start" && init?.method === "DELETE") {
+      onCancel((JSON.parse(init.body as string) as { flowId: string }).flowId, init.keepalive);
+      return jsonResponse({ ok: true });
+    }
+    if (url === "/api/x/connection" && !init?.method) {
+      return jsonResponse({
+        configured: true,
+        connected: false,
+        activeFlow: true,
+        oauthFlowId: flowId,
+        oauthOutcome: "pending",
+      });
+    }
+    throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
+  });
+  return () => flowId;
+}
+
+async function beginAuthorization(renderer: ReactTestRenderer) {
+  await act(async () => {
+    renderer.root.findByType("button").props.onClick();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
 beforeEach(() => {
   const listeners = new Map<string, Set<(event: Event) => void>>();
   Object.defineProperty(globalThis, "window", {
@@ -158,7 +178,7 @@ beforeEach(() => {
 describe("FamiliarXSection async ownership", () => {
   test("switching familiars aborts and closes a pending OAuth start without navigating its late result", async () => {
     const renderer = await renderWithConnection(familiarA, false);
-    const start = deferred<ReturnType<typeof jsonResponse>>();
+    const start = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     const requests: Array<{ method: string; body?: string; signal?: AbortSignal }> = [];
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url !== "/api/x/oauth/start") throw new Error(`unexpected fetch: ${url}`);
@@ -201,7 +221,7 @@ describe("FamiliarXSection async ownership", () => {
 
   test("a familiar switch racing OAuth POST completion cleans up only the old returned flow", async () => {
     const renderer = await renderWithConnection(familiarA, false);
-    const startA = deferred<ReturnType<typeof jsonResponse>>();
+    const startA = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     const startBodies: Array<{ flowId: string }> = [];
     const cancelledFlowIds: string[] = [];
     let connectionPolls = 0;
@@ -255,11 +275,7 @@ describe("FamiliarXSection async ownership", () => {
     await act(async () => {
       renderer.update(<FamiliarXSection familiar={familiarB} />);
     });
-    await act(async () => {
-      renderer.root.findByType("button").props.onClick();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await beginAuthorization(renderer);
 
     const oldFlowId = startBodies[0].flowId;
     const newFlowId = startBodies[1].flowId;
@@ -301,40 +317,11 @@ describe("FamiliarXSection async ownership", () => {
     };
     browserMocks.reserve.mockReturnValue(reservation);
     const renderer = await renderWithConnection(familiarA, false);
-    let flowId = "";
     const cancelledFlowIds: string[] = [];
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/x/oauth/start" && init?.method === "POST") {
-        flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
-        return jsonResponse({
-          ok: true,
-          flowId,
-          authorizationUrl: "https://x.com/i/oauth2/authorize",
-        });
-      }
-      if (url === "/api/x/oauth/start" && init?.method === "DELETE") {
-        cancelledFlowIds.push(
-          (JSON.parse(init.body as string) as { flowId: string }).flowId,
-        );
-        return jsonResponse({ ok: true });
-      }
-      if (url === "/api/x/connection" && !init?.method) {
-        return jsonResponse({
-          configured: true,
-          connected: false,
-          activeFlow: true,
-          oauthFlowId: flowId,
-          oauthOutcome: "pending",
-        });
-      }
-      throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    const currentFlow = mockPendingAuthorization((flowId) => cancelledFlowIds.push(flowId));
 
-    await act(async () => {
-      renderer.root.findByType("button").props.onClick();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await beginAuthorization(renderer);
+    const flowId = currentFlow();
     expect(browserMocks.open).toHaveBeenCalledWith(
       "https://x.com/i/oauth2/authorize",
       reservation,
@@ -356,41 +343,11 @@ describe("FamiliarXSection async ownership", () => {
     };
     browserMocks.reserve.mockReturnValue(reservation);
     const renderer = await renderWithConnection(familiarA, false);
-    let flowId = "";
     const cancellations: Array<{ flowId: string; keepalive?: boolean }> = [];
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/x/oauth/start" && init?.method === "POST") {
-        flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
-        return jsonResponse({
-          ok: true,
-          flowId,
-          authorizationUrl: "https://x.com/i/oauth2/authorize",
-        });
-      }
-      if (url === "/api/x/oauth/start" && init?.method === "DELETE") {
-        cancellations.push({
-          flowId: (JSON.parse(init.body as string) as { flowId: string }).flowId,
-          keepalive: init.keepalive,
-        });
-        return jsonResponse({ ok: true });
-      }
-      if (url === "/api/x/connection" && !init?.method) {
-        return jsonResponse({
-          configured: true,
-          connected: false,
-          activeFlow: true,
-          oauthFlowId: flowId,
-          oauthOutcome: "pending",
-        });
-      }
-      throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    const currentFlow = mockPendingAuthorization((flowId, keepalive) => cancellations.push({ flowId, keepalive }));
 
-    await act(async () => {
-      renderer.root.findByType("button").props.onClick();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await beginAuthorization(renderer);
+    const flowId = currentFlow();
     await act(async () => {
       renderer.unmount();
     });
@@ -415,41 +372,11 @@ describe("FamiliarXSection async ownership", () => {
       return 2;
     });
     window.clearTimeout = vi.fn();
-    let flowId = "";
     const cancellations: Array<{ flowId: string; keepalive?: boolean }> = [];
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/x/oauth/start" && init?.method === "POST") {
-        flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
-        return jsonResponse({
-          ok: true,
-          flowId,
-          authorizationUrl: "https://x.com/i/oauth2/authorize",
-        });
-      }
-      if (url === "/api/x/oauth/start" && init?.method === "DELETE") {
-        cancellations.push({
-          flowId: (JSON.parse(init.body as string) as { flowId: string }).flowId,
-          keepalive: init.keepalive,
-        });
-        return jsonResponse({ ok: true });
-      }
-      if (url === "/api/x/connection" && !init?.method) {
-        return jsonResponse({
-          configured: true,
-          connected: false,
-          activeFlow: true,
-          oauthFlowId: flowId,
-          oauthOutcome: "pending",
-        });
-      }
-      throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    const currentFlow = mockPendingAuthorization((flowId, keepalive) => cancellations.push({ flowId, keepalive }));
 
-    await act(async () => {
-      renderer.root.findByType("button").props.onClick();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await beginAuthorization(renderer);
+    const flowId = currentFlow();
 
     window.dispatchEvent(new Event("pagehide"));
 
@@ -486,7 +413,7 @@ describe("FamiliarXSection async ownership", () => {
     };
     browserMocks.reserve.mockReturnValue(reservation);
     const renderer = await renderWithConnection(familiarA, false);
-    const start = deferred<ReturnType<typeof jsonResponse>>();
+    const start = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     let flowId = "";
     const cancellations: Array<{ flowId: string; keepalive?: boolean }> = [];
     globalThis.fetch = vi.fn((url: string, init?: RequestInit) => {
@@ -583,11 +510,7 @@ describe("FamiliarXSection async ownership", () => {
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
     });
 
-    await act(async () => {
-      renderer.root.findByType("button").props.onClick();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await beginAuthorization(renderer);
 
     const connect = renderer.root.find(
       (node) => node.type === "button" && node.children.includes("Connect X"),
@@ -780,7 +703,7 @@ describe("FamiliarXSection async ownership", () => {
   });
 
   test("disconnecting disables reconnect and both grants and their handlers cannot start OAuth or patch config", async () => {
-    const disconnectRequest = deferred<ReturnType<typeof jsonResponse>>();
+    const disconnectRequest = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     let oauthStarts = 0;
     let configPatches = 0;
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -848,7 +771,7 @@ describe("FamiliarXSection async ownership", () => {
 
   test("disconnecting disables inherited-flow cancellation and its handler cannot cancel the flow", async () => {
     const inheritedFlowId = "D".repeat(43);
-    const disconnectRequest = deferred<ReturnType<typeof jsonResponse>>();
+    const disconnectRequest = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     let flowCancellations = 0;
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
@@ -900,10 +823,10 @@ describe("FamiliarXSection async ownership", () => {
     });
   });
 
-  test("disconnect completion cannot clear a newer OAuth attempt that finishes starting after it", async () => {
-    const oauthStart = deferred<ReturnType<typeof jsonResponse>>();
-    const browserOpen = deferred<{ ok: true }>();
-    const disconnectRequest = deferred<ReturnType<typeof jsonResponse>>();
+  test.each(["succeeds", "fails"])("an older disconnect that %s preserves the newer OAuth attempt", async (outcome) => {
+    const oauthStart = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
+    const browserOpen = Promise.withResolvers<{ ok: true }>();
+    const disconnectRequest = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     let flowId = "";
     browserMocks.open.mockReturnValue(browserOpen.promise);
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -957,7 +880,8 @@ describe("FamiliarXSection async ownership", () => {
       await Promise.resolve();
     });
     await act(async () => {
-      disconnectRequest.resolve(jsonResponse({ ok: true }));
+      const ok = outcome === "succeeds";
+      disconnectRequest.resolve(jsonResponse({ ok }, ok));
       await disconnectRequest.promise;
       await Promise.resolve();
     });
@@ -974,80 +898,6 @@ describe("FamiliarXSection async ownership", () => {
       }).children.join(""),
     ).toBe("Cave · @cave");
     expect(announce).not.toHaveBeenCalledWith("X disconnected.");
-
-    await act(async () => {
-      renderer.unmount();
-    });
-  });
-
-  test("disconnect failure cannot surface over a newer OAuth attempt that finishes starting after it", async () => {
-    const oauthStart = deferred<ReturnType<typeof jsonResponse>>();
-    const browserOpen = deferred<{ ok: true }>();
-    const disconnectRequest = deferred<ReturnType<typeof jsonResponse>>();
-    let flowId = "";
-    browserMocks.open.mockReturnValue(browserOpen.promise);
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/x/connection" && !init?.method) {
-        return jsonResponse({
-          configured: true,
-          connected: true,
-          activeFlow: flowId.length > 0,
-          oauthFlowId: flowId || undefined,
-          oauthOutcome: flowId ? "pending" : undefined,
-          account: { id: "42", username: "cave", name: "Cave" },
-          scopes: ["tweet.read", "users.read", "offline.access"],
-        });
-      }
-      if (url === "/api/x/oauth/start" && init?.method === "POST") {
-        flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
-        return oauthStart.promise;
-      }
-      if (url === "/api/x/oauth/start" && init?.method === "DELETE") {
-        return jsonResponse({ ok: true });
-      }
-      if (url === "/api/x/connection" && init?.method === "DELETE") {
-        return disconnectRequest.promise;
-      }
-      throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
-
-    let renderer!: ReactTestRenderer;
-    await act(async () => {
-      renderer = create(<FamiliarXSection familiar={familiarA} />);
-    });
-    const reconnect = renderer.root.find(
-      (node) => node.type === "button" && node.children.includes("Reconnect"),
-    );
-    const disconnect = renderer.root.find(
-      (node) => node.type === "button" && node.children.includes("Disconnect"),
-    );
-
-    await act(async () => {
-      reconnect.props.onClick();
-      disconnect.props.onClick();
-      await Promise.resolve();
-    });
-    await act(async () => {
-      oauthStart.resolve(jsonResponse({
-        ok: true,
-        flowId,
-        authorizationUrl: "https://x.com/i/oauth2/authorize",
-      }));
-      await oauthStart.promise;
-      await Promise.resolve();
-    });
-    await act(async () => {
-      disconnectRequest.resolve(jsonResponse({ ok: false }, false));
-      await disconnectRequest.promise;
-      await Promise.resolve();
-    });
-    await act(async () => {
-      browserOpen.resolve({ ok: true });
-      await browserOpen.promise;
-      await Promise.resolve();
-    });
-
-    expect(JSON.stringify(renderer.toJSON())).toContain("Waiting for authorization");
     expect(JSON.stringify(renderer.toJSON())).not.toContain("Couldn't disconnect X.");
 
     await act(async () => {
@@ -1056,8 +906,8 @@ describe("FamiliarXSection async ownership", () => {
   });
 
   test("disconnect started during browser handoff cannot clear the OAuth attempt committed afterward", async () => {
-    const browserOpen = deferred<{ ok: true }>();
-    const disconnectRequest = deferred<ReturnType<typeof jsonResponse>>();
+    const browserOpen = Promise.withResolvers<{ ok: true }>();
+    const disconnectRequest = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     let flowId = "";
     browserMocks.open.mockReturnValue(browserOpen.promise);
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -1128,7 +978,7 @@ describe("FamiliarXSection async ownership", () => {
   });
 
   test("a successful global disconnect still updates connection state after switching familiars", async () => {
-    const disconnectRequest = deferred<ReturnType<typeof jsonResponse>>();
+    const disconnectRequest = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         return jsonResponse({
@@ -1174,7 +1024,7 @@ describe("FamiliarXSection async ownership", () => {
 
   test("an inherited-flow cancellation from the old familiar cannot surface an error on the new familiar", async () => {
     const inheritedFlowId = "S".repeat(43);
-    const cancellation = deferred<ReturnType<typeof jsonResponse>>();
+    const cancellation = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         return jsonResponse({
@@ -1229,40 +1079,11 @@ describe("FamiliarXSection async ownership", () => {
       return 2;
     });
     window.clearTimeout = vi.fn();
-    let flowId = "";
     const cancelledFlowIds: string[] = [];
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/x/oauth/start" && init?.method === "POST") {
-        flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
-        return jsonResponse({
-          ok: true,
-          flowId,
-          authorizationUrl: "https://x.com/i/oauth2/authorize",
-        });
-      }
-      if (url === "/api/x/oauth/start" && init?.method === "DELETE") {
-        cancelledFlowIds.push(
-          (JSON.parse(init.body as string) as { flowId: string }).flowId,
-        );
-        return jsonResponse({ ok: true });
-      }
-      if (url === "/api/x/connection" && !init?.method) {
-        return jsonResponse({
-          configured: true,
-          connected: false,
-          activeFlow: true,
-          oauthFlowId: flowId,
-          oauthOutcome: "pending",
-        });
-      }
-      throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    const currentFlow = mockPendingAuthorization((flowId) => cancelledFlowIds.push(flowId));
 
-    await act(async () => {
-      renderer.root.findByType("button").props.onClick();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await beginAuthorization(renderer);
+    const flowId = currentFlow();
     expect(timeoutCallback).toBeTypeOf("function");
 
     await act(async () => {
@@ -1367,7 +1188,7 @@ describe("FamiliarXSection async ownership", () => {
 
   test("a failed grant save from the old familiar cannot roll back the new familiar", async () => {
     const renderer = await renderWithConnection(familiarA, true);
-    const save = deferred<ReturnType<typeof jsonResponse>>();
+    const save = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/config" && init?.method === "PATCH") return save.promise;
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);

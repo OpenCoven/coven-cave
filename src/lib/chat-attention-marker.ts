@@ -1,4 +1,4 @@
-import { markdownCodeRanges } from "./github-blocks.ts";
+import { hasUnquotedTagClose, markdownCodeRanges } from "./github-blocks.ts";
 
 export const CHAT_ATTENTION_REASONS = [
   "input",
@@ -61,7 +61,7 @@ export function extractChatAttentionMarker(
     options.pending
     &&
     tail !== -1
-    && !hasUnquotedGtAfter(visible, tail)
+    && !hasUnquotedTagClose(visible, tail)
     && !markdownCodeRanges(visible).some(([start, end]) => tail >= start && tail < end)
   ) {
     const frag = visible.slice(tail);
@@ -108,7 +108,7 @@ function stripIncompleteMarkerTail(text: string): string {
   const tail = visible.lastIndexOf("<coven:a");
   if (
     tail !== -1
-    && !hasUnquotedGtAfter(visible, tail)
+    && !hasUnquotedTagClose(visible, tail)
     && !markdownCodeRanges(visible).some(([start, end]) => tail >= start && tail < end)
   ) {
     const frag = visible.slice(tail);
@@ -200,14 +200,4 @@ function stripMalformedCompleteAttentionMarkers(text: string, pending: boolean):
 function parseAttentionReason(marker: string, rawAttrs: string): string | null {
   if (!marker.endsWith("/>")) return null;
   return EXACT_REASON_ATTR_RE.exec(rawAttrs)?.[1] ?? null;
-}
-
-function hasUnquotedGtAfter(text: string, from: number): boolean {
-  let inQuote = false;
-  for (let i = from; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"') inQuote = !inQuote;
-    else if (c === ">" && !inQuote) return true;
-  }
-  return false;
 }

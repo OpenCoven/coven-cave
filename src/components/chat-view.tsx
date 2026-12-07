@@ -61,6 +61,7 @@ import {
   writeCodeReadingPin,
 } from "@/lib/code-reading-pref";
 import { resolveFileRefTarget, type FileRef } from "@/lib/file-ref";
+import { useChatProjectFileIndex } from "@/lib/use-chat-project-file-index";
 import { ComposerMarkdownLayer } from "@/components/composer-markdown-layer";
 import { ChatArtifactViewer } from "@/components/chat-artifact-viewer";
 import { ChatSessionContextRow } from "@/components/chat-session-context-row";
@@ -83,10 +84,9 @@ import {
 } from "@/lib/chat-tab-events";
 import { addableFamiliars, promoteSessionToCoven } from "@/lib/coven-promotion";
 import {
-  FAMILIAR_DRAG_END,
-  FAMILIAR_DRAG_START,
   canDropFamiliar,
   readFamiliarDrag,
+  listenForFamiliarDrag,
   type FamiliarDragDetail,
 } from "@/lib/familiar-drag";
 import { loadGroups, saveGroups } from "@/lib/group-chat";
@@ -142,7 +142,7 @@ import {
 } from "@/lib/chat-transcript-window";
 import { generateChatTitle } from "@/lib/chat-title-generation";
 import { defaultChatTitleForSession } from "@/lib/cave-chat-titles";
-import { chatTurnGapLabel } from "@/lib/chat-turn-gap";
+import { CHAT_TURN_GAP_MIN_MS, chatTurnGapLabel } from "@/lib/chat-turn-gap";
 import {
   chatFoldAriaLabel,
   chatFoldFadedGroupIndexes,
@@ -151,6 +151,7 @@ import {
 } from "@/lib/chat-transcript-fold";
 import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import { shouldShowDockedComposer } from "@/lib/chat-composer-visibility";
+import { observeScrollRelease, useCoalescedScrollPin } from "@/lib/use-stick-to-bottom";
 import { isFlowSession, useFlowDiscussion } from "@/lib/flow-discussion";
 import { newSessionDefaultsMatch } from "@/lib/chat-new-session-defaults";
 import { defaultFamiliarProject } from "@/lib/cave-projects-types";
@@ -385,9 +386,10 @@ import {
 } from "@/lib/model-control-capabilities";
 import { useProjects } from "@/lib/use-projects";
 import { confirmFolderInPlaceMessage, refusedUnconfirmedProjectId } from "@/lib/project-folder-refusal";
+import { useOutsidePress } from "@/lib/use-outside-press";
 import { canAutofocusElement } from "@/lib/use-focus-trap";
 import { useAutogrowTextarea } from "@/lib/use-autogrow-textarea";
-import { handlePlaceholderTab } from "@/lib/prompt-placeholders";
+import { focusTextareaAfterEdit, handlePlaceholderTab } from "@/lib/prompt-placeholders";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
 import { SaveTemplateModal } from "@/components/save-template-modal";
 import { LEGACY_HOME_DRAFT_KEY, chatComposerDraftKey, initialComposerDraftDecision, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
@@ -2281,6 +2283,23 @@ function conciseStreamError(error: unknown, fallback: string): string {
 /** How long an access action waits for its pressed control to unmount before it stops returning focus. */
 const ACCESS_FOCUS_RETURN_MS = 5000;
 
+function renderSkillOptionContent(skill: SkillOption) {
+  return (
+    <>
+      <Icon name="ph:sparkle" width={15} className="shrink-0 text-[var(--accent-presence)]" aria-hidden />
+      <span className="font-medium text-[var(--text-primary)]">{skill.name}</span>
+      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
+        {skill.description || skill.id}
+      </span>
+      {skill.argumentHint ? (
+        <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
+          {skill.argumentHint}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   { familiar, taskTitle, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, paneFocused, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, onPanePreview, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
   ref,
@@ -3635,7 +3654,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     },
     [announce, familiar.id, refreshModelState, sessionId],
   );
-  const pinFrameRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   // Focus return for an access action's own control (#6445). It runs in the
   // commit that removes that control, before the next paint or keystroke, so
@@ -3667,12 +3685,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const after = before.trim() ? `${before.replace(/\s+$/, "")}\n\n${text}` : text;
     prefillUndoRef.current = { before, after };
     setInput(after);
-    requestAnimationFrame(() => {
-      const field = inputRef.current;
-      if (!field) return;
-      field.focus();
-      field.setSelectionRange(field.value.length, field.value.length);
-    });
+    focusTextareaAfterEdit(inputRef);
     announce("Draft added to the composer. Nothing was sent.");
   }, [announce, setInput]);
   const toggleMobileAutoMode = useCallback(() => {
@@ -4519,7 +4532,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     },
     disabled: busy,
   });
-  const [mentionIndex, setMentionIndex] = useState<{ root: string; repo: boolean; files: string[] } | null>(null);
   const mentionListboxId = useId();
   const activeMentionOptionRef = useRef<HTMLButtonElement | null>(null);
 
@@ -4527,13 +4539,44 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     () => (mentionRoot ? fileMentionToken(input, composerCaret) : null),
     [input, composerCaret, mentionRoot],
   );
+  const mentionIndex = useChatProjectFileIndex(mentionToken ? mentionRoot : null, familiar.id);
   const mentionMatches: string[] = useMemo(() => {
     if (!mentionToken || mentionDismissed) return [];
-    if (!mentionIndex || mentionIndex.root !== mentionRoot || !mentionIndex.repo) return [];
+    if (!mentionIndex?.repo) return [];
     return filterFileMentions(mentionIndex.files, mentionToken.query, FILE_MENTION_RESULT_LIMIT);
-  }, [mentionToken, mentionDismissed, mentionIndex, mentionRoot]);
+  }, [mentionToken, mentionDismissed, mentionIndex]);
   const mentionOpen = mentionMatches.length > 0;
   const mentionActiveIdx = mentionOpen ? Math.min(mentionIdx, mentionMatches.length - 1) : 0;
+
+  function renderPickerOption(
+    key: string,
+    index: number,
+    onSelect: () => void,
+    children: React.ReactNode,
+    kind: "slash" | "mention" = "slash",
+  ) {
+    const mention = kind === "mention";
+    const listboxId = mention ? mentionListboxId : slashListboxId;
+    const active = index === (mention ? mentionActiveIdx : slashIdx);
+    const activeRef = mention ? activeMentionOptionRef : activeSlashOptionRef;
+    const highlight = mention ? setMentionIdx : setSlashIdx;
+    return (
+      <li key={key} id={`${listboxId}-opt-${index}`} role="option" aria-selected={active}>
+        <button
+          type="button"
+          tabIndex={-1}
+          ref={active ? activeRef : null}
+          onMouseEnter={() => highlight(index)}
+          onClick={onSelect}
+          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
+            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
+          }`}
+        >
+          {children}
+        </button>
+      </li>
+    );
+  }
   // The mention picker shares the composer combobox with the slash menu but
   // the two can never open together (`@` is mid-token, `/` first-token-only),
   // so while the picker IS open these override the closed slash menu's ARIA
@@ -4547,32 +4590,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }
     : {};
 
-  // Lazy index fetch: first `@` for a given root loads it; the API's own
-  // short-lived cache absorbs re-opens across composer instances.
-  useEffect(() => {
-    if (!mentionToken || !mentionRoot) return;
-    if (mentionIndex?.root === mentionRoot) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const params = new URLSearchParams({ root: mentionRoot, familiarId: familiar.id });
-        const res = await fetch(`/api/project/files?${params.toString()}`, { cache: "no-store" });
-        const json = await res.json() as { ok?: boolean; repo?: boolean; files?: string[] };
-        if (cancelled) return;
-        setMentionIndex({
-          root: mentionRoot,
-          repo: json.ok === true && json.repo === true,
-          files: Array.isArray(json.files) ? json.files : [],
-        });
-      } catch {
-        if (!cancelled) setMentionIndex({ root: mentionRoot, repo: false, files: [] });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [mentionToken, mentionRoot, mentionIndex, familiar.id]);
-
   // Transcript file-ref links: prose refs (`src/foo.ts:42`) only render as
   // clickable when they resolve to a real file under the session's project
   // root — a rendered link is a promise the click opens it in the code rail,
@@ -4580,28 +4597,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // fetched once per root (same /api/project/files the @-mention picker uses;
   // the API's short-lived cache absorbs re-opens).
   const transcriptFileRoot = session?.project_root ?? projectRoot ?? null;
-  const [fileRefIndex, setFileRefIndex] = useState<{ root: string; files: Set<string> } | null>(null);
-  useEffect(() => {
-    if (!transcriptFileRoot || fileRefIndex?.root === transcriptFileRoot) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const params = new URLSearchParams({ root: transcriptFileRoot, familiarId: familiar.id });
-        const res = await fetch(`/api/project/files?${params.toString()}`, { cache: "no-store" });
-        const json = await res.json() as { ok?: boolean; repo?: boolean; files?: string[] };
-        if (cancelled) return;
-        setFileRefIndex({
-          root: transcriptFileRoot,
-          files: new Set(json.ok === true && json.repo === true && Array.isArray(json.files) ? json.files : []),
-        });
-      } catch {
-        if (!cancelled) setFileRefIndex({ root: transcriptFileRoot, files: new Set<string>() });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [transcriptFileRoot, fileRefIndex, familiar.id]);
+  const transcriptProjectIndex = useChatProjectFileIndex(transcriptFileRoot, familiar.id);
+  const fileRefIndex = useMemo(() => transcriptProjectIndex?.repo
+    ? { root: transcriptProjectIndex.root, files: new Set(transcriptProjectIndex.files) }
+    : null, [transcriptProjectIndex]);
   const fileLinkResolver = useCallback(
     (ref: FileRef) =>
       fileRefIndex?.root === transcriptFileRoot &&
@@ -4949,21 +4948,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     onSessionsChanged?.();
   }, [chatGone, sessionId, onSessionsChanged]);
 
-  // Pin: while following, snap the scroller to the bottom INSTANTLY
-  // (scrollTop assignment inside a rAF, coalescing multiple triggers per
-  // frame). Never a queued smooth animation per chunk — that is the
-  // CHAT-D10-01 bug, and instant pinning also satisfies
-  // prefers-reduced-motion during streaming (CHAT-D13-03).
-  const schedulePin = useCallback(() => {
-    if (!followingRef.current) return;
-    if (pinFrameRef.current !== null) return;
-    pinFrameRef.current = requestAnimationFrame(() => {
-      pinFrameRef.current = null;
-      const el = scrollRef.current;
-      if (!el || !followingRef.current) return;
-      el.scrollTop = el.scrollHeight;
-    });
-  }, []);
+  const schedulePin = useCoalescedScrollPin(scrollRef, followingRef);
 
   useEffect(() => {
     schedulePin();
@@ -4996,14 +4981,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }, [restoreReleasedScrollAnchor, schedulePin]);
 
   useEffect(() => () => {
-    if (pinFrameRef.current !== null) {
-      cancelAnimationFrame(pinFrameRef.current);
-      // MUST null: StrictMode (dev) and Suspense reveals re-run effects while
-      // refs persist. Leaving the cancelled id in place wedges the coalescing
-      // guard in schedulePin, and no pin ever runs again for the lifetime of
-      // the component — the "chat opens at the top and never follows" bug.
-      pinFrameRef.current = null;
-    }
     if (releasedAnchorFrameRef.current !== null) {
       cancelAnimationFrame(releasedAnchorFrameRef.current);
       releasedAnchorFrameRef.current = null;
@@ -5023,71 +5000,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     releasedScrollAnchorRef.current = null;
   }, [sessionId, updateFollowing]);
 
-  // Release on intent: only USER input events detach following. Programmatic
-  // pins (scrollTop assignment, FAB scrollTo) emit scroll events but never
-  // wheel/touch/key/scrollbar-grab events, so they are structurally excluded
-  // from intent detection here.
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
-    let lastTouchY: number | null = null;
-    // A transcript that doesn't overflow can't be scrolled away from the
-    // bottom — releasing there would only strand the FAB with nothing to
-    // re-pin it (re-pin needs a scroll event that will never come).
-    const scrollable = () => el.scrollHeight - el.clientHeight > 1;
-    const onWheel = (e: WheelEvent) => {
-      if (e.deltaY < 0 && followingRef.current && scrollable()) updateFollowing(false);
-    };
-    const onTouchStart = (e: TouchEvent) => {
-      lastTouchY = e.touches[0]?.clientY ?? null;
-    };
-    const onTouchMove = (e: TouchEvent) => {
-      const y = e.touches[0]?.clientY;
-      if (y === undefined) return;
-      // Finger moving down the screen drags content down = scrolling up.
-      if (lastTouchY !== null && y > lastTouchY && followingRef.current && scrollable()) {
-        updateFollowing(false);
-      }
-      lastTouchY = y;
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.key === "PageUp" || e.key === "Home" || e.key === "ArrowUp") && followingRef.current) {
-        updateFollowing(false);
-      }
-    };
-    // Scrollbar drags emit no wheel/touch/key events, so without this a
-    // scrollbar scroll-up left `following` armed and the next SSE chunk
-    // yanked the reader straight back to the bottom. A grab lands on the
-    // scroller itself with its X past the content box (the gutter, LTR);
-    // only an actual upward move during the grab releases, so clicking the
-    // padding or grabbing without moving changes nothing.
-    let scrollbarGrab = false;
-    const onMouseDown = (e: MouseEvent) => {
-      if (e.target === el && e.offsetX >= el.clientWidth) scrollbarGrab = true;
-    };
-    const onMouseUp = () => {
-      scrollbarGrab = false;
-    };
-    const onScroll = () => {
-      if (!scrollbarGrab || !followingRef.current) return;
-      if (el.scrollHeight - el.scrollTop - el.clientHeight > 4) updateFollowing(false);
-    };
-    el.addEventListener("wheel", onWheel, { passive: true });
-    el.addEventListener("touchstart", onTouchStart, { passive: true });
-    el.addEventListener("touchmove", onTouchMove, { passive: true });
-    el.addEventListener("keydown", onKeyDown);
-    el.addEventListener("mousedown", onMouseDown);
-    window.addEventListener("mouseup", onMouseUp);
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("touchstart", onTouchStart);
-      el.removeEventListener("touchmove", onTouchMove);
-      el.removeEventListener("keydown", onKeyDown);
-      el.removeEventListener("mousedown", onMouseDown);
-      window.removeEventListener("mouseup", onMouseUp);
-      el.removeEventListener("scroll", onScroll);
-    };
+    if (el) return observeScrollRelease(el, followingRef, () => updateFollowing(false));
   }, [updateFollowing]);
 
   // Re-pin: only when the user actually returns to the true bottom (small
@@ -5316,16 +5231,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setInput(ins.text);
     setSlashIdx(0);
     announce("Prompt inserted — edit and send.");
-    requestAnimationFrame(() => {
-      const el = inputRef.current;
-      if (!el) return;
-      el.focus();
-      if (ins.selectStart !== undefined && ins.selectEnd !== undefined) {
-        el.setSelectionRange(ins.selectStart, ins.selectEnd);
-      } else {
-        el.setSelectionRange(ins.text.length, ins.text.length);
-      }
-    });
+    focusTextareaAfterEdit(inputRef, ins);
   };
 
   // Invoke a picked skill (from the /skill picker or the command menu's Skills
@@ -8198,22 +8104,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [dropHover, setDropHover] = useState(false);
 
   useEffect(() => {
-    const onStart = (e: Event) => {
-      const detail = (e as CustomEvent<FamiliarDragDetail>).detail;
+    return listenForFamiliarDrag((detail) => {
       if (!detail?.id) return;
       if (!canDropFamiliar({ draggedId: detail.id, hostId: familiar.id, addableIds: promotableFamiliarIds })) return;
       setFamiliarDrag(detail);
-    };
-    const onEnd = () => {
+    }, () => {
       setFamiliarDrag(null);
       setDropHover(false);
-    };
-    window.addEventListener(FAMILIAR_DRAG_START, onStart);
-    window.addEventListener(FAMILIAR_DRAG_END, onEnd);
-    return () => {
-      window.removeEventListener(FAMILIAR_DRAG_START, onStart);
-      window.removeEventListener(FAMILIAR_DRAG_END, onEnd);
-    };
+    });
   }, [familiar.id, promotableFamiliarIds]);
 
   const handleFamiliarDrop = useCallback(
@@ -8555,33 +8453,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             {mentionOpen ? (
               <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
                 <ul className="max-h-72 overflow-y-auto p-1.5" id={mentionListboxId} role="listbox" aria-label="Workspace files">
-                  {mentionMatches.map((file, i) => {
-                    const active = i === mentionActiveIdx;
-                    const base = file.split("/").pop() ?? file;
-                    return (
-                      <li
-                        key={file}
-                        role="option"
-                        id={`${mentionListboxId}-opt-${i}`}
-                        aria-selected={active}
-                      >
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeMentionOptionRef : null}
-                          onMouseEnter={() => setMentionIdx(i)}
-                          onClick={() => selectMention(file)}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <Icon name="ph:file-code" width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
-                          <span className="font-mono font-medium text-[var(--text-primary)]">{base}</span>
-                          <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">{file}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {mentionMatches.map((file, i) => renderPickerOption(
+                    file, i, () => selectMention(file),
+                    <>
+                      <Icon name="ph:file-code" width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
+                      <span className="font-mono font-medium text-[var(--text-primary)]">{file.split("/").pop() ?? file}</span>
+                      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">{file}</span>
+                    </>,
+                    "mention",
+                  ))}
                 </ul>
                 <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
                   {keys.up}{keys.down} navigate · {keys.enter} insert · Tab insert · esc cancel
@@ -8591,31 +8471,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             {modelMenuActive && modelOptions ? (
               <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
                 <ul className="max-h-72 overflow-y-auto p-1.5" id={slashListboxId} role="listbox" aria-label="Models">
-                  {modelOptions.map((m, i) => {
-                    const active = i === slashIdx;
-                    return (
-                      <li key={m.id} role="option" id={`${slashListboxId}-opt-${i}`} aria-selected={active}>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeSlashOptionRef : null}
-                          onMouseEnter={() => setSlashIdx(i)}
-                          onClick={() => {
-                            handleSelectModel(m.id);
-                            appendSystem(`Model set to ${m.id}.`);
-                            setInput("");
-                            inputRef.current?.focus();
-                          }}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <span className="font-medium text-[var(--text-primary)]">{m.label}</span>
-                          <span className="flex-1 truncate font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">{m.id}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {modelOptions.map((m, i) => renderPickerOption(
+                    m.id, i, () => {
+                      handleSelectModel(m.id);
+                      appendSystem(`Model set to ${m.id}.`);
+                      setInput("");
+                      inputRef.current?.focus();
+                    },
+                    <>
+                      <span className="font-medium text-[var(--text-primary)]">{m.label}</span>
+                      <span className="flex-1 truncate font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">{m.id}</span>
+                    </>,
+                  ))}
                 </ul>
                 <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
                   <ModelInventoryFeedback runtime={modelHarness} modelInventory={composerModelInventory} modelCount={composerModelOptions.length} />
@@ -8626,34 +8493,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
                 <div className="flex">
                 <ul className="max-h-72 flex-1 min-w-0 overflow-y-auto p-1.5" id={slashListboxId} role="listbox" aria-label="Skills">
-                  {skillOptions.map((s, i) => {
-                    const active = i === slashIdx;
-                    return (
-                      <li key={s.id} role="option" id={`${slashListboxId}-opt-${i}`} aria-selected={active}>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeSlashOptionRef : null}
-                          onMouseEnter={() => setSlashIdx(i)}
-                          onClick={() => invokeSkillOption(s)}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <Icon name="ph:sparkle" width={15} className="shrink-0 text-[var(--accent-presence)]" aria-hidden />
-                          <span className="font-medium text-[var(--text-primary)]">{s.name}</span>
-                          <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                            {s.description || s.id}
-                          </span>
-                          {s.argumentHint ? (
-                            <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                              {s.argumentHint}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {skillOptions.map((s, i) => renderPickerOption(s.id, i, () => invokeSkillOption(s), renderSkillOptionContent(s)))}
                 </ul>
                 <SkillDetailPreview skill={skillOptions[slashIdx] ?? skillOptions[0] ?? null} />
                 </div>
@@ -8664,29 +8504,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             ) : promptMenuActive && promptOptions ? (
               <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
                 <ul className="max-h-72 overflow-y-auto p-1.5" id={slashListboxId} role="listbox" aria-label="Prompts">
-                  {promptOptions.map((p, i) => {
-                    const active = i === slashIdx;
-                    return (
-                      <li key={p.id} role="option" id={`${slashListboxId}-opt-${i}`} aria-selected={active}>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeSlashOptionRef : null}
-                          onMouseEnter={() => setSlashIdx(i)}
-                          onClick={() => insertPrompt(p)}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <Icon name={promptIconName(p.icon)} width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
-                          <span className="font-medium text-[var(--text-primary)]">{p.name}</span>
-                          <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                            {p.description || p.id}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {promptOptions.map((p, i) => renderPickerOption(
+                    p.id, i, () => insertPrompt(p),
+                    <>
+                      <Icon name={promptIconName(p.icon)} width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
+                      <span className="font-medium text-[var(--text-primary)]">{p.name}</span>
+                      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
+                        {p.description || p.id}
+                      </span>
+                    </>,
+                  ))}
                 </ul>
                 <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
                   {keys.up}{keys.down} navigate · {keys.enter} insert · Tab complete · esc cancel
@@ -8700,76 +8527,30 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       Commands
                     </li>
                   ) : null}
-                  {slashSuggestions.map((cmd, i) => {
-                    const active = i === slashIdx;
-                    return (
-                      <li
-                        key={cmd.name}
-                        role="option"
-                        id={`${slashListboxId}-opt-${i}`}
-                        aria-selected={active}
-                      >
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeSlashOptionRef : null}
-                          onMouseEnter={() => setSlashIdx(i)}
-                          onClick={() => {
-                            completeCommand(cmd.name, Boolean(cmd.argPlaceholder));
-                            inputRef.current?.focus();
-                          }}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <Icon name="ph:terminal-window" width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
-                          <span className="font-mono font-medium text-[var(--text-primary)]">{cmd.name}</span>
-                          <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                            {cmd.description}
-                          </span>
-                          {cmd.argPlaceholder ? (
-                            <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                              {cmd.argPlaceholder}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {slashSuggestions.map((cmd, i) => renderPickerOption(
+                    cmd.name, i, () => {
+                      completeCommand(cmd.name, Boolean(cmd.argPlaceholder));
+                      inputRef.current?.focus();
+                    },
+                    <>
+                      <Icon name="ph:terminal-window" width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
+                      <span className="font-mono font-medium text-[var(--text-primary)]">{cmd.name}</span>
+                      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
+                        {cmd.description}
+                      </span>
+                      {cmd.argPlaceholder ? (
+                        <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
+                          {cmd.argPlaceholder}
+                        </span>
+                      ) : null}
+                    </>,
+                  ))}
                   {skillCommandRows.length > 0 ? (
                     <li role="presentation" className="px-3 pb-1 pt-2.5 text-[length:var(--text-sm)] font-medium text-[var(--text-muted)]">
                       Skills
                     </li>
                   ) : null}
-                  {skillCommandRows.map((s, i) => {
-                    const idx = slashSuggestions.length + i;
-                    const active = idx === slashIdx;
-                    return (
-                      <li key={`skill-${s.id}`} role="option" id={`${slashListboxId}-opt-${idx}`} aria-selected={active}>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeSlashOptionRef : null}
-                          onMouseEnter={() => setSlashIdx(idx)}
-                          onClick={() => invokeSkillOption(s)}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <Icon name="ph:sparkle" width={15} className="shrink-0 text-[var(--accent-presence)]" aria-hidden />
-                          <span className="font-medium text-[var(--text-primary)]">{s.name}</span>
-                          <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                            {s.description || s.id}
-                          </span>
-                          {s.argumentHint ? (
-                            <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                              {s.argumentHint}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {skillCommandRows.map((s, i) => renderPickerOption(`skill-${s.id}`, slashSuggestions.length + i, () => invokeSkillOption(s), renderSkillOptionContent(s)))}
                 </ul>
                 <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
                   {keys.up}{keys.down} navigate · {keys.enter} run · Tab complete · esc cancel
@@ -10220,11 +10001,65 @@ const TranscriptRows = memo(function TranscriptRows({
   // session-chrome.css). Computed over the rendered slice so the cap path
   // never fades anything either: the hint belongs to the fold alone.
   const fadedGroups = chatFoldFadedGroupIndexes(renderGroups, folded);
+  const previousTurn = (turn: Turn) => allTurns[(turnIndexMap.get(turn.id) ?? -1) - 1];
+  const renderTurn = (t: Turn, groupIndex: number, prev: Turn | undefined) => {
+    const showTimestamp = (() => {
+      if (!t.createdAt) return false;
+      if (!prev?.createdAt) return true;
+      const gap = new Date(t.createdAt).getTime() - new Date(prev.createdAt).getTime();
+      if (!Number.isFinite(gap)) return true;
+      if (gap >= CHAT_TURN_GAP_MIN_MS) return true;
+      return prev.role !== t.role;
+    })();
+    const branchNav = (() => {
+      if (readOnly) return undefined;
+      const { siblings, index } = handlers().siblingsFor(t.id);
+      if (siblings.length <= 1) return undefined;
+      return {
+        index,
+        total: siblings.length,
+        onPrev: () => void handlers().switchBranch(t.id, -1),
+        onNext: () => void handlers().switchBranch(t.id, 1),
+      };
+    })();
+    return (
+      <TurnRow
+        key={t.id}
+        turn={t}
+        familiar={familiar}
+        announceLifecycle={t.id === latestAssistantId}
+        foldFaded={fadedGroups.has(groupIndex)}
+        showTimestamp={showTimestamp}
+        found={foundTurnId === t.id}
+        onEdit={!readOnly && t.role === "user" && t.text.trim() ? () => handlers().editTurnInComposer(t) : undefined}
+        onRegenerate={readOnly ? undefined : handlers().regenerateFor(t)}
+        onReply={readOnly ? undefined : handlers().replyFor(t)}
+        onAskAbout={readOnly ? undefined : handlers().askAboutFor(t)}
+        readerPrompt={handlers().readerPromptFor(t)}
+        onRerunWith={readOnly ? undefined : handlers().rerunWithFor(t)}
+        onOpenUrl={onOpenUrl}
+        onOpenPreview={onOpenPreview}
+        onRequest={readOnly ? undefined : (prompt) => void handlers().send(prompt)}
+        approvalDisabledReason={readOnly
+          ? "Offline copies are read only. Reconnect before answering."
+          : busy
+            ? "Wait for the current response before sending answers."
+            : allTurns.at(-1)?.id !== t.id
+              ? "This request is from an earlier turn. Reply in the composer instead."
+              : t.persistedTurnId === null ? APPROVAL_RELOAD_REQUIRED : undefined}
+        handlersRef={handlersRef}
+        feedbackContext={readOnly ? undefined : feedbackContext}
+        expanded={expandedAvatarTurnId === t.id}
+        onToggleAvatar={() => setExpandedAvatarTurnId((cur) => (cur === t.id ? null : t.id))}
+        branchNav={branchNav}
+        autoApprovalPending={isAutoApprovalPending(autoMission, allTurns, t.id)}
+      />
+    );
+  };
   const rows = renderGroups.map((g, groupIndex) => {
     if (g.kind === "single") {
       const t = g.turn;
-      const i = turnIndexMap.get(t.id) ?? -1;
-      const prev = allTurns[i - 1];
+      const prev = previousTurn(t);
       // "Chat Session - Prototype.dc.html" (cave-n3jg2): a long pause gets a
       // named rule across the column. The transcript already revealed a
       // timestamp here; the divider says what the timestamp only implies —
@@ -10235,58 +10070,7 @@ const TranscriptRows = memo(function TranscriptRows({
       // pill, which is already the boundary there (design language §8: one
       // hairline per boundary).
       const gapLabel = groupIndex === 0 ? null : chatTurnGapLabel(prev?.createdAt, t.createdAt);
-      const showTimestamp = (() => {
-        if (!t.createdAt) return false;
-        if (!prev?.createdAt) return true;
-        const gap = new Date(t.createdAt).getTime() - new Date(prev.createdAt).getTime();
-        if (!Number.isFinite(gap)) return true;
-        if (gap >= 10 * 60 * 1000) return true;
-        return prev.role !== t.role;
-      })();
-      const singleBranchNav = (() => {
-        if (readOnly) return undefined;
-        const { siblings, index } = handlers().siblingsFor(t.id);
-        if (siblings.length <= 1) return undefined;
-        return {
-          index,
-          total: siblings.length,
-          onPrev: () => void handlers().switchBranch(t.id, -1),
-          onNext: () => void handlers().switchBranch(t.id, 1),
-        };
-      })();
-      const row = (
-        <TurnRow
-          key={t.id}
-          turn={t}
-          familiar={familiar}
-          announceLifecycle={t.id === latestAssistantId}
-          foldFaded={fadedGroups.has(groupIndex)}
-          showTimestamp={showTimestamp}
-          found={foundTurnId === t.id}
-          onEdit={!readOnly && t.role === "user" && t.text.trim() ? () => handlers().editTurnInComposer(t) : undefined}
-          onRegenerate={readOnly ? undefined : handlers().regenerateFor(t)}
-          onReply={readOnly ? undefined : handlers().replyFor(t)}
-          onAskAbout={readOnly ? undefined : handlers().askAboutFor(t)}
-          readerPrompt={handlers().readerPromptFor(t)}
-          onRerunWith={readOnly ? undefined : handlers().rerunWithFor(t)}
-          onOpenUrl={onOpenUrl}
-          onOpenPreview={onOpenPreview}
-          onRequest={readOnly ? undefined : (prompt) => void handlers().send(prompt)}
-          approvalDisabledReason={readOnly
-            ? "Offline copies are read only. Reconnect before answering."
-            : busy
-              ? "Wait for the current response before sending answers."
-              : allTurns.at(-1)?.id !== t.id
-                ? "This request is from an earlier turn. Reply in the composer instead."
-                : t.persistedTurnId === null ? APPROVAL_RELOAD_REQUIRED : undefined}
-          handlersRef={handlersRef}
-          feedbackContext={readOnly ? undefined : feedbackContext}
-          expanded={expandedAvatarTurnId === t.id}
-          onToggleAvatar={() => setExpandedAvatarTurnId((cur) => (cur === t.id ? null : t.id))}
-          branchNav={singleBranchNav}
-          autoApprovalPending={isAutoApprovalPending(autoMission, allTurns, t.id)}
-        />
-      );
+      const row = renderTurn(t, groupIndex, prev);
       if (!gapLabel) return row;
       return (
         <Fragment key={t.id}>
@@ -10310,62 +10094,7 @@ const TranscriptRows = memo(function TranscriptRows({
           <span aria-hidden>📞</span>
           Voice call · {mm}:{ss}
         </div>
-        {g.turns.map((t) => {
-          const i = turnIndexMap.get(t.id) ?? -1;
-          const prev = allTurns[i - 1];
-          const showTimestamp = (() => {
-            if (!t.createdAt) return false;
-            if (!prev?.createdAt) return true;
-            const gap = new Date(t.createdAt).getTime() - new Date(prev.createdAt).getTime();
-            if (!Number.isFinite(gap)) return true;
-            if (gap >= 10 * 60 * 1000) return true;
-            return prev.role !== t.role;
-          })();
-          const groupBranchNav = (() => {
-            if (readOnly) return undefined;
-            const { siblings, index } = handlers().siblingsFor(t.id);
-            if (siblings.length <= 1) return undefined;
-            return {
-              index,
-              total: siblings.length,
-              onPrev: () => void handlers().switchBranch(t.id, -1),
-              onNext: () => void handlers().switchBranch(t.id, 1),
-            };
-          })();
-          return (
-            <TurnRow
-              key={t.id}
-              turn={t}
-              familiar={familiar}
-              announceLifecycle={t.id === latestAssistantId}
-              foldFaded={fadedGroups.has(groupIndex)}
-              showTimestamp={showTimestamp}
-              found={foundTurnId === t.id}
-              onEdit={!readOnly && t.role === "user" && t.text.trim() ? () => handlers().editTurnInComposer(t) : undefined}
-              onRegenerate={readOnly ? undefined : handlers().regenerateFor(t)}
-              onReply={readOnly ? undefined : handlers().replyFor(t)}
-              onAskAbout={readOnly ? undefined : handlers().askAboutFor(t)}
-              readerPrompt={handlers().readerPromptFor(t)}
-              onRerunWith={readOnly ? undefined : handlers().rerunWithFor(t)}
-              onOpenUrl={onOpenUrl}
-              onOpenPreview={onOpenPreview}
-              onRequest={readOnly ? undefined : (prompt) => void handlers().send(prompt)}
-              approvalDisabledReason={readOnly
-                ? "Offline copies are read only. Reconnect before answering."
-                : busy
-                  ? "Wait for the current response before sending answers."
-                  : allTurns.at(-1)?.id !== t.id
-                    ? "This request is from an earlier turn. Reply in the composer instead."
-                    : t.persistedTurnId === null ? APPROVAL_RELOAD_REQUIRED : undefined}
-              handlersRef={handlersRef}
-              feedbackContext={readOnly ? undefined : feedbackContext}
-              expanded={expandedAvatarTurnId === t.id}
-              onToggleAvatar={() => setExpandedAvatarTurnId((cur) => (cur === t.id ? null : t.id))}
-              branchNav={groupBranchNav}
-              autoApprovalPending={isAutoApprovalPending(autoMission, allTurns, t.id)}
-            />
-          );
-        })}
+        {g.turns.map((turn) => renderTurn(turn, groupIndex, previousTurn(turn)))}
       </div>
     );
   });
@@ -10503,16 +10232,7 @@ function TurnRowImpl({
   // Click-away dismissal for the inline familiar card. Hooks are placed here
   // (before any early return) so React's rules-of-hooks are never violated.
   const avatarWrapRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!expanded) return;
-    const onDown = (e: PointerEvent) => {
-      if (avatarWrapRef.current && !avatarWrapRef.current.contains(e.target as Node)) {
-        onToggleAvatar?.();
-      }
-    };
-    window.addEventListener("pointerdown", onDown);
-    return () => window.removeEventListener("pointerdown", onDown);
-  }, [expanded, onToggleAvatar]);
+  useOutsidePress(avatarWrapRef, onToggleAvatar, { enabled: expanded, event: "pointerdown" });
 
   // Focus management for the inline familiar card.
   // When the card opens, move focus to its close button; when it closes,

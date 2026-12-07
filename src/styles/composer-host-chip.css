@@ -1,46 +1,4 @@
-/* Composer Host chip + popover — shared by the chat and home composers, so
-   the chip carries its full styling here rather than leaning on the chat
-   surface's stylesheet. Values mirror .cave-composer-select in cave-chat.css;
-   on the chat surface both apply (identical), on home these stand alone. */
-
-.cave-composer-host-chip {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 260px;
-  height: 30px;
-  padding: 0 11px;
-  font-size: var(--text-xs);
-  font-family: inherit;
-  line-height: 1;
-  cursor: pointer;
-  border: 1px solid var(--border-hairline);
-  /* Pill radius — matches the runtime chip and the pill icon buttons it sits
-     between in the composer control row (see composer-runtime-chip.css).
-     Tracks the corner radius appearance setting. */
-  border-radius: var(--radius-pill);
-  background: color-mix(in oklch, var(--bg-surface) 50%, transparent);
-  color: var(--text-secondary);
-}
-.cave-composer-host-chip:disabled { opacity: 0.5; cursor: default; }
-.cave-composer-host-chip svg { flex-shrink: 0; color: var(--accent-presence); }
-.cave-composer-host-chip .cave-composer-select__label { color: var(--text-muted); }
-.cave-composer-host-chip .cave-composer-select__value {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .cave-host-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
-.cave-host-dot--online { background: var(--color-success); }
-.cave-host-dot--offline { background: var(--color-danger); }
-.cave-host-dot--unknown { background: var(--text-muted); }
 .cave-host-row { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .cave-host-row__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cave-host-status { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
@@ -51,9 +9,7 @@
 .cave-host-status--unknown { color: var(--text-muted); }
 .cave-host-status--unknown .cave-host-dot--inline { background: var(--text-muted); }
 
-/* Inline host picker — the radiogroup rendered inside the composer Options panel
-   (and the standalone chip's popover). Full-width rows so the status reads on the
-   trailing edge. */
+/* Inline host picker rows keep status on the trailing edge. */
 .cave-host-choices { display: flex; flex-direction: column; gap: 3px; }
 .cave-host-choice {
   display: flex;

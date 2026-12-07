@@ -30,14 +30,7 @@ final class SessionSwitchTests: XCTestCase {
     }
 
     private func project(_ id: String) -> ProjectInfo {
-        ProjectInfo(
-            id: id,
-            name: id.capitalized,
-            root: "/repos/\(id)",
-            color: nil,
-            updatedAt: nil,
-            access: nil
-        )
+        makeProject(id, id.capitalized)
     }
 
     /// The switch must actually reach the chat list, not dead-end.

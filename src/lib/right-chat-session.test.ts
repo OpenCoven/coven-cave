@@ -5,26 +5,7 @@ import {
   isCurrentRightChatSessionsScope,
   resolveLatestRightChatSessionId,
 } from "./right-chat-session.ts";
-import type { SessionRow } from "./types.ts";
-
-function row(
-  id: string,
-  overrides: Partial<SessionRow> & Pick<SessionRow, "created_at" | "updated_at" | "familiarId">,
-): SessionRow {
-  return {
-    id,
-    project_root: "/work/right-chat",
-    harness: "codex",
-    title: id,
-    status: "completed",
-    exit_code: null,
-    archived_at: null,
-    attention: { state: "none", since: null, reason: null },
-    origin: "chat",
-    hasLocalConversation: false,
-    ...overrides,
-  };
-}
+import { rightChatSessionRow as row } from "./testing/right-chat-session-row.ts";
 
 {
   const sessions = [

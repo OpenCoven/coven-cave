@@ -328,9 +328,7 @@
     intensity = Math.min(100, Math.max(0, intensity));
     html.style.setProperty("--cave-backdrop-opacity", String(intensity / 100));
     var seed = backdropPrefs.accentSeed;
-    // Blaze derives its tint live from the theme accent; a leftover image
-    // accentSeed must not repaint the app pre-paint (mirrors the runtime
-    // guard in applyBackdropToDocument, cave-99s9).
+    // Only Image applies the stored accent seed, matching applyBackdropToDocument.
 
     if (backdropEnabled && backdropStyle === "image" && backdropPrefs.matchAccent !== false && seed &&
         isFinite(seed.L) && isFinite(seed.a) && isFinite(seed.b)) {

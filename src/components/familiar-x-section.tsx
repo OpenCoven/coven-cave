@@ -31,6 +31,11 @@ const MAX_OAUTH_CANCELLATION_BODY_BYTES = 64;
 
 type XCapability = "research" | "publish";
 type XGrant = "xResearchEnabled" | "xPublishEnabled";
+const X_GRANT_OPTIONS = [
+  { capability: "research", grant: "xResearchEnabled", scope: "tweet.read", label: "Allow X research" },
+  { capability: "publish", grant: "xPublishEnabled", scope: "tweet.write", label: "Allow X publishing" },
+] as const;
+
 type XAccount = { id: string; username: string; name: string };
 type XConnectionState = {
   configured: boolean;
@@ -684,28 +689,15 @@ export function FamiliarXSection({ familiar }: { familiar: Pick<Familiar, "id" |
     settleOAuthReservation,
   ]);
 
-  async function toggleResearch() {
-    if (researchEnabled) {
-      await saveGrant("xResearchEnabled", false);
-      return;
-    }
-    if (!connection?.connected || !connection.scopes.includes("tweet.read")) {
-      await startOAuth("research", "xResearchEnabled");
-      return;
-    }
-    await saveGrant("xResearchEnabled", true);
-  }
+  const granted = { research: researchEnabled, publish: publishEnabled };
 
-  async function togglePublishing() {
-    if (publishEnabled) {
-      await saveGrant("xPublishEnabled", false);
+  async function toggleGrant({ capability, grant, scope }: (typeof X_GRANT_OPTIONS)[number]) {
+    const enabled = granted[capability];
+    if (!enabled && (!connection?.connected || !connection.scopes.includes(scope))) {
+      await startOAuth(capability, grant);
       return;
     }
-    if (!connection?.connected || !connection.scopes.includes("tweet.write")) {
-      await startOAuth("publish", "xPublishEnabled");
-      return;
-    }
-    await saveGrant("xPublishEnabled", true);
+    await saveGrant(grant, !enabled);
   }
 
   async function disconnect() {
@@ -899,29 +891,19 @@ export function FamiliarXSection({ familiar }: { familiar: Pick<Familiar, "id" |
           </div>
 
           <div className="familiar-x-section__grants">
-            <div className="familiar-studio-brain__row">
-              <span className="familiar-studio-brain__label">Allow X research</span>
-              <div className="familiar-studio-brain__control">
-                <Switch
-                  checked={researchEnabled}
-                  aria-label={`Allow X research for ${familiar.display_name}`}
-                  disabled={connectionControlsBusy}
-                  onCheckedChange={() => void toggleResearch()}
-                />
+            {X_GRANT_OPTIONS.map((option) => (
+              <div className="familiar-studio-brain__row" key={option.capability}>
+                <span className="familiar-studio-brain__label">{option.label}</span>
+                <div className="familiar-studio-brain__control">
+                  <Switch
+                    checked={granted[option.capability]}
+                    aria-label={`${option.label} for ${familiar.display_name}`}
+                    disabled={connectionControlsBusy}
+                    onCheckedChange={() => void toggleGrant(option)}
+                  />
+                </div>
               </div>
-            </div>
-
-            <div className="familiar-studio-brain__row">
-              <span className="familiar-studio-brain__label">Allow X publishing</span>
-              <div className="familiar-studio-brain__control">
-                <Switch
-                  checked={publishEnabled}
-                  aria-label={`Allow X publishing for ${familiar.display_name}`}
-                  disabled={connectionControlsBusy}
-                  onCheckedChange={() => void togglePublishing()}
-                />
-              </div>
-            </div>
+            ))}
           </div>
 
           <p className="familiar-studio-brain__hint">
