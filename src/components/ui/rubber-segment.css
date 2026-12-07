@@ -1,0 +1,33 @@
+.rubber-segment {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  position: relative;
+  isolation: isolate;
+  padding: var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--bg-panel);
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+  touch-action: pan-y;
+  user-select: none;
+}
+.rubber-segment__thumb {
+  position: absolute;
+  inset: var(--space-1);
+  pointer-events: none;
+  background: color-mix(in oklch, var(--accent-presence) 24%, var(--bg-raised));
+}
+.rubber-segment > .ui-btn {
+  position: relative;
+  height: var(--space-8);
+  padding-inline: var(--space-3);
+  color: var(--text-secondary);
+  border: 0;
+  background: transparent;
+}
+.rubber-segment > .ui-btn[aria-selected=true] { color: var(--text-primary); cursor: grab; }
+.rubber-segment > .ui-btn[aria-selected=true]:active { cursor: grabbing; }
+.rubber-segment > .ui-btn:focus-visible { outline: var(--ring-width) solid var(--ring-focus); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .rubber-segment > .ui-btn { min-height: var(--touch-target); }
+}

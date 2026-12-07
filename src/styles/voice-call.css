@@ -656,3 +656,22 @@
   min-width: var(--touch-target);
 }
 .voice-call-overlay__turn-reply { padding-inline: var(--space-4); }
+
+.voice-call-strands {
+  flex: 0 1 auto;
+  width: clamp(5rem, 21vmin, 13rem);
+  aspect-ratio: 1;
+  min-height: 0;
+  pointer-events: none;
+}
+.voice-call-strands .strands-container:empty {
+  margin: auto;
+  width: 84%;
+  height: 84%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 35% 35%, var(--accent-presence), var(--bg-raised) 68%);
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+@media (max-height: 32rem) {
+  .voice-call-strands { width: var(--space-12); }
+}

@@ -77,6 +77,7 @@ const MIME_BY_EXT: Record<string, string> = {
   mov: "video/quicktime",
   mp3: "audio/mpeg",
   mp4: "video/mp4",
+  weba: "audio/webm",
   ogg: "audio/ogg",
   wav: "audio/wav",
   webm: "video/webm",

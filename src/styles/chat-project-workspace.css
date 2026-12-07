@@ -8,7 +8,9 @@
 .chat-project-space { container: chat-project-space / inline-size; }
 .chat-project-space[hidden], .chat-project-room[hidden] { display: none; }
 .chat-project-space__empty {
-  margin: auto;
+  flex: 1;
+  display: grid;
+  align-content: center;
   padding: var(--space-6);
   text-align: center;
   color: var(--text-secondary);

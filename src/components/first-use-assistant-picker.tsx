@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@opencoven/ui/components/ui/input";
 import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
+import { BounceCards } from "@/components/ui/bounce-cards";
 import { FamiliarIcon } from "@/components/familiar-icon";
 import { Icon } from "@/lib/icon";
 import type { Familiar } from "@/lib/types";
@@ -123,7 +124,7 @@ export function FirstUseAssistantPicker({ familiars, selectedId, busy, onSelect,
 
   return <div className="first-use-assistants">
     {familiars.length > 0 ? <>
-      <div className="first-use-assistant-deck" role="group" aria-label="Your familiars">
+      <BounceCards label="Your familiars">
         {familiars.map((entry) => {
           const selected = entry.id === selectedId;
           return (
@@ -140,7 +141,7 @@ export function FirstUseAssistantPicker({ familiars, selectedId, busy, onSelect,
             </Button>
           );
         })}
-      </div>
+      </BounceCards>
       <Disclosure className="first-use-disclosure" summary="Create a familiar" preview={`${STARTERS.length} assistants`}><DisclosureSection>{createFields}</DisclosureSection></Disclosure>
     </> : <>
       <div className="setup-id-stage" aria-hidden="true">

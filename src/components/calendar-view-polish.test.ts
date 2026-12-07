@@ -153,7 +153,7 @@ assert.equal(
   1, // the single toolbar button's visible label (now a shared <Button>, no redundant aria-label)
   "Exactly one Add event button (toolbar)",
 );
-assert.match(source, /<PageTabs items=\{VIEW_MODES.filter/, "calendar uses the shared responsive page tabs");
+assert.match(source, /<RubberSegment items=\{VIEW_MODES.filter/, "calendar uses the responsive segmented view switch");
 assert.match(source, /<IconButton icon="ph:calendar-blank" className="calendar-toolbar-icon" aria-label="Today"/, "Today uses the accessible Calendar icon button");
 assert.match(source, /onAddEntry && <IconButton icon="ph:calendar-plus" className="calendar-toolbar-icon calendar-new-event" aria-label="Add event"/, "only writable calendars show the toolbar add action");
 assert.match(source, /!narrowPane \|\| view.id === "day" \|\| view.id === "agenda"/, "Day and Agenda remain available on narrow panes");

@@ -31,7 +31,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { CalendarPlanningRail } from "./calendar-planning-rail";
 import { SurfaceFocusButton, useSurfaceExpanded } from "./ui/surface-focus";
 import "@/styles/calendar-page.css";
-import { PageTabs, type TabItem } from "@/components/ui/tabs";
+import { RubberSegment } from "@/components/ui/rubber-segment";
+import { type TabItem } from "@/components/ui/tabs";
 import { SnoozeMenu } from "@/components/snooze-menu";
 import { Popover, PopoverBody, PopoverItem } from "@/components/ui/popover";
 import { calendarSlot, isAllDay, itemDate, packEventColumnsWithOverflow, WEEK_MAX_LANES, DAY_MAX_LANES, type PlacedOverflow } from "@/lib/calendar-layout";
@@ -2042,7 +2043,7 @@ export function CalendarView({ itemsLoading = false, deadlineRead = "ready", onR
           {pickerOpen && <MiniMonthPopover anchor={anchor} onPick={d => {setAnchor(d);setPickerOpen(false);}} onClose={() => setPickerOpen(false)} />}
         </div>
         </div>
-        <PageTabs items={VIEW_MODES.filter(view => !narrowPane || view.id === "day" || view.id === "agenda").map(view => ({ ...view, controlsId: panelId }))}
+        <RubberSegment items={VIEW_MODES.filter(view => !narrowPane || view.id === "day" || view.id === "agenda").map(view => ({ ...view, controlsId: panelId }))}
           value={effectiveView} onChange={chooseView} ariaLabel="Calendar view" idPrefix={headingId} />
         <div className="calendar-toolbar-end">
         <div className="calendar-date-actions">
@@ -2080,7 +2081,7 @@ export function CalendarView({ itemsLoading = false, deadlineRead = "ready", onR
         id={panelId}
         aria-labelledby={compact ? undefined : `${headingId}-tab-${effectiveView}`}
         aria-label={compact ? `${effectiveView} calendar` : undefined}
-        className="flex flex-1 flex-col overflow-hidden"
+        className="isolate flex flex-1 flex-col overflow-hidden"
       >
         {/* The frame's footer: the calendar says how many crons reach it, and
             offers the way back to the surface that owns them. Rendered only

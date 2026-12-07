@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import "@/styles/backdrop.css";
 import {
   applyBackdropToDocument,
@@ -11,7 +11,8 @@ import {
   useBackdropPrefs,
   useFamiliarBackdropRevision,
 } from "@/lib/cave-backdrop";
-import { CaveBackdropBlaze } from "@/components/cave-backdrop-blaze";
+
+const ScenicBackdrop = lazy(() => import("./ui/scenic-backdrop"));
 
 /**
  * Mounts once in the workspace: loads the durable backdrop image into an
@@ -60,28 +61,18 @@ export function CaveBackdropLayer({
   // explicitly switched on — even one whose own image is showing, so the
   // fallback stays warm. Deliberately keyed on prefs alone (not the async
   // familiarUrl): gating on image absence would churn the fetch on every
-  // mount and blank-flash when a familiar image is removed. With the Blaze
-  // style selected the layer never paints the app image, so its bytes are
-  // not fetched at all (cave-99s9).
+  // mount and blank-flash when a familiar image is removed.
   const wantsAppImage =
     prefs.style === "image" &&
     (prefs.enabled || (familiarId ? prefs.familiars[familiarId] === true : false));
   const familiarImageShowing = familiarOn && familiarUrl !== null;
   const effectiveUrl = familiarImageShowing ? familiarUrl : imageUrl;
   const effectiveEnabled = prefs.enabled || familiarOn;
-  // Blaze fills the layer app-wide; a familiar's own image (an explicit
-  // per-familiar opt-in) still takes the layer over while it is showing.
-  const blazeShowing =
-    effectiveEnabled && prefs.style === "blaze" && !familiarImageShowing;
-  // Last resort in the fallback chain: familiar image → app image → accent
-  // wash. Reached only when the layer is enabled and BOTH images are absent,
-  // which is exactly the state a familiar lands in when it is switched on
-  // without an upload — previously an enabled-but-empty layer, so the toggle
-  // appeared to do nothing. Blaze owns the layer when selected, so it is
-  // checked first and the wash never competes with it.
+  // An active familiar image takes precedence over the workspace animation.
+  const scenicStyle = effectiveEnabled && !familiarImageShowing && (prefs.style === "waves" || prefs.style === "letter-glitch") ? prefs.style : null;
   const accentWash = accent?.trim() || null;
   const accentShowing =
-    effectiveEnabled && !blazeShowing && effectiveUrl === null && accentWash !== null;
+    effectiveEnabled && !scenicStyle && effectiveUrl === null && accentWash !== null;
 
   // Load (or clear) the stored image whenever the backdrop is toggled or its
   // bytes change. writeBackdropImage publishes the latter independently from
@@ -135,14 +126,14 @@ export function CaveBackdropLayer({
   // Under the app-image fallback, app-wide accent matching applies as usual.
   useEffect(() => {
     const effectivePrefs =
-      familiarImageShowing || blazeShowing
+      familiarImageShowing || scenicStyle
         ? { ...prefs, enabled: true, matchAccent: false, accentSeed: null }
         : { ...prefs, enabled: effectiveEnabled };
-    applyBackdropToDocument(effectivePrefs, blazeShowing ? null : effectiveUrl);
+    applyBackdropToDocument(effectivePrefs, scenicStyle ? null : effectiveUrl);
     const observer = new MutationObserver(() => applyBackdropToDocument(effectivePrefs, undefined));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-theme"] });
     return () => observer.disconnect();
-  }, [prefs, familiarImageShowing, blazeShowing, effectiveUrl, effectiveEnabled]);
+  }, [prefs, familiarImageShowing, scenicStyle, effectiveUrl, effectiveEnabled]);
 
   // Flag the document while a backdrop surface is frontmost, so the shell's
   // opaque panes (shell-root/detail, chat roots) go translucent only then.
@@ -169,7 +160,7 @@ export function CaveBackdropLayer({
     <div
       className="cave-backdrop-layer"
       data-on={active ? "true" : "false"}
-      data-backdrop-style={blazeShowing ? "blaze" : accentShowing ? "accent" : "image"}
+      data-backdrop-style={scenicStyle ?? (accentShowing ? "accent" : "image")}
       // Custom property, not a background shorthand: the gradient's shape and
       // stops live in backdrop.css next to the rest of the layer's painting,
       // so only the seed color crosses from JS. React writes custom properties
@@ -178,7 +169,7 @@ export function CaveBackdropLayer({
       style={accentShowing ? ({ "--cave-backdrop-accent": accentWash } as CSSProperties) : undefined}
       aria-hidden
     >
-      {blazeShowing && active ? <CaveBackdropBlaze /> : null}
+      {scenicStyle && active && prefs.intensity > 0 && <Suspense fallback={null}><ScenicBackdrop scene={scenicStyle} /></Suspense>}
     </div>
   );
 }

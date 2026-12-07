@@ -72,7 +72,7 @@ assert.match(source, /function buildThisPlan\(\) \{[\s\S]*?setChatAccess\("full"
 
 // The bar never offers Build that the runtime reported unavailable.
 assert.match(bar, /const buildBlocked = buildAccess\?\.available === false \? buildAccess\.message : null;/);
-for (const label of ["Build this plan", "Switch to Build", "Give write access…"]) {
+for (const label of ["Build this plan", "Switch to Build", "Review access"]) {
   const index = bar.indexOf(label);
   assert.ok(index > 0, label);
   const guard = bar.slice(bar.lastIndexOf("{explore && !buildBlocked", index), index);

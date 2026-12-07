@@ -962,13 +962,13 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         });
         onSessionStarted?.();
       }}
-      onVoiceSessionCreated={(sid) => {
+      onVoiceSessionCreated={(sid, launchRoot) => {
         // Pre-session voice call: ChatView created the conversation; promote
         // it into the view (null-only: a voice pre-session is always sessionless)
         // and arm the auto-open nonce so the overlay opens once the session mounts.
         setView((prev) =>
           prev.kind === "chat" && prev.sessionId === null && viewProjectRootRef.current === viewProjectRoot
-            ? { kind: "chat", sessionId: sid, projectRoot: viewProjectRoot, familiarId: prev.familiarId,
+            ? { kind: "chat", sessionId: sid, projectRoot: launchRoot, familiarId: prev.familiarId,
                 retryComposerDraftKey: prev.retryComposerDraftKey, retryComposeId: prev.retryComposeId, retryRuntimeHost: prev.retryRuntimeHost }
             : prev,
         );

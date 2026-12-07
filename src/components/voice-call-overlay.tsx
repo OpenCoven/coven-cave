@@ -30,6 +30,7 @@ import type { LiveSession, VoiceSessionGrant, VoiceEarsEngine, VoiceMouthEngine 
 import { voiceErrorHint } from "@/lib/voice/types";
 import { voiceRecoveryVaultKey } from "@/lib/voice/vault-key-recovery";
 import { reduce, initialState, type CallState } from "./voice-call-overlay-state";
+import { VoiceStrands } from "./voice-strands";
 import { ArcadePanel } from "./arcade-panel";
 import { VoiceCallSettings, type FamiliarVoiceSelection } from "./voice-call-settings";
 import { getVoiceProviderDefinition } from "@/lib/voice/provider-catalog";
@@ -452,6 +453,9 @@ export function VoiceCallOverlay({ familiar: initialFamiliar, sessionId: initial
           </div>
         </header>
         <div className="voice-call-overlay__body" data-game={arcadeOpen || undefined} data-history={historyOpen || undefined}>
+          {state.state === "live" && !arcadeOpen && !voiceSettingsOpen && (
+            <VoiceStrands stream={micStreamRef.current} muted={state.muted} speaking={Boolean(speakingNow)} />
+          )}
           {arcadeOpen && (
             <ArcadePanel
               immersive

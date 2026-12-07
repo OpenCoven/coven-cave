@@ -172,14 +172,24 @@ test("a ready Claude plan offers Build this plan", async ({ page }) => {
   await expect(bar).toHaveCount(0);
 });
 
-test("a plan made on a read-only project can still be built after the grant", async ({ page }) => {
+test("a plan made on a read-only project can still be built after the grant", async ({ page }, info) => {
   const { chat, sends, grantWrites } = await setup(page, { access: "read", projectAccess: "read", turns: [PLANNED], send: ok });
   const bar = chat.getByRole("region", { name: "Chat access" });
   // Build needs write access first, and the bar says what the grant is for.
-  await expect(bar.getByRole("status")).toHaveText("Coven Cave is read only for Nova. Give Nova write access to build the plan.");
+  await expect(bar.getByRole("status")).toHaveText("Nova can view files in Coven Cave. Allow edits to build the plan.");
   await expect(bar.getByRole("button", { name: "Build this plan" })).toHaveCount(0);
-  await bar.getByRole("button", { name: "Give write access…" }).click();
-  await chat.getByRole("button", { name: "Confirm write access" }).click();
+  const review = bar.getByRole("button", { name: "Review access" });
+  await review.click();
+  await expect(review).toHaveCount(0);
+  await expect(bar.getByRole("group", { name: "Confirm write access" })).toContainText("Nova will be able to edit files in Coven Cave.");
+  expect(await bar.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await bar.screenshot({ path: info.outputPath("write-access-review.png"), animations: "disabled" });
+  await expect(bar.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(review).toBeFocused();
+  expect(grantWrites).toEqual([]);
+  await review.click();
+  await bar.getByRole("button", { name: "Allow file edits", exact: true }).click();
   await expect.poll(() => grantWrites.length).toBe(1);
   // The grant sends nothing by itself. The plan is still one press away.
   expect(sends).toEqual([]);
@@ -245,7 +255,7 @@ test("a read-only project keeps the chat and offers write access with undo", asy
   await grant.click();
   // Nothing changes until the person confirms the exact grant.
   expect(grantWrites).toEqual([]);
-  await chat.getByRole("button", { name: "Confirm write access" }).click();
+  await chat.getByRole("button", { name: "Allow and retry" }).click();
   await expect.poll(() => grantWrites.length).toBe(1);
   expect(grantWrites[0]).toEqual({ method: "POST", body: { targetFamiliarId: "nova", projectId: "p1", access: "write", expectedAccess: "read" } });
   await expect.poll(() => sends.length).toBe(2);
@@ -347,15 +357,16 @@ test("the write-access grant works from the keyboard and keeps focus in the chat
   const grant = chat.getByRole("button", { name: "Give Nova write access to Coven Cave and retry" });
   await grant.focus();
   await page.keyboard.press("Enter");
-  const confirm = chat.getByRole("button", { name: "Confirm write access" });
-  await expect(confirm).toBeFocused();
-  await expect(grant).toHaveAttribute("aria-expanded", "true");
+  const confirm = chat.getByRole("button", { name: "Allow and retry" });
+  await expect(chat.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await expect(grant).toHaveCount(0);
   // Escape backs out without a change and returns focus to the trigger.
   await page.keyboard.press("Escape");
   await expect(confirm).toHaveCount(0);
   await expect(grant).toBeFocused();
   expect(grantWrites).toEqual([]);
   await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
   await expect(confirm).toBeFocused();
   await page.keyboard.press("Enter");
   await expect.poll(() => grantWrites.length).toBe(1);
@@ -386,7 +397,7 @@ test("an Undo made stale by another change is refused and says so", async ({ pag
   });
   await send(chat, "Rename the helper.");
   await chat.getByRole("button", { name: "Give Nova write access to Coven Cave and retry" }).click();
-  await chat.getByRole("button", { name: "Confirm write access" }).click();
+  await chat.getByRole("button", { name: "Allow and retry" }).click();
   await expect.poll(() => sends.length).toBe(2);
   const undo = chat.getByRole("button", { name: "Undo write access" });
   await expect(undo).toBeVisible();
@@ -423,7 +434,7 @@ test("a grant made in a new chat keeps its Undo once the retry starts the chat",
   });
   await send(chat, "Rename the helper.");
   await chat.getByRole("button", { name: "Give Nova write access to Coven Cave and retry" }).click();
-  await chat.getByRole("button", { name: "Confirm write access" }).click();
+  await chat.getByRole("button", { name: "Allow and retry" }).click();
   await expect.poll(() => sends.length).toBe(2);
   // The retry's first turn starts the chat. It is the same chat, so Undo stays.
   await expect.poll(() => page.evaluate(() => location.hash)).toBe("#chat-minted-chat");

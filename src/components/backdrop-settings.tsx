@@ -4,7 +4,9 @@ import { RangeInput } from "@opencoven/ui/components/ui/range-input";
 import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
 
 import { Switch } from "@opencoven/ui/components/ui/switch";
-import { useEffect, useRef, useState } from "react";
+import "@/styles/empty-workspace.css";
+import "@/styles/backdrop-preview.css";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Segmented } from "@/components/ui/settings-controls";
@@ -13,6 +15,7 @@ import {
   prepareBackdropImage,
   readBackdropImage,
   useBackdropPrefs,
+  useBackdropImageRevision,
   writeBackdropImage,
   writeBackdropPrefs,
 } from "@/lib/cave-backdrop";
@@ -20,11 +23,14 @@ import { BACKDROP_STYLES, type CaveBackdropStyle } from "@/lib/preferences-schem
 import { useArmedConfirm } from "@/lib/use-armed-confirm";
 import { showSettingsSavedAfterPreferencesFlush } from "@/lib/settings-save-feedback";
 
-const STYLE_LABELS: Record<CaveBackdropStyle, string> = { off: "Off", image: "Image", blaze: "Blaze" };
+const ScenicBackdrop = lazy(() => import("./ui/scenic-backdrop"));
+
+const STYLE_LABELS: Record<CaveBackdropStyle, string> = { off: "Default", image: "Image", waves: "Gradient Waves", "letter-glitch": "Letter Glitch" };
 const STYLE_TITLES: Record<CaveBackdropStyle, string> = {
-  off: "No backdrop — Home and Chat stay solid",
+  off: "A quiet, static background in your theme colors",
   image: "A picture you choose shows behind Home and Chat",
-  blaze: "Animated embers and smoke, tinted to your theme accent",
+  "letter-glitch": "A field of letters that flicker in your theme accent",
+  waves: "Rolling waves in your theme colors",
 };
 
 /**
@@ -35,33 +41,31 @@ const STYLE_TITLES: Record<CaveBackdropStyle, string> = {
  */
 export function BackdropSettings() {
   const prefs = useBackdropPrefs();
+  const imageRevision = useBackdropImageRevision();
   const { announce } = useAnnouncer();
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Clearing discards the stored image with no undo — two-step (cave-5lsj).
   const clearConfirm = useArmedConfirm();
-  const urlRef = useRef<string | null>(null);
   const intensityDirtyRef = useRef(false);
 
-  // Thumbnail of whatever is stored — follows enable/replace/clear.
   useEffect(() => {
+    if (prefs.style !== "image") return;
     let cancelled = false;
-    void readBackdropImage().then((blob) => {
-      if (cancelled) return;
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-      urlRef.current = blob ? URL.createObjectURL(blob) : null;
-      setPreviewUrl(urlRef.current);
+    let url: string | null = null;
+    setPreviewUrl(null);
+    void readBackdropImage().then(blob => {
+      if (cancelled || !blob) return;
+      url = URL.createObjectURL(blob);
+      setPreviewUrl(url);
+    }).catch(() => {
+      if (!cancelled) announce("Could not load the backdrop image preview.", "assertive");
     });
     return () => {
       cancelled = true;
+      if (url) URL.revokeObjectURL(url);
     };
-  }, [prefs.enabled, busy]);
-  useEffect(
-    () => () => {
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    },
-    [],
-  );
+  }, [prefs.style, imageRevision, announce]);
 
   async function pickImage(file: File) {
     setBusy(true);
@@ -108,20 +112,20 @@ export function BackdropSettings() {
   function setStyle(style: CaveBackdropStyle) {
     if (style === "off") {
       // Explicit off (cave-kbh1): non-destructive — the stored image and
-      // accent seed survive, so Image/Blaze restore the previous look.
+      // accent seed survive, so switching back to Image restores the previous look.
       if (prefs.style === "off" && !prefs.enabled) return;
       writeBackdropPrefs({ style, enabled: false });
       announce("Backdrop off.");
       void showSettingsSavedAfterPreferencesFlush();
       return;
     }
-    if (style === "blaze") {
+    if (style !== "image") {
       // No early return on prefs.style: re-clicking the active segment
       // re-asserts enablement, healing a stomped enabled:false (e.g. a
-      // clear-in-flight that finished after a switch to Blaze).
-      if (prefs.style === "blaze" && prefs.enabled) return;
+      // clear-in-flight that finished after a switch to an animation).
+      if (prefs.style === style && prefs.enabled) return;
       writeBackdropPrefs({ style, enabled: true });
-      announce("Backdrop set to Blaze — embers and smoke follow your theme accent.");
+      announce(`Backdrop set to ${STYLE_LABELS[style]}.`);
       void showSettingsSavedAfterPreferencesFlush();
       return;
     }
@@ -150,8 +154,7 @@ export function BackdropSettings() {
         <div className="min-w-0 flex-1">
           <p className="text-[length:var(--text-base)] font-medium text-[var(--text-primary)]">Backdrop</p>
           <p className="text-[length:var(--text-xs)] leading-relaxed text-[var(--text-muted)]">
-            Shows behind Home and Chat — a picture of yours, or animated Blaze embers tinted to
-            your theme.
+            Choose a background for your conversations.
           </p>
         </div>
         <Segmented
@@ -164,11 +167,18 @@ export function BackdropSettings() {
         />
       </div>
 
+      <div role="img" aria-label={`${STYLE_LABELS[prefs.style]} backdrop preview`} className="cave-backdrop-preview" data-style={prefs.style}>
+        <div aria-hidden="true" className="cave-backdrop-preview__visual" style={{ opacity: prefs.intensity / 100 }}>
+          {prefs.style === "image" && previewUrl && <img src={previewUrl} alt="" />}
+          {prefs.style !== "image" && prefs.style !== "off" && (
+            <Suspense fallback={null}><ScenicBackdrop scene={prefs.style} /></Suspense>
+          )}
+        </div>
+        {prefs.style === "image" && !previewUrl && <span>Choose an image to preview it here.</span>}
+      </div>
+
       {prefs.style === "image" ? (
         <div className="flex flex-wrap items-center gap-3">
-          {previewUrl ? (
-            <img src={previewUrl} alt="Current backdrop" className="h-12 w-16 rounded-[var(--radius-control)] object-cover" />
-          ) : null}
           <FilePickerButton
             density="compact"
             disabled={busy}

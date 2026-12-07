@@ -267,6 +267,8 @@ import { canonicalHarnessId } from "@/lib/harness-adapters";
 import { HarnessAuthVaultButton } from "@/components/harness-auth-vault-button";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { clearChatDebugState, consumePendingDebugOpen, publishChatDebugState } from "@/lib/chat-debug-store";
+import VoicePill from "./ui/VoicePill";
+import { DictationStrands } from "./voice-strands";
 import { VoiceCallOverlay } from "./voice-call-overlay";
 import {
   discardVoiceSessionIfEmpty,
@@ -575,7 +577,7 @@ type Props = {
   onSessionStarted?: (request: ChatSessionPromotionRequest) => void;
   /** Pre-session voice call: ChatView created a conversation for the call;
    *  the router promotes it and re-enters via openVoiceNonce. */
-  onVoiceSessionCreated?: (sessionId: string) => void;
+  onVoiceSessionCreated?: (sessionId: string, projectRoot: string) => void;
   /** An auto-created call session was discarded (empty, hung up) while the
    *  view was still parked on it — the router returns the view to a fresh
    *  compose state instead of leaving the user composing into a deleted
@@ -2945,7 +2947,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         return;
       }
       promoteDraft(result.sessionId);
-      onVoiceSessionCreated?.(result.sessionId);
+      onVoiceSessionCreated?.(result.sessionId, launch.root);
     } finally {
       setVoiceCallPending(false);
     }
@@ -8988,6 +8990,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               ) : null}
               {dictation.listening ? (
                 <div className="hc-dictation-caption">
+                  <DictationStrands />
                   {dictation.partial || "Listening…"}
                 </div>
               ) : null}
@@ -9074,6 +9077,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       disabled={busy || !input.trim()}
                       unavailableReason={promptEnhance.unavailableReason}
                     />
+                    <VoicePill key={scopedDraftKey}
+                      disabled={busy || voiceCallOpen || voiceCallPending || dictation.listening || offlineReadOnly || attachments.length >= MAX_CHAT_ATTACHMENTS}
+                      onFile={(file: File) => { void addFiles([file]); }}
+                      onError={(message: string) => { setError(message); announce(message, "assertive"); }}
+                    />
                     <button
                       type="button"
                       className="cave-composer-footer-action focus-ring"
@@ -9082,7 +9090,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       title="Voice call"
                       aria-label="Voice call"
                     >
-                      <Icon name="ph:microphone" width="var(--icon-md)" aria-hidden />
+                      <Icon name="ph:phone" width="var(--icon-md)" aria-hidden />
                     </button>
                     {!busy ? (
                       <ComposerSubmitButton

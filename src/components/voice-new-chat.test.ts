@@ -38,10 +38,10 @@ test("chat-router: openSession accepts autoVoice and arms the voice nonce for it
 });
 
 test("chat-router: onVoiceSessionCreated promotes the session and arms the nonce for it", () => {
-  assert.match(chatRouter, /onVoiceSessionCreated=\{\(sid\) => \{/);
+  assert.match(chatRouter, /onVoiceSessionCreated=\{\(sid, launchRoot\) => \{/);
   assert.match(
     chatRouter,
-    /onVoiceSessionCreated=\{\(sid\) => \{[\s\S]*?prev\.sessionId === null[\s\S]*?setPendingVoice\(\{ nonce: Date\.now\(\), sessionId: sid \}\)/,
+    /onVoiceSessionCreated=\{\(sid, launchRoot\) => \{[\s\S]*?prev\.sessionId === null[\s\S]*?setPendingVoice\(\{ nonce: Date\.now\(\), sessionId: sid \}\)/,
   );
 });
 
@@ -102,7 +102,7 @@ test("chat-view: direct voice call button works pre-session by creating the conv
   // handled before the session is ever promoted onto the view.
   assert.match(
     chatView,
-    /const openVoiceCall = useCallback\(async \(\) => \{[\s\S]*?const launch = projectLaunchRef\.current;[\s\S]*?if \(!launch\.ready\)[\s\S]*?if \(sessionId\) \{[\s\S]*?setVoiceCallOpen\(true\);[\s\S]*?if \(voiceCallPending\) return;[\s\S]*?setVoiceCallPending\(true\);[\s\S]*?startVoiceConversation\(requestedFamiliarId, launch\.root\)[\s\S]*?if \(familiarIdRef\.current !== requestedFamiliarId\) return;[\s\S]*?onVoiceSessionCreated\?\.\(result\.sessionId\)/,
+    /const openVoiceCall = useCallback\(async \(\) => \{[\s\S]*?const launch = projectLaunchRef\.current;[\s\S]*?if \(!launch\.ready\)[\s\S]*?if \(sessionId\) \{[\s\S]*?setVoiceCallOpen\(true\);[\s\S]*?if \(voiceCallPending\) return;[\s\S]*?setVoiceCallPending\(true\);[\s\S]*?startVoiceConversation\(requestedFamiliarId, launch\.root\)[\s\S]*?if \(familiarIdRef\.current !== requestedFamiliarId\) return;[\s\S]*?onVoiceSessionCreated\?\.\(result\.sessionId, launch\.root\)/,
   );
 });
 

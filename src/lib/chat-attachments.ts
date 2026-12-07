@@ -42,6 +42,7 @@ export const MEDIA_EXT_BY_MIME: Record<string, string> = {
   "audio/x-m4a": "m4a",
   "audio/wav": "wav",
   "audio/x-wav": "wav",
+  "audio/webm": "weba",
   "audio/ogg": "ogg",
   "video/mp4": "mp4",
   "video/webm": "webm",

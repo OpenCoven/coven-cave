@@ -105,7 +105,7 @@ assert.match(view, /const goToDay = \(day: Date\) => \{[\s\S]*?setViewMode\("day
 // ───────── View toggle is an accessible tablist ─────────
 assert.match(
   view,
-  /<PageTabs items=\{VIEW_MODES[\s\S]{0,250}value=\{effectiveView\}[\s\S]{0,180}ariaLabel="Calendar view"/,
+  /<RubberSegment items=\{VIEW_MODES[\s\S]{0,250}value=\{effectiveView\}[\s\S]{0,180}ariaLabel="Calendar view"/,
   "view-mode toggle uses the shared labelled Tabs primitive",
 );
 assert.match(view, /idPrefix=\{headingId\}/, "calendar tabs expose stable ids for panel wiring");
@@ -204,7 +204,7 @@ assert.match(view, /narrowPane \? \(phoneView \?\? \(viewMode === "day" \? "day"
 assert.match(view, /setNarrowPane\(w > 0 && w < 600\)/, "the fallback keys on container width, not viewport");
 assert.match(view, /\{effectiveView === "week" && \(/, "the render switch reads the effective view");
 assert.match(view, /if \(effectiveView === "week"\) return addDays\(prev, dir \* 7\)/, "navigate steps by the VISIBLE unit");
-assert.match(view, /<PageTabs[\s\S]{0,220}value=\{effectiveView\}/, "the view toggle still reflects the visible mode");
+assert.match(view, /<RubberSegment[\s\S]{0,220}value=\{effectiveView\}/, "the view toggle still reflects the visible mode");
 assert.match(view, /if \(narrowPane && \(next === "day" \|\| next === "agenda"\)\) setPhoneView\(next\)/, "phone choices preserve the desktop preference");
 assert.doesNotMatch(view, /if \(isMobile && viewMode !== "agenda"[\s\S]{0,360}setViewMode\("agenda"\)/, "mobile layout must not replace a desktop calendar preference");
 

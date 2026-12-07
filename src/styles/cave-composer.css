@@ -976,6 +976,7 @@
 }
 
 /* Composer dictation (voice new-chat): live-partial caption + pulsing mic. */
+.composer-dictation-strands { display: inline-block; width: var(--space-12); height: var(--space-6); vertical-align: middle; margin-inline-end: var(--space-2); }
 .hc-dictation-caption {
   padding: 0 var(--space-4) var(--space-2);
   font-size: var(--text-sm);

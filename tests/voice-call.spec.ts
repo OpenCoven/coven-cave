@@ -4,7 +4,7 @@ import { installCompletedFirstUse } from "./fixtures/first-use";
 // Production service workers otherwise forward mocked POSTs to the real server.
 test.use({ serviceWorkers: "block" });
 
-async function openVoiceCall(page: Page, failFirst = false) {
+async function prepareVoiceChat(page: Page, failFirst = false) {
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "voice-acceptance");
@@ -33,11 +33,16 @@ async function openVoiceCall(page: Page, failFirst = false) {
     { id: "voice-acceptance", display_name: "Voice acceptance", role: "Builder", status: "active", icon: "ph:sparkle-fill", voiceProvider: "elevenlabs" },
   ] } }));
   await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Queue", root: "/repo/queue", access: "write", workspaceFamiliarIds: ["voice-acceptance"] }] } }));
-  await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
+  const session = { id: "voice-acceptance-session", title: "Voice call", familiarId: "voice-acceptance", project_root: "/repo/queue", status: "idle", harness: "codex" };
+  let created = false;
+  await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: created ? [session] : [] } }));
   await page.route("**/api/board**", route => route.fulfill({ json: { ok: true, cards: [] } }));
   await page.route("**/api/inbox**", route => route.fulfill({ json: { ok: true, items: [] } }));
-  await page.route("**/api/chat/conversation", route => route.fulfill({ json: { ok: true, sessionId: "voice-acceptance-session" } }));
-  await page.route("**/api/chat/conversation/**", route => route.fulfill({ json: { ok: true, conversation: { turns: [] }, context: { task: null, github: [] } } }));
+  await page.route("**/api/chat/conversation", route => {
+    created = true;
+    return route.fulfill({ json: { ok: true, sessionId: session.id } });
+  });
+  await page.route("**/api/chat/conversation/**", route => route.fulfill({ json: { ok: true, conversation: { turns: [], projectRoot: "/repo/queue" }, context: { task: null, github: [] } } }));
   const settings = { voiceProvider: "elevenlabs", voiceModel: "eleven_v3_conversational", voiceName: "21m00Tcm4TlvDq8ikWAM" };
   const saved: unknown[] = [];
   await page.route("**/api/voice/elevenlabs/catalog", route => route.fulfill({ json: { ok: true,
@@ -68,6 +73,11 @@ async function openVoiceCall(page: Page, failFirst = false) {
   await page.goto("/?mode=chat");
   const call = page.getByTestId("chat-main").getByRole("button", { name: "Voice call", exact: true });
   await expect(call).toBeVisible({ timeout: 45_000 });
+  return { call, saved };
+}
+
+async function openVoiceCall(page: Page, failFirst = false) {
+  const { call, saved } = await prepareVoiceChat(page, failFirst);
   await call.click();
   const dialog = page.getByRole("dialog", { name: "Voice acceptance", exact: true });
   await expect(dialog).toBeVisible();
@@ -79,6 +89,7 @@ test("voice call retries, speaks streamed PCM, mutes, interrupts, and releases a
   await expect(dialog.getByText("Temporary voice service failure. Retry the call.")).toBeVisible();
   await dialog.getByRole("button", { name: "Try again" }).click();
   await expect(dialog.getByText("Listening", { exact: true })).toBeVisible();
+  await expect(dialog.locator(".voice-call-strands")).toBeVisible();
   await dialog.getByRole("button", { name: "Mute", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Unmute", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByText("Microphone off")).toBeVisible();
@@ -205,4 +216,52 @@ test("long game captions follow new words in a narrow viewport", async ({ page }
   await reply.click();
   expect((await dialog.getByRole("button", { name: "Cancel reply" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await dialog.getByRole("button", { name: "End call" }).click();
+});
+
+test("voice message gestures stage audio for Send and discard cancelled takes", async ({ page }) => {
+  await prepareVoiceChat(page);
+  const pill = page.locator(".voice-pill");
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      const tone = context.createOscillator();
+      const destination = context.createMediaStreamDestination();
+      tone.connect(destination);
+      tone.start();
+      return destination.stream;
+    };
+  });
+  const attachment = page.getByRole("button", { name: /^Remove Voice message\./ });
+  await pill.click();
+  await expect(pill).toHaveAttribute("aria-pressed", "true");
+  await expect(pill.locator(".voice-pill__time")).not.toHaveText("0:00", { timeout: 10000 });
+  await pill.click();
+  await expect(attachment).toBeVisible();
+  await attachment.click();
+
+  const bounds = await pill.boundingBox();
+  if (!bounds) throw new Error("Voice message mic is missing");
+  const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect(pill).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.move(x - 75, y, { steps: 8 });
+  await page.mouse.up();
+  await expect(pill).toHaveAttribute("aria-pressed", "false");
+  await expect(attachment).toHaveCount(0);
+
+  await pill.focus();
+  await page.keyboard.press("Enter");
+  await expect(pill).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(pill).toHaveAttribute("aria-pressed", "false");
+  await expect(attachment).toHaveCount(0);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect(pill.locator(".voice-pill__time")).not.toHaveText("0:00", { timeout: 10000 });
+  await page.mouse.up();
+  await expect(attachment).toBeVisible();
+  const sent = page.waitForRequest(req => req.url().endsWith("/api/chat/send") && req.method() === "POST");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  expect((await sent).postDataJSON().attachments[0].dataUrl).toMatch(/^data:audio\/[^;]+;base64,.+/);
 });

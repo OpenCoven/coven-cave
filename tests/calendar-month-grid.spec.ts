@@ -95,17 +95,15 @@ test.describe("calendar month grid keyboard model", () => {
     ).toHaveAttribute("aria-selected", "true");
   });
 
-  test("view-tab arrows move focus without paging the calendar", async ({ page }) => {
+  test("view-tab arrows focus and activate the adjacent mode", async ({ page }) => {
     await gotoMonthGrid(page);
-    const monthLabel = await page.getByRole("grid").getAttribute("aria-label");
     const monthTab = page.getByRole("tablist", { name: "Calendar view" }).getByRole("tab", { name: "Month" });
 
     await monthTab.focus();
     await page.keyboard.press("ArrowLeft");
 
     await expect(page.getByRole("tab", { name: "Week" })).toBeFocused();
-    await expect(monthTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("grid")).toHaveAttribute("aria-label", monthLabel!);
+    await expect(page.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
   });
 
   test("arrows outside the grid still page the month", async ({ page }) => {

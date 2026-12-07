@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import "@/styles/chat-access-bar.css";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import type { AccessFixAction, ChatBuildAccess, ChatGrantUndo } from "@/lib/chat-access-escape";
@@ -20,31 +21,50 @@ type GrantConfirmProps = {
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  retry?: boolean;
 };
 
-function GrantConfirm({ familiarName, projectName, busy, onConfirm, onCancel }: GrantConfirmProps) {
+function GrantConfirm({ familiarName, projectName, busy, onConfirm, onCancel, retry = false }: GrantConfirmProps) {
+  const descriptionId = useId();
   return (
-    <div
-      className="flex flex-wrap items-center gap-2"
-      role="group"
-      aria-label="Confirm write access"
-      onKeyDown={(event) => {
+    <div className="chat-grant-review" role="group" aria-label="Confirm write access" aria-describedby={descriptionId}
+      onKeyDown={event => {
         if (event.key !== "Escape" || busy) return;
         event.stopPropagation();
         onCancel();
       }}
     >
-      <span className="min-w-0 flex-1 basis-60 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-        {familiarName} will be able to change files in {projectName}. You can undo this.
-      </span>
-      <Button size="sm" variant="primary" leadingIcon="ph:check-bold" loading={busy} disabled={busy} onClick={onConfirm} autoFocus>
-        Confirm write access
-      </Button>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-        Cancel
-      </Button>
+      <span className="chat-access-symbol" aria-hidden><Icon name="ph:key" width={16} /></span>
+      <div className="chat-access-copy">
+        <strong>Allow file edits?</strong>
+        <p id={descriptionId}><b>{familiarName}</b> will be able to edit files in <b>{projectName}</b>. {retry && "The previous message will be retried. "}You can undo this.</p>
+      </div>
+      <div className="chat-access-actions">
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel} autoFocus>Cancel</Button>
+        <Button size="sm" variant="primary" loading={busy} disabled={busy} onClick={onConfirm}>
+          {retry ? "Allow and retry" : "Allow file edits"}
+        </Button>
+      </div>
     </div>
   );
+}
+
+// Cancel returns to the invoking button after React remounts the summary.
+function useGrantReview() {
+  const [confirming, setConfirming] = useState(false);
+  const grantTriggerRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  useEffect(() => {
+    if (!confirming && returnFocus.current) {
+      returnFocus.current = false;
+      grantTriggerRef.current?.focus();
+    }
+  }, [confirming]);
+  function cancel() {
+    returnFocus.current = true;
+    setConfirming(false);
+  }
+  return { confirming, setConfirming, grantTriggerRef, cancel };
 }
 
 export function ChatAccessBar({
@@ -81,10 +101,9 @@ export function ChatAccessBar({
   onUndoGrant: () => void;
   onDismissUndo: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const { confirming, setConfirming, grantTriggerRef, cancel } = useGrantReview();
   const explore = mode === "read";
   const undoRef = useRef<HTMLButtonElement>(null);
-  const grantTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!explore) setConfirming(false);
   }, [explore]);
@@ -108,7 +127,7 @@ export function ChatAccessBar({
   } else if (buildBlocked) {
     body = `Build isn't available here: ${buildBlocked}`;
   } else if (projectReadOnly) {
-    body = `${projectName} is read only for ${familiarName}. Give ${familiarName} write access to ${planReady ? "build the plan" : "use Build here"}.`;
+    body = `${familiarName} can view files in ${projectName}.${planReady ? " Allow edits to build the plan." : ""}`;
   } else if (planReady) {
     body = `${familiarName} has a plan ready. Build it to let ${familiarName} make the changes.`;
   } else {
@@ -119,32 +138,28 @@ export function ChatAccessBar({
     <section
       aria-label="Chat access"
       data-access-bar={explore ? "explore" : "granted"}
-      className="cave-chat-access-bar mb-1.5 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-3 py-2"
+      className="cave-chat-access-bar"
     >
-      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
-        {explore ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)]/50 px-1.5 py-0.5 font-mono text-[length:var(--text-2xs)] text-[var(--text-secondary)]">
-            <Icon name="ph:eye" width={11} aria-hidden />
-            Explore · read only
-          </span>
-        ) : (
-          <Icon name="ph:check-circle" width={13} aria-hidden className="shrink-0 text-[var(--accent-presence)]" />
-        )}
-        <span role="status" className="min-w-0 flex-1 basis-56 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-          {body}
-        </span>
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+      {confirming && explore && !buildBlocked && projectReadOnly && onGrantWrite ? (
+        <GrantConfirm familiarName={familiarName} projectName={projectName} busy={busy}
+          onConfirm={() => { setConfirming(false); onGrantWrite(); }} onCancel={cancel} />
+      ) : <div className="chat-access-summary">
+        <span className="chat-access-symbol" aria-hidden><Icon name={explore ? "ph:eye" : "ph:check-circle"} width={16} /></span>
+        <div className="chat-access-copy">
+          <strong>{explore ? "Explore · read only" : "Write access granted"}</strong>
+          <p role="status">{body}</p>
+        </div>
+        <div className="chat-access-actions">
           {explore && !buildBlocked && projectReadOnly && onGrantWrite ? (
             <Button
               ref={grantTriggerRef}
               size="sm"
               variant="secondary"
               leadingIcon="ph:key"
-              aria-expanded={confirming}
               disabled={busy}
               onClick={() => setConfirming(true)}
             >
-              Give write access…
+              Review access
             </Button>
           ) : null}
           {explore && !buildBlocked && !projectReadOnly && planReady ? (
@@ -173,24 +188,7 @@ export function ChatAccessBar({
             </>
           ) : null}
         </div>
-        {confirming && projectName && onGrantWrite ? (
-          <div className="basis-full">
-            <GrantConfirm
-              familiarName={familiarName}
-              projectName={projectName}
-              busy={accessBusy}
-              onConfirm={() => {
-                setConfirming(false);
-                onGrantWrite();
-              }}
-              onCancel={() => {
-                setConfirming(false);
-                grantTriggerRef.current?.focus();
-              }}
-            />
-          </div>
-        ) : null}
-      </div>
+      </div>}
     </section>
   );
 }
@@ -219,9 +217,12 @@ export function AccessFixActions({
   onRetryBuild: () => void;
   onOpenProjectAccess: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
-  const grantTriggerRef = useRef<HTMLButtonElement>(null);
+  const { confirming, setConfirming, grantTriggerRef, cancel } = useGrantReview();
   if (actions.length === 0) return null;
+  if (confirming && projectName && actions.includes("grant-write-retry")) {
+    return <div className="chat-access-retry-review"><GrantConfirm retry familiarName={familiarName} projectName={projectName}
+      busy={busy} onConfirm={() => { setConfirming(false); onGrantWriteAndRetry(); }} onCancel={cancel} /></div>;
+  }
   const className = (index: number) => (index === 0 ? primaryClassName : buttonClassName);
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-5 pb-2 text-xs">
@@ -234,7 +235,6 @@ export function AccessFixActions({
                 ref={grantTriggerRef}
                 type="button"
                 className={className(index)}
-                aria-expanded={confirming}
                 disabled={busy}
                 onClick={() => setConfirming(true)}
               >
@@ -267,23 +267,6 @@ export function AccessFixActions({
             return null;
         }
       })}
-      {confirming && projectName ? (
-        <div className="basis-full">
-          <GrantConfirm
-            familiarName={familiarName}
-            projectName={projectName}
-            busy={busy}
-            onConfirm={() => {
-              setConfirming(false);
-              onGrantWriteAndRetry();
-            }}
-            onCancel={() => {
-              setConfirming(false);
-              grantTriggerRef.current?.focus();
-            }}
-          />
-        </div>
-      ) : null}
     </div>
   );
 }

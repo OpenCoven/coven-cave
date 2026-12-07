@@ -1,0 +1,40 @@
+.first-use-assistant-deck.bounce-cards {
+  container-type: inline-size;
+  isolation: isolate;
+  min-width: 0;
+}
+.bounce-cards__slot, .bounce-cards__body { min-width: 0; }
+.bounce-cards .first-use-assistant-card { width: 100%; height: 100%; }
+@container (min-width: 30rem) {
+  .bounce-cards[data-fan=true] > .bounce-cards__slot {
+    grid-area: 1 / 1;
+    width: min(33cqw, 14rem);
+    justify-self: center;
+    align-self: center;
+    margin-block: var(--space-6);
+    position: relative;
+    z-index: var(--layer);
+    translate: calc(var(--slot) * 14cqw) 0;
+  }
+  .bounce-cards[data-fan=true] > .bounce-cards__slot .bounce-cards__body {
+    transform: translateX(calc(var(--push) * var(--space-4))) rotate(var(--tilt));
+    transition: transform 360ms cubic-bezier(.2, 1.3, .4, 1);
+    animation: familiar-card-arrive 420ms cubic-bezier(.2, 1.45, .45, 1) var(--delay) backwards;
+  }
+  .bounce-cards[data-fan=true] > .bounce-cards__slot[data-active=true] .bounce-cards__body {
+    transform: translateY(calc(-1 * var(--space-2))) scale(1.04);
+  }
+  .bounce-cards[data-fan=true] .first-use-assistant-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 9rem;
+    box-shadow: var(--shadow-popover);
+    background: var(--bg-elevated);
+  }
+  .bounce-cards[data-fan=true] .first-use-identity { grid-area: 1 / 1; }
+  .bounce-cards[data-fan=true] .setup-id-avatar { grid-area: 1 / 2; }
+}
+.first-use-assistant-deck.bounce-cards[data-fan=true] { grid-template-columns: 1fr; }
+@keyframes familiar-card-arrive { from { scale: .85; opacity: 0; } to { scale: 1; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .bounce-cards[data-fan=true] > .bounce-cards__slot .bounce-cards__body { animation: none; transition: none; }
+}

@@ -129,7 +129,7 @@ assert.match(
 // ── 8. Voice-session creation does NOT increment ─────────────────────────────
 
 const voiceCreatedHandler =
-  routerSource.match(/onVoiceSessionCreated=\{\(sid\) => \{[\s\S]*?\}\}/)?.[0] ?? "";
+  routerSource.match(/onVoiceSessionCreated=\{\(sid, launchRoot\) => \{[\s\S]*?\}\}/)?.[0] ?? "";
 
 assert.ok(voiceCreatedHandler.length > 0, "onVoiceSessionCreated handler must be present in router");
 
