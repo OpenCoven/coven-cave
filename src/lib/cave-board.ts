@@ -1,5 +1,8 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { randomUUID } from "node:crypto";
+import { captureBoardReplay, projectReplaySteps, replayFrame, replayMatchesProject, type ReplayStep, type BoardReplay } from "./chart-room-replay.ts";
 import { caveHome } from "./coven-paths.ts";
 import { createTransactionQueue, writeJsonAtomic } from "./server/atomic-write.ts";
 import { markResourceChanged } from "./server/cave-event-plane-publisher.ts";
@@ -20,6 +23,7 @@ import {
   type CardLifecycle,
   type CardPriority,
   type CardStatus,
+  type TaskClaim,
   type TaskDependency,
   type TaskNextStep,
   type TaskOrchestrationAuditEntry,
@@ -339,7 +343,7 @@ type BoardFile = {
   cards: Card[];
 };
 
-const EMPTY: BoardFile = { version: BOARD_SCHEMA_VERSION, cards: [] };
+type StoredBoard = BoardFile & { chartReplay?: BoardReplay };
 
 /** Set or clear the legacy marker for one card as it is read. */
 function withDependencySchema(card: Card, raw: unknown, legacySchema: boolean): Card {
@@ -357,20 +361,23 @@ async function ensureDir() {
   await mkdir(path.dirname(BOARD_PATH), { recursive: true });
 }
 
-export async function loadBoard(): Promise<BoardFile> {
+async function readStoredBoard(strict: boolean): Promise<StoredBoard> {
+  const empty = { version: BOARD_SCHEMA_VERSION, cards: [] };
   let parsed: unknown;
   try {
     const raw = await readFile(BOARD_PATH, "utf8");
     parsed = JSON.parse(raw);
-  } catch {
-    // Missing file or torn/invalid JSON — nothing recoverable.
-    return EMPTY;
+  } catch (error) {
+    if (strict && (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return empty;
   }
 
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return EMPTY;
+    if (strict) throw new Error("Invalid Board file");
+    return empty;
   }
-  const board = parsed as Partial<BoardFile>;
+  const board = parsed as Partial<StoredBoard>;
+  if (strict && !Array.isArray(board.cards)) throw new Error("Missing Board cards");
   const rawCards = Array.isArray(board.cards) ? board.cards : [];
   const legacySchema = typeof board.version !== "number" || board.version < BOARD_SCHEMA_VERSION;
   const projects = await loadProjects();
@@ -385,6 +392,7 @@ export async function loadBoard(): Promise<BoardFile> {
         withDependencySchema(migrateProjectId(backfillCard(raw as Card), projects), raw, legacySchema),
       );
     } catch (err) {
+      if (strict) throw err;
       console.error(
         `cave-board: skipping unreadable card ${(raw as { id?: unknown })?.id ?? "<unknown>"}:`,
         err,
@@ -392,7 +400,44 @@ export async function loadBoard(): Promise<BoardFile> {
     }
   }
   // A legacy board is upgraded on its next save; a newer one keeps its version.
-  return { version: legacySchema ? BOARD_SCHEMA_VERSION : board.version!, cards };
+  return { version: legacySchema ? BOARD_SCHEMA_VERSION : board.version!, cards, chartReplay: board.chartReplay };
+}
+
+export async function loadBoard(options?: { requireComplete?: boolean }): Promise<BoardFile> {
+  const { version, cards } = await readStoredBoard(options?.requireComplete === true);
+  return { version, cards };
+}
+
+export async function loadProjectReplay(projectId: string | null) {
+  const board = await readStoredBoard(true);
+  const stream = board.chartReplay?.projects.find(project => project.projectId === projectId);
+  if (!stream) return null;
+  if (!replayMatchesProject(stream, projectId)) throw new Error("Replay contains tasks outside the project");
+  const live = projectReplaySteps(board.cards).filter(step => step.projectId === projectId);
+  const current = new Map<string, ReplayStep>(live.map(step => [step.id, step]));
+  const last = stream.changes.at(-1) ?? stream.baseline;
+  const frame = replayFrame(stream, last.sequence);
+  const matchesLive = (recorded: ReplayStep) => {
+    const projected = current.get(recorded.id);
+    if (!projected) return false;
+    if (recorded.projectionVersion === undefined) {
+      // These facts were introduced prospectively. An older frame can only
+      // corroborate fields it recorded. The returned history stays untouched.
+      delete projected.projectionVersion;
+      if (!Object.hasOwn(recorded, "nextInstruction")) delete projected.nextInstruction;
+      const oldDependencies = new Map(recorded.dependencies.map(dep => [dep.id, dep]));
+      for (const dep of projected.dependencies) {
+        const old = oldDependencies.get(dep.id);
+        if (!old || !Object.hasOwn(old, "resolvedAt")) delete dep.resolvedAt;
+        if (!old || !Object.hasOwn(old, "resolvedBy")) delete dep.resolvedBy;
+      }
+    }
+    return isDeepStrictEqual(recorded, projected);
+  };
+  if (frame.length !== current.size || !frame.every(matchesLive)) {
+    throw new Error("Replay coverage no longer matches the current Board");
+  }
+  return stream;
 }
 
 // Serialize board mutations. Each mutator does load → modify → save; without
@@ -415,7 +460,9 @@ export async function saveBoard(board: BoardFile, changedIds?: readonly string[]
   // parse it and falls back to an empty board — cards momentarily "vanish" (e.g.
   // a task-chat POST 404ing on a card that exists). The write lock above
   // serializes mutations; writeJsonAtomic makes each write torn-read-safe.
-  await writeJsonAtomic(BOARD_PATH, board);
+  const previous = await readStoredBoard(true);
+  const chartReplay = captureBoardReplay(previous.chartReplay, previous.cards, board.cards, new Date().toISOString(), randomUUID);
+  await writeJsonAtomic(BOARD_PATH, { ...board, chartReplay });
   markResourceChanged("board", changedIds);
 }
 
@@ -1223,8 +1270,10 @@ function appendPromotionAudit(
   nextStep: TaskNextStep | null,
   now: string,
   actor: string,
+  automated = false,
 ): void {
   const entry: TaskOrchestrationAuditEntry = {
+    ...(automated ? { automated: true } : {}),
     taskId: card.id,
     resolvedDependencyId,
     previousNextStep,
@@ -1300,6 +1349,7 @@ function promoteResolvedPrimary(
     next.nextStep ?? null,
     now,
     resolutionActor(options, resolved),
+    options.automated,
   );
   return { promoted: true, readyBlocked: promoted == null };
 }
@@ -1360,6 +1410,8 @@ function sameDependencyForRepeat(
     left.state === right.state &&
     left.origin === right.origin &&
     left.createdAt === right.createdAt &&
+    sameOptionalValue(left.waitStartedAt, right.waitStartedAt) &&
+    sameOptionalValue(left.followUpAt, right.followUpAt) &&
     sameOptionalValue(left.resolvedBy, right.resolvedBy) &&
     sameOptionalValue(left.evidence, right.evidence) &&
     (left.state !== "unresolved" ||
@@ -1390,7 +1442,10 @@ type LockedBoardUpdate = {
   card: Card;
 };
 
+export class BoardRevisionConflict extends Error {}
+
 type UpdateCardOptions = {
+  expectedUpdatedAt?: string;
   automated?: boolean;
   actor?: string;
   /**
@@ -1412,10 +1467,16 @@ async function updateCardLocked(
   const idx = board.cards.findIndex((c) => c.id === id);
   if (idx < 0) return null;
   const current = board.cards[idx];
+  if (options.expectedUpdatedAt !== undefined && current.updatedAt !== options.expectedUpdatedAt) {
+    throw new BoardRevisionConflict("Task changed. Reopen it and review its current gate.");
+  }
   // Intent ops resolve against the CURRENT card here, inside the write lock —
   // a toggle/add/remove on one element can never clobber a concurrent edit to
   // another (the full-array clobber the board audit flagged). The resolved
   // arrays then flow through the exact same normalization as plain patches.
+  if ("handoff" in patchWithOps || "claims" in patchWithOps) {
+    throw new Error("Use the dedicated handoff or claim operation to update task evidence.");
+  }
   const { ops, ...plain } = patchWithOps;
   const patch: Partial<Omit<Card, "id" | "createdAt">> = hasCardOps(ops)
     ? { ...plain, ...applyCardOps(current, ops, new Date().toISOString()) }
@@ -1550,6 +1611,77 @@ async function updateCardLocked(
   });
   board.cards[idx] = next;
   return { board, card: next };
+}
+
+export async function prepareTaskHandoff(taskId: string, raw: unknown) {
+  if (!raw || typeof raw !== "object") return { status: 400, error: "Invalid handoff." } as const;
+  if (Object.keys(raw).some(key => !["id", "sender", "recipient", "instruction", "projectId"].includes(key))) {
+    return { status: 400, error: "Preparation accepts only the handoff ID, project, sender, recipient and instruction." } as const;
+  }
+  const { id, sender, recipient, instruction, projectId } = raw as Record<string, unknown>;
+  if (typeof id !== "string" || !id.trim() || id.length > 128 ||
+      typeof sender !== "string" || !sender.trim() || sender.length > 160 ||
+      typeof recipient !== "string" || !recipient.trim() || recipient.length > 160 ||
+      sender.trim() === recipient.trim() || typeof instruction !== "string" ||
+      !instruction.trim() || instruction.length > 1024 ||
+      (projectId !== null && typeof projectId !== "string")) {
+    return { status: 400, error: "Name a sender, a different recipient and the requested action." } as const;
+  }
+  return withBoardLock(async () => {
+    const board = await loadBoard({ requireComplete: true });
+    const card = board.cards.find(c => c.id === taskId && (c.projectId ?? null) === projectId);
+    if (!card) return { status: 404, error: "Task is no longer in this project." } as const;
+    if (card.handoff) {
+      const prior = card.handoff;
+      if (prior.id === id && prior.sender === sender.trim() && prior.recipient === recipient.trim() &&
+          prior.instruction === instruction.trim()) return { status: 200, handoff: prior } as const;
+      return { status: 409, error: "A handoff already exists for this task." } as const;
+    }
+    const preparedAt = new Date().toISOString();
+    card.handoff = { id, marker: `CHART-ROOM-${randomUUID()}`, sender: sender.trim(), recipient: recipient.trim(), instruction: instruction.trim(), state: "prepared", preparedAt };
+    card.updatedAt = preparedAt;
+    await saveBoard(board, [taskId]);
+    return { status: 200, handoff: card.handoff } as const;
+  });
+}
+
+/** Record the operator's observation of one claim without changing task policy. */
+export async function observeTaskClaim(taskId: string, raw: unknown) {
+  if (!raw || typeof raw !== "object") return { status: 400, error: "Invalid observation." } as const;
+  const input = raw as Record<string, unknown>;
+  const { state, expectedRevision, projectId } = input;
+  const field = (name: string, limit: number) => {
+    const value = input[name];
+    return typeof value === "string" && value.trim().length <= limit ? value.trim() : "";
+  };
+  const id = field("id", 128), revision = field("revision", 128), subject = field("subject", 256);
+  const source = field("source", 1024), observer = field("observer", 160);
+  const missingReference = state === "verified" && (input.source == null || (typeof input.source === "string" && !input.source.trim()));
+  const storedState = missingReference ? "claimed" : state;
+  if (!id || !revision || !subject || (!source && !missingReference) || !observer ||
+      (state !== "claimed" && state !== "acknowledged" && state !== "verified") ||
+      (expectedRevision !== null && typeof expectedRevision !== "string") ||
+      (projectId !== null && typeof projectId !== "string")) {
+    return { status: 400, error: "Supply the claim, evidence state, source, observer and current revision." } as const;
+  }
+  return withBoardLock(async () => {
+    const board = await loadBoard({ requireComplete: true });
+    const card = board.cards.find(c => c.id === taskId && (c.projectId ?? null) === projectId);
+    if (!card) return { status: 404, error: "Task is no longer in this project." } as const;
+    const existing = card.claims?.find(claim => claim.id === id);
+    if (existing?.revision === revision && existing.subject === subject && existing.state === storedState && Boolean(existing.operatorVerifiedWithoutSource) === missingReference &&
+        existing.source === source && existing.observer === observer) return { status: 200, claim: existing } as const;
+    if (revision === expectedRevision || (existing?.revision ?? null) !== expectedRevision || (existing && existing.subject !== subject)) {
+      return { status: 409, error: "This claim changed. Reload its current evidence before recording another observation." } as const;
+    }
+    const observedAt = new Date().toISOString();
+    const claim: TaskClaim = { id, revision, subject, state: missingReference ? "claimed" : state, source, observer, observedAt,
+      ...(missingReference ? { operatorVerifiedWithoutSource: true } : {}) };
+    card.claims = [...(card.claims ?? []).filter(item => item.id !== id), claim];
+    card.updatedAt = observedAt;
+    await saveBoard(board, [taskId]);
+    return { status: 200, claim } as const;
+  });
 }
 
 export async function updateCard(

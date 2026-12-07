@@ -76,6 +76,8 @@ export type TaskDependency = {
   state: TaskDependencyState;
   origin: TaskRecordOrigin;
   createdAt: string;
+  waitStartedAt?: string | null;
+  followUpAt?: string | null;
   resolvedAt?: string | null;
   resolvedBy?: string | null;
   /** Required to leave `unresolved`: what proves it. */
@@ -102,6 +104,7 @@ export type TaskNextStep = {
 };
 
 export type TaskOrchestrationAuditEntry = {
+  automated?: boolean;
   taskId: string;
   resolvedDependencyId: string;
   previousNextStep: TaskNextStep | null;
@@ -281,7 +284,30 @@ export type CardAsanaLink = {
   updatedAt?: string;
 };
 
+export type PreparedTaskHandoff = {
+  id: string;
+  marker?: string;
+  state: "prepared";
+  sender: string;
+  recipient: string;
+  instruction: string;
+  preparedAt: string;
+};
+
+export type TaskClaim = {
+  id: string;
+  subject: string;
+  operatorVerifiedWithoutSource?: true;
+  state: "claimed" | "acknowledged" | "verified";
+  source: string;
+  observer: string;
+  observedAt: string;
+  revision: string;
+};
+
 export type Card = {
+  claims?: TaskClaim[];
+  handoff?: PreparedTaskHandoff;
   id: string;
   title: string;
   notes: string;

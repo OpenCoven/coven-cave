@@ -64,6 +64,10 @@ function isValidDependencyShape(value: unknown): value is TaskDependency {
     typeof value.origin === "string" &&
     RECORD_ORIGINS.has(value.origin) &&
     isTimestamp(value.createdAt) &&
+    (value.waitStartedAt == null || isTimestamp(value.waitStartedAt)) &&
+    (value.followUpAt == null || isTimestamp(value.followUpAt)) &&
+    (value.followUpAt == null || value.waitStartedAt == null ||
+      Date.parse(String(value.followUpAt)) >= Date.parse(String(value.waitStartedAt))) &&
     isOptionalString(value.taskId) &&
     isOptionalString(value.ref) &&
     isOptionalString(value.url) &&
@@ -128,6 +132,8 @@ function sameDependency(left: TaskDependency | undefined, right: TaskDependency)
     left.state === right.state &&
     left.origin === right.origin &&
     left.createdAt === right.createdAt &&
+    sameOptionalString(left.waitStartedAt, right.waitStartedAt) &&
+    sameOptionalString(left.followUpAt, right.followUpAt) &&
     sameOptionalString(left.resolvedAt, right.resolvedAt) &&
     sameOptionalString(left.resolvedBy, right.resolvedBy) &&
     sameOptionalString(left.evidence, right.evidence)
