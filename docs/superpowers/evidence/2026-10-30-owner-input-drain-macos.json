@@ -1,0 +1,80 @@
+{
+  "status": "partial owner-input phase bound; no tree-cleanup acceptance",
+  "sourceHashes": {
+    "src/lib/server/flow-copilot-session.ts": "dd90c8809495283fa97563cf4e0cbbe8ad840ec264bb186f7305dd02ce3c1ef2",
+    "src/lib/server/flow-copilot-owner-input.behavior.test.ts": "de20d8d816335022533a888f27147f84a00c5828dc9fb1a000834e94bea442ec",
+    "scripts/run-tests.mjs": "44fa221e771f0a3947c4b8278da3c8e52083ddaa7a0ca70506c1e034f4000f0f",
+    ".github/workflows/windows-startup.yml": "d0174a9ceea42852b07f3235cc22a3925e175b1fcab26ca77939992b75649eb9"
+  },
+  "initialFixtureFailure": {
+    "logBytes": 0,
+    "state": "own exec session interrupted after blocked end callback did not settle even when fixture destroyed Writable",
+    "correction": "Fallback emits an explicit owned fixture error; accepted run must reject for production deadline instead of fallback."
+  },
+  "qualifiedFirstRed": {
+    "exitCode": 1,
+    "pass": 1,
+    "fail": 1,
+    "log": "\u2716 owner EOF refuses and destroys its own blocked input within the budget (1004.264167ms)\n\u2714 owner EOF settles promptly when its own input drains (1.142167ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1270.203792\n\n\u2716 failing tests:\n\ntest at src/lib/server/flow-copilot-owner-input.behavior.test.ts:18:1\n\u2716 owner EOF refuses and destroys its own blocked input within the budget (1004.264167ms)\n  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /owner input.*deadline/i. Input:\n  \n  'Error: Fixture fallback fired'\n  \n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-owner-input.behavior.test.ts:26:5)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: Error: Fixture fallback fired\n        at Timeout.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-owner-input.behavior.test.ts:24:57)\n        at listOnTimeout (node:internal/timers:685:17)\n        at process.processTimers (node:internal/timers:618:7),\n    expected: /owner input.*deadline/i,\n    operator: 'rejects',\n    diff: 'simple'\n  }\n"
+  },
+  "firstGreen": {
+    "exitCode": 0,
+    "pass": 3,
+    "fail": 0,
+    "log": "\u2714 owner EOF refuses and destroys its own blocked input within the budget (14.846833ms)\n\u2714 owner EOF settles promptly when its own input drains (0.808667ms)\n\u2714 late owner-input drain cannot beat an expired deadline timer (0.581917ms)\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 3\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 296.722083\n"
+  },
+  "reviewRegression": {
+    "finding": "writableEnded is end-requested rather than drain-complete; pre-ended blocked input bypassed deadline",
+    "redExitCode": 1,
+    "redPass": 3,
+    "redFail": 1,
+    "redLog": "\u2714 owner EOF refuses and destroys its own blocked input within the budget (13.979083ms)\n\u2714 owner EOF settles promptly when its own input drains (0.784958ms)\n\u2714 late owner-input drain cannot beat an expired deadline timer (0.7035ms)\n\u2716 an already-ending blocked input still receives a bounded drain attempt (0.620834ms)\n\u2139 tests 4\n\u2139 suites 0\n\u2139 pass 3\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 271.625834\n\n\u2716 failing tests:\n\ntest at src/lib/server/flow-copilot-owner-input.behavior.test.ts:55:1\n\u2716 an already-ending blocked input still receives a bounded drain attempt (0.620834ms)\n  AssertionError [ERR_ASSERTION]: Missing expected rejection.\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-owner-input.behavior.test.ts:65:5)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: /owner input.*deadline/i,\n    operator: 'rejects',\n    diff: 'simple'\n  }\n",
+    "repair": "Only writableFinished qualifies the completed-drain shortcut."
+  },
+  "final": {
+    "command": "node --experimental-strip-types --test src/lib/server/flow-copilot-owner-input.behavior.test.ts",
+    "exitCode": 0,
+    "tests": 4,
+    "pass": 4,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "\u2714 owner EOF refuses and destroys its own blocked input within the budget (14.36725ms)\n\u2714 owner EOF settles promptly when its own input drains (1.153291ms)\n\u2714 late owner-input drain cannot beat an expired deadline timer (0.758458ms)\n\u2714 an already-ending blocked input still receives a bounded drain attempt (11.572125ms)\n\u2139 tests 4\n\u2139 suites 0\n\u2139 pass 4\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 295.2105\n"
+  },
+  "lane": {
+    "status": "local command pass; hosted Windows execution absent",
+    "expectedTests": 27,
+    "platform": "darwin",
+    "log": "TAP version 13\n# daemon-socket-occupancy.test.ts: ok\n# Subtest: a completed connection proves the address is occupied\nok 1 - a completed connection proves the address is occupied\n  ---\n  duration_ms: 1.439875\n  type: 'test'\n  ...\n# Subtest: ECONNREFUSED means nothing is accepting, so a launch may proceed\nok 2 - ECONNREFUSED means nothing is accepting, so a launch may proceed\n  ---\n  duration_ms: 0.15475\n  type: 'test'\n  ...\n# Subtest: ENOENT means nothing is accepting, so a launch may proceed\nok 3 - ENOENT means nothing is accepting, so a launch may proceed\n  ---\n  duration_ms: 0.07025\n  type: 'test'\n  ...\n# Subtest: EACCES describes our ability to ask, not the address\nok 4 - EACCES describes our ability to ask, not the address\n  ---\n  duration_ms: 0.10325\n  type: 'test'\n  ...\n# Subtest: EPERM describes our ability to ask, not the address\nok 5 - EPERM describes our ability to ask, not the address\n  ---\n  duration_ms: 0.075833\n  type: 'test'\n  ...\n# Subtest: an unlabelled error describes our ability to ask, not the address\nok 6 - an unlabelled error describes our ability to ask, not the address\n  ---\n  duration_ms: 0.05025\n  type: 'test'\n  ...\n# Subtest: a synchronous connect throw is classified rather than propagated\nok 7 - a synchronous connect throw is classified rather than propagated\n  ---\n  duration_ms: 0.0595\n  type: 'test'\n  ...\n# Subtest: a silent address is ambiguous, not occupied\nok 8 - a silent address is ambiguous, not occupied\n  ---\n  duration_ms: 2.671542\n  type: 'test'\n  ...\n# Subtest: only the first outcome settles the probe\nok 9 - only the first outcome settles the probe\n  ---\n  duration_ms: 0.265209\n  type: 'test'\n  ...\n# Subtest: late connect cannot admit an occupancy verdict before the timer runs\nok 10 - late connect cannot admit an occupancy verdict before the timer runs\n  ---\n  duration_ms: 0.355916\n  type: 'test'\n  ...\n# Subtest: late ECONNREFUSED cannot admit an occupancy verdict before the timer runs\nok 11 - late ECONNREFUSED cannot admit an occupancy verdict before the timer runs\n  ---\n  duration_ms: 0.122208\n  type: 'test'\n  ...\n# Subtest: late ENOENT cannot admit an occupancy verdict before the timer runs\nok 12 - late ENOENT cannot admit an occupancy verdict before the timer runs\n  ---\n  duration_ms: 0.140333\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget 0 refuses before connecting\nok 13 - invalid occupancy budget 0 refuses before connecting\n  ---\n  duration_ms: 0.106667\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget -1 refuses before connecting\nok 14 - invalid occupancy budget -1 refuses before connecting\n  ---\n  duration_ms: 0.063291\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget 0.5 refuses before connecting\nok 15 - invalid occupancy budget 0.5 refuses before connecting\n  ---\n  duration_ms: 0.032834\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget NaN refuses before connecting\nok 16 - invalid occupancy budget NaN refuses before connecting\n  ---\n  duration_ms: 0.0395\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget Infinity refuses before connecting\nok 17 - invalid occupancy budget Infinity refuses before connecting\n  ---\n  duration_ms: 0.087458\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget -Infinity refuses before connecting\nok 18 - invalid occupancy budget -Infinity refuses before connecting\n  ---\n  duration_ms: 0.036834\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget 2147483648 refuses before connecting\nok 19 - invalid occupancy budget 2147483648 refuses before connecting\n  ---\n  duration_ms: 0.059584\n  type: 'test'\n  ...\n# Subtest: occupancy verdict at elapsed 9 respects the exact deadline\nok 20 - occupancy verdict at elapsed 9 respects the exact deadline\n  ---\n  duration_ms: 0.178416\n  type: 'test'\n  ...\n# Subtest: occupancy verdict at elapsed 10 respects the exact deadline\nok 21 - occupancy verdict at elapsed 10 respects the exact deadline\n  ---\n  duration_ms: 0.106917\n  type: 'test'\n  ...\n# Subtest: valid occupancy budget endpoint 1 still permits a prompt result\nok 22 - valid occupancy budget endpoint 1 still permits a prompt result\n  ---\n  duration_ms: 0.135458\n  type: 'test'\n  ...\n# Subtest: valid occupancy budget endpoint 2147483647 still permits a prompt result\nok 23 - valid occupancy budget endpoint 2147483647 still permits a prompt result\n  ---\n  duration_ms: 0.0965\n  type: 'test'\n  ...\n# Subtest: owner EOF refuses and destroys its own blocked input within the budget\nok 24 - owner EOF refuses and destroys its own blocked input within the budget\n  ---\n  duration_ms: 13.293125\n  type: 'test'\n  ...\n# Subtest: owner EOF settles promptly when its own input drains\nok 25 - owner EOF settles promptly when its own input drains\n  ---\n  duration_ms: 0.9305\n  type: 'test'\n  ...\n# Subtest: late owner-input drain cannot beat an expired deadline timer\nok 26 - late owner-input drain cannot beat an expired deadline timer\n  ---\n  duration_ms: 0.636791\n  type: 'test'\n  ...\n# Subtest: an already-ending blocked input still receives a bounded drain attempt\nok 27 - an already-ending blocked input still receives a bounded drain attempt\n  ---\n  duration_ms: 11.27575\n  type: 'test'\n  ...\n1..27\n# tests 27\n# suites 0\n# pass 27\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 284.97775\n"
+  },
+  "checks": {
+    "focusedEslint": 0,
+    "typecheck": 0,
+    "testWiring": 0,
+    "testClockGate": 0,
+    "actionlint": 0,
+    "diffCheck": 0,
+    "registration": 0,
+    "strictProof": 1
+  },
+  "review": {
+    "actor": "review_6303_foundation",
+    "kind": "read-only static review",
+    "firstImportantFindings": 1,
+    "finalImportantFindings": 0
+  },
+  "limits": [
+    "Provider closure still lacks authoritative terminal containment proof",
+    "Existing escaped-descendant/normal-output gaps remain unresolved; no native source repair",
+    "Input phase rejects on deadline and destroys only its writable endpoint; this does not prove child or descendant exit",
+    "Injected closeOwnerInput dependency remains caller-owned; default production helper is bounded",
+    "Timer scheduling and synchronous stream methods are not hard real-time completion guarantees",
+    "No actual Windows execution; no platform acceptance promoted"
+  ],
+  "initialGreen": {
+    "exitCode": 0,
+    "pass": 2,
+    "fail": 0,
+    "log": "\u2714 owner EOF refuses and destroys its own blocked input within the budget (13.940875ms)\n\u2714 owner EOF settles promptly when its own input drains (0.97825ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 2\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 269.399708\n"
+  }
+}

@@ -1,7 +1,7 @@
 import { newestRuntimeModelFamilies } from "../runtime-model-families.ts";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { StringDecoder } from "node:string_decoder";
+import { TextDecoder } from "node:util";
 import { codexLaunchCommand } from "../codex-bin.ts";
 import { harnessSpawnEnv, warmHarnessSpawnPath } from "../harness-spawn-env.ts";
 import { isSafeRuntimeModelId, type RuntimeModelOption } from "../runtime-models.ts";
@@ -11,6 +11,8 @@ type RecordValue = Record<string, unknown>;
 type Inventory = { models: RuntimeModelOption[]; provenance: "live" | "cached" | "unavailable" };
 type Launch = { command: string; args: string[] };
 type Dependencies = {
+  /** Cancel this caller's wait, preserving shared discovery. */
+  signal?: AbortSignal;
   spawnImpl?: typeof spawn;
   scopedEnv?: (familiarId?: string | null) => NodeJS.ProcessEnv;
   warmSpawnPath?: () => Promise<void>;
@@ -64,19 +66,29 @@ function launchFor(runtime: Runtime): Launch {
 
 /** Initializes only the control protocol. No thread, prompt, turn, or tool is
  * executed. The response is reduced to model IDs/labels before retention. */
-function query(runtime: Runtime, launch: Launch, env: NodeJS.ProcessEnv, dependencies: Dependencies): Promise<RuntimeModelOption[] | null> {
+function query(runtime: Runtime, launch: Launch, env: NodeJS.ProcessEnv, dependencies: Dependencies, ownerRemainingMs?: () => number): Promise<RuntimeModelOption[] | null> {
+  const timeoutMs = dependencies.timeoutMs ?? 8_000;
+  const maxBytes = dependencies.maxBytes ?? 2 * 1024 * 1024;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647
+    || !Number.isSafeInteger(maxBytes) || maxBytes <= 0) return Promise.resolve(null);
+  const now = performance.now.bind(performance);
+  const expires = now() + timeoutMs;
+  const remainingMs = ownerRemainingMs ?? (() => expires - now());
+  const expired = () => remainingMs() <= 0;
+  if (expired()) return Promise.resolve(null);
   return new Promise((resolve) => {
     let child: ReturnType<typeof spawn>;
     try {
       child = (dependencies.spawnImpl ?? spawn)(launch.command, launch.args, {
-        env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
+        env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, shell: false,
       });
     } catch { resolve(null); return; }
     let settled = false;
+    let closed = false;
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     let bytes = 0;
     let buffer = "";
-    const decoder = new StringDecoder("utf8");
+    const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
     const rows: unknown[] = [];
     const cursors = new Set<string>();
     let requestId = 1;
@@ -85,18 +97,30 @@ function query(runtime: Runtime, launch: Launch, env: NodeJS.ProcessEnv, depende
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (terminate) {
-        try { child.stdin?.end(); child.kill("SIGTERM"); } catch { /* Already closed. */ }
-        killTimer = setTimeout(() => { try { child.kill("SIGKILL"); } catch { /* Already closed. */ } }, 250);
-        killTimer.unref();
+      if (terminate && !closed) {
+        try { child.stdin?.end(); } catch { /* Drain unavailable; still attempt termination. */ }
+        if (!closed) { try { child.kill("SIGTERM"); } catch { /* Unavailable; settlement is not proven. */ } }
+        if (!closed) {
+          killTimer = setTimeout(() => {
+            if (!closed) { try { child.kill("SIGKILL"); } catch { /* Unavailable; settlement is not proven. */ } }
+          }, 250);
+          killTimer.unref();
+        }
       }
-      resolve(models);
+      resolve(expired() ? null : models);
     };
-    const timer = setTimeout(() => finish(null), dependencies.timeoutMs ?? 8_000);
+    const timer = setTimeout(() => finish(null), Math.min(timeoutMs, Math.max(1, Math.ceil(remainingMs()))));
     const send = (value: unknown) => {
-      try { child.stdin?.write(JSON.stringify(value) + "\n"); } catch { finish(null); }
+      if (settled) return;
+      if (expired()) { finish(null); return; }
+      try {
+        const encoded = JSON.stringify(value) + "\n";
+        if (expired()) { finish(null); return; }
+        child.stdin?.write(encoded);
+      } catch { finish(null); }
     };
     const handle = (value: unknown) => {
+      if (expired()) { finish(null); return; }
       const message = record(value);
       if (!message) return;
       if (runtime === "claude") {
@@ -126,12 +150,31 @@ function query(runtime: Runtime, launch: Launch, env: NodeJS.ProcessEnv, depende
         limit: 100, includeHidden: false, ...(initialized && result.nextCursor ? { cursor: result.nextCursor } : {}),
       } });
     };
-    child.stdout?.on("data", (chunk: Buffer | string) => {
-      if (settled) return;
+    const account = (chunk: Buffer | string): Buffer | false => {
+      if (settled) return false;
+      if (expired()) { finish(null); return false; }
       const raw = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      if (raw.length > maxBytes - bytes) { finish(null); return false; }
       bytes += raw.length;
-      if (bytes > (dependencies.maxBytes ?? 2 * 1024 * 1024)) { finish(null); return; }
-      buffer += decoder.write(raw);
+      return raw;
+    };
+    const onError = () => finish(null);
+    // Errors remain consumed during post-result drain; close retires this handle only.
+    child.on("error", onError);
+    child.stdin?.on("error", onError);
+    child.stdout?.on("error", onError);
+    child.stderr?.on("error", onError);
+    child.once("close", () => { closed = true; clearTimeout(killTimer); finish(null, false); });
+    if (expired()) finish(null);
+    if (!settled) child.stdout?.on("data", (chunk: Buffer | string) => {
+      const raw = account(chunk);
+      if (raw === false) return;
+      let decoded: string;
+      try { decoded = decoder.decode(raw, { stream: true }); }
+      catch { finish(null); return; }
+      const next = buffer + decoded;
+      if (Buffer.byteLength(next, "utf8") > maxBytes) { finish(null); return; }
+      buffer = next;
       let newline;
       while (!settled && (newline = buffer.indexOf("\n")) >= 0) {
         const line = buffer.slice(0, newline).trim();
@@ -140,10 +183,7 @@ function query(runtime: Runtime, launch: Launch, env: NodeJS.ProcessEnv, depende
         try { handle(JSON.parse(line)); } catch { finish(null); }
       }
     });
-    child.stderr?.resume();
-    child.stdin?.on("error", () => finish(null));
-    child.once("error", () => finish(null));
-    child.once("close", () => { clearTimeout(killTimer); finish(null, false); });
+    if (!settled) child.stderr?.on("data", (chunk: Buffer | string) => { account(chunk); });
     send(runtime === "codex"
       ? { id: 1, method: "initialize", params: { clientInfo: { name: "coven_cave_models", version: "1" } } }
       : { type: "control_request", request_id: "cave-model-inventory", request: { subtype: "initialize" } });
@@ -151,36 +191,88 @@ function query(runtime: Runtime, launch: Launch, env: NodeJS.ProcessEnv, depende
 }
 
 export async function listCliRuntimeModels(runtime: Runtime, familiarId?: string | null, dependencies: Dependencies = {}): Promise<Inventory> {
-  const warm = dependencies.warmSpawnPath ?? (dependencies.scopedEnv ? undefined : warmHarnessSpawnPath);
-  if (warm) await warm();
-  let env: NodeJS.ProcessEnv;
-  let launch: Launch;
+  const signal = dependencies.signal;
+  if (signal?.aborted) return unavailable();
+  const timeoutMs = dependencies.timeoutMs ?? 8_000;
+  const maxBytes = dependencies.maxBytes ?? 2 * 1024 * 1024;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647
+    || !Number.isSafeInteger(maxBytes) || maxBytes <= 0) return unavailable();
+  const cacheNow = dependencies.now ?? performance.now.bind(performance);
+  // Read declared bindings explicitly: spread would discard inherited/non-enumerable injections.
+  dependencies = {
+    signal, timeoutMs, maxBytes,
+    spawnImpl: dependencies.spawnImpl,
+    scopedEnv: dependencies.scopedEnv,
+    warmSpawnPath: dependencies.warmSpawnPath,
+    launch: dependencies.launch,
+    now: cacheNow,
+  };
+  const cancelled = Symbol("cancelled CLI inventory wait");
+  let cancelWait = () => {};
+  const cancellation = new Promise<typeof cancelled>((resolve) => { cancelWait = () => resolve(cancelled); });
+  signal?.addEventListener("abort", cancelWait, { once: true });
   try {
-    env = (dependencies.scopedEnv ?? harnessSpawnEnv)(familiarId);
-    launch = (dependencies.launch ?? launchFor)(runtime);
-  } catch { return unavailable(); }
-  const now = (dependencies.now ?? Date.now)();
-  for (const [key, entry] of cache) if (entry.expiresAt <= now) cache.delete(key);
-  const fingerprint = createHash("sha256").update(JSON.stringify([
-    launch, Object.entries(env).sort(([a], [b]) => a.localeCompare(b)),
-  ])).digest("hex");
-  const key = `${runtime}\0${familiarId ?? ""}\0${fingerprint}`;
-  const cached = cache.get(key);
-  if (cached) return { models: cached.models.map((m) => ({ ...m })), provenance: "cached" };
-  let pending = inFlight.get(key);
-  if (!pending) {
-    if (inFlight.size >= 4) return unavailable();
-    pending = query(runtime, launch, env, dependencies).then((models) => {
-      if (models?.length) {
-        cache.set(key, { models, expiresAt: (dependencies.now ?? Date.now)() + 60_000 });
-        while (cache.size > 64) cache.delete(cache.keys().next().value!);
-      }
-      return models;
-    }).finally(() => { inFlight.delete(key); });
-    inFlight.set(key, pending);
+    if (signal?.aborted) return unavailable();
+    const warm = dependencies.warmSpawnPath ?? (dependencies.scopedEnv ? undefined : warmHarnessSpawnPath);
+    if (warm) {
+      const prepared = await Promise.race([warm(), cancellation]);
+      if (prepared === cancelled || signal?.aborted) return unavailable();
+    }
+    if (signal?.aborted) return unavailable();
+    let env: NodeJS.ProcessEnv;
+    let launch: Launch;
+    try {
+      env = (dependencies.scopedEnv ?? harnessSpawnEnv)(familiarId);
+      launch = (dependencies.launch ?? launchFor)(runtime);
+    } catch { return unavailable(); }
+    if (signal?.aborted) return unavailable();
+    const now = cacheNow();
+    if (!Number.isFinite(now)) return unavailable();
+    for (const [key, entry] of cache) if (entry.expiresAt <= now) cache.delete(key);
+    const fingerprint = createHash("sha256").update(JSON.stringify([
+      launch, Object.entries(env).sort(([a], [b]) => a.localeCompare(b)),
+    ])).digest("hex");
+    const key = `${runtime}\0${familiarId ?? ""}\0${fingerprint}`;
+    const cached = cache.get(key);
+    if (cached) return signal?.aborted ? unavailable() : { models: cached.models.map((m) => ({ ...m })), provenance: "cached" };
+    if (signal?.aborted) return unavailable();
+    let pending = inFlight.get(key);
+    if (!pending) {
+      if (inFlight.size >= 4) return unavailable();
+      const monotonicNow = performance.now.bind(performance);
+      const deadline = monotonicNow() + timeoutMs;
+      const remainingMs = () => deadline - monotonicNow();
+      const expired = () => remainingMs() <= 0;
+      pending = query(runtime, launch, env, { ...dependencies, signal: undefined }, remainingMs).then((models) => {
+        if (expired()) return null;
+        if (models?.length) {
+          const currentTime = cacheNow();
+          if (expired() || !Number.isFinite(currentTime)) return null;
+          const entry = { models, expiresAt: currentTime + 60_000 };
+          cache.set(key, entry);
+          if (expired()) {
+            if (cache.get(key) === entry) cache.delete(key);
+            return null;
+          }
+          while (cache.size > 64) cache.delete(cache.keys().next().value!);
+          if (expired()) {
+            if (cache.get(key) === entry) cache.delete(key);
+            return null;
+          }
+        }
+        return models;
+      }).finally(() => { inFlight.delete(key); });
+      inFlight.set(key, pending);
+    }
+    const models = await Promise.race([pending, cancellation]);
+    if (models === cancelled || signal?.aborted) return unavailable();
+    return models ? { models: models.map((m) => ({ ...m })), provenance: "live" } : unavailable();
+  } catch (error) {
+    if (signal?.aborted) return unavailable();
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", cancelWait);
   }
-  const models = await pending;
-  return models ? { models: models.map((m) => ({ ...m })), provenance: "live" } : unavailable();
 }
 
 export function clearCliRuntimeModelCache(): void { cache.clear(); inFlight.clear(); }

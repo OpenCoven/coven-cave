@@ -1,0 +1,371 @@
+{
+  "status": "local canonical test registration repaired; no full-suite or hosted claim",
+  "sourceSha256": {
+    "scripts/run-tests.mjs": "3772d6df92e621da17bc43f690d92fe794024a4cf95968a39d1e5a9573438471",
+    "scripts/check-tests-wired.mjs": "9a01c531b734bed4c9fbc13eb4973e5e9246b8b1082391a8af35fe2dc3e7af02",
+    "src/app/api/chat/send/codex-preflight-stop.behavior.test.ts": "647e820783a766534ecbdacb45271c6b2da419496d92b6503ca3361a05e017a2",
+    "src/app/api/chat/send/local-codex-preflight-stop.behavior.test.ts": "1e296cf93a37cbe3768be62606faa00a4b31712fe862c227693886c215ce555a",
+    "src/app/api/harnesses/route.probe.test.ts": "14c496dae4ca3ec1bd86511a292edb0867dae7406389c0803492715672bce8ce",
+    "src/app/api/hosts/route.admission.test.ts": "6677ad9ba0dbba6ac256aab31546fb7edf5464093ac9a383fb215d341f0e8169",
+    "src/app/api/hosts/route.probe-environment.test.ts": "792e03b9407281f7e8fc01f128a466d50e2da6c5e05affc02e2de1ccff099b03",
+    "src/app/api/local-models/route.cancellation.test.ts": "d2e27407adbced459c98de32330fd88897fbd4a3aae190297466e8aa3fdf3184",
+    "src/lib/codex-runtime-availability.boundary.test.ts": "3531110aec88603e3c3c5116649391eea6f6a09ebfff6181d3b57ffa6f8c332f",
+    "src/lib/openclaw-bridge.boundary.test.ts": "b98c92633946e6f3ef0010c90ebe13c324e45c51a418798ccc1488b001fd73d4",
+    "src/lib/openclaw-bridge.shared-wait.test.ts": "61a6ca0e73cd880dd85409afb557ee2c0d1032974cd6ae452a944b9911260143",
+    "src/lib/server/api-security.body-boundary.test.ts": "3f6ea63113c1fc8bed7c12a083fbd1f1296b0e55182a111bfa6fbe932d41f15f",
+    "src/lib/server/cli-runtime-models.boundary.test.ts": "ca3297b05d79f030395a7228c70c61a522791aa6b82e0963e4805bf4693c14a1",
+    "src/lib/server/cli-runtime-models.shared-wait.test.ts": "862d80dad49913c6dc5e2bee9eb8d045918ccde897b6e6a80e6dcdb7c38ad972",
+    "src/lib/server/grok-models.boundary.test.ts": "6ba76509f36abedfcd894056fedaefc42b2050a8a651b537d7f8f815e695c10b",
+    "src/lib/server/local-codex-backends.boundary.test.ts": "a12e95d138a00ad3ffa36551ad7fef2738fa00e9d144351d89fb89d09ad67767",
+    "src/lib/server/local-codex-backends.shared-wait.test.ts": "a80f5fca8bbfa96d510bdc181cbcb7d4a773818e35c09c1f6e3a2e2bed85cd5b",
+    "src/lib/server/managed-node-toolchain.boundary.test.ts": "d17081816b822a39294bd2048fe5af499eb78a29088bdd181241a09786c2b991"
+  },
+  "firstWiringCheck": {
+    "command": [
+      "pnpm",
+      "check:tests-wired"
+    ],
+    "exitCode": 1,
+    "raw": "\n> coven-cave@0.5.18 check:tests-wired /Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery\n> node scripts/check-tests-wired.mjs\n\n\n\u2717 16 test file(s) on disk are not wired into any CI test suite (app, api, mobile, conformance):\n\n    src/app/api/chat/send/codex-preflight-stop.behavior.test.ts\n    src/app/api/chat/send/local-codex-preflight-stop.behavior.test.ts\n    src/app/api/harnesses/route.probe.test.ts\n    src/app/api/hosts/route.admission.test.ts\n    src/app/api/hosts/route.probe-environment.test.ts\n    src/app/api/local-models/route.cancellation.test.ts\n    src/lib/codex-runtime-availability.boundary.test.ts\n    src/lib/openclaw-bridge.boundary.test.ts\n    src/lib/openclaw-bridge.shared-wait.test.ts\n    src/lib/server/api-security.body-boundary.test.ts\n    src/lib/server/cli-runtime-models.boundary.test.ts\n    src/lib/server/cli-runtime-models.shared-wait.test.ts\n    src/lib/server/grok-models.boundary.test.ts\n    src/lib/server/local-codex-backends.boundary.test.ts\n    src/lib/server/local-codex-backends.shared-wait.test.ts\n    src/lib/server/managed-node-toolchain.boundary.test.ts\n\n  Fix: append the file path to the relevant suite array (app/api/mobile) in scripts/run-tests.mjs.\n  (.mjs tests that need the TS stripper go in STRIP_TYPES_MJS; tests whose import graph reaches the `@/` alias go in ALIAS_LOADER.)\n  If it genuinely can't run in CI, add it to ALLOWLIST in scripts/check-tests-wired.mjs with a reason.\n\n\u2009ELIFECYCLE\u2009 Command failed with exit code 1.\n"
+  },
+  "greenWiringCheck": {
+    "command": [
+      "pnpm",
+      "check:tests-wired"
+    ],
+    "exitCode": 0,
+    "raw": "\n> coven-cave@0.5.18 check:tests-wired /Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery\n> node scripts/check-tests-wired.mjs\n\n\u2713 all 2198 test files wired into CI\n"
+  },
+  "canonicalCommands": {
+    "environment": {
+      "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+      "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+      "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+      "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "runs": [
+      {
+        "file": "src/app/api/chat/send/codex-preflight-stop.behavior.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/chat/send/codex-preflight-stop.behavior.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/chat/send/codex-preflight-stop.behavior.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 chat Codex preflight honors explicit Stop before inspection (2.166208ms)\n\u2714 chat Codex preflight honors explicit Stop during inspection (0.892167ms)\n\u2714 chat Codex preflight preserves a detached turn on transport abort (0.830583ms)\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 3\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 7.317375\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/app/api/chat/send/local-codex-preflight-stop.behavior.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/chat/send/local-codex-preflight-stop.behavior.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/chat/send/local-codex-preflight-stop.behavior.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 local chat preflight honors active Stop for new chat (14.464084ms)\n\u2714 local chat preflight honors queued Stop for new chat (1.240542ms)\n\u2714 local chat preflight honors active Stop for existing chat (1.314333ms)\n\u2714 local chat preflight honors queued Stop for existing chat (1.034875ms)\n\u2714 local chat preflight preserves resumable work on transport abort (1.075709ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 5\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 22.580583\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/app/api/harnesses/route.probe.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/harnesses/route.probe.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/harnesses/route.probe.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 harness probe preserves normal bounded output (2.800875ms)\n\u2714 harness probe rejects invalid timer before spawn (0.616334ms)\n\u2714 harness probe refuses late close before timer dispatch (0.457709ms)\n\u2714 harness probe output overflow initiates cleanup and cannot become close success (1.586458ms)\n\u2714 harness probe timeout consumes cleanup rejection (0.699ms)\n\u2714 harness probe accepts exactly64KiB and rejects Unicode raw-byte overflow (5.066667ms)\n\u2714 harness probe overflow cleanup is shared across both streams and late timer (0.526833ms)\n\u2714 harness probe cancellation before spawn refuses output (0.795709ms)\n\u2714 harness probe cancellation while running refuses output (0.742041ms)\n\u2714 harness GET cancellation before warm-up refuses later work (13.50075ms)\n\u2714 harness GET cancellation during shared warm-up refuses later work (0.864ms)\n\u2714 harness GET releases cancelled OpenClaw registry wait (1.224167ms)\n\u2139 tests 12\n\u2139 suites 0\n\u2139 pass 12\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 35.959042\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/app/api/hosts/route.admission.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/hosts/route.admission.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/hosts/route.admission.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 host registration refuses null before probing (13.756667ms)\n\u2714 host registration refuses [] before probing (0.712792ms)\n\u2714 host registration refuses oversized body before probing (0.752417ms)\n\u2714 host registration refuses pre-abort before parsing or probing (0.820375ms)\n\u2714 host registration refuses persistence after cancellation during config load (2.291708ms)\n\u2714 host registration preserves admitted Unicode remote paths and existing hosts (0.78325ms)\n\u2139 tests 6\n\u2139 suites 0\n\u2139 pass 6\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 25.008916\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/app/api/hosts/route.probe-environment.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/hosts/route.probe-environment.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/hosts/route.probe-environment.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 host registry SSH probe scrubs internal environment on darwin (1.879917ms)\n\u2714 host registry SSH probe scrubs internal environment on win32 (0.638458ms)\n\u2714 host registry timeout preserves cleanup settlement when pending (1.558167ms)\n\u2714 host registry timeout preserves cleanup settlement when rejected (0.567167ms)\n\u2714 host registry rejects close observed at 3500ms before timer dispatch (0.665ms)\n\u2714 host registry rejects close observed at 3501ms before timer dispatch (0.512041ms)\n\u2714 host registry cancellation before spawn refuses reachability (0.794125ms)\n\u2714 host registry cancellation during probe refuses reachability (0.771959ms)\n\u2139 tests 8\n\u2139 suites 0\n\u2139 pass 8\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 13.553083\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/app/api/local-models/route.cancellation.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/local-models/route.cancellation.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/app/api/local-models/route.cancellation.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 local models save pre-abort admits no body, mutation or probe (16.7415ms)\n\u2714 local models save abort after body parsing refuses mutation (0.872792ms)\n\u2714 local models queued save rechecks cancellation before its change is committed (2.043292ms)\n\u2714 local models save releases cancelled status wait after preserving committed mutation invalidation (1.164791ms)\n\u2714 local models live save retains its normal response and cache invalidation (1.357708ms)\n\u2714 local models save cancelled during its admitted write still invalidates the committed address (1.192541ms)\n\u2139 tests 6\n\u2139 suites 0\n\u2139 pass 6\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 26.127875\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/lib/codex-runtime-availability.boundary.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/codex-runtime-availability.boundary.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/codex-runtime-availability.boundary.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 Codex adapter probe preserves structured Unicode output (3.573458ms)\n\u2714 Codex adapter probe owns a process group and direct array arguments (0.857667ms)\n\u2714 Codex adapter overflow refuses a valid JSON prefix and awaits cleanup (2.850125ms)\n\u2714 Codex adapter timeout uses shared cleanup and consumes rejection (1.199666ms)\n\u2714 Codex adapter late close cannot beat its timeout callback (1.011ms)\n\u2714 Codex adapter cancellation before spawn refuses success (0.620875ms)\n\u2714 Codex adapter cancellation while running refuses success (0.638583ms)\n\u2714 Codex availability pre-abort refuses filesystem and adapter admission (0.724125ms)\n\u2714 Codex availability forwards cancellation and refuses late ready from custom inspection (0.677667ms)\n\u2139 tests 9\n\u2139 suites 0\n\u2139 pass 9\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 15.678208\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/lib/openclaw-bridge.boundary.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/openclaw-bridge.boundary.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/openclaw-bridge.boundary.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 OpenClaw registry preserves split Unicode paths (3.336916ms)\n\u2714 OpenClaw registry uses the existing direct launch plan on darwin (0.8225ms)\n\u2714 OpenClaw registry uses the existing direct launch plan on win32 (0.55225ms)\n\u2714 OpenClaw registry refuses unresolved Windows shim before spawn (0.737959ms)\n\u2714 OpenClaw registry raw output overflow awaits cleanup and refuses valid prefix (2.948875ms)\n\u2714 OpenClaw registry timeout consumes shared cleanup rejection (0.72375ms)\n\u2714 OpenClaw registry refuses late close before timer dispatch (0.699792ms)\n\u2714 OpenClaw registry accepts the exact raw byte budget (3.616458ms)\n\u2714 OpenClaw registry contains synchronous launch failure (0.518125ms)\n\u2139 tests 9\n\u2139 suites 0\n\u2139 pass 9\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 17.431625\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/lib/openclaw-bridge.shared-wait.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/openclaw-bridge.shared-wait.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/openclaw-bridge.shared-wait.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 OpenClaw shared registry pre-abort avoids worker admission (2.028125ms)\n\u2714 OpenClaw aborted waiter preserves another waiter and shared cache (0.795416ms)\n\u2714 OpenClaw aborted waiter consumes later shared rejection and allows retry (0.9555ms)\n\u2714 OpenClaw pre-abort refuses a warm cache without modifying it (0.658917ms)\n\u2714 OpenClaw registry cache expires after elapsed TTL despite backward wall clock (0.496583ms)\n\u2714 OpenClaw registry cache survives forward wall jump within elapsed TTL (0.4765ms)\n\u2714 OpenClaw registry cache TTL begins at query completion (0.4165ms)\n\u2139 tests 7\n\u2139 suites 0\n\u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 8.937625\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/lib/server/api-security.body-boundary.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/api-security.body-boundary.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/api-security.body-boundary.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 guarded JSON body refuses pre-abort instead of accepting a valid object (3.007708ms)\n\u2714 guarded JSON body releases aborted stalled reads without awaiting source cancellation (4.224625ms)\n\u2714 guarded JSON overflow cancels unread input and releases the lock despite a rejecting cancel (0.599667ms)\n\u2714 guarded JSON refuses malformed UTF8 instead of publishing replacement text (0.487583ms)\n\u2714 guarded JSON preserves an exact-limit object and releases its reader (0.778875ms)\n\u2714 guarded JSON preserves media-type refusal (0.359542ms)\n\u2714 guarded JSON preserves unexpected stream failure provenance (0.679667ms)\n\u2139 tests 7\n\u2139 suites 0\n\u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 13.502958\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/lib/server/cli-runtime-models.boundary.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/cli-runtime-models.boundary.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/cli-runtime-models.boundary.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 CLI inventory counts discarded stderr against the output budget (2.7425ms)\n\u2714 CLI inventory uses a combined stdout and stderr budget (0.97775ms)\n\u2714 CLI inventory bounds decoded UTF8 before retaining an expanded frame (1.81925ms)\n\u2714 CLI inventory refuses a protocol success after its elapsed deadline (0.709459ms)\n\u2714 CLI inventory refuses invalid timers before process admission (2.568042ms)\n\u2714 CLI inventory refuses invalid output budgets before process admission (1.833541ms)\n\u2714 CLI inventory snapshots its admitted output budget (0.682709ms)\n\u2714 CLI inventory preserves a success at the exact combined byte budget (0.932542ms)\n\u2139 tests 8\n\u2139 suites 0\n\u2139 pass 8\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 15.296792\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/lib/server/cli-runtime-models.shared-wait.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/cli-runtime-models.shared-wait.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/cli-runtime-models.shared-wait.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 CLI shared inventory pre-abort skips warm-up and environment admission (9.953542ms)\n\u2714 CLI shared inventory cancellation during warm-up preserves the live caller (5.166625ms)\n\u2714 CLI shared inventory abort releases only the admitted waiter (5.610834ms)\n\u2714 CLI shared inventory pre-abort refuses a warm cache without poisoning it (4.20725ms)\n\u2714 CLI aborted waiter consumes late worker failure while live callers can retry (4.488709ms)\n\u2714 CLI successful waiter removes its cancellation listener (3.785417ms)\n\u2714 codex inventory aggregate forwards its admitted cancellation signal (0.977459ms)\n\u2714 codex inventory aggregate pre-abort admits no discovery (0.627417ms)\n\u2714 codex inventory aggregate refuses a result after caller cancellation (0.522625ms)\n\u2714 claude inventory aggregate forwards its admitted cancellation signal (0.407084ms)\n\u2714 claude inventory aggregate pre-abort admits no discovery (0.280125ms)\n\u2714 claude inventory aggregate refuses a result after caller cancellation (0.300583ms)\n\u2714 local backend inventory aggregate forwards its request cancellation (0.367833ms)\n\u2714 CLI aborted warm-up waiter consumes a later shared discovery failure (4.648958ms)\n\u2139 tests 14\n\u2139 suites 0\n\u2139 pass 14\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 98.010917\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/lib/server/grok-models.boundary.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/grok-models.boundary.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/grok-models.boundary.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 Grok inventory rejects invalid timers before environment or spawn admission (2.8975ms)\n\u2714 Grok inventory refuses late successful close before timeout dispatch (0.759208ms)\n\u2714 Grok inventory preserves a split UTF8 model token (0.991167ms)\n\u2714 Grok inventory never assembles a model ID across separate streams (0.893958ms)\n\u2714 Grok inventory preserves a complete catalog written only to stderr (0.568083ms)\n\u2714 Grok inventory accepts the exact combined raw output budget (4.825792ms)\n\u2714 Grok inventory refuses a raw stderr overflow before a later catalog (1.436792ms)\n\u2714 Grok inventory refuses decoded truncation instead of returning a partial catalog (3.815083ms)\n\u2139 tests 8\n\u2139 suites 0\n\u2139 pass 8\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 20.493083\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/lib/server/local-codex-backends.boundary.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/local-codex-backends.boundary.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/local-codex-backends.boundary.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 local backend refuses chunked HTTP JSON beyond 4 MiB and cancels unread data (15.578958ms)\n\u2714 local backend refuses declared oversized HTTP JSON before reading and cancels its body (0.649291ms)\n\u2714 local backend rejects malformed UTF8 instead of accepting replacement characters (0.830958ms)\n\u2714 local backend accepts HTTP JSON at the exact byte budget (6.117042ms)\n\u2714 local HTTP deadline rejects late headers before reading the body (57.484333ms)\n\u2714 local HTTP deadline rejects late JSON completion before its timeout callback (8.259709ms)\n\u2714 local HTTP deadline accepts JSON completed within its elapsed budget (5.631333ms)\n\u2139 tests 7\n\u2139 suites 0\n\u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 98.681125\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/lib/server/local-codex-backends.shared-wait.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/local-codex-backends.shared-wait.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/local-codex-backends.shared-wait.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 local probe pre-abort refuses new shared work (2.026083ms)\n\u2714 local probe aborted waiter preserves peer discovery and its admitted signal (13.679083ms)\n\u2714 local probe pre-abort refuses a warm cache without poisoning it (0.398667ms)\n\u2714 local probe successful waiter removes its signal listener (0.220417ms)\n\u2714 local status pre-abort admits no backend work (0.140167ms)\n\u2714 local models GET pre-abort avoids reading status (1.414125ms)\n\u2714 local models GET forwards cancellation and refuses a late status (1.084709ms)\n\u2714 local models GET preserves a live status response (1.420209ms)\n\u2714 local Codex preflight pre-abort starts no shared probe (0.465375ms)\n\u2714 local Codex preflight abort releases only its shared wait (0.805041ms)\n\u2714 local Codex preflight retains cancellation while settings I/O is pending (15.232916ms)\n\u2714 local probe cache expires after elapsed TTL despite wall-clock rollback (7.93625ms)\n\u2714 local probe cache survives a forward wall jump within elapsed TTL (7.345083ms)\n\u2714 local probe keeps one in-flight discovery beyond the cache TTL (5.981291ms)\n\u2714 local probe success TTL starts at discovery completion (4.496708ms)\n\u2714 local probe failure TTL starts at discovery completion (5.935542ms)\n\u2714 explicit fresh local probe still replaces in-flight discovery (3.940833ms)\n\u2139 tests 17\n\u2139 suites 0\n\u2139 pass 17\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 119.033125\n",
+        "stderr": ""
+      },
+      {
+        "file": "src/lib/server/managed-node-toolchain.boundary.test.ts",
+        "args": [
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/managed-node-toolchain.boundary.test.ts"
+        ],
+        "command": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "--require",
+          "./scripts/css-source-contract-hook.cjs",
+          "--experimental-strip-types",
+          "src/lib/server/managed-node-toolchain.boundary.test.ts"
+        ],
+        "exitCode": 0,
+        "stdout": "\u2714 managed probe refuses a late success before timer callback dispatch (1.806334ms)\n\u2714 managed probe refuses a combined UTF8 result above its output budget (0.729833ms)\n\u2714 managed probe accepts an exact combined output budget (0.482958ms)\n\u2714 managed probe bounds actual owned Node output before completion (36.051166ms)\n\u2139 tests 4\n\u2139 suites 0\n\u2139 pass 4\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 41.783875\n",
+        "stderr": ""
+      }
+    ]
+  },
+  "caseCount": 130,
+  "fileCount": 16,
+  "knownFailureRegistration": {
+    "registered": [
+      "src/lib/process-execution.identity.test.ts",
+      "src/lib/server/opencode-models.behavior.test.ts",
+      "src/lib/server/tailscale-devices.behavior.test.ts"
+    ]
+  },
+  "limits": [
+    "2198 test files registered; this receipt executes only16newlyregistered files130cases using exported nodeArgsFor arguments and isolated fixture environment.",
+    "No fail/cancel/skip observed in those16commands; no allowlist or exclusion added.",
+    "Known failing tests remain registered and assertions retained.",
+    "No full app/API suite, actual Windows or hosted execution claimed."
+  ]
+}

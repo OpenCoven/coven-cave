@@ -1,4 +1,5 @@
 import { connect, type Socket } from "node:net";
+import { performance } from "node:perf_hooks";
 
 /**
  * Whether the local daemon's address is already bound.
@@ -50,8 +51,13 @@ export function inspectDaemonAddress(input: {
   connectImpl?: (socketPath: string) => Socket;
 }): Promise<DaemonAddressOccupancy> {
   const timeoutMs = input.timeoutMs ?? 750;
+  // Node coerces invalid/overflowing delays, which cannot preserve this budget.
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
+    return Promise.resolve("unknown");
+  }
   const connectImpl = input.connectImpl ?? ((socketPath: string) => connect({ path: socketPath }));
 
+  const started = performance.now();
   return new Promise((resolve) => {
     let socket: Socket | null = null;
     let settled = false;
@@ -64,7 +70,9 @@ export function inspectDaemonAddress(input: {
       } catch {
         // A socket that is already torn down needs nothing from us.
       }
-      resolve(occupancy);
+      // Event-loop delay can deliver a connect/error before the expired timer.
+      // A late observation cannot establish occupancy within this probe budget.
+      resolve(performance.now() - started >= timeoutMs ? "unknown" : occupancy);
     };
 
     // A backlogged listener can accept slowly enough to look like silence.

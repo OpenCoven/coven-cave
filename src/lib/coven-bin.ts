@@ -34,9 +34,10 @@ import {
 } from "./child-spawn-env.ts";
 import { covenHomePath } from "./coven-home.ts";
 import { caveHome } from "./coven-paths.ts";
-import { managedNodePaths, managedNodeSpawnEnv } from "./server/managed-node-toolchain.ts";
+import { managedNodePaths, managedNodeSpawnEnv, nodeVersionProbeEnv } from "./server/managed-node-toolchain.ts";
 import { loadVaultMap } from "./vault.ts";
 import { isWindowsRemoteExecutablePath } from "./windows-local-path.ts";
+import { windowsSystemRootEnvironment } from "./process-execution.ts";
 
 export { scrubSidecarInternalEnv } from "./child-spawn-env.ts";
 export { isWindowsRemoteExecutablePath } from "./windows-local-path.ts";
@@ -165,13 +166,16 @@ export function runnableNodeToolchainDirs(
   const probe = dependencies.probe ?? execFileSync;
   const sourceEnv = dependencies.env ?? process.env;
   const now = dependencies.now ?? Date.now;
+  let deadline: number | undefined;
+  try { deadline = dependencies.deadline; } catch { return []; }
+  const candidates = [...directories];
 
-  return directories.filter((directory) => {
+  return candidates.filter((directory) => {
     const context = toolchainProbeContext(directory, { platform, exists, sourceEnv });
     if (!context) return false;
     const { node, npm, env, npmNeedsShell } = context;
     try {
-      const nodeTimeout = remainingDiscoveryTimeout(1500, dependencies.deadline, now);
+      const nodeTimeout = remainingDiscoveryTimeout(1500, deadline, now);
       if (nodeTimeout <= 0) return false;
       probe(node, ["--version"], {
         timeout: nodeTimeout,
@@ -179,7 +183,7 @@ export function runnableNodeToolchainDirs(
         windowsHide: true,
         env,
       });
-      const npmTimeout = remainingDiscoveryTimeout(1500, dependencies.deadline, now);
+      const npmTimeout = remainingDiscoveryTimeout(1500, deadline, now);
       if (npmTimeout <= 0) return false;
       probe(npm, ["--version"], {
         timeout: npmTimeout,
@@ -190,7 +194,7 @@ export function runnableNodeToolchainDirs(
       });
       return remainingDiscoveryTimeout(
         Number.POSITIVE_INFINITY,
-        dependencies.deadline,
+        deadline,
         now,
       ) > 0;
     } catch {
@@ -243,14 +247,17 @@ export async function runnableNodeToolchainDirsAsync(
   const probe = dependencies.probe ?? execFileProbeAsync;
   const sourceEnv = dependencies.env ?? process.env;
   const now = dependencies.now ?? Date.now;
+  let deadline: number | undefined;
+  try { deadline = dependencies.deadline; } catch { return []; }
+  const candidates = [...directories];
 
   const verdicts = await Promise.all(
-    directories.map(async (directory) => {
+    candidates.map(async (directory) => {
       const context = toolchainProbeContext(directory, { platform, exists, sourceEnv });
       if (!context) return false;
       const { node, npm, env, npmNeedsShell } = context;
       try {
-        const nodeTimeout = remainingDiscoveryTimeout(1500, dependencies.deadline, now);
+        const nodeTimeout = remainingDiscoveryTimeout(1500, deadline, now);
         if (nodeTimeout <= 0) return false;
         await probe(node, ["--version"], {
           timeout: nodeTimeout,
@@ -258,7 +265,7 @@ export async function runnableNodeToolchainDirsAsync(
           windowsHide: true,
           env,
         });
-        const npmTimeout = remainingDiscoveryTimeout(1500, dependencies.deadline, now);
+        const npmTimeout = remainingDiscoveryTimeout(1500, deadline, now);
         if (npmTimeout <= 0) return false;
         await probe(npm, ["--version"], {
           timeout: npmTimeout,
@@ -269,7 +276,7 @@ export async function runnableNodeToolchainDirsAsync(
         });
         return remainingDiscoveryTimeout(
           Number.POSITIVE_INFINITY,
-          dependencies.deadline,
+          deadline,
           now,
         ) > 0;
       } catch {
@@ -277,7 +284,7 @@ export async function runnableNodeToolchainDirsAsync(
       }
     }),
   );
-  return directories.filter((_, index) => verdicts[index]);
+  return candidates.filter((_, index) => verdicts[index]);
 }
 
 /** The node/npm launchers and scrubbed probe env for one version-manager
@@ -298,17 +305,17 @@ function toolchainProbeContext(
   const npmName = npmNames.find((name) => exists(path.join(/* turbopackIgnore: true */ directory, name)));
   if (!exists(node) || !npmName) return null;
   const npm = path.join(/* turbopackIgnore: true */ directory, npmName);
-  const env = scrubSidecarInternalEnv(
+  const probeSource = nodeVersionProbeEnv(sourceEnv, platform);
+  if (!probeSource) return null;
+  const env = nodeVersionProbeEnv(
     withSearchPath(
-      sourceEnv,
-      [
-        directory,
-        environmentValue(sourceEnv, "PATH", platform),
-      ].filter(Boolean).join(path.delimiter),
+      probeSource,
+      [directory, environmentValue(probeSource, "PATH", platform)].filter(Boolean).join(path.delimiter),
       platform,
     ),
     platform,
   );
+  if (!env) return null;
   return { node, npm, env, npmNeedsShell: platform === "win32" && /\.(cmd|bat)$/i.test(npm) };
 }
 
@@ -580,6 +587,7 @@ function loginShellPath(discovery: DiscoveryOptions): string | null {
       timeout,
       env: discovery.env,
     }).trim();
+    if (!(remainingDiscoveryTimeout(Number.POSITIVE_INFINITY, discovery.deadline, discovery.now) > 0)) return null;
     const value = out || null;
     if (generation === pathState.discoveryGeneration) {
       pathState.loginShell = { key, value };
@@ -612,6 +620,7 @@ function loginShellPathAsync(discovery: DiscoveryOptions): Promise<string | null
   if (pending && pending.key === key) return pending.promise;
   const generation = pathState.discoveryGeneration;
   const promise = probeLoginShellAsync(discovery).then(({ value, timedOut: expired }) => {
+    if (expired || !(remainingDiscoveryTimeout(Number.POSITIVE_INFINITY, discovery.deadline, discovery.now) > 0)) return null;
     if (!expired && generation === pathState.discoveryGeneration) {
       pathState.loginShell = { key, value };
       writePersistedLoginShell(key, value);
@@ -635,6 +644,10 @@ function probeLoginShellAsync(discovery: DiscoveryOptions): Promise<{ value: str
       ["-ilc", "echo $PATH"],
       { windowsHide: true, encoding: "utf-8", timeout, env: discovery.env },
       (error, stdout) => {
+        if (!(remainingDiscoveryTimeout(Number.POSITIVE_INFINITY, discovery.deadline, discovery.now) > 0)) {
+          resolve({ value: null, timedOut: true });
+          return;
+        }
         if (error) {
           resolve({ value: null, timedOut: timedOut(error) });
           return;
@@ -679,13 +692,11 @@ export function windowsPathFromRegQuery(
 // which already-running processes never receive. Re-reading the registry is
 // how a refresh actually picks those up without an app restart.
 function windowsRegistryPath(discovery: DiscoveryOptions): string | null {
-  const systemRoot = discovery.env.SystemRoot ?? Object.entries(discovery.env).find(
-    ([key]) => key.toUpperCase() === "SYSTEMROOT",
-  )?.[1];
-  const regExecutable = systemRoot
-    ? path.join(/* turbopackIgnore: true */ systemRoot, "System32", "reg.exe")
-    : null;
-  if (!regExecutable || !path.isAbsolute(regExecutable) || !existsSync(regExecutable)) {
+  const system = windowsSystemRootEnvironment(discovery.env);
+  if (!system) return null;
+  const systemRoot = system.root;
+  const regExecutable = path.join(/* turbopackIgnore: true */ systemRoot, "System32", "reg.exe");
+  if (!path.isAbsolute(regExecutable) || !existsSync(regExecutable)) {
     return null;
   }
   // Machine PATH first, then user PATH — the same order Windows itself uses
@@ -703,14 +714,16 @@ function windowsRegistryPath(discovery: DiscoveryOptions): string | null {
         windowsHide: true,
         encoding: "utf-8",
         timeout,
-        env: discovery.env,
+        env: system.env,
       });
+      if (!(remainingDiscoveryTimeout(Number.POSITIVE_INFINITY, discovery.deadline, discovery.now) > 0)) return null;
       const value = windowsPathFromRegQuery(out, discovery.env);
       if (value) parts.push(value);
     } catch {
       /* key or value missing — keep whatever the other hive provides */
     }
   }
+  if (!(remainingDiscoveryTimeout(Number.POSITIVE_INFINITY, discovery.deadline, discovery.now) > 0)) return null;
   return parts.length > 0 ? parts.join(path.delimiter) : null;
 }
 

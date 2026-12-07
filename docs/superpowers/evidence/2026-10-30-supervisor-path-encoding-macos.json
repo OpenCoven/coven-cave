@@ -1,0 +1,68 @@
+{
+  "status": "partial-native-path-encoding-repair",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "node": "v24.22.0",
+  "inputs": {
+    "src/lib/server/coven-process-supervisor.ts": "02e4f326a0966b80ff517e770e777498da2afde6c83c366f487a4ea1821ead9b",
+    "src/lib/server/coven-process-supervisor.test.ts": "cf93ea7a7ac5ba4b589394c6531948ff1179da55070289a7100882b4a55b2850",
+    "src/lib/utf16.ts": "a552d77cc85910a50f73b1fc6c040a652ce8b2e836308eef19a7f7c5ef8067a5"
+  },
+  "firstFailure": {
+    "command": "node --test --test-name-pattern='lossy' src/lib/server/coven-process-supervisor.test.ts",
+    "exitCode": 1,
+    "failed": 2,
+    "stdout": "\u2716 native path validation refuses lossy UTF-16 paths while preserving valid Unicode (13.984666ms)\n\u2716 native wrapper refuses lossy UTF-8 bytes while preserving valid Unicode (44.492708ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 2\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 238.962958\n\n\u2716 failing tests:\n\ntest at src/lib/server/coven-process-supervisor.test.ts:151:1\n\u2716 native path validation refuses lossy UTF-16 paths while preserving valid Unicode (13.984666ms)\n  AssertionError [ERR_ASSERTION]: An unpaired surrogate must not select the replacement-character file\n  + actual - expected\n  \n  + '/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/coven-process-supervisor-R0TEc2/utf16-\\ud800/coven'\n  - null\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/coven-process-supervisor.test.ts:159:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.start (node:internal/test_runner/test:1262:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: '/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/coven-process-supervisor-R0TEc2/utf16-\\ud800/coven',\n    expected: null,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/server/coven-process-supervisor.test.ts:162:1\n\u2716 native wrapper refuses lossy UTF-8 bytes while preserving valid Unicode (44.492708ms)\n  AssertionError [ERR_ASSERTION]: Missing expected rejection (CovenProcessSupervisorUnavailableError).\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/coven-process-supervisor.test.ts:174:3)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    operator: 'rejects',\n    diff: 'simple'\n  }\n",
+    "scope": "An invalid UTF8 byte0xff and a direct unpaired UTF16 surrogate each select an existing owned replacement-character native-magic fixture under previous decoding/validation. Initial test revision did not yet include BOM case."
+  },
+  "qualification": {
+    "command": "node --test src/lib/server/coven-process-supervisor.test.ts",
+    "exitCode": 0,
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "stdout": "\u2714 machine-path output accepts only one absolute native Coven executable (19.686667ms)\n\u2714 an already-native Coven path bypasses the npm wrapper and uses exact supervisor argv (0.615667ms)\n\u2714 the npm wrapper is only a bounded machine-path oracle (67.811667ms)\n\u2714 unsupported, ambiguous, and malformed providers fail closed (118.063667ms)\n\u2714 native-path wrapper refusal settles when its owned wrapper ignores TERM (2506.083709ms)\n\u2714 native path validation refuses lossy UTF-16 paths while preserving valid Unicode (31.857834ms)\n\u2714 native wrapper refuses lossy UTF-8 bytes while preserving valid Unicode (192.103459ms)\n\u2139 tests 7\n\u2139 suites 0\n\u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3099.051792\n",
+    "scope": "Actual resolver and owned fixture wrappers only. Capture Buffer bytes, fatal UTF8 decode, preserve BOM as data, reject unpaired UTF16 using existing helper. Valid UTF8 U+FFFD filename remains accepted. Fake native-magic file is validated but never executed as Coven."
+  },
+  "typecheck": {
+    "command": "pnpm exec tsc --noEmit",
+    "exitCode": 0,
+    "stdout": ""
+  },
+  "lint": {
+    "command": "pnpm exec eslint src/lib/server/coven-process-supervisor.ts src/lib/server/coven-process-supervisor.test.ts",
+    "exitCode": 0,
+    "stdout": ""
+  },
+  "review": {
+    "actor": "/root/review_6303_foundation",
+    "mode": "static only; no launches/signals/edits or test reruns",
+    "resolverSha256": "02e4f326a0966b80ff517e770e777498da2afde6c83c366f487a4ea1821ead9b",
+    "result": "No important regression found; Buffer overload/runtime guards, fatal UTF8 with valid U+FFFD, BOM retention and surrogate guard match desired path fidelity."
+  },
+  "timeoutSourceClarification": {
+    "nodeBuiltinChildProcessSha256": "eddc8cfc5e4d645249747039e9d6cd6b1e2ab76083d52e420aca26aa173fc987",
+    "observation": "Installed execFile timeout kill() destroys local stdout/stderr capture streams before child.kill(killSignal). Do not assert generic inherited-pipe callback hang for that timeout branch without separate proof. This does not establish descendant termination."
+  },
+  "limits": [
+    "Encoding fidelity only, not executable ownership/identity, TOCTOU, all unusual-path compatibility or supported-platform acceptance.",
+    "Synchronous launch/env/path resolution and native termination/descendant guarantees remain unverified.",
+    "No real Coven/native process-supervisor or daemon command, no credentials/trust/protection change or foreign worktree edit.",
+    "Core pre-callback identity failure, normal-result regressions and native terminal-receipt/containment gaps remain open."
+  ],
+  "registration": {
+    "command": "node scripts/process-boundary-inventory.mjs --check scripts/process-boundary-inventory.json",
+    "exitCode": 0,
+    "result": {
+      "discovered": 56176,
+      "invalid": [],
+      "unverified": 56175,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-validation-only; behavioral evidence must be reviewed separately"
+    }
+  }
+}

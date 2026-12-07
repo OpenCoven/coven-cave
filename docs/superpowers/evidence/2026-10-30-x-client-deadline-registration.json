@@ -1,0 +1,56 @@
+{
+  "registration": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--check",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 0,
+    "result": {
+      "discovered": 65583,
+      "invalid": [],
+      "unverified": 65567,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--require-proof",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 1,
+    "result": {
+      "discovered": 65583,
+      "invalid": [],
+      "unverified": 65567,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "manifestSha256": "3cf49e1fd0055d6b54bbbb35028b4f4995fa0b5794b760e58843944a359606e4",
+  "obligations": 65583,
+  "units": 4826,
+  "wrapperRecords": 9426,
+  "explicitContracts": 35,
+  "verifiedSourceOnlyNonBoundaries": 16,
+  "fullyVerifiedRuntimeBoundaries": 0,
+  "relocation": {
+    "from": "src/lib/server/x-client.ts:262:30:call:1",
+    "to": "src/lib/server/x-client.ts:273:23:call:1",
+    "beforeSha256": "b8690277012d05eda0e27e9d47325ae4f53d34cefb9c9ddb05ec98cfe79e1b40",
+    "afterSha256": "cbb08151409ad7b62665b0ef7531f9b3fd643e841a7bddaafd6e5357a53e6852",
+    "status": "unverified"
+  }
+}

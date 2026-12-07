@@ -1,3 +1,4 @@
+import { parseBoundedJsonBody } from "../voice/bounded-json.ts";
 import { createHash } from "node:crypto";
 import { cleanModelId, isSyntheticLocalModel } from "../chat-model-state.ts";
 import { harnessSpawnEnv, warmHarnessSpawnPath } from "../harness-spawn-env.ts";
@@ -16,6 +17,7 @@ const MAX_CONCURRENT_DISCOVERIES = 4;
 
 type HermesModelDependencies = {
   fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
   /** Warms the spawn-PATH cache off the event loop before the sync env builder runs. */
   warmSpawnPath?: () => Promise<void>;
   scopedEnv?: (
@@ -69,62 +71,18 @@ function hermesScopeKey(
   return `${familiarId ?? ""}\u0000${config.baseUrl}\u0000${credentialFingerprint}`;
 }
 
-function readWithAbort(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  signal: AbortSignal,
-): Promise<ReadableStreamReadResult<Uint8Array>> {
-  if (signal.aborted) return Promise.reject(new Error("Hermes model request timed out"));
-  return new Promise((resolve, reject) => {
-    const onAbort = () => reject(new Error("Hermes model request timed out"));
-    signal.addEventListener("abort", onAbort, { once: true });
-    void reader.read().then(resolve, reject).finally(() => {
-      signal.removeEventListener("abort", onAbort);
-    });
-  });
-}
-
 async function readBoundedPayload(
   response: Response,
   controller: AbortController,
   maxBytes: number,
+  checkDeadline: () => void,
 ): Promise<unknown | null> {
-  const declaredLength = Number(response.headers.get("content-length") ?? 0);
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-    controller.abort();
-    try {
-      await response.body?.cancel();
-    } catch {
-      // The aborted fetch already released the response body.
-    }
-    return null;
-  }
-  if (!response.body) return null;
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let bytes = 0;
-  let text = "";
   try {
-    while (true) {
-      const { done, value } = await readWithAbort(reader, controller.signal);
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > maxBytes) {
-        controller.abort();
-        return null;
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-    text += decoder.decode();
-    return JSON.parse(text) as unknown;
+    return await parseBoundedJsonBody({ headers: response.headers, body: response.body, signal: controller.signal }, maxBytes, checkDeadline);
   } catch {
+    // Logical refusal and body cancellation do not prove transport settlement.
+    controller.abort();
     return null;
-  } finally {
-    try {
-      void reader.cancel().catch(() => {});
-    } catch {
-      // A completed or aborted response needs no further cleanup.
-    }
   }
 }
 
@@ -132,34 +90,58 @@ async function discoverHermesModels(
   config: HermesApiConfig,
   dependencies: HermesModelDependencies,
 ): Promise<RuntimeModelOption[]> {
+  const timeoutMs = dependencies.timeoutMs ?? MODEL_LIST_TIMEOUT_MS;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1) return [];
   const controller = new AbortController();
+  const expires = performance.now() + timeoutMs;
+  const checkDeadline = () => {
+    if (performance.now() >= expires) controller.abort(new Error("Hermes model request timed out"));
+    controller.signal.throwIfAborted();
+  };
+  const cancelled = Symbol("Hermes header timeout");
+  let cancelWait!: () => void;
+  const cancellation = new Promise<typeof cancelled>(resolve => { cancelWait = () => resolve(cancelled); });
+  controller.signal.addEventListener("abort", cancelWait, { once: true });
   const timer = setTimeout(
-    () => controller.abort(),
-    dependencies.timeoutMs ?? MODEL_LIST_TIMEOUT_MS,
+    () => controller.abort(new Error("Hermes model request timed out")),
+    timeoutMs,
   );
   try {
-    const response = await (dependencies.fetchImpl ?? fetch)(
+    checkDeadline();
+    const pending = (dependencies.fetchImpl ?? fetch)(
       hermesResponsesUrl(config).replace(/\/responses$/, "/models"),
       {
         headers: { authorization: `Bearer ${config.apiKey}` },
         signal: controller.signal,
         redirect: "error",
       },
-    );
+    ).then(response => {
+      // Retain a reaction after logical timeout: a late transport response
+      // must not publish models or retain an unread body.
+      try { checkDeadline(); } catch (error) {
+        void response.body?.cancel().catch(() => {});
+        throw error;
+      }
+      return response;
+    });
+    const response = await Promise.race([pending, cancellation]);
+    if (response === cancelled) return [];
+    try { checkDeadline(); } catch (error) {
+      void response.body?.cancel().catch(() => {});
+      throw error;
+    }
     if (!response.ok) {
       controller.abort();
-      try {
-        await response.body?.cancel();
-      } catch {
-        // The aborted fetch already released the response body.
-      }
+      void response.body?.cancel().catch(() => {});
       return [];
     }
     const payload = await readBoundedPayload(
       response,
       controller,
       dependencies.maxBytes ?? MAX_MODEL_LIST_BYTES,
+      checkDeadline,
     );
+    checkDeadline();
     const data = payload && typeof payload === "object" && !Array.isArray(payload)
       ? (payload as { data?: unknown }).data
       : null;
@@ -185,10 +167,12 @@ async function discoverHermesModels(
         });
       }
     }
+    checkDeadline();
     return [...models.values()];
   } catch {
     return [];
   } finally {
+    controller.signal.removeEventListener("abort", cancelWait);
     clearTimeout(timer);
   }
 }
@@ -200,65 +184,80 @@ export async function listHermesModelInventory(
   familiarId?: string | null,
   dependencies: HermesModelDependencies = {},
 ): Promise<{ models: RuntimeModelOption[]; provenance: "live" | "cached" }> {
-  let config: HermesApiConfig | null;
-  // Only the real env builder needs the warm-up; an injected scopedEnv never
-  // reads the spawn PATH (and tests stay off the user's login shell).
-  // Awaited only when there is a warm-up to run: an unconditional await would
-  // defer the synchronous discovery bookkeeping below by a microtask.
-  const warmSpawnPath = dependencies.warmSpawnPath ?? (dependencies.scopedEnv ? undefined : warmHarnessSpawnPath);
-  if (warmSpawnPath) await warmSpawnPath();
+  const signal = dependencies.signal;
+  const unavailable = () => ({ models: [] as RuntimeModelOption[], provenance: "live" as const });
+  if (signal?.aborted) return unavailable();
+  const timeoutMs = dependencies.timeoutMs ?? MODEL_LIST_TIMEOUT_MS;
+  const maxBytes = dependencies.maxBytes ?? MAX_MODEL_LIST_BYTES;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1
+    || !Number.isSafeInteger(maxBytes) || maxBytes < 0) return unavailable();
+  // Match CLI inventory: explicitly retain inherited/non-enumerable bindings
+  // and do not reread caller options after asynchronous preparation.
+  dependencies = {
+    signal, timeoutMs, maxBytes,
+    fetchImpl: dependencies.fetchImpl,
+    scopedEnv: dependencies.scopedEnv,
+    warmSpawnPath: dependencies.warmSpawnPath,
+    now: dependencies.now,
+    cacheMs: dependencies.cacheMs,
+    maxCacheEntries: dependencies.maxCacheEntries,
+    maxConcurrentDiscoveries: dependencies.maxConcurrentDiscoveries,
+  };
+  const cancelled = Symbol("cancelled Hermes inventory wait");
+  let cancelWait = () => {};
+  const cancellation = new Promise<typeof cancelled>((resolve) => { cancelWait = () => resolve(cancelled); });
+  signal?.addEventListener("abort", cancelWait, { once: true });
   try {
-    const env = (dependencies.scopedEnv ?? harnessSpawnEnv)(familiarId);
-    config = hermesApiConfig({
-      HERMES_API_URL: env.HERMES_API_URL,
-      HERMES_API_KEY: env.HERMES_API_KEY,
-    });
-  } catch {
-    return { models: [], provenance: "live" };
+    if (signal?.aborted) return unavailable();
+    const now = dependencies.now ?? (() => performance.now());
+    // Match the existing CLI inventory's caller-only wait: a cancelled waiter
+    // neither cancels shared warmup nor takes ownership of shared discovery.
+    const warm = dependencies.warmSpawnPath ?? (dependencies.scopedEnv ? undefined : warmHarnessSpawnPath);
+    if (signal?.aborted) return unavailable();
+    if (warm) {
+      const prepared = await Promise.race([warm(), cancellation]);
+      if (prepared === cancelled || signal?.aborted) return unavailable();
+    }
+    let config: HermesApiConfig | null;
+    try {
+      const env = (dependencies.scopedEnv ?? harnessSpawnEnv)(familiarId);
+      config = hermesApiConfig({ HERMES_API_URL: env.HERMES_API_URL, HERMES_API_KEY: env.HERMES_API_KEY });
+    } catch { return unavailable(); }
+    if (signal?.aborted || !config) return unavailable();
+    const key = hermesScopeKey(familiarId, config);
+    pruneExpiredCache(now());
+    const cached = cache.get(key);
+    if (cached) {
+      cache.delete(key); cache.set(key, cached);
+      return signal?.aborted ? unavailable() : { models: [...cached.models], provenance: "cached" };
+    }
+    if (signal?.aborted) return unavailable();
+    let pending = inFlight.get(key);
+    if (!pending) {
+      if (inFlight.size >= positiveLimit(dependencies.maxConcurrentDiscoveries, MAX_CONCURRENT_DISCOVERIES)) return unavailable();
+      const queryDependencies = { ...dependencies, signal: undefined, timeoutMs, maxBytes };
+      if (signal?.aborted) return unavailable();
+      const discovery = discoverHermesModels(config, queryDependencies)
+        .then((models) => {
+          if (models.length > 0) {
+            const cachedAt = now();
+            pruneExpiredCache(cachedAt);
+            cacheModels(key, { expiresAt: cachedAt + positiveLimit(queryDependencies.cacheMs, CACHE_MS), models }, positiveLimit(queryDependencies.maxCacheEntries, MAX_CACHE_ENTRIES));
+          }
+          return models;
+        })
+        .finally(() => { if (inFlight.get(key) === discovery) inFlight.delete(key); });
+      inFlight.set(key, discovery); pending = discovery;
+    }
+    const models = await Promise.race([pending, cancellation]);
+    if (models === cancelled || signal?.aborted) return unavailable();
+    return { models: [...models], provenance: "live" };
+  } catch (error) {
+    if (signal?.aborted) return unavailable();
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", cancelWait);
   }
-  if (!config) return { models: [], provenance: "live" };
-
-  const key = hermesScopeKey(familiarId, config);
-  const now = (dependencies.now ?? Date.now)();
-  pruneExpiredCache(now);
-  const cached = cache.get(key);
-  if (cached) {
-    cache.delete(key);
-    cache.set(key, cached);
-    return { models: [...cached.models], provenance: "cached" };
-  }
-  const pending = inFlight.get(key);
-  if (pending) return { models: [...await pending], provenance: "live" };
-  if (
-    inFlight.size >= positiveLimit(
-      dependencies.maxConcurrentDiscoveries,
-      MAX_CONCURRENT_DISCOVERIES,
-    )
-  ) {
-    return { models: [], provenance: "live" };
-  }
-
-  const discovery = discoverHermesModels(config, dependencies)
-    .then((models) => {
-      if (models.length > 0) {
-        const cachedAt = (dependencies.now ?? Date.now)();
-        pruneExpiredCache(cachedAt);
-        cacheModels(
-          key,
-          {
-            expiresAt: cachedAt + positiveLimit(dependencies.cacheMs, CACHE_MS),
-            models,
-          },
-          positiveLimit(dependencies.maxCacheEntries, MAX_CACHE_ENTRIES),
-        );
-      }
-      return models;
-    })
-    .finally(() => {
-      if (inFlight.get(key) === discovery) inFlight.delete(key);
-    });
-  inFlight.set(key, discovery);
-  return { models: [...await discovery], provenance: "live" };
 }
 
 /** Compatibility projection for callers that only need the entries. */

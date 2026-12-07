@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "status": "supporting-evidence-only",
+  "boundary": "tailscale-device-status",
+  "base": "93ebd76d35c2136c6f0078896f6b485ccd935040",
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "src/lib/server/tailscale-devices.behavior.test.ts",
+    "src/lib/server/tailscale-devices.test.ts",
+    "src/app/api/tailscale/devices/route.test.ts"
+  ],
+  "startedAt": "2026-10-30T06:24:13.320107+00:00",
+  "finishedAt": "2026-10-30T06:24:13.630034+00:00",
+  "platform": {
+    "system": "Darwin",
+    "release": "27.0.0",
+    "arch": "arm64",
+    "node": "v24.22.0",
+    "actualWindowsExecuted": false,
+    "coverage": "actual macOS fixture-tree lifecycle; synthetic Windows normal close; no real Tailscale invocation"
+  },
+  "sourceSha256": {
+    "src/lib/server/tailscale-devices.ts": "6875032631632639762a9b80e70d6c01dc82d5c6cc308a06f71bb68743a8cbc9",
+    "src/lib/server/tailscale-devices.behavior.test.ts": "86cf8093f9b4ffe54cc291a51f65ef2a61ea0ea7522b278ab5d43fe3704330a4",
+    "src/lib/server/tailscale-devices.test.ts": "1c711ca36018862ddcd1352f8f6e435c3e85f5752872f1b552b95f4859221727",
+    "src/app/api/tailscale/devices/route.ts": "6eaa687b0db99c7bfac3eea07aa9798c4c40075941fad59baaf253d5eda046fd",
+    "src/app/api/tailscale/devices/route.test.ts": "3f593960db0b177fddba608c0f0897db5e66b0a2894e39c5ee5272fce2ea253c",
+    "src/lib/mobile-handoff.ts": "be97fd5a954ca48b7c8f484a1a152416cb67cdec11c0136a00edf8a87673c7eb",
+    "src/lib/process-execution.ts": "a9684f8f9521b0ca8bd879698e8a587cbc8993da0eaf670a345c6bc93e07a9b4",
+    "src/lib/ansi.ts": "0c6f04cc375148e5c926d09602ed4ef28ab58cef2fe3e3cedee5ffdd881c1cd0",
+    "src/lib/secret-redaction.ts": "6006a9e938daa8929924381c15c4b7bcaa940114d87554e0ef1f87df71388741",
+    "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+    "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1",
+    "tsconfig.json": "df31c428fb6341fad432a85af424a3cc89939854103e16f87a462743f91e6e1d"
+  },
+  "sourceUnchangedDuringRun": true,
+  "exitCode": 0,
+  "counts": {
+    "tests": 17,
+    "pass": 17,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "testNames": [
+    "src/app/api/tailscale/devices/route.test.ts",
+    "Tailscale uses fixed direct arguments, existing environment builder and an owned POSIX group",
+    "Tailscale deadline awaits cleanup and fences a late successful close",
+    "Tailscale request cancellation and pre-abort reject live inventory",
+    "Tailscale cancellation during successful-close cleanup cannot return devices",
+    "Tailscale rejects stdout overflow and awaits owned cleanup",
+    "Tailscale rejects stderr overflow and awaits owned cleanup",
+    "Tailscale preserves split UTF-8 and refuses malformed decoded-byte expansion",
+    "Tailscale refuses failed cleanup, invalid deadlines and path-bearing spawn failures",
+    "Tailscale keeps typed CLI failures without echoing stderr or private errors",
+    "Tailscale Windows normal close preserves devices without targeting an exited PID",
+    "Tailscale GET forwards the request signal and preserves typed response",
+    "real darwin Tailscale timeout reaps only its fixture tree",
+    "real darwin Tailscale cancellation reaps only its fixture tree",
+    "parses self and peers with self first, then online peers, then offline peers",
+    "returns an empty list for empty or structurally empty status JSON",
+    "rejects garbage JSON with a stable typed reason"
+  ],
+  "stdoutSha256": "da4ffb6d6a246f2947accd5d33e146b3e03eda82d363c89065f36945aed1fef8",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "combinedOutputSha256": "da4ffb6d6a246f2947accd5d33e146b3e03eda82d363c89065f36945aed1fef8",
+  "environment": "OS path/locale/temp only plus isolated HOME/USERPROFILE/Vault path; production builder is stubbed in these tests",
+  "residuals": [
+    "Production Tailscale environment builder copies most user environment and may execute login-shell PATH discovery; no credential-free claim.",
+    "Environment/PATH preflight is synchronous and outside child deadline/cancellation.",
+    "No actual Windows execution, native OS-directory/executable provenance, PID lifetime, normal-exit descendant ownership or termination-rights proof.",
+    "No connected endpoint owner/ACL qualification or actual Tailscale service invocation.",
+    "Spaces/Unicode are synthetic executable/env/path fixtures; long/case/symlink paths remain unqualified."
+  ]
+}

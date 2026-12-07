@@ -109,15 +109,21 @@ function runProbe(
   options: {
     env: NodeJS.ProcessEnv;
     timeoutMs: number;
+    signal?: AbortSignal;
     captureStderr?: boolean;
     redactOutput?: boolean;
   },
 ): Promise<ProbeResult | null> {
+  const signal = options.signal;
+  if (signal?.aborted) return Promise.resolve(null);
+  const timeoutMs = options.timeoutMs;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) return Promise.resolve(null);
   return new Promise((resolve) => {
     let child;
     try {
       child = spawn(command, args, {
         windowsHide: true,
+        shell: false,
         env: options.env,
         stdio: ["ignore", "pipe", options.captureStderr === false ? "ignore" : "pipe"],
         detached: process.platform !== "win32",
@@ -126,27 +132,49 @@ function runProbe(
       resolve(null);
       return;
     }
-    const output = new BoundedProcessOutput(64 * 1024, {
+    const started = performance.now();
+    const maxOutputBytes = 64 * 1024;
+    const output = new BoundedProcessOutput(maxOutputBytes, {
       redact: options.redactOutput !== false,
     });
+    let receivedBytes = 0;
     let settled = false;
     let timedOut = false;
     const finish = (result: ProbeResult | null) => {
       if (settled) return;
+      if (result && (signal?.aborted || performance.now() - started >= timeoutMs)) { stop(); return; }
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
       resolve(result);
     };
-    child.stdout?.on("data", (data) => output.append(data));
-    child.stderr?.on("data", (data) => output.append(data));
-    const timer = setTimeout(() => {
+    const stop = () => {
+      if (settled || timedOut) return;
       timedOut = true;
-      void terminateProcessTree(child).then(() => finish(null));
-    }, options.timeoutMs);
-    child.on("error", () => finish(null));
-    child.on("close", (code) =>
-      finish(timedOut ? null : { code, output: output.text() }),
-    );
+      void terminateProcessTree(child).then(
+        () => finish(null),
+        () => finish(null),
+      );
+    };
+    const timer = setTimeout(stop, timeoutMs);
+    const onData = (data: Buffer | string) => {
+      if (settled || timedOut) return;
+      receivedBytes += Buffer.byteLength(data);
+      if (receivedBytes > maxOutputBytes) { stop(); return; }
+      output.append(data);
+    };
+    child.stdout?.on("data", onData);
+    child.stderr?.on("data", onData);
+    child.on("error", () => {
+      if (performance.now() - started >= timeoutMs) stop();
+      else if (!timedOut) finish(null);
+    });
+    child.on("close", (code) => {
+      if (performance.now() - started >= timeoutMs) stop();
+      else if (!timedOut) finish({ code, output: output.text() });
+    });
+    signal?.addEventListener("abort", stop, { once: true });
+    if (signal?.aborted) stop();
   });
 }
 
@@ -154,7 +182,8 @@ function runProbe(
 // their direct CLI launch plans, everything else launches through `coven run`.
 // Same commands, same spawn env shape (no familiar → shared keys only), and
 // bounded filesystem stats only — this endpoint stays probe-cheap.
-async function adapterAvailability(id: string): Promise<AdapterAvailability> {
+async function adapterAvailability(id: string, signal?: AbortSignal): Promise<AdapterAvailability> {
+  if (signal?.aborted) return { availability: { state: "probe_failed", code: "runtime_probe_failed", message: "Harness discovery cancelled" } };
   if (id === "copilot") {
     const stream = copilotStreamSpec();
     if (stream) {
@@ -177,6 +206,7 @@ async function adapterAvailability(id: string): Promise<AdapterAvailability> {
       availability: summarizeRuntimeAvailability(await probeCodexRuntimeAvailability({
         launch,
         env,
+        signal,
       })),
     };
   }
@@ -231,11 +261,12 @@ async function adapterAvailability(id: string): Promise<AdapterAvailability> {
   };
 }
 
-function whichWith(binary: string, env: NodeJS.ProcessEnv): Promise<string | null> {
+function whichWith(binary: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<string | null> {
   const command = process.platform === "win32" ? "where" : "which";
   return runProbe(command, [binary], {
     env,
     timeoutMs: 1_500,
+    signal,
     captureStderr: false,
     redactOutput: false,
   }).then((result) => {
@@ -251,32 +282,38 @@ function whichWith(binary: string, env: NodeJS.ProcessEnv): Promise<string | nul
 // Finder/Spotlight starts with a minimal PATH (no nvm/fnm), so installed
 // runtimes go undetected and Option A renders empty. Re-probe once with a
 // freshly rebuilt PATH on a miss before reporting the runtime as absent.
-async function which(binary: string): Promise<string | null> {
-  const found = await whichWith(binary, covenSpawnEnv());
-  if (found) return found;
-  return whichWith(binary, refreshCovenSpawnEnv());
+async function which(binary: string, signal?: AbortSignal): Promise<string | null> {
+  if (signal?.aborted) return null;
+  const found = await whichWith(binary, covenSpawnEnv(), signal);
+  if (found || signal?.aborted) return found;
+  return whichWith(binary, refreshCovenSpawnEnv(), signal);
 }
 
 function probeVersion(
   binary: string,
   args: string[],
   fixedArgs: string[] = [],
-  env: NodeJS.ProcessEnv = covenSpawnEnv(),
+  env?: NodeJS.ProcessEnv,
+  signal?: AbortSignal,
 ): Promise<string | null> {
+  if (signal?.aborted) return Promise.resolve(null);
   return runProbe(binary, [...fixedArgs, ...args], {
-    env,
+    env: env ?? covenSpawnEnv(),
     timeoutMs: 2_500,
+    signal,
   }).then((result) => result ? pickVersionLine(result.output) : null);
 }
 
 function probeGrokModels(
   launch: CovenLaunchCommand,
-  env: NodeJS.ProcessEnv = covenSpawnEnv(),
+  env?: NodeJS.ProcessEnv,
+  signal?: AbortSignal,
 ): Promise<{ models: RuntimeModelOption[]; defaultModel: string | null }> {
+  if (signal?.aborted) return Promise.resolve({ models: [], defaultModel: null });
   return runProbe(
     launch.command,
     [...launch.fixedArgs, "--no-auto-update", "models"],
-    { env, timeoutMs: 2_500 },
+    { env: env ?? covenSpawnEnv(), timeoutMs: 2_500, signal },
   ).then((result) =>
     result
       ? parseGrokModels(result.output)
@@ -284,25 +321,29 @@ function probeGrokModels(
   );
 }
 
-function covenSupportsAdapterList(): Promise<boolean> {
+function covenSupportsAdapterList(signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
   const launch = resolvedCovenLaunch();
   if (!launch) return Promise.resolve(false);
   const { command, fixedArgs } = launch;
   return runProbe(command, [...fixedArgs, "--help"], {
     env: covenWrapperSpawnEnv(),
     timeoutMs: 1_500,
+    signal,
   }).then((result) =>
     result?.code === 0 && covenHelpSupportsAdapterList(result.output),
   );
 }
 
-function loadCovenAdapterSummaries(): Promise<CovenAdapterSummary[]> {
+function loadCovenAdapterSummaries(signal?: AbortSignal): Promise<CovenAdapterSummary[]> {
+  if (signal?.aborted) return Promise.resolve([]);
   const launch = resolvedCovenLaunch();
   if (!launch) return Promise.resolve([]);
   const { command, fixedArgs } = launch;
   return runProbe(command, [...fixedArgs, "adapter", "list", "--json"], {
     env: covenWrapperSpawnEnv(),
     timeoutMs: 3_000,
+    signal,
     captureStderr: false,
     redactOutput: false,
   }).then((result) => {
@@ -316,18 +357,33 @@ function loadCovenAdapterSummaries(): Promise<CovenAdapterSummary[]> {
   });
 }
 
-async function countOpenClawAgents(): Promise<number> {
-  return (await listOpenClawAgents()).length;
+async function countOpenClawAgents(signal?: AbortSignal): Promise<number> {
+  return (await listOpenClawAgents({ signal })).length;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const signal = req.signal;
+  const cancelledResponse = () => NextResponse.json({ ok: false, error: "Harness discovery cancelled" }, { status: 499 });
+  if (signal.aborted) return cancelledResponse();
   // The PATH discovery behind covenSpawnEnv() is synchronous; join the
   // server's warm-up (or run it) off the event loop first (#5448).
-  await warmHarnessSpawnPath();
-  const copilotRuntime = await adapterAvailability("copilot");
-  const openclawAgentCount = await countOpenClawAgents();
+  let stopWaiting!: () => void;
+  const cancelled = new Promise<void>((resolve) => { stopWaiting = resolve; });
+  signal.addEventListener("abort", stopWaiting, { once: true });
+  try {
+    if (signal.aborted) return cancelledResponse();
+    await Promise.race([warmHarnessSpawnPath(), cancelled]);
+    if (signal.aborted) return cancelledResponse();
+  } finally {
+    signal.removeEventListener("abort", stopWaiting);
+  }
+  const copilotRuntime = await adapterAvailability("copilot", signal);
+  if (signal.aborted) return cancelledResponse();
+  const openclawAgentCount = await countOpenClawAgents(signal);
+  if (signal.aborted) return cancelledResponse();
   const reports: HarnessReport[] = await Promise.all(
     COMPATIBILITY_ADAPTERS.map(async (h) => {
+      if (signal.aborted) return { ...h, installed: false, path: null, version: null };
       if (h.id === "openclaw") {
         return openClawAdapterReport(openclawAgentCount);
       }
@@ -337,7 +393,8 @@ export async function GET() {
       // from the summoning circle even though the chat launcher can execute it.
       const runtime = h.id === "copilot"
         ? copilotRuntime
-        : await adapterAvailability(h.id);
+        : await adapterAvailability(h.id, signal);
+      if (signal.aborted) return { ...h, installed: false, path: null, version: null, availability: runtime.availability };
       const copilotLaunch = runtime.copilotLaunch;
       const hermesLaunch = runtime.hermesLaunch;
       const resolvedBinary = h.id === "grok" ? grokBin() : h.binary;
@@ -350,7 +407,7 @@ export async function GET() {
             ? resolvedBinary
             : h.id === "hermes"
               ? hermesLaunch?.state === "ready" ? hermesLaunch.command : null
-              : await which(h.binary);
+              : await which(h.binary, signal);
       const availability = runtime.availability;
       if (!path || (h.id === "codex" && availability.state !== "ready")) {
         return { ...h, installed: false, path: null, version: null, availability };
@@ -371,8 +428,9 @@ export async function GET() {
             copilotLaunch?.fixedArgs ?? readyGrokLaunch?.fixedArgs,
             (copilotLaunch?.env ?? grokProbeEnv)
               ?? (hermesLaunch?.state === "ready" ? hermesLaunch.env : undefined),
+            signal,
           );
-      const grokCatalog = readyGrokLaunch ? await probeGrokModels(readyGrokLaunch, grokProbeEnv) : null;
+      const grokCatalog = readyGrokLaunch ? await probeGrokModels(readyGrokLaunch, grokProbeEnv, signal) : null;
       return {
         ...h,
         installed: true,
@@ -383,7 +441,9 @@ export async function GET() {
       };
     }),
   );
-  const covenReports = (await covenSupportsAdapterList()) ? await loadCovenAdapterSummaries() : [];
+  if (signal.aborted) return cancelledResponse();
+  const covenReports = (await covenSupportsAdapterList(signal)) ? await loadCovenAdapterSummaries(signal) : [];
+  if (signal.aborted) return cancelledResponse();
   const harnesses: AdapterReport[] = mergeAdapterReports(reports, covenReports);
   return NextResponse.json({ ok: true, runtimeHost: hostname(), harnesses });
 }

@@ -1,0 +1,47 @@
+{
+  "sourceSha256": {
+    "src/lib/server/hermes-models.ts": "2a880350d7e2bc088fc27db331ee975da0b57659c92ba67eda025864ccfd3380",
+    "src/lib/voice/bounded-json.ts": "725dfb20bd72ddcf00efd0a2066bc2ed8291ccd95eed89f6464160405a1a358e",
+    "scripts/process-boundary-inventory.json": "388cdd45c78b317ce911e0ee9859d0288e6d34254ec1ef15c24e9c70b72f1b51",
+    "docs/superpowers/evidence/2026-10-30-hermes-query-deadline-macos.json": "4ee2d3e90265ad9ed05b30cd87842b2447909dc3bd611e9affbe928ccfea92a5"
+  },
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 65543,
+      "invalid": [],
+      "unverified": 65527,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 65543,
+      "invalid": [],
+      "unverified": 65527,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "units": 4824,
+  "wrapperRecords": 9424,
+  "explicitContracts": 33,
+  "verifiedSourceOnly": 16,
+  "unverifiedRuntimeAndDiscovery": 17,
+  "relocation": {
+    "old": "src/lib/server/hermes-models.ts:97:28:call:1",
+    "new": "src/lib/server/hermes-models.ts:105:28:call:1",
+    "guard": "Exact old/new source hashes, boundaryId and unique ambient.fetch call; all explicit records preserved."
+  },
+  "limits": "Partial active-query/reader tests do not discharge full runtime dimensions, whole-caller lifetime, native cleanup or actual platform acceptance."
+}

@@ -1,0 +1,57 @@
+{
+  "status": "partial harness probe repair; runtime boundary unverified",
+  "sourceSha256": {
+    "src/app/api/harnesses/route.ts": "aa146cf496a3b6e300db115293ef0dbf3024cf5feee932339aac462257a8f793",
+    "src/app/api/harnesses/route.probe.test.ts": "3efdf3773a83c2b003344cd90f3edff2925425e2e14809ca8fe9a7d475ff49c4",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6",
+    ".github/workflows/windows-startup.yml": "ca99166718cf974bcc8c7c8f25b64d5282bf273b09df2fe79dfe93cbea73a634"
+  },
+  "firstFailure": {
+    "tests": 5,
+    "pass": 1,
+    "fail": 4,
+    "log": "\u2714 harness probe preserves normal bounded output (2.507125ms)\n\u2716 harness probe rejects invalid timer before spawn (1.136417ms)\n\u2716 harness probe refuses late close before timer dispatch (1.4705ms)\n\u2716 harness probe output overflow initiates cleanup and cannot become close success (10.33875ms)\n\u2716 harness probe timeout consumes cleanup rejection (1.713917ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 4\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 328.955958\n\n\u2716 failing tests:\n\ntest at src/app/api/harnesses/route.probe.test.ts:30:1\n\u2716 harness probe rejects invalid timer before spawn (1.136417ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + {\n  +   code: 0,\n  +   output: ''\n  + }\n  - null\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/harnesses/route.probe.test.ts:30:157)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: { code: 0, output: '' },\n    expected: null,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/harnesses/route.probe.test.ts:31:1\n\u2716 harness probe refuses late close before timer dispatch (1.4705ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + {\n  +   code: 0,\n  +   output: ''\n  + }\n  - null\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/harnesses/route.probe.test.ts:31:175)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: { code: 0, output: '' },\n    expected: null,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/harnesses/route.probe.test.ts:32:1\n\u2716 harness probe output overflow initiates cleanup and cannot become close success (10.33875ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/harnesses/route.probe.test.ts:34:134)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/harnesses/route.probe.test.ts:37:1\n\u2716 harness probe timeout consumes cleanup rejection (1.713917ms)\n  Error: fixture cleanup refusal\n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/harnesses/route.probe.test.ts:38:60)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n      at Test.postRun (node:internal/test_runner/test:1542:19)\n      at Test.run (node:internal/test_runner/test:1467:12)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n"
+  },
+  "fixtureCorrection": {
+    "tests": 9,
+    "pass": 8,
+    "fail": 1,
+    "reason": "Repeated64KiB token correctly redacted to10bytes, invalidating raw output-length fixture expectation; replaced data with short version lines without weakening redaction.",
+    "log": "\u2714 harness probe preserves normal bounded output (1.860083ms)\n\u2714 harness probe rejects invalid timer before spawn (0.336041ms)\n\u2714 harness probe refuses late close before timer dispatch (0.328584ms)\n\u2714 harness probe output overflow initiates cleanup and cannot become close success (1.786541ms)\n\u2714 harness probe timeout consumes cleanup rejection (0.951958ms)\n\u2716 harness probe accepts exactly64KiB and rejects Unicode raw-byte overflow (1.678209ms)\n\u2714 harness probe overflow cleanup is shared across both streams and late timer (0.489625ms)\nharness route tests passed\n\u2714 src/app/api/harnesses/route.test.ts (58.63875ms)\nprocess-boundary-contracts.test.ts: ok\n\u2714 src/lib/process-boundary-contracts.test.ts (56.809458ms)\n\u2139 tests 9\n\u2139 suites 0\n\u2139 pass 8\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 257.644375\n\n\u2716 failing tests:\n\ntest at src/app/api/harnesses/route.probe.test.ts:43:1\n\u2716 harness probe accepts exactly64KiB and rejects Unicode raw-byte overflow (1.678209ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  10 !== 65536\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/harnesses/route.probe.test.ts:44:143)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 10,\n    expected: 65536,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "typecheckRetry": {
+    "initialExit": 2,
+    "initialLog": "\n> coven-cave@0.5.18 typecheck /Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery\n> tsc --noEmit\n\nsrc/app/api/harnesses/route.probe.test.ts(27,83): error TS2741: Property 'NODE_ENV' is missing in type '{}' but required in type 'ProcessEnv'.\n\u2009ELIFECYCLE\u2009 Command failed with exit code 2.\n",
+    "fix": "Owned fixture supplies required NODE_ENV property.",
+    "qualifiedExit": 0
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --test src/app/api/harnesses/route.probe.test.ts src/app/api/harnesses/route.test.ts src/lib/process-boundary-contracts.test.ts",
+    "tests": 9,
+    "pass": 9,
+    "fail": 0,
+    "skipped": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "windowsWiring": {
+    "localPlatform": "darwin",
+    "selectedTests": 48,
+    "pass": 48,
+    "fail": 0,
+    "skipped": 0,
+    "exactTapValidation": true,
+    "semanticCheckExit": 0,
+    "actionlintExit": 0,
+    "hostGuard": true,
+    "actualWindowsRun": false
+  },
+  "review": "Static reviewer found no important scoped probe defect; no reviewer runs.",
+  "limits": [
+    "Controlled child, cleanup and monotonic clock; actual bounded output helper and private route function used.",
+    "No real CLI, Vault, installed executable, host signal or discovery executed.",
+    "Native descendant cleanup, caller environment provenance, supported path/platform behavior and full route deadlines remain unqualified.",
+    "No request signal is yet passed to this harness probe; route cancellation remains unverified.",
+    "Static discovery and mocked Windows-targeted fixtures do not establish actual Windows or connected-pipe ACL/owner acceptance."
+  ]
+}

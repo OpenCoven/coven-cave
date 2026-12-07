@@ -1,0 +1,49 @@
+{
+  "status": "partial request cancellation repair; runtime boundary unverified",
+  "sourceSha256": {
+    "src/app/api/hosts/route.ts": "443799596b50742afa5961b035140a7f9501763277952f5b2aa94ee47846cac8",
+    "src/app/api/hosts/route.probe-environment.test.ts": "792e03b9407281f7e8fc01f128a466d50e2da6c5e05affc02e2de1ccff099b03",
+    ".github/workflows/windows-startup.yml": "faaeee1b47bd50928bab7a577087b1510e5eb13df357f31e991ae1e62cff492f",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6"
+  },
+  "priorReceipt": {
+    "path": "docs/superpowers/evidence/2026-10-30-host-registry-deadline-macos.json",
+    "sha256": "8638a983e250d121667d695060ae38d4d0027609b646b5235de234899b13fe88"
+  },
+  "firstFailure": {
+    "tests": 2,
+    "pass": 0,
+    "fail": 2,
+    "log": "\u2716 host registry cancellation before spawn refuses reachability (4.148667ms)\n\u2716 host registry cancellation during probe refuses reachability (1.525833ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 2\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 290.855208\n\n\u2716 failing tests:\n\ntest at src/app/api/hosts/route.probe-environment.test.ts:96:41\n\u2716 host registry cancellation before spawn refuses reachability (4.148667ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/hosts/route.probe-environment.test.ts:116:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/hosts/route.probe-environment.test.ts:96:41\n\u2716 host registry cancellation during probe refuses reachability (1.525833ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/hosts/route.probe-environment.test.ts:117:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --test src/app/api/hosts/route.probe-environment.test.ts src/lib/process-boundary-contracts.test.ts",
+    "tests": 9,
+    "pass": 9,
+    "fail": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "workflow": {
+    "changes": "Host route and pure scrubber trigger Windows workflow; controlled SSH step includes8registry cases and expects35total.",
+    "localCommand": "node --experimental-strip-types --test --test-reporter=tap src/app/api/onboarding/ssh-check/route.behavior.test.ts src/app/api/onboarding/ssh-check/route.test.ts src/app/api/hosts/route.probe-environment.test.ts",
+    "platform": "darwin",
+    "tests": 35,
+    "pass": 35,
+    "fail": 0,
+    "skipped": 0,
+    "exactSummaryCheck": true,
+    "semanticCheckExit": 0,
+    "actionlintExit": 0
+  },
+  "review": "Static reviews found no important scoped cancellation or wiring defect; reviewer did not run tests.",
+  "limits": [
+    "Controlled child/cleanup/clock operations only; no actual SSH, Vault, config or fleet operation.",
+    "Cancellation scope is the probe, not complete config/fleet operations or persistence atomicity.",
+    "Cleanup settlement still does not prove native descendant containment.",
+    "No actual Windows, PowerShell or hosted candidate run; no native SSH/ACL acceptance.",
+    "All eight runtime boundary dimensions remain unverified."
+  ]
+}

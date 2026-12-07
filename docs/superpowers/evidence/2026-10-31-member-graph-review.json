@@ -1,0 +1,13 @@
+{
+  "status": "initial-important-finding-resolved-on-read-only-rereview",
+  "reviewer": "/root/review_member_graph",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "head": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "scope": "Uncommitted graph/test delta vs /tmp/6303-member-graph-before.mjs and /tmp/6303-member-tests-before.mjs.",
+  "initialFinding": "Important: retained symbolic references were all reprojected at each member, producing 2^N subsequences before maxInsertions could apply. At 25 members this produces 33,554,432 entries.",
+  "resolution": "Verified safely by a 12-member regression yielding 4,096 refs; final qualified-only recursion prevents fallback reprojection.",
+  "finalReview": "The original Important finding is resolved: qualified-only recursion prevents retained fallback references from generating subsequence projections. The new regression checks bounded list size, root/full-path preservation, and absence of the reported fabricated path. No new Critical, Important, or Minor findings in the scoped correction. Recursion still repeats qualified-path traversal, so this establishes bounded reference-list growth for named chains, not a general linear-time guarantee. Read-only review; no tests or Git commands run.",
+  "remainingFindings": [],
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

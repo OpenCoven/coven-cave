@@ -1,0 +1,116 @@
+{
+  "status": "exact-cli-branch-controlled-enforcement-audit",
+  "cases": [
+    {
+      "name": "registration-only control accepts pending rows",
+      "exitCode": 0,
+      "stdout": {
+        "discovered": 2,
+        "invalid": [],
+        "unverified": 2,
+        "drift": {
+          "missing": [],
+          "changed": [],
+          "removed": []
+        },
+        "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+      },
+      "stderr": ""
+    },
+    {
+      "name": "strict gate refuses unverified discovered boundary",
+      "exitCode": 1,
+      "stdout": {
+        "discovered": 2,
+        "invalid": [],
+        "unverified": 2,
+        "drift": {
+          "missing": [],
+          "changed": [],
+          "removed": []
+        },
+        "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+      },
+      "stderr": ""
+    },
+    {
+      "name": "strict gate refuses removed primitive observation",
+      "exitCode": 1,
+      "stdout": {
+        "discovered": 2,
+        "invalid": [],
+        "unverified": 1,
+        "drift": {
+          "missing": [
+            "src/owned-boundary.mjs:1:65:call:1"
+          ],
+          "changed": [],
+          "removed": []
+        },
+        "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+      },
+      "stderr": ""
+    },
+    {
+      "name": "strict gate refuses unsupported verified claim",
+      "exitCode": 1,
+      "stdout": {
+        "discovered": 2,
+        "invalid": [
+          "src/owned-boundary.mjs:1:65:call:1: missing behavior evidence, environment, arguments, deadline, output, cancellation, descendants, permissions, paths"
+        ],
+        "unverified": 1,
+        "drift": {
+          "missing": [],
+          "changed": [],
+          "removed": []
+        },
+        "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+      },
+      "stderr": ""
+    },
+    {
+      "name": "registration gate refuses stale source hash",
+      "exitCode": 1,
+      "stdout": {
+        "discovered": 2,
+        "invalid": [],
+        "unverified": 2,
+        "drift": {
+          "missing": [],
+          "changed": [
+            "src/owned-boundary.mjs:1:1:capability-import:1",
+            "src/owned-boundary.mjs:1:65:call:1"
+          ],
+          "removed": []
+        },
+        "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+      },
+      "stderr": ""
+    }
+  ],
+  "entrySource": "if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {\n  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), \"..\");\n  const args = process.argv.slice(2);\n  const [mode, manifest] = args;\n  if (args.length && (args.length !== 2 || ![\"--check\", \"--require-proof\"].includes(mode) || !manifest || manifest.startsWith(\"--\"))) {\n    process.stderr.write(\"Usage: node scripts/process-boundary-inventory.mjs [--check|--require-proof <manifest.json>]\\n\");\n    process.exit(2);\n  }\n  const rows = discoverBoundaries(root);\n  if (!mode) {\n    process.stdout.write(`${JSON.stringify(packInventory(rows), null, 2)}\\n`);\n  } else if ([\"--check\", \"--require-proof\"].includes(mode) && manifest) {\n    const document = JSON.parse(readFileSync(path.resolve(root, manifest), \"utf8\"));\n    const audit = auditContracts(rows, unpackInventory(document), { evidenceRoot: root });\n    const drift = Object.values(audit.drift).some((entries) => entries.length > 0);\n    process.stdout.write(`${JSON.stringify({ discovered: rows.length, invalid: audit.invalid, unverified: audit.unverified.length, drift: Object.fromEntries(Object.entries(audit.drift).map(([key, entries]) => [key, entries.map((row) => row.id)])), proof: \"record-and-receipt-binding-only; execution and behavioral truth require independent review\" }, null, 2)}\\n`);\n    if (drift || audit.invalid.length || (mode === \"--require-proof\" && audit.unverified.length)) process.exitCode = 1;\n  } else {\n    process.stderr.write(\"Usage: node scripts/process-boundary-inventory.mjs [--check|--require-proof <manifest.json>]\\n\");\n    process.exitCode = 2;\n  }\n}",
+  "limits": [
+    "Exact CLI entry statement executes in a controlled VM with actual discovery/audit/serialization functions; this is not a subprocess CLI or hosted Actions execution.",
+    "Only owned fixture source and manifest files are read/written. The fixture target is parsed and never imported/executed; its never-executed child is never launched.",
+    "A correct fail-closed gate does not prove inventory exhaustiveness, behavioral receipt truth, branch protection configuration or any platform boundary acceptance."
+  ],
+  "command": "node /tmp/6303-cli-enforcement-audit.mjs",
+  "exitCode": 0,
+  "reproductionSource": "import assert from 'node:assert/strict';import{readFileSync,writeFileSync,mkdtempSync,mkdirSync,rmSync}from'node:fs';import os from'node:os';import path from'node:path';import{pathToFileURL,fileURLToPath}from'node:url';import{createRequire}from'node:module';import{runInNewContext}from'node:vm';\nconst owned='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery',require=createRequire(owned+'/package.json'),ts=require('typescript'),{transformSync}=require('esbuild');const api=await import(pathToFileURL(owned+'/scripts/process-boundary-inventory.mjs'));const source=readFileSync(owned+'/scripts/process-boundary-inventory.mjs','utf8'),ast=ts.createSourceFile('scanner.mjs',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS),entry=ast.statements.at(-1);assert.ok(ts.isIfStatement(entry));const root=mkdtempSync(path.join(os.tmpdir(),'6303-cli-enforcement-'));mkdirSync(root+'/src');mkdirSync(root+'/scripts');const target=root+'/src/owned-boundary.mjs';const text='import {spawn} from \"node:child_process\"; export const make=()=>spawn(\"never-executed\",[]);\\n';writeFileSync(target,text);const rows=api.discoverBoundaries(root),primitive=rows.find(r=>r.capability==='child_process.spawn');assert.ok(primitive);const manifest=root+'/scripts/process-boundary-inventory.json',url=pathToFileURL(root+'/scripts/process-boundary-inventory.mjs').href,code=transformSync(entry.getText(ast),{loader:'js',define:{'import.meta.url':JSON.stringify(url)}}).code;\nfunction run(mode,document){writeFileSync(manifest,JSON.stringify(document));let out='',err='';const process={argv:['node',fileURLToPath(url),mode,'scripts/process-boundary-inventory.json'],stdout:{write:s=>{out+=s;}},stderr:{write:s=>{err+=s;}},exitCode:0,exit:n=>{throw new Error('unexpected early exit '+n);}};runInNewContext(code,{process,path,fileURLToPath,readFileSync:(p,...a)=>{assert.equal(p,manifest);return readFileSync(p,...a);},discoverBoundaries:r=>{assert.equal(r,root);return api.discoverBoundaries(r);},auditContracts:api.auditContracts,unpackInventory:api.unpackInventory,packInventory:api.packInventory});return{exitCode:process.exitCode,stdout:JSON.parse(out),stderr:err};}\nconst cases=[];try{const baseline=api.packInventory(rows);let r=run('--check',baseline);assert.equal(r.exitCode,0);assert.equal(r.stdout.invalid.length,0);cases.push({name:'registration-only control accepts pending rows',...r});r=run('--require-proof',baseline);assert.equal(r.exitCode,1);assert.ok(r.stdout.unverified>0);cases.push({name:'strict gate refuses unverified discovered boundary',...r});r=run('--require-proof',api.packInventory(rows.filter(row=>row.id!==primitive.id)));assert.equal(r.exitCode,1);assert.ok(r.stdout.drift.missing.includes(primitive.id));cases.push({name:'strict gate refuses removed primitive observation',...r});const forged=api.unpackInventory(baseline);forged.find(row=>row.id===primitive.id).contract={status:'verified',classification:'boundary',owner:'owned-fixture',reviewedSourceHash:primitive.sourceHash,reviewedDependencyHash:primitive.dependencyHash,dimensions:{}};r=run('--require-proof',api.packInventory(forged));assert.equal(r.exitCode,1);assert.ok(r.stdout.invalid.length>0);cases.push({name:'strict gate refuses unsupported verified claim',...r});writeFileSync(target,text+'// owned source change\\n');r=run('--check',baseline);assert.equal(r.exitCode,1);assert.ok(r.stdout.drift.changed.includes(primitive.id));cases.push({name:'registration gate refuses stale source hash',...r});assert.equal(readFileSync(owned+'/scripts/process-boundary-inventory.mjs','utf8'),source);console.log(JSON.stringify({status:'exact-cli-branch-controlled-enforcement-audit',cases,entrySource:entry.getText(ast),limits:['Exact CLI entry statement executes in a controlled VM with actual discovery/audit/serialization functions; this is not a subprocess CLI or hosted Actions execution.','Only owned fixture source and manifest files are read/written. The fixture target is parsed and never imported/executed; its never-executed child is never launched.','A correct fail-closed gate does not prove inventory exhaustiveness, behavioral receipt truth, branch protection configuration or any platform boundary acceptance.']},null,2));}finally{rmSync(root,{recursive:true,force:true});}\n",
+  "sourceSha256": {
+    "scripts/process-boundary-inventory.mjs": "0ab42382a027d03824346ff6a5ee106f78ecd5acc8efa0f05c45d2d110509735",
+    "scripts/process-boundary-javascript-graph.mjs": "adde87c4262252a440874645c1ef9ef22b063ad137928f52beda7c4a7772c2aa",
+    ".github/workflows/ci.yml": "7b553ce0e7d86051c9a22cf927f2fab65432f265ad383a121e7bb82b345788ec"
+  },
+  "workflowInspection": {
+    "job": "boundary-contracts",
+    "runner": "ubuntu-latest",
+    "gate": "node scripts/process-boundary-inventory.mjs --require-proof scripts/process-boundary-inventory.json",
+    "continueOnErrorObserved": false,
+    "hostedExecution": "not performed",
+    "branchProtection": "not inspected or changed"
+  },
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

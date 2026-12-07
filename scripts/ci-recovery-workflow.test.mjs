@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { matchesGlob } from "node:path";
+import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { parse } from "yaml";
 
@@ -40,6 +42,7 @@ const ciWorkflow = parse(ciSource);
 assert.deepEqual(
   Object.keys(ciWorkflow.jobs).sort(),
   [
+    "boundary-contracts",
     "build",
     "frontend-bundle",
     "frontend-e2e",
@@ -64,6 +67,7 @@ assert.deepEqual(ciWorkflow.permissions, {
 });
 assert.deepEqual(ciWorkflow.jobs.build.needs, [
   "paths",
+  "boundary-contracts",
   "ios",
   "frontend-validation",
   "frontend-bundle",
@@ -324,6 +328,7 @@ const prerequisite = ciWorkflow.jobs.build.steps.find(
   (step) => step.name === "Require selected validation",
 );
 assert.ok(prerequisite, "the required Frontend build aggregates prerequisite job results");
+assert.equal(prerequisite.env.BOUNDARY_CONTRACTS_RESULT, "${{ needs.boundary-contracts.result }}");
 assert.match(prerequisite.run, /test "\$IOS_RESULT" = "success"/);
 assert.match(prerequisite.run, /test "\$FRONTEND_VALIDATION_RESULT" = "success"/);
 assert.match(prerequisite.run, /test "\$FRONTEND_BUNDLE_RESULT" = "success"/);
@@ -334,6 +339,7 @@ assert.match(prerequisite.run, /test "\$WINDOWS_CONFORMANCE_RESULT" = "success"/
 const aggregateEnvironment = {
   ...process.env,
   PATHS_RESULT: "success",
+  BOUNDARY_CONTRACTS_RESULT: "success",
   FRONTEND_ENABLED: "true",
   FRONTEND_VALIDATION_RESULT: "success",
   FRONTEND_BUNDLE_RESULT: "success",
@@ -345,6 +351,7 @@ const aggregateEnvironment = {
   IOS_RESULT: "success",
 };
 for (const field of [
+  "BOUNDARY_CONTRACTS_RESULT",
   "PATHS_RESULT",
   "FRONTEND_VALIDATION_RESULT",
   "FRONTEND_BUNDLE_RESULT",
@@ -360,8 +367,8 @@ for (const field of [
     assert.equal(run.status === 0, result === "success", `${field}=${result} must not produce a false green aggregate`);
   }
 }
-assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
-  env: {
+for (const result of ["success", "failure", "cancelled", "skipped", "", "in_progress"]) {
+  const run = spawnSync("bash", ["-c", prerequisite.run], { env: {
     ...aggregateEnvironment,
     FRONTEND_ENABLED: "false",
     FRONTEND_VALIDATION_RESULT: "skipped",
@@ -372,8 +379,10 @@ assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
     FRONTEND_E2E_AGENTIC_RESULT: "skipped",
     IOS_ENABLED: "false",
     IOS_RESULT: "skipped",
-  },
-}).status, 0, "genuinely unselected lanes do not block documentation-only changes");
+    BOUNDARY_CONTRACTS_RESULT: result,
+  } });
+  assert.equal(run.status === 0, result === "success", `documentation-only changes still require current boundary proof: ${result}`);
+}
 assert.equal(
   ciWorkflow.jobs.build.steps.some((step) => step.run?.includes("playwright test")),
   false,
@@ -408,5 +417,39 @@ assert.deepEqual(
   ],
   "artifact builds wait for release validation without depending on TestFlight publication",
 );
+
+const windowsWorkflow = parse(await readFile(new URL("../.github/workflows/windows-startup.yml", import.meta.url), "utf8"));
+const windowsPaths = windowsWorkflow.on.pull_request.paths;
+for (const file of [
+  "src/lib/coven-bin.ts",
+  "src/lib/server/copilot-capability-probe.ts",
+  "src/lib/server/x-oauth.ts",
+  "src/future-boundary/deep/new-process.ts",
+  "scripts/process-boundary-inventory.mjs",
+  "scripts/future-boundary/deep/new-probe.ps1",
+  "server.ts",
+  "tsconfig.json",
+  "src/lib/daemon-socket-occupancy.ts",
+  "src-tauri/src/future-boundary.rs",
+  ".github/workflows/windows-startup.yml",
+]) {
+  test(`Windows boundary lane admits source-input changes: ${file}`, () => {
+    assert.equal(windowsPaths.some((pattern) => matchesGlob(file, pattern)), true, `A source-only PR changing ${file} must not silently omit the Windows boundary lane`);
+  });
+}
+for (const file of ["README.md", "docs/example.md"]) {
+  test(`Windows boundary path selection preserves non-source scope: ${file}`, () => {
+    assert.equal(windowsPaths.some((pattern) => matchesGlob(file, pattern)), false);
+  });
+}
+
+test("Windows controlled lane includes shared executable-discovery deadline contracts", () => {
+  const step = windowsWorkflow.jobs["process-boundaries"].steps.find((entry) => entry.name === "Exercise controlled probe admission and cancellation");
+  assert.ok(step);
+  assert.match(step.run, /src\/lib\/coven-bin\.deadline\.test\.mjs/, "Registry and shared PATH deadline cases must enter the Windows lane");
+  assert.ok(step.run.includes("src/lib/coven-bin.toolchain-environment.test.mjs"), "Toolchain metadata privacy cases must enter the Windows lane");
+  assert.ok(step.run.includes("src/lib/server/onboarding-prerequisite-probes.environment.test.mjs"), "WebView registry environment cases must enter the Windows lane");
+  assert.ok(step.run.includes("src/lib/server/onboarding-prerequisite-probes.lookup.test.mjs"), "Onboarding lookup privacy/deadline cases must enter the Windows lane");
+});
 
 console.log("ci-recovery-workflow.test.mjs: ok");

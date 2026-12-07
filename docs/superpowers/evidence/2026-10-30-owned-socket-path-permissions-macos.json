@@ -1,0 +1,84 @@
+{
+  "status": "partial actual macOS endpoint observations; boundary unverified",
+  "sourceSha256": {
+    "src/lib/daemon-socket-occupancy.ts": "ec91aa687eb40ac6b9f7051bd0646a2014b7d854f5a0f627d906ad5e61f7cef5",
+    "src/lib/daemon-socket-occupancy.platform.test.ts": "f4a7442b5cf212f2069c6600eeeea95d4786a905cc651d87842415aca8fe979a",
+    "src/lib/daemon-endpoint-faults.test.ts": "559bf388a2c950907643fbf0170b03268f7f8f9319e2ec227648a68094281f9c"
+  },
+  "command": "node --experimental-strip-types /tmp/6303-owned-long-socket.ts",
+  "reproductionSource": "import assert from \"node:assert/strict\";\nimport {mkdtempSync, rmSync, lstatSync, chmodSync} from 'node:fs';\nimport {createServer} from 'node:net';\nimport {inspectDaemonAddress} from '/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/daemon-socket-occupancy.ts';\nconst root=mkdtempSync('/tmp/c6303-long-');\nconst prefix=root+'/'+'s'.repeat(103-Buffer.byteLength(root+'/'));\nlet accepted=0;\nconst server=createServer(socket=>{accepted++;socket.destroy();});\ntry {\n await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(prefix,resolve);});\n const initial=await inspectDaemonAddress({socketPath:prefix});\n const modeBefore=lstatSync(prefix).mode&0o777;\n chmodSync(prefix,0);\n const socketModeZero=await inspectDaemonAddress({socketPath:prefix});\n chmodSync(prefix,modeBefore);\n chmodSync(root,0);\n const parentModeZero=await inspectDaemonAddress({socketPath:prefix});\n chmodSync(root,0o700);\n const result={initial,socketModeZero,parentModeZero,modeBefore,accepted,platform:process.platform,shortBytes:Buffer.byteLength(prefix),socket:lstatSync(prefix).isSocket(),ordinary:await inspectDaemonAddress({socketPath:prefix}),longBytes:Buffer.byteLength(prefix+'-different-address'),long:await inspectDaemonAddress({socketPath:prefix+'-different-address'})};\n assert.equal(result.initial,'occupied');assert.equal(result.ordinary,'occupied');assert.equal(result.socketModeZero,'unknown');assert.equal(result.parentModeZero,'unknown');assert.equal(result.long,'unknown');\n console.log(JSON.stringify(result));\n} finally {chmodSync(root,0o700);if(server.listening)await new Promise<void>(resolve=>server.close(()=>resolve()));rmSync(root,{recursive:true,force:true});}\n",
+  "reproductionSha256": "4bea98e1d4a05b64795386b6986d72574206fb76c938f95f60de36b165997000",
+  "exitCode": 0,
+  "qualifiedResult": {
+    "initial": "occupied",
+    "socketModeZero": "unknown",
+    "parentModeZero": "unknown",
+    "modeBefore": 493,
+    "accepted": 1,
+    "platform": "darwin",
+    "shortBytes": 103,
+    "socket": true,
+    "ordinary": "occupied",
+    "longBytes": 121,
+    "long": "unknown"
+  },
+  "existingSuite": {
+    "command": "node --experimental-strip-types --test src/lib/daemon-endpoint-faults.test.ts src/lib/daemon-socket-occupancy.platform.test.ts",
+    "tests": 16,
+    "pass": 16,
+    "fail": 0,
+    "skipped": 0,
+    "log": "\u2714 a real listener on the daemon address reads as occupied (5.756834ms)\n\u2714 a duplicate launch against a held address is refused, not raced (1.191458ms)\n\u2714 an address nothing ever bound is free, so a launch may proceed (0.771958ms)\n\u2714 the endpoint of a departed owner is free once its socket is gone (1.212375ms)\n\u2714 a leftover file at the endpoint never reads as occupied (0.903875ms)\n\u2714 addresses with spaces and Unicode are handled, not mangled (1.075708ms)\n\u2714 an over-long address is classified, never thrown (0.420375ms)\n\u2714 the probe leaves no connection open on the daemon it probed (7.116833ms)\n\u2714 a supported API and valid daemon runtime version is adopted (0.26475ms)\n\u2714 an unsupported API version is refused rather than adopted (0.15075ms)\n\u2714 a daemon runtime on a different release line is adopted when its API is supported (0.22375ms)\n\u2714 a health document that reports failure is not mined for a version (0.054084ms)\n\u2714 a missing or malformed health document is refused, not defaulted (0.071125ms)\n\u2714 OS occupancy probe sends no protocol data and releases its connection (5.491209ms)\n\u2714 parallel probes and Windows case aliases preserve the endpoint owner (3.329625ms)\n\u2714 missing OS endpoint is free without creating or deleting anything (1.602125ms)\n\u2139 tests 16\n\u2139 suites 0\n\u2139 pass 16\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 111.471125\n"
+  },
+  "attempts": [
+    {
+      "stage": "Initial owned long-path observation",
+      "result": {
+        "platform": "darwin",
+        "shortBytes": 103,
+        "socket": true,
+        "ordinary": "occupied",
+        "longBytes": 121,
+        "long": "unknown"
+      }
+    },
+    {
+      "stage": "Permission probe initial fixture left socket mode0 during nominal baseline; not a restored-baseline qualification",
+      "result": {
+        "socketModeZero": "unknown",
+        "parentModeZero": "unknown",
+        "modeBefore": 493,
+        "accepted": 0,
+        "platform": "darwin",
+        "shortBytes": 103,
+        "socket": true,
+        "ordinary": "unknown",
+        "longBytes": 121,
+        "long": "unknown"
+      }
+    },
+    {
+      "stage": "Restored mode before ordinary and parent-mode cases, added explicit verdict assertions",
+      "result": {
+        "initial": "occupied",
+        "socketModeZero": "unknown",
+        "parentModeZero": "unknown",
+        "modeBefore": 493,
+        "accepted": 1,
+        "platform": "darwin",
+        "shortBytes": 103,
+        "socket": true,
+        "ordinary": "occupied",
+        "longBytes": 121,
+        "long": "unknown"
+      }
+    }
+  ],
+  "limits": [
+    "Only actual Darwin and same-user owned fixtures; no Linux or Windows acceptance.",
+    "Occupancy is not readiness, peer identity, owner authentication or cross-user permission proof.",
+    "Mode failures remain unknown; this does not certify launch behavior after unknown.",
+    "Only temporary owned path and server were created/changed/removed; no daemon or user state accessed.",
+    "No defect reproduced; no product repair or runtime dimension promotion claimed."
+  ]
+}

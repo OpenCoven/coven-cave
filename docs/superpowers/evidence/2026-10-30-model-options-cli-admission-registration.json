@@ -1,0 +1,31 @@
+{
+  "checkExit": 0,
+  "strictProofExit": 1,
+  "wiringExit": 0,
+  "manifestSha256": "2378532a07857af6f5ec8137ea5f33ad16951df77d9d42c300c887dfd597f923",
+  "check": {
+    "discovered": 65627,
+    "invalid": [],
+    "unverified": 65611,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strict": {
+    "discovered": 65627,
+    "invalid": [],
+    "unverified": 65611,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "verifiedRuntimeBoundaries": 0,
+  "explicitContracts": 37,
+  "scope": "registration and binding only; no execution truth"
+}

@@ -1,0 +1,487 @@
+{
+  "scope": "Actual default managed runtime installation and normal version probes on Darwin arm64; not full boundary acceptance",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "run": {
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "--experimental-strip-types",
+      "/tmp/6303-real-managed-node.mjs"
+    ],
+    "environment": {
+      "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C",
+      "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/tmp",
+      "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/cave",
+      "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/coven",
+      "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/vault",
+      "__CF_USER_TEXT_ENCODING": "0x1F5:0:0"
+    },
+    "workingDirectory": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+    "exitCode": 0
+  },
+  "result": {
+    "status": "owned-real-managed-runtime-ready",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "osRelease": "27.0.0",
+    "parentNode": "v24.22.0",
+    "expectedManagedVersion": "24.18.0",
+    "artifact": {
+      "url": "https://nodejs.org/dist/v24.18.0/node-v24.18.0-darwin-arm64.tar.gz",
+      "sha256": "e1a97e14c99c803e96c7339403282ea05a499c32f8d83defe9ef5ec66f979ed1",
+      "maxBytes": 128000000,
+      "format": "tar.gz"
+    },
+    "fixtureRoot": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+    "canonicalFixtureRoot": "/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+    "workingDirectory": "/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+    "parentEnvironmentVerified": true,
+    "parentEnvironment": {
+      "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C",
+      "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/tmp",
+      "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/cave",
+      "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/coven",
+      "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/vault",
+      "__CF_USER_TEXT_ENCODING": "0x1F5:0:0"
+    },
+    "environment": {
+      "NODE_ENV": "test",
+      "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+      "USERPROFILE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C",
+      "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/tmp",
+      "NPM_CONFIG_UPDATE_NOTIFIER": "false",
+      "NPM_CONFIG_AUDIT": "false",
+      "NPM_CONFIG_FUND": "false",
+      "NPM_CONFIG_OFFLINE": "true",
+      "NPM_CONFIG_USERCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/empty-user.npmrc",
+      "NPM_CONFIG_GLOBALCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/empty-global.npmrc",
+      "NPM_CONFIG_CACHE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/npm-cache",
+      "__CF_USER_TEXT_ENCODING": "0x1F5:0:0"
+    },
+    "sourceSha256": {
+      "src/lib/server/managed-node-toolchain.ts": "fdc193810aecca13ae0f370293578cad311ea76303a58185ea18ea61f8c05c4f",
+      "src/lib/onboarding-prerequisites.ts": "e7b785ba9f8af8fe790bc166f97d2ac1eab673d84f3dfc889efe5be65042da82",
+      "src/lib/server/managed-node-archive.ts": "03e82b97b6fe6d2ad1880c53305c9343e2671a122681ad106b58db454b4f1c44",
+      "src/lib/server/owned-directory-write.ts": "25dc6337c1b1633135969c4c96f34a375cd5f58ad2f1f08dab368d1225d2455a",
+      "src/lib/child-spawn-env.ts": "9ab69b5d4d01f060fdfe5416476b2ad12a4dd9e1b100e20cf1616f3f2b38a067",
+      "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+      "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1"
+    },
+    "sourceUnchangedDuringRun": true,
+    "progress": [
+      {
+        "elapsedMs": 1.255583999999999,
+        "line": "Downloading Node.js 24.18.0 from nodejs.org…"
+      },
+      {
+        "elapsedMs": 902.213084,
+        "line": "Verifying and extracting the Node.js archive…"
+      },
+      {
+        "elapsedMs": 4407.926,
+        "line": "Node.js and npm are ready in Cave’s user-scoped toolchain."
+      }
+    ],
+    "result": {
+      "ok": true,
+      "outcome": "installed",
+      "probe": {
+        "status": "ready",
+        "version": "24.18.0",
+        "paths": {
+          "platform": "darwin",
+          "root": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains",
+          "stagingRoot": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/staging",
+          "installDir": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64",
+          "node": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64/bin/node",
+          "npmCli": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64/lib/node_modules/npm/bin/npm-cli.js",
+          "npmPrefix": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/npm",
+          "npmBin": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/npm/bin"
+        }
+      }
+    },
+    "second": {
+      "status": "ready",
+      "version": "24.18.0",
+      "paths": {
+        "platform": "darwin",
+        "root": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains",
+        "stagingRoot": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/staging",
+        "installDir": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64",
+        "node": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64/bin/node",
+        "npmCli": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64/lib/node_modules/npm/bin/npm-cli.js",
+        "npmPrefix": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/npm",
+        "npmBin": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/npm/bin"
+      }
+    },
+    "observations": [
+      {
+        "file": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64/bin/node",
+        "args": [
+          "--version"
+        ],
+        "timeout": 1500,
+        "maxBuffer": 65536,
+        "killSignal": "SIGKILL",
+        "shell": false,
+        "envPrototypeNull": true,
+        "envKeys": [
+          "HOME",
+          "LANG",
+          "LC_ALL",
+          "NPM_CONFIG_AUDIT",
+          "NPM_CONFIG_CACHE",
+          "NPM_CONFIG_FUND",
+          "NPM_CONFIG_GLOBALCONFIG",
+          "NPM_CONFIG_OFFLINE",
+          "NPM_CONFIG_PREFIX",
+          "NPM_CONFIG_UPDATE_NOTIFIER",
+          "NPM_CONFIG_USERCONFIG",
+          "PATH",
+          "TMPDIR",
+          "USERPROFILE",
+          "__CF_USER_TEXT_ENCODING",
+          "npm_config_prefix"
+        ],
+        "envSummary": {
+          "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+          "USERPROFILE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+          "NPM_CONFIG_USERCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/empty-user.npmrc",
+          "NPM_CONFIG_GLOBALCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/empty-global.npmrc",
+          "NPM_CONFIG_CACHE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/npm-cache",
+          "NPM_CONFIG_OFFLINE": "true"
+        },
+        "close": {
+          "code": 0,
+          "signal": null,
+          "elapsedMs": 5595.231959000001
+        },
+        "stdout": "v24.18.0\n",
+        "stderr": ""
+      },
+      {
+        "file": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64/bin/node",
+        "args": [
+          "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64/lib/node_modules/npm/bin/npm-cli.js",
+          "--version"
+        ],
+        "timeout": 15000,
+        "maxBuffer": 65536,
+        "killSignal": "SIGKILL",
+        "shell": false,
+        "envPrototypeNull": true,
+        "envKeys": [
+          "HOME",
+          "LANG",
+          "LC_ALL",
+          "NPM_CONFIG_AUDIT",
+          "NPM_CONFIG_CACHE",
+          "NPM_CONFIG_FUND",
+          "NPM_CONFIG_GLOBALCONFIG",
+          "NPM_CONFIG_OFFLINE",
+          "NPM_CONFIG_PREFIX",
+          "NPM_CONFIG_UPDATE_NOTIFIER",
+          "NPM_CONFIG_USERCONFIG",
+          "PATH",
+          "TMPDIR",
+          "USERPROFILE",
+          "__CF_USER_TEXT_ENCODING",
+          "npm_config_prefix"
+        ],
+        "envSummary": {
+          "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+          "USERPROFILE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+          "NPM_CONFIG_USERCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/empty-user.npmrc",
+          "NPM_CONFIG_GLOBALCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/empty-global.npmrc",
+          "NPM_CONFIG_CACHE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/npm-cache",
+          "NPM_CONFIG_OFFLINE": "true"
+        },
+        "close": {
+          "code": 0,
+          "signal": null,
+          "elapsedMs": 5710.041125000001
+        },
+        "stdout": "11.16.0\n",
+        "stderr": ""
+      }
+    ],
+    "binaries": {
+      "nodeSha256": "ee6fb0e015284d83a91e8ec5213f43a157f8a392b58555301682892ba928c04a",
+      "npmCliSha256": "8e5f6f3429f8cdbe693cdc29904e9d5a7b127a494bd15c804bd54c7403bfcbe7",
+      "nodeMode": 493,
+      "nodeRegular": true,
+      "paths": {
+        "platform": "darwin",
+        "root": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains",
+        "stagingRoot": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/staging",
+        "installDir": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64",
+        "node": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64/bin/node",
+        "npmCli": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/node/v24.18.0/darwin-arm64/lib/node_modules/npm/bin/npm-cli.js",
+        "npmPrefix": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/npm",
+        "npmBin": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home/Library/Application Support/OpenCoven/CovenCave/toolchains/npm/bin"
+      }
+    },
+    "elapsedMs": 5784.308792000001,
+    "aborted": false,
+    "limits": [
+      "Owned disposable HOME/config/cache only; default installer fetch/digest/extraction/readiness used.",
+      "Post-install observer delegates real execFile with original managed file/argv/options and preserves public child.",
+      "All supplied HOME/config/cache/CWD and install paths belong to the new fixture; no syscall-level outside-file-read trace was performed.",
+      "45-second signal is not hard CPU/filesystem/cleanup preemption; total lifetime remains unqualified.",
+      "No actual Windows/Linux, arbitrary descendant containment, native incarnation proof, release or broad platform acceptance."
+    ],
+    "violations": []
+  },
+  "harness": "import {readFile,writeFile,stat,realpath} from 'node:fs/promises';\nimport {createHash} from 'node:crypto';\nimport {execFile} from 'node:child_process';\nimport {promisify} from 'node:util';\nimport os from 'node:os';\nimport assert from 'node:assert/strict';\nimport {installManagedNodeToolchain,probeManagedNodeToolchain,managedNodePaths} from '/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/managed-node-toolchain.ts';\nimport {nodeArchiveFor,MANAGED_NODE_VERSION} from '/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/onboarding-prerequisites.ts';\nconst config=JSON.parse(await readFile('/tmp/6303-real-managed-config.json','utf8'));\nprocess.chdir(config.workingDirectory);\nconst canonicalRoot=await realpath(config.root);\nassert.equal(await realpath(process.cwd()),canonicalRoot);\nassert.equal(await realpath(config.childEnvironment.HOME),canonicalRoot+'/home');\nassert.equal(config.childEnvironment.HOME,config.root+'/home');\nassert.equal(config.parentEnvironment.HOME,config.root+'/home');\nassert.deepEqual(Object.keys(process.env).sort(),Object.keys(config.parentEnvironment).sort());\nfor(const [key,value] of Object.entries(config.parentEnvironment))assert.equal(process.env[key],value,'Live parent environment mismatch: '+key);\nfor(const key of ['NODE_OPTIONS','NPM_CONFIG_NODE_OPTIONS','GITHUB_TOKEN','GH_TOKEN','OPENAI_API_KEY','ANTHROPIC_API_KEY'])assert.equal(process.env[key],undefined,'Forbidden live parent key: '+key);\nconst workspace='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery';\nconst names=['src/lib/server/managed-node-toolchain.ts','src/lib/onboarding-prerequisites.ts','src/lib/server/managed-node-archive.ts','src/lib/server/owned-directory-write.ts','src/lib/child-spawn-env.ts','package.json','pnpm-lock.yaml'];\nconst hash=async p=>createHash('sha256').update(await readFile(p)).digest('hex');\nconst hashes=async()=>Object.fromEntries(await Promise.all(names.map(async p=>[p,await hash(workspace+'/'+p)])));\nconst before=await hashes();const archive=nodeArchiveFor(process.platform,process.arch);assert.ok(archive);\nconst progress=[];const controller=new AbortController();const started=performance.now();\nconst timer=setTimeout(()=>controller.abort(new Error('Owned fixture 45-second admission budget')),45000);timer.unref();\nconst options={platform:process.platform,architecture:process.arch,env:config.childEnvironment,home:config.root+'/home',signal:controller.signal};\nconst initialPaths=managedNodePaths(options.platform,options.architecture,options.env,options.home);\nassert.ok(initialPaths.node.startsWith(config.root+'/'));\nassert.equal(await stat(initialPaths.node).then(()=>true,error=>{if(error.code==='ENOENT')return false;throw error;}),false,'Fresh fixture must not contain a managed runtime');\nconst result=await installManagedNodeToolchain({...options,onProgress:line=>{progress.push({elapsedMs:performance.now()-started,line});process.stdout.write(line+'\\n');}});\nconst observations=[];let second=null,binaries=null;\nif(result.ok){\n const run=promisify(execFile);\n second=await probeManagedNodeToolchain({...options,exec:(file,args,opts)=>{\n   const row={file,args,timeout:opts.timeout,maxBuffer:opts.maxBuffer,killSignal:opts.killSignal,shell:opts.shell,envPrototypeNull:Object.getPrototypeOf(opts.env)===null,envKeys:Object.keys(opts.env).sort(),envSummary:Object.fromEntries(['HOME','USERPROFILE','NPM_CONFIG_USERCONFIG','NPM_CONFIG_GLOBALCONFIG','NPM_CONFIG_CACHE','NPM_CONFIG_OFFLINE'].map(key=>[key,opts.env[key]]))};observations.push(row);\n   const pending=run(file,args,opts);pending.child.once('close',(code,signal)=>{row.close={code,signal,elapsedMs:performance.now()-started};});\n   return Object.assign(pending.then(value=>{row.stdout=value.stdout;row.stderr=value.stderr;return value;}),{child:pending.child});\n }});\n const paths=managedNodePaths(options.platform,options.architecture,options.env,options.home);const nodeStat=await stat(paths.node);\n binaries={nodeSha256:await hash(paths.node),npmCliSha256:await hash(paths.npmCli),nodeMode:nodeStat.mode&0o777,nodeRegular:nodeStat.isFile(),paths};\n}\nclearTimeout(timer);const after=await hashes();assert.deepEqual(after,before);\nconst receipt={status:result.ok&&second?.status==='ready'?'owned-real-managed-runtime-ready':'owned-real-managed-runtime-incomplete',platform:process.platform,architecture:process.arch,osRelease:os.release(),parentNode:process.version,expectedManagedVersion:MANAGED_NODE_VERSION,artifact:archive,fixtureRoot:config.root,canonicalFixtureRoot:canonicalRoot,workingDirectory:process.cwd(),parentEnvironmentVerified:true,parentEnvironment:config.parentEnvironment,environment:config.childEnvironment,sourceSha256:before,sourceUnchangedDuringRun:true,progress,result,second,observations,binaries,elapsedMs:performance.now()-started,aborted:controller.signal.aborted,limits:['Owned disposable HOME/config/cache only; default installer fetch/digest/extraction/readiness used.','Post-install observer delegates real execFile with original managed file/argv/options and preserves public child.','All supplied HOME/config/cache/CWD and install paths belong to the new fixture; no syscall-level outside-file-read trace was performed.','45-second signal is not hard CPU/filesystem/cleanup preemption; total lifetime remains unqualified.',\n'No actual Windows/Linux, arbitrary descendant containment, native incarnation proof, release or broad platform acceptance.']};\nconst violations=[];\nif(result.ok&&result.outcome!==config.expectedOutcome)violations.push('Unexpected installer fast path');\nif(!result.ok||second?.status!=='ready')violations.push('Installation or fresh probe did not become ready');\nif(result.ok&&result.probe.version!==MANAGED_NODE_VERSION)violations.push('Managed version differs from exact approved version');\nif(result.ok&&observations.length!==2)violations.push('Expected two real version observations');\nfor(const [index,row] of observations.entries()){\n if(row.close?.code!==0||row.close?.signal!==null)violations.push('Observed command did not close normally');\n if(row.shell!==false||!row.envPrototypeNull)violations.push('Direct execution/environment shape mismatch');\n if(index===0&&row.stdout.trim()!=='v'+MANAGED_NODE_VERSION)violations.push('Node stdout differs from approved version');\n if(index===1&&!/^\\d+\\.\\d+\\.\\d+/.test(row.stdout.trim()))violations.push('npm did not report a version');\n for(const [key,value] of Object.entries(row.envSummary))if(key!=='NPM_CONFIG_OFFLINE'&&!value.startsWith(config.root+'/'))violations.push('Config/home/cache outside own fixture: '+key);\n}\nreceipt.violations=violations;receipt.status=violations.length?'owned-real-managed-runtime-incomplete':'owned-real-managed-runtime-ready';\nawait writeFile('/tmp/6303-real-managed-result.json',JSON.stringify(receipt,null,2)+'\\n');process.stdout.write(JSON.stringify({status:receipt.status,result:result.ok?result.outcome:result.failure,elapsedMs:receipt.elapsedMs})+'\\n');\nprocess.exitCode=violations.length?1:0;\n",
+  "configuration": {
+    "root": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+    "parentEnvironment": {
+      "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C",
+      "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/tmp",
+      "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/cave",
+      "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/coven",
+      "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/vault",
+      "__CF_USER_TEXT_ENCODING": "0x1F5:0:0"
+    },
+    "childEnvironment": {
+      "NODE_ENV": "test",
+      "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+      "USERPROFILE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C",
+      "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/tmp",
+      "NPM_CONFIG_UPDATE_NOTIFIER": "false",
+      "NPM_CONFIG_AUDIT": "false",
+      "NPM_CONFIG_FUND": "false",
+      "NPM_CONFIG_OFFLINE": "true",
+      "NPM_CONFIG_USERCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/empty-user.npmrc",
+      "NPM_CONFIG_GLOBALCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/empty-global.npmrc",
+      "NPM_CONFIG_CACHE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/npm-cache",
+      "__CF_USER_TEXT_ENCODING": "0x1F5:0:0"
+    },
+    "node": "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+    "workingDirectory": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+    "expectedOutcome": "installed"
+  },
+  "priorAttempts": [
+    {
+      "attempt": "first-repo-cwd",
+      "retained": {
+        "run.json": {
+          "command": [
+            "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+            "--experimental-strip-types",
+            "/tmp/6303-real-managed-node.mjs"
+          ],
+          "environment": {
+            "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/home",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/tmp",
+            "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/cave",
+            "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/coven",
+            "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/vault"
+          },
+          "exitCode": 0
+        },
+        "config.json": {
+          "root": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet",
+          "parentEnvironment": {
+            "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/home",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/tmp",
+            "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/cave",
+            "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/coven",
+            "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/vault"
+          },
+          "childEnvironment": {
+            "NODE_ENV": "test",
+            "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/home",
+            "USERPROFILE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/home",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/tmp",
+            "NPM_CONFIG_UPDATE_NOTIFIER": "false",
+            "NPM_CONFIG_AUDIT": "false",
+            "NPM_CONFIG_FUND": "false",
+            "NPM_CONFIG_OFFLINE": "true",
+            "NPM_CONFIG_USERCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/empty-user.npmrc",
+            "NPM_CONFIG_GLOBALCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/empty-global.npmrc",
+            "NPM_CONFIG_CACHE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/npm-cache"
+          },
+          "node": "/Users/buns/.nvm/versions/node/v24.22.0/bin/node"
+        }
+      }
+    },
+    {
+      "attempt": "second-already-ready",
+      "retained": {
+        "run.json": {
+          "command": [
+            "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+            "--experimental-strip-types",
+            "/tmp/6303-real-managed-node.mjs"
+          ],
+          "environment": {
+            "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/home",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/tmp",
+            "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/cave",
+            "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/coven",
+            "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/vault"
+          },
+          "workingDirectory": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-isolated-工具-5b61lj2g",
+          "exitCode": 0
+        },
+        "config.json": {
+          "root": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet",
+          "parentEnvironment": {
+            "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/home",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/tmp",
+            "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/cave",
+            "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/coven",
+            "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/vault"
+          },
+          "childEnvironment": {
+            "NODE_ENV": "test",
+            "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/home",
+            "USERPROFILE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/home",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/tmp",
+            "NPM_CONFIG_UPDATE_NOTIFIER": "false",
+            "NPM_CONFIG_AUDIT": "false",
+            "NPM_CONFIG_FUND": "false",
+            "NPM_CONFIG_OFFLINE": "true",
+            "NPM_CONFIG_USERCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/empty-user.npmrc",
+            "NPM_CONFIG_GLOBALCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/empty-global.npmrc",
+            "NPM_CONFIG_CACHE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-工具-codewdet/npm-cache"
+          },
+          "node": "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "workingDirectory": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-real-managed-isolated-工具-5b61lj2g"
+        }
+      }
+    },
+    {
+      "attempt": "third-alias-preflight",
+      "retained": {
+        "run.json": {
+          "command": [
+            "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+            "--experimental-strip-types",
+            "/tmp/6303-real-managed-node.mjs"
+          ],
+          "environment": {
+            "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/tmp",
+            "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/cave",
+            "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/coven",
+            "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/vault"
+          },
+          "workingDirectory": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+          "exitCode": 1,
+          "failureSummary": {
+            "reason": "Lexical CWD equality rejected system /var to /private/var alias before installer admission.",
+            "expected": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+            "actual": "/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+            "installerInvoked": false
+          }
+        },
+        "config.json": {
+          "root": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+          "parentEnvironment": {
+            "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/tmp",
+            "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/cave",
+            "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/coven",
+            "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/vault"
+          },
+          "childEnvironment": {
+            "NODE_ENV": "test",
+            "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+            "USERPROFILE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/tmp",
+            "NPM_CONFIG_UPDATE_NOTIFIER": "false",
+            "NPM_CONFIG_AUDIT": "false",
+            "NPM_CONFIG_FUND": "false",
+            "NPM_CONFIG_OFFLINE": "true",
+            "NPM_CONFIG_USERCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/empty-user.npmrc",
+            "NPM_CONFIG_GLOBALCONFIG": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/empty-global.npmrc",
+            "NPM_CONFIG_CACHE": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/npm-cache"
+          },
+          "node": "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "workingDirectory": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+          "expectedOutcome": "installed"
+        }
+      }
+    },
+    {
+      "attempt": "fourth-parent-env",
+      "retained": {
+        "run.json": {
+          "command": [
+            "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+            "--experimental-strip-types",
+            "/tmp/6303-real-managed-node.mjs"
+          ],
+          "environment": {
+            "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/home",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/tmp",
+            "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/cave",
+            "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/coven",
+            "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7/vault"
+          },
+          "workingDirectory": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-fresh-real-managed-工具-0agdgar7",
+          "exitCode": 1,
+          "failureSummary": {
+            "reason": "Live parent key-set preflight found __CF_USER_TEXT_ENCODING in addition to explicitly supplied environment; installer not invoked.",
+            "extraKeys": [
+              "__CF_USER_TEXT_ENCODING"
+            ],
+            "installerInvoked": false
+          }
+        }
+      }
+    }
+  ],
+  "qualifications": [
+    "First successful install inherited repository CWD; project-local config exposure unqualified.",
+    "Second successful retry reused the first owned runtime; not fresh install.",
+    "Third and fourth preflights refused before installer invocation.",
+    "No production changes in this stage; all eight full boundary dimensions remain unverified."
+  ]
+}

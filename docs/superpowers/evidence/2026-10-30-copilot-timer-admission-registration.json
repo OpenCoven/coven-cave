@@ -1,0 +1,57 @@
+{
+  "registration": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--check",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 0,
+    "result": {
+      "discovered": 65602,
+      "invalid": [],
+      "unverified": 65586,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--require-proof",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 1,
+    "result": {
+      "discovered": 65602,
+      "invalid": [],
+      "unverified": 65586,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "manifestSha256": "c485b981b270ae949ba6e9b3924628770fb876e33f60e65648c144385e494931",
+  "units": 4828,
+  "wrapperRecords": 9426,
+  "explicitContracts": 37,
+  "verifiedSourceOnlyNonBoundaries": 16,
+  "fullyVerifiedRuntimeBoundaries": 0,
+  "currentToolchain": {
+    "node": "v24.22.0",
+    "execPath": "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+    "platform": "darwin",
+    "arch": "arm64",
+    "esbuild": "0.28.1",
+    "typescript": "6.0.3"
+  },
+  "limits": "Record/receipt binding only. Fake timer endpoints do not establish actual timing or native cleanup; four output-context failures remain red."
+}

@@ -114,10 +114,31 @@ async function defaultListen(options: Parameters<NonNullable<XOAuthServiceDepend
         }
       });
     });
+    // One browser callback needs one connection; cap unfinished local clients.
+    server.maxConnections = 16;
+    const sockets = new Set<import("node:net").Socket>();
+    let forcingClose = false;
+    let closing: Promise<void> | undefined;
+    server.on("connection", (socket) => {
+      sockets.add(socket);
+      socket.once("close", () => sockets.delete(socket));
+      if (forcingClose) socket.destroy();
+    });
     server.once("error", reject);
     server.listen({ host: options.host, port: options.port, exclusive: true }, () => {
       server.off("error", reject);
-      resolve({ close: () => new Promise<void>((done) => server.close(() => done())) });
+      resolve({ close: () => closing ??= new Promise<void>((done) => {
+        // finish() closes before writing the callback HTML. Give that response
+        // a bounded drain, then destroy only this listener's owned connections.
+        const timer = setTimeout(() => {
+          forcingClose = true;
+          for (const socket of sockets) socket.destroy();
+        }, 500);
+        server.close(() => {
+          clearTimeout(timer);
+          done();
+        });
+      }) });
     });
   });
 }

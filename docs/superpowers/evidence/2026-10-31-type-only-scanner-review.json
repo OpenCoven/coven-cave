@@ -1,0 +1,11 @@
+{
+  "status": "scoped-read-only-review-no-findings",
+  "reviewer": "/root/review_type_only_scanner",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "head": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "scope": "Uncommitted scanner/test delta vs /tmp/6303-type-only-scanner-before.mjs and /tmp/6303-type-only-tests-before.mjs only.",
+  "findings": [],
+  "reviewText": "No Critical, Important, or Minor findings in the scoped uncommitted delta. The declaration-level isTypeOnly guards align with the existing module graph. Closed recognition remains limited to TS/TSX, rejects parse errors and compiler directives, and leaves runtime or mixed forms unresolved. The new tests cover all three changed AST branches, runtime controls, JavaScript rejection, and emitted erasure under both verbatimModuleSyntax settings. This was a read-only code review; I did not run tests or fixtures. The reported passing results remain parent-provided evidence. The finite cases do not establish exhaustive compiler semantics or discharge the pending source/emit witness requirement.",
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

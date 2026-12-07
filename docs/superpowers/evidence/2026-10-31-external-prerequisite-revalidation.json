@@ -1,0 +1,263 @@
+{
+  "status": "partial-external-prerequisite-and-negative-acceptance-revalidation",
+  "observedAt": "2026-10-31T06:42:59.032960+00:00",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "ownerThread": "01a18246-6c55-7db3-be82-422e99b714fe",
+  "objectiveSha256": "808376f4094ccdb399d77b19fa350c48f13f1675ec76e05cf9decf2b4b9ec9ef",
+  "sourceSha256": {
+    "scripts/process-boundary-inventory.json": "fb980ff43d827f72cc3bbb5923f4f1cae0882844d06dee53837d41556e97d186",
+    "scripts/process-boundary-inventory.mjs": "6c649b8190fbb7335a233ed8220bd3113dbf8a07056c3ffca8e0e9f3e35d7f95",
+    "scripts/process-boundary-inventory.test.mjs": "6e18daf7c61fdaff7c574ed11013af8f6ddf61d668b4ab63df49751dace21722",
+    "src/lib/process-execution.ts": "9801c1c6bd0af8a07fef3b18614150340ec1430e2e3e35063c50bffaa541f0e4",
+    "src/lib/process-execution.identity.test.ts": "1142d950d25705b314277cddb852d98e9594b3630394aabde09ae03d74024ed1",
+    "src/lib/process-execution.test.ts": "03d39f64ccc8f1609536638a487aa25fa3b1f7b45d597a9358402bad3a0f1665",
+    "src/lib/server/opencode-models.ts": "806d2adfae7877232af026f11f6419e7fc79dd846ec5f2528f0257597f68a74d",
+    "src/lib/server/opencode-models.behavior.test.ts": "c3b37f831ca69343246955a652c0ea8675012f61771bad1a65edc8afe3cd3573",
+    "src/lib/server/tailscale-devices.ts": "64c0e7d2f20687c3208d487b4968be27d110625a069b84185f82c4e4d5e2be08",
+    "src/lib/server/tailscale-devices.behavior.test.ts": "ed8ff8b8a1519b2e986ba03272611fcdd99d234789e7e6ab79fa43ffe5166011"
+  },
+  "olderNegativeAuditBindingsChanged": [
+    "scripts/process-boundary-inventory.json"
+  ],
+  "negativeRuns": {
+    "identity": {
+      "command": [
+        "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "--experimental-strip-types",
+        "--test",
+        "src/lib/process-execution.identity.test.ts"
+      ],
+      "environment": {
+        "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/home",
+        "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/coven",
+        "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/cave",
+        "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/vault",
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "exitCode": 1,
+      "stdout": "\u2714 POSIX cleanup cannot signal a replacement group after its root exited (1.449125ms)\n\u2139 {\"result\":false,\"delivered\":[],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2714 POSIX cleanup cannot escalate into a replacement group after root exit during grace (0.52675ms)\n\u2139 {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"original\"}],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2716 POSIX cleanup cannot trust stale live fields before the root exit callback (0.937125ms)\n\u2139 {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"replacement\"}],\"replacementAlive\":false,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2714 POSIX cleanup polling expires despite a backward wall-clock adjustment (0.523958ms)\n\u2714 POSIX cleanup rejects invalid group selector 0 (0.702625ms)\n\u2714 POSIX cleanup rejects invalid group selector 1 (0.285334ms)\n\u2714 POSIX cleanup rejects invalid group selector -1 (0.282417ms)\n\u2714 POSIX cleanup rejects invalid group selector 1.5 (0.280833ms)\n\u2714 POSIX cleanup rejects invalid group selector NaN (0.303125ms)\n\u2714 POSIX cleanup rejects invalid group selector Infinity (0.443ms)\n\u2714 POSIX cleanup rejects invalid group selector 2147483648 (0.359834ms)\n\u2714 POSIX cleanup rejects invalid group selector null (0.261125ms)\n\u2714 POSIX cleanup rejects invalid group selector 9 (0.81825ms)\n\u2139 tests 13\n\u2139 suites 0\n\u2139 pass 12\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 104.239416\n\n\u2716 failing tests:\n\ntest at src/lib/process-execution.identity.test.ts:57:1\n\u2716 POSIX cleanup cannot trust stale live fields before the root exit callback (0.937125ms)\n  AssertionError [ERR_ASSERTION]: An exited ChildProcess PID is not an owned group lifetime receipt\n  + actual - expected\n  \n  + [\n  +   {\n  +     generation: 'replacement',\n  +     pid: -424242,\n  +     signal: 'SIGTERM'\n  +   }\n  + ]\n  - []\n  \n      at observeCleanup (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:45:10)\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:58:3)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: [ { pid: -424242, signal: 'SIGTERM', generation: 'replacement' } ],\n    expected: [],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }\n",
+      "stderr": ""
+    },
+    "normal-results": {
+      "command": [
+        "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "--experimental-strip-types",
+        "--test",
+        "--test-name-pattern=actual shared cleanup keeps normal POSIX",
+        "src/lib/server/opencode-models.behavior.test.ts",
+        "src/lib/server/tailscale-devices.behavior.test.ts"
+      ],
+      "environment": {
+        "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/home",
+        "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/coven",
+        "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/cave",
+        "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/vault",
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "exitCode": 1,
+      "stdout": "\u2716 OpenCode actual shared cleanup keeps normal POSIX models usable (4.33ms)\n\u2716 Tailscale actual shared cleanup keeps normal POSIX status usable (4.524584ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 2\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 108.621541\n\n\u2716 failing tests:\n\ntest at src/lib/server/opencode-models.behavior.test.ts:241:1\n\u2716 OpenCode actual shared cleanup keeps normal POSIX models usable (4.33ms)\n  AssertionError [ERR_ASSERTION]: Normal model output must remain usable after ownership-safe tree cleanup\n  + actual - expected\n  \n  + '[]'\n  - '[{\"id\":\"provider/\u5de5\u5177-model\"}]'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/opencode-models.behavior.test.ts:264:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: '[]',\n    expected: '[{\"id\":\"provider/\u5de5\u5177-model\"}]',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/server/tailscale-devices.behavior.test.ts:208:1\n\u2716 Tailscale actual shared cleanup keeps normal POSIX status usable (4.524584ms)\n  AssertionError [ERR_ASSERTION]: Normal status output must remain usable after ownership-safe tree cleanup\n  \n  false !== true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/tailscale-devices.behavior.test.ts:230:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+      "stderr": ""
+    },
+    "output": {
+      "command": [
+        "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "--experimental-strip-types",
+        "--test",
+        "--test-name-pattern=bounded output preserves secret context|bounded raw structured output preserves",
+        "src/lib/process-execution.test.ts"
+      ],
+      "environment": {
+        "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/home",
+        "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/coven",
+        "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/cave",
+        "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-negative-revalidation-dgc10cp8/vault",
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "exitCode": 1,
+      "stdout": "\u2716 bounded output preserves secret context across single truncation (2.846625ms)\n\u2716 bounded output preserves secret context across split truncation (0.697208ms)\n\u2716 bounded output preserves secret context across streamed truncation (1.915166ms)\n\u2716 bounded output preserves secret context across multiline truncation (0.449792ms)\n\u2714 bounded raw structured output preserves its explicit redaction opt-out (0.204084ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 4\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 75.10475\n\n\u2716 failing tests:\n\ntest at src/lib/process-execution.test.ts:73:77\n\u2716 bounded output preserves secret context across single truncation (2.846625ms)\n  AssertionError [ERR_ASSERTION]: A byte cap must not erase the context needed to redact credential fragments\n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.test.ts:88:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.start (node:internal/test_runner/test:1262:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: '[earlier output truncated]\\n!owned!synthetic!owned!synthetic!\"\\nnormal completion\\n',\n    expected: /owned!|synthetic!/,\n    operator: 'doesNotMatch',\n    diff: 'simple'\n  }\n\ntest at src/lib/process-execution.test.ts:73:77\n\u2716 bounded output preserves secret context across split truncation (0.697208ms)\n  AssertionError [ERR_ASSERTION]: A byte cap must not erase the context needed to redact credential fragments\n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.test.ts:88:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n      at Test.postRun (node:internal/test_runner/test:1542:19)\n      at Test.run (node:internal/test_runner/test:1467:12)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: '[earlier output truncated]\\n!owned!synthetic!owned!synthetic!\"\\nnormal completion\\n',\n    expected: /owned!|synthetic!/,\n    operator: 'doesNotMatch',\n    diff: 'simple'\n  }\n\ntest at src/lib/process-execution.test.ts:73:77\n\u2716 bounded output preserves secret context across streamed truncation (1.915166ms)\n  AssertionError [ERR_ASSERTION]: A byte cap must not erase the context needed to redact credential fragments\n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.test.ts:88:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n      at Test.postRun (node:internal/test_runner/test:1542:19)\n      at Test.run (node:internal/test_runner/test:1467:12)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: '[earlier output truncated]\\n!owned!synthetic!owned!synthetic!\"\\nnormal completion\\n',\n    expected: /owned!|synthetic!/,\n    operator: 'doesNotMatch',\n    diff: 'simple'\n  }\n\ntest at src/lib/process-execution.test.ts:73:77\n\u2716 bounded output preserves secret context across multiline truncation (0.449792ms)\n  AssertionError [ERR_ASSERTION]: A byte cap must not erase the context needed to redact credential fragments\n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.test.ts:88:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n      at Test.postRun (node:internal/test_runner/test:1542:19)\n      at Test.run (node:internal/test_runner/test:1467:12)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: '[earlier output truncated]\\nwned!synthetic!\\nowned!synthetic!\\n\"\\nnormal completion\\n',\n    expected: /owned!|synthetic!/,\n    operator: 'doesNotMatch',\n    diff: 'simple'\n  }\n",
+      "stderr": ""
+    }
+  },
+  "negativeSummary": {
+    "identity": {
+      "tests": 13,
+      "pass": 12,
+      "fail": 1,
+      "skips": 0
+    },
+    "normalResults": {
+      "tests": 2,
+      "pass": 0,
+      "fail": 2,
+      "skips": 0
+    },
+    "outputContext": {
+      "tests": 5,
+      "pass": 1,
+      "fail": 4,
+      "skips": 0
+    }
+  },
+  "coven": {
+    "main": "f68d6c684c7ca4d8a6e143ba8759f0f7a1a6e4c3",
+    "mainDate": "2026-10-31T05:20:13Z",
+    "path": "crates/coven-cli/src/pty_runner.rs",
+    "blob": "cf24d41c98e41ef7af7bb350adeeb3e5aa2775a5",
+    "sourceSha256": "db27517aea81a76b044c00750b0868b930a37e9e11c56ca65afca83bc63a5037",
+    "matchesPinnedDevelopmentArtifactSource": true,
+    "qualifiedArtifactPin": "d151b653337c263661be626367f5d534ae0141fb",
+    "qualifiedArtifactBinarySha256": "13afb67819b6e82a116cc1cca9e034ee4edcf22f6d7df7892de263c52fc63761",
+    "artifactBinaryUnchanged": true,
+    "currentMainBinaryBuiltOrRun": false
+  },
+  "sdk": {
+    "main": "89685543a62008533237478c31ecce565798ddf6",
+    "path": "packages/coven/src/transport-windows.ts",
+    "blob": "f6738c0d606ca4cf1c52c9990f1fb6fb6782259f",
+    "sourceSha256": "c5c61e80b4851936a9b7085d0e33c90ea4a2bb44132eb7be75b60ca784cdc13f",
+    "transportUnchanged": true,
+    "requiredCallerHooks": [
+      "currentUserIdentity",
+      "inspect",
+      "inspectConnected"
+    ],
+    "scope": "Inspected transport policy seam only; not repository-wide native-provider absence proof."
+  },
+  "caveMain": {
+    "head": {
+      "date": "2026-10-31T06:39:41Z",
+      "sha": "92d64c128b3180593b52c200d5248dcab96c4856"
+    },
+    "scopedSourceComparisons": [
+      {
+        "file": "src/lib/process-execution.ts",
+        "blob": "6039ca8df9f796242cb824ec989f20b39b6fecb4",
+        "remoteMainSha256": "058d22b03675ff7b44ca3ac5e09551f071b35bf2f79686ad682547202ecc8702",
+        "baseSha256": "058d22b03675ff7b44ca3ac5e09551f071b35bf2f79686ad682547202ecc8702",
+        "mainMatchesBase": true
+      },
+      {
+        "file": "src/lib/server/coven-process-supervisor.ts",
+        "blob": "02d56bcf724adfde8a14191cd4ba8f4de7a85bcc",
+        "remoteMainSha256": "aceb27ed98231aea29282997f3451a41f5815b10b077337b8ff4aef5251743b1",
+        "baseSha256": "aceb27ed98231aea29282997f3451a41f5815b10b077337b8ff4aef5251743b1",
+        "mainMatchesBase": true
+      },
+      {
+        "file": "src/lib/server/managed-node-toolchain.ts",
+        "blob": "5695e9c3b7f66afe7a0169e05b641d4f377d277a",
+        "remoteMainSha256": "8fcaf356df22dd1f469dfd25f1eee175d8f7f3b82a42074e76048099f7f20c47",
+        "baseSha256": "8fcaf356df22dd1f469dfd25f1eee175d8f7f3b82a42074e76048099f7f20c47",
+        "mainMatchesBase": true
+      }
+    ],
+    "scope": "Only the three exact listed main files match candidate base. No whole-main overlap, rebase or delivery qualification."
+  },
+  "related1067": {
+    "assignees": [],
+    "number": 1067,
+    "state": "open",
+    "title": "Investigate intermittent macOS piped-lifecycle failures in full source suites",
+    "updated_at": "2026-10-24T10:10:23Z"
+  },
+  "preserved6305": {
+    "base": "9b802dca7d5023ab23a2b7c4929483a39d896639",
+    "draft": true,
+    "head": "b9d11f6cce68075b973370a5fcea8f3770ebb52a",
+    "merged_at": null,
+    "number": 6305,
+    "state": "open",
+    "updated_at": "2026-10-27T23:07:19Z"
+  },
+  "issue": {
+    "assignees": [
+      "BunsDev"
+    ],
+    "number": 6303,
+    "state": "open",
+    "updated_at": "2026-10-31T06:37:49Z"
+  },
+  "worktreeCensus": {
+    "units": 13,
+    "scope": "Status only, not execution leases or allocation/deletion authority. No foreign unit modified.",
+    "rawLocalReceiptSha256": "69558c38118d45012fc4a22dff3472c9d727092997132619dd26415b4fc379ff",
+    "localRawReceipt": "/tmp/6303-prerequisites-current-worktrees.log",
+    "command": [
+      "pnpm",
+      "wt:status"
+    ],
+    "publicationScope": "Foreign branch/session names omitted; full raw status preserved in the local receipt."
+  },
+  "windowsExecution": {
+    "selfHostedRunnerCount": 0,
+    "listedRunnerCount": 0,
+    "hostedPrivateCapacity": "unknown",
+    "toolMetadataQuery": "windows|powershell|remote.*exec|ssh.*exec|runner.*exec",
+    "result": "No matching Windows execution surface. One media-specific Linux executor and unrelated matches not invoked.",
+    "foreign5981Vm": "No access or state change; prior unrelated suspended VM is not an allocation lease."
+  },
+  "latestBoundRegistration": {
+    "registrationExitCode": 0,
+    "strictProofExitCode": 1,
+    "registration": {
+      "discovered": 65654,
+      "invalid": [],
+      "unverified": 65638,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    },
+    "strictProof": {
+      "discovered": 65654,
+      "invalid": [],
+      "unverified": 65638,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    },
+    "inventorySha256": "fb980ff43d827f72cc3bbb5923f4f1cae0882844d06dee53837d41556e97d186",
+    "review": "Exact prior source comparison replaces automatic following with one bounded manual redirect loop under the existing cancellation/deadline owner, tightens approved origin/userinfo policy and cancels unused redirect bodies. No native runner, archive integrity/extraction or process-probe code changed. All full dimensions remain unverified."
+  },
+  "requirements": {
+    "inventoryExhaustive": "unproven;65654obligations and65638unverified",
+    "allEightRuntimeDimensions": "incomplete;zero fully verified runtime boundaries",
+    "failClosedCI": "latest source-bound local refusal evidence retained;no hosted delivery",
+    "windowsPipeContracts": "incomplete;no actualWindows and connected ownership/ACL adapter not selected",
+    "connectivityDocs": "updated to current source pins and accurately incomplete residuals",
+    "restrictions": "preserved;no commit,push,merge,native/daemon edit,real-user state,credential,trust,protection,release or retirement"
+  },
+  "nextSteps": [
+    {
+      "actor": "acting Cave session",
+      "step": "Continue authorized uncovered existing-foundation contracts while retaining all current negative evidence."
+    },
+    {
+      "actor": "Val and authorized native provider owner",
+      "step": "Resolve native scope and qualify retained identity,bounded drain and operation-bound terminal/descendant proof through the existing seam."
+    },
+    {
+      "actor": "Windows environment owner",
+      "step": "Provide an approved issue-owned path for exact-candidate Windows execution and connected ownership/ACL qualification; hosted use requires applicable code-publication authority."
+    }
+  ],
+  "completion": "not proven;goal remains active",
+  "limits": [
+    "GitHub/source/status coverage is scoped; private execution coverage is partial. No issue/assignment is an execution lease.",
+    "A new main commit with an unchanged native file does not qualify a new binary. Fresh native counterexamples remain exact-artifact negative evidence.",
+    "Three critical Cave main files match base; no rebase or shared-checkout edit performed.",
+    "Negative fixtures are synthetic identities/providers and owned temp paths; no host PID/signals or provider/daemon invocation.",
+    "This refresh is read-only prerequisite/evidence work; no new native owner contact or acknowledged handoff."
+  ]
+}

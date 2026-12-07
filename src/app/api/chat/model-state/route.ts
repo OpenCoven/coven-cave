@@ -1,3 +1,4 @@
+import { waitForModelInventoryStep } from "@/lib/server/model-inventory-wait";
 import { NextResponse } from "next/server";
 import { bindingFor, loadConfig, loadState, saveConfig } from "@/lib/cave-config";
 import {
@@ -95,10 +96,13 @@ async function currentState(
   familiarId: string,
   sessionId?: string | null,
   nextMessageModel?: string | null,
+  signal?: AbortSignal,
 ) {
-  const config = await loadConfig();
+  const config = signal ? await waitForModelInventoryStep(() => loadConfig(), signal) : await loadConfig();
+  signal?.throwIfAborted();
   const binding = bindingFor(config, familiarId);
-  const conversation = sessionId ? await loadConversation(sessionId) : null;
+  const conversation = sessionId ? (signal ? await waitForModelInventoryStep(() => loadConversation(sessionId), signal) : await loadConversation(sessionId)) : null;
+  signal?.throwIfAborted();
   const conversationHarness = conversation?.pendingRuntimeHandoff?.toHarness ?? conversation?.harness;
   const resolvedConversationHarness = conversationHarness
     ? canonicalHarnessId(conversationHarness)
@@ -120,131 +124,148 @@ async function currentState(
 }
 
 export async function GET(req: Request) {
-  const url = new URL(req.url);
-  // Model inventory builds spawn environments synchronously; join the server's
-  // PATH warm-up off the event loop first, or a chat open that lands before it
-  // finishes runs the login shell on the loop (3.1 s measured, #5621).
-  await warmHarnessSpawnPath();
-  const familiarId = cleanText(url.searchParams.get("familiarId"));
-  const sessionId = cleanText(url.searchParams.get("sessionId"));
-  const rawPreviewModel = url.searchParams.get("model");
-  // A model preview is intentionally read-only. Clients use it after staging
-  // a pre-first-send selection so the response controls are resolved for that
-  // pending model rather than for the familiar/session model that was visible
-  // before the selection.
-  const previewModel = rawPreviewModel === null
-    ? undefined
-    : rawPreviewModel === ""
-      ? ""
-      : cleanModelId(rawPreviewModel);
-  if (!familiarId) return jsonError("familiarId is required", 400);
-  if (!isValidFamiliarId(familiarId)) return jsonError("invalid familiar id", 400);
-  if (sessionId && !isSafeConversationSessionId(sessionId)) {
-    return jsonError("invalid session id", 400);
-  }
-  if (rawPreviewModel !== null && previewModel === null) {
-    return jsonError("invalid model", 400);
-  }
+  const signal = req.signal;
+  try {
+    signal.throwIfAborted();
+    const url = new URL(req.url);
+    // Model inventory builds spawn environments synchronously; join the server's
+    // PATH warm-up off the event loop first, or a chat open that lands before it
+    // finishes runs the login shell on the loop (3.1 s measured, #5621).
+    await waitForModelInventoryStep(() => warmHarnessSpawnPath(), signal);
+    signal.throwIfAborted();
+    const familiarId = cleanText(url.searchParams.get("familiarId"));
+    const sessionId = cleanText(url.searchParams.get("sessionId"));
+    const rawPreviewModel = url.searchParams.get("model");
+    // A model preview is intentionally read-only. Clients use it after staging
+    // a pre-first-send selection so the response controls are resolved for that
+    // pending model rather than for the familiar/session model that was visible
+    // before the selection.
+    const previewModel = rawPreviewModel === null
+      ? undefined
+      : rawPreviewModel === ""
+        ? ""
+        : cleanModelId(rawPreviewModel);
+    if (!familiarId) return jsonError("familiarId is required", 400);
+    if (!isValidFamiliarId(familiarId)) return jsonError("invalid familiar id", 400);
+    if (sessionId && !isSafeConversationSessionId(sessionId)) {
+      return jsonError("invalid session id", 400);
+    }
+    if (rawPreviewModel !== null && previewModel === null) {
+      return jsonError("invalid model", 400);
+    }
 
-  const conversation = sessionId ? await loadConversation(sessionId) : null;
-  if (conversation && conversation.familiarId !== familiarId) {
-    return jsonError("not found", 404);
-  }
+    const conversation = sessionId ? await waitForModelInventoryStep(() => loadConversation(sessionId), signal) : null;
+    signal.throwIfAborted();
+    if (conversation && conversation.familiarId !== familiarId) {
+      return jsonError("not found", 404);
+    }
 
-  const state = await currentState(familiarId, sessionId, previewModel);
-  const config = await loadConfig();
-  const binding = bindingFor(config, familiarId);
-  // Also hand back the pickable model menu for this chat's runtime so non-web
-  // clients (the iOS app) don't have to mirror runtime capability rules.
-  // `allowCustom` means a free-typed id is valid.
-  // OpenCode and bare Hermes inventories are derived from local authenticated
-  // providers. Keep those discovery calls local-only without denying this
-  // aggregate state endpoint to iOS, which still needs the selected model and
-  // may free-type a model id.
-  const localInventoryRequest = rejectNonLocalRequest(req) === null;
-  const canReadOpenCodeInventory =
-    state.harness === "opencode" && localInventoryRequest;
-  const bareLocalHermes =
-    state.harness === "hermes" &&
-    canonicalHarnessId(binding.harness) === "hermes" &&
-    !binding.hermesProfile &&
-    !binding.hasInvalidHermesProfileBinding &&
-    !isSshRuntime(binding.runtime) &&
-    !state.runtime?.startsWith("ssh:");
-  const canReadHermesInventory = bareLocalHermes && localInventoryRequest;
-  // Claude and Codex discovery only opens the CLI's control protocol: no
-  // thread, prompt, or tool runs, and results are capped and cached.
-  // Authenticated remote callers can read the same catalog. Conversations
-  // retain their own harness after rebind; discovery follows that harness.
-  const canReadCliInventory =
-    !isSshRuntime(binding.runtime) && !state.runtime?.startsWith("ssh:");
-  const inventory = await listRuntimeModelInventory(
-    state.harness,
-    familiarId,
-    {
-      allowCliInventory: canReadCliInventory,
-      inventoryRestriction: !canReadCliInventory ? "remote-runtime"
-        : (state.harness === "hermes" || state.harness === "opencode") && !localInventoryRequest ? "local-only"
-        : state.harness === "hermes" && !bareLocalHermes ? "profile-managed"
-        : undefined,
-      allowOpenCodeInventory: canReadOpenCodeInventory,
-      allowHermesInventory: canReadHermesInventory,
-    },
-  );
-  // Native Hermes controls are available only through its configured Responses
-  // API transport. Keep the state response aligned with the send boundary so
-  // a client never renders a provider setting that would be rejected later.
-  const hermesEnvironment = bareLocalHermes ? harnessSpawnEnv(familiarId) : null;
-  const hermesApi = hermesEnvironment
-    ? hermesApiConfig({
-        HERMES_API_URL: hermesEnvironment.HERMES_API_URL,
-        HERMES_API_KEY: hermesEnvironment.HERMES_API_KEY,
-      })
-    : null;
-  const hermesDirect = bareLocalHermes;
-  // The Speed control is offered only when the send route could forward it:
-  // a local Claude binding whose installed `coven run` advertises `--speed`.
-  // Offering it anywhere else would render a chip whose pick the send route
-  // then rejects as unsupported.
-  const localBinding =
-    canonicalHarnessId(binding.harness) === state.harness &&
-    !isSshRuntime(binding.runtime) &&
-    !state.runtime?.startsWith("ssh:");
-  const speedForwardable =
-    state.harness === "claude" &&
-    localBinding &&
-    (await covenRunSupportsSpeed().catch(() => false));
-  // Codex and Copilot carry Thinking on their direct transports (#5905). Ask
-  // the same routing helpers the send route uses, with the native session
-  // this chat would resume, so the chip is offered only when the launch can
-  // forward the flag. A pending handoff starts a fresh native session.
-  const resumeSessionId =
-    conversation && !conversation.pendingRuntimeHandoff
-      ? conversation.harnessSessionId ?? sessionId
+    const state = await waitForModelInventoryStep(() => currentState(familiarId, sessionId, previewModel, signal), signal);
+    signal.throwIfAborted();
+    const config = await waitForModelInventoryStep(() => loadConfig(), signal);
+    signal.throwIfAborted();
+    const binding = bindingFor(config, familiarId);
+    // Also hand back the pickable model menu for this chat's runtime so non-web
+    // clients (the iOS app) don't have to mirror runtime capability rules.
+    // `allowCustom` means a free-typed id is valid.
+    // OpenCode and bare Hermes inventories are derived from local authenticated
+    // providers. Keep those discovery calls local-only without denying this
+    // aggregate state endpoint to iOS, which still needs the selected model and
+    // may free-type a model id.
+    const localInventoryRequest = rejectNonLocalRequest(req) === null;
+    const canReadOpenCodeInventory =
+      state.harness === "opencode" && localInventoryRequest;
+    const bareLocalHermes =
+      state.harness === "hermes" &&
+      canonicalHarnessId(binding.harness) === "hermes" &&
+      !binding.hermesProfile &&
+      !binding.hasInvalidHermesProfileBinding &&
+      !isSshRuntime(binding.runtime) &&
+      !state.runtime?.startsWith("ssh:");
+    const canReadHermesInventory = bareLocalHermes && localInventoryRequest;
+    // Claude and Codex discovery only opens the CLI's control protocol: no
+    // thread, prompt, or tool runs, and results are capped and cached.
+    // Authenticated remote callers can read the same catalog. Conversations
+    // retain their own harness after rebind; discovery follows that harness.
+    const canReadCliInventory =
+      !isSshRuntime(binding.runtime) && !state.runtime?.startsWith("ssh:");
+    const inventory = await waitForModelInventoryStep(() => listRuntimeModelInventory(
+      state.harness,
+      familiarId,
+      {
+        signal: req.signal,
+        allowCliInventory: canReadCliInventory,
+        inventoryRestriction: !canReadCliInventory ? "remote-runtime"
+          : (state.harness === "hermes" || state.harness === "opencode") && !localInventoryRequest ? "local-only"
+          : state.harness === "hermes" && !bareLocalHermes ? "profile-managed"
+          : undefined,
+        allowOpenCodeInventory: canReadOpenCodeInventory,
+        allowHermesInventory: canReadHermesInventory,
+      },
+    ), signal);
+    signal.throwIfAborted();
+    // Native Hermes controls are available only through its configured Responses
+    // API transport. Keep the state response aligned with the send boundary so
+    // a client never renders a provider setting that would be rejected later.
+    const hermesEnvironment = bareLocalHermes ? harnessSpawnEnv(familiarId) : null;
+    signal.throwIfAborted();
+    const hermesApi = hermesEnvironment
+      ? hermesApiConfig({
+          HERMES_API_URL: hermesEnvironment.HERMES_API_URL,
+          HERMES_API_KEY: hermesEnvironment.HERMES_API_KEY,
+        })
       : null;
-  const reasoningGates =
-    localBinding && (state.harness === "codex" || state.harness === "copilot")
-      ? await directTransportReasoningGates({ familiarId, harness: state.harness, resumeSessionId })
-          .catch(() => NO_DIRECT_REASONING)
-      : NO_DIRECT_REASONING;
-  const controls = withForwardableRuntimeCliControls(
-    modelControlCapabilities(state.harness, state.effectiveModel)
-      .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
-    new Set<string>([
-      ...(speedForwardable ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
-      ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
-      ...(reasoningGates.copilot ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
-    ]),
-  );
-  return NextResponse.json({
-    ok: true,
-    state,
-    bindingScope: modelBindingScope(binding, state.runtime),
-    controls,
-    options: inventory.models,
-    inventory,
-    allowCustom: inventory.allowCustom,
-  });
+    const hermesDirect = bareLocalHermes;
+    // The Speed control is offered only when the send route could forward it:
+    // a local Claude binding whose installed `coven run` advertises `--speed`.
+    // Offering it anywhere else would render a chip whose pick the send route
+    // then rejects as unsupported.
+    const localBinding =
+      canonicalHarnessId(binding.harness) === state.harness &&
+      !isSshRuntime(binding.runtime) &&
+      !state.runtime?.startsWith("ssh:");
+    const speedForwardable =
+      state.harness === "claude" &&
+      localBinding &&
+      (await waitForModelInventoryStep(() => covenRunSupportsSpeed().catch(() => false), signal));
+    signal.throwIfAborted();
+    // Codex and Copilot carry Thinking on their direct transports (#5905). Ask
+    // the same routing helpers the send route uses, with the native session
+    // this chat would resume, so the chip is offered only when the launch can
+    // forward the flag. A pending handoff starts a fresh native session.
+    const resumeSessionId =
+      conversation && !conversation.pendingRuntimeHandoff
+        ? conversation.harnessSessionId ?? sessionId
+        : null;
+    const reasoningGates =
+      localBinding && (state.harness === "codex" || state.harness === "copilot")
+        ? await waitForModelInventoryStep(() => directTransportReasoningGates({ familiarId, harness: state.harness, resumeSessionId })
+            .catch(() => NO_DIRECT_REASONING), signal)
+        : NO_DIRECT_REASONING;
+    signal.throwIfAborted();
+    const controls = withForwardableRuntimeCliControls(
+      modelControlCapabilities(state.harness, state.effectiveModel)
+        .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
+      new Set<string>([
+        ...(speedForwardable ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
+        ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
+        ...(reasoningGates.copilot ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
+      ]),
+    );
+    signal.throwIfAborted();
+    return NextResponse.json({
+      ok: true,
+      state,
+      bindingScope: modelBindingScope(binding, state.runtime),
+      controls,
+      options: inventory.models,
+      inventory,
+      allowCustom: inventory.allowCustom,
+    });
+  } catch (error) {
+    if (signal.aborted) return NextResponse.json({ ok: false, error: "Request cancelled" }, { status: 499 });
+    throw error;
+  }
 }
 
 export async function PATCH(req: Request) {

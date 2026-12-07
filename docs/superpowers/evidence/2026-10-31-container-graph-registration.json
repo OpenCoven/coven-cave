@@ -1,0 +1,207 @@
+{
+  "status": "container-graph-repaired-current-proof-incomplete",
+  "registration": {
+    "obligations": 68297,
+    "sourceUnits": 4838,
+    "wrappers": 11348,
+    "analysisLimitRows": 0,
+    "explicitReviews": 77,
+    "sourceOnlyPositives": 30,
+    "renewedSourceWitnesses": 30,
+    "priorUnverifiedRuntimeReviews": 47,
+    "changedPriorRuntimeBindings": 0,
+    "changedRecords": [],
+    "runtimeDimensionsPromoted": 0,
+    "unverified": 68267,
+    "invalid": [],
+    "drift": {
+      "missing": 0,
+      "changed": 0,
+      "removed": 0
+    },
+    "manifestSha256": "a8082f4ca6a6bc18638a2970e648cf33e61153e90370a11770c9d5434c912d46"
+  },
+  "registrationSource": "import fs from'node:fs';import assert from'node:assert/strict';import{createHash}from'node:crypto';import{unpackInventory,packInventory,discoverBoundaries,auditContracts,CONTRACT_DIMENSIONS}from'/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.mjs';\nconst root=process.cwd(),manifest='scripts/process-boundary-inventory.json',before=JSON.parse(fs.readFileSync(manifest)),old=new Map(unpackInventory(before).map(r=>[r.id,r])),rows=unpackInventory(JSON.parse(fs.readFileSync('/tmp/6303-container-fresh.json'))),byId=new Map(rows.map(r=>[r.id,r])),receipt='docs/superpowers/evidence/2026-10-31-container-graph-source-witnesses.json',bytes=fs.readFileSync(receipt),w=JSON.parse(bytes),proofs=new Map(w.records.map(r=>[r.id,r])),sha=b=>createHash('sha256').update(b).digest('hex');assert.equal(Object.keys(before.contracts).length,77);assert.equal(proofs.size,30);for(const[f,h]of Object.entries(w.sourceSha256))assert.equal(sha(fs.readFileSync(root+'/'+f)),h);for(const r of rows)delete r.contract;let renewed=0,changedRuntime=0;const changedRecords=[];\nfor(const[id,c]of Object.entries(before.contracts)){const p=old.get(id),r=byId.get(id);assert.ok(r,'Preserve explicit site '+id);if(c.status==='verified'){const proof=proofs.get(id);assert.ok(proof);assert.equal(r.sourceHash,proof.sourceHash);assert.equal(r.dependencyHash,proof.dependencyHash);assert.equal(r.kind,'data-review');r.contract={...c,reviewedSourceHash:r.sourceHash,reviewedDependencyHash:r.dependencyHash,historicalClassificationEvidence:c.classificationEvidence,classificationEvidence:{...c.classificationEvidence,command:w.command.join(' '),receipt,receiptSha256:sha(bytes)}};renewed++;}else if(p.sourceHash!==r.sourceHash||p.dependencyHash!==r.dependencyHash||p.capability!==r.capability){changedRuntime++;changedRecords.push({id,beforeCapability:p.capability,currentCapability:r.capability});r.contract={status:'unverified',boundaryId:c.boundaryId,owner:c.owner,candidateSourceHash:r.sourceHash,candidateDependencyHash:r.dependencyHash,historicalContract:c,reason:'Discovery summary/source context changed after container-reference repair; prior partial support remains historical and no dimension is promoted.',dimensions:Object.fromEntries(CONTRACT_DIMENSIONS.map(d=>[d,{status:'unverified',reason:'Complete '+d+' qualification is unresolved under the refreshed discovery context.'}]))};}else r.contract=c;}\nassert.equal(renewed,30);const packed=packInventory(rows);assert.equal(Object.keys(packed.contracts).length,77);const files=packed.files;delete packed.files;const header=JSON.stringify(packed,null,2);fs.writeFileSync(manifest,header.slice(0,-2)+',\\n  \"files\": {\\n'+Object.entries(files).map(([f,v])=>'    '+JSON.stringify(f)+':'+JSON.stringify(v)).join(',\\n')+'\\n  }\\n}\\n');const actual=discoverBoundaries(root),audit=auditContracts(actual,unpackInventory(JSON.parse(fs.readFileSync(manifest))),{evidenceRoot:root});assert.equal(audit.invalid.length,0);assert.ok(Object.values(audit.drift).every(a=>a.length===0));const summary={obligations:actual.length,sourceUnits:Object.keys(files).length,wrappers:actual.filter(r=>r.capability.startsWith('local-wrapper:')).length,analysisLimitRows:actual.filter(r=>r.capability==='javascript-wrapper-analysis-limit').length,explicitReviews:77,sourceOnlyPositives:30,renewedSourceWitnesses:renewed,priorUnverifiedRuntimeReviews:47,changedPriorRuntimeBindings:changedRuntime,changedRecords,runtimeDimensionsPromoted:0,unverified:audit.unverified.length,invalid:audit.invalid,drift:Object.fromEntries(Object.entries(audit.drift).map(([k,v])=>[k,v.length])),manifestSha256:sha(fs.readFileSync(manifest))};fs.writeFileSync('/tmp/6303-container-graph-registration-summary.json',JSON.stringify(summary,null,2)+'\\n');console.log(JSON.stringify(summary));\n",
+  "gates": [
+    {
+      "name": "coverage",
+      "command": [
+        "node",
+        "/tmp/6303-coverage-index-container-graph.mjs"
+      ],
+      "exitCode": 0,
+      "expected": 0
+    },
+    {
+      "name": "check",
+      "command": [
+        "node",
+        "scripts/process-boundary-inventory.mjs",
+        "--check",
+        "scripts/process-boundary-inventory.json"
+      ],
+      "exitCode": 0,
+      "expected": 0
+    },
+    {
+      "name": "proof",
+      "command": [
+        "node",
+        "scripts/process-boundary-inventory.mjs",
+        "--require-proof",
+        "scripts/process-boundary-inventory.json"
+      ],
+      "exitCode": 1,
+      "expected": 1
+    }
+  ],
+  "registrationCheckOutput": "{\n  \"discovered\": 68297,\n  \"invalid\": [],\n  \"unverified\": 68267,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-and-receipt-binding-only; execution and behavioral truth require independent review\"\n}\n",
+  "strictProofOutput": "{\n  \"discovered\": 68297,\n  \"invalid\": [],\n  \"unverified\": 68267,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-and-receipt-binding-only; execution and behavioral truth require independent review\"\n}\n",
+  "coverageSummary": {
+    "totals": {
+      "obligations": 68297,
+      "sourceUnits": 4838,
+      "explicitReviews": 77,
+      "verifiedSourceOnlyNonBoundaries": 30
+    },
+    "families": [
+      {
+        "family": "c-operation",
+        "obligations": 13,
+        "units": 1,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "javascript-ambient-call",
+        "obligations": 853,
+        "units": 343,
+        "explicitReviews": 3,
+        "verified": 0
+      },
+      {
+        "family": "javascript-local-wrapper",
+        "obligations": 11348,
+        "units": 1062,
+        "explicitReviews": 2,
+        "verified": 0
+      },
+      {
+        "family": "javascript-node-endpoint-operation",
+        "obligations": 431,
+        "units": 61,
+        "explicitReviews": 3,
+        "verified": 0
+      },
+      {
+        "family": "javascript-process-member-or-composite",
+        "obligations": 1,
+        "units": 1,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "javascript-process-primitive",
+        "obligations": 549,
+        "units": 241,
+        "explicitReviews": 35,
+        "verified": 0
+      },
+      {
+        "family": "non-call-capability-import",
+        "obligations": 339,
+        "units": 294,
+        "explicitReviews": 2,
+        "verified": 0
+      },
+      {
+        "family": "non-call-data-review",
+        "obligations": 30,
+        "units": 30,
+        "explicitReviews": 30,
+        "verified": 30
+      },
+      {
+        "family": "non-call-dynamic-load",
+        "obligations": 40,
+        "units": 26,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "non-call-escape",
+        "obligations": 5642,
+        "units": 831,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "non-call-module-review",
+        "obligations": 8245,
+        "units": 3423,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "non-call-source-review",
+        "obligations": 36370,
+        "units": 4401,
+        "explicitReviews": 2,
+        "verified": 0
+      },
+      {
+        "family": "other-call-unresolved",
+        "obligations": 347,
+        "units": 122,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "powershell-operation",
+        "obligations": 1180,
+        "units": 5,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "python-capability-operation",
+        "obligations": 28,
+        "units": 5,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "rust-operation",
+        "obligations": 547,
+        "units": 43,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "shell-operation",
+        "obligations": 2334,
+        "units": 18,
+        "explicitReviews": 0,
+        "verified": 0
+      }
+    ],
+    "javascriptProcessPrimitiveUnits": 241,
+    "javascriptProcessPrimitiveSites": 549,
+    "explicitPrimitiveSites": 35
+  },
+  "previousCounts": {
+    "obligations": 67646,
+    "sourceUnits": 4838,
+    "wrappers": 11161,
+    "explicitReviews": 77,
+    "sourceOnlyPositives": 30
+  },
+  "limits": [
+    "All77 explicit records retained; all30 source-only witnesses renewed from actual complete emit inspections.",
+    "No runtime dimension promoted; general property dispatch/element sensitivity and unsupported expressions remain unresolved.",
+    "Additional observations are possible delegation, not actual process executions or exhaustive platform proof."
+  ],
+  "localScannerImplementation": true,
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

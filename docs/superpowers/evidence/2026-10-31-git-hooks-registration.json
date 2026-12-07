@@ -1,0 +1,167 @@
+{
+  "status": "git-hook-runner-registered-not-repaired",
+  "registration": {
+    "obligations": 65811,
+    "sourceUnits": 4838,
+    "wrapperRecords": 9459,
+    "explicitReviewRecords": 63,
+    "preservedPriorContracts": 62,
+    "preservedSourceOnlyWitnesses": 17,
+    "newRecords": [
+      {
+        "boundaryId": "git-hook-runner",
+        "id": "src/lib/server/commit-rollback.ts:49:19:call:1",
+        "file": "src/lib/server/commit-rollback.ts",
+        "sourceHash": "306f36e58503ae8e785d0872b9e89a44138b643c4860fd55a2486d630dcfaec3",
+        "dependencyHash": "7e205744000276ee17c219e2dc18ff1818c75500bd8c522166fedcffb448fdd8"
+      }
+    ],
+    "unverified": 65794,
+    "invalid": [],
+    "drift": {
+      "missing": 0,
+      "changed": 0,
+      "removed": 0
+    },
+    "manifestSha256": "4011d2f6ff01e2843d66202453bc39456c8444e2bb5397648e7b9ec8fc1d1457"
+  },
+  "registrationSource": "import fs from'node:fs';import assert from'node:assert/strict';import{createHash}from'node:crypto';import{createRequire}from'node:module';import{discoverBoundaries,unpackInventory,packInventory,compareInventory,auditContracts,CONTRACT_DIMENSIONS}from'/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.mjs';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery',manifest=root+'/scripts/process-boundary-inventory.json',prior=JSON.parse(fs.readFileSync(manifest)),old=new Map(unpackInventory(prior).map(r=>[r.id,r])),fresh=discoverBoundaries(root),current=new Map(fresh.map(r=>[r.id,r])),sha=b=>createHash('sha256').update(b).digest('hex');assert.equal(Object.keys(prior.contracts).length,62);let positives=0;for(const[id,c]of Object.entries(prior.contracts)){const before=old.get(id),r=current.get(id);assert.ok(r);assert.equal(r.sourceHash,before.sourceHash);assert.equal(r.dependencyHash,before.dependencyHash);assert.equal(r.capability,before.capability);r.contract=c;if(c.status==='verified')positives++;}\nconst require=createRequire(root+'/package.json'),ts=require('typescript'),targets=[];for(const[file,name,boundaryId]of[['src/lib/server/commit-rollback.ts','gitWithHooks','git-hook-runner']]){const ast=ts.createSourceFile(file,fs.readFileSync(root+'/'+file,'utf8'),ts.ScriptTarget.Latest,true),fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name),calls=[];assert.ok(fn);function walk(n){if(ts.isCallExpression(n)&&ts.isIdentifier(n.expression)&&n.expression.text==='spawn')calls.push(n);ts.forEachChild(n,walk);}walk(fn);assert.equal(calls.length,1);const p=ast.getLineAndCharacterOfPosition(calls[0].getStart(ast)),r=fresh.find(r=>r.file===file&&r.line===p.line+1&&r.column===p.character+1&&r.kind==='call');assert.ok(r);assert.ok(!Object.hasOwn(prior.contracts,r.id));targets.push({boundaryId,r});}\nconst receipt='docs/superpowers/evidence/2026-10-31-git-hooks-counterexamples.json',e=JSON.parse(fs.readFileSync(root+'/'+receipt));for(const[f,h]of Object.entries(e.sourceSha256))assert.equal(sha(fs.readFileSync(root+'/'+f)),h);e.records=targets.map(({boundaryId,r})=>({boundaryId,id:r.id,file:r.file,sourceHash:r.sourceHash,dependencyHash:r.dependencyHash}));fs.writeFileSync(root+'/'+receipt,JSON.stringify(e,null,2)+'\\n');for(const{boundaryId,r}of targets)r.contract={status:'unverified',owner:'session:01a18246-6c55-7db3-be82-422e99b714fe',boundaryId,candidateSourceHash:r.sourceHash,candidateDependencyHash:r.dependencyHash,reason:'Controlled output, deadline and stream-transport counterexamples; all eight dimensions remain unverified.',historicalContract:r.contract,supportingEvidence:{receipt,receiptSha256:sha(fs.readFileSync(root+'/'+receipt)),command:e.command.join(' '),platform:'Exact-source VM with controlled spawn/streams on Darwin; no actual subprocess or Windows qualification'},dimensions:Object.fromEntries(CONTRACT_DIMENSIONS.map(d=>[d,{status:'unverified',reason:e.dimensionAudit[d]??('Complete '+d+' contract remains unqualified by the controlled gitWithHooks audit.'),supportingTests:[]}]))};\nconst packed=packInventory(fresh);assert.equal(Object.keys(packed.contracts).length,63);const files=packed.files;delete packed.files;const header=JSON.stringify(packed,null,2);fs.writeFileSync(manifest,header.slice(0,-2)+',\\n  \"files\": {\\n'+Object.entries(files).map(([f,v])=>'    '+JSON.stringify(f)+':'+JSON.stringify(v)).join(',\\n')+'\\n  }\\n}\\n');const stored=unpackInventory(JSON.parse(fs.readFileSync(manifest))),again=discoverBoundaries(root),drift=compareInventory(again,stored),audit=auditContracts(again,stored,{evidenceRoot:root});assert.equal(audit.invalid.length,0);assert.ok(Object.values(drift).every(v=>v.length===0));const summary={obligations:again.length,sourceUnits:Object.keys(files).length,wrapperRecords:again.filter(r=>r.capability.startsWith('local-wrapper:')).length,explicitReviewRecords:63,preservedPriorContracts:62,preservedSourceOnlyWitnesses:positives,newRecords:e.records,unverified:audit.unverified.length,invalid:audit.invalid,drift:Object.fromEntries(Object.entries(drift).map(([k,v])=>[k,v.length])),manifestSha256:sha(fs.readFileSync(manifest))};fs.writeFileSync('/tmp/6303-git-hooks-registration-summary.json',JSON.stringify(summary,null,2)+'\\n');console.log(JSON.stringify(summary));\n",
+  "strictProofCommand": "node scripts/process-boundary-inventory.mjs --require-proof scripts/process-boundary-inventory.json",
+  "strictProofExitCode": 1,
+  "strictProofOutput": "{\n  \"discovered\": 65811,\n  \"invalid\": [],\n  \"unverified\": 65794,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-and-receipt-binding-only; execution and behavioral truth require independent review\"\n}\n",
+  "coverageSummary": {
+    "totals": {
+      "obligations": 65811,
+      "sourceUnits": 4838,
+      "explicitReviews": 63,
+      "verifiedSourceOnlyNonBoundaries": 17
+    },
+    "families": [
+      {
+        "family": "c-operation",
+        "obligations": 13,
+        "units": 1,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "javascript-ambient-call",
+        "obligations": 853,
+        "units": 343,
+        "explicitReviews": 3,
+        "verified": 0
+      },
+      {
+        "family": "javascript-local-wrapper",
+        "obligations": 9459,
+        "units": 866,
+        "explicitReviews": 1,
+        "verified": 0
+      },
+      {
+        "family": "javascript-node-endpoint-operation",
+        "obligations": 431,
+        "units": 61,
+        "explicitReviews": 3,
+        "verified": 0
+      },
+      {
+        "family": "javascript-process-member-or-composite",
+        "obligations": 1,
+        "units": 1,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "javascript-process-primitive",
+        "obligations": 549,
+        "units": 241,
+        "explicitReviews": 35,
+        "verified": 0
+      },
+      {
+        "family": "non-call-capability-import",
+        "obligations": 345,
+        "units": 297,
+        "explicitReviews": 2,
+        "verified": 0
+      },
+      {
+        "family": "non-call-data-review",
+        "obligations": 16,
+        "units": 16,
+        "explicitReviews": 16,
+        "verified": 16
+      },
+      {
+        "family": "non-call-dynamic-load",
+        "obligations": 40,
+        "units": 26,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "non-call-escape",
+        "obligations": 4060,
+        "units": 678,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "non-call-module-review",
+        "obligations": 8322,
+        "units": 3461,
+        "explicitReviews": 1,
+        "verified": 1
+      },
+      {
+        "family": "non-call-source-review",
+        "obligations": 37286,
+        "units": 4423,
+        "explicitReviews": 2,
+        "verified": 0
+      },
+      {
+        "family": "other-call-unresolved",
+        "obligations": 347,
+        "units": 122,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "powershell-operation",
+        "obligations": 1180,
+        "units": 5,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "python-capability-operation",
+        "obligations": 28,
+        "units": 5,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "rust-operation",
+        "obligations": 547,
+        "units": 43,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "shell-operation",
+        "obligations": 2334,
+        "units": 18,
+        "explicitReviews": 0,
+        "verified": 0
+      }
+    ],
+    "javascriptProcessPrimitiveUnits": 241,
+    "javascriptProcessPrimitiveSites": 549,
+    "explicitPrimitiveSites": 35
+  },
+  "existingSuiteNotRun": "src/lib/server/commit-rollback.test.ts performs real commits/hooks; only source inspection, no suite execution in this audit.",
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

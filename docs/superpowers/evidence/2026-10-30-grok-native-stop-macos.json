@@ -1,0 +1,261 @@
+{
+  "scope": "#6303 actual cooperative no-descendant Grok cancellation/timeout observations",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "sourceSha256": {
+    "src/lib/server/grok-models.ts": "d1296e63e0883fec787b61356c29100ec4661f6d3af5a8a74c5f51fd28c9c294",
+    "src/lib/server/grok-models.native-path.test.ts": "0027dab2b5e6cc59ca129fe3b513f96fe664491dc0acfd158fa1f261b2f3d83a",
+    "src/lib/grok-bin.ts": "f65aca82f28603b5bc1dab281ab597b7f116add8d207655c44738183948ac5e3",
+    "src/lib/coven-bin.ts": "37680de2d66ffad27ffecb2af79754339b0e35428d771caece01d0f6d5f291b0",
+    "scripts/run-tests.mjs": "4195c88a65c501fe89916711716adda3c085710f309f8ca72fbc58cc42a8f66d"
+  },
+  "checks": {
+    "scopedLintExit": 0,
+    "wiringExit": 0,
+    "typecheckExit": 0,
+    "typecheckRetryExit": 0,
+    "scopedLintRetryExit": 0
+  },
+  "limits": [
+    "Actual production query and launch adapter, with real spawn delegated through a test observation callback for the two stop cases",
+    "Supplied isolated environment only; no real provider or credential access",
+    "Cooperative children have no descendants and a 4-second self-exit fallback",
+    "No manual signals or numeric-PID probes; direct TERM is issued by production query",
+    "TERM receipt, normal root close and refusal of the late catalog do not prove arbitrary native identity or cleanup",
+    "Observed elapsed time is not a hard deadline guarantee",
+    "Windows not executed; test skips its POSIX shebang fixture on Windows",
+    "Full suite not executed; known independent native/output failures remain"
+  ],
+  "firstRun": {
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "--require",
+      "./scripts/css-source-contract-hook.cjs",
+      "--import",
+      "./scripts/test-alias-register.mjs",
+      "--experimental-strip-types",
+      "src/lib/server/grok-models.native-path.test.ts"
+    ],
+    "environment": {
+      "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-copilot-frame-vwij5aju/home",
+      "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-copilot-frame-vwij5aju/cave",
+      "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-copilot-frame-vwij5aju/coven",
+      "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-copilot-frame-vwij5aju/vault",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exitCode": 0,
+    "stdout": "\u2714 Grok native discovery preserves literal unusual paths, argv and supplied environment (114.11875ms)\n\u2139 {\"root\":\"/private/tmp/c6303-grok-path-mxKzl8\",\"executable\":\"/private/tmp/c6303-grok-path-mxKzl8/grok \u5de5\u5177 ; $(literal) \\\"quote\\\"\",\"fixtureSha256\":\"4b59d0ac086d0c81c5621130d409fdfe3c8b9cb366149a58fc569cdb0d53e3d8\",\"receipt\":{\"argv\":[\"--no-auto-update\",\"models\"],\"cwd\":\"/private/tmp/c6303-grok-path-mxKzl8/cwd \u5de5\u5177 ; $(literal) \\\"quote\\\"\",\"execPath\":\"/Users/buns/.nvm/versions/node/v24.22.0/bin/node\",\"home\":\"/private/tmp/c6303-grok-path-mxKzl8/home \u5de5\u5177 ; $(literal) \\\"quote\\\"\",\"marker\":\"synthetic-child-only\",\"ambient\":null,\"environmentKeys\":[\"C6303_MARKER\",\"C6303_RECEIPT\",\"HOME\",\"LANG\",\"LC_ALL\",\"NODE_ENV\",\"PATH\",\"__CF_USER_TEXT_ENCODING\"]},\"osAdded\":[\"__CF_USER_TEXT_ENCODING\"],\"retained\":\"Owned fixture and receipt preserved for #6303 evidence\"}\n\u2714 Grok native cancel refuses a catalog printed during cooperative TERM (89.5935ms)\n\u2139 {\"root\":\"/private/tmp/c6303-grok-stop-fMKnAp\",\"executable\":\"/private/tmp/c6303-grok-stop-fMKnAp/owned grok \u5de5\u5177\",\"cause\":\"cancel\",\"fixtureSha256\":\"b0299f6bcd7004ce19276b123614dcb54b0464d3f24b545f5c301c9c1f4385d8\",\"ready\":{\"pid\":97606},\"term\":{\"pid\":97606,\"received\":\"SIGTERM\"},\"elapsedMs\":84.20775,\"close\":{\"code\":0,\"signal\":null},\"retained\":\"Owned no-descendant fixture and receipts preserved; no general cleanup proof\"}\n\u2714 Grok native timeout refuses a catalog printed during cooperative TERM (1009.205125ms)\n\u2139 {\"root\":\"/private/tmp/c6303-grok-stop-ySRapI\",\"executable\":\"/private/tmp/c6303-grok-stop-ySRapI/owned grok \u5de5\u5177\",\"cause\":\"timeout\",\"fixtureSha256\":\"b0299f6bcd7004ce19276b123614dcb54b0464d3f24b545f5c301c9c1f4385d8\",\"ready\":{\"pid\":97607},\"term\":{\"pid\":97607,\"received\":\"SIGTERM\"},\"elapsedMs\":1003.256125,\"close\":{\"code\":0,\"signal\":null},\"retained\":\"Owned no-descendant fixture and receipts preserved; no general cleanup proof\"}\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 3\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1215.089791\n",
+    "stderr": ""
+  },
+  "firstFixtures": [
+    {
+      "root": "/private/tmp/c6303-grok-path-mxKzl8",
+      "executable": "/private/tmp/c6303-grok-path-mxKzl8/grok \u5de5\u5177 ; $(literal) \"quote\"",
+      "fixtureSha256": "4b59d0ac086d0c81c5621130d409fdfe3c8b9cb366149a58fc569cdb0d53e3d8",
+      "receipt": {
+        "argv": [
+          "--no-auto-update",
+          "models"
+        ],
+        "cwd": "/private/tmp/c6303-grok-path-mxKzl8/cwd \u5de5\u5177 ; $(literal) \"quote\"",
+        "execPath": "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "home": "/private/tmp/c6303-grok-path-mxKzl8/home \u5de5\u5177 ; $(literal) \"quote\"",
+        "marker": "synthetic-child-only",
+        "ambient": null,
+        "environmentKeys": [
+          "C6303_MARKER",
+          "C6303_RECEIPT",
+          "HOME",
+          "LANG",
+          "LC_ALL",
+          "NODE_ENV",
+          "PATH",
+          "__CF_USER_TEXT_ENCODING"
+        ]
+      },
+      "osAdded": [
+        "__CF_USER_TEXT_ENCODING"
+      ],
+      "retained": "Owned fixture and receipt preserved for #6303 evidence",
+      "source": "#!/Users/buns/.nvm/versions/node/v24.22.0/bin/node\nconst fs = require(\"node:fs\");\nfs.writeFileSync(process.env.C6303_RECEIPT, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), execPath: process.execPath, home: process.env.HOME, marker: process.env.C6303_MARKER, ambient: process.env.C6303_AMBIENT_CANARY ?? null, environmentKeys: Object.keys(process.env).sort() }), { flag: \"wx\" });\nprocess.stdout.write(\"Default model: grok-owned\\n\\nAvailable models:\\n  * grok-owned (default)\\n\");\n",
+      "mode": "0o700"
+    },
+    {
+      "root": "/private/tmp/c6303-grok-stop-fMKnAp",
+      "executable": "/private/tmp/c6303-grok-stop-fMKnAp/owned grok \u5de5\u5177",
+      "cause": "cancel",
+      "fixtureSha256": "b0299f6bcd7004ce19276b123614dcb54b0464d3f24b545f5c301c9c1f4385d8",
+      "ready": {
+        "pid": 97606
+      },
+      "term": {
+        "pid": 97606,
+        "received": "SIGTERM"
+      },
+      "elapsedMs": 84.20775,
+      "close": {
+        "code": 0,
+        "signal": null
+      },
+      "retained": "Owned no-descendant fixture and receipts preserved; no general cleanup proof",
+      "source": "#!/Users/buns/.nvm/versions/node/v24.22.0/bin/node\nconst fs = require(\"node:fs\");\nprocess.on(\"SIGTERM\", () => { fs.writeFileSync(process.env.C6303_TERM, JSON.stringify({ pid: process.pid, received: \"SIGTERM\" }), { flag: \"wx\" }); process.stdout.write(\"Default model: grok-late\\n\\nAvailable models:\\n  * grok-late (default)\\n\", () => process.exit(0)); });\nsetTimeout(() => { fs.writeFileSync(process.env.C6303_FALLBACK, \"fallback\", { flag: \"wx\" }); process.exit(0); }, 4000);\nfs.writeFileSync(process.env.C6303_READY, JSON.stringify({ pid: process.pid }), { flag: \"wx\" });\n",
+      "mode": "0o700"
+    },
+    {
+      "root": "/private/tmp/c6303-grok-stop-ySRapI",
+      "executable": "/private/tmp/c6303-grok-stop-ySRapI/owned grok \u5de5\u5177",
+      "cause": "timeout",
+      "fixtureSha256": "b0299f6bcd7004ce19276b123614dcb54b0464d3f24b545f5c301c9c1f4385d8",
+      "ready": {
+        "pid": 97607
+      },
+      "term": {
+        "pid": 97607,
+        "received": "SIGTERM"
+      },
+      "elapsedMs": 1003.256125,
+      "close": {
+        "code": 0,
+        "signal": null
+      },
+      "retained": "Owned no-descendant fixture and receipts preserved; no general cleanup proof",
+      "source": "#!/Users/buns/.nvm/versions/node/v24.22.0/bin/node\nconst fs = require(\"node:fs\");\nprocess.on(\"SIGTERM\", () => { fs.writeFileSync(process.env.C6303_TERM, JSON.stringify({ pid: process.pid, received: \"SIGTERM\" }), { flag: \"wx\" }); process.stdout.write(\"Default model: grok-late\\n\\nAvailable models:\\n  * grok-late (default)\\n\", () => process.exit(0)); });\nsetTimeout(() => { fs.writeFileSync(process.env.C6303_FALLBACK, \"fallback\", { flag: \"wx\" }); process.exit(0); }, 4000);\nfs.writeFileSync(process.env.C6303_READY, JSON.stringify({ pid: process.pid }), { flag: \"wx\" });\n",
+      "mode": "0o700"
+    }
+  ],
+  "historicalSourceSha256": {
+    "src/lib/server/grok-models.ts": "d1296e63e0883fec787b61356c29100ec4661f6d3af5a8a74c5f51fd28c9c294",
+    "src/lib/server/grok-models.native-path.test.ts": "1e3492966f87089cd96e218abc0e80f61e0d20168e9f19d59eb7c140b54c6520",
+    "src/lib/grok-bin.ts": "f65aca82f28603b5bc1dab281ab597b7f116add8d207655c44738183948ac5e3",
+    "src/lib/coven-bin.ts": "37680de2d66ffad27ffecb2af79754339b0e35428d771caece01d0f6d5f291b0",
+    "scripts/run-tests.mjs": "4195c88a65c501fe89916711716adda3c085710f309f8ca72fbc58cc42a8f66d"
+  },
+  "run": {
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "--require",
+      "./scripts/css-source-contract-hook.cjs",
+      "--import",
+      "./scripts/test-alias-register.mjs",
+      "--experimental-strip-types",
+      "src/lib/server/grok-models.native-path.test.ts"
+    ],
+    "environment": {
+      "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-copilot-frame-vwij5aju/home",
+      "COVEN_CAVE_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-copilot-frame-vwij5aju/cave",
+      "COVEN_HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-copilot-frame-vwij5aju/coven",
+      "COVEN_VAULT_DIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/c6303-copilot-frame-vwij5aju/vault",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exitCode": 0,
+    "stdout": "\u2714 Grok native discovery preserves literal unusual paths, argv and supplied environment (108.247792ms)\n\u2139 {\"root\":\"/private/tmp/c6303-grok-path-hxo9ku\",\"executable\":\"/private/tmp/c6303-grok-path-hxo9ku/grok \u5de5\u5177 ; $(literal) \\\"quote\\\"\",\"fixtureSha256\":\"4b59d0ac086d0c81c5621130d409fdfe3c8b9cb366149a58fc569cdb0d53e3d8\",\"receipt\":{\"argv\":[\"--no-auto-update\",\"models\"],\"cwd\":\"/private/tmp/c6303-grok-path-hxo9ku/cwd \u5de5\u5177 ; $(literal) \\\"quote\\\"\",\"execPath\":\"/Users/buns/.nvm/versions/node/v24.22.0/bin/node\",\"home\":\"/private/tmp/c6303-grok-path-hxo9ku/home \u5de5\u5177 ; $(literal) \\\"quote\\\"\",\"marker\":\"synthetic-child-only\",\"ambient\":null,\"environmentKeys\":[\"C6303_MARKER\",\"C6303_RECEIPT\",\"HOME\",\"LANG\",\"LC_ALL\",\"NODE_ENV\",\"PATH\",\"__CF_USER_TEXT_ENCODING\"]},\"osAdded\":[\"__CF_USER_TEXT_ENCODING\"],\"retained\":\"Owned fixture and receipt preserved for #6303 evidence\"}\n\u2714 Grok native cancel refuses a catalog printed during cooperative TERM (88.239084ms)\n\u2139 {\"root\":\"/private/tmp/c6303-grok-stop-EaHjxH\",\"executable\":\"/private/tmp/c6303-grok-stop-EaHjxH/owned grok \u5de5\u5177\",\"cause\":\"cancel\",\"fixtureSha256\":\"b7b38613c02114d7fb7036db0c89a5d72de6d84b6e31c715178438b9bac52262\",\"ready\":{\"pid\":98121},\"term\":{\"pid\":98121,\"received\":\"SIGTERM\"},\"elapsedMs\":82.69441599999999,\"close\":{\"code\":0,\"signal\":null},\"retained\":\"Owned no-descendant fixture and receipts preserved; no general cleanup proof\"}\n\u2714 Grok native timeout refuses a catalog printed during cooperative TERM (1008.261625ms)\n\u2139 {\"root\":\"/private/tmp/c6303-grok-stop-tKqjZ7\",\"executable\":\"/private/tmp/c6303-grok-stop-tKqjZ7/owned grok \u5de5\u5177\",\"cause\":\"timeout\",\"fixtureSha256\":\"b7b38613c02114d7fb7036db0c89a5d72de6d84b6e31c715178438b9bac52262\",\"ready\":{\"pid\":98122},\"term\":{\"pid\":98122,\"received\":\"SIGTERM\"},\"elapsedMs\":1003.041917,\"close\":{\"code\":0,\"signal\":null},\"retained\":\"Owned no-descendant fixture and receipts preserved; no general cleanup proof\"}\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 3\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1206.88\n",
+    "stderr": ""
+  },
+  "fixtures": [
+    {
+      "root": "/private/tmp/c6303-grok-path-hxo9ku",
+      "executable": "/private/tmp/c6303-grok-path-hxo9ku/grok \u5de5\u5177 ; $(literal) \"quote\"",
+      "fixtureSha256": "4b59d0ac086d0c81c5621130d409fdfe3c8b9cb366149a58fc569cdb0d53e3d8",
+      "receipt": {
+        "argv": [
+          "--no-auto-update",
+          "models"
+        ],
+        "cwd": "/private/tmp/c6303-grok-path-hxo9ku/cwd \u5de5\u5177 ; $(literal) \"quote\"",
+        "execPath": "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "home": "/private/tmp/c6303-grok-path-hxo9ku/home \u5de5\u5177 ; $(literal) \"quote\"",
+        "marker": "synthetic-child-only",
+        "ambient": null,
+        "environmentKeys": [
+          "C6303_MARKER",
+          "C6303_RECEIPT",
+          "HOME",
+          "LANG",
+          "LC_ALL",
+          "NODE_ENV",
+          "PATH",
+          "__CF_USER_TEXT_ENCODING"
+        ]
+      },
+      "osAdded": [
+        "__CF_USER_TEXT_ENCODING"
+      ],
+      "retained": "Owned fixture and receipt preserved for #6303 evidence",
+      "source": "#!/Users/buns/.nvm/versions/node/v24.22.0/bin/node\nconst fs = require(\"node:fs\");\nfs.writeFileSync(process.env.C6303_RECEIPT, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), execPath: process.execPath, home: process.env.HOME, marker: process.env.C6303_MARKER, ambient: process.env.C6303_AMBIENT_CANARY ?? null, environmentKeys: Object.keys(process.env).sort() }), { flag: \"wx\" });\nprocess.stdout.write(\"Default model: grok-owned\\n\\nAvailable models:\\n  * grok-owned (default)\\n\");\n",
+      "mode": "0o700"
+    },
+    {
+      "root": "/private/tmp/c6303-grok-stop-EaHjxH",
+      "executable": "/private/tmp/c6303-grok-stop-EaHjxH/owned grok \u5de5\u5177",
+      "cause": "cancel",
+      "fixtureSha256": "b7b38613c02114d7fb7036db0c89a5d72de6d84b6e31c715178438b9bac52262",
+      "ready": {
+        "pid": 98121
+      },
+      "term": {
+        "pid": 98121,
+        "received": "SIGTERM"
+      },
+      "elapsedMs": 82.69441599999999,
+      "close": {
+        "code": 0,
+        "signal": null
+      },
+      "retained": "Owned no-descendant fixture and receipts preserved; no general cleanup proof",
+      "source": "#!/Users/buns/.nvm/versions/node/v24.22.0/bin/node\nconst fs = require(\"node:fs\");\nprocess.on(\"SIGTERM\", () => { fs.writeFileSync(process.env.C6303_TERM, JSON.stringify({ pid: process.pid, received: \"SIGTERM\" }), { flag: \"wx\" }); process.stdout.write(\"Default model: grok-late\\n\\nAvailable models:\\n  * grok-late (default)\\n\", () => process.exit(0)); });\nsetTimeout(() => { fs.writeFileSync(process.env.C6303_FALLBACK, \"fallback\", { flag: \"wx\" }); process.exit(0); }, 4000);\nfs.writeFileSync(process.env.C6303_READY + \".tmp\", JSON.stringify({ pid: process.pid }), { flag: \"wx\" }); fs.renameSync(process.env.C6303_READY + \".tmp\", process.env.C6303_READY);\n",
+      "mode": "0o700"
+    },
+    {
+      "root": "/private/tmp/c6303-grok-stop-tKqjZ7",
+      "executable": "/private/tmp/c6303-grok-stop-tKqjZ7/owned grok \u5de5\u5177",
+      "cause": "timeout",
+      "fixtureSha256": "b7b38613c02114d7fb7036db0c89a5d72de6d84b6e31c715178438b9bac52262",
+      "ready": {
+        "pid": 98122
+      },
+      "term": {
+        "pid": 98122,
+        "received": "SIGTERM"
+      },
+      "elapsedMs": 1003.041917,
+      "close": {
+        "code": 0,
+        "signal": null
+      },
+      "retained": "Owned no-descendant fixture and receipts preserved; no general cleanup proof",
+      "source": "#!/Users/buns/.nvm/versions/node/v24.22.0/bin/node\nconst fs = require(\"node:fs\");\nprocess.on(\"SIGTERM\", () => { fs.writeFileSync(process.env.C6303_TERM, JSON.stringify({ pid: process.pid, received: \"SIGTERM\" }), { flag: \"wx\" }); process.stdout.write(\"Default model: grok-late\\n\\nAvailable models:\\n  * grok-late (default)\\n\", () => process.exit(0)); });\nsetTimeout(() => { fs.writeFileSync(process.env.C6303_FALLBACK, \"fallback\", { flag: \"wx\" }); process.exit(0); }, 4000);\nfs.writeFileSync(process.env.C6303_READY + \".tmp\", JSON.stringify({ pid: process.pid }), { flag: \"wx\" }); fs.renameSync(process.env.C6303_READY + \".tmp\", process.env.C6303_READY);\n",
+      "mode": "0o700"
+    }
+  ],
+  "fixtureAdjustment": "Readiness now uses owned temporary write plus atomic rename, avoiding a possible partial-read test race. First pass and exact first fixture retained; production unchanged.",
+  "earlierRegistration": {
+    "checkExit": 0,
+    "strictExit": 1,
+    "check": {
+      "discovered": 65641,
+      "invalid": [],
+      "unverified": 65625,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    },
+    "strict": {
+      "discovered": 65641,
+      "invalid": [],
+      "unverified": 65625,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    },
+    "scope": "Before the final atomic-readiness fixture refresh; historical only"
+  }
+}

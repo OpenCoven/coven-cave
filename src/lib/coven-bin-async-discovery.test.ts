@@ -28,7 +28,7 @@ const covenBinSource = await readFile(new URL("./coven-bin.ts", import.meta.url)
 // blocks the first document.
 assert.match(
   probesSource,
-  /env: await covenSpawnEnvAsync\(\)/,
+  /async function commandPath[\s\S]*?await covenSpawnEnvAsync\(\)/,
   "prerequisite probes acquire their spawn env asynchronously",
 );
 assert.doesNotMatch(

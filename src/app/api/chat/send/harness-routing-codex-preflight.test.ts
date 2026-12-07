@@ -15,8 +15,8 @@ assert.match(
 );
 assert.match(
   route,
-  /await probeCodexRuntimeAvailability\(\{[\s\S]*?launch: codexLaunchPlan,[\s\S]*?env: localRuntimePlan\.env,[\s\S]*?\}\)[\s\S]*?if \(availability\.state !== "ready"\)[\s\S]*?push\(\{ kind: "error", code: availability\.code, message: availability\.message \}\)/,
-  "an unavailable Codex route emits a structured error before any model attempt",
+  /await probeCodexRuntimeAvailability\(\{[\s\S]*?launch: codexLaunchPlan,[\s\S]*?env: localRuntimePlan\.env,[\s\S]*?\}\)[\s\S]*?if \(availability\.state !== "ready" && !runHandle\.stopRequested\)[\s\S]*?push\(\{ kind: "error", code: availability\.code, message: availability\.message \}\)/,
+  "an unavailable Codex route emits a structured error before any model attempt unless explicitly stopped",
 );
 assert.match(
   route,

@@ -8,7 +8,7 @@ assert.match(route, /export async function GET/);
 assert.match(route, /export async function PATCH/);
 assert.match(
   route,
-  /rawPreviewModel = url.searchParams.get\("model"\)[\s\S]*?previewModel[\s\S]*?currentState\(familiarId, sessionId, previewModel\)/,
+  /rawPreviewModel = url.searchParams.get\("model"\)[\s\S]*?previewModel[\s\S]*?currentState\(familiarId, sessionId, previewModel(?:,|\))/,
   "GET supports a read-only selected-model preview for pre-first-send clients",
 );
 assert.match(

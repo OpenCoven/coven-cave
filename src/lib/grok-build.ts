@@ -31,13 +31,21 @@ export function parseGrokModels(output: string): {
   models: RuntimeModelOption[];
   defaultModel: string | null;
 } {
-  const defaultMatch = output.match(/^Default model:\s*(\S+)\s*$/im);
-  const defaultModel = defaultMatch?.[1] ?? null;
+  const validModelId = (id: string): boolean => {
+    for (const character of id) {
+      const code = character.charCodeAt(0);
+      if (code < 32 || (code >= 127 && code <= 159)) return false;
+    }
+    return true;
+  };
+  const defaultMatch = output.match(/^Default model:[ \t]*(\S+)[ \t]*$/im);
+  const defaultModel = defaultMatch && validModelId(defaultMatch[1]) ? defaultMatch[1] : null;
   const models = new Map<string, RuntimeModelOption>();
   for (const line of output.split(/\r?\n/)) {
     const match = line.match(/^\s*\*\s+([^\s(]+)(?:\s+\((default)\))?\s*$/i);
     if (!match) continue;
     const id = match[1];
+    if (!validModelId(id)) continue;
     models.set(id, { id, label: match[2] ? `${id} (default)` : id });
   }
   if (defaultModel && !models.has(defaultModel)) {

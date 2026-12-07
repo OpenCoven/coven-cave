@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "status": "source-only-non-boundary-witness",
+  "sourceSha256": {
+    "src/lib/theme-sync-keys.ts": "bbf7d5b7bd3e0f6c65cd481f58433247c80406267e92d75abd9ffed7f0a9470e",
+    "scripts/process-boundary-inventory.mjs": "26ebb6b8026578c703d72f75df57ccf71bf14207c72b108e26e9ea4579e3ecb4",
+    "scripts/process-boundary-inventory.test.mjs": "01a7659206e8874684fb1267eefdc09786695c91c7051f96367b1eaf2f48efbf",
+    "scripts/process-boundary-javascript-graph.mjs": "54a475433765a6ff58ae5d813a70fe51611a0c61808ddd59be3bbe675ed566a3",
+    "tsconfig.json": "df31c428fb6341fad432a85af424a3cc89939854103e16f87a462743f91e6e1d",
+    "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+    "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1"
+  },
+  "sourceUnchangedDuringRun": true,
+  "record": {
+    "id": "src/lib/theme-sync-keys.ts:2:1:data-review:1",
+    "file": "src/lib/theme-sync-keys.ts",
+    "sourceHash": "bbf7d5b7bd3e0f6c65cd481f58433247c80406267e92d75abd9ffed7f0a9470e",
+    "dependencyHash": "9677db23c091a5a49e3f8756fabf1067cb41d8e9f99dcbe326e5e5a962e328bc"
+  },
+  "typescriptVersion": "6.0.3",
+  "nodeVersion": "v24.22.0",
+  "platform": "darwin",
+  "compilerModule": "ESNext (current pinned tsconfig)",
+  "emittedSha256": "160324cc355a0bcbae201d6dd266a7d13e1da486a8bad6e55fddc6c99326489a",
+  "emittedSource": "export const THEME_SYNC_KEYS = [\n    \"--bg-base\", \"--bg-raised\", \"--bg-elevated\", \"--bg-panel\", \"--bg-subtle\", \"--bg-sunken\",\n    \"--text-primary\", \"--text-secondary\", \"--text-muted\",\n    \"--border-hairline\", \"--border-strong\", \"--accent-presence\",\n    \"--color-success\", \"--color-success-soft\",\n    \"--color-warning\", \"--color-warning-soft\",\n    \"--color-danger\", \"--color-danger-soft\",\n    \"--color-info\",\n];\n",
+  "stringElements": 19,
+  "conclusion": "Only one exported constant string-array allocation remains after type erasure; no imports, calls, functions, dynamic delegation or process/socket/pipe operation in this pinned module.",
+  "limits": [
+    "Source-only initialization classification under the pinned compiler context; no actual boundary or Windows execution acceptance.",
+    "Does not classify this value's consumers or any other module."
+  ],
+  "command": [
+    "node",
+    "/tmp/6303-theme-sync-witness.mjs"
+  ],
+  "qualificationExitCode": 0,
+  "reproductionSource": "import assert from 'node:assert/strict';\nimport {readFileSync,lstatSync} from 'node:fs';\nimport {createHash} from 'node:crypto';\nimport {createRequire} from 'node:module';\nimport {pathToFileURL} from 'node:url';\nconst root=process.cwd();const require=createRequire(root+'/package.json');const ts=require('typescript');\nconst {discoverBoundaries}=await import(pathToFileURL(root+'/scripts/process-boundary-inventory.mjs'));\nconst file='src/lib/theme-sync-keys.ts';const expected='bbf7d5b7bd3e0f6c65cd481f58433247c80406267e92d75abd9ffed7f0a9470e';\nconst paths=[file,'scripts/process-boundary-inventory.mjs','scripts/process-boundary-inventory.test.mjs','scripts/process-boundary-javascript-graph.mjs','tsconfig.json','package.json','pnpm-lock.yaml'];\nconst sha=bytes=>createHash('sha256').update(bytes).digest('hex');const hashes=()=>Object.fromEntries(paths.map(p=>[p,sha(readFileSync(root+'/'+p))]));const before=hashes();assert.equal(before[file],expected);\nconst stat=lstatSync(root+'/'+file);assert.ok(stat.isFile()&&!stat.isSymbolicLink());assert.equal(stat.mode&0o111,0);\nconst source=readFileSync(root+'/'+file,'utf8');\nconst rows=discoverBoundaries(root).filter(row=>row.file===file);assert.equal(rows.length,1);const row=rows[0];assert.equal(row.kind,'data-review');assert.equal(row.capability,'javascript-closed-literal-source');assert.equal(row.sourceHash,expected);assert.ok(row.dependencyHash);\nconst config=ts.parseConfigFileTextToJson('tsconfig.json',readFileSync(root+'/tsconfig.json','utf8'));assert.equal(config.error,undefined);const options=ts.convertCompilerOptionsFromJson(config.config.compilerOptions,root);assert.equal(options.errors.length,0);assert.equal(options.options.module,ts.ModuleKind.ESNext);\nconst emitted=ts.transpileModule(source,{fileName:file,compilerOptions:{...options.options,noEmit:false,emitDeclarationOnly:false,sourceMap:false,inlineSourceMap:false,removeComments:true}}).outputText;\nconst ast=ts.createSourceFile('emitted.js',emitted,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);assert.equal(ast.parseDiagnostics.length,0);assert.equal(ast.statements.length,1);const statement=ast.statements[0];assert.ok(ts.isVariableStatement(statement));assert.ok(statement.declarationList.flags&ts.NodeFlags.Const);assert.ok(statement.modifiers.every(m=>m.kind===ts.SyntaxKind.ExportKeyword));assert.equal(statement.declarationList.declarations.length,1);const declaration=statement.declarationList.declarations[0];assert.equal(declaration.name.getText(ast),'THEME_SYNC_KEYS');assert.equal(declaration.type,undefined);assert.ok(ts.isArrayLiteralExpression(declaration.initializer));assert.ok(declaration.initializer.elements.every(e=>ts.isStringLiteral(e)));\nassert.deepEqual(hashes(),before);\nconsole.log(JSON.stringify({schemaVersion:1,status:'source-only-non-boundary-witness',sourceSha256:before,sourceUnchangedDuringRun:true,record:{id:row.id,file:row.file,sourceHash:row.sourceHash,dependencyHash:row.dependencyHash},typescriptVersion:ts.version,nodeVersion:process.version,platform:process.platform,compilerModule:'ESNext (current pinned tsconfig)',emittedSha256:sha(emitted),emittedSource:emitted,stringElements:declaration.initializer.elements.length,conclusion:'Only one exported constant string-array allocation remains after type erasure; no imports, calls, functions, dynamic delegation or process/socket/pipe operation in this pinned module.',limits:['Source-only initialization classification under the pinned compiler context; no actual boundary or Windows execution acceptance.','Does not classify this value\\'s consumers or any other module.']},null,2));\n",
+  "reproductionSha256": "03df2887fb9ecb315e953a56ae0f922aef9a00ad6f2611e5cd63f6cd989f2538",
+  "stdoutSha256": "d1eccd1a652ad63b47493c30373355397c1d40778d6e14da8d2f5e9870c9133f",
+  "historicalReceipt": {
+    "path": "docs/superpowers/evidence/2026-10-30-theme-sync-global-roots-witness.json",
+    "sha256": "795c882c955f0c625fe1f3cb55668f9c74ace11744b13268b779f1fc39d81be6"
+  },
+  "qualification": "Unchanged source/emit predicates rerun against fallback-aware scanner context; target bytes, record identities, emits and dependency seals match history. No consumer/platform proof."
+}

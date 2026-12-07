@@ -1,0 +1,46 @@
+{
+  "status": "partial monotonic shared-registry cache repair; runtime boundary unverified",
+  "sourceSha256": {
+    "src/lib/openclaw-bridge.ts": "fc35731f01f0f8c6e9e9a468a2945da5ab2a17edb51b97dc07ce097672cd359e",
+    "src/lib/openclaw-bridge.shared-wait.test.ts": "61a6ca0e73cd880dd85409afb557ee2c0d1032974cd6ae452a944b9911260143",
+    ".github/workflows/windows-startup.yml": "35871c49dabe8d5970fc232e04a3b2b79fc72294bcce98c28f9af994fb295a99"
+  },
+  "priorReceipt": {
+    "path": "docs/superpowers/evidence/2026-10-30-openclaw-shared-wait-macos.json",
+    "sha256": "14d9b5855aaeafc159cbf3648e26dc5801aad87914a4ef6adb679d71012059b3"
+  },
+  "firstFailure": {
+    "tests": 2,
+    "pass": 0,
+    "fail": 2,
+    "log": "\u2716 OpenClaw registry cache expires after elapsed TTL despite backward wall clock (2.706209ms)\n\u2716 OpenClaw registry cache survives forward wall jump within elapsed TTL (0.770292ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 2\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 358.418\n\n\u2716 failing tests:\n\ntest at src/lib/openclaw-bridge.shared-wait.test.ts:20:1\n\u2716 OpenClaw registry cache expires after elapsed TTL despite backward wall clock (2.706209ms)\n  AssertionError [ERR_ASSERTION]: elapsed cache lifetime must not extend after a calendar rollback\n  \n  1 !== 2\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.shared-wait.test.ts:20:231)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 2,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/openclaw-bridge.shared-wait.test.ts:21:1\n\u2716 OpenClaw registry cache survives forward wall jump within elapsed TTL (0.770292ms)\n  AssertionError [ERR_ASSERTION]: calendar jump must not evict a live elapsed-time cache entry\n  \n  2 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.shared-wait.test.ts:21:224)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 2,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test src/lib/openclaw-bridge.shared-wait.test.ts src/lib/openclaw-bridge.boundary.test.ts src/lib/openclaw-bridge.test.ts src/lib/openclaw-bin.test.ts src/app/api/harnesses/route.probe.test.ts src/app/api/harnesses/route.test.ts",
+    "environment": "Explicit isolated temporary HOME/Coven state/Vault paths and minimal env.",
+    "tests": 31,
+    "pass": 31,
+    "fail": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "windowsWiring": {
+    "localPlatform": "darwin",
+    "selectedTests": 82,
+    "pass": 82,
+    "fail": 0,
+    "skipped": 0,
+    "exactTapValidation": true,
+    "semanticCheckExit": 0,
+    "actionlintExit": 0,
+    "actualWindows": false
+  },
+  "review": "Static reviewer found no important scoped defect; same monotonic domain used for lookup/completion expiry, private cache has no persisted wall-clock values. No reviewer execution.",
+  "limits": [
+    "Controlled independent wall/monotonic clocks; no host-clock change or real OpenClaw/CLI/Vault execution.",
+    "Suspend and supported-platform clock behavior not qualified.",
+    "Shared worker/cold preparation deadlines, native descendants and actual Windows/pipe owner/ACL acceptance remain unverified."
+  ]
+}

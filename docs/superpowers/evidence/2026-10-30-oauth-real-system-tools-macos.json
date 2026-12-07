@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "status": "supporting-evidence-only",
+  "boundary": "codex-oauth-port-preflight",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "sourceSha256": {
+    "src/lib/server/codex-oauth-port.ts": "b7b34e3d4d222d768a0d9422d8f399a231dcf56a77750f33b0b7af07cbd80fca",
+    "src/lib/server/codex-oauth-port.behavior.test.ts": "059b4b0ab6dcb3dbf481e1cb490da8f2f424be7b6e16b1e2269364b64adcfe60",
+    "src/app/api/onboarding/codex-port-preflight/route.ts": "b6bb424d80b324caf3b2b44e8298a5b4e032372044e330d430b26c32cbae64cc",
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts": "06b7f675f6759973f74bcfc9c5dee39e32041636e716a239a944d92ccb3a1368",
+    "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+    "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1",
+    "tsconfig.json": "df31c428fb6341fad432a85af424a3cc89939854103e16f87a462743f91e6e1d",
+    ".github/workflows/windows-startup.yml": "5b9af3f20bfdeb6f27088150c3befc3c0198ed6633a060da3303ec325897e5c2",
+    "src/lib/server/codex-oauth-port.lifecycle.test.ts": "a3a7c27fdbdc508cd7b52f830e141f23ee2fd9824cb64e59dd676dc74f202b81",
+    "src/lib/process-execution.ts": "a9684f8f9521b0ca8bd879698e8a587cbc8993da0eaf670a345c6bc93e07a9b4",
+    "src/lib/ansi.ts": "0c6f04cc375148e5c926d09602ed4ef28ab58cef2fe3e3cedee5ffdd881c1cd0",
+    "src/lib/secret-redaction.ts": "6006a9e938daa8929924381c15c4b7bcaa940114d87554e0ef1f87df71388741",
+    "scripts/run-tests.mjs": "01e8fa5e6c985fc305d6443c7a56554306d7fff944c0fdc93103d436cb523b14"
+  },
+  "sourceUnchangedDuringRun": true,
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "src/lib/server/codex-oauth-port.behavior.test.ts",
+    "src/lib/server/codex-oauth-port.lifecycle.test.ts",
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts"
+  ],
+  "startedAt": "2026-10-30T11:03:27.061205+00:00",
+  "finishedAt": "2026-10-30T11:03:41.948745+00:00",
+  "platform": "Darwin",
+  "actualWindowsExecuted": false,
+  "tests": 50,
+  "testNames": [
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts",
+    "OAuth port bind EPERM cannot certify a free port",
+    "OAuth port bind EADDRNOTAVAIL cannot certify a free port",
+    "OAuth port bind ENOBUFS cannot certify a free port",
+    "OAuth port synchronous listen failure remains unavailable without rejecting",
+    "A codex-looking descriptor alone cannot authorize terminating a port holder",
+    "OAuth preflight response explains unverified ownership for a codex-looking holder",
+    "OAuth port close success certifies a free port",
+    "OAuth port close failure stays unavailable",
+    "OAuth port deadline is bounded and cannot certify freedom on late close",
+    "OAuth port close-deadline is bounded and cannot certify freedom on late close",
+    "OAuth port overdue-close is bounded and cannot certify freedom on late close",
+    "OAuth port abort is bounded and cannot certify freedom on late close",
+    "OAuth port pre-abort is bounded and cannot certify freedom on late close",
+    "OAuth preflight pre-abort cancellation stops further probing and ignores late results",
+    "OAuth preflight lsof cancellation stops further probing and ignores late results",
+    "OAuth preflight ps cancellation stops further probing and ignores late results",
+    "OAuth preflight POST forwards its request signal",
+    "OAuth holder PID output requires one complete positive uint32 decimal record",
+    "OAuth process descriptor rejects invalid PID selectors before invoking ps",
+    "native OAuth probe closes its own ephemeral loopback listener",
+    "native OAuth occupied-port probe preserves an owned listener and its protocol",
+    "OAuth diagnostic launches avoid shell execution and expose bounded streams",
+    "native OAuth diagnostic buffer limits reject owned fixture stdout and stderr overflow",
+    "OAuth diagnostics supply only fixed system search and locale settings",
+    "native OAuth diagnostic fixture child receives the minimal environment",
+    "OAuth preflight held-by-other response omits raw process arguments and paths",
+    "OAuth preflight cleared-stale-codex response omits raw process arguments and paths",
+    "OAuth describePid timeout waits for owned-tree cleanup and fences late close",
+    "OAuth describePid abort waits for owned-tree cleanup and fences late close",
+    "OAuth describePid overflow waits for owned-tree cleanup and fences late close",
+    "OAuth describePid success waits for owned-tree cleanup and fences late close",
+    "OAuth describePid utf8 waits for owned-tree cleanup and fences late close",
+    "OAuth describePid cleanup-false waits for owned-tree cleanup and fences late close",
+    "OAuth describePid cleanup-reject waits for owned-tree cleanup and fences late close",
+    "OAuth pidHoldingPort timeout waits for owned-tree cleanup and fences late close",
+    "OAuth pidHoldingPort abort waits for owned-tree cleanup and fences late close",
+    "OAuth pidHoldingPort overflow waits for owned-tree cleanup and fences late close",
+    "OAuth pidHoldingPort success waits for owned-tree cleanup and fences late close",
+    "OAuth pidHoldingPort utf8 waits for owned-tree cleanup and fences late close",
+    "OAuth pidHoldingPort cleanup-false waits for owned-tree cleanup and fences late close",
+    "OAuth pidHoldingPort cleanup-reject waits for owned-tree cleanup and fences late close",
+    "native OAuth describePid timeout reaps a SIGTERM-resistant owned fixture",
+    "native OAuth pidHoldingPort timeout reaps a SIGTERM-resistant owned fixture",
+    "native OAuth describePid timeout removes its owned parent and descendant",
+    "native OAuth describePid abort removes its owned parent and descendant",
+    "native OAuth pidHoldingPort timeout removes its owned parent and descendant",
+    "native OAuth pidHoldingPort abort removes its owned parent and descendant",
+    "native OAuth fixed-system tools inspect only the owned listener and test PID",
+    "Windows diagnostic guards reject before subprocess admission"
+  ],
+  "exitCode": 0,
+  "stdoutSha256": "57b67617982e747530b26e936a5748229f720e058dff1b90af745b48e4647b7c",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "coverage": "Prior controlled/native owned fixtures plus real fixed-system lsof/ps querying only owned listener/test PID; -nP arguments and explicit Windows synthetic admission counters with disabled-guard oracle.",
+  "residuals": [
+    "Installed macOS lsof/ps compatibility only; other tools, versions, cache profiles, permissions and executable provenance remain unqualified.",
+    "Cache inference is not binary attestation or a general no-write guarantee; omission of HOME alone is insufficient for arbitrary lsof builds.",
+    "Synthetic Windows counters demonstrate zero admission in the modeled branch; real Windows fallback values alone do not prove zero launches and actual Windows execution is false.",
+    "Broader native descendant/PID lifetime, unusual-path compatibility and endpoint owner/ACL remain unqualified.",
+    "Public descriptors are omitted; internal text remains bounded, not generally redacted."
+  ],
+  "nativeTcpTests": [
+    "native OAuth probe closes its own ephemeral loopback listener",
+    "native OAuth occupied-port probe preserves an owned listener and its protocol"
+  ],
+  "nativeProcessTests": [
+    "native OAuth diagnostic buffer limits reject owned fixture stdout and stderr overflow",
+    "native OAuth diagnostic fixture child receives the minimal environment",
+    "native OAuth describePid timeout reaps a SIGTERM-resistant owned fixture",
+    "native OAuth pidHoldingPort timeout reaps a SIGTERM-resistant owned fixture",
+    "native OAuth describePid timeout removes its owned parent and descendant",
+    "native OAuth describePid abort removes its owned parent and descendant",
+    "native OAuth pidHoldingPort timeout removes its owned parent and descendant",
+    "native OAuth pidHoldingPort abort removes its owned parent and descendant"
+  ],
+  "nativeTopology": "One SIGTERM-resistant parent with one inherited-group child that accepts SIGTERM; parent remains alive to reap child before group escalation kills parent. Not a resistant-descendant/deeper-tree proof.",
+  "nativeCleanupDiagnostics": [
+    "# Owned parent/descendant absent; cleanup helper returned true (not upgraded by PID observations)",
+    "# Owned parent/descendant absent; cleanup helper returned true (not upgraded by PID observations)",
+    "# Owned parent/descendant absent; cleanup helper returned true (not upgraded by PID observations)",
+    "# Owned parent/descendant absent; cleanup helper returned true (not upgraded by PID observations)"
+  ],
+  "nodeVersion": "v24.22.0",
+  "fixtureSafetyReview": "Pre-review fixture had a post-parent bare-PID kill fallback. Removed after P1 review; fence now signals only the captured group while parent ChildProcess has no exit. After parent exit, unresolved descendant absence is a test failure, never authorization to signal its number. General PID lifetime/ownership remains unproven.",
+  "nativeToolFiles": {
+    "lsof": {
+      "firstExistingCandidate": "/usr/sbin/lsof",
+      "realPath": "/usr/sbin/lsof",
+      "uid": 0,
+      "gid": 0,
+      "mode": "0o100755",
+      "sha256": "deff85c7b4750a948a69fcd48eae3b394a37575e5048e5eb4a35b7a0482c3dc8"
+    },
+    "ps": {
+      "firstExistingCandidate": "/bin/ps",
+      "realPath": "/bin/ps",
+      "uid": 0,
+      "gid": 0,
+      "mode": "0o104755",
+      "sha256": "a06fe087161557f1f8c030672eaedcd90bc6a8e92b8f2d44e07cffedc3349205"
+    }
+  },
+  "nativeToolFilesUnchangedDuringRun": true,
+  "nativeToolObservationLimit": "First existing fixed-system candidates observed before/after; no executable-handle or binary-to-source attestation.",
+  "nativeToolDiagnostics": [
+    "# System tools: lsof=/usr/sbin/lsof; ps=/bin/ps; owned listener preserved; no holder signal sent"
+  ],
+  "cacheProfile": {
+    "installedVersionOutput": "lsof version information:\n    revision: 4.91\n    latest revision: ftp://lsof.itap.purdue.edu/pub/tools/unix/lsof/\n    latest FAQ: ftp://lsof.itap.purdue.edu/pub/tools/unix/lsof/FAQ\n    latest man page: ftp://lsof.itap.purdue.edu/pub/tools/unix/lsof/lsof_man\n    configuration info: libproc-based\n    Anyone can list all files.\n    /dev warnings are disabled.\n    Kernel ID check is disabled.\n",
+    "installedHelpSha256": "55efdd9c70f4eb74284243ce418fecb7c5131566fb667a9e4f1e912463234d7d",
+    "upstream": {
+      "url": "https://github.com/apple-oss-distributions/lsof/blob/7a8a1b2a3c0f35c30a5fcd0927f31d441c3e5255/lsof/dialects/darwin/libproc/machine.h",
+      "commit": "7a8a1b2a3c0f35c30a5fcd0927f31d441c3e5255",
+      "sourceSha256": "086034f7d16d3f67bca9e9f55c7fc63537d2382c1181a4ff32566c855df1580f",
+      "observation": "Darwin libproc header does not enable HASDCACHE."
+    },
+    "inference": "Installed libproc version/help and this configuration are consistent with no device-cache feature; this is not a binary-to-source attestation or a general filesystem-side-effect proof.",
+    "otherBuilds": "Cache behavior of other lsof builds remains unqualified; absence of HOME alone is not a no-write guarantee."
+  },
+  "argumentRegression": {
+    "command": [
+      "node",
+      "--test",
+      "--test-name-pattern=^OAuth pidHoldingPort success",
+      "src/lib/server/codex-oauth-port.lifecycle.test.ts"
+    ],
+    "exitCode": 1,
+    "preRepairSourceSha256": "907a3f8f283d4f5eef2119abcc3eaf4625c661ea84b29a912dad18477e24dd21",
+    "stdoutSha256": "246cf81d9e9280fe6209c5c0822a2abac01d800047bdb66b80cdb068b178742a",
+    "stdout": "\u2716 OAuth pidHoldingPort success waits for owned-tree cleanup and fences late close (2.636167ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 137.10925\n\n\u2716 failing tests:\n\ntest at src/lib/server/codex-oauth-port.lifecycle.test.ts:12:167\n\u2716 OAuth pidHoldingPort success waits for owned-tree cleanup and fences late close (2.636167ms)\n  AssertionError [ERR_ASSERTION]: Diagnostic must directly own its child and POSIX group\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/codex-oauth-port.lifecycle.test.ts:41:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.start (node:internal/test_runner/test:1262:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+    "testHashLimit": "The test file subsequently gained explicit Windows admission counters; no pre-repair test hash asserted."
+  }
+}

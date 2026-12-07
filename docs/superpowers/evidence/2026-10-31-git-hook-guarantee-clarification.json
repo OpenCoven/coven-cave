@@ -1,0 +1,158 @@
+{
+  "status": "documentation-guarantee-corrected-runtime-defects-unrepaired",
+  "baselineSnapshotDigest": "335f4df50279f2d34924e8313935142c5127a98ef4d380b9fc8c4302134a1893",
+  "sourceSha256": {
+    "src/lib/server/commit-rollback.ts": "7dfd09574684f34ada881742bc4f33a7749d1b53e90c7ee0c53b7ad27c6dc71e",
+    "src/app/api/changes/route.ts": "02699b454cfea818843efb638e361501b61773b40b65459c6a6d574a4e628b89",
+    "src/lib/server/keyed-transaction-lock.ts": "67d508569bc4b628817d91d782a5d97b6041cb51bcb6687b93764bbffaf38daf",
+    "src/lib/child-spawn-env.ts": "9ab69b5d4d01f060fdfe5416476b2ad12a4dd9e1b100e20cf1616f3f2b38a067",
+    "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+    "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1",
+    "tsconfig.json": "df31c428fb6341fad432a85af424a3cc89939854103e16f87a462743f91e6e1d"
+  },
+  "identity": {
+    "file": "src/lib/server/commit-rollback.ts",
+    "beforeSourceSha256": "306f36e58503ae8e785d0872b9e89a44138b643c4860fd55a2486d630dcfaec3",
+    "afterSourceSha256": "7dfd09574684f34ada881742bc4f33a7749d1b53e90c7ee0c53b7ad27c6dc71e",
+    "topLevelStatementCount": 18,
+    "allStatementTextUnchanged": true,
+    "functionTextSha256": "52984987a151da14406604a3cd2975d7381f4e73abe434bfdf9fe9842f127d33",
+    "emittedRuntimeSha256": "c668cc898204dec4a99b17eb7f2ec9539016ce6b2a3c39a52dae218586a7b35e",
+    "removeComments": true,
+    "compilerOptions": {
+      "target": 4,
+      "lib": [
+        "lib.dom.d.ts",
+        "lib.dom.iterable.d.ts",
+        "lib.esnext.d.ts"
+      ],
+      "allowJs": true,
+      "skipLibCheck": true,
+      "strict": true,
+      "noUnusedLocals": true,
+      "noUnusedParameters": true,
+      "noEmit": false,
+      "esModuleInterop": true,
+      "module": 99,
+      "moduleResolution": 100,
+      "resolveJsonModule": true,
+      "isolatedModules": true,
+      "jsx": 4,
+      "incremental": true,
+      "plugins": [
+        {
+          "name": "next"
+        }
+      ],
+      "allowImportingTsExtensions": true,
+      "paths": {
+        "@/*": [
+          "./src/*"
+        ],
+        "@opencoven/research-host/*": [
+          "./src/lib/research-host/*"
+        ],
+        "@opencoven/research-runtime": [
+          "./src/lib/server/research-package-absent.ts"
+        ],
+        "@opencoven/research-client": [
+          "./src/components/role-surfaces/research-package-absent.tsx"
+        ],
+        "@opencoven/research-room": [
+          "./src/components/role-surfaces/research-package-absent.tsx"
+        ]
+      },
+      "emitDeclarationOnly": false,
+      "removeComments": true,
+      "sourceMap": false,
+      "inlineSourceMap": false
+    },
+    "typescriptVersion": "6.0.3",
+    "typescriptImplementationSha256": "569177652966bd528c319171c7dd22860dbf72bde116cbc4f644f1d02bb12e39",
+    "limits": [
+      "Source documentation changed; no target module evaluated.",
+      "Identity is under recorded TypeScript emit, not independently attested Next production bundle identity.",
+      "Runtime defects remain unrepaired; no native/Windows acceptance."
+    ]
+  },
+  "identityCommand": [
+    "node",
+    "/tmp/6303-git-hooks-doc-identity.mjs"
+  ],
+  "identityExitCode": 0,
+  "identitySource": "import fs from'node:fs';import assert from'node:assert/strict';import{createRequire}from'node:module';import{createHash}from'node:crypto';\nconst root=process.cwd(),require=createRequire(root+'/package.json'),ts=require('typescript'),file='src/lib/server/commit-rollback.ts',before=fs.readFileSync('/tmp/6303-git-hooks-doc-before.ts','utf8'),after=fs.readFileSync(file,'utf8'),sha=s=>createHash('sha256').update(s).digest('hex'),ast=s=>ts.createSourceFile(file,s,ts.ScriptTarget.Latest,true),a=ast(before),b=ast(after);assert.equal(a.parseDiagnostics.length,0);assert.equal(b.parseDiagnostics.length,0);assert.deepEqual(a.statements.map(n=>n.getText(a)),b.statements.map(n=>n.getText(b)));for(const key of['amdDependencies','referencedFiles','typeReferenceDirectives','libReferenceDirectives','commentDirectives'])assert.equal(a[key]?.length??0,b[key]?.length??0);assert.equal(a.pragmas?.size??0,b.pragmas?.size??0);const config=ts.parseConfigFileTextToJson('tsconfig.json',fs.readFileSync('tsconfig.json','utf8'));assert.equal(config.error,undefined);const converted=ts.convertCompilerOptionsFromJson(config.config.compilerOptions,root);assert.equal(converted.errors.length,0);const options={...converted.options,noEmit:false,emitDeclarationOnly:false,removeComments:true,sourceMap:false,inlineSourceMap:false},emit=s=>ts.transpileModule(s,{fileName:file,compilerOptions:options}).outputText;assert.ok(emit(before).length>0);assert.equal(emit(before),emit(after));const f=n=>n.statements.find(s=>ts.isFunctionDeclaration(s)&&s.name?.text==='gitWithHooks'),functionBefore=f(a).getText(a),functionAfter=f(b).getText(b);assert.equal(functionBefore,functionAfter);console.log(JSON.stringify({file,beforeSourceSha256:sha(before),afterSourceSha256:sha(after),topLevelStatementCount:a.statements.length,allStatementTextUnchanged:true,functionTextSha256:sha(functionAfter),emittedRuntimeSha256:sha(emit(after)),removeComments:true,compilerOptions:options,typescriptVersion:ts.version,typescriptImplementationSha256:sha(fs.readFileSync(require.resolve('typescript'))),limits:['Source documentation changed; no target module evaluated.','Identity is under recorded TypeScript emit, not independently attested Next production bundle identity.','Runtime defects remain unrepaired; no native/Windows acceptance.']},null,2));\n",
+  "currentCounterexamples": [
+    {
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "/tmp/6303-git-hooks-red.mjs"
+      ],
+      "exitCode": 1,
+      "summary": {
+        "tests": 11,
+        "pass": 3,
+        "fail": 8,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "output": "TAP version 13\n# Subtest: bounded hello remains usable\nok 1 - bounded hello remains usable\n  ---\n  duration_ms: 27.417333\n  type: 'test'\n  ...\n# Subtest: bounded 工具 remains usable\nok 2 - bounded 工具 remains usable\n  ---\n  duration_ms: 1.197291\n  type: 'test'\n  ...\n# Subtest: stdout-only overflow refuses successful output\nnot ok 3 - stdout-only overflow refuses successful output\n  ---\n  duration_ms: 2.024958\n  type: 'test'\n  location: '/private/tmp/6303-git-hooks-red.mjs:5:45'\n  failureType: 'testCodeFailure'\n  error: |-\n    Overflow must not silently become successful truncated output\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:5:276)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: combined overflow refuses successful output\nnot ok 4 - combined overflow refuses successful output\n  ---\n  duration_ms: 1.096042\n  type: 'test'\n  location: '/private/tmp/6303-git-hooks-red.mjs:5:45'\n  failureType: 'testCodeFailure'\n  error: |-\n    Overflow must not silently become successful truncated output\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:5:276)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: expired timer cannot be followed by successful zero close\nnot ok 5 - expired timer cannot be followed by successful zero close\n  ---\n  duration_ms: 1.148375\n  type: 'test'\n  location: '/private/tmp/6303-git-hooks-red.mjs:6:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Expected values to be strictly equal:\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:6:218)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: negative cleanup acknowledgement cannot yield timeout success\nnot ok 6 - negative cleanup acknowledgement cannot yield timeout success\n  ---\n  duration_ms: 1.264416\n  type: 'test'\n  location: '/private/tmp/6303-git-hooks-red.mjs:7:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Expected values to be strictly equal:\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:7:159)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: stdout error is consumed and refuses success\nnot ok 7 - stdout error is consumed and refuses success\n  ---\n  duration_ms: 1.241083\n  type: 'test'\n  location: '/private/tmp/6303-git-hooks-red.mjs:8:40'\n  failureType: 'testCodeFailure'\n  error: |-\n    Stream error escapes operation\n    + actual - expected\n    \n    + Error: owned synthetic stream failure\n    +     at TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:8:163)\n    +     at Test.runInAsyncScope (node:async_hooks:227:14)\n    +     at Test.run (node:internal/test_runner/test:1402:25)\n    +     at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n    +     at Test.postRun (node:internal/test_runner/test:1542:19)\n    +     at Test.run (node:internal/test_runner/test:1467:12)\n    +     at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n    - undefined\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  actual:\n  error: 'owned synthetic stream failure'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:8:163)\n    Test.runInAsyncScope (node:async_hooks:227:14)\n    Test.run (node:internal/test_runner/test:1402:25)\n    Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n    Test.postRun (node:internal/test_runner/test:1542:19)\n    Test.run (node:internal/test_runner/test:1467:12)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:8:283)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: stderr error is consumed and refuses success\nnot ok 8 - stderr error is consumed and refuses success\n  ---\n  duration_ms: 1.383292\n  type: 'test'\n  location: '/private/tmp/6303-git-hooks-red.mjs:8:40'\n  failureType: 'testCodeFailure'\n  error: |-\n    Stream error escapes operation\n    + actual - expected\n    \n    + Error: owned synthetic stream failure\n    +     at TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:8:163)\n    +     at Test.runInAsyncScope (node:async_hooks:227:14)\n    +     at Test.run (node:internal/test_runner/test:1402:25)\n    +     at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n    +     at Test.postRun (node:internal/test_runner/test:1542:19)\n    +     at Test.run (node:internal/test_runner/test:1467:12)\n    +     at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n    - undefined\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  actual:\n  error: 'owned synthetic stream failure'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:8:163)\n    Test.runInAsyncScope (node:async_hooks:227:14)\n    Test.run (node:internal/test_runner/test:1402:25)\n    Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n    Test.postRun (node:internal/test_runner/test:1542:19)\n    Test.run (node:internal/test_runner/test:1467:12)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:8:283)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: delayed timer close at 99ms obeys 100ms budget\nok 9 - delayed timer close at 99ms obeys 100ms budget\n  ---\n  duration_ms: 1.361\n  type: 'test'\n  ...\n# Subtest: delayed timer close at 100ms obeys 100ms budget\nnot ok 10 - delayed timer close at 100ms obeys 100ms budget\n  ---\n  duration_ms: 1.338625\n  type: 'test'\n  location: '/private/tmp/6303-git-hooks-red.mjs:9:62'\n  failureType: 'testCodeFailure'\n  error: |-\n    Expected values to be strictly equal:\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:9:194)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: delayed timer close at 101ms obeys 100ms budget\nnot ok 11 - delayed timer close at 101ms obeys 100ms budget\n  ---\n  duration_ms: 1.647\n  type: 'test'\n  location: '/private/tmp/6303-git-hooks-red.mjs:9:62'\n  failureType: 'testCodeFailure'\n  error: |-\n    Expected values to be strictly equal:\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-hooks-red.mjs:9:194)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n1..11\n# tests 11\n# suites 0\n# pass 3\n# fail 8\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 177.789792\n",
+      "reproductionSource": "import assert from'node:assert/strict';import{readFileSync}from'node:fs';import{createRequire}from'node:module';import{runInNewContext}from'node:vm';import{EventEmitter}from'node:events';import test from'node:test';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery',file=root+'/src/lib/server/commit-rollback.ts',source=readFileSync(file,'utf8'),require=createRequire(root+'/package.json'),ts=require('typescript'),{transformSync}=require('esbuild'),ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true),fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='gitWithHooks');assert.ok(fn);\nfunction setup({limit=6,cleanup=true}={}){const child=new EventEmitter();let destroys=0,cleanups=0;for(const stream of['stdout','stderr']){child[stream]=new EventEmitter();child[stream].destroy=()=>{destroys++;};}const timers=[],calls=[];let now=0;const context={Buffer,process:{platform:'darwin'},spawn:(command,args,options)=>{calls.push({command,args:Array.from(args),options});return child;},terminateProcessTree:async()=>{cleanups++;return cleanup;},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},performance:{now:()=>now}};runInNewContext(transformSync(fn.getText(ast).replace(/^export /,'')+'\\nglobalThis.operation=gitWithHooks;',{loader:'ts'}).code,context);const promise=context.operation('/owned/工具 repo',['status'],{env:{OWNED:'yes'},timeoutMs:100,maxBuffer:limit});return{child,timers,calls,outcome:promise.then(value=>({ok:true,...value}),e=>({ok:false,error:String(e),killed:e.killed})),setNow:v=>{now=v;},get destroys(){return destroys;},get cleanups(){return cleanups;}};}\nfor(const output of['hello','工具'])test('bounded '+output+' remains usable',async()=>{const h=setup();h.child.stdout.emit('data',Buffer.from(output));h.child.emit('close',0);const r=await h.outcome;assert.equal(r.ok,true);assert.equal(r.stdout,output);assert.equal(h.cleanups,0);});\nfor(const mode of['stdout-only','combined'])test(mode+' overflow refuses successful output',async()=>{const h=setup();h.child.stdout.emit('data',Buffer.from('1234'));h.child[mode==='combined'?'stderr':'stdout'].emit('data',Buffer.from('5678'));h.child.emit('close',0);assert.equal((await h.outcome).ok,false,'Overflow must not silently become successful truncated output');});\ntest('expired timer cannot be followed by successful zero close',async()=>{const h=setup();h.timers[0].fn();h.child.emit('close',0);const r=await h.outcome;assert.equal(h.cleanups,1);assert.equal(h.destroys,2);assert.equal(r.ok,false);});\ntest('negative cleanup acknowledgement cannot yield timeout success',async()=>{const h=setup({cleanup:false});h.timers[0].fn();h.child.emit('close',0);assert.equal((await h.outcome).ok,false);});\nfor(const stream of['stdout','stderr'])test(stream+' error is consumed and refuses success',async()=>{const h=setup();let thrown;try{h.child[stream].emit('error',new Error('owned synthetic stream failure'));}catch(e){thrown=e;}h.child.emit('close',0);const r=await h.outcome;assert.equal(thrown,undefined,'Stream error escapes operation');assert.equal(r.ok,false);});\nfor(const[when,success]of[[99,true],[100,false],[101,false]])test('delayed timer close at '+when+'ms obeys 100ms budget',async()=>{const h=setup();h.setNow(when);h.child.emit('close',0);assert.equal((await h.outcome).ok,success);});\ntest.after(()=>assert.equal(readFileSync(file,'utf8'),source));\n"
+    },
+    {
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "/tmp/6303-git-long-delegation-red.mjs"
+      ],
+      "exitCode": 1,
+      "summary": {
+        "tests": 3,
+        "pass": 2,
+        "fail": 1,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "output": "TAP version 13\n# Subtest: exact gitLong wrapper keeps normal result, explicit argv and secret scrub\nok 1 - exact gitLong wrapper keeps normal result, explicit argv and secret scrub\n  ---\n  duration_ms: 52.154083\n  type: 'test'\n  ...\n# Subtest: exact gitLong wrapper must expose timeout even if zero close follows cleanup\nnot ok 2 - exact gitLong wrapper must expose timeout even if zero close follows cleanup\n  ---\n  duration_ms: 11.432\n  type: 'test'\n  location: '/private/tmp/6303-git-long-delegation-red.mjs:6:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Successful wrapper result prevents callers entering their timeout catch/readback path\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-long-delegation-red.mjs:6:188)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: exact timeout error predicate retains existing nonzero-close path\nok 3 - exact timeout error predicate retains existing nonzero-close path\n  ---\n  duration_ms: 9.534834\n  type: 'test'\n  ...\n1..3\n# tests 3\n# suites 0\n# pass 2\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 203.989084\n",
+      "reproductionSource": "import assert from'node:assert/strict';import{readFileSync}from'node:fs';import{createRequire}from'node:module';import{runInNewContext}from'node:vm';import{EventEmitter}from'node:events';import test from'node:test';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery',files=['src/app/api/changes/route.ts','src/lib/server/commit-rollback.ts','src/lib/child-spawn-env.ts'],sources=new Map(files.map(f=>[f,readFileSync(root+'/'+f,'utf8')])),require=createRequire(root+'/package.json'),ts=require('typescript'),{transformSync}=require('esbuild');\nfunction take(file,names){const ast=ts.createSourceFile(file,sources.get(file),ts.ScriptTarget.Latest,true);return names.map(name=>{const found=ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);assert.equal(found.length,1);return found[0].getText(ast).replace(/^export /,'');}).join('\\n');}\nfunction setup(){const child=new EventEmitter();for(const s of['stdout','stderr']){child[s]=new EventEmitter();child[s].destroy=()=>{};}const timers=[],calls=[];const scrub={exports:{}};runInNewContext(transformSync(sources.get(files[2]),{loader:'ts',format:'cjs'}).code,{module:scrub,exports:scrub.exports,process:{platform:'darwin'}});const c={Buffer,process:{platform:'darwin',env:{COVEN_CAVE_GIT_LONG_TIMEOUT_MS:'100',COVEN_CAVE_AUTH_TOKEN:'owned synthetic token',OWNED_VISIBLE:'yes'}},scrubSidecarInternalEnv:scrub.exports.scrubSidecarInternalEnv,MAX_GIT_BUFFER:64*1024*1024,spawn:(command,args,options)=>{calls.push({command,args:Array.from(args),options});return child;},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},terminateProcessTree:async()=>false};const code=take(files[1],['gitWithHooks'])+'\\n'+take(files[0],['childEnv','netTimeoutMs','timedOut','gitLong'])+'\\nglobalThis.call=gitLong;globalThis.isTimeout=timedOut;';runInNewContext(transformSync(code,{loader:'ts'}).code,c);const p=c.call('/owned/工具 repo',['push','origin','refs/heads/owned:refs/heads/owned']);return{child,timers,calls,isTimeout:c.isTimeout,outcome:p.then(v=>({ok:true,value:v}),e=>({ok:false,error:e}))};}\ntest('exact gitLong wrapper keeps normal result, explicit argv and secret scrub',async()=>{const h=setup();h.child.emit('close',0);assert.equal((await h.outcome).ok,true);assert.equal(h.timers[0].ms,100);assert.equal(h.calls.length,1);assert.equal(h.calls[0].options.env.COVEN_CAVE_AUTH_TOKEN,undefined);assert.equal(h.calls[0].options.env.OWNED_VISIBLE,'yes');assert.deepEqual(h.calls[0].args,['push','origin','refs/heads/owned:refs/heads/owned']);});\ntest('exact gitLong wrapper must expose timeout even if zero close follows cleanup',async()=>{const h=setup();h.timers[0].fn();h.child.emit('close',0);const result=await h.outcome;assert.equal(result.ok,false,'Successful wrapper result prevents callers entering their timeout catch/readback path');assert.equal(h.isTimeout(result.error),true);});\ntest('exact timeout error predicate retains existing nonzero-close path',async()=>{const h=setup();h.timers[0].fn();h.child.emit('close',null,'SIGKILL');const result=await h.outcome;assert.equal(result.ok,false);assert.equal(h.isTimeout(result.error),true);});\ntest.after(()=>{for(const[f,s]of sources)assert.equal(readFileSync(root+'/'+f,'utf8'),s);});\n"
+    }
+  ],
+  "lint": {
+    "command": "pnpm exec eslint src/lib/server/commit-rollback.ts",
+    "exitCode": 0,
+    "output": ""
+  },
+  "sourceTrace": [
+    "changes route:1174 awaits gitLong for commit; its catch inspects deskCommitLanded and invokes rollback when that check is falsy.",
+    "changes route:1119 rollback delegates to rollbackCommitStart; inspected helper contains checkout/read-tree/branch cleanup paths.",
+    "keyed-transaction-lock.ts:18-25 awaits the operation and releases its process-local gate in finally on either result.",
+    "A proposed rejection-only fix can therefore reach rollback/lock release without establishing native terminal cleanup. These paths were inspected, not executed."
+  ],
+  "requiredRepairProperty": "Coordinate terminal cleanup or a reviewed fenced outcome with callers before allowing rollback or subsequent repository mutations; preserve usable timely success and explicit private-index behavior. No new fence or runner is implemented.",
+  "limits": [
+    "Only an eight-line JSDoc block changes; all 18 top-level statement texts, all compiler directive counts and nonempty runtime emit are unchanged under recorded TypeScript options.",
+    "This is not independently attested Next bundle identity or a platform cleanup guarantee.",
+    "Counterexamples use controlled target spawn/streams/timers/cleanup and synthetic environment. No target Git, commit, rollback, push, hook, provider subprocess or host signal executes; existing analysis compilers may run their own services.",
+    "Existing real commit/hook suite remains unrun. No runtime dimension or Windows acceptance is promoted."
+  ],
+  "localDocumentationChange": true,
+  "runtimeImplementationChange": false,
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false,
+  "records": [
+    {
+      "id": "src/lib/server/commit-rollback.ts:49:19:call:1",
+      "file": "src/lib/server/commit-rollback.ts",
+      "sourceHash": "7dfd09574684f34ada881742bc4f33a7749d1b53e90c7ee0c53b7ad27c6dc71e",
+      "dependencyHash": "6338c999603c82689db1ac8c8af54c18c6bbe656a17e0a3c7fa14e97123fc2a2"
+    },
+    {
+      "id": "src/app/api/changes/route.ts:151:10:call:1",
+      "file": "src/app/api/changes/route.ts",
+      "sourceHash": "02699b454cfea818843efb638e361501b61773b40b65459c6a6d574a4e628b89",
+      "dependencyHash": "58985d60ed2a48e8e824264919a3845bae94eecb58ca85f0025de7b019e9ce6e"
+    }
+  ]
+}

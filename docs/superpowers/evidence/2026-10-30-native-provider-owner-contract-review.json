@@ -1,0 +1,42 @@
+{
+  "status": "proposed evidence/conformance handoff; not approved design or implementation",
+  "contract": "docs/superpowers/plans/2026-10-30-native-provider-owner-contract.md",
+  "contractSha256": "6a86f7253427ceb2ca07f5e283fe43b2eaa63c45ecdb600228bf22655bf21aac",
+  "originalObjectiveSha256": "808376f4094ccdb399d77b19fa350c48f13f1675ec76e05cf9decf2b4b9ec9ef",
+  "nativeSourceReference": {
+    "repository": "OpenCoven/coven",
+    "main": "aa7581e37099471cd7bc0b8c1ef21110ed5d07ca",
+    "file": "crates/coven-cli/src/pty_runner.rs",
+    "blob": "d70530b5a2736db323a900a8aa66993a9c81e62b",
+    "sha256": "982a9b3c60cb8ded0d902ed01c161fe21c51d935e775d64a4c8c9f94939ca5bc",
+    "meaning": "Read-only source pin; no new native candidate build/execution or installed binary qualification."
+  },
+  "builderCheck": {
+    "actor": "native_contract_builder_check",
+    "kind": "fresh read-only native-lifecycle builder review",
+    "result": "Nothing important left unanswered for proposed evidence/conformance handoff scope.",
+    "notApproved": [
+      "native scope",
+      "wire protocol",
+      "containment backend",
+      "implementation",
+      "platform acceptance"
+    ]
+  },
+  "scope": {
+    "completeOriginalGoalRetained": true,
+    "noNewRunner": true,
+    "separatelyOwned6305Preserved": true,
+    "nativeSourceModified": false,
+    "upstreamOwnerContacted": false,
+    "receivingExecutionLeaseEstablished": false,
+    "commitPushMergeAuthorized": false
+  },
+  "checks": {
+    "allLocalReceiptLinksExist": true,
+    "paragraphPreflightPassed": true,
+    "nativeSourceHashMatched": true
+  },
+  "delivery": "recorded-only in owned Cave worktree; no upstream message/acknowledgement/implementation",
+  "nextStep": "Resolve the already-requested native scope decision against this contract, reconcile owner execution, and qualify retained identity, bounded drain, trusted terminal proof and complete supported-platform containment before restoring normal cleanup-qualified results. Continue independent Cave work meanwhile."
+}

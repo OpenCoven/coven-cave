@@ -1,0 +1,83 @@
+{
+  "status": "partial-owned-loopback-http-transport-qualification",
+  "observedAt": "2026-10-31T08:16:53.702Z",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "runtime": {
+    "node": "v24.22.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "27.0.0",
+    "maxHeaderSize": 16384
+  },
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "/tmp/6303-x-listener-native-qualification.mjs"
+  ],
+  "existingCommand": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "src/lib/server/x-oauth-listener.behavior.test.ts"
+  ],
+  "sourceSha256": {
+    "src/lib/server/x-oauth.ts": "f89b227ecbfcf988f558441c69abdb11dd403090ba346f18f14ccd4c4b2f1517",
+    "src/lib/server/x-oauth-listener.behavior.test.ts": "b38c5286433e90775393d26e3c9ab62ce210ffc95f787dc7ab48760e25d5c253"
+  },
+  "record": {
+    "id": "src/lib/server/x-oauth.ts:109:20:call:1",
+    "file": "src/lib/server/x-oauth.ts",
+    "sourceHash": "f89b227ecbfcf988f558441c69abdb11dd403090ba346f18f14ccd4c4b2f1517",
+    "dependencyHash": "056ef2b5ea13468f94778aca650c96a9291cbdf76d9d4e98462de2706e1a9053"
+  },
+  "native": {
+    "tests": 3,
+    "pass": 3,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "exitCode": 0,
+    "stdout": "TAP version 13\n# Subtest: owned Darwin X transport rejects headers above the running Node parser budget before callback dispatch\nok 1 - owned Darwin X transport rejects headers above the running Node parser budget before callback dispatch\n  ---\n  duration_ms: 87.53175\n  type: 'test'\n  ...\n# Subtest: owned Darwin X transport close releases a partial-header connection and allows exclusive same-port rebind\nok 2 - owned Darwin X transport close releases a partial-header connection and allows exclusive same-port rebind\n  ---\n  duration_ms: 511.958625\n  type: 'test'\n  ...\n# Subtest: owned Darwin X transport repeated close joins one shutdown for an unfinished response and releases the port\nok 3 - owned Darwin X transport repeated close joins one shutdown for an unfinished response and releases the port\n  ---\n  duration_ms: 507.422292\n  type: 'test'\n  ...\n1..3\n# tests 3\n# suites 0\n# pass 3\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 1286.206542\n",
+    "stdoutSha256": "2d0f8fbaf3ff9e87153b5cf20d3963ac123ce9f83a3c6452b763d386ad8ee9a3"
+  },
+  "existing": {
+    "tests": 3,
+    "pass": 3,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "exitCode": 0,
+    "stdout": "TAP version 13\n# Subtest: X OAuth listener close drains an unfinished owned response within a finite deadline\nok 1 - X OAuth listener close drains an unfinished owned response within a finite deadline\n  ---\n  duration_ms: 551.693084\n  type: 'test'\n  ...\n# Subtest: X OAuth graceful close preserves the current callback response\nok 2 - X OAuth graceful close preserves the current callback response\n  ---\n  duration_ms: 21.728042\n  type: 'test'\n  ...\n# Subtest: X OAuth listener refuses excess connections while admitted clients remain live\nok 3 - X OAuth listener refuses excess connections while admitted clients remain live\n  ---\n  duration_ms: 8.931167\n  type: 'test'\n  ...\n1..3\n# tests 3\n# suites 0\n# pass 3\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 801.632333\n",
+    "stdoutSha256": "f0a590b416753a61a879cf4cec27f745f2e5a1f20b15c7ced9fbc66a08fd40ab"
+  },
+  "firstInvocation": {
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "--test-reporter=tap",
+      "src/lib/server/x-oauth-listener.behavior.test.ts"
+    ],
+    "exitCode": 1,
+    "classification": "fixture invocation error before test execution: tsx is not installed; no dependency installed, corrected to repository native Node type stripping",
+    "stdout": "TAP version 13\n# node:internal/modules/package_json_reader:331\n#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n#         ^\n# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'tsx' imported from /Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/\n#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)\n#     at packageResolve (node:internal/modules/esm/resolve:784:25)\n#     at moduleResolve (node:internal/modules/esm/resolve:873:18)\n#     at defaultResolve (node:internal/modules/esm/resolve:1006:11)\n#     at \\#cachedDefaultResolve (node:internal/modules/esm/loader:705:20)\n#     at \\#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)\n#     at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)\n#     at \\#resolve (node:internal/modules/esm/loader:687:17)\n#     at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)\n#     at node:internal/modules/esm/loader:636:32 {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v24.22.0\n# Subtest: src/lib/server/x-oauth-listener.behavior.test.ts\nnot ok 1 - src/lib/server/x-oauth-listener.behavior.test.ts\n  ---\n  duration_ms: 36.935792\n  type: 'test'\n  location: '/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/x-oauth-listener.behavior.test.ts:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 41.232542\n"
+  },
+  "reproductionSource": "import assert from 'node:assert/strict';\nimport {readFileSync} from 'node:fs';\nimport {createHash} from 'node:crypto';\nimport {createRequire} from 'node:module';\nimport {createContext,runInContext} from 'node:vm';\nimport {createServer,maxHeaderSize} from 'node:http';\nimport {createConnection} from 'node:net';\nimport {once} from 'node:events';\nimport test from 'node:test';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery';\nconst require=createRequire(root+'/package.json');const ts=require('typescript'),{transformSync}=require('esbuild');\nconst sourceName=root+'/src/lib/server/x-oauth.ts';const before=readFileSync(sourceName);const sha=b=>createHash('sha256').update(b).digest('hex');\nfunction transport(){\n const source=before.toString('utf8'),ast=ts.createSourceFile('x-oauth.ts',source,ts.ScriptTarget.Latest,true);const names=new Set(['defaultListen','callbackHtml']);const selected=ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&names.has(n.name?.text));assert.equal(selected.length,2);\n let server;const module={exports:{}};runInContext(transformSync(selected.map(n=>n.getText(ast)).join('\\n')+'\\nexport {defaultListen};',{loader:'ts',format:'cjs'}).code,createContext({module,exports:module.exports,setTimeout,clearTimeout,createServer(...args){server=createServer(...args);return server;}}));return {listen:module.exports.defaultListen,server:()=>server};\n}\nasync function bounded(promise,ms=2000){let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Owned fixture deadline exceeded')),ms);})]);}finally{clearTimeout(timer);}}\nasync function setup(onRequest){const h=transport();const listener=await h.listen({host:'127.0.0.1',port:0,onRequest});const address=h.server().address();assert.equal(address.address,'127.0.0.1');assert.ok(address.port>0);return {...h,listener,address};}\nasync function client(port){const socket=createConnection({host:'127.0.0.1',port});socket.on('error',()=>{});await bounded(once(socket,'connect'));return socket;}\nasync function rebind(port){const server=createServer();try{server.listen({host:'127.0.0.1',port,exclusive:true});await bounded(once(server,'listening'));assert.equal(server.address().port,port);}finally{await new Promise(resolve=>server.close(resolve));}}\n\ntest('owned Darwin X transport rejects headers above the running Node parser budget before callback dispatch',{timeout:5000},async()=>{\n let calls=0;const h=await setup(async()=>{calls++;});let socket;try{socket=await client(h.address.port);let response='';const ended=new Promise(resolve=>{socket.on('data',b=>{response+=b.toString('ascii');assert.ok(response.length<4096);});socket.once('close',resolve);});socket.write('GET /owned HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nX-Owned: '+'x'.repeat(maxHeaderSize+1024)+'\\r\\n\\r\\n');await bounded(ended);assert.match(response,/^HTTP\\/1\\.1 431 /);assert.equal(calls,0);}finally{socket?.destroy();await bounded(h.listener.close());h.server().closeAllConnections();}assert.equal(sha(readFileSync(sourceName)),sha(before));\n});\ntest('owned Darwin X transport close releases a partial-header connection and allows exclusive same-port rebind',{timeout:5000},async()=>{\n let calls=0;const h=await setup(async()=>{calls++;});let socket;try{socket=await client(h.address.port);const closed=new Promise(resolve=>socket.once('close',resolve));socket.write('GET /owned HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\n');await bounded(h.listener.close(),2000);await bounded(closed);assert.equal(calls,0);assert.equal(h.server().listening,false);await rebind(h.address.port);}finally{socket?.destroy();h.server().closeAllConnections();h.server().close();}assert.equal(sha(readFileSync(sourceName)),sha(before));\n});\ntest('owned Darwin X transport repeated close joins one shutdown for an unfinished response and releases the port',{timeout:5000},async()=>{\n let admitted;const reached=new Promise(resolve=>admitted=resolve);const h=await setup(async()=>{admitted();});let socket;try{socket=await client(h.address.port);const closed=new Promise(resolve=>socket.once('close',resolve));socket.write('GET /owned HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\n\\r\\n');await bounded(reached);const first=h.listener.close(),second=h.listener.close();assert.equal(first,second);await bounded(first);await bounded(closed);await rebind(h.address.port);}finally{socket?.destroy();h.server().closeAllConnections();h.server().close();}assert.equal(sha(readFileSync(sourceName)),sha(before));\n});\n",
+  "reproductionSourceSha256": "1a4f11fbc882cbdc79061e4c698a84531c8eb3de849ba217e71354a31a9d5cf7",
+  "observations": [
+    "The extracted production transport binds only the supplied ephemeral 127.0.0.1 address in these fixtures.",
+    "The running Node16384-byte header budget rejects an oversized header with431 before callback dispatch; observed response remains below4096bytes.",
+    "Closing with partial headers destroys the owned connection and releases its exact ephemeral port for an exclusive loopback rebind.",
+    "Repeated close returns the same shutdown promise while an unfinished owned response is pending; connection close and exclusive port rebind complete.",
+    "Existing actual-loopback cases retain graceful callback HTML, unfinished-response close and16-connection admission behavior."
+  ],
+  "limits": [
+    "Qualification uses exact extracted defaultListen/callbackHtml production functions transpiled by the worktree compiler, with Node HTTP/net. It does not load the OAuth service, credentials or any remote provider.",
+    "Six existing-behavior passes are supporting evidence, not a newly failing-first repair or full eight-dimension acceptance. No producer code changed.",
+    "Owned loopback addresses and ephemeral ports only. No unrelated listener, native process signalling, installed provider or user state touched.",
+    "Node header default is observed for this exact runtime; application runtime overrides, body limits, full protocol/CPU/heap bounds, Windows/Linux and native loopback permission assumptions remain unqualified.",
+    "Observed fixture deadlines do not prove hard kernel scheduling, total listener lifetime, active OAuth exchange cancellation or complete service shutdown."
+  ]
+}

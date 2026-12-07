@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { performance } from "node:perf_hooks";
 import { test } from "node:test";
 import { inspectDaemonAddress, reportsDaemonAddressInUse } from "./daemon-socket-occupancy.ts";
 
@@ -115,3 +116,75 @@ assert.equal(
 );
 
 console.log("daemon-socket-occupancy.test.ts: ok");
+
+for (const event of ["connect", "ECONNREFUSED", "ENOENT"]) {
+  test(`late ${event} cannot admit an occupancy verdict before the timer runs`, async (t) => {
+    let now = 100;
+    t.mock.method(performance, "now", () => now);
+    const socket = fakeSocket();
+    const result = await inspectDaemonAddress({
+      socketPath: "/owned-fixture-only.sock",
+      timeoutMs: 10,
+      connectImpl: () => {
+        now = 111;
+        queueMicrotask(() => event === "connect" ? socket.emit("connect") : socket.emit("error", connectError(event)));
+        return socket;
+      },
+    });
+    assert.equal(result, "unknown", "elapsed budget wins even when the timer callback has not run");
+    assert.equal(socket.destroyed, true);
+  });
+}
+
+for (const timeoutMs of [0, -1, 0.5, NaN, Infinity, -Infinity, 2_147_483_648]) {
+  test(`invalid occupancy budget ${timeoutMs} refuses before connecting`, async () => {
+    let connections = 0;
+    const result = await inspectDaemonAddress({
+      socketPath: "/owned-fixture-only.sock",
+      timeoutMs,
+      connectImpl: () => {
+        connections++;
+        const socket = fakeSocket();
+        queueMicrotask(() => socket.emit("connect"));
+        return socket;
+      },
+    });
+    assert.equal(result, "unknown");
+    assert.equal(connections, 0, "invalid budgets must not create a connection or rely on timer coercion");
+  });
+}
+
+for (const elapsed of [9, 10]) {
+  test(`occupancy verdict at elapsed ${elapsed} respects the exact deadline`, async (t) => {
+    let now = 100;
+    t.mock.method(performance, "now", () => now);
+    const socket = fakeSocket();
+    const result = await inspectDaemonAddress({
+      socketPath: "/owned-fixture-only.sock",
+      timeoutMs: 10,
+      connectImpl: () => {
+        now += elapsed;
+        queueMicrotask(() => socket.emit("connect"));
+        return socket;
+      },
+    });
+    assert.equal(result, elapsed < 10 ? "occupied" : "unknown");
+    assert.equal(socket.destroyed, true);
+  });
+}
+
+for (const timeoutMs of [1, 2_147_483_647]) {
+  test(`valid occupancy budget endpoint ${timeoutMs} still permits a prompt result`, async (t) => {
+    t.mock.method(performance, "now", () => 100);
+    const socket = fakeSocket();
+    assert.equal(await inspectDaemonAddress({
+      socketPath: "/owned-fixture-only.sock",
+      timeoutMs,
+      connectImpl: () => {
+        queueMicrotask(() => socket.emit("connect"));
+        return socket;
+      },
+    }), "occupied");
+    assert.equal(socket.destroyed, true);
+  });
+}

@@ -1,0 +1,60 @@
+{
+  "status": "partial per-caller OpenClaw registry wait cancellation; runtime boundary unverified",
+  "sourceSha256": {
+    "src/lib/openclaw-bridge.ts": "5b26ed71feb069cfb0bc8efc3ca8fdf571ca49e5ea2265a81210eff26c007d7c",
+    "src/lib/openclaw-bridge.shared-wait.test.ts": "47245a0750d3fb92b2be22fa275116afce75a4d346d7ecc80d86e46335339f19",
+    "src/lib/openclaw-bridge.boundary.test.ts": "b98c92633946e6f3ef0010c90ebe13c324e45c51a418798ccc1488b001fd73d4",
+    "src/app/api/harnesses/route.ts": "8bd6328c3d3a3d391e4704c170a166a7e2d699909af9a00fbc6e9af405959f5e",
+    "src/app/api/harnesses/route.probe.test.ts": "14c496dae4ca3ec1bd86511a292edb0867dae7406389c0803492715672bce8ce",
+    "src/app/api/harnesses/route.test.ts": "888345c98fb44e3f6fff1fa73f262831307748effe3cd0500524c84190fbb1a9",
+    ".github/workflows/windows-startup.yml": "211f427eaf84ce17622121dfae2eaf25fbadca19c517c9e3cf810a64366a5761"
+  },
+  "priorReceipt": {
+    "path": "docs/superpowers/evidence/2026-10-30-openclaw-registry-boundary-macos.json",
+    "sha256": "180e0ae70e2b8701b9645109a0fd911ecdfd318c6beeb377fa7d81c105d4ee18"
+  },
+  "firstFailures": [
+    {
+      "tests": 4,
+      "pass": 0,
+      "fail": 4,
+      "log": "\u2716 OpenClaw shared registry pre-abort avoids worker admission (2.482375ms)\n\u2716 OpenClaw aborted waiter preserves another waiter and shared cache (1.248417ms)\n\u2716 OpenClaw aborted waiter consumes later shared rejection and allows retry (1.373583ms)\n\u2716 OpenClaw pre-abort refuses a warm cache without modifying it (0.9485ms)\n\u2139 tests 4\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 4\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 317.283375\n\n\u2716 failing tests:\n\ntest at src/lib/openclaw-bridge.shared-wait.test.ts:16:1\n\u2716 OpenClaw shared registry pre-abort avoids worker admission (2.482375ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.shared-wait.test.ts:16:210)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/openclaw-bridge.shared-wait.test.ts:17:1\n\u2716 OpenClaw aborted waiter preserves another waiter and shared cache (1.248417ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  false !== true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.shared-wait.test.ts:17:296)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/openclaw-bridge.shared-wait.test.ts:18:1\n\u2716 OpenClaw aborted waiter consumes later shared rejection and allows retry (1.373583ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  false !== true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.shared-wait.test.ts:18:412)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/openclaw-bridge.shared-wait.test.ts:19:1\n\u2716 OpenClaw pre-abort refuses a warm cache without modifying it (0.9485ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.shared-wait.test.ts:19:223)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+    },
+    {
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "log": "\u2716 harness GET releases cancelled OpenClaw registry wait (16.373125ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 315.711\n\n\u2716 failing tests:\n\ntest at src/app/api/harnesses/route.probe.test.ts:75:1\n\u2716 harness GET releases cancelled OpenClaw registry wait (16.373125ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + undefined\n  - AbortSignal {\n  -   Symbol(events.maxEventTargetListeners): 0,\n  -   Symbol(events.maxEventTargetListenersWarned): false,\n  -   Symbol(kAborted): false,\n  -   Symbol(kComposite): false,\n  -   Symbol(kEvents): SafeMap(0) [Map] {},\n  -   Symbol(kHandlers): undefined,\n  -   Symbol(kReason): undefined\n  - }\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/harnesses/route.probe.test.ts:80:26)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: {},\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+    }
+  ],
+  "verification": {
+    "command": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test src/lib/openclaw-bridge.shared-wait.test.ts src/lib/openclaw-bridge.boundary.test.ts src/lib/openclaw-bridge.test.ts src/lib/openclaw-bin.test.ts src/app/api/harnesses/route.probe.test.ts src/app/api/harnesses/route.test.ts",
+    "environment": "Explicit isolated temporary HOME/Coven state/Vault paths and minimal env.",
+    "tests": 28,
+    "pass": 28,
+    "fail": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "windowsWiring": {
+    "localPlatform": "darwin",
+    "selectedTests": 79,
+    "pass": 79,
+    "fail": 0,
+    "skipped": 0,
+    "exactTapValidation": true,
+    "semanticCheckExit": 0,
+    "actionlintExit": 0,
+    "actualWindows": false
+  },
+  "review": "Static reviewer found no important scoped cancellation/cache ownership defect; no reviewer execution.",
+  "limits": [
+    "Actual cache/coalescing function and handler/count helper with controlled registry workers; no real OpenClaw, Vault, CLI discovery or user-state operation.",
+    "One caller releases only its wait; the global shared query continues for other callers/cache. This is not worker cancellation or native cleanup proof.",
+    "Shared failure still rejects non-cancelled waiters and releases inflight ownership for retry.",
+    "Cache TTL still uses Date.now; clock-jump behavior is unqualified.",
+    "Cold import/environment duration, normal-exit descendants, full-route/worker completion and Windows acceptance remain unverified."
+  ]
+}

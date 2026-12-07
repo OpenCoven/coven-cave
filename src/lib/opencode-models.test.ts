@@ -36,7 +36,7 @@ assert.equal(
 assert.match(serverSource, /MAX_MODEL_LIST_OUTPUT_BYTES/, "OpenCode inventory has a hard response-size budget");
 assert.match(
   serverSource,
-  /listOpenCodeModels\(familiarId\?: string \| null\)[\s\S]*?openCodeSpawnEnv\(familiarId\)/,
+  /listOpenCodeModels\(\s*familiarId\?: string \| null,[\s\S]*?openCodeSpawnEnv\(familiarId\)/,
   "model discovery uses the same familiar-scoped vault environment as a chat run",
 );
 assert.match(

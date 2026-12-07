@@ -212,13 +212,18 @@ export async function extractSafeZip(archive: Buffer, destination: string): Prom
     let data: Buffer;
     if (method === 0) data = compressed;
     else if (method === 8) {
-      try { data = inflateRawSync(compressed, { maxOutputLength: MAX_EXPANDED_BYTES }); }
+      // The declared size is already charged against the archive-wide budget.
+      // Bound this decode before checking equality; do not inflate a lying
+      // tiny entry up to the entire archive budget first. zlib needs a
+      // positive limit even for a valid empty deflate stream.
+      try { data = inflateRawSync(compressed, { maxOutputLength: Math.max(1, uncompressedSize) }); }
       catch { throw archiveError("zip entry could not be decompressed"); }
     } else {
       throw archiveError("zip uses an unsupported compression method");
     }
     if (data.length !== uncompressedSize) throw archiveError("zip entry size does not match its header");
-    await writeArchiveEntry(destination, name, data, directory);
+    // ZIP directory entries need traversal rights on POSIX hosts too.
+    await writeArchiveEntry(destination, name, data, directory, directory ? 0o755 : 0o644);
     offset = nameEnd + extraLength + commentLength;
   }
 }

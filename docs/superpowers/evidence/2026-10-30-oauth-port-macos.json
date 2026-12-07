@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "status": "supporting-evidence-only",
+  "boundary": "codex-oauth-port-preflight",
+  "base": "53c726c66d31bdbb45f7fba88d4f60d55ceb8872",
+  "sourceSha256": {
+    "src/lib/server/codex-oauth-port.ts": "05a660d8c07ceefd5907a5e240c91015460141616df1ec071f4cf0eb125c3b2f",
+    "src/lib/server/codex-oauth-port.behavior.test.ts": "a6a45ca62d201a147bdf3789772335f4ce735fcbab6d432bae551f231a09bbf9",
+    "src/app/api/onboarding/codex-port-preflight/route.ts": "2ff0878493e076178eac09026359c59eea87825a83b23e24c8d71139521ba86b",
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts": "c77670d0012008cbd327f804a835f1fcd9806686af1a458e33d4d7e0d7206da1",
+    "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+    "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1",
+    "tsconfig.json": "df31c428fb6341fad432a85af424a3cc89939854103e16f87a462743f91e6e1d",
+    ".github/workflows/windows-startup.yml": "f5883e2e112b071bd7caed6acd6e8397801c4efd97e00d0060caefa8bfd33ec0"
+  },
+  "sourceUnchangedDuringRun": true,
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "src/lib/server/codex-oauth-port.behavior.test.ts",
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts"
+  ],
+  "startedAt": "2026-10-30T08:34:38.682719+00:00",
+  "finishedAt": "2026-10-30T08:34:39.101883+00:00",
+  "platform": "Darwin",
+  "actualWindowsExecuted": false,
+  "tests": 7,
+  "testNames": [
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts",
+    "OAuth port bind EPERM cannot certify a free port",
+    "OAuth port bind EADDRNOTAVAIL cannot certify a free port",
+    "OAuth port bind ENOBUFS cannot certify a free port",
+    "OAuth port synchronous listen failure remains unavailable without rejecting",
+    "A codex-looking descriptor alone cannot authorize terminating a port holder",
+    "OAuth preflight response explains unverified ownership for a codex-looking holder"
+  ],
+  "exitCode": 0,
+  "stdoutSha256": "60bfe585648087982a4cbb853c332c253c10849a236321881d11d0fe1d0ed6e8",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "coverage": "actual helper/route code with synthetic net, process and NextResponse edges; no real auth, bind, process lookup or signals",
+  "residuals": [
+    "Bind lifecycle deadline/cancellation/close-error handling remain unqualified.",
+    "lsof/ps environment, output, PID parsing and native executable provenance remain unqualified.",
+    "Native OS/Windows behavior and endpoint ownership/ACL are not qualified by mocks.",
+    "No owned-process receipt exists; this preflight no longer terminates holders."
+  ]
+}

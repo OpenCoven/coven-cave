@@ -1,0 +1,31 @@
+{
+  "checkExit": 0,
+  "strictProofExit": 1,
+  "wiringExit": 0,
+  "manifestSha256": "ab580052da3073c60f7646c468d70a0c0b274e7cac0e5cc1cd5935a55bf3f7b2",
+  "check": {
+    "discovered": 65636,
+    "invalid": [],
+    "unverified": 65620,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strict": {
+    "discovered": 65636,
+    "invalid": [],
+    "unverified": 65620,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "explicitContracts": 37,
+  "verifiedRuntimeBoundaries": 0,
+  "scope": "registration/binding only; native fixture is partial path/argv/supplied-environment evidence"
+}

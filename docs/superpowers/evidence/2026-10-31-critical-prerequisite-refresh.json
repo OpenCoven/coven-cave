@@ -1,0 +1,76 @@
+{
+  "observedAt": "2026-10-31T12:35:02.211909+00:00",
+  "status": "external-prerequisites-unchanged-completion-blocked",
+  "upstream": {
+    "coven": {
+      "commit": "939f413fc756dde0dc1304b7f3c3e37f8c123215",
+      "commitDate": "2026-10-31T08:27:19Z",
+      "path": "crates/coven-cli/src/pty_runner.rs",
+      "blob": "cf24d41c98e41ef7af7bb350adeeb3e5aa2775a5",
+      "sourceSha256": "db27517aea81a76b044c00750b0868b930a37e9e11c56ca65afca83bc63a5037",
+      "bytes": 428702,
+      "retrieval": "GitHub REST contents at exact fetched commit; not an unpinned main attribution"
+    },
+    "sdk": {
+      "commit": "89685543a62008533237478c31ecce565798ddf6",
+      "commitDate": "2026-10-24T07:38:22Z",
+      "path": "packages/coven/src/transport-windows.ts",
+      "blob": "f6738c0d606ca4cf1c52c9990f1fb6fb6782259f",
+      "sourceSha256": "c5c61e80b4851936a9b7085d0e33c90ea4a2bb44132eb7be75b60ca784cdc13f",
+      "bytes": 7396,
+      "retrieval": "GitHub REST contents at exact fetched commit; not an unpinned main attribution"
+    }
+  },
+  "retainedDevelopmentArtifact": {
+    "path": "/tmp/6303-current-provider-ejc0wh4x/target/debug/coven",
+    "sha256": "13afb67819b6e82a116cc1cca9e034ee4edcf22f6d7df7892de263c52fc63761",
+    "sourceFileMatchesCurrentInspectedFile": true,
+    "wholeCurrentMainBuildOrAcceptance": false,
+    "executedThisRefresh": false
+  },
+  "windowsExecution": {
+    "selfHostedRunners": 0,
+    "hostedPrivateCapacity": "unknown",
+    "toolMetadataSearch": "Windows, PowerShell, remote execution, VM terms; only media-specific Linux shell among execution matches",
+    "authorizedWindowsExecutor": "none found",
+    "foreign5981Vm": "not inspected, resumed, installed or modified"
+  },
+  "separatelyOwned6305": {
+    "state": "open",
+    "draft": true,
+    "head": "b9d11f6cce68075b973370a5fcea8f3770ebb52a",
+    "updatedAt": "2026-10-31T09:09:51Z",
+    "mutated": false
+  },
+  "canonicalCommentIds": [
+    6542677339,
+    6543240733,
+    6543399445
+  ],
+  "approvalEvidence": "No new canonical owner/approval comment. Existing local async design questions have no user reply in this turn.",
+  "requiredUnblocks": [
+    {
+      "actor": "Maintainer/native-provider owner",
+      "nextStep": "Authorize and deliver a reviewed ownership/containment contract through the existing provider seam; retain usable normal results and rerun current failing native fixtures.",
+      "scopeConstraint": "No daemon/native source modification under current Cave-only authority."
+    },
+    {
+      "actor": "Maintainer/Windows lane owner",
+      "nextStep": "Designate the native adapter owner and provide an authorized Windows prototype/execution lane for exact connected-handle owner/ACL/server identity tests.",
+      "scopeConstraint": "No foreign VM takeover, unchecked IPC fallback or hosted execution claim."
+    },
+    {
+      "actor": "User/design reviewer",
+      "nextStep": "Review the concrete Git environment design already presented for approval.",
+      "scopeConstraint": "No product implementation, commit, push or merge inferred from this refresh."
+    }
+  ],
+  "remainingIndependentWork": "Inventory and per-boundary qualification remain incomplete. This external refresh alone does not prove an impasse for every independent audit task.",
+  "limits": [
+    "Only inspected source files are compared; no whole-repository SDK binding absence or whole-main binary attestation.",
+    "Zero self-hosted runners does not prove zero GitHub-hosted/private capacity.",
+    "Source equality preserves relevance of pinned negative evidence; it is not fresh execution or cleanup proof."
+  ],
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

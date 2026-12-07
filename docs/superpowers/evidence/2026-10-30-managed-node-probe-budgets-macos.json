@@ -1,0 +1,118 @@
+{
+  "status": "partial; all eight boundary dimensions unverified",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "sourceSha256": {
+    "src/lib/server/managed-node-toolchain.ts": "4837c07aa6d7d2208feef864729c086251edd65b9a3e1b0102598a6c58c15f9b",
+    "src/lib/server/managed-node-toolchain.boundary.test.ts": "d17081816b822a39294bd2048fe5af499eb78a29088bdd181241a09786c2b991",
+    "src/lib/server/managed-node-toolchain.test.ts": "d0be9f375d94006c8f74743802b924a5adbb639ce2e5da41076b56719e83af2e",
+    ".github/workflows/windows-startup.yml": "fb6917813de6426828ef89caea8d1788c1a89f721bffb8f9884f8699056daa6f"
+  },
+  "firstFailure": {
+    "cases": 4,
+    "pass": 1,
+    "fail": 3,
+    "log": "/tmp/6303-managed-probe-actual-red.log",
+    "coverage": "late successful completion, combined decoded overflow, actual owned Node producer exceeding collector budget"
+  },
+  "focused": {
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "--experimental-strip-types",
+      "--test",
+      "--test-reporter=tap",
+      "src/lib/server/managed-node-toolchain.boundary.test.ts"
+    ],
+    "environment": {
+      "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+      "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+      "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+      "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exitCode": 0
+  },
+  "publicCompatibility": {
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "--import",
+      "./scripts/test-alias-register.mjs",
+      "--test",
+      "--test-reporter=tap",
+      "--test-name-pattern=managed Node probe|managed Node spawn|managed Node paths|managed Node root",
+      "src/lib/server/managed-node-toolchain.test.ts"
+    ],
+    "environment": {
+      "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+      "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+      "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+      "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exitCode": 0
+  },
+  "controlledWorkflowSelection": {
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "--experimental-strip-types",
+      "--test",
+      "--test-reporter=tap",
+      "src/app/api/onboarding/ssh-check/route.behavior.test.ts",
+      "src/app/api/onboarding/ssh-check/route.test.ts",
+      "src/app/api/hosts/route.probe-environment.test.ts",
+      "src/app/api/hosts/route.admission.test.ts",
+      "src/app/api/harnesses/route.probe.test.ts",
+      "src/lib/codex-runtime-availability.boundary.test.ts",
+      "src/app/api/chat/send/codex-preflight-stop.behavior.test.ts",
+      "src/app/api/chat/send/local-codex-preflight-stop.behavior.test.ts",
+      "src/app/api/chat/send/harness-routing-codex-preflight.test.ts",
+      "src/lib/openclaw-bridge.boundary.test.ts",
+      "src/lib/openclaw-bridge.shared-wait.test.ts",
+      "src/lib/server/local-codex-backends.boundary.test.ts",
+      "src/lib/server/local-codex-backends.shared-wait.test.ts",
+      "src/lib/server/cli-runtime-models.boundary.test.ts",
+      "src/lib/server/cli-runtime-models.shared-wait.test.ts",
+      "src/lib/server/grok-models.boundary.test.ts",
+      "src/lib/server/managed-node-toolchain.boundary.test.ts"
+    ],
+    "environment": {
+      "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+      "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+      "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+      "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exitCode": 0,
+    "platform": "Darwin; not Windows acceptance"
+  },
+  "typecheck": {
+    "firstExitCode": 2,
+    "firstFailure": "fixture environment missing required NODE_ENV",
+    "retryExitCode": 0
+  },
+  "lintExitCode": 0,
+  "actionlintExitCode": 0,
+  "clockCheckExitCode": 0,
+  "review": "No important defect reported; read-only reviewer did not execute tests. Final test-only typing adjustment adds NODE_ENV=test and explicit utf8 encoding.",
+  "logs": {
+    "/tmp/6303-managed-probe-actual-red.log": "b30630b62d5bbc003204e61da584b2350288825543d9f6e62fdcbaee458b1d53",
+    "/tmp/6303-managed-probe-green.log": "8d81b6690b98ebe4931feba7dff5b0202be2525785da50e1b20ff7298fd6807c",
+    "/tmp/6303-managed-probe-public.log": "daa6cbc510200f4d02139ae5a723205e725ee914f604b0bdc45ba88013b63946",
+    "/tmp/6303-managed-windows-selection-final.log": "37b6835c5674657b6d1cd02d50cdeed3dcb285f506c7272419936a39ae1b635d",
+    "/tmp/6303-managed-probe-typecheck.log": "e838d81b25eb686ffb4598f03df12c4f957cae66a2b7ca83b668eb2d23be5caf",
+    "/tmp/6303-managed-probe-typecheck-retry.log": "0fa75881b542f6f317af3fb0b56a1a12e2a6980317e36f68ea6c6fa19df98f52",
+    "/tmp/6303-managed-probe-lint-final.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "limits": [
+    "No installed runtime, installer, real-user state or credentials used; one owned process.execPath output producer executed.",
+    "Monotonic guard refuses late success; it does not preempt synchronous stalls or prove total installation deadline.",
+    "execFile maxBuffer is per stream (64KiB each); combined decoded64KiB refusal occurs after collection. No combined raw streaming or heap hard-limit claim.",
+    "Root timeout/collector kill does not prove descendants or retirement. No caller cancellation implemented.",
+    "No actual Windows or Linux execution. Full repository suite not executed: it includes unrelated installed-provider/state/native boundaries not admitted for this fixture run."
+  ]
+}

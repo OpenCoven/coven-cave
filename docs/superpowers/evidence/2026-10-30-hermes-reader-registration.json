@@ -1,0 +1,42 @@
+{
+  "sourceSha256": {
+    "src/lib/server/hermes-models.ts": "2b5715ca2df16a7384e12b5f43d90fd5c775e7546d94442be2f7008512138bab",
+    "scripts/process-boundary-inventory.json": "3e066b7e78fdd72ce2fbe10cedaa5d2a75c8bcfdab8cd8961a04a782b4cf8c08",
+    "docs/superpowers/evidence/2026-10-30-hermes-bounded-reader-macos.json": "2456c1f072012b6262c1d280ed9b6e8188ee3028d01bbcaad747b2c10b26a3df"
+  },
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 65543,
+      "invalid": [],
+      "unverified": 65527,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 65543,
+      "invalid": [],
+      "unverified": 65527,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "units": 4824,
+  "wrapperRecords": 9424,
+  "explicitContracts": 33,
+  "verifiedSourceOnly": 16,
+  "unverifiedRuntimeAndDiscovery": 17,
+  "newExplicitBoundary": "src/lib/server/hermes-models.ts:97:28:call:1",
+  "limits": "Supporting response-consumer evidence does not discharge full runtime dimensions, physical concurrency/cleanup, exhaustiveness or actual platform acceptance."
+}

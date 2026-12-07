@@ -1,0 +1,48 @@
+{
+  "status": "partial host-registration admission repair; all runtime dimensions unverified",
+  "sourceSha256": {
+    "src/app/api/hosts/route.ts": "6a9ab0f05383b32ba5aee7279b3666c07097442d92ae25a9e2f8b2ceb9b3eed8",
+    "src/app/api/hosts/route.admission.test.ts": "6677ad9ba0dbba6ac256aab31546fb7edf5464093ac9a383fb215d341f0e8169",
+    "src/app/api/hosts/route.probe-environment.test.ts": "792e03b9407281f7e8fc01f128a466d50e2da6c5e05affc02e2de1ccff099b03",
+    "src/lib/voice/bounded-json.ts": "7494cedecba726199e1f55416a1f44b508b0eb62cf13e685a1809c7e4396aca9",
+    ".github/workflows/windows-startup.yml": "ed70b6646941abe60de27b395632944b7e3e45162ec0f57d209849feaa99924f"
+  },
+  "priorReceipt": {
+    "path": "docs/superpowers/evidence/2026-10-30-host-registry-cancel-macos.json",
+    "sha256": "b59c0359440192fd77ae90ecb83291eb5a7d41c044f9dca3815eeb4f18a7bdca"
+  },
+  "firstFailure": {
+    "tests": 6,
+    "pass": 2,
+    "fail": 4,
+    "log": "\u2716 host registration refuses null before probing (11.291834ms)\n\u2714 host registration refuses [] before probing (0.858709ms)\n\u2716 host registration refuses oversized body before probing (1.469ms)\n\u2716 host registration refuses pre-abort before parsing or probing (0.79525ms)\n\u2716 host registration refuses persistence after cancellation during config load (3.574584ms)\n\u2714 host registration preserves admitted Unicode remote paths and existing hosts (0.712166ms)\n\u2139 tests 6\n\u2139 suites 0\n\u2139 pass 2\n\u2139 fail 4\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 278.206625\n\n\u2716 failing tests:\n\ntest at src/app/api/hosts/route.admission.test.ts:31:32\n\u2716 host registration refuses null before probing (11.291834ms)\n  TypeError [Error]: Cannot read properties of null (reading 'host')\n      at Object.POST [as post] (evalmachine.<anonymous>:34:23)\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/hosts/route.admission.test.ts:33:20)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n\ntest at src/app/api/hosts/route.admission.test.ts:37:1\n\u2716 host registration refuses oversized body before probing (1.469ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  200 !== 413\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/hosts/route.admission.test.ts:40:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 200,\n    expected: 413,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/hosts/route.admission.test.ts:43:1\n\u2716 host registration refuses pre-abort before parsing or probing (0.79525ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  200 !== 499\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/hosts/route.admission.test.ts:46:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 200,\n    expected: 499,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/hosts/route.admission.test.ts:49:1\n\u2716 host registration refuses persistence after cancellation during config load (3.574584ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  200 !== 499\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/hosts/route.admission.test.ts:56:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 200,\n    expected: 499,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --test src/app/api/hosts/route.admission.test.ts src/app/api/hosts/route.probe-environment.test.ts src/lib/process-boundary-contracts.test.ts",
+    "tests": 15,
+    "pass": 15,
+    "fail": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "workflow": {
+    "command": "node --experimental-strip-types --test --test-reporter=tap src/app/api/onboarding/ssh-check/route.behavior.test.ts src/app/api/onboarding/ssh-check/route.test.ts src/app/api/hosts/route.probe-environment.test.ts src/app/api/hosts/route.admission.test.ts",
+    "platform": "darwin",
+    "tests": 41,
+    "pass": 41,
+    "fail": 0,
+    "skipped": 0,
+    "exactSummaryCheck": true,
+    "semanticWiringExit": 0,
+    "actionlintExit": 0
+  },
+  "review": "Static reviewer found no important scoped admission defect; no reviewer runs.",
+  "limits": [
+    "Config/probe/auth gate are mocked; actual POST function/parser/runtime normalizer run with in-memory fixtures only.",
+    "No real SSH, config, credentials, Vault or fleet operation executed.",
+    "Pre-save check prevents save invocation after observed cancellation; already-started writes are not proven atomic or cancellable.",
+    "Complete route/body-read deadlines, native cleanup, actual Windows and pipe ACLs remain unverified."
+  ]
+}

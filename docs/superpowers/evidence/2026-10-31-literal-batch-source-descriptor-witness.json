@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "status": "source-only-literal-and-type-erasure-witnesses",
+  "sourceSha256": {
+    "scripts/build-gate-exit.mjs": "95d698d662a65335ed2d96b6152120fcd5ff55e5a928c469eba3423080d92af3",
+    "src/components/capability-card.tsx": "63257ee4981d399661e5e3da1cb5b958e00c6c7625a5a792d18316a5c224d802",
+    "src/components/familiar-chatout-codex/mockTranscript.ts": "ca7f7600d9cb4fd2344ea1c99742d6ac1cc7bc200898b9051c2c73bf85dc030f",
+    "src/components/role-surfaces/ids.ts": "4790a1c084d9fd0d41d84dc76e14df698016762262d6dfe5b172bd8183a5ae33",
+    "src/lib/automation-runs.ts": "20b89c9e7b3a07e95c828c66adb40690c46d5c51e86b2f473042ce168f2f6e46",
+    "src/lib/chat-session-removal.ts": "0e70c110d0e7ba5c94d82369d039d5845826d1a5639314d006f627d33a7779df",
+    "src/lib/codex-automations-types.ts": "d5d34965d2fc908794920a2d0b453dc046906487248beca44b98f47334802f5f",
+    "src/lib/inbox-prefs-shape.ts": "9a0244e76e5cfbd726989e3fd9e18493f37840a9a66c34cb5a77a31d53dfea63",
+    "src/lib/omnigent/types.ts": "97c6cd929c9aca10d9ad5949b2d693c8c59598bc7575f469a7ee11f73b0277fd",
+    "src/lib/research-automation-contract.ts": "e610c9a12e28c797cc880b571b47577b078ccf75e8c9311115fb5243f9c45423",
+    "src/lib/runtime-model-catalog.gen.ts": "466905817f94cf242f11fa927ad892e28e6702d77c163ea618c270d4718e1077",
+    "src/lib/runtime-registry.gen.ts": "cab215be1cb27975edef815b573d09e57fce08c519b11a01c9618c0d26630677",
+    "src/lib/salem/pathfinder-types.ts": "6b6e9ef8305f5937ddff3b8a73ea45c32d4792de22c0fc8ff2e8b1881a884dfa",
+    "src/lib/server/device-access/contract.ts": "e879719334a23976efaafe194025fa51f015ac198b74396102dd645299e4121e",
+    "src/lib/theme-storage.ts": "e4ed19149f5d314be1a72c50d61c87a22ae3f71cab9943951c4b59dcfff629bb",
+    "scripts/process-boundary-inventory.mjs": "6b70ca2afd11cec3c8c0f727f9f5e73b35f25393493f90a1c251c702db687991",
+    "scripts/process-boundary-inventory.test.mjs": "21223a82c4635290fef41fde04797b7b8a6b5fbafef38b680e0ec9d8bf96b145",
+    "scripts/process-boundary-javascript-graph.mjs": "adde87c4262252a440874645c1ef9ef22b063ad137928f52beda7c4a7772c2aa",
+    "tsconfig.json": "df31c428fb6341fad432a85af424a3cc89939854103e16f87a462743f91e6e1d",
+    "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+    "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1"
+  },
+  "sourceMetadata": {
+    "scripts/build-gate-exit.mjs": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/components/capability-card.tsx": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/components/familiar-chatout-codex/mockTranscript.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/components/role-surfaces/ids.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/automation-runs.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/chat-session-removal.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/codex-automations-types.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/inbox-prefs-shape.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/omnigent/types.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/research-automation-contract.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/runtime-model-catalog.gen.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/runtime-registry.gen.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/salem/pathfinder-types.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/server/device-access/contract.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    },
+    "src/lib/theme-storage.ts": {
+      "mode": 420,
+      "regular": true,
+      "symlink": false
+    }
+  },
+  "sourceUnchangedDuringRun": true,
+  "nodeVersion": "v24.22.0",
+  "typescriptVersion": "6.0.3",
+  "typescriptImplementationSha256": "569177652966bd528c319171c7dd22860dbf72bde116cbc4f644f1d02bb12e39",
+  "compilerModule": "ESNext (pinned current config)",
+  "negativeControls": 8,
+  "records": [
+    {
+      "id": "scripts/build-gate-exit.mjs:14:1:data-review:1",
+      "file": "scripts/build-gate-exit.mjs",
+      "sourceHash": "95d698d662a65335ed2d96b6152120fcd5ff55e5a928c469eba3423080d92af3",
+      "dependencyHash": "d2fe30c1720d82d892e1e3c3818b39d3f5faf2e4eb252d8b9a2b04bac80fdbfe",
+      "emittedSha256": "1a4ec24c25f61e3521e45fd86918e963e13762bcba553f2c50f95ee73d971d4f",
+      "emittedSource": "export const BUILD_GATE_EXIT_CODE = 78;\n",
+      "shape": {
+        "constBindings": 1,
+        "emptyModuleMarkers": 0,
+        "defaultLiteralExports": 0,
+        "literalNodes": 1
+      }
+    },
+    {
+      "id": "src/components/capability-card.tsx:1:1:data-review:1",
+      "file": "src/components/capability-card.tsx",
+      "sourceHash": "63257ee4981d399661e5e3da1cb5b958e00c6c7625a5a792d18316a5c224d802",
+      "dependencyHash": "2f2a692f03f8acdc86cefe6381a5780aa011bebfa217553a848bc0c24d764ba8",
+      "emittedSha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+      "emittedSource": "export {};\n",
+      "shape": {
+        "constBindings": 0,
+        "emptyModuleMarkers": 1,
+        "defaultLiteralExports": 0,
+        "literalNodes": 0
+      }
+    },
+    {
+      "id": "src/components/familiar-chatout-codex/mockTranscript.ts:1:1:data-review:1",
+      "file": "src/components/familiar-chatout-codex/mockTranscript.ts",
+      "sourceHash": "ca7f7600d9cb4fd2344ea1c99742d6ac1cc7bc200898b9051c2c73bf85dc030f",
+      "dependencyHash": "ee29bab92460913714b9167b0fe52f2fc49f2daecb0c31400f180d316e6cd40b",
+      "emittedSha256": "b31450e4bc4151a43088f90efc1c964dc92541a85ab982def6cb23550e0fa54a",
+      "emittedSource": "export const mockTranscript = [\n    {\n        id: \"user-1\",\n        kind: \"user\",\n        text: \"Build the first pass of the Codex-style familiar chatout. Keep it behind a flag, add a mockup route, and make the scaffold feel close to the reference before we wire real data.\",\n    },\n    {\n        id: \"assistant-1\",\n        kind: \"assistant\",\n        text: \"I\u2019ll keep this to visual scaffolding: stub data, isolated components, a preview route, and a default-off flag so the existing familiar chat stays unchanged unless explicitly enabled.\",\n    },\n    {\n        id: \"assistant-2\",\n        kind: \"assistant\",\n        tone: \"muted\",\n        text: \"Read the spec, opened the Codex reference, and checked Cave\u2019s mockup convention. The layout wants a quiet three-column shell with a status-log transcript rather than bubble chat.\",\n    },\n    {\n        id: \"assistant-3\",\n        kind: \"assistant\",\n        text: \"I found the existing familiar avatar component and will reuse it in the Subagents section so uploaded familiar images still win over glyph fallback.\",\n    },\n    {\n        id: \"card-1\",\n        kind: \"card\",\n        card: {\n            kind: \"single\",\n            path: \"src/components/chat-router.tsx\",\n            fileType: \"TypeScript React\",\n            additions: 18,\n            deletions: 4,\n            status: \"Flag swap point\",\n        },\n    },\n    {\n        id: \"assistant-4\",\n        kind: \"assistant\",\n        text: \"Next I shaped the transcript primitives: user prompt, prose rows, centered directive pills, file cards, retry controls, and the run-time chip.\",\n    },\n    {\n        id: \"card-2\",\n        kind: \"card\",\n        card: {\n            kind: \"single\",\n            path: \"src/components/familiar-chatout-codex/FamiliarChatTranscript.tsx\",\n            fileType: \"TypeScript React\",\n            additions: 54,\n            deletions: 0,\n            status: \"New component\",\n        },\n    },\n    {\n        id: \"assistant-5\",\n        kind: \"assistant\",\n        tone: \"muted\",\n        text: \"The right inspector is stub-only for Phase 1: environment rows, familiar subagents, and an empty sources state. No live git, source, or agent wiring yet.\",\n    },\n    {\n        id: \"assistant-6\",\n        kind: \"assistant\",\n        text: \"I wired the feature preview so Val can review the new surface without changing the default experience.\",\n    },\n    {\n        id: \"pill-1\",\n        kind: \"pill\",\n        text: \"commit and publish after we confirm this is the optimal and safe solution\",\n    },\n    {\n        id: \"runtime-1\",\n        kind: \"runtime\",\n        label: \"Worked for 12m 04s\",\n    },\n    {\n        id: \"assistant-7\",\n        kind: \"assistant\",\n        text: \"The package is ready for review. The feature flag remains off by default, and the scaffold is available for design review.\",\n    },\n    {\n        id: \"card-3\",\n        kind: \"card\",\n        card: {\n            kind: \"aggregate\",\n            label: \"Edited 9 files\",\n            fileCount: 9,\n            additions: 121,\n            deletions: 107,\n            initiallyVisible: 3,\n            status: \"Reviewed\",\n            files: [\n                { path: \"src/components/familiar-chatout-codex/mockTranscript.ts\", additions: 83, deletions: 0 },\n                { path: \"src/components/familiar-chatout-codex/styles.module.css\", additions: 186, deletions: 12 },\n                { path: \"src/components/familiar-chatout-codex/FamiliarChatoutCodex.tsx\", additions: 91, deletions: 0 },\n                { path: \"src/components/familiar-chatout-codex/TranscriptCard.tsx\", additions: 88, deletions: 6 },\n                { path: \"src/components/familiar-chatout-codex/EnvironmentInspector.tsx\", additions: 42, deletions: 0 },\n                { path: \"src/components/familiar-chatout-codex/SubagentsList.tsx\", additions: 47, deletions: 3 },\n                { path: \"src/components/familiar-chatout-codex/FollowUpComposer.tsx\", additions: 45, deletions: 4 },\n                { path: \"src/lib/feature-flags.ts\", additions: 12, deletions: 0 },\n                { path: \"src/components/chat-router.tsx\", additions: 8, deletions: 82 },\n            ],\n        },\n    },\n    {\n        id: \"retry-1\",\n        kind: \"retry\",\n    },\n];\n",
+      "shape": {
+        "constBindings": 1,
+        "emptyModuleMarkers": 0,
+        "defaultLiteralExports": 0,
+        "literalNodes": 114
+      }
+    },
+    {
+      "id": "src/components/role-surfaces/ids.ts:5:1:data-review:1",
+      "file": "src/components/role-surfaces/ids.ts",
+      "sourceHash": "4790a1c084d9fd0d41d84dc76e14df698016762262d6dfe5b172bd8183a5ae33",
+      "dependencyHash": "c5ed9cb08b0b7d17b3f70300af3a7169a94050393cddeab49d60b42c24b75686",
+      "emittedSha256": "0a10fa90e6c7850b00942e2ca25a163de6d0d9ae642ad0896c435cad5ad4cafe",
+      "emittedSource": "export const RESEARCHER_SURFACE_ID = \"researcher-desk\";\nexport const X_COMMS_SURFACE_ID = \"x-comms\";\nexport const INDEXER_SURFACE_ID = \"indexer-archive\";\nexport const SCRIBE_SURFACE_ID = \"scribe-writing-desk\";\nexport const NAVIGATOR_SURFACE_ID = \"navigator-chart-room\";\nexport const CODE_SURFACE_ID = \"code\";\n",
+      "shape": {
+        "constBindings": 6,
+        "emptyModuleMarkers": 0,
+        "defaultLiteralExports": 0,
+        "literalNodes": 6
+      }
+    },
+    {
+      "id": "src/lib/automation-runs.ts:10:1:data-review:1",
+      "file": "src/lib/automation-runs.ts",
+      "sourceHash": "20b89c9e7b3a07e95c828c66adb40690c46d5c51e86b2f473042ce168f2f6e46",
+      "dependencyHash": "cede15afb7de5fdfe329754756024281e3d1c3642a6c0fd7f59e1833cb66bf9d",
+      "emittedSha256": "878f9c3c8fb83d7c95b3773d45779df4e33e8aa9bd23d9ba23e980ae4eee75e8",
+      "emittedSource": "export const AUTOMATION_RUNS_CAP = 200;\n",
+      "shape": {
+        "constBindings": 1,
+        "emptyModuleMarkers": 0,
+        "defaultLiteralExports": 0,
+        "literalNodes": 1
+      }
+    },
+    {
+      "id": "src/lib/chat-session-removal.ts:15:1:data-review:1",
+      "file": "src/lib/chat-session-removal.ts",
+      "sourceHash": "0e70c110d0e7ba5c94d82369d039d5845826d1a5639314d006f627d33a7779df",
+      "dependencyHash": "4f8d464a980c7f00e64d848696963cd18550579d0a4aaf8545da8c71883f941d",
+      "emittedSha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+      "emittedSource": "export {};\n",
+      "shape": {
+        "constBindings": 0,
+        "emptyModuleMarkers": 1,
+        "defaultLiteralExports": 0,
+        "literalNodes": 0
+      }
+    },
+    {
+      "id": "src/lib/codex-automations-types.ts:1:1:data-review:1",
+      "file": "src/lib/codex-automations-types.ts",
+      "sourceHash": "d5d34965d2fc908794920a2d0b453dc046906487248beca44b98f47334802f5f",
+      "dependencyHash": "361181f6ca9628cc666dbe9ed6febbee5865f2a42733825f74f29e3fe5899505",
+      "emittedSha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+      "emittedSource": "export {};\n",
+      "shape": {
+        "constBindings": 0,
+        "emptyModuleMarkers": 1,
+        "defaultLiteralExports": 0,
+        "literalNodes": 0
+      }
+    },
+    {
+      "id": "src/lib/inbox-prefs-shape.ts:6:1:data-review:1",
+      "file": "src/lib/inbox-prefs-shape.ts",
+      "sourceHash": "9a0244e76e5cfbd726989e3fd9e18493f37840a9a66c34cb5a77a31d53dfea63",
+      "dependencyHash": "8a9230975ed9664744819c310fb5d9ac15e64cf6e51a2ad5923de1123a36bc3f",
+      "emittedSha256": "c09b1cb21fab8d6d6533b39e70c8cc1db045530877b7e6a953fbb69ad8c60153",
+      "emittedSource": "export const MUTABLE_KINDS = [\"reminder\", \"agent\", \"daily-summary\", \"milestone\"];\n",
+      "shape": {
+        "constBindings": 1,
+        "emptyModuleMarkers": 0,
+        "defaultLiteralExports": 0,
+        "literalNodes": 5
+      }
+    },
+    {
+      "id": "src/lib/omnigent/types.ts:3:1:data-review:1",
+      "file": "src/lib/omnigent/types.ts",
+      "sourceHash": "97c6cd929c9aca10d9ad5949b2d693c8c59598bc7575f469a7ee11f73b0277fd",
+      "dependencyHash": "0b77546af56900d6fa83a131599ecfbda3a9a4191b5106c185cb00ef43d1bdde",
+      "emittedSha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+      "emittedSource": "export {};\n",
+      "shape": {
+        "constBindings": 0,
+        "emptyModuleMarkers": 1,
+        "defaultLiteralExports": 0,
+        "literalNodes": 0
+      }
+    },
+    {
+      "id": "src/lib/research-automation-contract.ts:2:1:data-review:1",
+      "file": "src/lib/research-automation-contract.ts",
+      "sourceHash": "e610c9a12e28c797cc880b571b47577b078ccf75e8c9311115fb5243f9c45423",
+      "dependencyHash": "1718d7388caa867de458be34f03b5815c23fc5f5371894f643c797cefec99e83",
+      "emittedSha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+      "emittedSource": "export {};\n",
+      "shape": {
+        "constBindings": 0,
+        "emptyModuleMarkers": 1,
+        "defaultLiteralExports": 0,
+        "literalNodes": 0
+      }
+    },
+    {
+      "id": "src/lib/runtime-model-catalog.gen.ts:7:1:data-review:1",
+      "file": "src/lib/runtime-model-catalog.gen.ts",
+      "sourceHash": "466905817f94cf242f11fa927ad892e28e6702d77c163ea618c270d4718e1077",
+      "dependencyHash": "a5c2f13e3de76d2d349506f1693c4b498cd74a47d7d0079d01845c2622d9ed01",
+      "emittedSha256": "c5c24834e8c46458ef914a186ebd7ecdc2fba5584b42609aa8de2b9a3e267fc0",
+      "emittedSource": "export const MODEL_CATALOG_SOURCE = {\n    schemaVersion: 1,\n    sha256: \"18d26b13e7c45f52625e052e1207db3510ec8fcc75c0faa6b2cf584479a542d9\",\n};\nexport const GENERATED_RUNTIME_MODEL_CATALOG = {\n    \"codex\": {\n        \"runtime\": \"codex\",\n        \"provider\": \"openai\",\n        \"models\": [\n            {\n                \"id\": \"openai/gpt-5.6-sol\",\n                \"label\": \"GPT-5.6 Sol\"\n            },\n            {\n                \"id\": \"openai/gpt-6-astra\",\n                \"label\": \"GPT-6 Astra\"\n            },\n            {\n                \"id\": \"openai/gpt-5.6-terra\",\n                \"label\": \"GPT-5.6 Terra\"\n            },\n            {\n                \"id\": \"openai/gpt-5.6-luna\",\n                \"label\": \"GPT-5.6 Luna\"\n            },\n            {\n                \"id\": \"openai/gpt-5.5\",\n                \"label\": \"GPT-5.5\"\n            },\n            {\n                \"id\": \"openai/gpt-5.4\",\n                \"label\": \"GPT-5.4\"\n            },\n            {\n                \"id\": \"openai/gpt-5.4-mini\",\n                \"label\": \"GPT-5.4 Mini\"\n            },\n            {\n                \"id\": \"openai/gpt-5.3-codex-spark\",\n                \"label\": \"GPT-5.3 Codex Spark\"\n            }\n        ],\n        \"allowCustom\": true,\n        \"defaultOwner\": \"cave\"\n    },\n    \"codex-ollama\": {\n        \"runtime\": \"codex-ollama\",\n        \"provider\": \"ollama\",\n        \"models\": [],\n        \"allowCustom\": true,\n        \"defaultOwner\": \"cave\"\n    },\n    \"codex-lmstudio\": {\n        \"runtime\": \"codex-lmstudio\",\n        \"provider\": \"lmstudio\",\n        \"models\": [],\n        \"allowCustom\": true,\n        \"defaultOwner\": \"cave\"\n    },\n    \"claude\": {\n        \"runtime\": \"claude\",\n        \"provider\": \"anthropic\",\n        \"models\": [\n            {\n                \"id\": \"anthropic/claude-opus-4-8\",\n                \"label\": \"Claude Opus 4.8\"\n            },\n            {\n                \"id\": \"anthropic/claude-fable-5-1\",\n                \"label\": \"Claude Fable 5.1\"\n            },\n            {\n                \"id\": \"anthropic/claude-fable-5\",\n                \"label\": \"Claude Fable 5\"\n            },\n            {\n                \"id\": \"anthropic/claude-opus-4-7\",\n                \"label\": \"Claude Opus 4.7\"\n            },\n            {\n                \"id\": \"anthropic/claude-sonnet-5\",\n                \"label\": \"Claude Sonnet 5\"\n            },\n            {\n                \"id\": \"anthropic/claude-sonnet-4-6\",\n                \"label\": \"Claude Sonnet 4.6\"\n            },\n            {\n                \"id\": \"anthropic/claude-haiku-4-5\",\n                \"label\": \"Claude Haiku 4.5\"\n            }\n        ],\n        \"allowCustom\": true,\n        \"defaultOwner\": \"cave\"\n    },\n    \"copilot\": {\n        \"runtime\": \"copilot\",\n        \"provider\": \"github\",\n        \"models\": [\n            {\n                \"id\": \"github/auto\",\n                \"label\": \"Auto (Copilot picks)\"\n            },\n            {\n                \"id\": \"github/gpt-6-astra\",\n                \"label\": \"GPT-6 Astra\"\n            },\n            {\n                \"id\": \"github/gpt-5.6-sol\",\n                \"label\": \"GPT-5.6 Sol\"\n            },\n            {\n                \"id\": \"github/gpt-5.6-terra\",\n                \"label\": \"GPT-5.6 Terra\"\n            },\n            {\n                \"id\": \"github/gpt-5.6-luna\",\n                \"label\": \"GPT-5.6 Luna\"\n            },\n            {\n                \"id\": \"github/gpt-5.5\",\n                \"label\": \"GPT-5.5\"\n            },\n            {\n                \"id\": \"github/claude-opus-4-8\",\n                \"label\": \"Claude Opus 4.8\"\n            },\n            {\n                \"id\": \"github/claude-fable-5.1\",\n                \"label\": \"Claude Fable 5.1\"\n            },\n            {\n                \"id\": \"github/claude-fable-5\",\n                \"label\": \"Claude Fable 5\"\n            },\n            {\n                \"id\": \"github/claude-sonnet-5\",\n                \"label\": \"Claude Sonnet 5\"\n            },\n            {\n                \"id\": \"github/claude-haiku-4-5\",\n                \"label\": \"Claude Haiku 4.5\"\n            },\n            {\n                \"id\": \"github/gemini-3.1-pro\",\n                \"label\": \"Gemini 3.1 Pro\"\n            }\n        ],\n        \"allowCustom\": true,\n        \"defaultOwner\": \"cave\"\n    },\n    \"hermes\": {\n        \"runtime\": \"hermes\",\n        \"provider\": \"openai\",\n        \"models\": [\n            {\n                \"id\": \"openai/gpt-5.6-sol\",\n                \"label\": \"GPT-5.6 Sol\"\n            },\n            {\n                \"id\": \"openai/gpt-6-astra\",\n                \"label\": \"GPT-6 Astra\"\n            },\n            {\n                \"id\": \"openai/gpt-5.6-terra\",\n                \"label\": \"GPT-5.6 Terra\"\n            },\n            {\n                \"id\": \"openai/gpt-5.6-luna\",\n                \"label\": \"GPT-5.6 Luna\"\n            },\n            {\n                \"id\": \"openai/gpt-5.5\",\n                \"label\": \"GPT-5.5\"\n            },\n            {\n                \"id\": \"openai/gpt-5.4\",\n                \"label\": \"GPT-5.4\"\n            },\n            {\n                \"id\": \"openai/gpt-5.4-mini\",\n                \"label\": \"GPT-5.4 Mini\"\n            },\n            {\n                \"id\": \"openai/gpt-5.3-codex-spark\",\n                \"label\": \"GPT-5.3 Codex Spark\"\n            },\n            {\n                \"id\": \"openai/codex-auto-review\",\n                \"label\": \"Codex Auto Review\"\n            }\n        ],\n        \"allowCustom\": true,\n        \"defaultOwner\": \"runtime\"\n    },\n    \"grok\": {\n        \"runtime\": \"grok\",\n        \"provider\": \"xai\",\n        \"models\": [],\n        \"defaultModel\": \"grok-4.5\",\n        \"allowCustom\": true,\n        \"defaultOwner\": \"runtime\"\n    },\n    \"opencode\": {\n        \"runtime\": \"opencode\",\n        \"provider\": null,\n        \"models\": [],\n        \"defaultModel\": \"\",\n        \"allowCustom\": true,\n        \"defaultOwner\": \"runtime\"\n    },\n    \"openclaw\": {\n        \"runtime\": \"openclaw\",\n        \"provider\": null,\n        \"models\": [],\n        \"allowCustom\": true,\n        \"defaultOwner\": \"runtime\"\n    }\n};\nexport const GENERATED_MODEL_CONTEXT_WINDOWS = {\n    \"github/auto\": 200000,\n    \"openai/gpt-5.6-sol\": 1000000,\n    \"github/gpt-5.6-sol\": 1000000,\n    \"openai/gpt-6-astra\": 1000000,\n    \"github/gpt-6-astra\": 1000000,\n    \"openai/gpt-5.6-terra\": 1000000,\n    \"github/gpt-5.6-terra\": 1000000,\n    \"openai/gpt-5.6-luna\": 1000000,\n    \"github/gpt-5.6-luna\": 1000000,\n    \"openai/gpt-5.5\": 400000,\n    \"github/gpt-5.5\": 400000,\n    \"openai/gpt-5.4\": 400000,\n    \"openai/gpt-5.4-mini\": 400000,\n    \"openai/gpt-5.3-codex-spark\": 400000,\n    \"openai/gpt-5.1-codex-max\": 400000,\n    \"openai/gpt-5.1-codex\": 400000,\n    \"openai/gpt-5.1-codex-mini\": 400000,\n    \"openai/gpt-5.1\": 400000,\n    \"anthropic/claude-opus-5\": 1000000,\n    \"github/claude-opus-5\": 1000000,\n    \"anthropic/claude-opus-5-5\": 1000000,\n    \"anthropic/claude-opus-4-8\": 1000000,\n    \"github/claude-opus-4-8\": 1000000,\n    \"anthropic/claude-fable-5-1\": 1000000,\n    \"github/claude-fable-5.1\": 1000000,\n    \"anthropic/claude-fable-5\": 1000000,\n    \"github/claude-fable-5\": 1000000,\n    \"anthropic/claude-opus-4-7\": 1000000,\n    \"anthropic/claude-opus-4-6\": 1000000,\n    \"anthropic/claude-sonnet-5\": 1000000,\n    \"github/claude-sonnet-5\": 1000000,\n    \"anthropic/claude-sonnet-4-6\": 1000000,\n    \"anthropic/claude-haiku-4-5\": 200000,\n    \"github/claude-haiku-4-5\": 200000,\n    \"github/gemini-3.1-pro\": 1000000,\n    \"nous/hermes-4\": 128000,\n    \"anthropic/opus\": 1000000\n};\n",
+      "shape": {
+        "constBindings": 3,
+        "emptyModuleMarkers": 0,
+        "defaultLiteralExports": 0,
+        "literalNodes": 206
+      }
+    },
+    {
+      "id": "src/lib/runtime-registry.gen.ts:13:1:data-review:1",
+      "file": "src/lib/runtime-registry.gen.ts",
+      "sourceHash": "cab215be1cb27975edef815b573d09e57fce08c519b11a01c9618c0d26630677",
+      "dependencyHash": "239049e872297f42a7b106b626a97ced9281c0915cc5129c168557ae7b27ddb4",
+      "emittedSha256": "9672154736a2cc7dcffcd9abf2833118d41d0a3268bd8a65e4f9bd7a12057afd",
+      "emittedSource": "export const REGISTRY_SOURCE = {\n    repo: \"OpenCoven/coven-runtimes\",\n    ref: \"main\",\n    blobSha: \"ced69d5b532f7c1478a1f45d00c0701ab948e221\",\n};\nexport const REGISTRY_RUNTIMES = [\n    {\n        \"id\": \"copilot\",\n        \"label\": \"GitHub Copilot CLI\",\n        \"binary\": \"copilot\",\n        \"installHint\": \"npm install -g @github/copilot (or `brew install copilot-cli`), then run `copilot login` and ensure `copilot` is on PATH.\",\n        \"version\": \"1.0.0\",\n        \"homepage\": \"https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli\",\n        \"description\": \"GitHub Copilot CLI adapter. One-shot via `-s -p`, interactive via `-i`, JSONL streaming via `--output-format json --stream on`, session pre-assignment/resume via `--session-id`/`--resume`. Permission mapping uses the argv-list sandbox form because Copilot's flags are boolean/repeatable (`--allow-all`; `--deny-tool write --deny-tool shell`) rather than a single `--flag value` pair.\",\n        \"modelFlag\": \"--model\",\n        \"modelIdTransform\": \"strip_provider\",\n        \"capabilities\": {\n            \"stream\": true,\n            \"preassignedSessionId\": true,\n            \"think\": false,\n            \"speed\": false\n        },\n        \"adapterManifest\": {\n            \"adapters\": [\n                {\n                    \"id\": \"copilot\",\n                    \"label\": \"GitHub Copilot CLI\",\n                    \"executable\": \"copilot\",\n                    \"interactive_prompt_prefix_args\": [\n                        \"-i\"\n                    ],\n                    \"non_interactive_prompt_prefix_args\": [\n                        \"-s\",\n                        \"-p\"\n                    ],\n                    \"install_hint\": \"npm install -g @github/copilot (or `brew install copilot-cli`), then run `copilot login` and ensure `copilot` is on PATH.\",\n                    \"model_flag\": \"--model\",\n                    \"capabilities\": {\n                        \"stream\": true,\n                        \"preassigned_session_id\": true,\n                        \"think\": false,\n                        \"speed\": false\n                    },\n                    \"sandbox\": {\n                        \"full_args\": [\n                            \"--allow-all\"\n                        ],\n                        \"read_only_args\": [\n                            \"--deny-tool\",\n                            \"write\",\n                            \"--deny-tool\",\n                            \"shell\"\n                        ]\n                    },\n                    \"stream_args\": {\n                        \"prefix_args\": [\n                            \"--output-format\",\n                            \"json\",\n                            \"--stream\",\n                            \"on\",\n                            \"-p\"\n                        ],\n                        \"session_id_flag\": \"--session-id\",\n                        \"resume_flag\": \"--resume\"\n                    },\n                    \"version\": \"1.0.0\",\n                    \"homepage\": \"https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli\",\n                    \"description\": \"GitHub Copilot CLI adapter. One-shot via `-s -p`, interactive via `-i`, JSONL streaming via `--output-format json --stream on`, session pre-assignment/resume via `--session-id`/`--resume`. Permission mapping uses the argv-list sandbox form because Copilot's flags are boolean/repeatable (`--allow-all`; `--deny-tool write --deny-tool shell`) rather than a single `--flag value` pair.\"\n                }\n            ]\n        }\n    },\n    {\n        \"id\": \"grok\",\n        \"label\": \"Grok Build\",\n        \"binary\": \"grok\",\n        \"installHint\": \"Install Grok Build by following xAI's official instructions at https://docs.x.ai/build/overview. Make sure `grok` is on PATH and run `grok login` (or set XAI_API_KEY for headless auth), then retry `coven adapter doctor grok`.\",\n        \"version\": \"1.0.0\",\n        \"homepage\": \"https://docs.x.ai/build/cli/headless-scripting\",\n        \"description\": \"xAI Grok Build adapter. Finite one-shot headless runs via `--single=<prompt>` in Grok's plain output mode (`--output-format plain`, its own default): stdout carries only the final response text, reasoning is dropped at the source, and errors go to stderr \u2014 no event protocol or translation layer. Session pre-assignment via `--session-id`, cold-start resume via `--resume`. Permission mapping uses the argv-list sandbox form to drive both `--permission-mode` and `--sandbox`. No stream mode: every turn is a fresh process.\",\n        \"modelFlag\": \"--model\",\n        \"modelIdTransform\": \"strip_provider\",\n        \"capabilities\": {\n            \"stream\": false,\n            \"preassignedSessionId\": true,\n            \"think\": false,\n            \"speed\": false\n        },\n        \"adapterManifest\": {\n            \"adapters\": [\n                {\n                    \"id\": \"grok\",\n                    \"label\": \"Grok Build\",\n                    \"executable\": \"grok\",\n                    \"interactive_prompt_prefix_args\": [\n                        \"--no-auto-update\",\n                        \"--no-alt-screen\",\n                        \"--output-format\",\n                        \"plain\"\n                    ],\n                    \"non_interactive_prompt_prefix_args\": [\n                        \"--no-auto-update\",\n                        \"--no-alt-screen\",\n                        \"--output-format\",\n                        \"plain\"\n                    ],\n                    \"prompt_flag\": \"--single\",\n                    \"interactive_prompt_flag\": \"--single\",\n                    \"install_hint\": \"Install Grok Build by following xAI's official instructions at https://docs.x.ai/build/overview. Make sure `grok` is on PATH and run `grok login` (or set XAI_API_KEY for headless auth), then retry `coven adapter doctor grok`.\",\n                    \"system_prompt_flag\": \"--rules\",\n                    \"model_flag\": \"--model\",\n                    \"capabilities\": {\n                        \"stream\": false,\n                        \"preassigned_session_id\": true,\n                        \"think\": false,\n                        \"speed\": false\n                    },\n                    \"sandbox\": {\n                        \"full_args\": [\n                            \"--permission-mode\",\n                            \"bypassPermissions\",\n                            \"--sandbox\",\n                            \"off\"\n                        ],\n                        \"read_only_args\": [\n                            \"--permission-mode\",\n                            \"default\",\n                            \"--sandbox\",\n                            \"read-only\"\n                        ]\n                    },\n                    \"continuity_args\": {\n                        \"init_prefix_args\": [\n                            \"--no-auto-update\",\n                            \"--no-alt-screen\",\n                            \"--output-format\",\n                            \"plain\"\n                        ],\n                        \"resume_prefix_args\": [\n                            \"--no-auto-update\",\n                            \"--no-alt-screen\",\n                            \"--output-format\",\n                            \"plain\"\n                        ],\n                        \"session_id_flag\": \"--session-id\",\n                        \"resume_flag\": \"--resume\"\n                    },\n                    \"version\": \"1.0.0\",\n                    \"homepage\": \"https://docs.x.ai/build/cli/headless-scripting\",\n                    \"description\": \"xAI Grok Build adapter. Finite one-shot headless runs via `--single=<prompt>` in Grok's plain output mode (`--output-format plain`, its own default): stdout carries only the final response text, reasoning is dropped at the source, and errors go to stderr \u2014 no event protocol or translation layer. Session pre-assignment via `--session-id`, cold-start resume via `--resume`. Permission mapping uses the argv-list sandbox form to drive both `--permission-mode` and `--sandbox`. No stream mode: every turn is a fresh process.\"\n                }\n            ]\n        }\n    },\n    {\n        \"id\": \"hermes\",\n        \"label\": \"Hermes Agent\",\n        \"binary\": \"hermes\",\n        \"installHint\": \"Install and complete setup for Hermes Agent from https://github.com/NousResearch/hermes-agent, then ensure the native `hermes` executable resolves on PATH.\",\n        \"version\": \"1.0.3\",\n        \"description\": \"Hermes adapter using the native `hermes chat` executable and `--query` prompt binding while preserving provider-qualified model IDs.\",\n        \"modelFlag\": \"--model\",\n        \"modelIdTransform\": \"preserve\",\n        \"capabilities\": {\n            \"stream\": false,\n            \"preassignedSessionId\": false,\n            \"think\": false,\n            \"speed\": false\n        },\n        \"adapterManifest\": {\n            \"adapters\": [\n                {\n                    \"id\": \"hermes\",\n                    \"label\": \"Hermes Agent\",\n                    \"executable\": \"hermes\",\n                    \"interactive_prompt_prefix_args\": [\n                        \"chat\",\n                        \"--source\",\n                        \"coven\"\n                    ],\n                    \"non_interactive_prompt_prefix_args\": [\n                        \"chat\",\n                        \"--source\",\n                        \"coven\",\n                        \"-Q\"\n                    ],\n                    \"prompt_flag\": \"--query\",\n                    \"interactive_prompt_flag\": \"--query\",\n                    \"install_hint\": \"Install and complete setup for Hermes Agent from https://github.com/NousResearch/hermes-agent, then ensure the native `hermes` executable resolves on PATH.\",\n                    \"model_flag\": \"--model\",\n                    \"model_id_transform\": \"preserve\",\n                    \"capabilities\": {\n                        \"stream\": false,\n                        \"preassigned_session_id\": false,\n                        \"think\": false,\n                        \"speed\": false\n                    },\n                    \"version\": \"1.0.3\",\n                    \"description\": \"Hermes adapter using the native `hermes chat` executable and `--query` prompt binding while preserving provider-qualified model IDs.\"\n                }\n            ]\n        }\n    },\n    {\n        \"id\": \"opencode\",\n        \"label\": \"OpenCode\",\n        \"binary\": \"opencode\",\n        \"installHint\": \"Install OpenCode from https://opencode.ai/docs/cli (e.g. `npm i -g opencode-ai`) and ensure `opencode` resolves on PATH. Verify with `opencode run --help` \u2014 the similarly-named Go app some package managers ship has no `run` subcommand and will not work.\",\n        \"version\": \"0.1.1\",\n        \"homepage\": \"https://opencode.ai\",\n        \"description\": \"OpenCode runtime adapter for Coven. Drives `opencode run` in both native launch modes and preserves provider-qualified model IDs; system prompts and tools are configured via project config (AGENTS.md / opencode.json).\",\n        \"modelFlag\": \"--model\",\n        \"modelIdTransform\": \"preserve\",\n        \"capabilities\": {\n            \"stream\": false,\n            \"preassignedSessionId\": false,\n            \"think\": false,\n            \"speed\": false\n        },\n        \"adapterManifest\": {\n            \"adapters\": [\n                {\n                    \"id\": \"opencode\",\n                    \"label\": \"OpenCode\",\n                    \"executable\": \"opencode\",\n                    \"interactive_prompt_prefix_args\": [\n                        \"run\"\n                    ],\n                    \"non_interactive_prompt_prefix_args\": [\n                        \"run\"\n                    ],\n                    \"install_hint\": \"Install OpenCode from https://opencode.ai/docs/cli (e.g. `npm i -g opencode-ai`) and ensure `opencode` resolves on PATH. Verify with `opencode run --help` \u2014 the similarly-named Go app some package managers ship has no `run` subcommand and will not work.\",\n                    \"model_flag\": \"--model\",\n                    \"model_id_transform\": \"preserve\",\n                    \"capabilities\": {\n                        \"stream\": false,\n                        \"preassigned_session_id\": false,\n                        \"think\": false,\n                        \"speed\": false\n                    },\n                    \"version\": \"0.1.1\",\n                    \"homepage\": \"https://opencode.ai\",\n                    \"description\": \"OpenCode runtime adapter for Coven. Drives `opencode run` in both native launch modes and preserves provider-qualified model IDs; system prompts and tools are configured via project config (AGENTS.md / opencode.json).\"\n                }\n            ]\n        }\n    }\n];\n",
+      "shape": {
+        "constBindings": 2,
+        "emptyModuleMarkers": 0,
+        "defaultLiteralExports": 0,
+        "literalNodes": 203
+      }
+    },
+    {
+      "id": "src/lib/salem/pathfinder-types.ts:5:1:data-review:1",
+      "file": "src/lib/salem/pathfinder-types.ts",
+      "sourceHash": "6b6e9ef8305f5937ddff3b8a73ea45c32d4792de22c0fc8ff2e8b1881a884dfa",
+      "dependencyHash": "f5ea2b9f8916511f2fc0e2a26b52788992fd77ccf16dd4d766894d4801d367e2",
+      "emittedSha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+      "emittedSource": "export {};\n",
+      "shape": {
+        "constBindings": 0,
+        "emptyModuleMarkers": 1,
+        "defaultLiteralExports": 0,
+        "literalNodes": 0
+      }
+    },
+    {
+      "id": "src/lib/server/device-access/contract.ts:1:1:data-review:1",
+      "file": "src/lib/server/device-access/contract.ts",
+      "sourceHash": "e879719334a23976efaafe194025fa51f015ac198b74396102dd645299e4121e",
+      "dependencyHash": "ca23793f5dbc4520ba475215d5ecbe13b719e3def941566aca46a19ba851e9b0",
+      "emittedSha256": "dcbfe7660e0edb9e7066a833eb6395775a6260e222f20e0f5d9b8616bccf942f",
+      "emittedSource": "export const DEVICE_ACCESS_COOKIE = \"cave_device_access\";\nexport const DEVICE_ACCESS_HEADER = \"x-coven-cave-device-access\";\nexport const DEVICE_CREDENTIAL_PREFIX = \"cave-device-v1.\";\n",
+      "shape": {
+        "constBindings": 3,
+        "emptyModuleMarkers": 0,
+        "defaultLiteralExports": 0,
+        "literalNodes": 3
+      }
+    },
+    {
+      "id": "src/lib/theme-storage.ts:11:1:data-review:1",
+      "file": "src/lib/theme-storage.ts",
+      "sourceHash": "e4ed19149f5d314be1a72c50d61c87a22ae3f71cab9943951c4b59dcfff629bb",
+      "dependencyHash": "d23d8c47ddcf01aeec92ade6f19f4bcb10d4a903c7e2a9e86ca7d74e9dde8d18",
+      "emittedSha256": "7acce0bd3c62158f60c1fadadbd33230b6e9a8d472500cd3009b0b6f79d17583",
+      "emittedSource": "export const COVEN_THEME_KEY = \"coven-theme\";\nexport const COVEN_MODE_KEY = \"coven-mode\";\nexport const COVEN_CUSTOM_THEME_KEY = \"coven-custom-theme\";\nexport const LEGACY_THEME_RENAME = {\n    \"mood-c\": \"coven\",\n    \"sky\": \"tide\",\n    \"orchid\": \"coven\",\n    \"midnight\": \"slate\",\n    \"openai\": \"codex\",\n};\n",
+      "shape": {
+        "constBindings": 4,
+        "emptyModuleMarkers": 0,
+        "defaultLiteralExports": 0,
+        "literalNodes": 9
+      }
+    }
+  ],
+  "limits": [
+    "No target module evaluated; no process, endpoint, consumer or platform runtime acceptance.",
+    "Literal strings may contain commands/paths/scripts. Their consumers remain separate unresolved obligations.",
+    "This proves source/emit shape under recorded compiler context, not future source or an independently attested production bundle."
+  ],
+  "command": [
+    "node",
+    "/tmp/6303-literal-batch-witness.mjs"
+  ],
+  "qualificationExitCode": 0,
+  "reproductionSource": "import assert from 'node:assert/strict';\nimport {readFileSync,lstatSync,openSync,fstatSync,closeSync,constants} from 'node:fs';\nimport {createHash} from 'node:crypto';\nimport {createRequire} from 'node:module';\nimport {pathToFileURL} from 'node:url';\nconst root=process.cwd();const require=createRequire(root+'/package.json');const ts=require('typescript');\nconst {discoverBoundaries}=await import(pathToFileURL(root+'/scripts/process-boundary-inventory.mjs'));\nconst targets=['scripts/build-gate-exit.mjs','src/components/capability-card.tsx','src/components/familiar-chatout-codex/mockTranscript.ts','src/components/role-surfaces/ids.ts','src/lib/automation-runs.ts','src/lib/chat-session-removal.ts','src/lib/codex-automations-types.ts','src/lib/inbox-prefs-shape.ts','src/lib/omnigent/types.ts','src/lib/research-automation-contract.ts','src/lib/runtime-model-catalog.gen.ts','src/lib/runtime-registry.gen.ts','src/lib/salem/pathfinder-types.ts','src/lib/server/device-access/contract.ts','src/lib/theme-storage.ts'];\nconst context=['scripts/process-boundary-inventory.mjs','scripts/process-boundary-inventory.test.mjs','scripts/process-boundary-javascript-graph.mjs','tsconfig.json','package.json','pnpm-lock.yaml'];\nconst sha=b=>createHash('sha256').update(b).digest('hex');\nfunction readChecked(file){\n const descriptor=openSync(root+'/'+file,constants.O_RDONLY|constants.O_NOFOLLOW);\n try{const stat=fstatSync(descriptor);assert.ok(stat.isFile());if(targets.includes(file))assert.equal(stat.mode&0o111,0);return readFileSync(descriptor);}finally{closeSync(descriptor);}\n}\nconst metadata=()=>Object.fromEntries(targets.map(file=>{const stat=lstatSync(root+'/'+file);assert.ok(stat.isFile()&&!stat.isSymbolicLink());return [file,{mode:stat.mode&0o777,regular:true,symlink:false}];}));\nconst beforeMetadata=metadata();\nconst hashes=()=>Object.fromEntries([...targets,...context].map(p=>[p,sha(readChecked(p))]));const before=hashes();\nconst config=ts.parseConfigFileTextToJson('tsconfig.json',readFileSync(root+'/tsconfig.json','utf8'));assert.equal(config.error,undefined);\nconst converted=ts.convertCompilerOptionsFromJson(config.config.compilerOptions,root);assert.equal(converted.errors.length,0);assert.equal(converted.options.module,ts.ModuleKind.ESNext);\nfunction inspectEmitted(source){\n const ast=ts.createSourceFile('emitted.mjs',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);assert.equal(ast.parseDiagnostics.length,0);\n let visited=0;const counts={constBindings:0,emptyModuleMarkers:0,defaultLiteralExports:0,literalNodes:0};\n function literal(node){\n  assert.ok(++visited<100000,'Literal inspection node budget');counts.literalNodes++;\n  if(ts.isStringLiteral(node)||ts.isNoSubstitutionTemplateLiteral(node)||ts.isNumericLiteral(node)||[ts.SyntaxKind.TrueKeyword,ts.SyntaxKind.FalseKeyword,ts.SyntaxKind.NullKeyword].includes(node.kind))return;\n  if(ts.isPrefixUnaryExpression(node)&&[ts.SyntaxKind.PlusToken,ts.SyntaxKind.MinusToken].includes(node.operator)&&ts.isNumericLiteral(node.operand))return;\n  if(ts.isArrayLiteralExpression(node)){for(const item of node.elements)literal(item);return;}\n  if(ts.isObjectLiteralExpression(node)){\n   for(const property of node.properties){assert.ok(ts.isPropertyAssignment(property),'Only data properties permitted');assert.ok(ts.isIdentifier(property.name)||ts.isStringLiteral(property.name)||ts.isNumericLiteral(property.name),'No computed keys');literal(property.initializer);}return;\n  }\n  throw new Error('Nonliteral emitted initializer: '+ts.SyntaxKind[node.kind]);\n }\n for(const statement of ast.statements){\n  if(ts.isVariableStatement(statement)){\n   assert.ok(statement.declarationList.flags&ts.NodeFlags.Const);assert.ok((statement.modifiers??[]).every(m=>m.kind===ts.SyntaxKind.ExportKeyword));\n   for(const declaration of statement.declarationList.declarations){assert.ok(ts.isIdentifier(declaration.name));assert.equal(declaration.type,undefined);assert.ok(declaration.initializer);literal(declaration.initializer);counts.constBindings++;}\n  }else if(ts.isExportDeclaration(statement)){\n   assert.equal(statement.moduleSpecifier,undefined);assert.ok(statement.exportClause&&ts.isNamedExports(statement.exportClause));assert.equal(statement.exportClause.elements.length,0);counts.emptyModuleMarkers++;\n  }else if(ts.isExportAssignment(statement)){assert.equal(statement.isExportEquals,false);literal(statement.expression);counts.defaultLiteralExports++;}\n  else throw new Error('Nonliteral emitted statement: '+ts.SyntaxKind[statement.kind]);\n }\n return counts;\n}\nconst negativeSources=['import \"node:child_process\"; export const a=1;','export const a=process.env;','export const a=(()=>1)();','export const a={get x(){return 1;}};','export const a={...external};','export const a={[external]:1};','export {readFile} from \"node:fs\";','\"use client\"; export const a=1;'];\nfor(const source of negativeSources)assert.throws(()=>inspectEmitted(source));\nconst rows=discoverBoundaries(root);const records=[];\nfor(const file of targets){\n const stat=lstatSync(root+'/'+file);assert.ok(stat.isFile()&&!stat.isSymbolicLink());assert.equal(stat.mode&0o111,0);\n const bytes=readChecked(file);const source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);assert.equal(sha(Buffer.from(source)),before[file]);assert.ok(!source.replace(/^\\ufeff/,'').startsWith('#!'));\n const sourceAst=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,file.endsWith('.tsx')?ts.ScriptKind.TSX:file.endsWith('.mjs')?ts.ScriptKind.JS:ts.ScriptKind.TS);assert.equal(sourceAst.parseDiagnostics.length,0);\n for(const key of ['amdDependencies','referencedFiles','typeReferenceDirectives','libReferenceDirectives','commentDirectives'])assert.equal(sourceAst[key]?.length??0,0,'Compiler metadata '+file+':'+key);\n assert.equal(sourceAst.moduleName,undefined);assert.equal(sourceAst.hasNoDefaultLib,false);assert.equal(sourceAst.pragmas?.size??0,0);\n const own=rows.filter(r=>r.file===file);assert.equal(own.length,1,'Complete source obligation for '+file);const row=own[0];assert.equal(row.kind,'data-review');assert.equal(row.sourceHash,before[file]);assert.ok(row.dependencyHash);\n const output=ts.transpileModule(source,{fileName:file,reportDiagnostics:true,compilerOptions:{...converted.options,noEmit:false,emitDeclarationOnly:false,sourceMap:false,inlineSourceMap:false,removeComments:true}});assert.deepEqual((output.diagnostics??[]).filter(d=>d.category===ts.DiagnosticCategory.Error).map(d=>d.code),[]);\n const shape=inspectEmitted(output.outputText);records.push({id:row.id,file,sourceHash:row.sourceHash,dependencyHash:row.dependencyHash,emittedSha256:sha(output.outputText),emittedSource:output.outputText,shape});\n}\nassert.deepEqual(hashes(),before);assert.deepEqual(metadata(),beforeMetadata);\nconsole.log(JSON.stringify({schemaVersion:1,status:'source-only-literal-and-type-erasure-witnesses',sourceSha256:before,sourceMetadata:beforeMetadata,sourceUnchangedDuringRun:true,nodeVersion:process.version,typescriptVersion:ts.version,typescriptImplementationSha256:sha(readFileSync(require.resolve('typescript'))),compilerModule:'ESNext (pinned current config)',negativeControls:negativeSources.length,records,limits:['No target module evaluated; no process, endpoint, consumer or platform runtime acceptance.','Literal strings may contain commands/paths/scripts. Their consumers remain separate unresolved obligations.','This proves source/emit shape under recorded compiler context, not future source or an independently attested production bundle.']},null,2));\n",
+  "reproductionSha256": "bb973a82219426a6b2f5bce9bade7ee588d92878eb1375bdf1a350ff96e4e7fd",
+  "stdoutSha256": "31bf2f03271c51e7ed818204cf4c512b84e96f5419b69c602d8b255a270d0529",
+  "historicalReceipt": "docs/superpowers/evidence/2026-10-31-literal-batch-traversal-witness.json",
+  "historicalReceiptSha256": "4982c43a0b7aa55bf3ca94f1f4a4b6c8160b45455d0c61566f504e07c9d94a81",
+  "qualification": "Final source-descriptor scanner and scoped FIFO fixture; unchanged target source/record/dependency and emitted shapes. No target evaluated; source-only initialization classification, no runtime acceptance."
+}

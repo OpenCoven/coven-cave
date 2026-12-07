@@ -157,6 +157,7 @@ assert.equal(classifyCodexAdapterFailure("authentication required"), null);
 // and never routes user prompt text through a shell.
 const source = readFileSync(new URL("./codex-runtime-availability.ts", import.meta.url), "utf8");
 assert.match(source, /\[\.\.\.launch\.fixedArgs, "adapter", "list", "--json"\]/);
-assert.doesNotMatch(source, /shell\s*:/);
+assert.match(source, /shell:\s*false/);
+assert.doesNotMatch(source, /shell:\s*true/);
 
 console.log("codex-runtime-availability.test.ts: ok");

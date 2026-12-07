@@ -1,0 +1,372 @@
+{
+  "status": "goal remains active; whole-goal blocked transition not justified",
+  "observedAt": "2026-10-30T23:12:48.258055+00:00",
+  "objectiveSha256": "808376f4094ccdb399d77b19fa350c48f13f1675ec76e05cf9decf2b4b9ec9ef",
+  "completeOriginalObjective": "Complete OpenCoven/coven-cave#6303, preserving its full scope and acceptance criteria under parent #6119.\n\nFirst read AGENTS.md, work-continuity, the issue and all comments. Refresh linked PRs, ownership and authorized execution records. Preserve existing owners; do not infer takeover permission from an old comment or missing process. Record the acting session, scope, branch/worktree and starting commit on #6303 before editing. Use an issue-owned worktree from fresh origin/main within the worktree budget.\n\nEnumerate every process-spawn and socket/pipe boundary in src, scripts and src-tauri. Include a reproducible inventory and CI enforcement that fails when a boundary lacks a contract. Prove the inventory covers indirect wrappers and supported platform paths.\n\nFor every boundary, verify environment inheritance, argument handling, timeout, output limits, cancellation and descendant cleanup, permissions, and unusual-path compatibility. Reuse the existing process-execution and boundary-contract foundations. Add failing-first regressions for missing guarantees; repair defects without introducing another process runner.\n\nImplement and run Windows named-pipe contracts on the Windows lane. Update docs/daemon-connectivity-reliability.md with the complete inventory, per-boundary evidence and accurate residual risks. Remove \u201cexhaustiveness unproven\u201d only when the complete proof supports it.\n\nKeep #6305\u2019s separately owned race fixes untouched. Do not modify the Coven daemon, real-user state, credentials, trust settings or branch protection. No release or destructive cleanup.\n\nContinue implementation, meaningful verification and review preparation until all original criteria are proven or a genuine external blocker remains. Preserve exact commits, commands, first failures, retries, skips and platform omissions. Commit, push and protected merge require applicable explicit authority.\n\nBefore completion, audit every original acceptance criterion against current evidence. Record delivery separately from platform acceptance, and record worktree preservation or authorized retirement. If blocked, name the responsible actor and one imperative unblock step.\n",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "ownerThread": "01a18246-6c55-7db3-be82-422e99b714fe",
+  "branch": "security/issue-6303-boundary-recovery",
+  "worktreeDisposition": "Intentionally preserved and locked for the original owner; no retirement, unlock, deletion or foreign-unit change.",
+  "preAuditSnapshot": "366fc2bfd50d9a0c5c1f460436cfbbf82afc75c4ae10107d0f99fc7dc652cf67",
+  "sourceSha256": {
+    "scripts/process-boundary-inventory.json": "649b6d25c61dadd12954e5f53900d3309ab00ea2ae96112c4989b2866b9244c3",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6",
+    "src/lib/process-execution.identity.test.ts": "68d9eace245ad678bde04bf7991fd2d37d5758a9d624c0ebead3fdf5da1a67c8",
+    "src/lib/server/opencode-models.ts": "806d2adfae7877232af026f11f6419e7fc79dd846ec5f2528f0257597f68a74d",
+    "src/lib/server/opencode-models.behavior.test.ts": "c3b37f831ca69343246955a652c0ea8675012f61771bad1a65edc8afe3cd3573",
+    "src/lib/server/tailscale-devices.ts": "64c0e7d2f20687c3208d487b4968be27d110625a069b84185f82c4e4d5e2be08",
+    "src/lib/server/tailscale-devices.behavior.test.ts": "ed8ff8b8a1519b2e986ba03272611fcdd99d234789e7e6ab79fa43ffe5166011",
+    ".github/workflows/windows-startup.yml": "5f7b58f39b8166bb765a5388f0f0e782cec80ce574ae73ed0f0279942f412ded",
+    "docs/superpowers/plans/2026-10-30-native-provider-owner-contract.md": "9af4f6a7029b2bda9d4d748bfff3eb415975564406ae4349d28772a3288d6ec1",
+    "docs/superpowers/plans/2026-10-29-windows-pipe-identity-proposal.md": "a0f1a0688efa591aff6363ccc45e8355bdd0a4339d222ae73528c4030d4fd71a"
+  },
+  "primaryBlocker": {
+    "condition": "Existing native ownership/terminal-proof capability is unqualified and fails required safe-identity/usable-normal-result contracts; repair requires cross-repository CLI scope that is not approved.",
+    "responsibleActor": "Repository maintainer; then authorized Coven CLI supervisor owner after coordination.",
+    "imperativeNextStep": "Authorize work on the existing Coven CLI supervisor under the owner-contract proposal while leaving the daemon server and socket server untouched.",
+    "approval": "Pending asynchronous scope question; no reply or inferred approval."
+  },
+  "secondaryBlocker": {
+    "condition": "No approved issue-owned Windows execution path or qualified connected-pipe ownership adapter.",
+    "responsibleActor": "Repository maintainer / Windows acceptance owner.",
+    "imperativeNextStep": "Provide an approved issue-owned Windows execution path for the candidate and connected-pipe contracts.",
+    "coverage": "No Windows execution tool found in enabled tool metadata; authorized runner metadata absent. Foreign #5981 VM not taken over. Private/external runner coverage unknown, not proven absent."
+  },
+  "recurrenceAudit": {
+    "consecutiveGoalTurns": 3,
+    "turns": [
+      "Native prerequisite refresh and Local Models PUT repair: native scope question pending; actual Windows path missing.",
+      "Shared JSON body repair and canonical wiring: same native/Windows prerequisites remained unresolved.",
+      "Current prerequisite audit: exact native source unchanged; failures reproduce; no approval or Windows path supplied."
+    ],
+    "interpretation": "Repeated native/Windows prerequisites alone do not establish an impasse. Read-only review identified meaningful authorized Cave-only work: managed probe execFile timeout still uses default TERM, which an owned direct child can ignore. Continue that failing-first repair through the existing option seam without waiving native/Windows acceptance."
+  },
+  "freshNativeSource": {
+    "head": "697b534c9bc25b31da3bc6ff4b03b2ad46a640e4",
+    "blob": "d70530b5a2736db323a900a8aa66993a9c81e62b",
+    "path": "crates/coven-cli/src/pty_runner.rs",
+    "size": 408676
+  },
+  "sdkHead": "89685543a62008533237478c31ecce565798ddf6",
+  "freshRuns": {
+    "identity": {
+      "command": [
+        "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "--experimental-strip-types",
+        "--test",
+        "--test-reporter=tap",
+        "src/lib/process-execution.identity.test.ts"
+      ],
+      "environment": {
+        "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+        "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+        "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+        "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "exitCode": 1,
+      "stdout": "TAP version 13\n# Subtest: POSIX cleanup cannot signal a replacement group after its root exited\nok 1 - POSIX cleanup cannot signal a replacement group after its root exited\n  ---\n  duration_ms: 1.718209\n  type: 'test'\n  ...\n# {\"result\":false,\"delivered\":[],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n# Subtest: POSIX cleanup cannot escalate into a replacement group after root exit during grace\nok 2 - POSIX cleanup cannot escalate into a replacement group after root exit during grace\n  ---\n  duration_ms: 0.88275\n  type: 'test'\n  ...\n# {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"original\"}],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n# Subtest: POSIX cleanup cannot trust stale live fields before the root exit callback\nnot ok 3 - POSIX cleanup cannot trust stale live fields before the root exit callback\n  ---\n  duration_ms: 1.559792\n  type: 'test'\n  location: '/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:57:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    An exited ChildProcess PID is not an owned group lifetime receipt\n    + actual - expected\n    \n    + [\n    +   {\n    +     generation: 'replacement',\n    +     pid: -424242,\n    +     signal: 'SIGTERM'\n    +   }\n    + ]\n    - []\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected:\n  actual:\n    0:\n      pid: -424242\n      signal: 'SIGTERM'\n      generation: 'replacement'\n  operator: 'deepStrictEqual'\n  stack: |-\n    observeCleanup (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:45:10)\n    async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:58:3)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"replacement\"}],\"replacementAlive\":false,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n# Subtest: POSIX cleanup polling expires despite a backward wall-clock adjustment\nok 4 - POSIX cleanup polling expires despite a backward wall-clock adjustment\n  ---\n  duration_ms: 0.70825\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 3\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 157.106417\n",
+      "stderr": ""
+    },
+    "normal": {
+      "command": [
+        "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "--experimental-strip-types",
+        "--test",
+        "--test-reporter=tap",
+        "--test-name-pattern=actual shared cleanup keeps normal POSIX",
+        "src/lib/server/opencode-models.behavior.test.ts",
+        "src/lib/server/tailscale-devices.behavior.test.ts"
+      ],
+      "environment": {
+        "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+        "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+        "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+        "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "exitCode": 1,
+      "stdout": "TAP version 13\n# Subtest: OpenCode actual shared cleanup keeps normal POSIX models usable\nnot ok 1 - OpenCode actual shared cleanup keeps normal POSIX models usable\n  ---\n  duration_ms: 6.918584\n  type: 'test'\n  location: '/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/opencode-models.behavior.test.ts:241:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Normal model output must remain usable after ownership-safe tree cleanup\n    + actual - expected\n    \n    + '[]'\n    - '[{\"id\":\"provider/\u5de5\u5177-model\"}]'\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: '[{\"id\":\"provider/\u5de5\u5177-model\"}]'\n  actual: '[]'\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/opencode-models.behavior.test.ts:264:10)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n  ...\n# Subtest: Tailscale actual shared cleanup keeps normal POSIX status usable\nnot ok 2 - Tailscale actual shared cleanup keeps normal POSIX status usable\n  ---\n  duration_ms: 5.438958\n  type: 'test'\n  location: '/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/tailscale-devices.behavior.test.ts:208:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Normal status output must remain usable after ownership-safe tree cleanup\n    \n    false !== true\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: true\n  actual: false\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/tailscale-devices.behavior.test.ts:230:10)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n  ...\n1..2\n# tests 2\n# suites 0\n# pass 0\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 159.80975\n",
+      "stderr": ""
+    }
+  },
+  "inventory": {
+    "obligations": 65448,
+    "closedLiteralCandidates": 16,
+    "closedLiteralUnverified": [],
+    "verifiedCount": 16,
+    "verifiedClassification": [
+      "not-a-boundary"
+    ],
+    "actualRuntimeDimensionsVerified": 0,
+    "explicitRuntime": [
+      {
+        "id": "src/app/api/harnesses/route.ts:124:15:call:1",
+        "boundaryId": "harness-catalog-command-probe",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/app/api/hosts/route.ts:26:19:call:1",
+        "boundaryId": "host-registry-ssh-reachability",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/app/api/onboarding/ssh-check/route.ts:114:15:call:1",
+        "boundaryId": "onboarding-ssh-preflight",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/codex-runtime-availability.ts:117:15:call:1",
+        "boundaryId": "codex-adapter-list-probe",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/openclaw-bridge.ts:706:15:call:1",
+        "boundaryId": "openclaw-shared-agent-registry",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/process-execution.ts:197:14:call:1",
+        "boundaryId": "windows-taskkill-helper",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/server/cli-runtime-models.ts:77:15:call:1",
+        "boundaryId": "cli-runtime-control-inventory",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/server/codex-oauth-port.ts:83:16:call:1",
+        "boundaryId": "codex-oauth-port-bind",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/server/coven-process-supervisor.ts:113:19:call:1",
+        "boundaryId": "coven-native-path-oracle",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/server/flow-copilot-session.ts:16:1:capability-import:1",
+        "boundaryId": "copilot-flow-supervisor-lifecycle",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/server/grok-models.ts:28:15:call:1",
+        "boundaryId": "grok-model-inventory",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/server/lmstudio-devices.ts:163:24:call:1",
+        "boundaryId": "lmstudio-device-probes",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/server/managed-node-toolchain.ts:156:26:call:1",
+        "boundaryId": "managed-node-version-probe",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      },
+      {
+        "id": "src/lib/server/tailscale-devices.ts:104:21:call:1",
+        "boundaryId": "tailscale-device-status",
+        "status": "unverified",
+        "dimensionStates": {
+          "environment": "unverified",
+          "arguments": "unverified",
+          "deadline": "unverified",
+          "output": "unverified",
+          "cancellation": "unverified",
+          "descendants": "unverified",
+          "permissions": "unverified",
+          "paths": "unverified"
+        }
+      }
+    ]
+  },
+  "project": {
+    "number": 9,
+    "item": 285362637,
+    "statusField": {
+      "id": 401754740,
+      "name": "Status",
+      "data_type": "single_select",
+      "value": {
+        "id": "f75ad846",
+        "name": {
+          "raw": "Todo",
+          "html": "Todo"
+        },
+        "description": {
+          "raw": "This item hasn't been started",
+          "html": "This item hasn't been started"
+        },
+        "color": "GREEN"
+      }
+    },
+    "status": "Todo",
+    "changed": false,
+    "readMethod": "REST exact item with explicit Status field; default title-only response was not treated as status absence.",
+    "reference": "https://docs.github.com/en/rest/projects/items"
+  },
+  "retainedLatestPartialEvidence": {
+    "bodyReader": "docs/superpowers/evidence/2026-10-30-api-body-reader-macos.json",
+    "canonicalWiring": "docs/superpowers/evidence/2026-10-30-boundary-test-wiring.json",
+    "checkpoint": "https://github.com/OpenCoven/coven-cave/issues/6303#issuecomment-6535406726"
+  },
+  "limits": [
+    "Goal is not complete; all original criteria and restrictions remain unchanged.",
+    "No claim that every independent defect has been repaired or that general static/runtime exhaustiveness is proven.",
+    "All16automatic closed-literal candidates are accounted for, but this does not prove other unresolved modules safe.",
+    "Current controlled identity4cases3pass1fail and normal2cases0pass2fail use no host numeric signals or installed provider.",
+    "Exact native source blob matches retained counterexample source; no current binary built or executed.",
+    "Zero actual-runtime dimensions verified; registration success is not strict proof, CI execution or behavioral acceptance.",
+    "No native owner contacted, acknowledgement, handoff delivery, code commit/push/merge, release or retirement claimed."
+  ],
+  "blockedTransitionApplied": false,
+  "reviewFinding": {
+    "result": "Do not mark whole goal blocked while meaningful authorized progress remains.",
+    "nextAction": "Add owned TERM-resistant probe regression and explicit hard timeout refusal through existing execFile killSignal option.",
+    "limits": "No claim of complete descendant containment, native identity, all deadlines or Windows acceptance."
+  },
+  "availableActionResult": {
+    "receipt": "docs/superpowers/evidence/2026-10-30-managed-node-hard-refusal-macos.json",
+    "firstFailure": "Owned TERM-resistant direct child waited1535ms despite250ms timeout.",
+    "currentResult": "ExplicitSIGKILL direct-root refusal near255ms; selected138 and Windows-target159 pass onDarwin.",
+    "goalStatus": "active",
+    "nativeAndWindowsAcceptance": "still incomplete"
+  },
+  "sourcePinScope": "sourceSha256 and inventory describe the prerequisite-audit checkpoint before the direct-child probe repair; changed manifest/workflow pins are historical. availableActionResult points separately to the current source-bound repair receipt. Native failure source files remain unchanged."
+}

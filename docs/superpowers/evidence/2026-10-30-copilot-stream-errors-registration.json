@@ -1,0 +1,46 @@
+{
+  "scope": "Copilot stream-error local registration only",
+  "checkExit": 0,
+  "strictProofExit": 1,
+  "verifiedRuntimeBoundaries": 0,
+  "explicitContracts": 37,
+  "verifiedSourceOnly": 16,
+  "manifestSha256": "f4a1ee3e8ac8324e48e3b693483d8559295f8a08859fe7e8383a32a229402c12",
+  "results": {
+    "check": {
+      "discovered": 65623,
+      "invalid": [],
+      "unverified": 65607,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    },
+    "proof": {
+      "discovered": 65623,
+      "invalid": [],
+      "unverified": 65607,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "relatedWork": {
+    "issue": 6334,
+    "pr": 6337,
+    "merge": "73c8356522021d57f5d7ee4bd1d5caa5a9e958ca",
+    "head": "f0b899689d37af98725aa01638bcbfb5b1d45556",
+    "relationship": "related-work; documentation and test registration; no native unblock or authority expansion"
+  },
+  "limits": [
+    "No actual Windows execution",
+    "No native settlement or descendant acceptance",
+    "Four output-redaction cases remain red",
+    "Local uncommitted candidate only"
+  ]
+}

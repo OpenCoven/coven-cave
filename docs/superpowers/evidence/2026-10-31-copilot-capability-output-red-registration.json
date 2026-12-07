@@ -1,0 +1,31 @@
+{
+  "registration": {
+    "exitCode": 0,
+    "discovered": 65695,
+    "invalid": [],
+    "unverified": 65679,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "discovered": 65695,
+    "invalid": [],
+    "unverified": 65679,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "manifestSha256": "71c1a4cc14b1dcac24ea0486616ef6b996a8d12b76efb00251e915ac64d9d36e",
+  "explicitReviewRecords": 39,
+  "verifiedSourceOnlyNonBoundaries": 16,
+  "verifiedRuntimeDimensions": 0,
+  "productSourceChanged": false
+}

@@ -1,0 +1,69 @@
+{
+  "registration": {
+    "exitCode": 0,
+    "discovered": 65713,
+    "invalid": [],
+    "unverified": 65697,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "discovered": 65713,
+    "invalid": [],
+    "unverified": 65697,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "manifestSha256": "40f5576cddeb2de06486e31e172dd408c10fd0c7c97309e3c30e1525739a9d3e",
+  "inventoryRefresh": {
+    "obligations": 65713,
+    "sourceUnits": 4834,
+    "wrapperRecords": 9447,
+    "explicitReviewRecords": 41,
+    "preservedSourceOnlyWitnesses": 16,
+    "historicallyFencedRecords": 15,
+    "newlyFencedThisRefresh": 0,
+    "unverified": 65697,
+    "invalid": 0,
+    "drift": {
+      "missing": 0,
+      "changed": 0,
+      "removed": 0
+    }
+  },
+  "phaseDiff": "--- before/src/lib/coven-bin.ts\n+++ after/src/lib/coven-bin.ts\n@@ -580,6 +580,7 @@\n       timeout,\n       env: discovery.env,\n     }).trim();\n+    if (!(remainingDiscoveryTimeout(Number.POSITIVE_INFINITY, discovery.deadline, discovery.now) > 0)) return null;\n     const value = out || null;\n     if (generation === pathState.discoveryGeneration) {\n       pathState.loginShell = { key, value };\n@@ -612,6 +613,7 @@\n   if (pending && pending.key === key) return pending.promise;\n   const generation = pathState.discoveryGeneration;\n   const promise = probeLoginShellAsync(discovery).then(({ value, timedOut: expired }) => {\n+    if (expired || !(remainingDiscoveryTimeout(Number.POSITIVE_INFINITY, discovery.deadline, discovery.now) > 0)) return null;\n     if (!expired && generation === pathState.discoveryGeneration) {\n       pathState.loginShell = { key, value };\n       writePersistedLoginShell(key, value);\n@@ -635,6 +637,10 @@\n       [\"-ilc\", \"echo $PATH\"],\n       { windowsHide: true, encoding: \"utf-8\", timeout, env: discovery.env },\n       (error, stdout) => {\n+        if (!(remainingDiscoveryTimeout(Number.POSITIVE_INFINITY, discovery.deadline, discovery.now) > 0)) {\n+          resolve({ value: null, timedOut: true });\n+          return;\n+        }\n         if (error) {\n           resolve({ value: null, timedOut: timedOut(error) });\n           return;\n--- before/scripts/run-tests.mjs\n+++ after/scripts/run-tests.mjs\n@@ -1790,6 +1790,7 @@\n     \"src/lib/login-shell-probe-cache.test.ts\",\n     \"src/lib/login-shell-persisted.test.ts\",\n     \"src/lib/coven-bin-async-discovery.test.ts\",\n+    \"src/lib/coven-bin.deadline.test.mjs\",\n     \"src/lib/npx-bin.test.ts\",\n     \"src/lib/harness-version.test.ts\",\n     \"src/lib/hermes-shim.test.ts\",\n",
+  "reconciliationSource": "import fs from 'node:fs';import {createHash} from 'node:crypto';import assert from 'node:assert/strict';import {discoverBoundaries,unpackInventory,packInventory,compareInventory,auditContracts,CONTRACT_DIMENSIONS} from '/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.mjs';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery',sha=b=>createHash('sha256').update(b).digest('hex'),manifest=root+'/scripts/process-boundary-inventory.json',previous=JSON.parse(fs.readFileSync(manifest)),old=new Map(unpackInventory(previous).map(r=>[r.id,r])),fresh=discoverBoundaries(root),byId=new Map(fresh.map(r=>[r.id,r]));assert.equal(Object.keys(previous.contracts).length,41);\nconst baseline='37680de2d66ffad27ffecb2af79754339b0e35428d771caece01d0f6d5f291b0';assert.equal(sha(fs.readFileSync('/tmp/6303-login-shell-repair-before.ts')),baseline);\nconst ids=['src/lib/coven-bin.ts:577:17:call:1','src/lib/coven-bin.ts:635:5:call:1'],records=ids.map(id=>{const r=byId.get(id);assert.ok(r);assert.equal(r.file,'src/lib/coven-bin.ts');assert.match(r.capability,/^child_process\\.execFile(?:Sync)?$/);return Object.fromEntries(['id','file','sourceHash','dependencyHash'].map(k=>[k,r[k]]));});\nfunction tap(file,expected){const stdout=fs.readFileSync(file,'utf8'),stats=Object.fromEntries(['tests','pass','fail','cancelled','skipped'].map(k=>[k,Number(stdout.match(new RegExp('^# '+k+' (\\\\d+)$','m'))?.[1])]));assert.deepEqual(Object.values(stats),expected);return {...stats,stdout};}\nconst receiptName='docs/superpowers/evidence/2026-10-31-login-shell-deadline-repair.json';const receipt={status:'partial-login-shell-result-and-cache-deadline-repair',observedAt:new Date().toISOString(),base:'796f4c206e38ed9d6bd45c82f29edd2342be2df0',command:['node','--test','--test-reporter=tap','src/lib/coven-bin.deadline.test.mjs'],sourceSha256:Object.fromEntries(['src/lib/coven-bin.ts','src/lib/coven-bin.deadline.test.mjs','scripts/run-tests.mjs'].map(f=>[f,sha(fs.readFileSync(root+'/'+f))])),baselineSourceSha256:baseline,records,red:{exitCode:1,...tap('/tmp/6303-login-shell-repair-red.tap',[15,9,6,0,0])},green:{exitCode:0,...tap('/tmp/6303-login-shell-repair-green.tap',[15,15,0,0,0])},finalGreen:{exitCode:0,...tap('/tmp/6303-login-shell-repair-final-green.tap',[15,15,0,0,0])},fixtureRefinement:'Canonicalize the controlled extraction test formatting with the already-installed TypeScript printer; assertions unchanged. Preserve first-red test source and rerun final source/lint.',firstRedTestSource:fs.readFileSync('/tmp/6303-login-shell-repair-red-test.mjs','utf8'),checks:Object.fromEntries(Object.entries({scopedLint:'/tmp/6303-login-shell-repair-final-lint.log',typecheck:'/tmp/6303-login-shell-repair-typecheck.log',testWiring:'/tmp/6303-login-shell-repair-wiring.log',clockConsistency:'/tmp/6303-login-shell-repair-clocks.log'}).map(([k,p])=>[k,{exitCode:0,output:fs.readFileSync(p,'utf8')}])),windowsSourceCheck:{exitCode:0,...tap('/tmp/6303-login-shell-repair-windows-source.tap',[1,1,0,0,0])},behavior:'Recheck the existing supplied deadline after sync success, at async callback delivery and again before async nested cache publication. Refuse overdue/equal-deadline results without memory or persistent-cache publication. Keep timely success, reported ETIMEDOUT, pre-expired admission and no-deadline behavior. No new process runner or timeout default.',limits:['Controlled exact-function extraction only; subprocess, clock, environment and persistence are stubbed. No actual login shell, startup file, Vault, user cache, installed provider or native PID is invoked.','Original broad coven-bin suites invoke real discovery/profile paths and were not run against user state. Selected static Windows source check, typecheck, wiring and clock consistency are not native platform acceptance.','Synchronous filesystem/startup/persistence may still block; fixed-kernel timing, monotonic default clocks, total preparation/cache lifetime, snapshot atomicity, concurrent retirement and native descendant ownership remain unqualified.','Other source/dependency-bound contracts affected by the shared coven-bin change are demoted to historical supporting evidence until requalified; none is promoted by these controls.','No daemon/#6305 edit, commit,push,merge,release,Windows execution,foreign cleanup or new allocation.']};fs.writeFileSync(root+'/'+receiptName,JSON.stringify(receipt,null,2)+'\\n');\nlet historical=0,preservedPositive=0;\nfor(const [id,contract]of Object.entries(previous.contracts)){\n const before=old.get(id);assert.ok(before);let target=byId.get(id);\n if(!target){assert.equal(id,'src/lib/coven-bin.ts:633:5:call:1');assert.equal(before.sourceHash,baseline);assert.equal(contract.boundaryId,'coven-login-shell-path-async');target=byId.get(ids[1]);assert.equal(target.capability,before.capability);}\n assert.ok(target,id);\n if(contract.status==='verified'){assert.equal(before.sourceHash,target.sourceHash);assert.equal(before.dependencyHash,target.dependencyHash);target.contract=contract;preservedPositive++;continue;}\n if(before.sourceHash!==target.sourceHash||before.dependencyHash!==target.dependencyHash){historical++;target.contract={status:'unverified',owner:contract.owner,boundaryId:contract.boundaryId,candidateSourceHash:target.sourceHash,candidateDependencyHash:target.dependencyHash,reason:'Shared executable-discovery source/dependency changed. Prior supporting and counterexample contract receipts are historical; current dimensions require requalification.',historicalContract:contract,dimensions:Object.fromEntries(CONTRACT_DIMENSIONS.map(d=>[d,{status:'unverified',reason:'Prior source/dependency binding is historical after the shared discovery repair.',supportingTests:[]}]))};}\n else target.contract=contract;\n}\nassert.equal(preservedPositive,16);\nconst reasons={environment:'Controlled supplied environment only; production Vault-free projection, startup/config inheritance and executable provenance remain unqualified.',arguments:'Existing fixed login-shell argv retained and controlled. Real shell resolution/startup behavior remains unqualified.',deadline:'Fifteen controlled cases qualify selected result/cache freshness at late/equal deadlines and between callback/publication, preserving timely/no-deadline behavior. Native hard timing, total preparation and synchronous filesystem/persistence bounds remain unqualified.',output:'Owned PATH strings only; complete output/UTF8/redaction/resource limits remain unqualified.',cancellation:'Caller abort and physical subprocess settlement are not qualified by these deadline cases.',descendants:'No native process created; shell descendants, retained identity and kernel cleanup remain unqualified.',permissions:'No executable, shell startup, cache permission, endpoint or ACL qualification.',paths:'Synthetic owned paths only; native spaces/Unicode/long/symlink/case and supported Windows paths remain unqualified.'};\nfor(const record of records){const target=byId.get(record.id),prior=target.contract;target.contract={status:'unverified',boundaryId:prior.boundaryId,owner:prior.owner,candidateSourceHash:record.sourceHash,candidateDependencyHash:record.dependencyHash,reason:'Partial controlled deadline/cache repair evidence only; all complete runtime dimensions remain unqualified.',historicalContract:prior.historicalContract??prior,supportingEvidence:{receipt:receiptName,receiptSha256:sha(fs.readFileSync(root+'/'+receiptName)),command:receipt.command.join(' '),platform:'Controlled exact-function extraction on Darwin; no native shell'},dimensions:Object.fromEntries(CONTRACT_DIMENSIONS.map(d=>[d,{status:'unverified',reason:reasons[d],supportingTests:d==='deadline'?[...receipt.finalGreen.stdout.matchAll(/^# Subtest: (.*)$/gm)].map(m=>m[1]):[]}]))};}\nconst data=packInventory(fresh);assert.equal(Object.keys(data.contracts).length,41);const files=data.files;delete data.files;const h=JSON.stringify(data,null,2);fs.writeFileSync(manifest,h.slice(0,-2)+',\\n  \"files\": {\\n'+Object.entries(files).map(([f,v])=>'    '+JSON.stringify(f)+':'+JSON.stringify(v)).join(',\\n')+'\\n  }\\n}\\n');const second=discoverBoundaries(root),drift=compareInventory(second,unpackInventory(JSON.parse(fs.readFileSync(manifest))));assert.ok(Object.values(drift).every(v=>v.length===0));const audit=auditContracts(second,unpackInventory(JSON.parse(fs.readFileSync(manifest))),{evidenceRoot:root});assert.equal(audit.invalid.length,0);const summary={obligations:fresh.length,sourceUnits:Object.keys(files).length,wrapperRecords:fresh.filter(r=>r.capability.startsWith('local-wrapper:')).length,explicitReviewRecords:41,preservedSourceOnlyWitnesses:preservedPositive,historicallyFencedRecords:Math.max(historical,JSON.parse(fs.readFileSync('/tmp/6303-login-shell-repair-inventory-summary.json')).historicallyFencedRecords),newlyFencedThisRefresh:historical,unverified:audit.unverified.length,invalid:audit.invalid.length,drift:Object.fromEntries(Object.entries(drift).map(([k,v])=>[k,v.length]))};fs.writeFileSync('/tmp/6303-login-shell-repair-inventory-summary.json',JSON.stringify(summary,null,2)+'\\n');console.log(summary);\n",
+  "initialRegistrationBeforeTestFormatting": {
+    "discovered": 65713,
+    "invalid": [],
+    "unverified": 65697,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "initialProofBeforeTestFormatting": {
+    "discovered": 65713,
+    "invalid": [],
+    "unverified": 65697,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "finalQualification": "Initial check results were not used after test formatting. Final scanner registration/strict proof and coverage index rerun after all test/source bytes were fixed.",
+  "codeDelivery": false
+}

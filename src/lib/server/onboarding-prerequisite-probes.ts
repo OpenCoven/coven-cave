@@ -4,6 +4,7 @@ import { access, readFile, statfs } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { performance } from "node:perf_hooks";
 import {
   prerequisiteById,
   resolvePrerequisites,
@@ -15,6 +16,7 @@ import {
 import { covenSpawnEnvAsync, pickWindowsLauncher } from "../coven-bin.ts";
 import { openCovenToolReadinessStatuses } from "../opencoven-tools-status.ts";
 import { probeManagedNodeToolchain } from "./managed-node-toolchain.ts";
+import { systemDiagnosticEnvironment, windowsSystemRootEnvironment } from "../process-execution.ts";
 
 const execFileAsync = promisify(execFile);
 const PROBE_TIMEOUT_MS = 1_500;
@@ -38,11 +40,46 @@ function platformId(): "win32" | "darwin" | "linux" | "ios" | "android" {
 }
 
 async function commandPath(binary: string): Promise<string | null> {
-  const command = process.platform === "win32" ? "where" : "which";
+  const platform = process.platform;
+  const windows = platform === "win32";
   try {
-    const { stdout } = await execFileAsync(command, [binary], { windowsHide: true, env: await covenSpawnEnvAsync(), timeout: PROBE_TIMEOUT_MS });
+    const recovered = await covenSpawnEnvAsync();
+    const selected = Object.create(null) as Record<string, string>;
+    for (const key of Object.keys(recovered)) {
+      const name = windows ? key.toUpperCase() : key;
+      if (name !== "PATH" && !(windows && name === "PATHEXT")) continue;
+      const value = recovered[key];
+      if (value === undefined) continue;
+      if (typeof value !== "string" || (Object.hasOwn(selected, name) && selected[name] !== value)) return null;
+      selected[name] = value;
+    }
+    if (!selected.PATH) return null;
+    const system = windows ? windowsSystemRootEnvironment(recovered) : null;
+    if (windows && !system) return null;
+    const env = system?.env ?? systemDiagnosticEnvironment();
+    const fixedSearchPath = !system && (platform === "darwin" || platform === "linux") ? env.PATH : null;
+    env.PATH = selected.PATH;
+    if (windows && selected.PATHEXT !== undefined) env.PATHEXT = selected.PATHEXT;
+    let command = system ? path.win32.join(system.root, "System32", "where.exe") : fixedSearchPath === null ? "which" : null;
+    if (!command) {
+      for (const directory of (fixedSearchPath ?? "").split(path.posix.delimiter)) {
+        if (!path.posix.isAbsolute(directory)) continue;
+        const candidate = path.posix.join(directory, "which");
+        try {
+          await access(candidate, fsConstants.X_OK);
+          command = candidate;
+          break;
+        } catch { /* Try the next fixed system directory, never recovered PATH. */ }
+      }
+      if (!command) return null;
+    }
+    // Preserve separate async PATH/helper preparation and subprocess budgets.
+    const expires = performance.now() + PROBE_TIMEOUT_MS;
+    const { stdout } = await execFileAsync(command, [binary], { windowsHide: true, env, timeout: PROBE_TIMEOUT_MS });
+    if (performance.now() >= expires) return null;
     const lines = stdout.split(/\r?\n/);
-    return process.platform === "win32" ? pickWindowsLauncher(lines) : lines.map((line) => line.trim()).find(Boolean) ?? null;
+    const located = windows ? pickWindowsLauncher(lines) : lines.map((line) => line.trim()).find(Boolean) ?? null;
+    return performance.now() >= expires ? null : located;
   } catch {
     return null;
   }
@@ -99,7 +136,9 @@ async function desktopNativeProbe(definition: PrerequisiteDefinition): Promise<P
   }
   if (definition.id === "windows-webview2") {
     try {
-      const { stdout } = await execFileAsync("reg", ["query", "HKLM\\SOFTWARE\\Microsoft\\EdgeUpdate\\Clients", "/s"], { windowsHide: true, timeout: PROBE_TIMEOUT_MS });
+      const system = windowsSystemRootEnvironment(process.env);
+      if (!system) return { state: "unknown", detail: "WebView2 could not be confirmed from the registry." };
+      const { stdout } = await execFileAsync(path.win32.join(system.root, "System32", "reg.exe"), ["query", "HKLM\\SOFTWARE\\Microsoft\\EdgeUpdate\\Clients", "/s"], { windowsHide: true, env: system.env, timeout: PROBE_TIMEOUT_MS });
       return /webview2/i.test(stdout) ? { state: "pass", detail: "WebView2 runtime is registered for this Windows installation." } : { state: "unknown", detail: "WebView2 could not be confirmed from the registry." };
     } catch {
       return { state: "unknown", detail: "WebView2 is installed by the CovenCave MSI; registry probing was unavailable." };
@@ -108,7 +147,7 @@ async function desktopNativeProbe(definition: PrerequisiteDefinition): Promise<P
   if (definition.id === "linux-desktop-runtime") {
     const session = process.env.WAYLAND_DISPLAY || process.env.DISPLAY;
     try {
-      const { stdout } = await execFileAsync("ldconfig", ["-p"], { windowsHide: true, timeout: PROBE_TIMEOUT_MS });
+      const { stdout } = await execFileAsync("ldconfig", ["-p"], { windowsHide: true, env: systemDiagnosticEnvironment(), timeout: PROBE_TIMEOUT_MS });
       const webkit = /libwebkit2gtk-4\.1/i.test(stdout);
       const fuse = await commandPath("fusermount3") ?? await commandPath("fusermount");
       if (!webkit || !session) {

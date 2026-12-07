@@ -1,0 +1,56 @@
+{
+  "registration": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--check",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 0,
+    "result": {
+      "discovered": 65607,
+      "invalid": [],
+      "unverified": 65591,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--require-proof",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 1,
+    "result": {
+      "discovered": 65607,
+      "invalid": [],
+      "unverified": 65591,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "manifestSha256": "e8888344afc7b5c1aba5ab9698352bafdb589a2bcfefbeab18a42b8014ca6618",
+  "units": 4830,
+  "wrapperRecords": 9426,
+  "explicitContracts": 37,
+  "verifiedSourceOnlyNonBoundaries": 16,
+  "fullyVerifiedRuntimeBoundaries": 0,
+  "relocation": {
+    "from": "src/lib/server/copilot-models.ts:198:15:call:1",
+    "to": "src/lib/server/copilot-models.ts:201:15:call:1",
+    "beforeSourceSha256": "b089a9f531e9301ca2d41768ff0e8522887e841461476032a5d739976986c529",
+    "afterSourceSha256": "465d81a43c95a79d7b1dfe5f3c9e3f20e35880332388418dcf0d8d5460cb7494",
+    "status": "unverified"
+  },
+  "limits": "Registration and receipt binding only. Native timing, preparation/entrypoint lifetime and descendant cleanup remain unqualified; four output confidentiality cases remain red."
+}

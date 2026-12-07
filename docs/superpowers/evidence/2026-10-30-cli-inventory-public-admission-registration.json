@@ -1,0 +1,30 @@
+{
+  "checkExit": 0,
+  "strictProofExit": 1,
+  "manifestSha256": "234551c60cbc13e814c7af6d72ae9cb6925cee57f84618ac3a5e5e9ed1aa13a7",
+  "check": {
+    "discovered": 65652,
+    "invalid": [],
+    "unverified": 65636,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strict": {
+    "discovered": 65652,
+    "invalid": [],
+    "unverified": 65636,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "explicitContracts": 37,
+  "verifiedRuntimeBoundaries": 0,
+  "scope": "Binding only; public numeric/dependency admission is partial and does not qualify full native lifecycle"
+}

@@ -1,0 +1,85 @@
+{
+  "status": "owned-git-context-counterexamples-not-repaired",
+  "observedAt": "2026-10-31T12:09:03.865104+00:00",
+  "sourceSha256": {
+    "src/lib/server/repository-lock-key.ts": "b604c043e6daa01654fe38e0ca9713f979b34f018c003bb8a47e92f8e2a59f37",
+    "src/lib/server/git-operation-in-progress.ts": "a715a555ef11588aafa82f4fd8b33535af54a1df0d04aa737a158b2f8245da1c",
+    "src/app/api/project-file/route.ts": "7606768474f7a6ab99e6a7649396810b186a478b3f7d20da79ef0f48db2768c3",
+    "src/app/api/changes/route.ts": "02699b454cfea818843efb638e361501b61773b40b65459c6a6d574a4e628b89",
+    "src/lib/server/checkpoint-restore.ts": "0d5114d5e1093d43ed95bd0e85c74034ec492993bd2401c0312a5c61df3bf4d0"
+  },
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "/tmp/6303-git-context-red.mjs"
+  ],
+  "red": {
+    "exitCode": 1,
+    "tests": 5,
+    "pass": 2,
+    "fail": 3,
+    "skipped": 0,
+    "cancelled": 0,
+    "stdout": "TAP version 13\n# Subtest: explicit target repository supplies the lock key despite an ambient second repository\nnot ok 1 - explicit target repository supplies the lock key despite an ambient second repository\n  ---\n  duration_ms: 252.879833\n  type: 'test'\n  location: '/private/tmp/6303-git-context-red.mjs:7:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Expected values to be strictly equal:\n    + actual - expected\n    \n    + '/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-ZK4IbU/乙 repo'\n    - '/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-ZK4IbU/甲 repo'\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: '/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-ZK4IbU/甲 repo'\n  actual: '/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-ZK4IbU/乙 repo'\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-context-red.mjs:7:243)\n    process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n  ...\n# {\"target\":\"/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-ZK4IbU/甲 repo\",\"ambientRepo\":\"/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-ZK4IbU/乙 repo\",\"result\":\"/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-ZK4IbU/乙 repo\",\"calls\":[{\"command\":\"git\",\"args\":[\"rev-parse\",\"--show-toplevel\"],\"cwd\":\"/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-ZK4IbU/甲 repo\",\"inherited\":true}]}\n# Subtest: target paused marker cannot be hidden by ambient repository routing\nnot ok 2 - target paused marker cannot be hidden by ambient repository routing\n  ---\n  duration_ms: 126.777041\n  type: 'test'\n  location: '/private/tmp/6303-git-context-red.mjs:8:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Expected values to be strictly equal:\n    \n    null !== 'merge'\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: 'merge'\n  actual: ~\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-context-red.mjs:8:241)\n    process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# {\"target\":\"/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-lYAAyc/甲 repo\",\"ambientRepo\":\"/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-lYAAyc/乙 repo\",\"result\":null,\"calls\":[{\"command\":\"git\",\"args\":[\"rev-parse\",\"--git-path\",\"rebase-merge\",\"--git-path\",\"rebase-apply\",\"--git-path\",\"MERGE_HEAD\",\"--git-path\",\"CHERRY_PICK_HEAD\",\"--git-path\",\"REVERT_HEAD\"],\"cwd\":\"/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-lYAAyc/甲 repo\",\"inherited\":true}]}\n# Subtest: ambient paused marker cannot fabricate a target paused operation\nnot ok 3 - ambient paused marker cannot fabricate a target paused operation\n  ---\n  duration_ms: 121.620458\n  type: 'test'\n  location: '/private/tmp/6303-git-context-red.mjs:9:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Expected values to be strictly equal:\n    \n    'merge' !== null\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: ~\n  actual: 'merge'\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-context-red.mjs:9:238)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# {\"target\":\"/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-G7ICgb/甲 repo\",\"ambientRepo\":\"/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-G7ICgb/乙 repo\",\"result\":\"merge\",\"calls\":[{\"command\":\"git\",\"args\":[\"rev-parse\",\"--git-path\",\"rebase-merge\",\"--git-path\",\"rebase-apply\",\"--git-path\",\"MERGE_HEAD\",\"--git-path\",\"CHERRY_PICK_HEAD\",\"--git-path\",\"REVERT_HEAD\"],\"cwd\":\"/private/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-git-context-G7ICgb/甲 repo\",\"inherited\":true}]}\n# Subtest: clean owned context preserves the lock key\nok 4 - clean owned context preserves the lock key\n  ---\n  duration_ms: 123.720541\n  type: 'test'\n  ...\n# Subtest: clean owned context observes the owned target marker\nok 5 - clean owned context observes the owned target marker\n  ---\n  duration_ms: 129.035125\n  type: 'test'\n  ...\n1..5\n# tests 5\n# suites 0\n# pass 2\n# fail 3\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 800.971958\n"
+  },
+  "reproductionSource": "import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {execFile,execFileSync}from'node:child_process';import{promisify}from'node:util';import{createRequire}from'node:module';import{createContext,runInContext}from'node:vm';import test from'node:test';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery',require=createRequire(root+'/package.json'),{transformSync}=require('esbuild'),native=promisify(execFile),git='/usr/bin/git';\nconst sources=new Map(['repository-lock-key','git-operation-in-progress'].map(n=>[n,fs.readFileSync(root+'/src/lib/server/'+n+'.ts')]));\nfunction setup(t,{markerA=false,markerB=false,redirect=true}={}){const scratch=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'6303-git-context-')));t.after(()=>fs.rmSync(scratch,{recursive:true,force:true}));const home=path.join(scratch,'home');fs.mkdirSync(home,{mode:0o700});const empty=path.join(scratch,'empty-config');fs.writeFileSync(empty,'');const base={PATH:'/usr/bin:/bin:/usr/sbin:/sbin',HOME:home,USERPROFILE:home,LANG:'C',LC_ALL:'C',GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:empty,GIT_TERMINAL_PROMPT:'0'};const a=path.join(scratch,'甲 repo'),b=path.join(scratch,'乙 repo');for(const repo of[a,b]){fs.mkdirSync(repo);execFileSync(git,['init','--quiet','--initial-branch=main'],{cwd:repo,env:base,stdio:'pipe'});}if(markerA)fs.writeFileSync(path.join(a,'.git','MERGE_HEAD'),'owned synthetic marker\\n');if(markerB)fs.writeFileSync(path.join(b,'.git','MERGE_HEAD'),'owned synthetic marker\\n');const ambient=redirect?{...base,GIT_DIR:path.join(b,'.git'),GIT_WORK_TREE:b}:base,calls=[];\nconst inside=p=>{assert.equal(typeof p,'string');assert.ok(p===scratch||p.startsWith(scratch+path.sep),'filesystem access restricted to this owned fixture');return p;};const safeFs={statSync:p=>fs.statSync(inside(p)),existsSync:p=>fs.existsSync(inside(p))};\nfunction module(name){const m={exports:{}};runInContext(transformSync(sources.get(name).toString(),{loader:'ts',format:'cjs'}).code,createContext({module:m,exports:m.exports,process:{platform:process.platform,env:ambient},require(id){if(id==='node:fs')return safeFs;if(id==='node:path')return path;if(id==='node:child_process')return{execFile(){throw new Error('only guarded async query allowed');}};if(id==='node:util')return{promisify:()=>async(command,args,options)=>{assert.equal(command,'git');assert.equal(args[0],'rev-parse');assert.ok(args.slice(1).every(v=>['--show-toplevel','--git-path','rebase-merge','rebase-apply','MERGE_HEAD','CHERRY_PICK_HEAD','REVERT_HEAD'].includes(v)));inside(options.cwd);calls.push({command,args,cwd:options.cwd,inherited:options.env===undefined});const selected=options.env??ambient;return native(git,args,{...options,env:{...selected,HOME:home,USERPROFILE:home,GIT_CONFIG_GLOBAL:empty,GIT_CONFIG_NOSYSTEM:'1',GIT_TERMINAL_PROMPT:'0'}});}};throw new Error('unexpected import '+id);}}));return m.exports;}return{a,b,calls,lock:module('repository-lock-key').repositoryLockKey,operation:module('git-operation-in-progress').gitOperationInProgress};}\ntest('explicit target repository supplies the lock key despite an ambient second repository',async t=>{const h=setup(t);const result=await h.lock(h.a,h.a);t.diagnostic(JSON.stringify({target:h.a,ambientRepo:h.b,result,calls:h.calls}));assert.equal(result,h.a);});\ntest('target paused marker cannot be hidden by ambient repository routing',async t=>{const h=setup(t,{markerA:true});const result=await h.operation(h.a);t.diagnostic(JSON.stringify({target:h.a,ambientRepo:h.b,result,calls:h.calls}));assert.equal(result,'merge');});\ntest('ambient paused marker cannot fabricate a target paused operation',async t=>{const h=setup(t,{markerB:true});const result=await h.operation(h.a);t.diagnostic(JSON.stringify({target:h.a,ambientRepo:h.b,result,calls:h.calls}));assert.equal(result,null);});\ntest('clean owned context preserves the lock key',async t=>{const h=setup(t,{redirect:false});assert.equal(await h.lock(h.a,h.a),h.a);});\ntest('clean owned context observes the owned target marker',async t=>{const h=setup(t,{redirect:false,markerA:true});assert.equal(await h.operation(h.a),'merge');});\ntest.after(()=>{for(const[n,b]of sources)assert.deepEqual(fs.readFileSync(root+'/src/lib/server/'+n+'.ts'),b);});\n",
+  "reproductionSourceSha256": "a8e44a19c5b5463df6997cd3ec50c69a4571d52c0787c67869a560a3fb1510ea",
+  "counterexamples": [
+    "Explicit repository A lock key becomes owned repository B under ambient GIT_DIR/GIT_WORK_TREE.",
+    "A synthetic target MERGE_HEAD marker is missed when ambient context selects clean B.",
+    "A synthetic B MERGE_HEAD marker fabricates merge state for clean A."
+  ],
+  "controls": [
+    "Clean owned environment yields A lock key.",
+    "Clean owned environment sees A synthetic marker."
+  ],
+  "callerTrace": [
+    {
+      "helper": "repositoryLockKey",
+      "caller": "src/app/api/project-file/route.ts",
+      "scope": "Editor save selects a repository lock key before writing."
+    },
+    {
+      "helper": "gitOperationInProgress",
+      "caller": "src/app/api/changes/route.ts",
+      "scope": "Commit/PR preflight paused-operation checks."
+    },
+    {
+      "helper": "changes route childEnv(extra)",
+      "scope": "Ambient scrubbed parent plus intentional caller override for private indexes."
+    },
+    {
+      "helper": "checkpoint-restore git/gitWithInput",
+      "scope": "Ambient parent plus explicit transaction-specific environment overrides."
+    }
+  ],
+  "nextAction": "Design one consistent ambient-vs-explicit Git execution context for queries and relevant mutations, preserving intentional private-index overrides and existing configuration/trust/credential authority. Do not repair only metadata queries while leaving mutation context different.",
+  "limits": [
+    "Exact production modules run in a VM; the subprocess interceptor maps absent env to a controlled ambient dictionary and forces owned HOME/config isolation. This is a conditional real-Git counterexample, not current-user ambient-state discovery.",
+    "Only unique owned temporary repositories, empty owned Git global config and guarded system Git init/rev-parse are used. No commit, checkout, worktree allocation, merge, rebase, remote or network operation.",
+    "Paused markers are synthetic files owned by the fixture; no actual paused Git transaction or application mutation is performed.",
+    "Filesystem helpers are guarded to fixture root; no real user home, credentials or trust settings read/changed.",
+    "Propagation is source trace only; no unauthorized application mutation or exploit is demonstrated.",
+    "Git helper identity, full environment credential policy, output/deadline/cancellation/descendant guarantees and actual Windows behavior remain unqualified.",
+    "Product sources remain byte-identical; no new runner, daemon/#6305 edit or external contact."
+  ],
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false,
+  "records": [
+    {
+      "boundaryId": "repository-lock-root-query",
+      "id": "src/lib/server/repository-lock-key.ts:29:30:call:1",
+      "file": "src/lib/server/repository-lock-key.ts",
+      "sourceHash": "b604c043e6daa01654fe38e0ca9713f979b34f018c003bb8a47e92f8e2a59f37",
+      "dependencyHash": "1f857ca755a5309a5521c347e323541a41f76e49260a000eb6f01273fcaa7e1f"
+    },
+    {
+      "boundaryId": "git-paused-operation-path-query",
+      "id": "src/lib/server/git-operation-in-progress.ts:27:28:call:1",
+      "file": "src/lib/server/git-operation-in-progress.ts",
+      "sourceHash": "a715a555ef11588aafa82f4fd8b33535af54a1df0d04aa737a158b2f8245da1c",
+      "dependencyHash": "76a3c2d367b159eff8a99eb322b1409209004f17cfd6843ca0de257118a346e1"
+    }
+  ]
+}

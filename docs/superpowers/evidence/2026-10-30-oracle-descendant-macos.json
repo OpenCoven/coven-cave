@@ -1,0 +1,117 @@
+{
+  "status": "actual macOS oracle descendant-cleanup counterexample; product unrepaired",
+  "command": "node /tmp/6303-oracle-held-output.cjs",
+  "exitCode": 0,
+  "result": {
+    "platform": "darwin",
+    "node": "v24.22.0",
+    "sourceSha256": "ad8bfbe2b5950d6484e92cf03873f1d244056f3262950f704bcaf4532d0d16f5",
+    "functionSha256": "5c619a70b58fd7bc9b4ef1b8e645c482f384a3562ef1e69a83899d38eac72bee",
+    "configuredTimeoutMs": 2500,
+    "observation": {
+      "elapsedMs": 3003.7678330000003,
+      "rootExit": {
+        "elapsedMs": 2508.958375,
+        "code": null,
+        "signal": "SIGKILL"
+      },
+      "promiseSettled": true,
+      "markerBytesBefore": 58,
+      "markerBytesAfter": 62,
+      "freshDescendantWrites": true
+    },
+    "rootExit": {
+      "elapsedMs": 2508.958375,
+      "code": null,
+      "signal": "SIGKILL"
+    },
+    "completedMs": 2509.2941250000003,
+    "refused": true,
+    "captured": {
+      "stdout": "owned wrapper ready\n",
+      "stderr": ""
+    },
+    "fallbackFired": false,
+    "selfDeadlineObserved": true,
+    "qualified": true
+  },
+  "reproductionSource": "const fs=require('node:fs');\nconst {createRequire}=require('node:module');\nconst {execFile}=require('node:child_process');\nconst vm=require('node:vm');\nconst crypto=require('node:crypto');\nconst ts=createRequire(process.cwd()+'/package.json')('typescript');\nconst source=fs.readFileSync('src/lib/server/coven-process-supervisor.ts','utf8');\nconst ast=ts.createSourceFile('resolver.ts',source,ts.ScriptTarget.Latest,true);\nconst fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='wrapperNativePath');\nconst functionSource=fn.getText(ast);\nconst moduleBox={exports:{}};\nvm.runInNewContext(ts.transpileModule(functionSource+'\\nmodule.exports=wrapperNativePath;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:moduleBox,Buffer,TextDecoder,PRINT_NATIVE_BINARY_PATH_ARG:'--print-native-binary-path',NATIVE_PATH_STDOUT_MAX_BYTES:4096,COVEN_NATIVE_PATH_PROBE_TIMEOUT_MS:2500,CovenProcessSupervisorUnavailableError:class extends Error{constructor(){super('fixture unavailable');}},validatedNativeCovenPath(){throw new Error('Timeout output must not select a native path');}});\nconst fixture=fs.mkdtempSync('/tmp/c6303-oracle-');fs.chmodSync(fixture,0o700);\nconst file=fixture+'/wrapper.cjs';\nconst marker=fixture+'/liveness';\nconst descendantCode='const fs=require(\"node:fs\");const file='+JSON.stringify(marker)+';fs.appendFileSync(file,\"ready\\\\n\");const heartbeat=setInterval(()=>fs.appendFileSync(file,\"x\"),50);setTimeout(()=>{clearInterval(heartbeat);fs.appendFileSync(file,\"done\\\\n\");process.exit(0)},5000)';\nfs.writeFileSync(file,'const {spawn}=require(\"node:child_process\");spawn(process.execPath,[\"-e\",'+JSON.stringify(descendantCode)+'],{stdio:[\"ignore\",\"inherit\",\"inherit\"]});process.stdout.write(\"owned wrapper ready\\\\n\");setInterval(()=>{},1000);\\n');\n(async()=>{\n const started=performance.now();let settled=false;let child,exit;let observation;let captured;let fallbackFired=false;let markerBefore;\n const fallback=setTimeout(()=>{fallbackFired=true;if(child&&child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');},8000);\n const observed=new Promise(resolve=>setTimeout(()=>{markerBefore=fs.readFileSync(marker,\"utf8\");setTimeout(()=>{const markerAfter=fs.readFileSync(marker,\"utf8\");observation={elapsedMs:performance.now()-started,rootExit:exit??null,promiseSettled:settled,markerBytesBefore:markerBefore.length,markerBytesAfter:markerAfter.length,freshDescendantWrites:markerAfter.length>markerBefore.length};resolve();},200);},2800));\n try{\n  const pending=moduleBox.exports({command:process.execPath,fixedArgs:[file]},{platform:process.platform,env:Object.create(null),execFileImpl(command,args,options,callback){child=execFile(command,args,options,(...result)=>{captured={stdout:String(result[1]),stderr:String(result[2])};callback(...result);});child.once('exit',(code,signal)=>{exit={elapsedMs:performance.now()-started,code,signal};});return child;}});\n  let refused=false;try{await pending;}catch{refused=true;}finally{settled=true;}\n  const completedMs=performance.now()-started;await observed;await new Promise(resolve=>setTimeout(resolve,2400));const selfDeadlineObserved=fs.readFileSync(marker,\"utf8\").includes(\"done\");\n  console.log(JSON.stringify({platform:process.platform,node:process.version,sourceSha256:crypto.createHash('sha256').update(source).digest('hex'),functionSha256:crypto.createHash('sha256').update(functionSource).digest('hex'),configuredTimeoutMs:2500,observation,rootExit:exit,completedMs,refused,captured,fallbackFired,selfDeadlineObserved,qualified:refused&&captured.stderr===\"\"&&observation.promiseSettled===true&&observation.freshDescendantWrites&&selfDeadlineObserved&&exit.signal===\"SIGKILL\"&&!fallbackFired}));\n }finally{clearTimeout(fallback);fs.rmSync(fixture,{recursive:true,force:true});}\n})().catch(e=>{console.error(e);process.exitCode=1;});\n",
+  "reproductionSha256": "f6cfcd4839ea60a8ee5711b4719899b20783d09b97ec2a4e1d17ea6c3677e91b",
+  "firstAttempt": {
+    "result": {
+      "platform": "darwin",
+      "node": "v24.22.0",
+      "sourceSha256": "ad8bfbe2b5950d6484e92cf03873f1d244056f3262950f704bcaf4532d0d16f5",
+      "functionSha256": "5c619a70b58fd7bc9b4ef1b8e645c482f384a3562ef1e69a83899d38eac72bee",
+      "configuredTimeoutMs": 2500,
+      "observation": {
+        "elapsedMs": 2802.162708,
+        "rootExit": {
+          "elapsedMs": 2509.579917,
+          "code": null,
+          "signal": "SIGKILL"
+        },
+        "promiseSettled": true
+      },
+      "rootExit": {
+        "elapsedMs": 2509.579917,
+        "code": null,
+        "signal": "SIGKILL"
+      },
+      "completedMs": 2509.923833,
+      "refused": true,
+      "deadlineGuaranteeProven": false
+    },
+    "source": "const fs=require('node:fs');\nconst {createRequire}=require('node:module');\nconst {execFile}=require('node:child_process');\nconst vm=require('node:vm');\nconst crypto=require('node:crypto');\nconst ts=createRequire(process.cwd()+'/package.json')('typescript');\nconst source=fs.readFileSync('src/lib/server/coven-process-supervisor.ts','utf8');\nconst ast=ts.createSourceFile('resolver.ts',source,ts.ScriptTarget.Latest,true);\nconst fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='wrapperNativePath');\nconst functionSource=fn.getText(ast);\nconst moduleBox={exports:{}};\nvm.runInNewContext(ts.transpileModule(functionSource+'\\nmodule.exports=wrapperNativePath;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:moduleBox,Buffer,TextDecoder,PRINT_NATIVE_BINARY_PATH_ARG:'--print-native-binary-path',NATIVE_PATH_STDOUT_MAX_BYTES:4096,COVEN_NATIVE_PATH_PROBE_TIMEOUT_MS:2500,CovenProcessSupervisorUnavailableError:class extends Error{constructor(){super('fixture unavailable');}},validatedNativeCovenPath(){throw new Error('Timeout output must not select a native path');}});\nconst fixture=fs.mkdtempSync('/tmp/c6303-oracle-');fs.chmodSync(fixture,0o700);\nconst file=fixture+'/wrapper.cjs';\nfs.writeFileSync(file,'const {spawn}=require(\"node:child_process\");spawn(process.execPath,[\"-e\",`setTimeout(()=>{process.stdout.write(\"owned descendant deadline\\\\n\");process.exit(0)},5000)`],{stdio:[\"ignore\",\"inherit\",\"inherit\"]});process.stdout.write(\"owned wrapper ready\\\\n\");setInterval(()=>{},1000);\\n');\n(async()=>{\n const started=performance.now();let settled=false;let child,exit;let observation;\n const fallback=setTimeout(()=>{if(child&&child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');},8000);\n const observed=new Promise(resolve=>setTimeout(()=>{observation={elapsedMs:performance.now()-started,rootExit:exit??null,promiseSettled:settled};resolve();},2800));\n try{\n  const pending=moduleBox.exports({command:process.execPath,fixedArgs:[file]},{platform:process.platform,env:Object.create(null),execFileImpl(command,args,options,callback){child=execFile(command,args,options,(...result)=>callback(...result));child.once('exit',(code,signal)=>{exit={elapsedMs:performance.now()-started,code,signal};});return child;}});\n  let refused=false;try{await pending;}catch{refused=true;}finally{settled=true;}\n  const completedMs=performance.now()-started;await observed;\n  console.log(JSON.stringify({platform:process.platform,node:process.version,sourceSha256:crypto.createHash('sha256').update(source).digest('hex'),functionSha256:crypto.createHash('sha256').update(functionSource).digest('hex'),configuredTimeoutMs:2500,observation,rootExit:exit,completedMs,refused,deadlineGuaranteeProven:false}));\n }finally{clearTimeout(fallback);fs.rmSync(fixture,{recursive:true,force:true});}\n})().catch(e=>{console.error(e);process.exitCode=1;});\n",
+    "acceptedAsCounterexample": false,
+    "reason": "Promise settled near2.5s; no independent descendant-liveness evidence. Does not demonstrate an unbounded callback."
+  },
+  "secondAttempt": {
+    "result": {
+      "platform": "darwin",
+      "node": "v24.22.0",
+      "sourceSha256": "ad8bfbe2b5950d6484e92cf03873f1d244056f3262950f704bcaf4532d0d16f5",
+      "functionSha256": "5c619a70b58fd7bc9b4ef1b8e645c482f384a3562ef1e69a83899d38eac72bee",
+      "configuredTimeoutMs": 2500,
+      "observation": {
+        "elapsedMs": 2801.483417,
+        "rootExit": {
+          "elapsedMs": 2505.095042,
+          "code": null,
+          "signal": "SIGKILL"
+        },
+        "promiseSettled": true
+      },
+      "rootExit": {
+        "elapsedMs": 2505.095042,
+        "code": null,
+        "signal": "SIGKILL"
+      },
+      "completedMs": 2505.326,
+      "refused": true,
+      "captured": {
+        "stdout": "owned wrapper ready\n",
+        "stderr": ""
+      },
+      "fallbackFired": false,
+      "qualified": false
+    },
+    "source": "const fs=require('node:fs');\nconst {createRequire}=require('node:module');\nconst {execFile}=require('node:child_process');\nconst vm=require('node:vm');\nconst crypto=require('node:crypto');\nconst ts=createRequire(process.cwd()+'/package.json')('typescript');\nconst source=fs.readFileSync('src/lib/server/coven-process-supervisor.ts','utf8');\nconst ast=ts.createSourceFile('resolver.ts',source,ts.ScriptTarget.Latest,true);\nconst fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='wrapperNativePath');\nconst functionSource=fn.getText(ast);\nconst moduleBox={exports:{}};\nvm.runInNewContext(ts.transpileModule(functionSource+'\\nmodule.exports=wrapperNativePath;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:moduleBox,Buffer,TextDecoder,PRINT_NATIVE_BINARY_PATH_ARG:'--print-native-binary-path',NATIVE_PATH_STDOUT_MAX_BYTES:4096,COVEN_NATIVE_PATH_PROBE_TIMEOUT_MS:2500,CovenProcessSupervisorUnavailableError:class extends Error{constructor(){super('fixture unavailable');}},validatedNativeCovenPath(){throw new Error('Timeout output must not select a native path');}});\nconst fixture=fs.mkdtempSync('/tmp/c6303-oracle-');fs.chmodSync(fixture,0o700);\nconst file=fixture+'/wrapper.cjs';\nconst descendantCode='setTimeout(()=>{process.stdout.write(\"owned descendant deadline\\\\n\");process.exit(0)},5000)';\nfs.writeFileSync(file,'const {spawn}=require(\"node:child_process\");spawn(process.execPath,[\"-e\",'+JSON.stringify(descendantCode)+'],{stdio:[\"ignore\",\"inherit\",\"inherit\"]});process.stdout.write(\"owned wrapper ready\\\\n\");setInterval(()=>{},1000);\\n');\n(async()=>{\n const started=performance.now();let settled=false;let child,exit;let observation;let captured;let fallbackFired=false;\n const fallback=setTimeout(()=>{fallbackFired=true;if(child&&child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');},8000);\n const observed=new Promise(resolve=>setTimeout(()=>{observation={elapsedMs:performance.now()-started,rootExit:exit??null,promiseSettled:settled};resolve();},2800));\n try{\n  const pending=moduleBox.exports({command:process.execPath,fixedArgs:[file]},{platform:process.platform,env:Object.create(null),execFileImpl(command,args,options,callback){child=execFile(command,args,options,(...result)=>{captured={stdout:String(result[1]),stderr:String(result[2])};callback(...result);});child.once('exit',(code,signal)=>{exit={elapsedMs:performance.now()-started,code,signal};});return child;}});\n  let refused=false;try{await pending;}catch{refused=true;}finally{settled=true;}\n  const completedMs=performance.now()-started;await observed;\n  console.log(JSON.stringify({platform:process.platform,node:process.version,sourceSha256:crypto.createHash('sha256').update(source).digest('hex'),functionSha256:crypto.createHash('sha256').update(functionSource).digest('hex'),configuredTimeoutMs:2500,observation,rootExit:exit,completedMs,refused,captured,fallbackFired,qualified:refused&&captured.stderr===\"\"&&captured.stdout.includes(\"owned descendant deadline\")&&observation.promiseSettled===false&&exit.signal===\"SIGKILL\"&&!fallbackFired}));\n }finally{clearTimeout(fallback);fs.rmSync(fixture,{recursive:true,force:true});}\n})().catch(e=>{console.error(e);process.exitCode=1;});\n",
+    "acceptedAsCounterexample": false,
+    "reason": "Captured pipe closure is not descendant liveness evidence; added an independent private marker."
+  },
+  "qualifiedInterpretation": "Exact selected wrapperNativePath function calls real execFile for an owned Node wrapper, with null-prototype empty supplied env and its real timeout/maxBuffer/signal options. Root exit SIGKILL is observed at about2.509s and the promise rejects. Fresh marker growth after that rejection demonstrates the wrapper descendant continues executing. Its5s owned selfdeadline is observed; no unrelated process signalling or installed CLI invocation occurred.",
+  "discoveryGap": {
+    "source": "src/lib/server/coven-process-supervisor.ts",
+    "expression": "(dependencies.execFileImpl ?? execFile)(...)",
+    "catalogueState": "Capability import and module/source reviews exist, but no individual call row exists for this file.",
+    "nextStep": "Add a failing-first mixed-source nullish/boolean fallback capability regression; preserve both alternatives in conservative call discovery before binding this evidence to the real call row."
+  },
+  "limits": [
+    "This fixture does not demonstrate an unbounded promise wait; the original held-output hypothesis was not confirmed",
+    "No production Coven wrapper behavior or actual Windows acceptance claimed",
+    "Selfdeadline marker is owned-fixture evidence, not general descendant or kernel-quiescence proof",
+    "No product cleanup repair or boundary verification promoted",
+    "Native/shared lifetime proof remains required before accepting cleanup-qualified process results"
+  ]
+}

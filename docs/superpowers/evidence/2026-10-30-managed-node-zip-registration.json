@@ -1,0 +1,42 @@
+{
+  "sourceSha256": {
+    "src/lib/server/managed-node-archive.ts": "3f73a82ab337dbee8efc3279f0247f52b51502d8c16eda1893b195622723a50b",
+    "src/lib/server/managed-node-toolchain.ts": "a54441bb3059732ba653af3e87f320e5414ad19010c262969c3f2e8bb4293dc1",
+    "scripts/process-boundary-inventory.json": "4a5e6034909969a4cf07619e417a0c3b4e27f50b6d881346351887dc93d52792",
+    "docs/superpowers/evidence/2026-10-30-managed-node-zip-entry-macos.json": "5091373806923dc32b10c89a31899f4da55381ad9098cf24b577dbd313727b66"
+  },
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 65530,
+      "invalid": [],
+      "unverified": 65514,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 65530,
+      "invalid": [],
+      "unverified": 65514,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "units": 4823,
+  "wrapperRecords": 9424,
+  "explicitContracts": 31,
+  "verifiedSourceOnly": 16,
+  "unverifiedRuntime": 15,
+  "limits": "Source/dependency hashes and supporting receipts refreshed without promoting runtime dimensions. Registration is not exhaustiveness, execution truth or platform acceptance."
+}

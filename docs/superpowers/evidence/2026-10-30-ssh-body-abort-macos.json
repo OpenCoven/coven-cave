@@ -1,0 +1,31 @@
+{
+  "status": "partial; runtime boundary unverified",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "sourceSha256": {
+    "src/lib/voice/bounded-json.ts": "dd937c25e93e326741304cb9c474e69765950d7f768da9eecdfb81db95b27075",
+    "src/app/api/onboarding/ssh-check/route.ts": "b56fd3c11eeed3cf0b19d55353cde9c8cf87f67fc870eb1a6cb6920387233428",
+    "src/app/api/onboarding/ssh-check/route.behavior.test.ts": "689d9401c9bb788e262ac842d49e3cf8863dbce8b343ab2ca40d23c102388b63",
+    "src/app/api/onboarding/ssh-check/route.test.ts": "00e0dadb167416dd1f682f62eaad5748acd75c3245d1819bbb0f1cb7a2f91a06",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6"
+  },
+  "firstFailure": {
+    "log": "/tmp/6303-ssh-body-abort-red.log",
+    "pass": 0,
+    "fail": 3,
+    "reason": "Abort never cancelled owned reader for empty, partial or pending-cancel streams."
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --test src/app/api/onboarding/ssh-check/route.behavior.test.ts src/app/api/onboarding/ssh-check/route.test.ts",
+    "pass": 24,
+    "fail": 0,
+    "skipped": 0,
+    "additional": "Local TTS route 9/9; pnpm typecheck, focused eslint and check:test-clocks exit 0"
+  },
+  "review": "Existing reviewer static review: no important defect in ordinary pending-read cancellation.",
+  "limits": [
+    "Cancellation is initiated; pending source cancellation is not awaited and transport cleanup is not proven.",
+    "Oversize reader.cancel remains awaited without a completion budget.",
+    "No actual SSH, Windows, native cleanup, Vault or PATH discovery exercised.",
+    "All eight runtime boundary dimensions remain unverified."
+  ]
+}

@@ -22,6 +22,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const EVIDENCE_JOB_PREFIXES = [
+  "Process and endpoint boundary proof",
   "Select validation",
   "iOS build",
   "Frontend validation",
@@ -89,11 +90,13 @@ function sortedEvidenceJobs(jobs) {
 
 export function staleEvidence(
   jobs,
-  { expectedHeadSha, expectedRunId, expectedRunAttempt, attemptStartedAt },
+  { expectedHeadSha, expectedRunId, expectedRunAttempt, attemptStartedAt, requiredJobNames = [] },
 ) {
   const stale = [];
   const attemptStartedAtMs = timestamp(attemptStartedAt);
   const evidence = sortedEvidenceJobs(jobs);
+  const names = new Set(evidence.map(([name]) => name));
+  for (const name of requiredJobNames) if (!names.has(name)) stale.push(`${name} has no successful required-job evidence`);
 
   if (evidence.length === 0) {
     stale.push("no successful upstream evidence jobs were returned by the Actions API");
@@ -144,6 +147,7 @@ function parseArgs(argv) {
     "--run-base-ref",
     "--run-base-sha",
     "--live-base-sha",
+    "--required-job",
   ]);
   const args = new Map();
   for (let i = 2; i < argv.length; i += 2) {
@@ -176,6 +180,11 @@ export function main(argv = process.argv) {
   const runBaseRef = args.get("--run-base-ref");
   const runBaseSha = args.get("--run-base-sha");
   const liveBaseSha = args.get("--live-base-sha");
+  const requiredJob = args.get("--required-job");
+  if (requiredJob !== undefined && (!requiredJob.trim() || requiredJob.length > 200 || /[\r\n\0]/.test(requiredJob))) {
+    usageError("--required-job must be a nonempty single-line job name");
+    return;
+  }
 
   if (!SHA_RE.test(expectedHeadSha ?? "")) {
     usageError("--expected-head-sha must be a 40-hex SHA");
@@ -221,6 +230,7 @@ export function main(argv = process.argv) {
   }
 
   const context = {
+    requiredJobNames: requiredJob === undefined ? [] : [requiredJob],
     expectedHeadSha,
     expectedRunId,
     expectedRunAttempt,

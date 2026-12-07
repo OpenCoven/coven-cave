@@ -1,0 +1,51 @@
+{
+  "status": "partial chat Codex preflight Stop wiring; runtime boundary unverified",
+  "sourceSha256": {
+    "src/app/api/chat/send/route.ts": "ff4a71872876bc90dea0452e6913aee50767ba7ea60da5a8af392927dc764ec9",
+    "src/app/api/chat/send/codex-preflight-stop.behavior.test.ts": "647e820783a766534ecbdacb45271c6b2da419496d92b6503ca3361a05e017a2",
+    "src/app/api/chat/send/harness-routing-codex-preflight.test.ts": "6d1cf7ec7e6ef91c2867e947888c766b9669077ceb02444ecf11d8647d542413",
+    "src/lib/codex-runtime-availability.ts": "ba9bf1fdf9792f1f25f60d760507de465a1bbef1d85bd3701332ac47a74ef47b",
+    "src/lib/codex-runtime-availability.boundary.test.ts": "3531110aec88603e3c3c5116649391eea6f6a09ebfff6181d3b57ffa6f8c332f",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6",
+    ".github/workflows/windows-startup.yml": "3372b1727944ddddfb08d4f391f52869e872f634d82ea0298ad00655e7e5e98b"
+  },
+  "priorReceipt": {
+    "path": "docs/superpowers/evidence/2026-10-30-codex-adapter-cancel-macos.json",
+    "sha256": "d80050d58e2b85280d559a0bfec9a8e83d77743d2b56646fb5a87433afd0fa92"
+  },
+  "ownershipRefresh": "REST#6305read: daemon readiness generation/reconciliation scope in separate preserved worktree; no edits to those sources or worktree.",
+  "firstFailure": {
+    "tests": 3,
+    "pass": 0,
+    "fail": 3,
+    "log": "\u2716 chat Codex preflight honors explicit Stop before inspection (6.223417ms)\n\u2716 chat Codex preflight honors explicit Stop during inspection (1.578334ms)\n\u2716 chat Codex preflight preserves a detached turn on transport abort (1.920541ms)\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 3\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 410.916125\n\n\u2716 failing tests:\n\ntest at src/app/api/chat/send/codex-preflight-stop.behavior.test.ts:22:35\n\u2716 chat Codex preflight honors explicit Stop before inspection (6.223417ms)\n  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n  \n    assert.ok(h.signal())\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/chat/send/codex-preflight-stop.behavior.test.ts:24:60)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }\n\ntest at src/app/api/chat/send/codex-preflight-stop.behavior.test.ts:22:35\n\u2716 chat Codex preflight honors explicit Stop during inspection (1.578334ms)\n  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n  \n    assert.ok(h.signal())\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/chat/send/codex-preflight-stop.behavior.test.ts:24:60)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }\n\ntest at src/app/api/chat/send/codex-preflight-stop.behavior.test.ts:27:1\n\u2716 chat Codex preflight preserves a detached turn on transport abort (1.920541ms)\n  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n  \n    assert.ok(h.signal())\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/chat/send/codex-preflight-stop.behavior.test.ts:29:26)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }\n"
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --test src/app/api/chat/send/codex-preflight-stop.behavior.test.ts src/app/api/chat/send/harness-routing-codex-preflight.test.ts src/lib/codex-runtime-availability.boundary.test.ts",
+    "tests": 13,
+    "pass": 13,
+    "fail": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "windowsWiring": {
+    "localPlatform": "darwin",
+    "selectedTests": 65,
+    "pass": 65,
+    "fail": 0,
+    "skipped": 0,
+    "exactTapValidation": true,
+    "semanticCheckExit": 0,
+    "actionlintExit": 0,
+    "actualWindows": false
+  },
+  "review": "Static reviewer found no important scoped defect; no reviewer execution.",
+  "semantics": "Explicit Stop and existing detach-deadline handler abort a turn-owned preflight controller. Bare transport abort retains resumable detached work. Pending Stop is honored before inspection; controller is cleared only by matching completion.",
+  "limits": [
+    "Actual callback/preflight block extracted from route with controlled probe and run-handle fixture; no full chat stream, real registry/config/history, CLI, Vault or provider execution.",
+    "Source wiring reuses existing Stop/deadline handler; actual timer scheduling and full detached-turn persistence/resume are not qualified.",
+    "Cleanup settlement, normal-exit descendants, full operation and actual native/Windows/pipe owner/ACL acceptance remain unverified."
+  ]
+}

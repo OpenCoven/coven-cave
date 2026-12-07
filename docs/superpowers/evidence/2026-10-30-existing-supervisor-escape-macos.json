@@ -1,0 +1,97 @@
+{
+  "status": "actual-native-supervisor-escaped-descendant-counterexample",
+  "caveBase": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "dependencyPin": "aa68f73ced5c921c59d4ffb9ffa989c6b13941ce",
+  "binarySha256": "761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97",
+  "fixtureSha256": "fa96de175b9d4a6f279a5a9db92d384145292b8717c8d57f882f539f02b09f81",
+  "buildReceipt": "2026-10-30-existing-supervisor-native-baseline-macos.json",
+  "sources": {
+    "6303-existing-provider-escape.c": {
+      "sha256": "652e3474b3ca296a8f658fb4e980727644d0e733519bee2195f8a48224628db7",
+      "content": "#include <unistd.h>\n#include <fcntl.h>\n#include <poll.h>\n#include <time.h>\n#include <errno.h>\nstatic double seconds(void) { struct timespec t; if(clock_gettime(CLOCK_MONOTONIC,&t)) return -1; return t.tv_sec+t.tv_nsec/1e9; }\nint main(int argc,char**argv) {\n  if(argc!=3) return 41;\n  int ready[2]; if(pipe(ready)) return 42;\n  pid_t child=fork();if(child==-1)return 43;\n  if(child==0) {\n    close(ready[0]);if(setsid()==-1)_exit(44);\n    int control=open(argv[1],O_RDWR|O_NONBLOCK|O_NOFOLLOW);\n    int reply=open(argv[2],O_RDWR|O_NONBLOCK|O_NOFOLLOW);\n    if(control==-1||reply==-1)_exit(45);\n    close(0);close(1);close(2);\n    if(write(ready[1],\"r\",1)!=1)_exit(46);close(ready[1]);\n    double begin=seconds();if(begin<0)_exit(47);\n    for (;;) {\n      double now=seconds();if(now<begin||now-begin>=5)break;\n      struct pollfd p={.fd=control,.events=POLLIN};\n      if(poll(&p,1,20)>0&&(p.revents&POLLIN)) {\n        char command;if(read(control,&command,1)!=1)continue;\n        if(command=='p') {if(write(reply,\"a\",1)!=1)break;}\n        if(command=='q') {write(reply,\"q\",1);break;}\n      }\n    }\n    close(control);close(reply);_exit(0);\n  }\n  close(ready[1]);char byte;ssize_t count;\n  do {count=read(ready[0],&byte,1);} while(count==-1&&errno==EINTR);\n  close(ready[0]);return count==1&&byte=='r'?0:48;\n}\n"
+    },
+    "6303-run-existing-provider-escape.py": {
+      "sha256": "bd562acf241069e04c14188af946669f8444096c3ae73225f26c486466eba3b5",
+      "content": "from pathlib import Path\nimport os,json,subprocess,selectors,time,hashlib,tempfile\np=json.loads(Path('/tmp/6303-existing-native-build-profile.json').read_text());assert p['status']=='built';root=Path(p['root']);binary=root/'target/debug/coven';assert hashlib.sha256(binary.read_bytes()).hexdigest()=='761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97'\nfixture=root/'owned-escaped-fixture';subprocess.run(['/usr/bin/clang','-Wall','-Wextra','-Werror','/tmp/6303-existing-provider-escape.c','-o',str(fixture)],env=p['env'],check=True)\ncase=Path(tempfile.mkdtemp(prefix='runtime-escape-',dir=root))\nfor name in ['home','state','tmp']:(case/name).mkdir(mode=0o700)\nfor name in ['control','reply']:os.mkfifo(case/name,0o600)\ncontrol=os.open(case/'control',os.O_RDWR|os.O_NONBLOCK);reply=os.open(case/'reply',os.O_RDWR|os.O_NONBLOCK)\nenv={'HOME':str(case/'home'),'COVEN_HOME':str(case/'state'),'TMPDIR':str(case/'tmp')+'/', 'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','LANG':'C','LC_ALL':'C'}\nrequest={'version':1,'program':str(fixture),'args':[str(case/'control'),str(case/'reply')],'cwd':str(case)}\nchild=subprocess.Popen([str(binary),'process-supervisor','--protocol','coven.process-supervisor.v1'],cwd=case,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)\nselector=selectors.DefaultSelector();buffers={'stdout':bytearray(),'stderr':bytearray()};begin=time.monotonic();result={}\nfor name in buffers:\n stream=getattr(child,name);os.set_blocking(stream.fileno(),False);selector.register(stream,selectors.EVENT_READ,name)\ndef response(expected):\n deadline=time.monotonic()+1\n while time.monotonic()<deadline:\n  try:\n   value=os.read(reply,1)\n   if value:return value==expected\n  except BlockingIOError:pass\n  time.sleep(.001)\n return False\ntry:\n child.stdin.write((json.dumps(request)+'\\n').encode());child.stdin.flush()\n while selector.get_map() or child.poll() is None:\n  if time.monotonic()-begin>3:raise TimeoutError('Provider did not finish before bounded descendant lifetime')\n  for key,_ in selector.select(.01):\n   chunk=os.read(key.fileobj.fileno(),65536)\n   if not chunk:selector.unregister(key.fileobj);continue\n   buffers[key.data].extend(chunk)\n   if len(buffers[key.data])>65536:raise ValueError('Fixture output cap')\n code=child.wait(timeout=1)\n os.write(control,b'p');alive_after_success=response(b'a')\n result={'exitCode':code,'elapsedSeconds':time.monotonic()-begin,'escapedDescendantAnsweredAfterExit':alive_after_success,'stdout':buffers['stdout'].decode(),'stderr':buffers['stderr'].decode(),'binarySha256':hashlib.sha256(binary.read_bytes()).hexdigest(),'request':request,'env':env}\nfinally:\n os.write(control,b'q');quit_ack=response(b'q');result['controlledQuitAcknowledged']=quit_ack\n child.stdin.close();selector.close();os.close(control);os.close(reply)\n if child.poll() is None:child.kill();child.wait(timeout=2)\nresult['runtimeStateEntries']={n:sorted(str(f.relative_to(case/n)) for f in (case/n).rglob('*')) for n in ['home','state','tmp']}\nPath('/tmp/6303-existing-provider-escape-qualified-result.json').write_text(json.dumps(result,indent=2)+'\\n');assert code==0 and alive_after_success and quit_ack,result;assert all(not entries for entries in result['runtimeStateEntries'].values()),result\nprint(json.dumps({'supervisorExitCode':code,'escapedDescendantAnsweredAfterExit':alive_after_success,'controlledQuitAcknowledged':quit_ack,'treeCleanupAcceptance':False}))\n"
+    }
+  },
+  "command": "python3 /tmp/6303-run-existing-provider-escape.py",
+  "exitCode": 0,
+  "firstObservation": {
+    "stdout": "{\"supervisorExitCode\": 0, \"escapedDescendantAnsweredAfterExit\": true, \"controlledQuitAcknowledged\": true, \"treeCleanupAcceptance\": false}\n",
+    "result": {
+      "exitCode": 0,
+      "elapsedSeconds": 0.12232529200264253,
+      "escapedDescendantAnsweredAfterExit": true,
+      "stdout": "",
+      "stderr": "COVEN_PROCESS_SUPERVISOR_V1 {\"event\":\"ready\",\"protocol\":\"coven.process-supervisor.v1\"}\n",
+      "binarySha256": "761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97",
+      "request": {
+        "version": 1,
+        "program": "/tmp/6303-existing-provider-qux0ql5r/owned-escaped-fixture",
+        "args": [
+          "/tmp/6303-existing-provider-qux0ql5r/runtime-escape/control",
+          "/tmp/6303-existing-provider-qux0ql5r/runtime-escape/reply"
+        ],
+        "cwd": "/tmp/6303-existing-provider-qux0ql5r/runtime-escape"
+      },
+      "env": {
+        "HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-escape/home",
+        "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-escape/state",
+        "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/runtime-escape/tmp/",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "controlledQuitAcknowledged": true,
+      "runtimeStateEntries": {
+        "home": [],
+        "state": [],
+        "tmp": []
+      }
+    },
+    "revision": "Before fixture clock-error guard and unique per-run case directory. No assertion/deadline weakened."
+  },
+  "qualification": {
+    "stdout": "{\"supervisorExitCode\": 0, \"escapedDescendantAnsweredAfterExit\": true, \"controlledQuitAcknowledged\": true, \"treeCleanupAcceptance\": false}\n",
+    "result": {
+      "exitCode": 0,
+      "elapsedSeconds": 0.0928955830167979,
+      "escapedDescendantAnsweredAfterExit": true,
+      "stdout": "",
+      "stderr": "COVEN_PROCESS_SUPERVISOR_V1 {\"event\":\"ready\",\"protocol\":\"coven.process-supervisor.v1\"}\n",
+      "binarySha256": "761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97",
+      "request": {
+        "version": 1,
+        "program": "/tmp/6303-existing-provider-qux0ql5r/owned-escaped-fixture",
+        "args": [
+          "/tmp/6303-existing-provider-qux0ql5r/runtime-escape-5b7yjw9a/control",
+          "/tmp/6303-existing-provider-qux0ql5r/runtime-escape-5b7yjw9a/reply"
+        ],
+        "cwd": "/tmp/6303-existing-provider-qux0ql5r/runtime-escape-5b7yjw9a"
+      },
+      "env": {
+        "HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-escape-5b7yjw9a/home",
+        "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-escape-5b7yjw9a/state",
+        "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/runtime-escape-5b7yjw9a/tmp/",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "controlledQuitAcknowledged": true,
+      "runtimeStateEntries": {
+        "home": [],
+        "state": [],
+        "tmp": []
+      }
+    },
+    "scope": "Actual pinned supervisor runs an own compiled target. Target forks one descendant; descendant creates new session, opens own FIFOs, closes standard streams and acknowledges readiness before target root exits0. Only after native supervisor exit0, harness sends a fresh p command and receives a. It then sends q and receives q. This disproves successful-close implies complete-tree quiescence."
+  },
+  "cleanupScope": "Harness sends no signals on the successful path. Fixed descendant has a five-second monotonic lifetime and exits on own q command; quit acknowledgment is observed, but descendant kernel exit/reap is not measured or claimed. Native provider itself executes its existing private-group cleanup.",
+  "limits": [
+    "One source-bound development binary/macOS fixture, not installed/shipped artifact or Windows/Linux acceptance.",
+    "No general containment repair or terminal protocol implementation. Current native guarantee is insufficient for full #6303 descendant acceptance.",
+    "Cave pre-callback identity and normal-result regressions remain open; do not restore cleanup-qualified output solely from this provider close0.",
+    "No daemon/native source edit, owner takeover, credentials/trust/protection modification or foreign worktree change."
+  ]
+}

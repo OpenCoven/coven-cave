@@ -5,7 +5,7 @@ import {
   openSync,
   readSync,
   closeSync,
-  statSync,
+  fstatSync,
 } from "node:fs";
 import path from "node:path";
 import {
@@ -13,6 +13,7 @@ import {
   type CovenLaunchCommand,
 } from "../coven-bin.ts";
 import { canonicalProbeSpawnEnv } from "../harness-spawn-env.ts";
+import { hasUnpairedUtf16Surrogate } from "../utf16.ts";
 
 export const COVEN_PROCESS_SUPERVISOR_PROTOCOL = "coven.process-supervisor.v1";
 export const COVEN_PROCESS_SUPERVISOR_CONTROL_PREFIX = "COVEN_PROCESS_SUPERVISOR_V1 ";
@@ -51,10 +52,11 @@ function absoluteForPlatform(value: string, platform: NodeJS.Platform): boolean 
 function hasNativeExecutableMagic(file: string, platform: NodeJS.Platform): boolean {
   let descriptor: number | null = null;
   try {
-    const stats = statSync(file);
-    if (!stats.isFile()) return false;
     accessSync(file, platform === "win32" ? fsConstants.F_OK : fsConstants.X_OK);
-    descriptor = openSync(file, "r");
+    // A pathname check cannot qualify the object subsequently opened. On
+    // POSIX, nonblocking open also refuses to wait for a swapped FIFO writer.
+    descriptor = openSync(file, fsConstants.O_RDONLY | (platform === "win32" ? 0 : fsConstants.O_NONBLOCK));
+    if (!fstatSync(descriptor).isFile()) return false;
     const magic = Buffer.alloc(4);
     if (readSync(descriptor, magic, 0, magic.length, 0) < magic.length) return false;
     if (platform === "win32") return magic[0] === 0x4d && magic[1] === 0x5a;
@@ -92,7 +94,7 @@ export function validatedNativeCovenPath(
     return null;
   }
   const candidate = stdout.slice(0, -1);
-  if (!candidate || candidate.includes("\0") || !absoluteForPlatform(candidate, platform)) {
+  if (!candidate || candidate.includes("\0") || hasUnpairedUtf16Surrogate(candidate) || !absoluteForPlatform(candidate, platform)) {
     return null;
   }
   const expectedName = platform === "win32" ? "coven.exe" : "coven";
@@ -112,7 +114,7 @@ function wrapperNativePath(
       launch.command,
       [...launch.fixedArgs, PRINT_NATIVE_BINARY_PATH_ARG],
       {
-        encoding: "utf8",
+        encoding: null,
         // Machine-path discovery must never materialize familiar-scoped Vault
         // values. The wrapper only reports its native executable; it has no
         // reason to inherit credentials or sidecar-internal control variables.
@@ -120,15 +122,27 @@ function wrapperNativePath(
         maxBuffer: NATIVE_PATH_STDOUT_MAX_BYTES,
         shell: false,
         timeout: COVEN_NATIVE_PATH_PROBE_TIMEOUT_MS,
+        // A path oracle has no cooperative shutdown work. TERM can be ignored
+        // indefinitely, leaving execFile waiting after its timeout fires.
+        killSignal: "SIGKILL",
         windowsHide: true,
       },
-      (error: ExecFileException | null, stdout: string, stderr: string) => {
-        if (error || stderr !== "") {
+      (error: ExecFileException | null, stdout: Buffer, stderr: Buffer) => {
+        if (error || !Buffer.isBuffer(stdout) || !Buffer.isBuffer(stderr) || stderr.length !== 0) {
+          reject(new CovenProcessSupervisorUnavailableError());
+          return;
+        }
+        let decoded: string;
+        try {
+          // Preserve a BOM as data: it must not silently become an absolute
+          // path. Invalid bytes must never select a replacement-character file.
+          decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(stdout);
+        } catch {
           reject(new CovenProcessSupervisorUnavailableError());
           return;
         }
         const nativePath = validatedNativeCovenPath(
-          stdout,
+          decoded,
           dependencies.platform ?? process.platform,
         );
         if (!nativePath) {

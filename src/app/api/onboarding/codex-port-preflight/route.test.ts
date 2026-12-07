@@ -2,7 +2,7 @@
 //
 // Guard: the codex-port-preflight route must keep the contract the
 // onboarding overlay depends on:
-//   1. POST handler (no GET — destructive action)
+//   1. POST handler (preserved onboarding API)
 //   2. Calls preflightCodexOAuthPort()
 //   3. Returns the four outcome variants the UI handles:
 //      "port-free", "cleared-stale-codex", "held-by-other", "held-unknown"
@@ -26,19 +26,18 @@ assert.match(
   "codex-port-preflight must export an async POST handler",
 );
 
-// (1b) NO GET handler — the action is destructive (may kill a process).
-//      A drive-by GET request from a browser bar should not trigger it.
+// (1b) Preserve the existing POST-only onboarding API.
 assert.doesNotMatch(
   source,
   /export\s+async\s+function\s+GET\s*\(/,
-  "codex-port-preflight must NOT export a GET handler (the action is destructive)",
+  "codex-port-preflight must NOT export a GET handler",
 );
 
 // (2) Calls the preflight helper
 assert.match(
   source,
-  /preflightCodexOAuthPort\(\)/,
-  "route must call preflightCodexOAuthPort() exactly as named",
+  /preflightCodexOAuthPort\(\{\s*signal:\s*request\?\.signal\s*\}\)/,
+  "route must forward request cancellation to the preflight helper",
 );
 
 // (3) All four outcome variants are handled

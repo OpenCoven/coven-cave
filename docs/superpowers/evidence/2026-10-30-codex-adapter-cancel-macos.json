@@ -1,0 +1,52 @@
+{
+  "status": "partial Codex adapter cancellation; runtime boundary unverified",
+  "sourceSha256": {
+    "src/lib/codex-runtime-availability.ts": "ba9bf1fdf9792f1f25f60d760507de465a1bbef1d85bd3701332ac47a74ef47b",
+    "src/lib/codex-runtime-availability.boundary.test.ts": "3531110aec88603e3c3c5116649391eea6f6a09ebfff6181d3b57ffa6f8c332f",
+    "src/lib/codex-runtime-availability.test.ts": "a70474d21651f8a159054fdd087b5a92efddbc512b37fcf03aeb35ce7be56990",
+    "src/app/api/harnesses/route.ts": "9f78d7b3a03e6afb2cd12884939d799627f0ea8fdc4c859145bc0ea195c8d4e7",
+    "src/app/api/harnesses/route.test.ts": "85c62ee9a8d03250d72161176a9d4427772532bdf5fa2886439a0021d2fd09ca",
+    "src/app/api/harnesses/route.probe.test.ts": "89e6c53b5e136468b3d8aeaee33c797f891c9cab40f9c4a20269e186e361a69e",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6",
+    ".github/workflows/windows-startup.yml": "aa4d08e075f133fc2972b06c2b8e7067485598ddd193e42abb1741c0efc2529f"
+  },
+  "priorReceipt": {
+    "path": "docs/superpowers/evidence/2026-10-30-codex-adapter-boundary-macos.json",
+    "sha256": "7480e40b40bee5539496c67eb7d27d7354ec37eeff25e3ea0cdacb1045aff1a6"
+  },
+  "firstFailure": {
+    "tests": 4,
+    "pass": 0,
+    "fail": 4,
+    "log": "\u2716 Codex adapter cancellation before spawn refuses success (6.362375ms)\n\u2716 Codex adapter cancellation while running refuses success (4.162125ms)\n\u2716 Codex availability pre-abort refuses filesystem and adapter admission (1.331416ms)\n\u2716 Codex availability forwards cancellation and refuses late ready from custom inspection (3.575ms)\n\u2139 tests 4\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 4\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 269.177917\n\n\u2716 failing tests:\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:37:38\n\u2716 Codex adapter cancellation before spawn refuses success (6.362375ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:39:60)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:37:38\n\u2716 Codex adapter cancellation while running refuses success (4.162125ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:39:107)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:42:1\n\u2716 Codex availability pre-abort refuses filesystem and adapter admission (1.331416ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + 'ready'\n  - 'probe_failed'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:43:236)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 'ready',\n    expected: 'probe_failed',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:45:1\n\u2716 Codex availability forwards cancellation and refuses late ready from custom inspection (3.575ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + 'ready'\n  - 'probe_failed'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:47:254)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 'ready',\n    expected: 'probe_failed',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test src/lib/codex-runtime-availability.boundary.test.ts src/lib/codex-runtime-availability.test.ts src/app/api/harnesses/route.probe.test.ts src/app/api/harnesses/route.test.ts",
+    "environment": "Explicit isolated temporary HOME/Coven state/Vault paths and minimal env.",
+    "tests": 22,
+    "pass": 22,
+    "fail": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "windowsWiring": {
+    "localPlatform": "darwin",
+    "selectedTests": 61,
+    "pass": 61,
+    "fail": 0,
+    "skipped": 0,
+    "exactTapValidation": true,
+    "semanticCheckExit": 0,
+    "actionlintExit": 0,
+    "actualWindows": false
+  },
+  "review": "Static reviewer found no important scoped defect; optional third argument retains2argument custom-probe compatibility. Reviewer did not execute tests.",
+  "limits": [
+    "Controlled child, environment and filesystem verdicts; no real Coven/provider/Vault/host signals.",
+    "Harness discovery forwards request signal; separate chat/send caller remains unchanged and does not yet forward it.",
+    "A custom adapter that ignores cancellation may still remain pending; late completion is refused, not proof of prompt custom cleanup.",
+    "Normal-exit descendants, actual native cleanup, full-operation cancellation/deadlines and Windows/pipe owner/ACL acceptance remain unverified."
+  ]
+}

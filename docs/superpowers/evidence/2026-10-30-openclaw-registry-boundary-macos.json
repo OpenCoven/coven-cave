@@ -1,0 +1,49 @@
+{
+  "status": "partial OpenClaw registry process boundary repair; all runtime dimensions unverified",
+  "sourceSha256": {
+    "src/lib/openclaw-bridge.ts": "deb0ad3988d28b4048a363a1b6db79ee7ee1c8f4b69fd0def3239ee0b4f91cf0",
+    "src/lib/openclaw-bridge.boundary.test.ts": "b98c92633946e6f3ef0010c90ebe13c324e45c51a418798ccc1488b001fd73d4",
+    "src/lib/openclaw-bridge.test.ts": "a418de5f0607dc3c2a0b371e5c865539889e1ba152fd2a9195aa18b4c7b91831",
+    "src/lib/openclaw-bin.ts": "8a59ee48fec6a0574071d6c394255d73c57dd41635b576df5fb8da420c1a4093",
+    "src/lib/openclaw-bin.test.ts": "5386fa1ede4eeeb4af375a4285a835dba0637a541ed015ff6d10b8ca3b7e5a9c",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6",
+    ".github/workflows/windows-startup.yml": "a9838298f723329e5ad652aa191562616819bc5618fa380347a9ce89e66a3e6d"
+  },
+  "firstFailure": {
+    "tests": 7,
+    "pass": 0,
+    "fail": 7,
+    "log": "\u2716 OpenClaw registry preserves split Unicode paths (4.62275ms)\n\u2716 OpenClaw registry uses the existing direct launch plan on darwin (1.57175ms)\n\u2716 OpenClaw registry uses the existing direct launch plan on win32 (0.995084ms)\n\u2716 OpenClaw registry refuses unresolved Windows shim before spawn (1.330917ms)\n\u2716 OpenClaw registry raw output overflow awaits cleanup and refuses valid prefix (4.350583ms)\n\u2716 OpenClaw registry timeout consumes shared cleanup rejection (2.084375ms)\n\u2716 OpenClaw registry refuses late close before timer dispatch (1.497958ms)\n\u2139 tests 7\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 7\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 359.901042\n\n\u2716 failing tests:\n\ntest at src/lib/openclaw-bridge.boundary.test.ts:27:1\n\u2716 OpenClaw registry preserves split Unicode paths (4.62275ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + '/fixture space/\ufffd\ufffd\ufffd\u5177'\n  - '/fixture space/\u5de5\u5177'\n                    ^\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.boundary.test.ts:27:348)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: '/fixture space/\ufffd\ufffd\ufffd\u5177',\n    expected: '/fixture space/\u5de5\u5177',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/openclaw-bridge.boundary.test.ts:28:42\n\u2716 OpenClaw registry uses the existing direct launch plan on darwin (1.57175ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + 'fixture.cmd'\n  - '/fixture node'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.boundary.test.ts:28:344)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 'fixture.cmd',\n    expected: '/fixture node',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/openclaw-bridge.boundary.test.ts:28:42\n\u2716 OpenClaw registry uses the existing direct launch plan on win32 (0.995084ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + 'fixture.cmd'\n  - '/fixture node'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.boundary.test.ts:28:344)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 'fixture.cmd',\n    expected: '/fixture node',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/openclaw-bridge.boundary.test.ts:29:1\n\u2716 OpenClaw registry refuses unresolved Windows shim before spawn (1.330917ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.boundary.test.ts:29:237)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/openclaw-bridge.boundary.test.ts:30:1\n\u2716 OpenClaw registry raw output overflow awaits cleanup and refuses valid prefix (4.350583ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.boundary.test.ts:30:358)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/openclaw-bridge.boundary.test.ts:31:1\n\u2716 OpenClaw registry timeout consumes shared cleanup rejection (2.084375ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.boundary.test.ts:31:238)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/openclaw-bridge.boundary.test.ts:32:1\n\u2716 OpenClaw registry refuses late close before timer dispatch (1.497958ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/openclaw-bridge.boundary.test.ts:32:234)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test src/lib/openclaw-bridge.boundary.test.ts src/lib/openclaw-bridge.test.ts src/lib/openclaw-bin.test.ts",
+    "environment": "Explicit isolated temporary HOME/Coven state/Vault paths and minimal env.",
+    "tests": 11,
+    "pass": 11,
+    "fail": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "windowsWiring": {
+    "localPlatform": "darwin",
+    "selectedTests": 74,
+    "pass": 74,
+    "fail": 0,
+    "skipped": 0,
+    "exactTapValidation": true,
+    "actionlintExit": 0,
+    "semanticCheckExit": 0,
+    "actualWindows": false,
+    "checkerRetry": "Initial external checker incorrectly required an exact boundary-test trigger despite the existing openclaw-bridge* glob. Corrected checker verifies the glob covers that path; product workflow unchanged by this correction."
+  },
+  "review": "Static reviewer found no important scoped defect; no reviewer execution.",
+  "limits": [
+    "Actual private loader/parser AST with only dynamic module acquisition replaced; actual byte-bounded output helper, controlled child/environment/launch plan/clock.",
+    "No real OpenClaw command, Vault or binary discovery executed.",
+    "Existing direct launcher reused; actual Windows shim/environment compatibility and executable provenance remain unqualified.",
+    "Cache/inflight ownership is unchanged; request cancellation of the shared query is not established.",
+    "Cold import/environment duration, normal-exit descendants and successful native containment remain unverified."
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "registrationExitCode": 0,
+  "strictProofExitCode": 1,
+  "registration": {
+    "discovered": 65654,
+    "invalid": [],
+    "unverified": 65638,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strictProof": {
+    "discovered": 65654,
+    "invalid": [],
+    "unverified": 65638,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "inventorySha256": "fb980ff43d827f72cc3bbb5923f4f1cae0882844d06dee53837d41556e97d186",
+  "review": "Exact prior source comparison replaces automatic following with one bounded manual redirect loop under the existing cancellation/deadline owner, tightens approved origin/userinfo policy and cancels unused redirect bodies. No native runner, archive integrity/extraction or process-probe code changed. All full dimensions remain unverified."
+}

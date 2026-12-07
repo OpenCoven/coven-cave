@@ -1,0 +1,45 @@
+{
+  "status": "Windows execution prerequisite unavailable in inspected scope; goal remains incomplete",
+  "observationCommand": "prlctl list -i -j -n cave-5981-acceptance-20261027",
+  "exitCode": 0,
+  "scopedVm": {
+    "Name": "cave-5981-acceptance-20261027",
+    "State": "suspended",
+    "OS": "win-11",
+    "GuestTools": {
+      "state": "not_installed"
+    },
+    "BIOS type": "efi-arm64",
+    "Host Shared Folders": {
+      "enabled": false
+    },
+    "Host defined sharing": "Off"
+  },
+  "relatedWork": "OpenCoven/coven-cave#5981; metadata inspection only, no execution lease or takeover inferred",
+  "toolCoverage": "Connected tool metadata search found no general-purpose Windows or guest execution tool. prlctl exists; pwsh and docker were not on PATH. Other hosts/VMs/private execution sources were not inventoried.",
+  "hostedWorkflow": {
+    "repository": "OpenCoven/coven-cave",
+    "id": 391231473,
+    "path": ".github/workflows/windows-startup.yml",
+    "state": "active",
+    "query": "gh api repos/OpenCoven/coven-cave/actions/workflows/windows-startup.yml",
+    "meaning": "Workflow exists; this is not a run or current-candidate acceptance."
+  },
+  "candidateAuthority": "Source remains local/uncommitted; no commit/push/merge or native-provider scope approval is inferred. No workflow dispatch, VM resume, Tools installation, credential/trust/sharing change, guest command or source transfer performed.",
+  "acceptanceState": {
+    "actualWindowsPipeOccupancy": "not executed",
+    "connectedPipeOwnerAclAdapter": "not implemented/qualified",
+    "actualWindowsProcessContracts": "not executed for local candidate",
+    "nativeContainmentTerminalProof": "incomplete",
+    "fullInventoryProof": "incomplete; exhaustiveness unproven"
+  },
+  "nextStep": {
+    "actor": "Val or the Windows execution environment owner",
+    "imperative": "Provide an issue-owned Windows execution path for the reviewed local fixtures, preserving #5981 ownership and isolation. Coordinate any source-publication authority separately; do not substitute unrelated hosted runs or macOS receipts."
+  },
+  "limits": [
+    "VM metadata is a point-in-time configuration observation, not runtime liveness or ownership permission",
+    "EFI ARM64 is reported configuration; no guest architecture/binary compatibility was executed",
+    "Existing source/implementation work remains available, so this prerequisite alone does not place the entire active goal at an impasse"
+  ]
+}

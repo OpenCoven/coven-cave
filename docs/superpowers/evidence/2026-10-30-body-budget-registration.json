@@ -1,0 +1,41 @@
+{
+  "sourceSha256": {
+    "src/lib/voice/bounded-json.ts": "a504816a90e7a134feb52aa3baecff0877d05ed905fcc6393bc8a9e977b863c9",
+    "scripts/process-boundary-inventory.json": "52788e2e9ed37ba67aa36b4994152684206f1c2331cb134b483dabdaee71a637",
+    "docs/superpowers/evidence/2026-10-30-body-byte-budget-macos.json": "c269fcf13bc12f2cea21c885b2a4c6a09ea74ff1f87bd11a9681cb3573f40c6a"
+  },
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 65531,
+      "invalid": [],
+      "unverified": 65515,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 65531,
+      "invalid": [],
+      "unverified": 65515,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "units": 4823,
+  "wrapperRecords": 9424,
+  "explicitContracts": 32,
+  "verifiedSourceOnly": 16,
+  "unverifiedRuntimeAndDiscovery": 16,
+  "limits": "Numeric admission does not discharge the whole-file body-consumer discovery record, full runtime dimensions or platform acceptance."
+}

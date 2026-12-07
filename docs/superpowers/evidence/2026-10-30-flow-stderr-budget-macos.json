@@ -1,0 +1,116 @@
+{
+  "status": "partial Flow stderr/output qualification only",
+  "sourceHashes": {
+    "src/lib/server/flow-copilot-session.ts": "8dc8023a078fdd6026492bb5e8fd736d14e2d565a87315d3830db74c760440f5",
+    "src/lib/server/flow-copilot-session.test.ts": "dd7c9166bb38a6ba3a40e0aa97d28821064f59ee99ea841740c633e850cd2a39",
+    ".github/workflows/windows-startup.yml": "70ed4d31dc718b80c767a2d76486f30c249d75d8efc24a5086399f9b4adce50b"
+  },
+  "budgets": {
+    "rawStdoutBytes": 2097152,
+    "rawStderrBytes": 65536,
+    "controlLineBytes": 8192,
+    "stderrIncludesReadyFrame": true
+  },
+  "firstRed": {
+    "exitCode": 1,
+    "tests": 4,
+    "pass": 1,
+    "fail": 3,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "\u2716 Flow stderr budget handles overflow (1048.163708ms)\n\u2716 Flow stderr budget handles split (1006.572292ms)\n\u2714 Flow stderr budget handles exact valid (7.611583ms)\n\u2716 Flow stderr budget handles rejected cleanup (7.571625ms)\n\u2139 tests 4\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 3\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 2373.415292\n\n\u2716 failing tests:\n\ntest at src/lib/server/flow-copilot-session.test.ts:1667:78\n\u2716 Flow stderr budget handles overflow (1048.163708ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-session.test.ts:1688:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/server/flow-copilot-session.test.ts:1667:78\n\u2716 Flow stderr budget handles split (1006.572292ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-session.test.ts:1688:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/server/flow-copilot-session.test.ts:1667:78\n\u2716 Flow stderr budget handles rejected cleanup (7.571625ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-session.test.ts:1688:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "firstGreen": {
+    "exitCode": 0,
+    "tests": 9,
+    "pass": 9,
+    "fail": 0,
+    "log": "\u2714 Flow output budget handles newline-free stdout (44.131708ms)\n\u2714 Flow output budget handles split stdout (6.945ms)\n\u2714 Flow output budget handles invalid UTF-8 stdout (5.639833ms)\n\u2714 Flow output budget handles exact valid stdout (10.406875ms)\n\u2714 Flow output budget handles rejected cleanup stdout (6.253958ms)\n\u2714 Flow stderr budget handles overflow (7.178334ms)\n\u2714 Flow stderr budget handles split (8.284625ms)\n\u2714 Flow stderr budget handles exact valid (5.192583ms)\n\u2714 Flow stderr budget handles rejected cleanup (6.839875ms)\n\u2139 tests 9\n\u2139 suites 0\n\u2139 pass 9\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 365.452625\n"
+  },
+  "final": {
+    "exitCode": 0,
+    "tests": 12,
+    "pass": 12,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "[event-plane] event-plane publisher unavailable for topic \"sessions\"\n\u2714 the supervisor carries one complete prompt argv and persists stdout as the transcript (148.171708ms)\n\u2714 Flow Copilot preserves reported identity, tool evidence and disclosure on both launch transports (281.763584ms)\n\u2714 Flow output budget handles newline-free stdout (4.687ms)\n\u2714 Flow output budget handles split stdout (4.656291ms)\n\u2714 Flow output budget handles invalid UTF-8 stdout (4.976417ms)\n\u2714 Flow output budget handles exact valid stdout (10.640042ms)\n\u2714 Flow output budget handles rejected cleanup stdout (5.703875ms)\n\u2714 Flow stderr budget handles overflow (5.86125ms)\n\u2714 Flow stderr budget handles split (5.045ms)\n\u2714 Flow stderr budget handles exact valid (4.238417ms)\n\u2714 Flow stderr budget handles rejected cleanup (4.894542ms)\n\u2714 Flow stderr budget handles both streams (6.851083ms)\n\u2139 tests 12\n\u2139 suites 0\n\u2139 pass 12\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 779.548375\n",
+    "scope": "Ten controlled output cases plus two owned Node transport compatibility cases"
+  },
+  "windowsLaneCommand": {
+    "platform": "darwin",
+    "exitCode": 0,
+    "tests": 10,
+    "pass": 10,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "TAP version 13\n# Subtest: Flow output budget handles newline-free stdout\nok 1 - Flow output budget handles newline-free stdout\n  ---\n  duration_ms: 48.247041\n  type: 'test'\n  ...\n# Subtest: Flow output budget handles split stdout\nok 2 - Flow output budget handles split stdout\n  ---\n  duration_ms: 8.368958\n  type: 'test'\n  ...\n# Subtest: Flow output budget handles invalid UTF-8 stdout\nok 3 - Flow output budget handles invalid UTF-8 stdout\n  ---\n  duration_ms: 5.003667\n  type: 'test'\n  ...\n# Subtest: Flow output budget handles exact valid stdout\nok 4 - Flow output budget handles exact valid stdout\n  ---\n  duration_ms: 11.472166\n  type: 'test'\n  ...\n# Subtest: Flow output budget handles rejected cleanup stdout\nok 5 - Flow output budget handles rejected cleanup stdout\n  ---\n  duration_ms: 6.293125\n  type: 'test'\n  ...\n# Subtest: Flow stderr budget handles overflow\nok 6 - Flow stderr budget handles overflow\n  ---\n  duration_ms: 7.003291\n  type: 'test'\n  ...\n# Subtest: Flow stderr budget handles split\nok 7 - Flow stderr budget handles split\n  ---\n  duration_ms: 6.566333\n  type: 'test'\n  ...\n# Subtest: Flow stderr budget handles exact valid\nok 8 - Flow stderr budget handles exact valid\n  ---\n  duration_ms: 7.189958\n  type: 'test'\n  ...\n# Subtest: Flow stderr budget handles rejected cleanup\nok 9 - Flow stderr budget handles rejected cleanup\n  ---\n  duration_ms: 7.096292\n  type: 'test'\n  ...\n# Subtest: Flow stderr budget handles both streams\nok 10 - Flow stderr budget handles both streams\n  ---\n  duration_ms: 9.337833\n  type: 'test'\n  ...\n1..10\n# tests 10\n# suites 0\n# pass 10\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 428.249458\n"
+  },
+  "controlAllocationComparison": {
+    "command": "node /tmp/6303-control-prefix-allocation.cjs",
+    "exitCode": 0,
+    "result": {
+      "prior": [
+        {
+          "refused": true,
+          "allocations": [
+            8193
+          ],
+          "maximumConcatBytes": 8193,
+          "functionSha256": "22169546332ca0e3288cb12d3b519eab2e797a699be4c9ed1ddd8429a53b05d7"
+        },
+        {
+          "refused": true,
+          "allocations": [
+            8192,
+            8194
+          ],
+          "maximumConcatBytes": 8194,
+          "functionSha256": "22169546332ca0e3288cb12d3b519eab2e797a699be4c9ed1ddd8429a53b05d7"
+        }
+      ],
+      "current": [
+        {
+          "refused": true,
+          "allocations": [],
+          "maximumConcatBytes": 0,
+          "functionSha256": "d94cae4f3c58f93eeef41034cdda43c2eefe1093ddc9fff64747edc1923ec12d"
+        },
+        {
+          "refused": true,
+          "allocations": [
+            8192
+          ],
+          "maximumConcatBytes": 8192,
+          "functionSha256": "d94cae4f3c58f93eeef41034cdda43c2eefe1093ddc9fff64747edc1923ec12d"
+        }
+      ]
+    },
+    "reproductionSource": "const fs=require('node:fs');\nconst vm=require('node:vm');\nconst {EventEmitter}=require('node:events');\nconst {PassThrough}=require('node:stream');\nconst {createRequire}=require('node:module');\nconst crypto=require('node:crypto');\nconst ts=createRequire(process.cwd()+'/package.json')('typescript');\nasync function inspect(file,chunks) {\n const source=fs.readFileSync(file,'utf8');const ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true);\n const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='awaitCopilotSupervisorAdmission');\n const text=fn.getText(ast);const code=ts.transpileModule(text+'\\nmodule.exports=awaitCopilotSupervisorAdmission;',{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;\n const allocations=[];const module={exports:{}};\n vm.runInNewContext(code,{module,Buffer:{alloc:Buffer.alloc,from:Buffer.from,isBuffer:Buffer.isBuffer,concat(parts){allocations.push(parts.reduce((n,b)=>n+b.length,0));return Buffer.concat(parts);}},setTimeout,clearTimeout,COPILOT_SUPERVISOR_CONTROL_LINE_MAX_BYTES:8192,COVEN_PROCESS_SUPERVISOR_CONTROL_PREFIX:'COVEN_PROCESS_SUPERVISOR_V1 ',COVEN_PROCESS_SUPERVISOR_PROTOCOL:'coven.process-supervisor.v1',CopilotProcessSupervisorError:class extends Error{constructor(){super('fixture admission refused');}}});\n const child=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough()});\n try {const pending=module.exports(child,'{}\\n',100);for(const chunk of chunks)child.stderr.write(chunk);let refused=false;try{await pending;}catch{refused=true;}return{refused,allocations,maximumConcatBytes:Math.max(0,...allocations),functionSha256:crypto.createHash('sha256').update(text).digest('hex')};}\n finally{child.stdin.destroy();child.stdout.destroy();child.stderr.destroy();}\n}\n(async()=>{const result={};for(const [name,file]of [['prior','/tmp/6303-control-prefix-prior.ts'],['current','src/lib/server/flow-copilot-session.ts']]){result[name]=[];for(const chunks of [[Buffer.alloc(8193,0x78)],[Buffer.alloc(8192,0x78),Buffer.alloc(2,0x78)]])result[name].push(await inspect(file,chunks));}console.log(JSON.stringify(result));})().catch(e=>{console.error(e);process.exitCode=1;});\n",
+    "priorSourceSnapshot": "1339eed4c7c09985b8418e0c10de833acbdc1e8ef70f9f9671002534c1ee1149",
+    "meaning": "Selected exact helper functions evaluated with owned PassThrough streams and instrumented Buffer.concat. Prior code refused only after8193/8194byte concatenation; current stays within8192. Not native execution."
+  },
+  "checks": {
+    "typecheck": 0,
+    "focusedEslint": 0,
+    "clockGate": 0,
+    "actionlint": 0,
+    "registration": 0,
+    "strictProof": 1,
+    "diffCheck": 0
+  },
+  "review": {
+    "actor": "review_6303_foundation",
+    "kind": "read-only static review",
+    "importantDefects": 0
+  },
+  "semantics": "Whole-run stderr byte admission precedes the existing handshake observer, counts ready/control bytes and retains no runtime stderr text. The shared first-failure guard requests existing tree termination once across both streams, preserves forced failure through close0, and keeps draining when cleanup is refused. Control prefix capacity is checked before concatenation.",
+  "limits": [
+    "Actual Windows execution absent; wiring is not acceptance",
+    "Injected termination and selected helper evaluation do not prove containment or kernel resource release",
+    "Pre-admission overflow ordering has static review but is not covered by these post-ready integration fixtures",
+    "Stdout replacement decoding may expand text to3x rawbudget; no complete heap/CPU/deep JSON proof",
+    "Native terminal provenance, escaped descendants, normal-result regressions and broader boundary proof remain incomplete"
+  ]
+}

@@ -1,4 +1,6 @@
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
+import { terminateProcessTree } from "../process-execution.ts";
 import { tailscaleBin, tailscaleSpawnEnv } from "../mobile-handoff.ts";
 
 export type TailscaleDevice = {
@@ -82,26 +84,95 @@ function typedTailscaleFailure(error: { code?: string | number | null; message: 
   return "Tailscale status unavailable";
 }
 
-export function loadTailscaleDevices(timeoutMs = 5000): Promise<TailscaleDevicesResult> {
+const MAX_STATUS_BYTES = 2 * 1024 * 1024;
+const MAX_DIAGNOSTIC_BYTES = 64 * 1024;
+const unavailable = (): TailscaleDevicesResult => ({ ok: false, reason: "Tailscale status unavailable" });
+
+/** Read status only; cancellation and failure await cleanup of the owned child. */
+export function loadTailscaleDevices(
+  timeoutMs = 5000,
+  options: { signal?: AbortSignal } = {},
+): Promise<TailscaleDevicesResult> {
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000) {
+    return Promise.resolve(unavailable());
+  }
+  const expires = performance.now() + timeoutMs;
+  const expired = () => performance.now() >= expires;
+  const signal = options.signal;
+  if (signal?.aborted) return Promise.resolve(unavailable());
   return new Promise((resolve) => {
-    execFile(
-      tailscaleBin(),
-      ["status", "--json"],
-      { windowsHide: true, encoding: "utf8", timeout: timeoutMs, env: tailscaleSpawnEnv(), maxBuffer: 2 * 1024 * 1024 },
-      (error, stdout, stderr) => {
-        if (error) {
-          resolve({ ok: false, reason: typedTailscaleFailure(error, `${stdout} ${stderr}`) });
-          return;
+    try {
+      const env = tailscaleSpawnEnv({ purpose: "status-probe" });
+      const command = tailscaleBin();
+      if (signal?.aborted || expired()) { resolve(unavailable()); return; }
+      const child = spawn(command, ["status", "--json"], {
+        windowsHide: true, shell: false, detached: process.platform !== "win32",
+        env, stdio: ["ignore", "pipe", "pipe"],
+      });
+      const output = { value: "", bytes: 0, decoder: new StringDecoder("utf8"), limit: MAX_STATUS_BYTES };
+      const diagnostic = { value: "", bytes: 0, decoder: new StringDecoder("utf8"), limit: MAX_DIAGNOSTIC_BYTES };
+      let stopping = false;
+      let settled = false;
+      const finish = (result: TailscaleDevicesResult) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        resolve(signal?.aborted || expired() ? unavailable() : result);
+      };
+      const stop = (result: TailscaleDevicesResult = unavailable()) => {
+        if (stopping || settled) return;
+        stopping = true;
+        clearTimeout(timer);
+        void terminateProcessTree(child).then(
+          (complete) => finish(complete ? result : unavailable()),
+          () => finish(unavailable()),
+        );
+      };
+      const onAbort = () => stop();
+      const timer = setTimeout(onAbort, Math.max(1, expires - performance.now()));
+      signal?.addEventListener("abort", onAbort, { once: true });
+      const collect = (target: typeof output, chunk: Buffer | string) => {
+        if (stopping || settled) return;
+        if (expired()) { stop(); return; }
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (bytes.length > target.limit - target.bytes) { stop(); return; }
+        target.bytes += bytes.length;
+        const next = target.value + target.decoder.write(bytes);
+        if (Buffer.byteLength(next, "utf8") > target.limit) { stop(); return; }
+        target.value = next;
+      };
+      child.stdout.on("data", (chunk) => collect(output, chunk));
+      child.stderr.on("data", (chunk) => collect(diagnostic, chunk));
+      child.stdout.on("error", () => stop());
+      child.stderr.on("error", () => stop());
+      child.on("error", (error) => stop({ ok: false, reason: typedTailscaleFailure(error, diagnostic.value) }));
+      child.on("close", (code) => {
+        if (stopping || settled) return;
+        if (expired()) { stop(); return; }
+        for (const target of [output, diagnostic]) {
+          const next = target.value + target.decoder.end();
+          if (Buffer.byteLength(next, "utf8") > target.limit) { stop(); return; }
+          target.value = next;
         }
-        try {
-          resolve({ ok: true, devices: parseTailscaleDevices(stdout) });
-        } catch (parseError) {
-          resolve({
-            ok: false,
-            reason: parseError instanceof Error ? parseError.message : "Tailscale status unavailable",
-          });
+        let result: TailscaleDevicesResult;
+        if (code !== 0) {
+          result = { ok: false, reason: typedTailscaleFailure({ message: "" }, `${output.value} ${diagnostic.value}`) };
+        } else {
+          try { result = { ok: true, devices: parseTailscaleDevices(output.value) }; }
+          catch { result = { ok: false, reason: "tailscale status returned invalid JSON" }; }
         }
-      },
-    );
+        if (process.platform === "win32") {
+          // An exited PID cannot identify its former descendants via taskkill.
+          // Normal-exit Windows tree ownership requires a native request job.
+          finish(result);
+        } else {
+          stop(result);
+        }
+      });
+      if (signal?.aborted || expired()) onAbort();
+    } catch {
+      resolve(unavailable());
+    }
   });
 }

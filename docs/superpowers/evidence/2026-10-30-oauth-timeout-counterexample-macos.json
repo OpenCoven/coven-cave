@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "status": "counterexample-not-qualified",
+  "boundary": "OAuth describePid execFile timeout",
+  "platform": "darwin",
+  "node": "v24.22.0",
+  "sourceSha256": {
+    "src/lib/server/codex-oauth-port.ts": "b15f98aa4e07c134b393f776c1c7f35eba813cc5082affd76a2659f28a663bb1"
+  },
+  "command": [
+    "node",
+    "/tmp/6303-oauth-timeout-repro.mjs"
+  ],
+  "observation": {
+    "configuredTimeoutMs": 2000,
+    "observedElapsedMs": 2504.8049159999996,
+    "promiseSettled": false,
+    "ownedChildExitCode": null,
+    "ownedChildSignalCode": null
+  },
+  "cleanup": {
+    "promiseSettled": true,
+    "result": "",
+    "exitCode": null,
+    "signalCode": "SIGKILL"
+  },
+  "scope": "Owned fixed Node fixture substituted for ps; no lsof/ps, auth, port1455 or user PID discovery.",
+  "conclusion": "A two-second execFile timeout does not bound completion when its child ignores SIGTERM; direct-child/tree cleanup and finite reap still require repair.",
+  "reproductionSource": "import { readFileSync, writeFileSync } from 'node:fs';\nimport { createHash } from 'node:crypto';\nimport { createRequire } from 'node:module';\nimport { createContext, runInContext } from 'node:vm';\nimport { execFile } from 'node:child_process';\nimport { promisify } from 'node:util';\nimport { setTimeout as delay } from 'node:timers/promises';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery';\nconst require=createRequire(root+'/package.json');const {transformSync}=require('esbuild');\nconst source=readFileSync(root+'/src/lib/server/codex-oauth-port.ts');\nconst code=transformSync(source.toString(),{loader:'ts',format:'cjs'}).code;\nlet child;let settled=false;let configuredTimeout;const started=performance.now();\nconst module={exports:{}};const nativeRun=promisify(execFile);\nrunInContext(code,createContext({module,exports:module.exports,process:{platform:'darwin'},require(name){\n if(name==='node:net')return {createServer(){throw Error('No network probe authorized');}};\n if(name==='node:child_process')return {execFile(){}};\n if(name==='node:util')return {promisify:()=> (command,args,options)=>{\n  if(command!=='ps')throw Error('Unexpected command');configuredTimeout=options.timeout;\n  const run=nativeRun(process.execPath,['-e',\"process.on('SIGTERM',()=>{});process.stdout.write('ready\\\\n');setInterval(()=>{},1000)\"],options);child=run.child;return run;\n }};\n throw Error('Unexpected module '+name);\n}}));\nlet result;const pending=module.exports.describePid(4242).then(value=>{settled=true;result=value;});\nlet observation;\ntry {\n await delay(2500);\n observation={configuredTimeoutMs:configuredTimeout,observedElapsedMs:performance.now()-started,promiseSettled:settled,ownedChildExitCode:child?.exitCode,ownedChildSignalCode:child?.signalCode};\n} finally {\n if(child&&child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');\n await Promise.race([pending,delay(2000).then(()=>{throw Error('Owned fixture did not reap');})]);\n}\nconst evidence={schemaVersion:1,status:'counterexample-not-qualified',boundary:'OAuth describePid execFile timeout',platform:process.platform,node:process.version,sourceSha256:{'src/lib/server/codex-oauth-port.ts':createHash('sha256').update(source).digest('hex')},command:['node','/tmp/6303-oauth-timeout-repro.mjs'],observation,cleanup:{promiseSettled:settled,result,exitCode:child.exitCode,signalCode:child.signalCode},scope:'Owned fixed Node fixture substituted for ps; no lsof/ps, auth, port1455 or user PID discovery.',conclusion:'A two-second execFile timeout does not bound completion when its child ignores SIGTERM; direct-child/tree cleanup and finite reap still require repair.'};\nwriteFileSync('/tmp/6303-oauth-timeout-counterexample.json',JSON.stringify(evidence,null,2)+'\\n');\nif(observation.promiseSettled||observation.ownedChildExitCode!==null||observation.ownedChildSignalCode!==null)throw Error('Counterexample not reproduced');\nconsole.log(JSON.stringify(evidence,null,2));\n",
+  "reproductionSourceSha256": "d4990768c615aa2f9ecb0f9772f918b5bf5ce73591cb21638193c13b29d13487",
+  "limits": [
+    "Observed on Darwin/Node24.22.0 only; no Windows execution.",
+    "This proves a direct-child deadline failure, not an exhaustive descendant characterization.",
+    "Test fence sends SIGKILL only to its own captured ChildProcess and awaits completion."
+  ]
+}

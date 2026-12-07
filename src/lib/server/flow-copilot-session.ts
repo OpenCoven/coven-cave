@@ -15,6 +15,7 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
+import { Transform } from "node:stream";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { saveConversation, type ConversationFile } from "../cave-conversations.ts";
@@ -78,6 +79,8 @@ export const COPILOT_SUPERVISOR_ADMISSION_TIMEOUT_MS = 5_000;
 export const COPILOT_FINISHED_RUN_TOMBSTONE_TTL_MS = 24 * 60 * 60_000;
 export const COPILOT_FINISHED_RUN_TOMBSTONE_LIMIT = 1_024;
 const COPILOT_SUPERVISOR_CONTROL_LINE_MAX_BYTES = 8_192;
+const COPILOT_STDOUT_MAX_BYTES = 2 * 1024 * 1024;
+const COPILOT_STDERR_MAX_BYTES = 64 * 1024;
 const COPILOT_TIMEOUT_DIAGNOSTIC = "Copilot flow exceeded its execution timeout and was stopped.";
 const FLOW_BOOKKEEPING_FAILURE =
   "The agent session started, but Cave could not record its Flow run. The process tree was stopped before the start returned.";
@@ -346,6 +349,7 @@ function observeSupervisorClose(child: ChildProcess): void {
 
 function waitForChildClose(child: ChildProcess, timeoutMs: number): Promise<boolean> {
   if (CLOSED_SUPERVISORS.has(child)) return Promise.resolve(true);
+  const started = performance.now();
   return new Promise((resolve) => {
     let settled = false;
     const settle = (closed: boolean) => {
@@ -353,7 +357,7 @@ function waitForChildClose(child: ChildProcess, timeoutMs: number): Promise<bool
       settled = true;
       clearTimeout(timer);
       child.off("close", onClose);
-      resolve(closed);
+      resolve(closed && performance.now() - started < timeoutMs);
     };
     const onClose = () => {
       CLOSED_SUPERVISORS.add(child);
@@ -391,15 +395,26 @@ async function terminateCopilotFlowChildProcess(
   throw new Error("Direct Copilot child did not close after termination");
 }
 
-function closeSupervisorOwnerInput(supervisor: ChildProcess): Promise<void> {
+function closeSupervisorOwnerInput(
+  supervisor: ChildProcess,
+  timeoutMs = COPILOT_PROCESS_TERMINATION_GRACE_MS,
+): Promise<void> {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000) {
+    return Promise.reject(new Error("Invalid process-supervisor owner input deadline"));
+  }
   const input = supervisor.stdin;
-  if (!input || input.destroyed || input.writableEnded) return Promise.resolve();
+  if (!input || input.destroyed || input.writableFinished) return Promise.resolve();
+  const started = performance.now();
   return new Promise((resolve, reject) => {
     let settled = false;
     const settle = (error?: Error | null) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
       input.off("error", onError);
+      if (performance.now() - started >= timeoutMs) {
+        error = new Error("Process-supervisor owner input exceeded its deadline");
+      }
       if (error && !processIsGone(error) && (error as NodeJS.ErrnoException).code !== "EPIPE") {
         reject(error);
       } else {
@@ -407,6 +422,11 @@ function closeSupervisorOwnerInput(supervisor: ChildProcess): Promise<void> {
       }
     };
     const onError = (error: Error) => settle(error);
+    const timer = setTimeout(() => {
+      settle(new Error("Process-supervisor owner input exceeded its deadline"));
+      // Destroy only our writable endpoint; this is not descendant cleanup proof.
+      try { input.destroy(); } catch { /* The rejected close retains ownership. */ }
+    }, timeoutMs);
     input.once("error", onError);
     try {
       input.end(() => settle());
@@ -432,7 +452,9 @@ export async function terminateCopilotFlowProcessTree(
   const waitForClose = dependencies.waitForClose ?? waitForChildClose;
   if (CLOSED_SUPERVISORS.has(supervisor)) return;
 
-  await (dependencies.closeOwnerInput ?? closeSupervisorOwnerInput)(supervisor);
+  await (dependencies.closeOwnerInput
+    ? dependencies.closeOwnerInput(supervisor)
+    : closeSupervisorOwnerInput(supervisor, graceMs));
   if (await waitForClose(supervisor, graceMs)) return;
 
   // Node implements Windows ChildProcess.kill via TerminateProcess. That
@@ -520,6 +542,7 @@ function awaitCopilotSupervisorAdmission(
   // asynchronous EPIPE rather than allowing EventEmitter's default crash.
   input.on("error", () => {});
 
+  const started = performance.now();
   return new Promise((resolve, reject) => {
     let settled = false;
     let control = Buffer.alloc(0);
@@ -532,6 +555,9 @@ function awaitCopilotSupervisorAdmission(
       supervisor.off("error", onMissingControl);
       supervisor.off("close", onMissingControl);
       stderr.resume();
+      if (!error && performance.now() - started >= timeoutMs) {
+        error = new CopilotProcessSupervisorError();
+      }
       if (error) reject(error);
       else resolve();
     };
@@ -539,16 +565,13 @@ function awaitCopilotSupervisorAdmission(
     const onData = (chunk: Buffer | string) => {
       const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       const newline = bytes.indexOf(0x0a);
-      if (newline === -1) {
-        control = Buffer.concat([control, bytes]);
-        if (control.length > COPILOT_SUPERVISOR_CONTROL_LINE_MAX_BYTES) onMissingControl();
-        return;
-      }
-      control = Buffer.concat([control, bytes.subarray(0, newline)]);
-      if (control.length > COPILOT_SUPERVISOR_CONTROL_LINE_MAX_BYTES) {
+      const prefix = newline === -1 ? bytes : bytes.subarray(0, newline);
+      if (prefix.length > COPILOT_SUPERVISOR_CONTROL_LINE_MAX_BYTES - control.length) {
         onMissingControl();
         return;
       }
+      control = Buffer.concat([control, prefix]);
+      if (newline === -1) return;
       const line = control.toString("utf8");
       if (!line.startsWith(COVEN_PROCESS_SUPERVISOR_CONTROL_PREFIX)) {
         onMissingControl();
@@ -733,6 +756,19 @@ export async function startCopilotFlowRun(
   if (globalThis.__covenCaveCopilotFlowShutdownStarted) {
     throw new Error("Cave is shutting down; a new direct Copilot flow cannot be started");
   }
+  // Snapshot once: asynchronous resolution must not change admitted budgets.
+  const budgets = { timeoutMs: runtime.timeoutMs, admissionTimeoutMs: runtime.admissionTimeoutMs, graceMs: runtime.graceMs };
+  // Refuse before command resolution/spawn rather than let Node coerce delays.
+  for (const field of ["timeoutMs", "admissionTimeoutMs", "graceMs"] as const) {
+    const budget = budgets[field];
+    const maximum = field === "graceMs" ? 30_000 : 2_147_483_647;
+    if (budget !== undefined && (!Number.isInteger(budget) || budget < 1 || budget > maximum)) {
+      throw new RangeError(`Invalid Flow ${field} budget`);
+    }
+  }
+  const timeoutMs = budgets.timeoutMs ?? FLOW_COPILOT_TIMEOUT_MS;
+  const admissionTimeoutMs = budgets.admissionTimeoutMs ?? COPILOT_SUPERVISOR_ADMISSION_TIMEOUT_MS;
+  const graceMs = budgets.graceMs ?? COPILOT_PROCESS_TERMINATION_GRACE_MS;
   const sessionId = randomUUID();
   const identity = launch.familiarId
     ? copilotIdentityPreamble(launch.familiarId, launch.familiarName, launch.familiarRole)
@@ -920,7 +956,45 @@ export async function startCopilotFlowRun(
     pendingToolCompletions.set(toolCallId, completion);
   };
 
-  const rl = createInterface({ input: child.stdout });
+  // Limit raw bytes before readline can retain an unbounded partial JSONL line.
+  // Replacement decoding can expand text up to three times this raw budget.
+  let outputLimitReported = false;
+  const refuseOutputLimit = (stream: "stdout" | "stderr") => {
+    if (outputLimitReported) return;
+    outputLimitReported = true;
+    forcedFailureDiagnostic = `Copilot ${stream} output exceeded its byte limit.`;
+    protocolReportedFailure = true;
+    void active.requestTreeTermination().catch(() => {});
+  };
+  let stderrBytes = 0;
+  let stderrOverflow = false;
+  const observeStderrBudget = (chunk: Buffer | string) => {
+    if (stderrOverflow) return;
+    const bytes = Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk);
+    if (bytes > COPILOT_STDERR_MAX_BYTES - stderrBytes) {
+      stderrOverflow = true;
+      refuseOutputLimit("stderr");
+      return;
+    }
+    stderrBytes += bytes;
+  };
+  let stdoutBytes = 0;
+  let stdoutOverflow = false;
+  const protocolOutput = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      if (stdoutOverflow) { callback(); return; }
+      if (chunk.length > COPILOT_STDOUT_MAX_BYTES - stdoutBytes) {
+        stdoutOverflow = true;
+        // Keep draining and dropping bytes if cleanup fails; retain ownership.
+        refuseOutputLimit("stdout");
+        callback();
+        return;
+      }
+      stdoutBytes += chunk.length;
+      callback(null, chunk);
+    },
+  });
+  const rl = createInterface({ input: protocolOutput });
   rl.on("line", (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
@@ -1027,14 +1101,14 @@ export async function startCopilotFlowRun(
       await (launchedThroughSupervisor
         ? (runtime.terminateProcessTree ?? terminateCopilotFlowProcessTree)(child, {
           platform,
-          graceMs: runtime.graceMs,
+          graceMs,
           closeOwnerInput: runtime.closeOwnerInput,
           signalSupervisor: runtime.signalSupervisor,
           waitForClose: runtime.waitForClose,
         })
         : terminateCopilotFlowChildProcess(child, {
           platform,
-          graceMs: runtime.graceMs,
+          graceMs,
           waitForClose: runtime.waitForClose,
         }));
       active.treeProven = true;
@@ -1224,6 +1298,9 @@ export async function startCopilotFlowRun(
     if (child.pid === undefined) finalize(null, true);
   });
   child.on("close", (code) => finalize(code, true));
+  // Ownership and failure handlers exist before output can request termination.
+  child.stdout!.pipe(protocolOutput);
+  child.stderr!.on("data", observeStderrBudget);
 
   // The admission handshake is the supervisor's own protocol: it acknowledges
   // the request frame before Copilot starts. A directly spawned Copilot never
@@ -1235,8 +1312,10 @@ export async function startCopilotFlowRun(
       await awaitCopilotSupervisorAdmission(
         child,
         requestFrame,
-        runtime.admissionTimeoutMs ?? COPILOT_SUPERVISOR_ADMISSION_TIMEOUT_MS,
+        admissionTimeoutMs,
       );
+      // A ready prefix cannot admit an oversized frame while cleanup is denied.
+      if (outputLimitReported) throw new CopilotProcessSupervisorError();
     } catch {
       try {
         await active.abortStart();
@@ -1256,7 +1335,7 @@ export async function startCopilotFlowRun(
       // The registry intentionally remains live when tree termination cannot
       // be proved; cancellation must not claim the process stopped.
     });
-  }, runtime.timeoutMs ?? FLOW_COPILOT_TIMEOUT_MS);
+  }, timeoutMs);
   timeout.unref?.();
 
   return {

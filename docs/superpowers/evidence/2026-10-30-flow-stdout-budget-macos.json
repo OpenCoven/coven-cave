@@ -1,0 +1,74 @@
+{
+  "status": "partial Flow raw stdout bound; full boundary proof incomplete",
+  "sourceHashes": {
+    "src/lib/server/flow-copilot-session.ts": "cfada07e6114d884e955d7a68b340bce3c89703d571df202ce94c3bd8c2c3af0",
+    "src/lib/server/flow-copilot-session.test.ts": "c60fc94869054dd0257b74f11507bb5a9ea4adbd9ae23eecaf7587b07e417fa3",
+    ".github/workflows/windows-startup.yml": "7941ff53ef4ddf9a8a070c938cd86986d23693459204fc82e090db8b266d0612"
+  },
+  "budget": {
+    "rawStdoutBytes": 2097152,
+    "scope": "per run, before readline line assembly",
+    "decodedTextExpansion": "Replacement UTF-8 decoding can expand to at most three times raw bytes; this is not a 2MiB decoded-text/heap bound."
+  },
+  "firstRed": {
+    "exitCode": 1,
+    "tests": 1,
+    "pass": 0,
+    "fail": 1,
+    "log": "\u2716 Flow refuses oversized newline-free stdout and requests its existing termination path (1050.453584ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1345.096292\n\n\u2716 failing tests:\n\ntest at src/lib/server/flow-copilot-session.test.ts:1617:1\n\u2716 Flow refuses oversized newline-free stdout and requests its existing termination path (1050.453584ms)\n  AssertionError [ERR_ASSERTION]: output overflow must terminate through the existing owner path\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-session.test.ts:1642:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+    "meaning": "Oversized newline-free output did not request termination; owned fallback closed fixture."
+  },
+  "firstGreen": {
+    "exitCode": 0,
+    "tests": 1,
+    "pass": 1,
+    "fail": 0,
+    "log": "\u2714 Flow refuses oversized newline-free stdout and requests its existing termination path (32.900125ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 276.060959\n"
+  },
+  "focusedFinal": {
+    "exitCode": 0,
+    "tests": 5,
+    "pass": 5,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "\u2714 Flow output budget handles newline-free stdout (50.280042ms)\n\u2714 Flow output budget handles split stdout (9.628166ms)\n\u2714 Flow output budget handles invalid UTF-8 stdout (7.783458ms)\n\u2714 Flow output budget handles exact valid stdout (12.745125ms)\n\u2714 Flow output budget handles rejected cleanup stdout (6.391875ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 5\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 406.39375\n"
+  },
+  "compatibility": {
+    "command": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test --test-name-pattern='the supervisor carries one complete prompt|Flow Copilot preserves reported identity|Flow output budget' src/lib/server/flow-copilot-session.test.ts",
+    "exitCode": 0,
+    "tests": 7,
+    "pass": 7,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "[event-plane] event-plane publisher unavailable for topic \"sessions\"\n\u2714 the supervisor carries one complete prompt argv and persists stdout as the transcript (166.733875ms)\n\u2714 Flow Copilot preserves reported identity, tool evidence and disclosure on both launch transports (298.495584ms)\n\u2714 Flow output budget handles newline-free stdout (4.605833ms)\n\u2714 Flow output budget handles split stdout (4.193708ms)\n\u2714 Flow output budget handles invalid UTF-8 stdout (6.135833ms)\n\u2714 Flow output budget handles exact valid stdout (10.022208ms)\n\u2714 Flow output budget handles rejected cleanup stdout (4.6555ms)\n\u2139 tests 7\n\u2139 suites 0\n\u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 780.5685\n"
+  },
+  "checks": {
+    "typecheck": 0,
+    "focusedEslint": 0,
+    "clockGate": 0,
+    "actionlint": 0,
+    "registration": 0,
+    "strictProof": 1,
+    "diffCheck": 0
+  },
+  "review": {
+    "actor": "review_6303_foundation",
+    "kind": "read-only static review",
+    "importantDefects": 0,
+    "followupsCovered": [
+      "exact-limit acceptance",
+      "split overflow",
+      "continued output after cleanup rejection"
+    ]
+  },
+  "semantics": "Overflow marks forced failure before requesting the existing termination path once. Overflowing and subsequent chunks are dropped while input keeps draining; close zero during cleanup cannot produce completed outcome. Piping starts after ownership/finalization handlers exist.",
+  "limits": [
+    "No actual Windows run; targeted five-case step wired with exact non-skipped counts",
+    "Controlled overflow streams and injected terminator do not prove native cleanup",
+    "Compatibility cases use owned Node transport fixtures, not qualified native provider containment",
+    "stderr, deep JSON/protocol processing cost, complete memory bounds and all other output consumers remain unqualified",
+    "Existing supervisor-close acceptance and escaped descendants remain unresolved; no contract promoted"
+  ]
+}

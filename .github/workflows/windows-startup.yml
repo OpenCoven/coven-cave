@@ -4,8 +4,14 @@ on:
   pull_request:
     branches: [main]
     paths:
+      # #6303 covers every process/socket/pipe input, including newly added sites.
+      - 'src/**'
+      - 'scripts/**'
       - 'src-tauri/**'
-      - 'scripts/sidecar-runtime-budget.json'
+      - 'server.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'tsconfig.json'
       - '.github/workflows/windows-startup.yml'
 
 permissions:
@@ -16,6 +22,92 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  process-boundaries:
+    name: Windows process and named-pipe contracts
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ format('refs/pull/{0}/merge', github.event.pull_request.number) }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Refuse a stale merge-tree checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
+      - run: pnpm install --frozen-lockfile
+      - name: Exercise controlled probe admission and cancellation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $IsWindows) { throw 'Windows contracts require an actual Windows host.' }
+          # Controlled child fixtures and an owned Node output producer; no native SSH or cleanup qualification.
+          $output = @(& node --experimental-strip-types --test --test-reporter=tap src/app/api/onboarding/ssh-check/route.behavior.test.ts src/app/api/onboarding/ssh-check/route.test.ts src/app/api/hosts/route.probe-environment.test.ts src/app/api/hosts/route.admission.test.ts src/app/api/harnesses/route.probe.test.ts src/lib/codex-runtime-availability.boundary.test.ts src/app/api/chat/send/codex-preflight-stop.behavior.test.ts src/app/api/chat/send/local-codex-preflight-stop.behavior.test.ts src/app/api/chat/send/harness-routing-codex-preflight.test.ts src/lib/openclaw-bridge.boundary.test.ts src/lib/openclaw-bridge.shared-wait.test.ts src/lib/server/local-codex-backends.boundary.test.ts src/lib/server/local-codex-backends.shared-wait.test.ts src/lib/server/cli-runtime-models.boundary.test.ts src/lib/server/cli-runtime-models.shared-wait.test.ts src/lib/server/grok-models.boundary.test.ts src/lib/server/managed-node-toolchain.boundary.test.ts src/lib/server/managed-node-toolchain.cancellation.test.ts src/lib/server/managed-node-toolchain.environment.test.ts src/app/api/local-models/route.cancellation.test.ts src/lib/server/api-security.body-boundary.test.ts src/lib/server/hermes-models.boundary.test.ts src/lib/server/model-inventory-abort.behavior.test.ts src/lib/server/x-client.body-boundary.test.ts src/lib/server/copilot-models.frame-boundary.test.ts src/lib/server/copilot-models.timer-admission.test.ts src/lib/server/copilot-models.deadline.test.ts src/lib/server/copilot-models.shared-wait.test.ts src/lib/server/copilot-models.stream-errors.test.ts src/lib/coven-bin.deadline.test.mjs src/lib/coven-bin.toolchain-environment.test.mjs src/lib/server/onboarding-prerequisite-probes.environment.test.mjs src/lib/server/onboarding-prerequisite-probes.lookup.test.mjs 2>&1)
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) { throw 'Controlled probe admission contracts failed.' }
+          $report = $output -join "`n"
+          foreach ($summary in @('tests 608', 'pass 608', 'fail 0', 'cancelled 0', 'skipped 0')) {
+            if ($report -notmatch ('(?m)^# ' + [regex]::Escape($summary) + '\s*$')) {
+              throw "Missing exact Windows probe fixture summary: $summary"
+            }
+          }
+      - name: Exercise occupancy deadlines and owner-input drains
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $IsWindows) { throw 'Windows contracts require an actual Windows host.' }
+          $output = @(& node --experimental-strip-types --test --test-reporter=tap src/lib/daemon-socket-occupancy.test.ts src/lib/server/flow-copilot-owner-input.behavior.test.ts 2>&1)
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) { throw 'Occupancy deadline contracts failed.' }
+          $report = $output -join "`n"
+          foreach ($summary in @('tests 30', 'pass 30', 'fail 0', 'cancelled 0', 'skipped 0')) {
+            if ($report -notmatch ('(?m)^# ' + [regex]::Escape($summary) + '\s*$')) {
+              throw "Missing exact Windows occupancy test summary: $summary"
+            }
+          }
+      - name: Exercise Flow output and admission limits
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $IsWindows) { throw 'Windows contracts require an actual Windows host.' }
+          $output = @(& node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test --test-reporter=tap --test-name-pattern='Flow output budget|Flow stderr budget|Flow admission|Flow timer budget' src/lib/server/flow-copilot-session.test.ts 2>&1)
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) { throw 'Flow stdout byte limits failed.' }
+          $report = $output -join "`n"
+          foreach ($summary in @('tests 47', 'pass 47', 'fail 0', 'cancelled 0', 'skipped 0')) {
+            if ($report -notmatch ('(?m)^# ' + [regex]::Escape($summary) + '\s*$')) {
+              throw "Missing exact Windows Flow output summary: $summary"
+            }
+          }
+      - name: Exercise owned process trees, cancellation and real named pipes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $IsWindows) { throw 'Windows contracts require an actual Windows host.' }
+          $output = @(& node --experimental-strip-types --test --test-reporter=tap src/lib/server/opencode-models.behavior.test.ts src/lib/server/model-inventory-abort.behavior.test.ts src/lib/daemon-socket-occupancy.platform.test.ts src/lib/process-execution.windows.test.ts src/lib/server/tailscale-devices.behavior.test.ts src/lib/mobile-handoff.environment.test.ts src/lib/server/lmstudio-devices.behavior.test.ts src/lib/server/codex-oauth-port.behavior.test.ts src/lib/server/codex-oauth-port.lifecycle.test.ts 2>&1)
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) { throw 'Windows process or pipe contracts failed.' }
+          $report = $output -join "`n"
+          foreach ($summary in @('tests 173', 'pass 173', 'fail 0', 'cancelled 0', 'skipped 0')) {
+            if ($report -notmatch ('(?m)^# ' + [regex]::Escape($summary) + '\s*$')) {
+              throw "Missing exact Windows test summary: $summary"
+            }
+          }
+
   startup:
     name: Windows startup native tests
     runs-on: windows-latest
@@ -24,6 +116,23 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Exercise real named-pipe occupancy without taking over its owner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = @(& node --experimental-strip-types --test --test-reporter=tap src/lib/daemon-socket-occupancy.platform.test.ts 2>&1)
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) { throw 'Named-pipe occupancy contracts failed.' }
+          $report = $output -join "`n"
+          foreach ($summary in @('tests 3', 'pass 3', 'fail 0', 'cancelled 0', 'skipped 0')) {
+            if ($report -notmatch ('(?m)^# ' + [regex]::Escape($summary) + '\s*$')) {
+              throw "Missing exact non-skipped test summary: $summary"
+            }
+          }
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:

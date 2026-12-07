@@ -1,0 +1,96 @@
+{
+  "coven": {
+    "repo": "OpenCoven/coven",
+    "main": {
+      "date": "2026-10-31T08:27:19Z",
+      "sha": "939f413fc756dde0dc1304b7f3c3e37f8c123215"
+    },
+    "path": "crates/coven-cli/src/pty_runner.rs",
+    "blob": "cf24d41c98e41ef7af7bb350adeeb3e5aa2775a5",
+    "sourceSha256": "db27517aea81a76b044c00750b0868b930a37e9e11c56ca65afca83bc63a5037",
+    "matchesOwnedDevelopmentArtifactSource": true,
+    "qualifiedDevelopmentPin": "d151b653337c263661be626367f5d534ae0141fb",
+    "retainedDevelopmentBinarySha256": "13afb67819b6e82a116cc1cca9e034ee4edcf22f6d7df7892de263c52fc63761",
+    "currentWholeMainBinaryBuiltOrRun": false
+  },
+  "sdk": {
+    "repo": "OpenCoven/sdk",
+    "main": {
+      "date": "2026-10-24T07:38:22Z",
+      "sha": "89685543a62008533237478c31ecce565798ddf6"
+    },
+    "path": "packages/coven/src/transport-windows.ts",
+    "blob": "f6738c0d606ca4cf1c52c9990f1fb6fb6782259f",
+    "sourceSha256": "c5c61e80b4851936a9b7085d0e33c90ea4a2bb44132eb7be75b60ca784cdc13f",
+    "requiredCallerHooks": [
+      "currentUserIdentity",
+      "inspect",
+      "inspectConnected"
+    ],
+    "repoWideProviderAbsenceProven": false
+  },
+  "runners": {
+    "pages": 1,
+    "listed": [],
+    "reportedTotalCounts": [
+      0
+    ],
+    "hostedPrivateCapacity": "unknown"
+  },
+  "preserved6305": {
+    "base": "9b802dca7d5023ab23a2b7c4929483a39d896639",
+    "draft": true,
+    "head": "b9d11f6cce68075b973370a5fcea8f3770ebb52a",
+    "merged_at": null,
+    "number": 6305,
+    "state": "open",
+    "updated_at": "2026-10-31T09:09:51Z"
+  },
+  "observedAt": "2026-10-31T10:39:47.375494+00:00",
+  "status": "scoped-prerequisite-refresh-no-native-or-windows-acceptance",
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false,
+  "executionTools": {
+    "query": "windows|remote.*(shell|exec)|runner|virtual.machine",
+    "result": "No supported Windows execution tool found; unrelated and media-specific Linux tools not invoked."
+  },
+  "toolingFailures": [
+    {
+      "command": [
+        "gh",
+        "api",
+        "--paginate",
+        "--slurp",
+        "repos/OpenCoven/coven-cave/actions/runners?per_page=100",
+        "--jq",
+        "[.[] | .runners[] | {id,os,status,busy}]"
+      ],
+      "exitCode": 1,
+      "error": "the --slurp option is not supported with --jq or --template",
+      "correction": "Removed --jq, saved paginated JSON and parsed locally; exit0."
+    },
+    {
+      "operation": "retained artifact source lookup",
+      "path": "/tmp/6303-current-provider-ejc0wh4x/crates/coven-cli/src/pty_runner.rs",
+      "error": "FileNotFoundError",
+      "correction": "Artifact profile places sources under source/; corrected read and binary/source hashes verify."
+    }
+  ],
+  "limits": [
+    "One source-file equality does not attest the whole current main revision or its binary.",
+    "Development-artifact counterexamples remain bound to their original source/binary; no new native fixture executed.",
+    "Empty self-hosted runner listing does not prove absent hosted/private Windows capacity or authorize allocation.",
+    "No foreign VM, tools installation, runner allocation, workflow dispatch, upstream contact, daemon edit or #6305 mutation.",
+    "Only the named SDK transport seam is inspected; no repository-wide provider absence claim."
+  ],
+  "nextSteps": [
+    {
+      "actor": "maintainer and approved native-provider owner",
+      "step": "Qualify retained ownership, bounded drain and operation-bound terminal proof while preserving normal diagnostic/model results."
+    },
+    {
+      "actor": "maintainer or designated Windows owner",
+      "step": "Provide an approved issue-owned Windows execution surface and qualify the connected-pipe identity/ACL adapter there."
+    }
+  ]
+}

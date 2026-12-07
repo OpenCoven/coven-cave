@@ -1,0 +1,32 @@
+{
+  "status": "partial; all runtime dimensions unverified",
+  "sourceSha256": {
+    "src/app/api/onboarding/ssh-check/route.ts": "2c33ce8c12b8c238cf8de8a46b5c57f66eef7f09bca9005f04c7c190c0e2679a",
+    "src/app/api/onboarding/ssh-check/route.behavior.test.ts": "42a6f47b23075b42e8510a318a7bc05e0f48766ca49bc28a616e788013652fd8",
+    "src/app/api/onboarding/ssh-check/route.test.ts": "00e0dadb167416dd1f682f62eaad5748acd75c3245d1819bbb0f1cb7a2f91a06",
+    "src/lib/voice/bounded-json.ts": "7494cedecba726199e1f55416a1f44b508b0eb62cf13e685a1809c7e4396aca9"
+  },
+  "firstFailure": {
+    "command": "node --experimental-strip-types --test --test-name-pattern='SSH cancelled request settles' src/app/api/onboarding/ssh-check/route.behavior.test.ts",
+    "pass": 0,
+    "fail": 1,
+    "log": "/tmp/6303-ssh-warm-cancel-red.log",
+    "observation": "Cancelled caller remained pending until shared warm-up completed."
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --test src/app/api/onboarding/ssh-check/route.behavior.test.ts src/app/api/onboarding/ssh-check/route.test.ts",
+    "pass": 27,
+    "fail": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "focusedEslintExit": 0,
+    "testClocksExit": 0
+  },
+  "review": "Static reviewer found no important defect; no reviewer execution.",
+  "limits": [
+    "No real SSH, PATH discovery or Vault operation executed.",
+    "Shared discovery continues; caller cancellation does not prove its cleanup.",
+    "Non-aborted body/warm-up deadlines remain incomplete.",
+    "Native containment, normal-result failures and actual Windows acceptance remain unresolved."
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "status": "partial Codex adapter boundary repair; all runtime dimensions unverified",
+  "sourceSha256": {
+    "src/lib/codex-runtime-availability.ts": "ca5ba3b0482e5a0250935bbd9ce7dec9a60c12c4d826f250f8b0be307c1dfdb5",
+    "src/lib/codex-runtime-availability.test.ts": "a70474d21651f8a159054fdd087b5a92efddbc512b37fcf03aeb35ce7be56990",
+    "src/lib/codex-runtime-availability.boundary.test.ts": "1f020aa35a9ffb4a6c525e352638005dd45c9a6531cc2226bdf130ee915a6c1c",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6",
+    ".github/workflows/windows-startup.yml": "e9b3b50484095c7874f8144d265cc76e9ee4d161236c62780311150244506f30"
+  },
+  "firstFailures": [
+    {
+      "tests": 5,
+      "pass": 1,
+      "fail": 4,
+      "log": "\u2714 Codex adapter probe preserves structured Unicode output (1.969917ms)\n\u2716 Codex adapter probe owns a process group and direct array arguments (1.419333ms)\n\u2716 Codex adapter overflow refuses a valid JSON prefix and awaits cleanup (2.769834ms)\n\u2716 Codex adapter timeout uses shared cleanup and consumes rejection (1.356708ms)\n\u2716 Codex adapter late close cannot beat its timeout callback (0.644542ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 4\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 151.872208\n\n\u2716 failing tests:\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:24:1\n\u2716 Codex adapter probe owns a process group and direct array arguments (1.419333ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + undefined\n  - true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:24:438)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:25:1\n\u2716 Codex adapter overflow refuses a valid JSON prefix and awaits cleanup (2.769834ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:27:199)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:30:1\n\u2716 Codex adapter timeout uses shared cleanup and consumes rejection (1.356708ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:32:26)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:35:1\n\u2716 Codex adapter late close cannot beat its timeout callback (0.644542ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + undefined\n  - true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:35:179)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+    },
+    {
+      "tests": 5,
+      "pass": 0,
+      "fail": 5,
+      "reason": "Refined Unicode case splits inside a UTF8 codepoint, exposing per-chunk decoding corruption.",
+      "log": "\u2716 Codex adapter probe preserves structured Unicode output (2.40425ms)\n\u2716 Codex adapter probe owns a process group and direct array arguments (0.8245ms)\n\u2716 Codex adapter overflow refuses a valid JSON prefix and awaits cleanup (3.933584ms)\n\u2716 Codex adapter timeout uses shared cleanup and consumes rejection (1.655333ms)\n\u2716 Codex adapter late close cannot beat its timeout callback (0.96725ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 5\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 144.726625\n\n\u2716 failing tests:\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:23:1\n\u2716 Codex adapter probe preserves structured Unicode output (2.40425ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + '[{\"id\":\"codex\",\"available\":true,\"path\":\"/fixture space/\ufffd\ufffd\ufffd\u5177\"}]'\n  - '[{\"id\":\"codex\",\"available\":true,\"path\":\"/fixture space/\u5de5\u5177\"}]'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:23:389)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: '[{\"id\":\"codex\",\"available\":true,\"path\":\"/fixture space/\ufffd\ufffd\ufffd\u5177\"}]',\n    expected: '[{\"id\":\"codex\",\"available\":true,\"path\":\"/fixture space/\u5de5\u5177\"}]',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:24:1\n\u2716 Codex adapter probe owns a process group and direct array arguments (0.8245ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + undefined\n  - true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:24:438)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:25:1\n\u2716 Codex adapter overflow refuses a valid JSON prefix and awaits cleanup (3.933584ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:27:199)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:30:1\n\u2716 Codex adapter timeout uses shared cleanup and consumes rejection (1.655333ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:32:26)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/codex-runtime-availability.boundary.test.ts:35:1\n\u2716 Codex adapter late close cannot beat its timeout callback (0.96725ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + undefined\n  - true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.boundary.test.ts:35:179)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+    }
+  ],
+  "existingTestMigration": {
+    "initialExit": 1,
+    "tests": 1,
+    "fail": 1,
+    "reason": "Legacy source assertion rejected any shell property; now explicitly requires false and rejects true.",
+    "qualifiedExit": 0
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test src/lib/codex-runtime-availability.boundary.test.ts src/lib/codex-runtime-availability.test.ts",
+    "executionEnvironment": "Explicit isolated temporary HOME/COVEN_HOME/COVEN_CAVE_HOME/Vault path and minimal env; all adapters supplied by controlled fixtures.",
+    "tests": 6,
+    "pass": 6,
+    "fail": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "windowsWiring": {
+    "localPlatform": "darwin",
+    "selectedTests": 57,
+    "pass": 57,
+    "fail": 0,
+    "skipped": 0,
+    "exactTapValidation": true,
+    "semanticCheckExit": 0,
+    "actionlintExit": 0,
+    "actualWindows": false
+  },
+  "review": "Static reviewer found no important scoped defect; reviewer did not execute tests.",
+  "limits": [
+    "Actual module/output buffers with controlled child, environment-construction and filesystem-availability dependencies; no real Coven CLI, Vault, provider request or host signal.",
+    "Normal-exit descendant containment, request cancellation, environment construction, executable provenance and full-operation deadlines remain unqualified.",
+    "Cleanup settlement including false/rejection never establishes successful native containment.",
+    "Actual Windows and connected-pipe owner/ACL acceptance remain missing."
+  ]
+}

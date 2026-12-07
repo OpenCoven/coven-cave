@@ -1,0 +1,36 @@
+{
+  "status": "partial timeout settlement repair; boundary unverified",
+  "sourceSha256": {
+    "src/app/api/hosts/route.ts": "c9b474b8cd8818ac6882792ffc4d37dec18d5da555bb806bc4ecab76eb801c67",
+    "src/app/api/hosts/route.probe-environment.test.ts": "66747d25f70a99c2cb902fb43836daafe1ae35008e8dfc9e631ada40880971e4",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6"
+  },
+  "firstFailure": {
+    "tests": 2,
+    "pass": 0,
+    "fail": 2,
+    "log": "\u2716 host registry timeout preserves cleanup settlement when pending (3.426125ms)\n\u2716 host registry timeout preserves cleanup settlement when rejected (1.839125ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 2\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 289.216833\n\n\u2716 failing tests:\n\ntest at src/app/api/hosts/route.probe-environment.test.ts:45:45\n\u2716 host registry timeout preserves cleanup settlement when pending (3.426125ms)\n  AssertionError [ERR_ASSERTION]: timeout must await cleanup settlement and consume rejection\n  \n  true !== false\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/hosts/route.probe-environment.test.ts:67:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: true,\n    expected: false,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/hosts/route.probe-environment.test.ts:45:45\n\u2716 host registry timeout preserves cleanup settlement when rejected (1.839125ms)\n  Error: fixture cleanup refusal\n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/hosts/route.probe-environment.test.ts:63:44)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n      at Test.postRun (node:internal/test_runner/test:1542:19)\n      at Test.run (node:internal/test_runner/test:1467:12)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n"
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --test src/app/api/hosts/route.probe-environment.test.ts src/lib/process-boundary-contracts.test.ts",
+    "tests": 5,
+    "pass": 5,
+    "fail": 0,
+    "skipped": 0,
+    "log": "\u2714 host registry SSH probe scrubs internal environment on darwin (2.195083ms)\n\u2714 host registry SSH probe scrubs internal environment on win32 (1.125208ms)\n\u2714 host registry timeout preserves cleanup settlement when pending (3.657292ms)\n\u2714 host registry timeout preserves cleanup settlement when rejected (1.143583ms)\nprocess-boundary-contracts.test.ts: ok\n\u2714 src/lib/process-boundary-contracts.test.ts (82.740291ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 5\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 329.264208\n",
+    "typecheckExit": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "review": {
+    "scope": "Static review; reviewer did not run tests.",
+    "settlement": "Cleanup-settlement fix looks correct; no containment success inferred.",
+    "residual": "P2: late close0 after3500ms before timer callback can still returntrue; needs monotonic elapsed-time fencing and controlled regression."
+  },
+  "limits": [
+    "Cleanup settlement including false/rejection only establishes offline result; native descendant containment remains unproven.",
+    "Monotonic close observation deadline remains open.",
+    "Request cancellation, full credential allowlist and actual Windows/SSH/configuration remain unverified.",
+    "Controlled child/timer/cleanup operations; no real SSH, host signals, Vault, configuration or fleet client used."
+  ]
+}

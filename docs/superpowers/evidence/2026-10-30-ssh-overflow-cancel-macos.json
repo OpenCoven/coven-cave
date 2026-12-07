@@ -1,0 +1,36 @@
+{
+  "status": "partial; all runtime dimensions unverified",
+  "sourceSha256": {
+    "src/lib/voice/bounded-json.ts": "7494cedecba726199e1f55416a1f44b508b0eb62cf13e685a1809c7e4396aca9",
+    "src/app/api/onboarding/ssh-check/route.ts": "b56fd3c11eeed3cf0b19d55353cde9c8cf87f67fc870eb1a6cb6920387233428",
+    "src/app/api/onboarding/ssh-check/route.behavior.test.ts": "701311d047037259809af0126dee6d9308dac48c8118276e21357a99520cf857",
+    "src/app/api/onboarding/ssh-check/route.test.ts": "00e0dadb167416dd1f682f62eaad5748acd75c3245d1819bbb0f1cb7a2f91a06",
+    "src/app/api/voice/local/tts/route.test.ts": "ae1d3ea305e24831227eaba0604cc7c11fcdf1f6afb8be45b85a718cca818098"
+  },
+  "firstFailure": {
+    "command": "node --experimental-strip-types --test --test-name-pattern='SSH overflow refusal' src/app/api/onboarding/ssh-check/route.behavior.test.ts",
+    "log": "/tmp/6303-ssh-overflow-red.log",
+    "pass": 0,
+    "fail": 2,
+    "observations": [
+      "Pending source cancellation prevented response settlement.",
+      "Rejected cancellation produced400 instead of413."
+    ]
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --test src/app/api/onboarding/ssh-check/route.behavior.test.ts src/app/api/onboarding/ssh-check/route.test.ts src/app/api/voice/local/tts/route.test.ts",
+    "pass": 35,
+    "fail": 0,
+    "skipped": 0,
+    "typecheck": 0,
+    "focusedEslint": 0,
+    "testClocks": 0
+  },
+  "review": "Static reviewer found no important defect; reviewer did not execute tests.",
+  "limits": [
+    "Cancellation initiation does not prove underlying transport cleanup.",
+    "Declared-length rejection does not acquire or cancel the reader.",
+    "A non-aborted slow body still lacks a complete read deadline.",
+    "No real SSH, Windows, credentials or discovery executed."
+  ]
+}

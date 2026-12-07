@@ -1,0 +1,28 @@
+{
+  "registrationExitCode": 0,
+  "strictProofExitCode": 1,
+  "registration": {
+    "discovered": 65652,
+    "invalid": [],
+    "unverified": 65636,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strictProof": {
+    "discovered": 65652,
+    "invalid": [],
+    "unverified": 65636,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "inventorySha256": "b5c38c3997056d4b111e875d8896a3ada24f75ad128744caba46f2cb2ebf1dd0",
+  "review": "Exact prior source comparison adds only explicit declared dependency capture after pre-abort/budget checks and before listener admission/warmup. Existing shared discovery and TTL code are unchanged. Full dimensions remain unverified."
+}

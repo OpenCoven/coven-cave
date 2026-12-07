@@ -1,0 +1,30 @@
+{
+  "checkExit": 0,
+  "strictProofExit": 1,
+  "manifestSha256": "15bd33922fb0b9df6b622c9ee25a4da8087125a033c72d1c9f2b6ce22a6b5f95",
+  "check": {
+    "discovered": 65628,
+    "invalid": [],
+    "unverified": 65612,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strict": {
+    "discovered": 65628,
+    "invalid": [],
+    "unverified": 65612,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "explicitContracts": 37,
+  "verifiedRuntimeBoundaries": 0,
+  "scope": "record binding only; exact source/capability guarded spawn relocation from 33:15 to 37:15, all dimensions remain unverified"
+}

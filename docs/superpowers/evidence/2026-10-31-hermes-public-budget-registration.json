@@ -1,0 +1,28 @@
+{
+  "registrationExitCode": 0,
+  "strictProofExitCode": 1,
+  "registration": {
+    "discovered": 65652,
+    "invalid": [],
+    "unverified": 65636,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strictProof": {
+    "discovered": 65652,
+    "invalid": [],
+    "unverified": 65636,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "inventorySha256": "8388a47620e52226d47d04bf1702089d3d5d271d175908690949755215331d93",
+  "review": "Exact prior source diff contains only public timeout/byte validation+capture and explicit override of those two query values. No process runner or shared query ownership change. All dimensions remain unverified."
+}

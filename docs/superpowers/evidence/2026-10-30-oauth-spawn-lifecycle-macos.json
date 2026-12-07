@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "status": "supporting-evidence-only",
+  "scope": "describePid direct-spawn migration; synthetic child/group fixtures only",
+  "sourceSha256": {
+    "src/lib/server/codex-oauth-port.ts": "eaea5b9ecbed353da1efaca168bfd502487aee9108380cecae88218f17d95bcf",
+    "src/lib/server/codex-oauth-port.lifecycle.test.ts": "6bac93bc02bae9177f1af28a3f5e6100aafae94cc014aa9266a872976e3cebaa",
+    "src/lib/process-execution.ts": "a9684f8f9521b0ca8bd879698e8a587cbc8993da0eaf670a345c6bc93e07a9b4"
+  },
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "src/lib/server/codex-oauth-port.lifecycle.test.ts"
+  ],
+  "exitCode": 0,
+  "tests": 4,
+  "testNames": [
+    "OAuth descriptor timeout waits for owned-tree cleanup and fences late close",
+    "OAuth descriptor abort waits for owned-tree cleanup and fences late close",
+    "OAuth descriptor overflow waits for owned-tree cleanup and fences late close",
+    "OAuth descriptor success waits for owned-tree cleanup and fences late close"
+  ],
+  "stdoutSha256": "8db1d85207a6419be81e929c0591bda0d8b40b886657618ecbcf9e9719c0a9b0",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "actualWindowsExecuted": false,
+  "residuals": [
+    "Legacy promise fixtures are not adapted; full prior OAuth suite is not green/current evidence.",
+    "pidHoldingPort still uses execFile and retains the deadline/descendant gap.",
+    "Native direct-spawn fixture, failure/false cleanup results, all old output/environment cases and actual Windows remain unqualified."
+  ]
+}

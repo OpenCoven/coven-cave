@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "status": "supporting-evidence-only",
+  "boundary": "windows-taskkill-helper",
+  "base": "93ebd76d35c2136c6f0078896f6b485ccd935040",
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "src/lib/process-execution.windows.test.ts",
+    "src/lib/process-execution.test.ts"
+  ],
+  "startedAt": "2026-10-30T05:58:24.893550+00:00",
+  "finishedAt": "2026-10-30T05:58:25.124243+00:00",
+  "exitCode": 0,
+  "environmentProfile": "isolated HOME/USERPROFILE/Vault path plus OS-key allowlist; no inherited application credentials",
+  "platform": {
+    "system": "Darwin",
+    "release": "27.0.0",
+    "architecture": "arm64",
+    "node": "v24.22.0",
+    "actualWindowsExecuted": false,
+    "windowsCoverage": "synthetic lifecycle/events only",
+    "posixCoverage": "real owned process group with acknowledged descendant SIGTERM handler"
+  },
+  "sourceSha256": {
+    "src/lib/process-execution.ts": "a9684f8f9521b0ca8bd879698e8a587cbc8993da0eaf670a345c6bc93e07a9b4",
+    "src/lib/process-execution.test.ts": "6ddd21ca92879e77b90739907d09075a4840ffe10534b74d73993d991d64685b",
+    "src/lib/process-execution.windows.test.ts": "6057dddf12c0aceb7f3d974399463ccca760bf7b452ab8fe2623d485d53213ea",
+    "src/lib/ansi.ts": "0c6f04cc375148e5c926d09602ed4ef28ab58cef2fe3e3cedee5ffdd881c1cd0",
+    "src/lib/secret-redaction.ts": "6006a9e938daa8929924381c15c4b7bcaa940114d87554e0ef1f87df71388741",
+    "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+    "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1",
+    "tsconfig.json": "df31c428fb6341fad432a85af424a3cc89939854103e16f87a462743f91e6e1d"
+  },
+  "summary": {
+    "tests": 18,
+    "pass": 18,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "stdoutSha256": "794dfa169d4f430484b681ca0c4159bf3a1c3b05bcf3225c88ea69742d598626",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "residuals": [
+    "Actual Windows taskkill execution and environment serialization not qualified",
+    "SystemRoot provenance and executable ownership not qualified",
+    "PID reuse after live-root inspection not excluded",
+    "Normal-exit Windows descendants require native ownership",
+    "Synthetic Unicode/space argument capture is not filesystem/path acceptance"
+  ],
+  "testNames": [
+    "bounded process output strips ANSI, redacts secrets, and retains a capped tail",
+    "spawn failures use stable path-free diagnostics",
+    "structured process output can be bounded without rewriting valid JSON",
+    "bounded process output enforces its limit in UTF-8 bytes",
+    "bounded process output decodes and redacts across process chunks",
+    "POSIX tree cleanup escalates when a descendant survives the root",
+    "Windows cleanup uses a direct system-directory executable and a credential-free environment",
+    "the cleanup environment cannot inherit credentials from an object prototype",
+    "taskkill timeout waits for its owned helper to close and cannot become success",
+    "unreapable helper remains an explicit bounded cleanup failure",
+    "a successful tool exit cannot certify a root that is still alive",
+    "invalid PID, deadline or already-exited root cannot launch a killer",
+    "unresolved or ambiguous Windows roots fail without executable search",
+    "an immediate close from killing the helper is fenced as failure",
+    "an error from a live helper triggers owned teardown before resolving",
+    "a failed kill attempt is bounded without claiming helper exit",
+    "root exit can complete a successful tool result and failed tools stay false",
+    "spawn failures settle false without path-bearing errors or live timers"
+  ],
+  "combinedOutputSha256": "794dfa169d4f430484b681ca0c4159bf3a1c3b05bcf3225c88ea69742d598626"
+}

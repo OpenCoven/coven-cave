@@ -1,0 +1,61 @@
+{
+  "status": "partial SSH raw-body byte admission; full boundary unverified",
+  "sourceHashes": {
+    "src/app/api/onboarding/ssh-check/route.ts": "b56fd3c11eeed3cf0b19d55353cde9c8cf87f67fc870eb1a6cb6920387233428",
+    "src/app/api/onboarding/ssh-check/route.behavior.test.ts": "baa35d0e61990e5acc67e215fa06b4623925a37658e9932fb5a4e67e76c760af",
+    "src/app/api/onboarding/ssh-check/route.test.ts": "00e0dadb167416dd1f682f62eaad5748acd75c3245d1819bbb0f1cb7a2f91a06",
+    "src/lib/voice/bounded-json.ts": "e9a76c01ebef7db985d6cbb8392bbc9945b0ca61a7c74d777648e31393393df0",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6"
+  },
+  "bodyLimitBytes": 8192,
+  "reusedHelper": "src/lib/voice/bounded-json.ts::parseBoundedJsonBody (unchanged pure helper)",
+  "firstRed": {
+    "exitCode": 1,
+    "tests": 5,
+    "pass": 1,
+    "fail": 4,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "\u2716 SSH body cap refuses declared overflow before discovery (13.154208ms)\n\u2716 SSH body cap refuses bytes overflow before discovery (1.749292ms)\n\u2716 SSH body cap refuses unicode overflow before discovery (1.064584ms)\n\u2716 SSH body cap cancels chunked overflow and releases the reader (1.215792ms)\n\u2714 SSH body cap accepts exactly8192bytes without changing content-type requirements (1.088ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 4\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 143.380625\n\n\u2716 failing tests:\n\ntest at src/app/api/onboarding/ssh-check/route.behavior.test.ts:166:54\n\u2716 SSH body cap refuses declared overflow before discovery (13.154208ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  502 !== 413\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/onboarding/ssh-check/route.behavior.test.ts:173:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 502,\n    expected: 413,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/onboarding/ssh-check/route.behavior.test.ts:166:54\n\u2716 SSH body cap refuses bytes overflow before discovery (1.749292ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  502 !== 413\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/onboarding/ssh-check/route.behavior.test.ts:173:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 502,\n    expected: 413,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/onboarding/ssh-check/route.behavior.test.ts:166:54\n\u2716 SSH body cap refuses unicode overflow before discovery (1.064584ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  502 !== 413\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/onboarding/ssh-check/route.behavior.test.ts:173:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 502,\n    expected: 413,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/onboarding/ssh-check/route.behavior.test.ts:178:1\n\u2716 SSH body cap cancels chunked overflow and releases the reader (1.215792ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  502 !== 413\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/onboarding/ssh-check/route.behavior.test.ts:189:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 502,\n    expected: 413,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "firstGreen": {
+    "exitCode": 0,
+    "tests": 20,
+    "pass": 20,
+    "fail": 0,
+    "log": "\u2714 SSH preflight preserves array args, scoped env and owns the child group (14.428ms)\n\u2714 SSH diagnostic output stays bounded and redacts split secrets (2.933458ms)\n\u2714 timeout cannot become success and waits for owned-tree cleanup (1.4395ms)\n\u2714 request cancellation cleans the owned tree; already aborted never spawns (1.961ms)\n\u2714 asynchronous and synchronous spawn failures return path-free diagnostics (1.75525ms)\n\u2714 invalid hosts are rejected before spawning (0.48375ms)\n\u2714 SSH admission refuses not-json before path discovery (0.496ms)\n\u2714 SSH admission refuses null before path discovery (0.430667ms)\n\u2714 SSH admission refuses [] before path discovery (0.451584ms)\n\u2714 SSH admission refuses \"host\" before path discovery (0.395375ms)\n\u2714 SSH admission refuses {\"host\":\"bad; command\"} before path discovery (0.3155ms)\n\u2714 SSH already-aborted admission never starts path discovery (0.404375ms)\n\u2714 SSH cancellation while parsing refuses before path discovery (0.418083ms)\n\u2714 SSH cancellation during shared warm-up prevents later SSH spawn (1.105834ms)\n\u2714 SSH body cap refuses declared overflow before discovery (0.998417ms)\n\u2714 SSH body cap refuses bytes overflow before discovery (0.593583ms)\n\u2714 SSH body cap refuses unicode overflow before discovery (0.43675ms)\n\u2714 SSH body cap cancels chunked overflow and releases the reader (1.294458ms)\n\u2714 SSH body cap accepts exactly8192bytes without changing content-type requirements (0.89025ms)\nonboarding ssh-check route.test.ts: ok\n\u2714 src/app/api/onboarding/ssh-check/route.test.ts (56.18075ms)\n\u2139 tests 20\n\u2139 suites 0\n\u2139 pass 20\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 139.660375\n"
+  },
+  "final": {
+    "command": "node --experimental-strip-types --test src/app/api/onboarding/ssh-check/route.behavior.test.ts src/app/api/onboarding/ssh-check/route.test.ts",
+    "exitCode": 0,
+    "tests": 21,
+    "pass": 21,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "\u2714 SSH preflight preserves array args, scoped env and owns the child group (14.3605ms)\n\u2714 SSH diagnostic output stays bounded and redacts split secrets (3.227375ms)\n\u2714 timeout cannot become success and waits for owned-tree cleanup (1.844541ms)\n\u2714 request cancellation cleans the owned tree; already aborted never spawns (1.502375ms)\n\u2714 asynchronous and synchronous spawn failures return path-free diagnostics (1.651583ms)\n\u2714 invalid hosts are rejected before spawning (0.653083ms)\n\u2714 SSH admission refuses not-json before path discovery (0.486709ms)\n\u2714 SSH admission refuses null before path discovery (0.403833ms)\n\u2714 SSH admission refuses [] before path discovery (0.465417ms)\n\u2714 SSH admission refuses \"host\" before path discovery (0.418875ms)\n\u2714 SSH admission refuses {\"host\":\"bad; command\"} before path discovery (0.418958ms)\n\u2714 SSH already-aborted admission never starts path discovery (0.4575ms)\n\u2714 SSH cancellation while parsing refuses before path discovery (0.409792ms)\n\u2714 SSH cancellation during shared warm-up prevents later SSH spawn (1.041542ms)\n\u2714 SSH body cap refuses declared overflow before discovery (0.881917ms)\n\u2714 SSH body cap refuses bytes overflow before discovery (0.5175ms)\n\u2714 SSH body cap refuses unicode overflow before discovery (0.410083ms)\n\u2714 SSH body cap cancels chunked overflow and releases the reader (0.858625ms)\n\u2714 SSH body cap accepts exactly8192bytes without changing content-type requirements (0.745292ms)\n\u2714 SSH body reader refuses malformed UTF8 before discovery (0.580333ms)\nonboarding ssh-check route.test.ts: ok\n\u2714 src/app/api/onboarding/ssh-check/route.test.ts (56.962625ms)\n\u2139 tests 21\n\u2139 suites 0\n\u2139 pass 21\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 167.032916\n"
+  },
+  "checks": {
+    "focusedEslint": 0,
+    "clockGate": 0,
+    "typecheck": 0
+  },
+  "review": {
+    "actor": "review_6303_foundation",
+    "kind": "read-only static",
+    "importantDefects": 0
+  },
+  "semantics": "Declared or actual streamed body overflow returns413 before warming/SSH. Exactly8192raw bytes accepted; UTF8byte length governs, malformed UTF8 refuses400. Existing content-type behavior retained. Controlled chunked overflow cancels its owned reader and releases its lock. All earlier admission/output behavior remains covered.",
+  "limits": [
+    "No body-read, reader-cancel-completion or total-request deadline established; existing helper awaits cancellation",
+    "No overall memory bound for arbitrary upstream stream chunks or chunking",
+    "No actual SSH/warm/Vault/remote execution in fixtures",
+    "No native environment/permissions/path/descendant/Windows guarantee promoted"
+  ],
+  "recordRelocation": {
+    "from": "src/app/api/onboarding/ssh-check/route.ts:99:15:call:1",
+    "priorSourceHash": "963b4b8b12added0e3e21d3d6b583c4c8f5c8846cc912da6a8d09c6b084ed0e8",
+    "to": "src/app/api/onboarding/ssh-check/route.ts:104:15:call:1",
+    "meaning": "Unique actual spawn reconciled under exact prior source guard; old supporting evidence retained as history."
+  }
+}

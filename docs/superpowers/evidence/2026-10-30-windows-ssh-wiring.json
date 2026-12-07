@@ -1,0 +1,40 @@
+{
+  "status": "local workflow wiring only; actual Windows unqualified",
+  "sourceSha256": {
+    ".github/workflows/windows-startup.yml": "a7ebffd5746791db6cbb1b4b3be40d50e488918ae12e9ad9d75d9fc2f6877982",
+    "src/app/api/onboarding/ssh-check/route.ts": "2c33ce8c12b8c238cf8de8a46b5c57f66eef7f09bca9005f04c7c190c0e2679a",
+    "src/app/api/onboarding/ssh-check/route.behavior.test.ts": "42a6f47b23075b42e8510a318a7bc05e0f48766ca49bc28a616e788013652fd8",
+    "src/app/api/onboarding/ssh-check/route.test.ts": "00e0dadb167416dd1f682f62eaad5748acd75c3245d1819bbb0f1cb7a2f91a06",
+    "src/lib/voice/bounded-json.ts": "7494cedecba726199e1f55416a1f44b508b0eb62cf13e685a1809c7e4396aca9"
+  },
+  "firstFailure": {
+    "exitCode": 1,
+    "log": "node:internal/modules/run_main:107\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: Missing SSH dependency trigger: src/app/api/onboarding/ssh-check/**\n    at file:///private/tmp/6303-windows-ssh-wiring-check.mjs:7:98\n    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)\n    at async node:internal/modules/esm/loader:647:26\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}\n\nNode.js v24.22.0\n"
+  },
+  "semanticCheck": {
+    "exitCode": 0,
+    "reproductionSource": "import assert from 'node:assert/strict';\nimport {readFileSync} from 'node:fs';\nimport {createRequire} from 'node:module';\nconst require=createRequire(process.cwd()+'/package.json');\nconst {parse}=require('yaml');\nconst workflow=parse(readFileSync('.github/workflows/windows-startup.yml','utf8'));\nfor(const path of ['src/app/api/onboarding/ssh-check/**','src/lib/voice/bounded-json.ts'])assert.ok(workflow.on.pull_request.paths.includes(path),`Missing SSH dependency trigger: ${path}`);\nconst steps=workflow.jobs['process-boundaries'].steps;\nconst step=steps.find(s=>s.name==='Exercise controlled SSH admission and cancellation');\nassert.ok(step,'Missing SSH controlled contracts step');\nassert.equal(step.shell,'pwsh');\nfor(const text of ['$IsWindows','$LASTEXITCODE','src/app/api/onboarding/ssh-check/route.behavior.test.ts','src/app/api/onboarding/ssh-check/route.test.ts','tests 27','pass 27','fail 0','cancelled 0','skipped 0'])assert.ok(step.run.includes(text),text);\nassert.ok(steps.find(s=>s.name==='Exercise owned process trees, cancellation and real named pipes'),'Existing real pipe contracts retained');\nconsole.log('SSH triggers, actual-host guard, command, exit status and exact non-skipped summary checks present; no Windows execution claim.');\n",
+    "reproductionSha256": "238a9bd1a6aa83dd13e6b0f712b531366c5c95ab5a75ddb4b65caaa0abb4b0e9",
+    "log": "SSH triggers, actual-host guard, command, exit status and exact non-skipped summary checks present; no Windows execution claim.\n"
+  },
+  "localCommand": {
+    "command": "node --experimental-strip-types --test --test-reporter=tap src/app/api/onboarding/ssh-check/route.behavior.test.ts src/app/api/onboarding/ssh-check/route.test.ts",
+    "platform": "darwin",
+    "exitCode": 0,
+    "tests": 27,
+    "pass": 27,
+    "fail": 0,
+    "skipped": 0,
+    "exactSummaryValidation": true
+  },
+  "actionlintExit": 0,
+  "limits": [
+    "PowerShell block not executed locally; no PowerShell runtime on PATH.",
+    "No candidate pushed or workflow dispatched; no actual Windows result.",
+    "Child operations in SSH fixtures are mocked with POSIX settings; Windows Node runtime compatibility is a future check, not native SSH or descendant acceptance.",
+    "Existing broader Windows command retains known normal-result failures; no exclusions or assertions weakened.",
+    "Named-pipe connected-owner/ACL adapter and actual Windows acceptance remain missing."
+  ],
+  "review": "Static reviewer found no important wiring defect; no reviewer execution.",
+  "inventoryRefresh": "Preserved23explicit records and16source-only witnesses; refresh compare found no drift."
+}

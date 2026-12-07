@@ -7,6 +7,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn as nodeSpawn } from "node:child_process";
 import { EventEmitter, once } from "node:events";
+import { performance } from "node:perf_hooks";
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1612,4 +1613,189 @@ test("a supervisor that exists but fails to resolve is not silently downgraded",
     /supervisor present but the probe blew up/,
     "only CovenProcessSupervisorUnavailableError may trigger the fallback",
   );
+});
+
+for (const mode of ["newline-free", "split", "invalid UTF-8", "exact valid", "rejected cleanup"]) test(`Flow output budget handles ${mode} stdout`, { timeout: 10000 }, async () => {
+  const child = supervisorDouble();
+  let terminationCalls = 0;
+  const saved = [];
+  const finish = () => {
+    child.stdout.end();
+    child.stderr.end();
+    child.exitCode = 0;
+    child.emit("close", 0);
+  };
+  const started = await startConfirmed({
+    spec: SPEC, prompt: "owned output-budget fixture", projectRoot: TMP,
+    familiarId: null, spawnCommand: FAKE_LAUNCH,
+  }, {
+    spawnImpl: () => {
+      queueMicrotask(() => child.stderr.write('COVEN_PROCESS_SUPERVISOR_V1 {"event":"ready","protocol":"coven.process-supervisor.v1"}\n'));
+      return child;
+    },
+    terminateProcessTree: async () => { terminationCalls++; if (mode === "rejected cleanup") throw new Error("Owned fixture cleanup refused"); finish(); },
+    saveConversationImpl: async (conversation) => { saved.push(conversation); },
+  });
+  const fallback = setTimeout(finish, 1000);
+  try {
+    if (mode === "exact valid") {
+      const event = { type: "assistant.message", data: { messageId: "bounded", content: "" } };
+      event.data.content = "x".repeat(2 * 1024 * 1024 - Buffer.byteLength(JSON.stringify(event) + "\n"));
+      const frame = JSON.stringify(event) + "\n";
+      assert.equal(Buffer.byteLength(frame), 2 * 1024 * 1024);
+      child.stdout.write(frame);
+      setImmediate(finish);
+    } else if (mode === "split") {
+      child.stdout.write(Buffer.alloc(1024 * 1024, 0x78));
+      child.stdout.write(Buffer.alloc(1024 * 1024 + 1, 0x78));
+    } else {
+      child.stdout.write(Buffer.alloc(2 * 1024 * 1024 + 1, mode === "invalid UTF-8" ? 0xff : 0x78));
+      if (mode === "rejected cleanup") {
+        child.stdout.write(Buffer.alloc(1024 * 1024, 0x78));
+        child.stdout.write(Buffer.alloc(1024 * 1024, 0x78));
+        setImmediate(finish);
+      }
+    }
+    await started.done;
+    assert.equal(terminationCalls, mode === "exact valid" ? 0 : 1, "output overflow must request the existing owner path once");
+    assert.equal(saved[0].flowOutcome.status, mode === "exact valid" ? "completed" : "failed", "zero close during overflow cleanup cannot certify success");
+    const text = saved[0].turns.find((turn) => turn.role === "assistant").text;
+    if (mode === "exact valid") assert.ok(text.length > 2_000_000);
+    else assert.match(text, /output.*limit/i);
+  } finally { clearTimeout(fallback); child.stdout.destroy(); child.stderr.destroy(); child.stdin.destroy(); }
+});
+
+for (const mode of ["overflow", "split", "exact valid", "rejected cleanup", "both streams"]) test(`Flow stderr budget handles ${mode}`, { timeout: 10000 }, async () => {
+  const child = supervisorDouble();
+  const ready = 'COVEN_PROCESS_SUPERVISOR_V1 {"event":"ready","protocol":"coven.process-supervisor.v1"}\n';
+  let terminationCalls = 0;
+  const saved = [];
+  const finish = () => { child.stdout.end(); child.stderr.end(); child.exitCode = 0; child.emit("close", 0); };
+  const started = await startConfirmed({ spec: SPEC, prompt: "owned stderr fixture", projectRoot: TMP, familiarId: null, spawnCommand: FAKE_LAUNCH }, {
+    spawnImpl: () => { queueMicrotask(() => child.stderr.write(ready)); return child; },
+    terminateProcessTree: async () => { terminationCalls++; if (mode === "rejected cleanup" || mode === "both streams") throw new Error("Owned fixture cleanup refused"); finish(); },
+    saveConversationImpl: async (conversation) => { saved.push(conversation); },
+  });
+  const fallback = setTimeout(finish, 1000);
+  try {
+    const remaining = 64 * 1024 - Buffer.byteLength(ready);
+    if (mode === "split") { child.stderr.write(Buffer.alloc(remaining, 0x78)); child.stderr.write(Buffer.from("x")); }
+    else child.stderr.write(Buffer.alloc(remaining + (mode === "exact valid" ? 0 : 1), 0x78));
+    if (mode === "exact valid" || mode === "rejected cleanup" || mode === "both streams") {
+      if (mode === "rejected cleanup") child.stderr.write(Buffer.alloc(1024, 0x78));
+      if (mode === "both streams") child.stdout.write(Buffer.alloc(2 * 1024 * 1024 + 1, 0x78));
+      setImmediate(finish);
+    }
+    await started.done;
+    assert.equal(terminationCalls, mode === "exact valid" ? 0 : 1);
+    assert.equal(saved[0].flowOutcome.status, mode === "exact valid" ? "completed" : "failed");
+    if (mode !== "exact valid") assert.match(saved[0].turns.find((turn) => turn.role === "assistant").text, /stderr.*output.*limit/i);
+  } finally { clearTimeout(fallback); child.stdout.destroy(); child.stderr.destroy(); child.stdin.destroy(); }
+});
+
+for (const mode of ["stderr", "ready plus overflow", "stdout", "cleanup rejection", "ready plus rejected cleanup"]) test(`Flow admission overflow handles ${mode}`, { timeout: 10000 }, async () => {
+  const child = supervisorDouble();
+  let saved = 0;
+  let failure;
+  let unexpectedAdmission;
+  const finish = () => { child.stdout.end(); child.stderr.end(); child.exitCode = 0; child.emit("close", 0); };
+  try {
+    await assert.rejects(startCopilotFlowRun({ spec: SPEC, prompt: "owned admission fixture", projectRoot: TMP, familiarId: null, spawnCommand: FAKE_LAUNCH }, {
+      supervisorCommand: TEST_SUPERVISOR,
+      spawnImpl: () => {
+        queueMicrotask(() => {
+          if (mode === "stdout") child.stdout.write(Buffer.alloc(2 * 1024 * 1024 + 1, 0x78));
+          else if ((mode === "ready plus overflow" || mode === "ready plus rejected cleanup")) child.stderr.write(Buffer.concat([Buffer.from('COVEN_PROCESS_SUPERVISOR_V1 {"event":"ready","protocol":"coven.process-supervisor.v1"}\n'), Buffer.alloc(64 * 1024, 0x78)]));
+          else child.stderr.write(Buffer.alloc(64 * 1024 + 1, 0x78));
+        });
+        return child;
+      },
+      terminateProcessTree: async () => { if ((mode === "cleanup rejection" || mode === "ready plus rejected cleanup")) throw new Error("Owned fixture cleanup refused"); finish(); },
+      saveConversationImpl: async () => { saved++; },
+    }).then((result) => { unexpectedAdmission = result; return result; }), (error) => { failure = error; return error.name === "CopilotProcessSupervisorError"; });
+    assert.equal(saved, 0, "unadmitted output must not publish a conversation");
+    if ((mode === "cleanup rejection" || mode === "ready plus rejected cleanup")) {
+      assert.equal(failure.cleanupUnconfirmed, true);
+      assert.equal(isCopilotFlowRunActive(failure.sessionId), true);
+      finish();
+      await cancelCopilotFlowRun(failure.sessionId);
+      assert.equal(isCopilotFlowRunActive(failure.sessionId), false);
+    }
+  } finally {
+    if (unexpectedAdmission) { unexpectedAdmission.confirmBookkeeping(); finish(); await unexpectedAdmission.done; }
+    child.stdout.destroy(); child.stderr.destroy(); child.stdin.destroy();
+  }
+});
+
+for (const elapsed of [9, 10, 11]) test(`Flow admission ready at elapsed ${elapsed} respects its deadline`, async (t) => {
+  let now = 100;
+  t.mock.method(performance, "now", () => now);
+  const child = supervisorDouble();
+  const finish = () => { child.stdout.end(); child.stderr.end(); child.exitCode = 0; child.emit("close", 0); };
+  let admitted;
+  let failure;
+  try {
+    admitted = await startCopilotFlowRun({ spec: SPEC, prompt: "owned deadline fixture", projectRoot: TMP, familiarId: null, spawnCommand: FAKE_LAUNCH }, {
+      supervisorCommand: TEST_SUPERVISOR, admissionTimeoutMs: 10,
+      spawnImpl: () => { queueMicrotask(() => { now = 100 + elapsed; child.stderr.write('COVEN_PROCESS_SUPERVISOR_V1 {"event":"ready","protocol":"coven.process-supervisor.v1"}\n'); }); return child; },
+      terminateProcessTree: async () => finish(), saveConversationImpl: async () => {},
+    });
+  } catch (error) { failure = error; }
+  finally {
+    if (admitted) { admitted.confirmBookkeeping(); finish(); await admitted.done; }
+    child.stdout.destroy(); child.stderr.destroy(); child.stdin.destroy();
+  }
+  assert.equal(failure?.name, elapsed < 10 ? undefined : "CopilotProcessSupervisorError", "late ready cannot admit a run outside its budget");
+});
+
+for (const field of ["timeoutMs", "admissionTimeoutMs", "graceMs"]) for (const value of [0, -1, 0.5, NaN, Infinity, -Infinity, 2_147_483_648]) test(`Flow timer budget rejects ${field}=${value} before resolution`, async () => {
+  let resolutions = 0;
+  let spawns = 0;
+  await assert.rejects(startCopilotFlowRun({ spec: SPEC, prompt: "owned timer fixture", projectRoot: TMP, familiarId: null, spawnCommand: FAKE_LAUNCH }, {
+    [field]: value,
+    resolveSupervisorCommand: async () => { resolutions++; throw new Error("Fixture resolution forbidden"); },
+    spawnImpl: () => { spawns++; throw new Error("Fixture spawn forbidden"); },
+  }), /invalid.*budget/i);
+  assert.equal(resolutions, 0);
+  assert.equal(spawns, 0);
+});
+
+for (const field of ["timeoutMs", "admissionTimeoutMs", "graceMs"]) for (const value of [1, field === "graceMs" ? 30_000 : 2_147_483_647]) test(`Flow timer budget admits ${field}=${value} to resolution`, async () => {
+  const marker = new Error("Owned resolution stop");
+  let resolutions = 0;
+  await assert.rejects(startCopilotFlowRun({ spec: SPEC, prompt: "owned timer fixture", projectRoot: TMP, familiarId: null, spawnCommand: FAKE_LAUNCH }, {
+    [field]: value, resolveSupervisorCommand: async () => { resolutions++; throw marker; },
+    spawnImpl: () => { throw new Error("Fixture spawn forbidden"); },
+  }), (error) => error === marker);
+  assert.equal(resolutions, 1);
+});
+
+test("Flow timer budget rejects grace above its phase maximum", async () => {
+  await assert.rejects(startCopilotFlowRun({ spec: SPEC, prompt: "owned timer fixture", projectRoot: TMP, familiarId: null, spawnCommand: FAKE_LAUNCH }, {
+    graceMs: 30_001, resolveSupervisorCommand: async () => { throw new Error("Fixture resolution forbidden"); },
+  }), /invalid.*budget/i);
+});
+
+test("Flow timer budget remains the admitted snapshot across resolution", async (t) => {
+  const child = supervisorDouble();
+  const delays = [];
+  let terminationGrace;
+  const finish = () => { child.stdout.end(); child.stderr.end(); child.exitCode = 0; child.emit("close", 0); };
+  const originalTimer = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...args) => { delays.push(delay); return originalTimer(callback, delay, ...args); });
+  const runtime = {
+    timeoutMs: 1000, admissionTimeoutMs: 1000, graceMs: 400,
+    resolveSupervisorCommand: async () => { runtime.timeoutMs = NaN; runtime.admissionTimeoutMs = NaN; runtime.graceMs = NaN; return TEST_SUPERVISOR; },
+    spawnImpl: () => { queueMicrotask(() => child.stderr.write('COVEN_PROCESS_SUPERVISOR_V1 {"event":"ready","protocol":"coven.process-supervisor.v1"}\n')); return child; },
+    terminateProcessTree: async (_child, dependencies) => { terminationGrace = dependencies.graceMs; finish(); },
+    saveConversationImpl: async () => {},
+  };
+  const started = await startCopilotFlowRun({ spec: SPEC, prompt: "owned snapshot fixture", projectRoot: TMP, familiarId: null, spawnCommand: FAKE_LAUNCH }, runtime);
+  started.confirmBookkeeping();
+  await cancelCopilotFlowRun(started.sessionId);
+  await started.done;
+  assert.equal(terminationGrace, 400);
+  assert.ok(delays.length >= 2);
+  assert.ok(delays.every((delay) => Number.isInteger(delay) && delay >= 1), "later mutations cannot reach timers");
+  child.stdin.destroy(); child.stdout.destroy(); child.stderr.destroy();
 });

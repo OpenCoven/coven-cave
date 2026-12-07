@@ -1,0 +1,28 @@
+{
+  "registrationExitCode": 0,
+  "strictProofExitCode": 1,
+  "registration": {
+    "discovered": 65652,
+    "invalid": [],
+    "unverified": 65636,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strictProof": {
+    "discovered": 65652,
+    "invalid": [],
+    "unverified": 65636,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "inventorySha256": "826fe878ba9125dbcd18eec1c5b78d380d938794e83d734775a0848e379e4c43",
+  "review": "Compared candidate to preserved exact prior source: only active-header cancellation listener/race, late-response guard and listener removal added; no shared-query ownership or native code changed. All dimensions remain unverified."
+}

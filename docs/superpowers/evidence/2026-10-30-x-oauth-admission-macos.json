@@ -1,0 +1,71 @@
+{
+  "scope": "X OAuth transport maximum concurrent admitted connections, actual macOS loopback fixture",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "inputs": {
+    "src/lib/server/x-oauth.ts": "f89b227ecbfcf988f558441c69abdb11dd403090ba346f18f14ccd4c4b2f1517",
+    "src/lib/server/x-oauth-listener.behavior.test.ts": "b38c5286433e90775393d26e3c9ab62ce210ffc95f787dc7ab48760e25d5c253",
+    "src/lib/server/x-oauth.test.ts": "6af0bbe83844368a23723b32a391c815531b4e1860aab09e44f320543cecf6dd",
+    "scripts/run-tests.mjs": "426ecf3bfde17cc80f0fe0c42bf1980c615c3d48e8af7a16157de0097866cdc2",
+    "scripts/process-boundary-inventory.json": "22bf6de4c9fad25de8f192e41e50d1fd987bc219dfab795bb14ee6c68d9febce"
+  },
+  "testSource": "// Exercise only the production HTTP transport, with no OAuth credentials/state.\nimport assert from \"node:assert/strict\";\nimport { once } from \"node:events\";\nimport { readFileSync } from \"node:fs\";\nimport { createServer, get, type IncomingMessage, type ServerResponse, type Server } from \"node:http\";\nimport { createConnection } from \"node:net\";\nimport { createContext, runInContext } from \"node:vm\";\nimport test from \"node:test\";\nimport ts from \"typescript\";\nimport { transformSync } from \"esbuild\";\n\ntype Listener = { close(): void | Promise<void> };\ntype Listen = (options: { host: string; port: number; onRequest: (request: IncomingMessage, response: ServerResponse) => Promise<void> }) => Promise<Listener>;\n\nfunction transport() {\n  const source = readFileSync(new URL(\"./x-oauth.ts\", import.meta.url), \"utf8\");\n  const ast = ts.createSourceFile(\"x-oauth.ts\", source, ts.ScriptTarget.Latest, true);\n  const names = new Set([\"defaultListen\", \"callbackHtml\"]);\n  const selected = ast.statements.filter((node) => ts.isFunctionDeclaration(node) && node.name && names.has(node.name.text));\n  assert.equal(selected.length, 2);\n  let server!: Server;\n  const module = { exports: {} as { defaultListen: Listen } };\n  runInContext(transformSync(selected.map((node) => node.getText(ast)).join(\"\\n\") + \"\\nexport { defaultListen };\", { loader: \"ts\", format: \"cjs\" }).code,\n    createContext({ module, exports: module.exports, setTimeout, clearTimeout,\n      createServer(...args: Parameters<typeof createServer>) { server = createServer(...args); return server; },\n    }));\n  return { listen: module.exports.defaultListen, server: () => server };\n}\n\nasync function bounded<T>(promise: Promise<T>, ms: number): Promise<T> {\n  let timer!: ReturnType<typeof setTimeout>;\n  try {\n    return await Promise.race([promise, new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error(\"HTTP listener close exceeded fixture deadline\")), ms); })]);\n  } finally { clearTimeout(timer); }\n}\n\ntest(\"X OAuth listener close drains an unfinished owned response within a finite deadline\", { timeout: 5000 }, async () => {\n  const h = transport();\n  let received!: () => void;\n  const request = new Promise<void>((resolve) => { received = resolve; });\n  const listener = await h.listen({ host: \"127.0.0.1\", port: 0, onRequest: async () => { received(); } });\n  const address = h.server().address();\n  assert.ok(address && typeof address !== \"string\");\n  const client = createConnection({ host: \"127.0.0.1\", port: address.port });\n  client.on(\"error\", () => {});\n  try {\n    await once(client, \"connect\");\n    client.write(\"GET /hold HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\n\\r\\n\");\n    await bounded(request, 1000);\n    await bounded(Promise.resolve(listener.close()), 1500);\n    assert.equal(h.server().listening, false);\n  } finally {\n    client.destroy();\n    h.server().closeAllConnections();\n    h.server().close();\n  }\n});\n\ntest(\"X OAuth graceful close preserves the current callback response\", { timeout: 5000 }, async () => {\n  const h = transport();\n  let closing: Promise<void> | undefined;\n  const listener = await h.listen({ host: \"127.0.0.1\", port: 0, onRequest: async (_req, res) => {\n    closing = Promise.resolve(listener.close());\n    res.writeHead(200, { \"content-type\": \"text/plain\" });\n    res.end(\"Connected. Return to Cave.\");\n  } });\n  const address = h.server().address();\n  assert.ok(address && typeof address !== \"string\");\n  try {\n    const body = await bounded(new Promise<string>((resolve, reject) => {\n      const request = get({ host: \"127.0.0.1\", port: address.port, agent: false }, (response) => {\n        let text = \"\";\n        response.on(\"data\", (chunk: Buffer) => { text += chunk; });\n        response.on(\"end\", () => resolve(text));\n        response.on(\"error\", reject);\n      });\n      request.on(\"error\", reject);\n    }), 1500);\n    assert.equal(body, \"Connected. Return to Cave.\");\n    assert.ok(closing);\n    await bounded(closing, 1500);\n  } finally { h.server().closeAllConnections(); h.server().close(); }\n});\n\ntest(\"X OAuth listener refuses excess connections while admitted clients remain live\", { timeout: 5000 }, async () => {\n  const h = transport();\n  const listener = await h.listen({ host: \"127.0.0.1\", port: 0, onRequest: async () => {} });\n  const address = h.server().address();\n  assert.ok(address && typeof address !== \"string\");\n  const clients: ReturnType<typeof createConnection>[] = [];\n  try {\n    for (let index = 0; index < 17; index++) {\n      const client = createConnection({ host: \"127.0.0.1\", port: address.port });\n      clients.push(client);\n      client.on(\"error\", () => {});\n      await bounded(once(client, \"connect\"), 1000);\n    }\n    await bounded(new Promise<void>((resolve) => {\n      const excess = clients.at(-1)!;\n      if (excess.destroyed) resolve();\n      else excess.once(\"close\", () => resolve());\n    }), 1000);\n    const active = await new Promise<number>((resolve, reject) => h.server().getConnections((error, count) => error ? reject(error) : resolve(count)));\n    assert.equal(active, 16);\n    assert.equal(clients.slice(0, 16).every((client) => !client.destroyed), true);\n  } finally {\n    for (const client of clients) client.destroy();\n    await bounded(Promise.resolve(listener.close()), 1500);\n    h.server().closeAllConnections();\n  }\n});\n",
+  "command": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test src/lib/server/x-oauth-listener.behavior.test.ts src/lib/server/x-oauth.test.ts",
+  "runs": {
+    "red": {
+      "exitCode": 1,
+      "output": "\u2716 X OAuth listener refuses excess connections while admitted clients remain live (1109.52475ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1476.924833\n\n\u2716 failing tests:\n\ntest at src/lib/server/x-oauth-listener.behavior.test.ts:85:1\n\u2716 X OAuth listener refuses excess connections while admitted clients remain live (1109.52475ms)\n  Error: HTTP listener close exceeded fixture deadline\n      at Timeout.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/x-oauth-listener.behavior.test.ts:33:116)\n      at listOnTimeout (node:internal/timers:685:17)\n      at process.processTimers (node:internal/timers:618:7)\n"
+    },
+    "green": {
+      "exitCode": 0,
+      "output": "\u2714 X OAuth listener close drains an unfinished owned response within a finite deadline (599.213792ms)\n\u2714 X OAuth graceful close preserves the current callback response (16.939416ms)\n\u2714 X OAuth listener refuses excess connections while admitted clients remain live (10.366542ms)\nx-oauth.test.ts: ok\n\u2714 start uses 32-byte PKCE verifier entropy, S256 challenge, fixed redirect, scopes, and state (3.546375ms)\n\u2714 only one flow may be active and expiry closes its listener (0.931375ms)\n\u2714 cancelling an active flow closes its listener (0.326708ms)\n\u2714 cancelling while listener creation is pending prevents an orphaned flow (0.291ms)\n\u2714 cancelling before start consumes one tombstone without creating an OAuth listener (0.44825ms)\n\u2714 pre-start cancellation tombstones expire and stay bounded (1.764125ms)\n\u2714 a stale cancellation cannot cancel a newer OAuth flow (0.34475ms)\n\u2714 a stale callback from a cancelled flow cannot cancel the newer active flow (0.937875ms)\n\u2714 rejects wrong method, path, missing code, and state mismatch without replacing credentials (0.792208ms)\n\u2714 rejects an absolute callback URL from a non-loopback origin (0.343042ms)\n\u2714 consumes a valid callback before exchange so a simultaneous replay cannot exchange twice (0.304791ms)\n\u2714 keeps a consumed callback active until its exchange finishes (0.286958ms)\n\u2714 cancelling a consumed callback prevents its late exchange from replacing credentials (0.245375ms)\n\u2714 rejects replay and expired callbacks (0.298667ms)\n\u2714 successful callback exchanges, validates account, stores only then, and closes (0.289291ms)\n\u2714 a failed publish scope upgrade preserves the existing credential bundle (0.204125ms)\n\u2714 a held fixed callback port is safe and tells the operator exactly how to inspect it (0.138208ms)\n\u2139 tests 20\n\u2139 suites 0\n\u2139 pass 20\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1023.624375\n"
+    }
+  },
+  "checks": {
+    "typecheck": {
+      "exitCode": 0,
+      "output": ""
+    },
+    "lint": {
+      "exitCode": 0,
+      "output": ""
+    },
+    "registration": {
+      "exitCode": 0,
+      "output": "{\n  \"discovered\": 56219,\n  \"invalid\": [],\n  \"unverified\": 56203,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-validation-only; behavioral evidence must be reviewed separately\"\n}\n"
+    },
+    "proof": {
+      "exitCode": 1,
+      "output": "{\n  \"discovered\": 56219,\n  \"invalid\": [],\n  \"unverified\": 56203,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-validation-only; behavioral evidence must be reviewed separately\"\n}\n"
+    }
+  },
+  "review": {
+    "agent": "review_6303_foundation",
+    "mode": "static read-only",
+    "result": "No important defect; cap beforelisten, owned clients and ephemeral loopback, closes excess while retaining admitted clients"
+  },
+  "limits": [
+    "Maximum accepted connections only; does not limit requests per connection, OS backlog, CPU or all resource exhaustion",
+    "No Windows execution; no complete endpoint contract or dimension promotion",
+    "Transport extracted by AST with actual Node HTTP; no global OAuth initialization/real credentials",
+    "Previous listener evidence is historical after this source change; current20 cases include drain/response regression"
+  ],
+  "firstFailureInterpretation": "The shared bounded helper labels its deadline as listener close, but the failing await is excess-client closure; fixture cleanup itself is not the failure.",
+  "catalogue": {
+    "obligations": 56219,
+    "units": 4803,
+    "wrapperCalls": 4417,
+    "kinds": {
+      "call": 9731,
+      "capability-import": 337,
+      "data-review": 16,
+      "dynamic-load": 40,
+      "escape": 2114,
+      "module-review": 8072,
+      "source-review": 35909
+    },
+    "explicitReviewRecords": 21,
+    "helperRow": "src/lib/process-execution.ts:191:14:call:1",
+    "helperSourceHash": "6ffad609d114ddca2cd29c7fc6241902745d0647d52f8b8d9cfadd7d021e6128",
+    "receiptSha256": "c46d601c9efd5772cc1ddfedf968fb1ac10a5fbe370ea93ba9ff2c0cf4a679cf"
+  }
+}

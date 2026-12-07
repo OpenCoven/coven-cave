@@ -1,0 +1,116 @@
+{
+  "status": "actual owned Darwin descendant-survival counterexample; not native acceptance",
+  "boundary": "cli-runtime-control-inventory",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "sourceSha256": {
+    "src/lib/server/cli-runtime-models.ts": "794ce2bcd09a35b1526dfc940b0a56499fc7cf8aeaaa67cb8becde9b9caa2c3b",
+    "src/lib/runtime-models.ts": "d57c4ff9e769222b29b88aee68d38b7b38d21d082193736943d9d3d25f4c4391",
+    "src/lib/runtime-model-families.ts": "3e47f7db57cf9784e01a84e8681dbbc56e4448b8fa434eea8ff4b1c1b9b829c3"
+  },
+  "command": [
+    "python3",
+    "/tmp/6303-cli-owned-descendant.py"
+  ],
+  "launcherSource": "import pathlib,tempfile,subprocess,shutil,json,hashlib\nroot=pathlib.Path(tempfile.mkdtemp(prefix='c6303 cli inventory \u5de5\u5177 ',dir='/tmp'));(root/'home').mkdir()\ndesc='''const fs=require(\"node:fs\");const path=require(\"node:path\");const root=process.env.FIXTURE_DIR;const marker=path.join(root,\"marker.json\");let seq=0;function write(){fs.writeFileSync(marker+\".next\",JSON.stringify({seq:++seq,pid:process.pid,mono:process.hrtime.bigint().toString()}));fs.renameSync(marker+\".next\",marker);}write();const tick=setInterval(write,20);setTimeout(()=>{clearInterval(tick);fs.writeFileSync(path.join(root,\"exit.json\"),JSON.stringify({kind:\"self-deadline\",pid:process.pid,seq}));process.exit(0);},3000);'''\nprovider='''const fs=require(\"node:fs\");const path=require(\"node:path\");const{spawn}=require(\"node:child_process\");const readline=require(\"node:readline\");const root=process.env.FIXTURE_DIR;process.on(\"SIGTERM\",()=>{});setTimeout(()=>process.exit(0),4000);const child=spawn(process.execPath,[path.join(root,\"desc.cjs\")],{env:process.env,stdio:\"ignore\",detached:false});child.unref();fs.writeFileSync(path.join(root,\"desc-pid.json\"),JSON.stringify({pid:child.pid,detached:false}));const lines=readline.createInterface({input:process.stdin});lines.on(\"line\",line=>{const request=JSON.parse(line);if(request.method===\"initialize\")process.stdout.write(JSON.stringify({id:request.id,result:{}})+\"\\\\n\");if(request.method===\"model/list\"){const began=performance.now();const wait=setInterval(()=>{if(fs.existsSync(path.join(root,\"marker.json\"))){clearInterval(wait);process.stdout.write(JSON.stringify({id:request.id,result:{data:[{model:\"owned-fixture\"}],nextCursor:null}})+\"\\\\n\");}else if(performance.now()-began>1000){clearInterval(wait);process.exit(2);}},10);}});'''\nworker='''const assert=require(\"node:assert/strict\");const fs=require(\"node:fs\");const path=require(\"node:path\");const vm=require(\"node:vm\");const{createRequire}=require(\"node:module\");const{spawn}=require(\"node:child_process\");const{StringDecoder}=require(\"node:string_decoder\");const{createHash}=require(\"node:crypto\");const{once}=require(\"node:events\");const root=process.argv[2],repo=process.argv[3],requireRepo=createRequire(path.join(repo,\"package.json\")),ts=requireRepo(\"typescript\"),{transformSync}=requireRepo(\"esbuild\");const sha=b=>createHash(\"sha256\").update(b).digest(\"hex\");\nfunction moduleCode(source,file){const module={exports:{}};vm.runInNewContext(transformSync(source,{loader:\"ts\",format:\"cjs\"}).code,{module,exports:module.exports},{filename:file});return module.exports;}\nconst source=fs.readFileSync(path.join(repo,\"src/lib/server/cli-runtime-models.ts\"),\"utf8\"),ast=ts.createSourceFile(\"inventory.ts\",source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);const names=new Set([\"record\",\"normalizeCliRuntimeModels\",\"query\"]);const functions=ast.statements.filter(node=>ts.isFunctionDeclaration(node)&&names.has(node.name?.text));assert.equal(functions.length,3);const bodies=functions.map(node=>node.getText(ast).replace(/^export\\\\s+/,\"\"));const familySource=fs.readFileSync(path.join(repo,\"src/lib/runtime-model-families.ts\"),\"utf8\");const family=moduleCode(familySource,\"families.ts\");\nconst runtimeSource=fs.readFileSync(path.join(repo,\"src/lib/runtime-models.ts\"),\"utf8\"),runtimeAst=ts.createSourceFile(\"runtime.ts\",runtimeSource,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);const constantNames=new Set([\"MODEL_PROVIDER_RE\",\"MODEL_PATH_SEGMENT_RE\"]);const safetyNodes=runtimeAst.statements.filter(node=>(ts.isVariableStatement(node)&&node.declarationList.declarations.some(d=>ts.isIdentifier(d.name)&&constantNames.has(d.name.text)))||(ts.isFunctionDeclaration(node)&&node.name?.text===\"isSafeRuntimeModelId\"));assert.equal(safetyNodes.length,3);const safety=moduleCode(safetyNodes.map(node=>node.getText(runtimeAst)).join(\"\\\\n\"),\"safety.ts\");\nconst moduleQuery={exports:{}};vm.runInNewContext(transformSync(bodies.join(\"\\\\n\")+\"\\\\nmodule.exports={query};\",{loader:\"ts\",format:\"cjs\"}).code,{module:moduleQuery,exports:moduleQuery.exports,Buffer,StringDecoder,setTimeout,clearTimeout,performance,newestRuntimeModelFamilies:family.newestRuntimeModelFamilies,isSafeRuntimeModelId:safety.isSafeRuntimeModelId});let child,closed;const signals=[];const began=performance.now();const spawnImpl=(...args)=>{child=spawn(...args);const kill=child.kill.bind(child);child.kill=signal=>{signals.push({signal,elapsedMs:performance.now()-began});return kill(signal);};closed=once(child,\"close\").then(([code,signal])=>({code,signal,elapsedMs:performance.now()-began}));return child;};\nconst read=name=>fs.existsSync(path.join(root,name))?JSON.parse(fs.readFileSync(path.join(root,name),\"utf8\")):null;const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));\n(async()=>{const models=await moduleQuery.exports.query(\"codex\",{command:process.execPath,args:[path.join(root,\"provider.cjs\")]},{HOME:path.join(root,\"home\"),PATH:\"/usr/bin:/bin\",LANG:\"C\",LC_ALL:\"C\",FIXTURE_DIR:root},{spawnImpl});const atReturn={elapsedMs:performance.now()-began,exitCode:child.exitCode,signalCode:child.signalCode,marker:read(\"marker.json\")};const rootClose=await closed;const afterRootClose=read(\"marker.json\");await sleep(160);const laterAfterRootClose=read(\"marker.json\");const survived=Boolean(models?.length&&afterRootClose&&laterAfterRootClose&&laterAfterRootClose.seq>afterRootClose.seq&&!read(\"exit.json\"));const wait=performance.now();while(!read(\"exit.json\")&&performance.now()-wait<5000)await sleep(20);const selfDeadlineMarker=read(\"exit.json\");const sourceSha256=Object.fromEntries([\"src/lib/server/cli-runtime-models.ts\",\"src/lib/runtime-models.ts\",\"src/lib/runtime-model-families.ts\"].map(file=>[file,sha(fs.readFileSync(path.join(repo,file)))]));console.log(JSON.stringify({platform:process.platform,node:process.version,models,ownedRootPid:child.pid,descendant:read(\"desc-pid.json\"),atReturn,signals,rootClose,afterRootClose,laterAfterRootClose,survived,selfDeadlineMarker,sourceSha256,scope:\"Owned Node protocol/ordinary non-detached descendant, temporary Unicode/space path, actual query/decoder/normalizer/safety/family functions; no installed provider or numeric/group signals\"}));assert.deepEqual(JSON.parse(JSON.stringify(models)),[{id:\"openai/owned-fixture\",label:\"owned-fixture\"}]);assert.equal(rootClose.signal,\"SIGKILL\");assert.ok(selfDeadlineMarker);assert.equal(survived,false,\"CLI inventory boundary completion requires descendant quiescence before publishing models\");})().catch(error=>{console.error(error);process.exitCode=1;});'''\nfor name,source in [('desc.cjs',desc),('provider.cjs',provider),('worker.cjs',worker)]:(root/name).write_text(source)\nenv={'HOME':str(root/'home'),'PATH':'/usr/bin:/bin','LANG':'C','LC_ALL':'C'}\ncmd=[shutil.which('node'),str(root/'worker.cjs'),str(root),str(pathlib.Path.cwd())]\nwith open('/tmp/6303-cli-owned-descendant.log','wb') as out:p=subprocess.run(cmd,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=15)\npathlib.Path('/tmp/6303-cli-owned-descendant-reproduction.json').write_text(json.dumps({'root':str(root),'command':cmd,'environment':env,'programs':{name:(root/name).read_text() for name in ['desc.cjs','provider.cjs','worker.cjs']},'exitCode':p.returncode},indent=2)+'\\n');print('owned CLI fixture',root,'conformance exit',p.returncode);raise SystemExit(p.returncode)\n",
+  "launcherSha256": "b2505f618c5fa7deeb1b5e464f8e6299e5918125dd8c06c5c7495fd4d12a0536",
+  "reproduction": {
+    "root": "/tmp/c6303 cli inventory \u5de5\u5177 ftrd9nuy",
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "/tmp/c6303 cli inventory \u5de5\u5177 ftrd9nuy/worker.cjs",
+      "/tmp/c6303 cli inventory \u5de5\u5177 ftrd9nuy",
+      "/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery"
+    ],
+    "environment": {
+      "HOME": "/tmp/c6303 cli inventory \u5de5\u5177 ftrd9nuy/home",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "programs": {
+      "desc.cjs": "const fs=require(\"node:fs\");const path=require(\"node:path\");const root=process.env.FIXTURE_DIR;const marker=path.join(root,\"marker.json\");let seq=0;function write(){fs.writeFileSync(marker+\".next\",JSON.stringify({seq:++seq,pid:process.pid,mono:process.hrtime.bigint().toString()}));fs.renameSync(marker+\".next\",marker);}write();const tick=setInterval(write,20);setTimeout(()=>{clearInterval(tick);fs.writeFileSync(path.join(root,\"exit.json\"),JSON.stringify({kind:\"self-deadline\",pid:process.pid,seq}));process.exit(0);},3000);",
+      "provider.cjs": "const fs=require(\"node:fs\");const path=require(\"node:path\");const{spawn}=require(\"node:child_process\");const readline=require(\"node:readline\");const root=process.env.FIXTURE_DIR;process.on(\"SIGTERM\",()=>{});setTimeout(()=>process.exit(0),4000);const child=spawn(process.execPath,[path.join(root,\"desc.cjs\")],{env:process.env,stdio:\"ignore\",detached:false});child.unref();fs.writeFileSync(path.join(root,\"desc-pid.json\"),JSON.stringify({pid:child.pid,detached:false}));const lines=readline.createInterface({input:process.stdin});lines.on(\"line\",line=>{const request=JSON.parse(line);if(request.method===\"initialize\")process.stdout.write(JSON.stringify({id:request.id,result:{}})+\"\\n\");if(request.method===\"model/list\"){const began=performance.now();const wait=setInterval(()=>{if(fs.existsSync(path.join(root,\"marker.json\"))){clearInterval(wait);process.stdout.write(JSON.stringify({id:request.id,result:{data:[{model:\"owned-fixture\"}],nextCursor:null}})+\"\\n\");}else if(performance.now()-began>1000){clearInterval(wait);process.exit(2);}},10);}});",
+      "worker.cjs": "const assert=require(\"node:assert/strict\");const fs=require(\"node:fs\");const path=require(\"node:path\");const vm=require(\"node:vm\");const{createRequire}=require(\"node:module\");const{spawn}=require(\"node:child_process\");const{StringDecoder}=require(\"node:string_decoder\");const{createHash}=require(\"node:crypto\");const{once}=require(\"node:events\");const root=process.argv[2],repo=process.argv[3],requireRepo=createRequire(path.join(repo,\"package.json\")),ts=requireRepo(\"typescript\"),{transformSync}=requireRepo(\"esbuild\");const sha=b=>createHash(\"sha256\").update(b).digest(\"hex\");\nfunction moduleCode(source,file){const module={exports:{}};vm.runInNewContext(transformSync(source,{loader:\"ts\",format:\"cjs\"}).code,{module,exports:module.exports},{filename:file});return module.exports;}\nconst source=fs.readFileSync(path.join(repo,\"src/lib/server/cli-runtime-models.ts\"),\"utf8\"),ast=ts.createSourceFile(\"inventory.ts\",source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);const names=new Set([\"record\",\"normalizeCliRuntimeModels\",\"query\"]);const functions=ast.statements.filter(node=>ts.isFunctionDeclaration(node)&&names.has(node.name?.text));assert.equal(functions.length,3);const bodies=functions.map(node=>node.getText(ast).replace(/^export\\s+/,\"\"));const familySource=fs.readFileSync(path.join(repo,\"src/lib/runtime-model-families.ts\"),\"utf8\");const family=moduleCode(familySource,\"families.ts\");\nconst runtimeSource=fs.readFileSync(path.join(repo,\"src/lib/runtime-models.ts\"),\"utf8\"),runtimeAst=ts.createSourceFile(\"runtime.ts\",runtimeSource,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);const constantNames=new Set([\"MODEL_PROVIDER_RE\",\"MODEL_PATH_SEGMENT_RE\"]);const safetyNodes=runtimeAst.statements.filter(node=>(ts.isVariableStatement(node)&&node.declarationList.declarations.some(d=>ts.isIdentifier(d.name)&&constantNames.has(d.name.text)))||(ts.isFunctionDeclaration(node)&&node.name?.text===\"isSafeRuntimeModelId\"));assert.equal(safetyNodes.length,3);const safety=moduleCode(safetyNodes.map(node=>node.getText(runtimeAst)).join(\"\\n\"),\"safety.ts\");\nconst moduleQuery={exports:{}};vm.runInNewContext(transformSync(bodies.join(\"\\n\")+\"\\nmodule.exports={query};\",{loader:\"ts\",format:\"cjs\"}).code,{module:moduleQuery,exports:moduleQuery.exports,Buffer,StringDecoder,setTimeout,clearTimeout,performance,newestRuntimeModelFamilies:family.newestRuntimeModelFamilies,isSafeRuntimeModelId:safety.isSafeRuntimeModelId});let child,closed;const signals=[];const began=performance.now();const spawnImpl=(...args)=>{child=spawn(...args);const kill=child.kill.bind(child);child.kill=signal=>{signals.push({signal,elapsedMs:performance.now()-began});return kill(signal);};closed=once(child,\"close\").then(([code,signal])=>({code,signal,elapsedMs:performance.now()-began}));return child;};\nconst read=name=>fs.existsSync(path.join(root,name))?JSON.parse(fs.readFileSync(path.join(root,name),\"utf8\")):null;const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));\n(async()=>{const models=await moduleQuery.exports.query(\"codex\",{command:process.execPath,args:[path.join(root,\"provider.cjs\")]},{HOME:path.join(root,\"home\"),PATH:\"/usr/bin:/bin\",LANG:\"C\",LC_ALL:\"C\",FIXTURE_DIR:root},{spawnImpl});const atReturn={elapsedMs:performance.now()-began,exitCode:child.exitCode,signalCode:child.signalCode,marker:read(\"marker.json\")};const rootClose=await closed;const afterRootClose=read(\"marker.json\");await sleep(160);const laterAfterRootClose=read(\"marker.json\");const survived=Boolean(models?.length&&afterRootClose&&laterAfterRootClose&&laterAfterRootClose.seq>afterRootClose.seq&&!read(\"exit.json\"));const wait=performance.now();while(!read(\"exit.json\")&&performance.now()-wait<5000)await sleep(20);const selfDeadlineMarker=read(\"exit.json\");const sourceSha256=Object.fromEntries([\"src/lib/server/cli-runtime-models.ts\",\"src/lib/runtime-models.ts\",\"src/lib/runtime-model-families.ts\"].map(file=>[file,sha(fs.readFileSync(path.join(repo,file)))]));console.log(JSON.stringify({platform:process.platform,node:process.version,models,ownedRootPid:child.pid,descendant:read(\"desc-pid.json\"),atReturn,signals,rootClose,afterRootClose,laterAfterRootClose,survived,selfDeadlineMarker,sourceSha256,scope:\"Owned Node protocol/ordinary non-detached descendant, temporary Unicode/space path, actual query/decoder/normalizer/safety/family functions; no installed provider or numeric/group signals\"}));assert.deepEqual(JSON.parse(JSON.stringify(models)),[{id:\"openai/owned-fixture\",label:\"owned-fixture\"}]);assert.equal(rootClose.signal,\"SIGKILL\");assert.ok(selfDeadlineMarker);assert.equal(survived,false,\"CLI inventory boundary completion requires descendant quiescence before publishing models\");})().catch(error=>{console.error(error);process.exitCode=1;});"
+    },
+    "exitCode": 1
+  },
+  "observed": {
+    "platform": "darwin",
+    "node": "v24.22.0",
+    "models": [
+      {
+        "id": "openai/owned-fixture",
+        "label": "owned-fixture"
+      }
+    ],
+    "ownedRootPid": 18585,
+    "descendant": {
+      "pid": 18590,
+      "detached": false
+    },
+    "atReturn": {
+      "elapsedMs": 78.64300000000003,
+      "exitCode": null,
+      "signalCode": null,
+      "marker": {
+        "seq": 1,
+        "pid": 18590,
+        "mono": "218755334469083"
+      }
+    },
+    "signals": [
+      {
+        "signal": "SIGTERM",
+        "elapsedMs": 78.522583
+      },
+      {
+        "signal": "SIGKILL",
+        "elapsedMs": 330.627292
+      }
+    ],
+    "rootClose": {
+      "code": null,
+      "signal": "SIGKILL",
+      "elapsedMs": 334.756083
+    },
+    "afterRootClose": {
+      "seq": 13,
+      "pid": 18590,
+      "mono": "218755586638000"
+    },
+    "laterAfterRootClose": {
+      "seq": 21,
+      "pid": 18590,
+      "mono": "218755756686791"
+    },
+    "survived": true,
+    "selfDeadlineMarker": {
+      "kind": "self-deadline",
+      "pid": 18590,
+      "seq": 143
+    },
+    "sourceSha256": {
+      "src/lib/server/cli-runtime-models.ts": "794ce2bcd09a35b1526dfc940b0a56499fc7cf8aeaaa67cb8becde9b9caa2c3b",
+      "src/lib/runtime-models.ts": "d57c4ff9e769222b29b88aee68d38b7b38d21d082193736943d9d3d25f4c4391",
+      "src/lib/runtime-model-families.ts": "3e47f7db57cf9784e01a84e8681dbbc56e4448b8fa434eea8ff4b1c1b9b829c3"
+    },
+    "scope": "Owned Node protocol/ordinary non-detached descendant, temporary Unicode/space path, actual query/decoder/normalizer/safety/family functions; no installed provider or numeric/group signals"
+  },
+  "conformanceExitCode": 1,
+  "logSha256": "d57ce4493a5b2eb869ceb810c22220fcd7ef29357ba73b20dd10bcc939a43b9a",
+  "log": "{\"platform\":\"darwin\",\"node\":\"v24.22.0\",\"models\":[{\"id\":\"openai/owned-fixture\",\"label\":\"owned-fixture\"}],\"ownedRootPid\":18585,\"descendant\":{\"pid\":18590,\"detached\":false},\"atReturn\":{\"elapsedMs\":78.64300000000003,\"exitCode\":null,\"signalCode\":null,\"marker\":{\"seq\":1,\"pid\":18590,\"mono\":\"218755334469083\"}},\"signals\":[{\"signal\":\"SIGTERM\",\"elapsedMs\":78.522583},{\"signal\":\"SIGKILL\",\"elapsedMs\":330.627292}],\"rootClose\":{\"code\":null,\"signal\":\"SIGKILL\",\"elapsedMs\":334.756083},\"afterRootClose\":{\"seq\":13,\"pid\":18590,\"mono\":\"218755586638000\"},\"laterAfterRootClose\":{\"seq\":21,\"pid\":18590,\"mono\":\"218755756686791\"},\"survived\":true,\"selfDeadlineMarker\":{\"kind\":\"self-deadline\",\"pid\":18590,\"seq\":143},\"sourceSha256\":{\"src/lib/server/cli-runtime-models.ts\":\"794ce2bcd09a35b1526dfc940b0a56499fc7cf8aeaaa67cb8becde9b9caa2c3b\",\"src/lib/runtime-models.ts\":\"d57c4ff9e769222b29b88aee68d38b7b38d21d082193736943d9d3d25f4c4391\",\"src/lib/runtime-model-families.ts\":\"3e47f7db57cf9784e01a84e8681dbbc56e4448b8fa434eea8ff4b1c1b9b829c3\"},\"scope\":\"Owned Node protocol/ordinary non-detached descendant, temporary Unicode/space path, actual query/decoder/normalizer/safety/family functions; no installed provider or numeric/group signals\"}\nAssertionError [ERR_ASSERTION]: CLI inventory boundary completion requires descendant quiescence before publishing models\n\ntrue !== false\n\n    at /private/tmp/c6303 cli inventory \u5de5\u5177 ftrd9nuy/worker.cjs:7:1604 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: true,\n  expected: false,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n",
+  "inference": "Current private CLI model query publishes a valid normalized model list before root termination, and an ordinary non-detached owned descendant continues fresh marker writes after root close. Root TERM/KILL and pipe close do not establish descendant quiescence.",
+  "limits": [
+    "Only owned Node programs and temporary home/controls under a Unicode/space path; no installed Codex/Claude/Coven CLI, daemon, real credentials/Vault or real-user state.",
+    "Actual query/record/StringDecoder/normalizer/safety/family functions execute with actual Node spawn and ChildProcess.kill; function extraction/module glue bypass warm/env discovery/shared-cache caller layers.",
+    "ChildProcess.kill calls are the production query lifecycle, instrumented only to log and delegate; no additional numeric PID/group signals or PID reuse attempted.",
+    "Ordinary descendant has detached:false and ignored stdio; it is not a setsid escape. Fixture root deliberately ignores TERM so the existing250ms KILL path executes.",
+    "Fresh marker advances prove owned activity after root close. Self-deadline marker records bounded fixture logic, not authoritative kernel reaping or a qualified native terminal receipt.",
+    "This does not show installed providers behave this way, Node API violation, production binary attestation, Linux/Windows behavior or native containment repair.",
+    "No product source repair, native design approval, upstream acknowledgement or full objective completion is established."
+  ],
+  "review": {
+    "result": "No important evidence defect found. Actual extracted query returns models before root termination; ordinary descendant continues fresh writes after observed SIGKILL close. Launcher/log/source bindings and limits reviewed.",
+    "scope": "Read-only, no runs/process queries/signals/edits; evidence-only addendum does not extend native approval."
+  }
+}

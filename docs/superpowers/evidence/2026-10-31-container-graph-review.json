@@ -1,0 +1,11 @@
+{
+  "status": "scoped-read-only-review-no-findings",
+  "reviewer": "/root/review_container_graph",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "head": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "scope": "Uncommitted graph/test delta vs /tmp/6303-container-graph-before.mjs and /tmp/6303-container-tests-before.mjs only.",
+  "findings": [],
+  "reviewText": "No Critical, Important, or Minor findings in the scoped delta. The added references are monotonic conservative unions: contained callbacks, methods, accessors, shorthand values, and spreads now flow through existing argument-to-owner edges. The unused-container control preserves the distinction between retaining references and propagating execution capability. Property dispatch and element-sensitive tracking remain outside this change\u2019s scope. Review was static only; I did not run tests or modify files.",
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

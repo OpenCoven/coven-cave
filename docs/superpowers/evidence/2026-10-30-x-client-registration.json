@@ -1,0 +1,52 @@
+{
+  "registration": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--check",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 0,
+    "result": {
+      "discovered": 65567,
+      "invalid": [],
+      "unverified": 65551,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "manifestSha256": "17aa008cf9aafc70cebc1ce803a6bb582d1d16dcbfcfa600b14b67885996ca1b",
+  "explicitContracts": 35,
+  "verifiedSourceOnlyNonBoundaries": 16,
+  "fullyVerifiedRuntimeBoundaries": 0,
+  "strictProof": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--require-proof",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 1,
+    "result": {
+      "discovered": 65567,
+      "invalid": [],
+      "unverified": 65551,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "currentRecordReceiptValidation": {
+    "manifestSha256": "4aaa18e0030b31e4edfd6195ff766f64cbd853191f20ccfe6a3be6ce0bbc7eb7",
+    "invalid": [],
+    "unverified": 65551,
+    "scope": "Self-comparison validates schema/receipt binding only after renewing unverified supporting receipt. Independent canonical discovery and strict outputs above precede only this metadata renewal; source bytes and discovered record set unchanged."
+  }
+}

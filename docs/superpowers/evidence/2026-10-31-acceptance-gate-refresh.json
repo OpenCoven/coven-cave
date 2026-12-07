@@ -1,0 +1,201 @@
+{
+  "status": "acceptance-gates-incomplete-not-global-impasse-proof",
+  "observedAt": "2026-10-31T15:34:28.414211+00:00",
+  "previousTurn": "progress: network-call matrix and independent reproducibility review",
+  "commentCoverageCorrection": {
+    "invalidRecentWindows": "Some recent reads used since15:35/15:40/15:45, later than last published comment createdAt15:30:49Z. They cannot establish absence of newer ownership/approval comments.",
+    "correctedQuery": "gh api repos/OpenCoven/coven-cave/issues/6303/comments?since=2026-10-31T11:16:28Z&per_page=100",
+    "returned": 17,
+    "atLimit": false,
+    "unknownComments": [],
+    "observations": [
+      {
+        "id": 6542677339,
+        "createdAt": "2026-10-31T11:16:28Z",
+        "updatedAt": "2026-10-31T11:16:28Z",
+        "bodySha256": "1c60b1081eec27e5e860b7d3679ab9d878f79c586bb995f937193a6f13855077",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6543240733,
+        "createdAt": "2026-10-31T12:16:02Z",
+        "updatedAt": "2026-10-31T12:16:02Z",
+        "bodySha256": "42e24ecdc6bd101cac5eaff368d903fae78f06cda27340e36b62fdff1b761955",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6543399445,
+        "createdAt": "2026-10-31T12:32:24Z",
+        "updatedAt": "2026-10-31T12:32:24Z",
+        "bodySha256": "cf18821834bb9079ea728dcec91c34fa65052d1d9f8e7c46f68457f4ddc85c26",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6543594396,
+        "createdAt": "2026-10-31T12:51:42Z",
+        "updatedAt": "2026-10-31T12:51:42Z",
+        "bodySha256": "e0bb59caf950a12ba023b59091a5c0877826c289701bc4cbc4a096c94b3de877",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6543739383,
+        "createdAt": "2026-10-31T13:05:46Z",
+        "updatedAt": "2026-10-31T13:05:46Z",
+        "bodySha256": "a6a2d0d555baed177ea98d4c5f33d2d0a0c18ada3a4672557d7c07bd217b9497",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6543930974,
+        "createdAt": "2026-10-31T13:23:51Z",
+        "updatedAt": "2026-10-31T13:23:51Z",
+        "bodySha256": "a1a91772163e8d54a573ce05818d7b4b323c59c155536a5ef748c04d811c67ef",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6544215588,
+        "createdAt": "2026-10-31T13:49:26Z",
+        "updatedAt": "2026-10-31T13:49:26Z",
+        "bodySha256": "550926920ec8613b493c170ec1205e927b436abd35ff0193245b1ffd0ec5b8c4",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6544711795,
+        "createdAt": "2026-10-31T14:29:45Z",
+        "updatedAt": "2026-10-31T14:29:45Z",
+        "bodySha256": "6888d70c09d67637e1da2b468e71a9c82aa0555e96cfcbe95a9576d59f917973",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6544939126,
+        "createdAt": "2026-10-31T14:49:35Z",
+        "updatedAt": "2026-10-31T14:49:35Z",
+        "bodySha256": "416686a7e896fe0fd2fa144afeb2778cf85e0c0bba13a9d7b1888946172ae052",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6545072126,
+        "createdAt": "2026-10-31T15:00:30Z",
+        "updatedAt": "2026-10-31T15:00:30Z",
+        "bodySha256": "bc3b9a7b55b3d0c9405c561817063dcaf818fcde13249b6c3727f921a2ae7468",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6545124128,
+        "createdAt": "2026-10-31T15:04:57Z",
+        "updatedAt": "2026-10-31T15:04:57Z",
+        "bodySha256": "67d74edd3abfa284def0b2101cd73ff90fdf2ef1083e2e33b54fc4d462bcb07b",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6545188895,
+        "createdAt": "2026-10-31T15:10:29Z",
+        "updatedAt": "2026-10-31T15:10:29Z",
+        "bodySha256": "670a89f4186168850ac948d8cf5871196b0029a46e368df76d35fd34d45ab324",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6545229241,
+        "createdAt": "2026-10-31T15:13:45Z",
+        "updatedAt": "2026-10-31T15:13:45Z",
+        "bodySha256": "5651071dc0942679338595c938039689fe2bdfd485750f2886a54698c2f1057f",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6545282511,
+        "createdAt": "2026-10-31T15:18:01Z",
+        "updatedAt": "2026-10-31T15:18:01Z",
+        "bodySha256": "7f7f3b69ab27579fdf259207301dab69b6b4da6ffd85594613899275ff7873da",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6545330853,
+        "createdAt": "2026-10-31T15:22:20Z",
+        "updatedAt": "2026-10-31T15:22:20Z",
+        "bodySha256": "1c8b047515f833e064b9bcf57489875d1eb49489f227fa7dbecbd924e68bca75",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6545380609,
+        "createdAt": "2026-10-31T15:26:52Z",
+        "updatedAt": "2026-10-31T15:26:52Z",
+        "bodySha256": "490af5d122cfa0f457e6dc89d4118f4faec2d652ea9ed0d0f02864a4250ac105",
+        "matchesKnownPriorCheckpoint": true
+      },
+      {
+        "id": 6545423846,
+        "createdAt": "2026-10-31T15:30:49Z",
+        "updatedAt": "2026-10-31T15:30:49Z",
+        "bodySha256": "2286ad936f6e60a23c53c02a7c8efd042fb3637081a380d236545758da9d4c3a",
+        "matchesKnownPriorCheckpoint": true
+      }
+    ],
+    "nextCursorFromObservedCreatedAt": "2026-10-31T15:30:49Z",
+    "rule": "Use actual receipt timestamps with overlap; never a manually advanced future cursor. Comment persistence does not establish approval or execution ownership."
+  },
+  "upstream": {
+    "native": {
+      "repository": "OpenCoven/coven",
+      "commit": "939f413fc756dde0dc1304b7f3c3e37f8c123215",
+      "path": "crates/coven-cli/src/pty_runner.rs",
+      "blob": "cf24d41c98e41ef7af7bb350adeeb3e5aa2775a5",
+      "sha256": "db27517aea81a76b044c00750b0868b930a37e9e11c56ca65afca83bc63a5037",
+      "bytes": 428702,
+      "qualification": "source-equality-only; no current-main binary executed"
+    },
+    "sdk": {
+      "repository": "OpenCoven/sdk",
+      "commit": "89685543a62008533237478c31ecce565798ddf6",
+      "path": "packages/coven/src/transport-windows.ts",
+      "blob": "f6738c0d606ca4cf1c52c9990f1fb6fb6782259f",
+      "sha256": "c5c61e80b4851936a9b7085d0e33c90ea4a2bb44132eb7be75b60ca784cdc13f",
+      "bytes": 7396,
+      "qualification": "source-equality-only; no current-main binary executed"
+    }
+  },
+  "lookupFailure": {
+    "repository": "OpenCoven/coven-sdk",
+    "exitCode": 1,
+    "httpStatus": 404,
+    "correction": "Read canonical repository link in existing Windows proposal and refreshed OpenCoven/sdk instead."
+  },
+  "6305": {
+    "state": "open",
+    "draft": true,
+    "head": "b9d11f6cce68075b973370a5fcea8f3770ebb52a",
+    "mutated": false
+  },
+  "windows": {
+    "selfHostedRunners": 0,
+    "runners": [],
+    "hostedPrivateCapacity": "unknown",
+    "actualExecution": "none; no foreign VM touched"
+  },
+  "acceptance": {
+    "inventory": "72153 source obligations; exhaustiveness unproven",
+    "contracts": "78 explicit;30 source-only nonboundaries;48 runtime/discovery unverified;72123 obligations unverified",
+    "runtimeDimensionsVerified": 0,
+    "localScannerSuite": "250/250 at retained source hashes; not rerun this audit",
+    "delivery": "local candidate only; no commit/push/merge authority",
+    "restrictions": "daemon/user-state/credentials/trust/branch-protection/6305 untouched"
+  },
+  "responsibleActorsAndNextSteps": [
+    {
+      "actor": "Maintainer/native-provider owner",
+      "nextStep": "Deliver reviewed operation-bound identity, containment, bounded-drain and terminal-proof support through the existing seam, preserving normal results.",
+      "authorityLimit": "Current goal forbids daemon modification."
+    },
+    {
+      "actor": "Maintainer/Windows lane owner",
+      "nextStep": "Designate the adapter owner and provide an authorized issue-owned Windows lane for exact connected-handle owner/ACL/server identity tests.",
+      "authorityLimit": "Zero self-hosted runners does not disprove other capacity; no VM takeover authorized."
+    },
+    {
+      "actor": "User/design reviewer",
+      "nextStep": "Review the concrete pending Git environment, Copilot output/deadline and one-shot decoding designs, plus the output-redaction implementation plan.",
+      "authorityLimit": "No reply or automatic continuation supplies approval."
+    }
+  ],
+  "remainingIndependentWork": "Inventory/indirect semantics and per-boundary qualification remain incomplete. This gate refresh alone does not certify an impasse for every independent source audit; no whole-goal blocked transition is made.",
+  "productChanged": false,
+  "proofPromoted": false
+}

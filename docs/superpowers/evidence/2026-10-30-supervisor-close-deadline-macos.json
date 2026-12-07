@@ -1,0 +1,54 @@
+{
+  "status": "partial close-observation phase qualification only",
+  "sourceHashes": {
+    "src/lib/server/flow-copilot-session.ts": "e8ccf03fd8b629e4d8e913502ac4c67547db2a3222f44378dbc29c355d0761f0",
+    "src/lib/server/flow-copilot-owner-input.behavior.test.ts": "2b66c27cc8a441f4539d181c3a1a42c85f327453edfef3886db4768963825274",
+    ".github/workflows/windows-startup.yml": "49ec5531e9b93ab9f6aa97f2022cd93db59e70392e8b4cc73d2b0bab915d9971"
+  },
+  "firstRed": {
+    "exitCode": 1,
+    "pass": 5,
+    "fail": 2,
+    "log": "\u2714 owner EOF refuses and destroys its own blocked input within the budget (13.659125ms)\n\u2714 owner EOF settles promptly when its own input drains (0.885ms)\n\u2714 late owner-input drain cannot beat an expired deadline timer (0.566666ms)\n\u2714 an already-ending blocked input still receives a bounded drain attempt (10.876458ms)\n\u2714 supervisor close at elapsed 9 respects its phase deadline (0.745084ms)\n\u2716 supervisor close at elapsed 10 respects its phase deadline (0.820083ms)\n\u2716 supervisor close at elapsed 11 respects its phase deadline (0.519125ms)\n\u2139 tests 7\n\u2139 suites 0\n\u2139 pass 5\n\u2139 fail 2\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 282.263417\n\n\u2716 failing tests:\n\ntest at src/lib/server/flow-copilot-owner-input.behavior.test.ts:78:3\n\u2716 supervisor close at elapsed 10 respects its phase deadline (0.820083ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  true !== false\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-owner-input.behavior.test.ts:88:12)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: true,\n    expected: false,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/server/flow-copilot-owner-input.behavior.test.ts:78:3\n\u2716 supervisor close at elapsed 11 respects its phase deadline (0.519125ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  true !== false\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-owner-input.behavior.test.ts:88:12)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: true,\n    expected: false,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "final": {
+    "exitCode": 0,
+    "tests": 7,
+    "pass": 7,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "\u2714 owner EOF refuses and destroys its own blocked input within the budget (13.818333ms)\n\u2714 owner EOF settles promptly when its own input drains (0.770125ms)\n\u2714 late owner-input drain cannot beat an expired deadline timer (0.549166ms)\n\u2714 an already-ending blocked input still receives a bounded drain attempt (12.39ms)\n\u2714 supervisor close at elapsed 9 respects its phase deadline (0.760333ms)\n\u2714 supervisor close at elapsed 10 respects its phase deadline (0.476291ms)\n\u2714 supervisor close at elapsed 11 respects its phase deadline (0.563958ms)\n\u2139 tests 7\n\u2139 suites 0\n\u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 279.067584\n"
+  },
+  "combinedLane": {
+    "platform": "darwin",
+    "tests": 30,
+    "pass": 30,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "TAP version 13\n# daemon-socket-occupancy.test.ts: ok\n# Subtest: a completed connection proves the address is occupied\nok 1 - a completed connection proves the address is occupied\n  ---\n  duration_ms: 1.229167\n  type: 'test'\n  ...\n# Subtest: ECONNREFUSED means nothing is accepting, so a launch may proceed\nok 2 - ECONNREFUSED means nothing is accepting, so a launch may proceed\n  ---\n  duration_ms: 0.240166\n  type: 'test'\n  ...\n# Subtest: ENOENT means nothing is accepting, so a launch may proceed\nok 3 - ENOENT means nothing is accepting, so a launch may proceed\n  ---\n  duration_ms: 0.132084\n  type: 'test'\n  ...\n# Subtest: EACCES describes our ability to ask, not the address\nok 4 - EACCES describes our ability to ask, not the address\n  ---\n  duration_ms: 0.249042\n  type: 'test'\n  ...\n# Subtest: EPERM describes our ability to ask, not the address\nok 5 - EPERM describes our ability to ask, not the address\n  ---\n  duration_ms: 0.13925\n  type: 'test'\n  ...\n# Subtest: an unlabelled error describes our ability to ask, not the address\nok 6 - an unlabelled error describes our ability to ask, not the address\n  ---\n  duration_ms: 0.0675\n  type: 'test'\n  ...\n# Subtest: a synchronous connect throw is classified rather than propagated\nok 7 - a synchronous connect throw is classified rather than propagated\n  ---\n  duration_ms: 0.083917\n  type: 'test'\n  ...\n# Subtest: a silent address is ambiguous, not occupied\nok 8 - a silent address is ambiguous, not occupied\n  ---\n  duration_ms: 3.054625\n  type: 'test'\n  ...\n# Subtest: only the first outcome settles the probe\nok 9 - only the first outcome settles the probe\n  ---\n  duration_ms: 0.259709\n  type: 'test'\n  ...\n# Subtest: late connect cannot admit an occupancy verdict before the timer runs\nok 10 - late connect cannot admit an occupancy verdict before the timer runs\n  ---\n  duration_ms: 0.486083\n  type: 'test'\n  ...\n# Subtest: late ECONNREFUSED cannot admit an occupancy verdict before the timer runs\nok 11 - late ECONNREFUSED cannot admit an occupancy verdict before the timer runs\n  ---\n  duration_ms: 0.164333\n  type: 'test'\n  ...\n# Subtest: late ENOENT cannot admit an occupancy verdict before the timer runs\nok 12 - late ENOENT cannot admit an occupancy verdict before the timer runs\n  ---\n  duration_ms: 0.121083\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget 0 refuses before connecting\nok 13 - invalid occupancy budget 0 refuses before connecting\n  ---\n  duration_ms: 0.133292\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget -1 refuses before connecting\nok 14 - invalid occupancy budget -1 refuses before connecting\n  ---\n  duration_ms: 0.027708\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget 0.5 refuses before connecting\nok 15 - invalid occupancy budget 0.5 refuses before connecting\n  ---\n  duration_ms: 0.02225\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget NaN refuses before connecting\nok 16 - invalid occupancy budget NaN refuses before connecting\n  ---\n  duration_ms: 0.084417\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget Infinity refuses before connecting\nok 17 - invalid occupancy budget Infinity refuses before connecting\n  ---\n  duration_ms: 0.04125\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget -Infinity refuses before connecting\nok 18 - invalid occupancy budget -Infinity refuses before connecting\n  ---\n  duration_ms: 0.022334\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget 2147483648 refuses before connecting\nok 19 - invalid occupancy budget 2147483648 refuses before connecting\n  ---\n  duration_ms: 0.069083\n  type: 'test'\n  ...\n# Subtest: occupancy verdict at elapsed 9 respects the exact deadline\nok 20 - occupancy verdict at elapsed 9 respects the exact deadline\n  ---\n  duration_ms: 0.240375\n  type: 'test'\n  ...\n# Subtest: occupancy verdict at elapsed 10 respects the exact deadline\nok 21 - occupancy verdict at elapsed 10 respects the exact deadline\n  ---\n  duration_ms: 0.085125\n  type: 'test'\n  ...\n# Subtest: valid occupancy budget endpoint 1 still permits a prompt result\nok 22 - valid occupancy budget endpoint 1 still permits a prompt result\n  ---\n  duration_ms: 0.114917\n  type: 'test'\n  ...\n# Subtest: valid occupancy budget endpoint 2147483647 still permits a prompt result\nok 23 - valid occupancy budget endpoint 2147483647 still permits a prompt result\n  ---\n  duration_ms: 0.072041\n  type: 'test'\n  ...\n# Subtest: owner EOF refuses and destroys its own blocked input within the budget\nok 24 - owner EOF refuses and destroys its own blocked input within the budget\n  ---\n  duration_ms: 13.259667\n  type: 'test'\n  ...\n# Subtest: owner EOF settles promptly when its own input drains\nok 25 - owner EOF settles promptly when its own input drains\n  ---\n  duration_ms: 1.083417\n  type: 'test'\n  ...\n# Subtest: late owner-input drain cannot beat an expired deadline timer\nok 26 - late owner-input drain cannot beat an expired deadline timer\n  ---\n  duration_ms: 0.550666\n  type: 'test'\n  ...\n# Subtest: an already-ending blocked input still receives a bounded drain attempt\nok 27 - an already-ending blocked input still receives a bounded drain attempt\n  ---\n  duration_ms: 11.540875\n  type: 'test'\n  ...\n# Subtest: supervisor close at elapsed 9 respects its phase deadline\nok 28 - supervisor close at elapsed 9 respects its phase deadline\n  ---\n  duration_ms: 0.90025\n  type: 'test'\n  ...\n# Subtest: supervisor close at elapsed 10 respects its phase deadline\nok 29 - supervisor close at elapsed 10 respects its phase deadline\n  ---\n  duration_ms: 0.477291\n  type: 'test'\n  ...\n# Subtest: supervisor close at elapsed 11 respects its phase deadline\nok 30 - supervisor close at elapsed 11 respects its phase deadline\n  ---\n  duration_ms: 0.519625\n  type: 'test'\n  ...\n1..30\n# tests 30\n# suites 0\n# pass 30\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 288.865583\n"
+  },
+  "checks": {
+    "focusedEslint": 0,
+    "typecheck": 0,
+    "clockGate": 0,
+    "actionlint": 0,
+    "diffCheck": 0,
+    "registration": 0,
+    "strictProof": 1
+  },
+  "review": {
+    "actor": "review_6303_foundation",
+    "kind": "read-only static",
+    "importantDefects": 0
+  },
+  "semantics": "An active wait returns true only for a close observed before its phase deadline. Late close still enters CLOSED_SUPERVISORS and removes its waiter; a later wait of an already-observed close remains immediate. This preserves retired-handle signal safety.",
+  "limits": [
+    "Surrounding already-closed success and termination success remain unqualified containment paths",
+    "No native terminal proof or escaped-descendant repair",
+    "Not a hard real-time completion bound under event-loop stalls",
+    "No actual Windows run",
+    "No full boundary contract promoted"
+  ]
+}

@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
@@ -13,6 +13,7 @@ import {
 } from "../onboarding-prerequisites.ts";
 import { extractSafeTarGz, extractSafeZip } from "./managed-node-archive.ts";
 import { probeOwnedDirectoryWrite } from "./owned-directory-write.ts";
+import { scrubInheritedProcessModeEnv, scrubSidecarInternalEnv } from "../child-spawn-env.ts";
 
 const execFileAsync = promisify(execFile);
 const INSTALL_TIMEOUT_MS = 5 * 60_000;
@@ -131,8 +132,8 @@ type ManagedNodeInstallPhase =
 type ManagedNodeProbeExec = (
   file: string,
   args: readonly string[],
-  options: { env: NodeJS.ProcessEnv; timeout: number; windowsHide: true },
-) => Promise<{ stdout: string; stderr: string }>;
+  options: { env: NodeJS.ProcessEnv; timeout: number; windowsHide: true; shell: false; maxBuffer: number; killSignal: "SIGKILL"; signal?: AbortSignal },
+) => Promise<{ stdout: string; stderr: string }> & { child?: ChildProcess };
 
 function isProbeTimeout(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
@@ -147,14 +148,45 @@ async function runManagedNodeProbe(
   args: readonly string[],
   env: NodeJS.ProcessEnv,
   timeout: number,
+  signal?: AbortSignal,
 ): Promise<{ stdout: string; stderr: string }> {
+  const expires = performance.now() + timeout;
+  let cancelChild: (() => void) | undefined;
   try {
-    return await run(file, args, { env, timeout, windowsHide: true });
+    signal?.throwIfAborted();
+    // execFile bounds each stream while collecting; also bound the combined
+    // decoded result before a version can be accepted. No tree-retirement
+    // guarantee follows from execFile's timeout or maxBuffer refusal.
+    const pending = run(file, args, { env, timeout, windowsHide: true, shell: false, maxBuffer: 64 * 1024, killSignal: "SIGKILL", ...(signal ? { signal } : {}) });
+    // execFile can forward abort to spawn without forwarding killSignal. Its
+    // public promise.child lets this existing probe request hard root refusal.
+    // Null exit fields and a successful kill still do not prove tree ownership.
+    const child = pending.child;
+    if (signal && child) {
+      cancelChild = () => {
+        if (child.exitCode !== null || child.signalCode !== null) return;
+        try { child.kill("SIGKILL"); } catch { /* cancellation remains refusal, not cleanup proof */ }
+      };
+      signal.addEventListener("abort", cancelChild, { once: true });
+      if (signal.aborted) cancelChild();
+    }
+    const result = await pending;
+    signal?.throwIfAborted();
+    if (performance.now() >= expires) {
+      throw Object.assign(new Error("Managed probe deadline elapsed"), { code: "ETIMEDOUT" });
+    }
+    if (Buffer.byteLength(result.stdout) + Buffer.byteLength(result.stderr) > 64 * 1024) {
+      throw new Error(`Managed ${label} probe output exceeded its 65536-byte limit.`);
+    }
+    return result;
   } catch (error) {
+    signal?.throwIfAborted();
     if (!isProbeTimeout(error)) throw error;
     throw new Error(
       `Managed ${label} probe timed out after ${timeout}ms. Retry setup; on Windows, antivirus scanning may delay the first launch.`,
     );
+  } finally {
+    if (cancelChild) signal?.removeEventListener("abort", cancelChild);
   }
 }
 
@@ -254,12 +286,28 @@ export async function probeManagedNodeToolchain(
     env?: NodeJS.ProcessEnv;
     home?: string;
     exec?: ManagedNodeProbeExec;
+    signal?: AbortSignal;
   } = {},
 ): Promise<ManagedNodeProbe> {
+  const signal = options.signal;
   const paths = managedNodePaths(options.platform, options.architecture, options.env, options.home);
+  if (signal?.aborted) return { status: "unusable", detail: "Managed Node probe was cancelled.", paths: paths ?? unmanagedPaths() };
   if (!paths || !existsSync(/* turbopackIgnore: true */ paths.node) || !existsSync(/* turbopackIgnore: true */ paths.npmCli)) return { status: "missing", paths: paths ?? unmanagedPaths() };
-  const env = managedNodeSpawnEnv(options.env ?? process.env, paths);
+  const baseEnv = options.env ?? process.env;
+  if (paths.platform === "win32") {
+    // The general builder collapses PATH aliases. Refuse conflicting raw
+    // values before that normalization can hide ambiguous probe inputs.
+    const pathValues = new Set(Object.keys(baseEnv)
+      .filter((key) => key.toUpperCase() === "PATH")
+      .map((key) => baseEnv[key]).filter((value) => typeof value === "string"));
+    if (pathValues.size > 1) return { status: "unusable", detail: "Managed Node probe PATH is ambiguous.", paths };
+  }
+  const env = managedNodeSpawnEnv(baseEnv, paths);
   if (!env) return { status: "missing", paths };
+  // Version checks need OS settings and explicit npm paths, not provider keys
+  // or arbitrary launcher settings. Keep the general installer env unchanged.
+  const probeEnv = nodeVersionProbeEnv(env, paths.platform);
+  if (!probeEnv) return { status: "unusable", detail: "Managed Node probe system environment is ambiguous.", paths };
   const run = options.exec ?? execFileAsync;
   try {
     // npm uses the same managed prefix as the runtime probe. Run these
@@ -271,16 +319,18 @@ export async function probeManagedNodeToolchain(
       "Node.js",
       paths.node,
       ["--version"],
-      env,
+      probeEnv,
       NODE_PROBE_TIMEOUT_MS,
+      signal,
     );
     const npm = await runManagedNodeProbe(
       run,
       "npm",
       paths.node,
       [paths.npmCli, "--version"],
-      env,
+      probeEnv,
       NPM_PROBE_TIMEOUT_MS,
+      signal,
     );
     if (!npm.stdout.trim()) return { status: "unusable", detail: "npm did not report a version", paths };
     let version = node.stdout.trim().replace(/^v/, "");
@@ -293,8 +343,9 @@ export async function probeManagedNodeToolchain(
         "Node.js",
         paths.node,
         ["--version"],
-        env,
+        probeEnv,
         NODE_PROBE_TIMEOUT_MS,
+        signal,
       );
       version = node.stdout.trim().replace(/^v/, "");
     }
@@ -326,43 +377,58 @@ function unmanagedPaths(): ManagedNodePaths {
 function isOfficialNodeArtifact(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "https:" && parsed.hostname === "nodejs.org" && parsed.pathname.startsWith(`/dist/v${MANAGED_NODE_VERSION}/node-v${MANAGED_NODE_VERSION}-`);
+    return parsed.origin === "https://nodejs.org" && !parsed.username && !parsed.password && parsed.pathname.startsWith(`/dist/v${MANAGED_NODE_VERSION}/node-v${MANAGED_NODE_VERSION}-`);
   } catch {
     return false;
   }
 }
 
-async function responseBuffer(response: Response, maxBytes: number, signal?: AbortSignal): Promise<Buffer> {
+async function responseBuffer(response: Response, maxBytes: number, signal?: AbortSignal, checkDeadline?: () => void): Promise<Buffer> {
   const length = Number(response.headers.get("content-length"));
-  if (Number.isFinite(length) && length > maxBytes) throw new Error("Node archive exceeds the approved size limit");
+  if (Number.isFinite(length) && length > maxBytes) {
+    const error = new Error("Node archive exceeds the approved size limit");
+    void response.body?.cancel(error).catch(() => undefined);
+    throw error;
+  }
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Node archive response has no body");
   const chunks: Uint8Array[] = [];
   let total = 0;
-  let rejectOnAbort: ((reason?: unknown) => void) | null = null;
-  const aborted = new Promise<never>((_resolve, reject) => {
-    rejectOnAbort = reject;
-  });
-  const onAbort = () => {
-    void reader.cancel().catch(() => undefined);
-    rejectOnAbort?.(new Error("install cancelled"));
+  let cancelRequested = false;
+  const requestCancellation = (reason: unknown) => {
+    if (cancelRequested) return;
+    cancelRequested = true;
+    // Initiate refusal without awaiting transport settlement, as in the
+    // existing bounded JSON reader. Releasing a lock is not teardown proof.
+    void reader.cancel(reason).catch(() => undefined);
   };
+  const onAbort = () => requestCancellation(signal?.reason);
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
     if (signal?.aborted) onAbort();
+    signal?.throwIfAborted();
+    checkDeadline?.();
     while (true) {
-      const { done, value } = await Promise.race([reader.read(), aborted]);
+      const { done, value } = await reader.read();
+      // Cancellation closes a pending read; never accept that EOF as success.
+      signal?.throwIfAborted();
+      checkDeadline?.();
       if (done) break;
       if (!value) continue;
       total += value.byteLength;
       if (total > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        throw new Error("Node archive exceeds the approved size limit");
+        const error = new Error("Node archive exceeds the approved size limit");
+        requestCancellation(error);
+        throw error;
       }
       chunks.push(value);
     }
+  } catch (error) {
+    requestCancellation(error);
+    throw error;
   } finally {
     signal?.removeEventListener("abort", onAbort);
+    reader.releaseLock();
   }
   return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)), total);
 }
@@ -463,6 +529,7 @@ export async function installManagedNodeToolchain(options: {
     runtimeDirectory?: typeof onlyRuntimeDirectory;
   };
 } = {}): Promise<ManagedNodeInstallResult> {
+  const signal = options.signal;
   const platform = options.platform ?? process.platform;
   const architecture = options.architecture ?? process.arch;
   const paths = managedNodePaths(platform, architecture, options.env, options.home);
@@ -474,12 +541,15 @@ export async function installManagedNodeToolchain(options: {
       failure: "unsupported_platform",
     };
   }
-  if (options.signal?.aborted) return cancelledManagedNodeInstall(paths);
+  const downloadTimeoutMs = options.dependencies?.downloadTimeoutMs ?? INSTALL_TIMEOUT_MS;
+  if (!Number.isSafeInteger(downloadTimeoutMs) || downloadTimeoutMs < 1 || downloadTimeoutMs > 2 ** 31 - 1) {
+    return { ok: false, failure: "install_timeout", detail: "Managed Node download timeout must be an integer from 1 to 2147483647ms.", paths };
+  }
+  if (signal?.aborted) return cancelledManagedNodeInstall(paths);
   const probe = options.dependencies?.probe ?? probeManagedNodeToolchain;
-  const existing = await probe({ platform, architecture, env: options.env, home: options.home });
-  // The readiness probe is bounded, but it does not accept an AbortSignal.
-  // Honor cancellation before any installer directory or network work begins.
-  if (options.signal?.aborted) return cancelledManagedNodeInstall(paths);
+  const existing = await probe({ platform, architecture, env: options.env, home: options.home, signal });
+  // Recheck after readiness even when an injected probe ignores cancellation.
+  if (signal?.aborted) return cancelledManagedNodeInstall(paths);
   if (existing.status === "ready") {
     return { ok: true, outcome: "already_ready", probe: existing };
   }
@@ -504,41 +574,92 @@ export async function installManagedNodeToolchain(options: {
   let phase: ManagedNodeInstallPhase = "filesystem";
   let writeProbeTarget = paths.stagingRoot;
   try {
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     await mkdir(/* turbopackIgnore: true */ stage, { recursive: true });
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     writeProbeTarget = stage;
     options.onProgress?.(`Downloading Node.js ${MANAGED_NODE_VERSION} from nodejs.org…`);
     phase = "download";
     const controller = new AbortController();
+    const downloadDeadline = performance.now() + downloadTimeoutMs;
+    const checkDownloadDeadline = () => {
+      if (performance.now() >= downloadDeadline) {
+        downloadTimedOut = true;
+        controller.abort(new Error("Node archive download timed out."));
+      }
+      controller.signal.throwIfAborted();
+    };
+    const cancelled = Symbol("cancelled Node archive header wait");
+    let cancelWait!: () => void;
+    const cancellation = new Promise<typeof cancelled>(resolve => { cancelWait = () => resolve(cancelled); });
+    controller.signal.addEventListener("abort", cancelWait, { once: true });
     const timer = setTimeout(() => {
       downloadTimedOut = true;
-      controller.abort();
-    }, options.dependencies?.downloadTimeoutMs ?? INSTALL_TIMEOUT_MS);
+      controller.abort(new Error("Node archive download timed out."));
+    }, downloadTimeoutMs);
     const forwardAbort = () => controller.abort();
-    if (options.signal?.aborted) controller.abort();
-    else options.signal?.addEventListener("abort", forwardAbort, { once: true });
+    if (signal?.aborted) controller.abort();
+    else signal?.addEventListener("abort", forwardAbort, { once: true });
     let archive: Buffer;
     try {
-      const response = await fetcher(artifact.url, {
-        signal: controller.signal,
-        redirect: "follow",
-      });
-      if (!response.ok || !isOfficialNodeArtifact(response.url)) {
-        throw new Error(
-          "Node archive request was redirected outside the approved official source",
-        );
+      // Preserve Node fetch's existing twenty-redirect ceiling, but inspect
+      // each destination before issuing its request rather than only the final URL.
+      const maxRedirects = 20;
+      let requestUrl = artifact.url;
+      let response: Response;
+      for (let redirects = 0; ; redirects++) {
+        checkDownloadDeadline();
+        const pending = fetcher(requestUrl, {
+          signal: controller.signal,
+          redirect: "manual",
+        }).then(response => {
+          // A fetch may ignore abort. Consume late settlement without waiting
+          // for physical transport cleanup.
+          try { checkDownloadDeadline(); } catch (error) {
+            void response.body?.cancel().catch(() => {});
+            throw error;
+          }
+          return response;
+        });
+        const received = await Promise.race([pending, cancellation]);
+        if (received === cancelled) throw controller.signal.reason;
+        response = received;
+        try { checkDownloadDeadline(); } catch (error) {
+          void response.body?.cancel().catch(() => {});
+          throw error;
+        }
+        if (!isOfficialNodeArtifact(response.url)) {
+          void response.body?.cancel().catch(() => {});
+          throw new Error("Node archive response is outside the approved official source");
+        }
+        if ([301, 302, 303, 307, 308].includes(response.status)) {
+          void response.body?.cancel().catch(() => {});
+          const location = response.headers.get("location");
+          if (!location || redirects >= maxRedirects) throw new Error("Node archive redirect is missing a target or exceeds its limit");
+          const next = new URL(location, requestUrl);
+          if (!isOfficialNodeArtifact(next.href)) throw new Error("Node archive redirect target is outside the approved official source");
+          requestUrl = next.href;
+          continue;
+        }
+        if (!response.ok) {
+          void response.body?.cancel().catch(() => {});
+          throw new Error("Node archive response was not successful");
+        }
+        break;
       }
       archive = await responseBuffer(
         response,
         artifact.maxBytes,
         controller.signal,
+        checkDownloadDeadline,
       );
+      checkDownloadDeadline();
     } finally {
       clearTimeout(timer);
-      options.signal?.removeEventListener("abort", forwardAbort);
+      controller.signal.removeEventListener("abort", cancelWait);
+      signal?.removeEventListener("abort", forwardAbort);
     }
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     phase = "integrity";
     const digest = options.dependencies?.digest
       ? options.dependencies.digest(archive)
@@ -546,12 +667,12 @@ export async function installManagedNodeToolchain(options: {
     if (digest !== artifact.sha256) throw new Error("Node archive digest does not match the reviewed manifest");
     phase = "filesystem";
     writeProbeTarget = stage;
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     await writeFile(path.join(/* turbopackIgnore: true */ stage, artifact.format === "zip" ? "node.zip" : "node.tar.gz"), archive, { mode: 0o600 });
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     const extracted = path.join(/* turbopackIgnore: true */ stage, "extracted");
     await mkdir(/* turbopackIgnore: true */ extracted, { recursive: true });
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     writeProbeTarget = extracted;
     options.onProgress?.("Verifying and extracting the Node.js archive…");
     phase = "archive";
@@ -566,23 +687,23 @@ export async function installManagedNodeToolchain(options: {
     } else {
       await extractSafeTarGz(archive, extracted);
     }
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     const runtime = await runtimeDirectory(extracted);
     phase = "filesystem";
     writeProbeTarget = path.dirname(paths.installDir);
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     await mkdir(/* turbopackIgnore: true */ path.dirname(paths.installDir), { recursive: true });
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     await remove(/* turbopackIgnore: true */ installTemporary, { recursive: true, force: true });
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     await move(/* turbopackIgnore: true */ runtime, installTemporary);
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     await remove(/* turbopackIgnore: true */ paths.installDir, { recursive: true, force: true });
     // Once the previous runtime starts being removed, complete the staged
     // replacement before observing cancellation again. Stopping here would
     // leave an aborted setup with neither the old nor the new runtime.
     await move(/* turbopackIgnore: true */ installTemporary, paths.installDir);
-    throwIfManagedNodeInstallCancelled(options.signal);
+    throwIfManagedNodeInstallCancelled(signal);
     writeProbeTarget = paths.npmPrefix;
     await mkdir(/* turbopackIgnore: true */ paths.npmPrefix, { recursive: true });
     options.onProgress?.("Node.js and npm are ready in Cave’s user-scoped toolchain.");
@@ -592,7 +713,9 @@ export async function installManagedNodeToolchain(options: {
       architecture,
       env: options.env,
       home: options.home,
+      signal,
     });
+    throwIfManagedNodeInstallCancelled(signal);
     return installed.status === "ready"
       ? { ok: true, outcome: "installed", probe: installed }
       : {
@@ -609,7 +732,7 @@ export async function installManagedNodeToolchain(options: {
   } catch (error) {
     const failure = downloadTimedOut
       ? "install_timeout"
-      : options.signal?.aborted
+      : signal?.aborted
         ? "unknown_failure"
       : failureForInstallPhase(phase, error);
     const access = failure === "filesystem_failed"
@@ -638,4 +761,31 @@ export async function installManagedNodeToolchain(options: {
 
 export async function managedToolchainWritable(paths: ManagedNodePaths): Promise<boolean> {
   return (await probeManagedToolchainWriteAccess(paths)).writeProbe === "passed";
+}
+
+/** Pure metadata policy shared by managed and version-manager Node/npm probes. */
+export function nodeVersionProbeEnv(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): NodeJS.ProcessEnv | null {
+  const allowedKeys = [
+    "PATH", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USER", "USERNAME", "LOGNAME",
+    "SystemRoot", "WINDIR", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR",
+    "LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE", "TZ", "__CF_USER_TEXT_ENCODING",
+    "NPM_CONFIG_PREFIX", "NPM_CONFIG_USERCONFIG", "NPM_CONFIG_GLOBALCONFIG", "NPM_CONFIG_CACHE",
+    "NPM_CONFIG_OFFLINE", "NPM_CONFIG_UPDATE_NOTIFIER", "NPM_CONFIG_AUDIT", "NPM_CONFIG_FUND",
+    ...(platform === "win32" ? [] : ["npm_config_prefix"]),
+  ];
+  const windows = platform === "win32";
+  const canonical = new Map(allowedKeys.map((key) => [windows ? key.toUpperCase() : key, key]));
+  const probeEnv = Object.create(null) as NodeJS.ProcessEnv;
+  for (const key of Object.keys(env)) {
+    const name = canonical.get(windows ? key.toUpperCase() : key);
+    const value = env[key];
+    if (!name || typeof value !== "string") continue;
+    if (Object.hasOwn(probeEnv, name) && probeEnv[name] !== value) {
+      return null;
+    }
+    probeEnv[name] = value;
+  }
+  scrubInheritedProcessModeEnv(probeEnv, platform);
+  scrubSidecarInternalEnv(probeEnv, platform);
+  return probeEnv;
 }

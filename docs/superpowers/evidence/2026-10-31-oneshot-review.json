@@ -1,0 +1,13 @@
+{
+  "reviewer": "/root/review_oneshot_counterexamples",
+  "status": "review-observations-addressed",
+  "scope": "Exact helper controlled evidence and caller source trace; no target execution",
+  "observations": [
+    "Added immediate enhance cancellation guard; all three cited callers guard cancellation before success/write.",
+    "Narrowed Unicode claim to asserted cwd/arguments; mock executable field was not asserted.",
+    "Explicitly limited synthetic error-after-output ordering reachability.",
+    "Finite deadline assertion only checks scheduled timer presence, not expiry/cleanup."
+  ],
+  "testsRerun": false,
+  "reason": "Receipt wording corrections only; test/helper source unchanged."
+}

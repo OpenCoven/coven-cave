@@ -1,0 +1,182 @@
+{
+  "status": "actual-cave-termination-helper-false-acknowledgement",
+  "caveBase": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "caveSource": "src/lib/server/flow-copilot-session.ts",
+  "caveSourceSha256": "49028d781d0f9a8dd044614dea06a59f47c2177e6fd55e0e4f4c2b1b84211768",
+  "dependencyPin": "aa68f73ced5c921c59d4ffb9ffa989c6b13941ce",
+  "nativeBinarySha256": "761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97",
+  "buildReceipt": "2026-10-30-existing-supervisor-native-baseline-macos.json",
+  "sources": {
+    "6303-run-cave-supervisor-cancel-final.cjs": {
+      "sha256": "96b950358c64db25f98f0742dc59dff1cb3ed0fc54d32d0693c1a8aba2051878",
+      "content": "const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');\nconst {spawn}=require('node:child_process');const {createRequire}=require('node:module');\nconst {createContext,runInContext}=require('node:vm');const {setTimeout:delay}=require('node:timers/promises');\nconst crypto=require('node:crypto');const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');\nconst profile=JSON.parse(fs.readFileSync('/tmp/6303-existing-provider-cancel-qualified-profile.json'));\nconst requireHere=createRequire(path.join(profile.workspace,'package.json'));const ts=requireHere('typescript');const {transformSync}=requireHere('esbuild');\nconst sourcePath=path.join(profile.workspace,'src/lib/server/flow-copilot-session.ts');const source=fs.readFileSync(sourcePath,'utf8');\nconst ast=ts.createSourceFile(sourcePath,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);\nconst names=new Set(['observeSupervisorClose','waitForChildClose','processIsGone','closeSupervisorOwnerInput','terminateCopilotFlowProcessTree']);\nconst variables=new Set(['CLOSED_SUPERVISORS','COPILOT_PROCESS_TERMINATION_GRACE_MS']);const selected=[];\nfor(const statement of ast.statements){\n if(ts.isFunctionDeclaration(statement)&&statement.name&&names.has(statement.name.text)){selected.push(statement.getText(ast));names.delete(statement.name.text);}\n if(ts.isVariableStatement(statement)&&statement.declarationList.declarations.some(d=>ts.isIdentifier(d.name)&&variables.has(d.name.text))){selected.push(statement.getText(ast));for(const d of statement.declarationList.declarations)variables.delete(d.name.getText(ast));}\n}\nassert.equal(names.size,0);assert.equal(variables.size,0);const extraction=selected.join('\\n')+'\\nexport {observeSupervisorClose};\\n';\nconst code=transformSync(extraction,{loader:'ts',format:'cjs'}).code;const moduleValue={exports:{}};\nrunInContext(code,createContext({module:moduleValue,exports:moduleValue.exports,setTimeout,clearTimeout,process:{platform:process.platform}}));\nassert.equal(sha(fs.readFileSync(profile.binary)),'761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97');\nconst control=fs.openSync(path.join(profile.case,'control'),fs.constants.O_RDWR|fs.constants.O_NONBLOCK|fs.constants.O_NOFOLLOW);\nconst reply=fs.openSync(path.join(profile.case,'reply'),fs.constants.O_RDWR|fs.constants.O_NONBLOCK|fs.constants.O_NOFOLLOW);\nasync function response(expected){const end=performance.now()+1000;while(performance.now()<end){try{const b=Buffer.alloc(1);if(fs.readSync(reply,b,0,1,null))return b[0]===expected.charCodeAt(0);}catch(e){if(e.code!=='EAGAIN')throw e;}await delay(1);}return false;}\n(async()=>{\n const child=spawn(profile.binary,['process-supervisor','--protocol','coven.process-supervisor.v1'],{cwd:profile.case,env:profile.env,stdio:['pipe','pipe','pipe']});\n const closed=new Promise(resolve=>child.once('close',(code,signal)=>resolve({code,signal})));moduleValue.exports.observeSupervisorClose(child);\n let stdout='',stderr='';child.stdout.on('data',b=>{stdout+=b;if(Buffer.byteLength(stdout)>65536)throw Error('Output cap');});child.stderr.on('data',b=>{stderr+=b;if(Buffer.byteLength(stderr)>65536)throw Error('Output cap');});child.stdin.on('error',()=>{});\n const request={version:1,program:profile.fixture,args:[path.join(profile.case,'control'),path.join(profile.case,'reply'),'hold'],cwd:profile.case};child.stdin.write(JSON.stringify(request)+'\\n');\n let result;\n try{\n  const readyDeadline=performance.now()+2000;while(!stderr.includes('\\n')&&performance.now()<readyDeadline)await delay(1);\n  assert.ok(stderr.startsWith('COVEN_PROCESS_SUPERVISOR_V1 '));assert.equal(JSON.parse(stderr.split('\\n')[0].split(' ').slice(1).join(' ')).event,'ready');\n  fs.writeSync(control,'p');assert.equal(await response('a'),true);await delay(150);assert.equal(child.exitCode,null);\n  const signals=[];const begin=performance.now();let outcome;\n  try{await moduleValue.exports.terminateCopilotFlowProcessTree(child,{signalSupervisor:(owned,signal)=>{assert.equal(owned,child);signals.push(signal);child.kill(signal);}});outcome={kind:'resolved'};}catch(e){outcome={kind:'rejected',message:String(e.message)};}\n  fs.writeSync(control,'p');const alive=await response('a');\n  result={outcome,signals,elapsedMs:performance.now()-begin,childExitCode:child.exitCode,childSignalCode:child.signalCode,escapedDescendantAnswered:alive,stdout,stderr,request,profile,sourceSha256:sha(source),extractionSha256:sha(extraction),extractedSource:extraction};\n }finally{\n  fs.writeSync(control,'q');const quit=await response('q');if(result)result.controlledQuitAcknowledged=quit;\n  if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');await closed;\n  fs.closeSync(control);fs.closeSync(reply);\n }\n fs.writeFileSync('/tmp/6303-existing-provider-cave-cancel-final-result.json',JSON.stringify(result,null,2)+'\\n');\n console.log(JSON.stringify({outcome:result.outcome,signals:result.signals,nativeSignal:result.childSignalCode,escapedDescendantAnswered:result.escapedDescendantAnswered,controlledQuitAcknowledged:result.controlledQuitAcknowledged}));\n assert.equal(result.escapedDescendantAnswered,true);assert.notEqual(result.outcome.kind,'resolved','Signalled supervisor closure must not certify tree cleanup');\n})().catch(e=>{console.error(e);process.exitCode=1;});\n"
+    },
+    "6303-existing-provider-drain.c": {
+      "sha256": "3bff7f8f075dc9945ca9f622d25ab69e5a4524bfbc8dc2dd7b61a24939a1e7e0",
+      "content": "#include <unistd.h>\n#include <fcntl.h>\n#include <poll.h>\n#include <time.h>\n#include <errno.h>\n#include <string.h>\nstatic double seconds(void) { struct timespec t; if(clock_gettime(CLOCK_MONOTONIC,&t)) return -1; return t.tv_sec+t.tv_nsec/1e9; }\nint main(int argc,char**argv) {\n  if(argc!=4 || (strcmp(argv[3],\"close\") && strcmp(argv[3],\"hold\"))) return 41;\n  int ready[2]; if(pipe(ready)) return 42;\n  pid_t child=fork();if(child==-1)return 43;\n  if(child==0) {\n    close(ready[0]);if(setsid()==-1)_exit(44);\n    int control=open(argv[1],O_RDWR|O_NONBLOCK|O_NOFOLLOW);\n    int reply=open(argv[2],O_RDWR|O_NONBLOCK|O_NOFOLLOW);\n    if(control==-1||reply==-1)_exit(45);\n    close(0);if(!strcmp(argv[3],\"close\")){close(1);close(2);}\n    if(write(ready[1],\"r\",1)!=1)_exit(46);close(ready[1]);\n    double begin=seconds();if(begin<0)_exit(47);\n    for (;;) {\n      double now=seconds();if(now<begin||now-begin>=5)break;\n      struct pollfd p={.fd=control,.events=POLLIN};\n      if(poll(&p,1,20)>0&&(p.revents&POLLIN)) {\n        char command;if(read(control,&command,1)!=1)continue;\n        if(command=='p') {if(write(reply,\"a\",1)!=1)break;}\n        if(command=='q') {write(reply,\"q\",1);break;}\n      }\n    }\n    close(control);close(reply);_exit(0);\n  }\n  close(ready[1]);char byte;ssize_t count;\n  do {count=read(ready[0],&byte,1);} while(count==-1&&errno==EINTR);\n  close(ready[0]);return count==1&&byte=='r'?0:48;\n}\n"
+    }
+  },
+  "firstFailure": {
+    "exitCode": 1,
+    "stdout": "{\"outcome\":{\"kind\":\"resolved\"},\"signals\":[\"SIGTERM\"],\"nativeSignal\":\"SIGTERM\",\"escapedDescendantAnswered\":true,\"controlledQuitAcknowledged\":true}\nAssertionError [ERR_ASSERTION]: Signalled supervisor closure must not certify tree cleanup\n    at /private/tmp/6303-run-cave-supervisor-cancel.cjs:43:61 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 'resolved',\n  expected: 'resolved',\n  operator: 'notStrictEqual',\n  diff: 'simple'\n}\n",
+    "result": {
+      "outcome": {
+        "kind": "resolved"
+      },
+      "signals": [
+        "SIGTERM"
+      ],
+      "elapsedMs": 404.056875,
+      "childExitCode": null,
+      "childSignalCode": "SIGTERM",
+      "escapedDescendantAnswered": true,
+      "stdout": "",
+      "stderr": "COVEN_PROCESS_SUPERVISOR_V1 {\"event\":\"ready\",\"protocol\":\"coven.process-supervisor.v1\"}\n",
+      "request": {
+        "version": 1,
+        "program": "/tmp/6303-existing-provider-qux0ql5r/owned-cancel-fixture",
+        "args": [
+          "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-xa5sag0t/control",
+          "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-xa5sag0t/reply",
+          "hold"
+        ],
+        "cwd": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-xa5sag0t"
+      },
+      "profile": {
+        "case": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-xa5sag0t",
+        "binary": "/tmp/6303-existing-provider-qux0ql5r/target/debug/coven",
+        "fixture": "/tmp/6303-existing-provider-qux0ql5r/owned-cancel-fixture",
+        "workspace": "/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery",
+        "env": {
+          "HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-xa5sag0t/home",
+          "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-xa5sag0t/state",
+          "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-xa5sag0t/tmp/",
+          "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+          "LANG": "C",
+          "LC_ALL": "C"
+        }
+      },
+      "sourceSha256": "49028d781d0f9a8dd044614dea06a59f47c2177e6fd55e0e4f4c2b1b84211768",
+      "extractionSha256": "69e79f4734c9942f9d76248c4dab795462d0bc3ca42ba1cd61e7d31f88de9ba4",
+      "extractedSource": "export const COPILOT_PROCESS_TERMINATION_GRACE_MS = 400;\nconst CLOSED_SUPERVISORS = new WeakSet<ChildProcess>();\nfunction observeSupervisorClose(child: ChildProcess): void {\n  child.once(\"close\", () => CLOSED_SUPERVISORS.add(child));\n}\nfunction waitForChildClose(child: ChildProcess, timeoutMs: number): Promise<boolean> {\n  if (CLOSED_SUPERVISORS.has(child)) return Promise.resolve(true);\n  return new Promise((resolve) => {\n    let settled = false;\n    const settle = (closed: boolean) => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timer);\n      child.off(\"close\", onClose);\n      resolve(closed);\n    };\n    const onClose = () => {\n      CLOSED_SUPERVISORS.add(child);\n      settle(true);\n    };\n    const timer = setTimeout(() => settle(CLOSED_SUPERVISORS.has(child)), timeoutMs);\n    child.once(\"close\", onClose);\n  });\n}\nfunction processIsGone(error: unknown): boolean {\n  return typeof error === \"object\" && error !== null && \"code\" in error && error.code === \"ESRCH\";\n}\nfunction closeSupervisorOwnerInput(supervisor: ChildProcess): Promise<void> {\n  const input = supervisor.stdin;\n  if (!input || input.destroyed || input.writableEnded) return Promise.resolve();\n  return new Promise((resolve, reject) => {\n    let settled = false;\n    const settle = (error?: Error | null) => {\n      if (settled) return;\n      settled = true;\n      input.off(\"error\", onError);\n      if (error && !processIsGone(error) && (error as NodeJS.ErrnoException).code !== \"EPIPE\") {\n        reject(error);\n      } else {\n        resolve();\n      }\n    };\n    const onError = (error: Error) => settle(error);\n    input.once(\"error\", onError);\n    try {\n      input.end(() => settle());\n    } catch (error) {\n      settle(error instanceof Error ? error : new Error(\"could not close process-supervisor owner input\"));\n    }\n  });\n}\nexport async function terminateCopilotFlowProcessTree(\n  supervisor: ChildProcess,\n  dependencies: CopilotProcessTreeDependencies = {},\n): Promise<void> {\n  const graceMs = dependencies.graceMs ?? COPILOT_PROCESS_TERMINATION_GRACE_MS;\n  const waitForClose = dependencies.waitForClose ?? waitForChildClose;\n  if (CLOSED_SUPERVISORS.has(supervisor)) return;\n\n  await (dependencies.closeOwnerInput ?? closeSupervisorOwnerInput)(supervisor);\n  if (await waitForClose(supervisor, graceMs)) return;\n\n  // Node implements Windows ChildProcess.kill via TerminateProcess. That\n  // closes the supervisor's Job but does not give Cave a synchronous\n  // descendant-quiescence acknowledgement, so it is only an app-crash\n  // backstop\u2014not a successful user-cancel boundary.\n  if ((dependencies.platform ?? process.platform) === \"win32\") {\n    throw new Error(\"Coven process supervisor did not close after owner EOF\");\n  }\n\n  const signalSupervisor = dependencies.signalSupervisor ?? ((child, signal) => {\n    child.kill(signal);\n  });\n  if (CLOSED_SUPERVISORS.has(supervisor)) return;\n  try {\n    signalSupervisor(supervisor, \"SIGTERM\");\n  } catch (error) {\n    if (processIsGone(error) && CLOSED_SUPERVISORS.has(supervisor)) return;\n    throw error;\n  }\n  if (await waitForClose(supervisor, graceMs)) return;\n  throw new Error(\"Coven process supervisor did not close after EOF and TERM\");\n}\nexport {observeSupervisorClose};\n",
+      "controlledQuitAcknowledged": true
+    },
+    "scope": "Initial Node test process inherits tool environment; native target itself receives explicit temporary environment. No app/store module is loaded."
+  },
+  "qualification": {
+    "argv": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "/tmp/6303-run-cave-supervisor-cancel-final.cjs"
+    ],
+    "env": {
+      "HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-qualified-d_h0ahrm/home",
+      "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-qualified-d_h0ahrm/state",
+      "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-qualified-d_h0ahrm/tmp/",
+      "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exitCode": 1,
+    "stdout": "{\"outcome\":{\"kind\":\"resolved\"},\"signals\":[\"SIGTERM\"],\"nativeSignal\":\"SIGTERM\",\"escapedDescendantAnswered\":true,\"controlledQuitAcknowledged\":true}\nAssertionError [ERR_ASSERTION]: Signalled supervisor closure must not certify tree cleanup\n    at /private/tmp/6303-run-cave-supervisor-cancel-final.cjs:43:61 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 'resolved',\n  expected: 'resolved',\n  operator: 'notStrictEqual',\n  diff: 'simple'\n}\n",
+    "result": {
+      "outcome": {
+        "kind": "resolved"
+      },
+      "signals": [
+        "SIGTERM"
+      ],
+      "elapsedMs": 404.0278330000001,
+      "childExitCode": null,
+      "childSignalCode": "SIGTERM",
+      "escapedDescendantAnswered": true,
+      "stdout": "",
+      "stderr": "COVEN_PROCESS_SUPERVISOR_V1 {\"event\":\"ready\",\"protocol\":\"coven.process-supervisor.v1\"}\n",
+      "request": {
+        "version": 1,
+        "program": "/tmp/6303-existing-provider-qux0ql5r/owned-cancel-fixture",
+        "args": [
+          "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-qualified-d_h0ahrm/control",
+          "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-qualified-d_h0ahrm/reply",
+          "hold"
+        ],
+        "cwd": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-qualified-d_h0ahrm"
+      },
+      "profile": {
+        "case": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-qualified-d_h0ahrm",
+        "binary": "/tmp/6303-existing-provider-qux0ql5r/target/debug/coven",
+        "fixture": "/tmp/6303-existing-provider-qux0ql5r/owned-cancel-fixture",
+        "workspace": "/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery",
+        "env": {
+          "HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-qualified-d_h0ahrm/home",
+          "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-qualified-d_h0ahrm/state",
+          "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/runtime-cave-cancel-qualified-d_h0ahrm/tmp/",
+          "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+          "LANG": "C",
+          "LC_ALL": "C"
+        }
+      },
+      "sourceSha256": "49028d781d0f9a8dd044614dea06a59f47c2177e6fd55e0e4f4c2b1b84211768",
+      "extractionSha256": "69e79f4734c9942f9d76248c4dab795462d0bc3ca42ba1cd61e7d31f88de9ba4",
+      "extractedSource": "export const COPILOT_PROCESS_TERMINATION_GRACE_MS = 400;\nconst CLOSED_SUPERVISORS = new WeakSet<ChildProcess>();\nfunction observeSupervisorClose(child: ChildProcess): void {\n  child.once(\"close\", () => CLOSED_SUPERVISORS.add(child));\n}\nfunction waitForChildClose(child: ChildProcess, timeoutMs: number): Promise<boolean> {\n  if (CLOSED_SUPERVISORS.has(child)) return Promise.resolve(true);\n  return new Promise((resolve) => {\n    let settled = false;\n    const settle = (closed: boolean) => {\n      if (settled) return;\n      settled = true;\n      clearTimeout(timer);\n      child.off(\"close\", onClose);\n      resolve(closed);\n    };\n    const onClose = () => {\n      CLOSED_SUPERVISORS.add(child);\n      settle(true);\n    };\n    const timer = setTimeout(() => settle(CLOSED_SUPERVISORS.has(child)), timeoutMs);\n    child.once(\"close\", onClose);\n  });\n}\nfunction processIsGone(error: unknown): boolean {\n  return typeof error === \"object\" && error !== null && \"code\" in error && error.code === \"ESRCH\";\n}\nfunction closeSupervisorOwnerInput(supervisor: ChildProcess): Promise<void> {\n  const input = supervisor.stdin;\n  if (!input || input.destroyed || input.writableEnded) return Promise.resolve();\n  return new Promise((resolve, reject) => {\n    let settled = false;\n    const settle = (error?: Error | null) => {\n      if (settled) return;\n      settled = true;\n      input.off(\"error\", onError);\n      if (error && !processIsGone(error) && (error as NodeJS.ErrnoException).code !== \"EPIPE\") {\n        reject(error);\n      } else {\n        resolve();\n      }\n    };\n    const onError = (error: Error) => settle(error);\n    input.once(\"error\", onError);\n    try {\n      input.end(() => settle());\n    } catch (error) {\n      settle(error instanceof Error ? error : new Error(\"could not close process-supervisor owner input\"));\n    }\n  });\n}\nexport async function terminateCopilotFlowProcessTree(\n  supervisor: ChildProcess,\n  dependencies: CopilotProcessTreeDependencies = {},\n): Promise<void> {\n  const graceMs = dependencies.graceMs ?? COPILOT_PROCESS_TERMINATION_GRACE_MS;\n  const waitForClose = dependencies.waitForClose ?? waitForChildClose;\n  if (CLOSED_SUPERVISORS.has(supervisor)) return;\n\n  await (dependencies.closeOwnerInput ?? closeSupervisorOwnerInput)(supervisor);\n  if (await waitForClose(supervisor, graceMs)) return;\n\n  // Node implements Windows ChildProcess.kill via TerminateProcess. That\n  // closes the supervisor's Job but does not give Cave a synchronous\n  // descendant-quiescence acknowledgement, so it is only an app-crash\n  // backstop\u2014not a successful user-cancel boundary.\n  if ((dependencies.platform ?? process.platform) === \"win32\") {\n    throw new Error(\"Coven process supervisor did not close after owner EOF\");\n  }\n\n  const signalSupervisor = dependencies.signalSupervisor ?? ((child, signal) => {\n    child.kill(signal);\n  });\n  if (CLOSED_SUPERVISORS.has(supervisor)) return;\n  try {\n    signalSupervisor(supervisor, \"SIGTERM\");\n  } catch (error) {\n    if (processIsGone(error) && CLOSED_SUPERVISORS.has(supervisor)) return;\n    throw error;\n  }\n  if (await waitForClose(supervisor, graceMs)) return;\n  throw new Error(\"Coven process supervisor did not close after EOF and TERM\");\n}\nexport {observeSupervisorClose};\n",
+      "controlledQuitAcknowledged": true
+    },
+    "scope": "AST-extract exact actual helper, close observer/wait/input helpers and constants; append only test visibility export, erase types and execute in VM. No app stores initialized. Native pinned provider and owned target/FIFOs are real. Actual400ms default EOF wait then equivalent instrumented ChildProcess.kill(SIGTERM); helper resolves while escaped descendant answers. Expected safety assertion fails."
+  },
+  "review": {
+    "actor": "/root/review_6303_foundation",
+    "mode": "read-only source review; no runs or edits",
+    "finding": "P1 false acknowledgment confirmed by actual case. Full Flow treeProven/retirement success paths also need receipt-aware review, but full session bookkeeping was not executed here.",
+    "compatibilityCorrection": "Pinned native exit_like_process_supervisor_child resets handler and raises a cancellation or target signal. Legitimate orderly cleanup can therefore also yield signalCode. Rejecting all signals would refuse valid cleanup and does not provide an accurate terminal-proof classifier.",
+    "decision": "Do not implement a blanket signal heuristic as the final repair. Preserve actual failure and require authoritative provider terminal/containment evidence."
+  },
+  "scopeQuestion": {
+    "state": "pending",
+    "reason": "Current objective forbids Coven daemon changes; native shared provider repair needs scoped authorization/owner coordination. No missing answer is treated as approval."
+  },
+  "limits": [
+    "Actual termination helper only; full Flow session/store/ACTIVE_RUNS bookkeeping is statically reviewed, not runtime-proven.",
+    "TERM targets only the owned native ChildProcess handle. No arbitrary/group PID signal, real-user process discovery or user-state mutation. Descendant controlled quit acknowledged; its kernel exit/reap is not measured.",
+    "No native/daemon or Flow source edit, no actual Windows/Linux acceptance, and no repair of the other identity/normal-result failures."
+  ],
+  "inventoryEditFirstFailure": {
+    "cause": "unpackInventory materializes implicit unverified defaults; repacking them accidentally inflated explicit contracts from5 to56176.",
+    "restoration": "Before retry, restored byte-exact owned archived inventory after asserting file source/entry/dependency map equality; strip implicit defaults before packing and assert expected6before writing.",
+    "retainedArtifact": "/tmp/6303-flow-contract-inflated-first.json",
+    "retainedSha256": "bd8fecb7d86d94cdd75d1b62af7cfa1b858dcf30706f14970675ab9f27caa614",
+    "applicationSourceChanged": false
+  },
+  "fixtureSha256": "0b24146db0987a23dd334ed5c7f50f2fc3cb5d98b2237fd224b41d902d2a012e",
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 56176,
+      "invalid": [],
+      "unverified": 56175,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-validation-only; behavioral evidence must be reviewed separately"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 56176,
+      "invalid": [],
+      "unverified": 56175,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-validation-only; behavioral evidence must be reviewed separately"
+    }
+  },
+  "inventoryRecord": {
+    "id": "src/lib/server/flow-copilot-session.ts:16:1:capability-import:1",
+    "scope": "Module capability anchor for negative lifecycle evidence; not a verified spawn. All8dimensions remain unverified.",
+    "explicitReviewRecords": 6
+  }
+}

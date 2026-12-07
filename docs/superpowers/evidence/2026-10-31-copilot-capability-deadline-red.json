@@ -1,0 +1,40 @@
+{
+  "status": "controlled-version-process-deadline-counterexamples-not-repaired",
+  "observedAt": "2026-10-31T10:11:44.215309+00:00",
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "/tmp/6303-copilot-capability-deadline-red.mjs"
+  ],
+  "sourceSha256": {
+    "src/lib/server/copilot-capability-probe.ts": "7117fae029203a69c54d7e3bd5cd55392c68f9d30542660cfb9fdf06c5c48b12",
+    "src/lib/copilot-stream.ts": "dd4d836c45ef111837367d8b3c8716abb13a19f1886665161502b28f23bff0a3"
+  },
+  "reproductionSource": "import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createHash} from 'node:crypto';import {createRequire} from 'node:module';import {createContext,runInContext} from 'node:vm';import {EventEmitter} from 'node:events';import {PassThrough} from 'node:stream';import test from 'node:test';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery',require=createRequire(root+'/package.json'),ts=require('typescript'),{transformSync}=require('esbuild');\nconst files=['src/lib/server/copilot-capability-probe.ts','src/lib/copilot-stream.ts'];const before=new Map(files.map(f=>[f,readFileSync(root+'/'+f)]));const hash=b=>createHash('sha256').update(b).digest('hex');\nfunction select(file,names){const source=before.get(file).toString('utf8'),ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true);const selected=ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&names.includes(n.name?.text));assert.equal(selected.length,names.length);return selected.map(n=>n.getText(ast)).join('\\n');}\nfunction harness(elapsed){let clock=1000;const module={exports:{}};let calls=0,child;const timers=new Map();let next=0;const context=createContext({module,exports:module.exports,Buffer,Map,Date,Promise,COPILOT_NO_AUTO_UPDATE_ARG:'--no-auto-update',CACHE_MS:300000,VERSION_PROCESS_TIMEOUT_MS:30000,cache:new Map(),SEMVER_TOKEN:'(?:0|[1-9]\\\\d*)\\\\.(?:0|[1-9]\\\\d*)\\\\.(?:0|[1-9]\\\\d*)',copilotLaunchProbeFailureAvailability:()=>({state:'unknown',runner:'copilot'}),setTimeout(fn,ms){const handle={id:++next,unref(){}};timers.set(handle,{fn,ms});return handle;},clearTimeout(handle){timers.delete(handle);}});\nconst text=select(files[0],['identityBeforeDeadline','probeCopilotCapability'])+'\\n'+select(files[1],['parseRuntimeClientVersion']);runInContext(transformSync(text,{loader:'ts',format:'cjs'}).code,context);\nreturn {async run(chunks,streamError){const result=module.exports.probeCopilotCapability('owned-fixture',{now:()=>clock,binaryIdentity:async()=> 'owned-fixture-identity',resolveRuntimeLaunch:async()=>({env:{PATH:''},command:'owned-fixture',fixedArgs:[],requiredFiles:[],deadline:clock+5000,availability:{state:'ready',runner:'copilot'}}),spawnImpl(){calls++;child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>true;queueMicrotask(()=>{for(const chunk of chunks)child.stdout.write(chunk);if(streamError){try{child[streamError].emit('error',new Error('synthetic stream fault'));}catch(error){child.emittedFault=error;}}child.stdout.end();child.stderr.end();clock+=elapsed;child.emit('close',0);});return child;}});return {value:await result,emittedFault:child?.emittedFault,timers:timers.size,calls};}};}\n\nconst banner=Buffer.from('GitHub Copilot CLI 1.0.75.\\n');\nfor(const [name,elapsed,expected] of [['timely',29999,'1.0.75'],['equal-deadline',30000,null],['late-close',30001,null]])test('version process '+name+' admission',async()=>{const r=await harness(elapsed).run([banner]);assert.equal(r.value.version,expected,'successful close must respect the version-process elapsed budget even before its delayed timer callback');assert.equal(r.timers,0);});\ntest('controlled audit leaves production sources unchanged',()=>{for(const f of files)assert.equal(hash(readFileSync(root+'/'+f)),hash(before.get(f)));});\n",
+  "reproductionSourceSha256": "48f25f8a8080183c2b0c8538a64b61a19dc5ac538dbab38a595a63d608a6f9be",
+  "red": {
+    "exitCode": 1,
+    "tests": 4,
+    "pass": 2,
+    "fail": 2,
+    "cancelled": 0,
+    "skipped": 0,
+    "stdout": "TAP version 13\n# Subtest: version process timely admission\nok 1 - version process timely admission\n  ---\n  duration_ms: 48.976542\n  type: 'test'\n  ...\n# Subtest: version process equal-deadline admission\nnot ok 2 - version process equal-deadline admission\n  ---\n  duration_ms: 10.990042\n  type: 'test'\n  location: '/private/tmp/6303-copilot-capability-deadline-red.mjs:10:122'\n  failureType: 'testCodeFailure'\n  error: |-\n    successful close must respect the version-process elapsed budget even before its delayed timer callback\n    \n    '1.0.75' !== null\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: ~\n  actual: '1.0.75'\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-copilot-capability-deadline-red.mjs:10:226)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: version process late-close admission\nnot ok 3 - version process late-close admission\n  ---\n  duration_ms: 5.902291\n  type: 'test'\n  location: '/private/tmp/6303-copilot-capability-deadline-red.mjs:10:122'\n  failureType: 'testCodeFailure'\n  error: |-\n    successful close must respect the version-process elapsed budget even before its delayed timer callback\n    \n    '1.0.75' !== null\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: ~\n  actual: '1.0.75'\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-copilot-capability-deadline-red.mjs:10:226)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: controlled audit leaves production sources unchanged\nok 4 - controlled audit leaves production sources unchanged\n  ---\n  duration_ms: 0.52625\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 2\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 226.758625\n"
+  },
+  "rootCause": "Version-process close clears the timer and parses successful output without checking elapsed process budget; a delayed timer callback can lose to close/result/cache admission. Discovery deadline is independently checked before spawn and intentionally is not the version-process deadline.",
+  "controls": [
+    "29999ms elapsed permits valid banner",
+    "source files unchanged"
+  ],
+  "counterexamples": [
+    "30000ms elapsed accepts valid version",
+    "30001ms elapsed accepts valid version"
+  ],
+  "limits": [
+    "Exact production functions extracted via TypeScript AST and transpiled; timer callbacks intentionally delayed and injected now advanced to model event-loop delay.",
+    "No actual elapsed 30-second native run, installed Copilot, Vault, user state, subprocess, cancellation or OS scheduler proof.",
+    "Timer callback itself and descendants are not qualified.",
+    "No product repair, existing output-design approval or runtime dimension promotion."
+  ]
+}

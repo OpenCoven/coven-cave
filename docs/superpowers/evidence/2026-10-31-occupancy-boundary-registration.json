@@ -1,0 +1,67 @@
+{
+  "registration": {
+    "exitCode": 0,
+    "discovered": 65747,
+    "invalid": [],
+    "unverified": 65731,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "discovered": 65747,
+    "invalid": [],
+    "unverified": 65731,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "inventorySummary": {
+    "obligations": 65747,
+    "sourceUnits": 4835,
+    "wrapperRecords": 9459,
+    "explicitReviewRecords": 52,
+    "preservedPriorContracts": 50,
+    "preservedSourceOnlyWitnesses": 16,
+    "newRecords": [
+      {
+        "boundaryId": "daemon-occupancy-default-local-connect",
+        "id": "src/lib/daemon-socket-occupancy.ts:58:69:call:1",
+        "file": "src/lib/daemon-socket-occupancy.ts",
+        "capability": "net.connect",
+        "sourceHash": "ec91aa687eb40ac6b9f7051bd0646a2014b7d854f5a0f627d906ad5e61f7cef5",
+        "dependencyHash": "013d8dc83e60db460c510f30e6520c1149c7fe2e565ad4e0ae185dead697c96d"
+      },
+      {
+        "boundaryId": "daemon-occupancy-connect-admission",
+        "id": "src/lib/daemon-socket-occupancy.ts:84:16:call:1",
+        "file": "src/lib/daemon-socket-occupancy.ts",
+        "capability": "local-wrapper:Identifier => net.connect",
+        "sourceHash": "ec91aa687eb40ac6b9f7051bd0646a2014b7d854f5a0f627d906ad5e61f7cef5",
+        "dependencyHash": "013d8dc83e60db460c510f30e6520c1149c7fe2e565ad4e0ae185dead697c96d"
+      }
+    ],
+    "unverified": 65731,
+    "invalid": [],
+    "drift": {
+      "missing": 0,
+      "changed": 0,
+      "removed": 0
+    },
+    "manifestSha256": "c2f627ef85773a9aabe983a95f9ccdf35c92e8114c52efbbb460b3d2a41541bf",
+    "metadataRefinement": "Default connector is source-scoped; injected connector remains delegation, not process-absence proof."
+  },
+  "manifestSha256": "c2f627ef85773a9aabe983a95f9ccdf35c92e8114c52efbbb460b3d2a41541bf",
+  "reconciliationSource": "import fs from'node:fs';import assert from'node:assert/strict';import{createHash}from'node:crypto';import{createRequire}from'node:module';import{discoverBoundaries,unpackInventory,packInventory,compareInventory,auditContracts,CONTRACT_DIMENSIONS}from'/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.mjs';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery',manifest=root+'/scripts/process-boundary-inventory.json',prior=JSON.parse(fs.readFileSync(manifest)),old=new Map(unpackInventory(prior).map(r=>[r.id,r])),fresh=discoverBoundaries(root),current=new Map(fresh.map(r=>[r.id,r])),sha=b=>createHash('sha256').update(b).digest('hex');assert.equal(Object.keys(prior.contracts).length,50);let positives=0;\nfor(const[id,c]of Object.entries(prior.contracts)){const before=old.get(id),target=current.get(id);assert.ok(target);assert.equal(before.capability,target.capability);assert.equal(before.sourceHash,target.sourceHash);assert.equal(before.dependencyHash,target.dependencyHash);target.contract=c;if(c.status==='verified')positives++;}\nconst require=createRequire(root+'/package.json'),ts=require('typescript'),file='src/lib/daemon-socket-occupancy.ts',ast=ts.createSourceFile(file,fs.readFileSync(root+'/'+file,'utf8'),ts.ScriptTarget.Latest,true),targets=[];for(const[name,boundaryId]of[['connect','daemon-occupancy-default-local-connect'],['connectImpl','daemon-occupancy-connect-admission']]){const calls=[];function walk(n){if(ts.isCallExpression(n)&&ts.isIdentifier(n.expression)&&n.expression.text===name)calls.push(n);ts.forEachChild(n,walk);}walk(ast);assert.equal(calls.length,1);const p=ast.getLineAndCharacterOfPosition(calls[0].getStart(ast)),target=fresh.find(r=>r.file===file&&r.line===p.line+1&&r.column===p.character+1&&r.kind==='call');assert.ok(target);assert.ok(!Object.hasOwn(prior.contracts,target.id));targets.push({boundaryId,target});}\nconst receipt='docs/superpowers/evidence/2026-10-31-occupancy-boundary-qualification.json',evidence=JSON.parse(fs.readFileSync(root+'/'+receipt));for(const[f,h]of Object.entries(evidence.sourceSha256))assert.equal(sha(fs.readFileSync(root+'/'+f)),h);evidence.records=targets.map(({boundaryId,target:r})=>({boundaryId,id:r.id,file:r.file,capability:r.capability,sourceHash:r.sourceHash,dependencyHash:r.dependencyHash}));fs.writeFileSync(root+'/'+receipt,JSON.stringify(evidence,null,2)+'\\n');\nfor(const{boundaryId,target:r}of targets)r.contract={status:'unverified',owner:'session:01a18246-6c55-7db3-be82-422e99b714fe',boundaryId,candidateSourceHash:r.sourceHash,candidateDependencyHash:r.dependencyHash,reason:'Scoped controlled and real owned-Darwin occupancy observations; full runtime/platform and connected-owner guarantees remain unqualified.',historicalContract:r.contract,supportingEvidence:{receipt,receiptSha256:sha(fs.readFileSync(root+'/'+receipt)),command:evidence.command.join(' '),platform:'Darwin UDS and controlled seams only; no actual Windows acceptance'},dimensions:Object.fromEntries(CONTRACT_DIMENSIONS.map(d=>[d,{status:'unverified',reason:evidence.dimensions[d],supportingTests:[]}]))};\nconst packed=packInventory(fresh);assert.equal(Object.keys(packed.contracts).length,52);const files=packed.files;delete packed.files;const header=JSON.stringify(packed,null,2);fs.writeFileSync(manifest,header.slice(0,-2)+',\\n  \"files\": {\\n'+Object.entries(files).map(([f,v])=>'    '+JSON.stringify(f)+':'+JSON.stringify(v)).join(',\\n')+'\\n  }\\n}\\n');const stored=unpackInventory(JSON.parse(fs.readFileSync(manifest))),again=discoverBoundaries(root),drift=compareInventory(again,stored),audit=auditContracts(again,stored,{evidenceRoot:root});assert.equal(audit.invalid.length,0);assert.ok(Object.values(drift).every(v=>v.length===0));const summary={obligations:again.length,sourceUnits:Object.keys(files).length,wrapperRecords:again.filter(r=>r.capability.startsWith('local-wrapper:')).length,explicitReviewRecords:52,preservedPriorContracts:50,preservedSourceOnlyWitnesses:positives,newRecords:evidence.records,unverified:audit.unverified.length,invalid:audit.invalid,drift:Object.fromEntries(Object.entries(drift).map(([k,v])=>[k,v.length])),manifestSha256:sha(fs.readFileSync(manifest))};fs.writeFileSync('/tmp/6303-occupancy-registration-summary.json',JSON.stringify(summary,null,2)+'\\n');console.log(JSON.stringify(summary));\n",
+  "baselineSnapshotDigest": "13a86243bd71eaef60d8b06399c22aaa36566e37989750019e5a04fbeced7518",
+  "metadataRefinement": "Default connector body is source-scoped; injected connectors remain delegation obligations. Both receipt references were rebound and canonical gates run afterward. No source/test changed.",
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

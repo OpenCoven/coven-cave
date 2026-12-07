@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "status": "supporting-evidence-only",
+  "boundary": "codex-oauth-port-preflight",
+  "base": "53c726c66d31bdbb45f7fba88d4f60d55ceb8872",
+  "sourceSha256": {
+    "src/lib/server/codex-oauth-port.ts": "8a8249c877da93e5bc82d2d466822185b8ccc6cb4bd9a550decab76ce5e7dd7c",
+    "src/lib/server/codex-oauth-port.behavior.test.ts": "b102df49ed73d51a8b0cdcd3792be5b06efe2de0b9aef21dc63c27727fa2edad",
+    "src/app/api/onboarding/codex-port-preflight/route.ts": "03a74a79111d5d1a84aba1ca2f37dc9aa66a77d895914f79ea14c3a04c17a054",
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts": "06b7f675f6759973f74bcfc9c5dee39e32041636e716a239a944d92ccb3a1368",
+    "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+    "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1",
+    "tsconfig.json": "df31c428fb6341fad432a85af424a3cc89939854103e16f87a462743f91e6e1d",
+    ".github/workflows/windows-startup.yml": "520750bdccc0d1ed7ebf6cfe87aa4c92b7304acd1394fc46b92c378804de33f5"
+  },
+  "sourceUnchangedDuringRun": true,
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "src/lib/server/codex-oauth-port.behavior.test.ts",
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts"
+  ],
+  "startedAt": "2026-10-30T08:50:29.247230+00:00",
+  "finishedAt": "2026-10-30T08:50:29.451818+00:00",
+  "platform": "Darwin",
+  "actualWindowsExecuted": false,
+  "tests": 20,
+  "testNames": [
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts",
+    "OAuth port bind EPERM cannot certify a free port",
+    "OAuth port bind EADDRNOTAVAIL cannot certify a free port",
+    "OAuth port bind ENOBUFS cannot certify a free port",
+    "OAuth port synchronous listen failure remains unavailable without rejecting",
+    "A codex-looking descriptor alone cannot authorize terminating a port holder",
+    "OAuth preflight response explains unverified ownership for a codex-looking holder",
+    "OAuth port close success certifies a free port",
+    "OAuth port close failure stays unavailable",
+    "OAuth port deadline is bounded and cannot certify freedom on late close",
+    "OAuth port close-deadline is bounded and cannot certify freedom on late close",
+    "OAuth port overdue-close is bounded and cannot certify freedom on late close",
+    "OAuth port abort is bounded and cannot certify freedom on late close",
+    "OAuth port pre-abort is bounded and cannot certify freedom on late close",
+    "OAuth preflight pre-abort cancellation stops further probing and ignores late results",
+    "OAuth preflight lsof cancellation stops further probing and ignores late results",
+    "OAuth preflight ps cancellation stops further probing and ignores late results",
+    "OAuth preflight POST forwards its request signal",
+    "OAuth holder PID output requires one complete positive uint32 decimal record",
+    "OAuth process descriptor rejects invalid PID selectors before invoking ps"
+  ],
+  "exitCode": 0,
+  "stdoutSha256": "9325bd59bff35f5f5d62ce437b02e3a49aa3a0700a97a734042370ccc031bfce",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "coverage": "actual helper/route code with synthetic net, process and NextResponse edges; no real auth, bind, process lookup or signals",
+  "residuals": [
+    "Synthetic route-to-bind/lookup signal forwarding, late-result refusal and helper deadlines pass; native cancellation/cleanup and lifecycle timing remain unqualified.",
+    "PID parsing/selector validation pass controlled cases; lsof/ps environment, output bounds and native executable provenance remain unqualified.",
+    "Native OS/Windows behavior and endpoint ownership/ACL are not qualified by mocks.",
+    "No owned-process receipt exists; this preflight no longer terminates holders."
+  ]
+}

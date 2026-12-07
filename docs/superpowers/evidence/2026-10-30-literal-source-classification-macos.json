@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "status": "supporting-static-classification-evidence-only",
+  "sourceSha256": {
+    "scripts/process-boundary-rust/src/main.rs": "a06c50f09400e1f30a078cabcbb5a7b74a8a11c4c334c7ab69f356b5d0a7b282",
+    "scripts/process-boundary-rust/Cargo.toml": "f61b44398ff8d0a4a2a020b30844bc176bcb0dfb8d4dbe639c1e6baf9a643f02",
+    "scripts/process-boundary-rust/Cargo.lock": "8f924599361b4745c3d48e55f29c91b8fe948ed2aef5977134fe8e9804583a84",
+    "scripts/process-boundary-inventory.mjs": "d93ad11109e5a7ccfe83da221479783ffd729d459d8a9ad65d1267f27909c84b",
+    "scripts/process-boundary-inventory.test.mjs": "e9dcb5b745723aceeeca95f8db5cb24a961d9548d2207a2c4bf4f941f6d3799f",
+    "scripts/process-boundary-javascript-graph.mjs": "54a475433765a6ff58ae5d813a70fe51611a0c61808ddd59be3bbe675ed566a3",
+    "scripts/process-boundary-python.py": "c6bf24016d316e1d82f06d665484f88450f54212d8ad19a4f5f7c30539cca3a1",
+    ".github/workflows/ci.yml": "7b553ce0e7d86051c9a22cf927f2fab65432f265ad383a121e7bb82b345788ec",
+    "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+    "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1",
+    "tsconfig.json": "df31c428fb6341fad432a85af424a3cc89939854103e16f87a462743f91e6e1d"
+  },
+  "sourceUnchangedDuringRun": true,
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "scripts/process-boundary-inventory.test.mjs"
+  ],
+  "environment": {
+    "COVEN_BOUNDARY_REQUIRE_RUST": "1"
+  },
+  "startedAt": "2026-10-30T10:09:21.438838+00:00",
+  "finishedAt": "2026-10-30T10:09:27.108577+00:00",
+  "exitCode": 0,
+  "counts": {
+    "tests": 57,
+    "pass": 57,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "testNames": [
+    "renamed process imports and multi-hop wrappers retain the primitive call",
+    "relative wrapper consumers are source-bound unresolved obligations",
+    "cross-file wrapper calls are individually discovered through local aliases",
+    "barrels, default wrappers and namespaces preserve a multi-file call chain",
+    "static CommonJS and await-import consumers retain wrapper calls",
+    "cycles terminate and callee edits invalidate unchanged wrapper consumers",
+    "wrapper review records bind the dependency closure separately from the caller source",
+    "side-effect imports, namespace exports and bare loads seal their runtime dependencies",
+    "namespace aliases and destructuring retain indirect member calls",
+    "inline wrapper inventory never copies command or credential literals from its expression",
+    "exhausted graph propagation retains an unresolved obligation for every source unit",
+    "one fanout cannot overshoot the capability propagation budget",
+    "the Cave alias configuration is source-bound and sealed into wrapper reviews",
+    "declared exact and wildcard compiler aliases resolve only to scanned source",
+    "local dynamic imports, require and import-equals retain unresolved delegation",
+    "capabilities in JS containers cannot silently lose their obligations",
+    "executable HTML and native launch configuration require review",
+    "package scripts, native configuration and dependency manifests cannot disappear as inert data",
+    "the generated catalogue is excluded from its own source hash denominator",
+    "JSON package lifecycle and platform Tauri hooks have individual source positions without executing them",
+    "malformed JSON and non-string command shapes remain explicit unresolved obligations",
+    "the standalone server source entrypoint stays in the denominator",
+    "namespace, require, destructuring and computed access cannot disappear",
+    "dynamic imports, capability escapes and reassignment require review",
+    "import-equals and aliased require/createRequire retain load and spawn",
+    "destructuring assignment and exported capability references are obligations",
+    "promisified launchers, aliased eval and listener handles remain visible",
+    "aliased builtin loaders and destructured socket constructors are visible",
+    "generated-directory names cannot hide source under a different location",
+    "foreign, extensionless and unknown executable sources stay in denominator",
+    "Python AST discovery follows aliases and records indirect/dynamic operations",
+    "Python container storage and returned capabilities remain obligations",
+    "Rust bridge retains cfg paths or a missing-helper obligation; native lane requires the helper",
+    "Rust parser replies bind current helper inputs and reject unknown source units",
+    "source and removed rows invalidate recorded inventory; output deterministic",
+    "comments and inert strings are not calls; no repository source is executed",
+    "unclassified JS source cannot disappear from the source drift catalogue",
+    "unclassified Python source also retains a review obligation",
+    "symlinked files and directories are obligations without following targets",
+    "registered discovery cannot count as a proven contract",
+    "duplicate IDs and mismatched source cannot pass a contract audit",
+    "compact file catalogue retains every source/position and pending contract",
+    "Shell bridge enumerates sh/bash and extensionless shell entrypoints or retains missing-parser obligations",
+    "Shell records remain source-bound across nested and malformed command changes",
+    "Executable bits and shebangs cannot hide source behind an inert extension",
+    "CLI rejects surplus proof flags instead of silently running registration only",
+    "C native calls and platform branches need individual candidates or explicit parser absence",
+    "PowerShell commands, dynamic invocation and member calls need individual records",
+    "BOM-marked UTF16 PowerShell source retains byte hashes and individual commands",
+    "Malformed PowerShell encodings remain explicit obligations rather than disappearing",
+    "all-not-applicable records cannot silently qualify runtime boundaries",
+    "non-boundary classification needs separate evidence and cannot discharge unresolved discovery",
+    "closed literal and erased-type modules retain a distinct reviewable source witness",
+    "literal witnesses exclude executable metadata, shebangs, malformed bytes and parse recovery",
+    "literal witnesses do not discharge functions, imports, spreads, getters or ambient values",
+    "closed literal source records require non-boundary disposition",
+    "compiler directives cannot hide delegation behind literal statements"
+  ],
+  "stdoutSha256": "88b1cdf5dcfd7b2f467f8a0f44ac5a8672d690806e142927eff592b7ebdbef68",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "nodeVersion": "v24.22.0",
+  "actualWindowsExecuted": false,
+  "nativeParserSha256": "a2ea6a6593a7b575011e9aa694b0fe65ac984b5dbf1f4c1b36ef4386d95d0540",
+  "reusedNativeHelperEvidence": {
+    "receipt": "docs/superpowers/evidence/2026-10-30-native-characterization-macos.json",
+    "receiptSha256": "529c964f17b4e6bd4fe9bef66e04bc38ece016bbbc876a0b71435a283a20f372",
+    "reusedOnly": "27 Rust-native helper tests, unchanged source/manifest/lock/executable; old scanner inputs are historical",
+    "unchangedSourceSha256": {
+      "scripts/process-boundary-rust/src/main.rs": "a06c50f09400e1f30a078cabcbb5a7b74a8a11c4c334c7ab69f356b5d0a7b282",
+      "scripts/process-boundary-rust/Cargo.toml": "f61b44398ff8d0a4a2a020b30844bc176bcb0dfb8d4dbe639c1e6baf9a643f02",
+      "scripts/process-boundary-rust/Cargo.lock": "8f924599361b4745c3d48e55f29c91b8fe948ed2aef5977134fe8e9804583a84"
+    }
+  },
+  "firstFailures": {
+    "initial": {
+      "stdoutSha256": "6df0c90f3b9f8acaf7d0a912e961b4a513caada69f7d0495a20aceca93bdb785",
+      "stdout": "\u2716 closed literal and erased-type modules retain a distinct reviewable source witness (20.5215ms)\n\u2714 literal witnesses exclude executable metadata, shebangs, malformed bytes and parse recovery (12.983042ms)\n\u2714 literal witnesses do not discharge functions, imports, spreads, getters or ambient values (26.700459ms)\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 2\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 269.395333\n\n\u2716 failing tests:\n\ntest at scripts/process-boundary-inventory.test.mjs:637:1\n\u2716 closed literal and erased-type modules retain a distinct reviewable source witness (20.5215ms)\n  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n  \n    assert.ok(rows.some((row) => row.kind === \"data-review\" && row.capability === \"javascript-closed-literal-source\"))\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.test.mjs:642:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.start (node:internal/test_runner/test:1262:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }\n"
+    },
+    "compilerDirective": {
+      "stdoutSha256": "5f4ce7f471a75651a5e08f3902f4fd41c7ee7378a5a4e61fa7198510aa3582ee",
+      "stdout": "\u2716 compiler directives cannot hide delegation behind literal statements (38.679333ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 247.555833\n\n\u2716 failing tests:\n\ntest at scripts/process-boundary-inventory.test.mjs:691:1\n\u2716 compiler directives cannot hide delegation behind literal statements (38.679333ms)\n  AssertionError [ERR_ASSERTION]: /// <amd-dependency path=\"./launch\" />\n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.test.mjs:698:12)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.start (node:internal/test_runner/test:1262:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }\n"
+    },
+    "pragmaFixtureRetry": {
+      "stdoutSha256": "74d78429499f85fad945f8487868c0753fd226b7db72878e9df5cec33be3a477",
+      "stdout": "\u2714 renamed process imports and multi-hop wrappers retain the primitive call (16.690125ms)\n\u2714 relative wrapper consumers are source-bound unresolved obligations (5.310833ms)\n\u2714 cross-file wrapper calls are individually discovered through local aliases (5.72425ms)\n\u2714 barrels, default wrappers and namespaces preserve a multi-file call chain (3.942875ms)\n\u2714 static CommonJS and await-import consumers retain wrapper calls (4.005875ms)\n\u2714 cycles terminate and callee edits invalidate unchanged wrapper consumers (4.604166ms)\n\u2714 wrapper review records bind the dependency closure separately from the caller source (2.99475ms)\n\u2714 side-effect imports, namespace exports and bare loads seal their runtime dependencies (10.8765ms)\n\u2714 namespace aliases and destructuring retain indirect member calls (2.259917ms)\n\u2714 inline wrapper inventory never copies command or credential literals from its expression (1.752ms)\n\u2714 exhausted graph propagation retains an unresolved obligation for every source unit (0.50275ms)\n\u2714 one fanout cannot overshoot the capability propagation budget (0.304167ms)\n\u2714 the Cave alias configuration is source-bound and sealed into wrapper reviews (3.899167ms)\n\u2714 declared exact and wildcard compiler aliases resolve only to scanned source (2.95025ms)\n\u2714 local dynamic imports, require and import-equals retain unresolved delegation (7.498417ms)\n\u2714 capabilities in JS containers cannot silently lose their obligations (2.549833ms)\n\u2714 executable HTML and native launch configuration require review (1.925666ms)\n\u2714 package scripts, native configuration and dependency manifests cannot disappear as inert data (4.161708ms)\n\u2714 the generated catalogue is excluded from its own source hash denominator (2.620667ms)\n\u2714 JSON package lifecycle and platform Tauri hooks have individual source positions without executing them (2.076083ms)\n\u2714 malformed JSON and non-string command shapes remain explicit unresolved obligations (2.692208ms)\n\u2714 the standalone server source entrypoint stays in the denominator (2.032833ms)\n\u2714 namespace, require, destructuring and computed access cannot disappear (2.62375ms)\n\u2714 dynamic imports, capability escapes and reassignment require review (1.70725ms)\n\u2714 import-equals and aliased require/createRequire retain load and spawn (3.678916ms)\n\u2714 destructuring assignment and exported capability references are obligations (1.850958ms)\n\u2714 promisified launchers, aliased eval and listener handles remain visible (2.127541ms)\n\u2714 aliased builtin loaders and destructured socket constructors are visible (2.313333ms)\n\u2714 generated-directory names cannot hide source under a different location (9.113542ms)\n\u2714 foreign, extensionless and unknown executable sources stay in denominator (47.203208ms)\n\u2714 Python AST discovery follows aliases and records indirect/dynamic operations (39.269ms)\n\u2714 Python container storage and returned capabilities remain obligations (39.197208ms)\n\u2714 Rust bridge retains cfg paths or a missing-helper obligation; native lane requires the helper (7.231917ms)\n\u2714 Rust parser replies bind current helper inputs and reject unknown source units (0.46175ms)\n\u2714 source and removed rows invalidate recorded inventory; output deterministic (3.434ms)\n\u2714 comments and inert strings are not calls; no repository source is executed (2.130125ms)\n\u2714 unclassified JS source cannot disappear from the source drift catalogue (2.070375ms)\n\u2714 unclassified Python source also retains a review obligation (38.91075ms)\n\u2714 symlinked files and directories are obligations without following targets (2.168667ms)\n\u2714 registered discovery cannot count as a proven contract (1.946791ms)\n\u2714 duplicate IDs and mismatched source cannot pass a contract audit (1.498167ms)\n\u2714 compact file catalogue retains every source/position and pending contract (2.611375ms)\n\u2714 Shell bridge enumerates sh/bash and extensionless shell entrypoints or retains missing-parser obligations (8.005459ms)\n\u2714 Shell records remain source-bound across nested and malformed command changes (13.087917ms)\n\u2714 Executable bits and shebangs cannot hide source behind an inert extension (8.219958ms)\n\u2714 CLI rejects surplus proof flags instead of silently running registration only (179.422417ms)\n\u2714 C native calls and platform branches need individual candidates or explicit parser absence (7.708333ms)\n\u2714 PowerShell commands, dynamic invocation and member calls need individual records (7.030875ms)\n\u2714 BOM-marked UTF16 PowerShell source retains byte hashes and individual commands (8.096833ms)\n\u2714 Malformed PowerShell encodings remain explicit obligations rather than disappearing (2.023667ms)\n\u2714 all-not-applicable records cannot silently qualify runtime boundaries (0.185875ms)\n\u2714 non-boundary classification needs separate evidence and cannot discharge unresolved discovery (0.399292ms)\n\u2714 closed literal and erased-type modules retain a distinct reviewable source witness (20.837125ms)\n\u2714 literal witnesses exclude executable metadata, shebangs, malformed bytes and parse recovery (12.000083ms)\n\u2714 literal witnesses do not discharge functions, imports, spreads, getters or ambient values (20.899917ms)\n\u2714 closed literal source records require non-boundary disposition (0.163791ms)\n\u2716 compiler directives cannot hide delegation behind literal statements (20.064625ms)\n\u2139 tests 57\n\u2139 suites 0\n\u2139 pass 56\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 817.7045\n\n\u2716 failing tests:\n\ntest at scripts/process-boundary-inventory.test.mjs:691:1\n\u2716 compiler directives cannot hide delegation behind literal statements (20.064625ms)\n  AssertionError [ERR_ASSERTION]: // @jsxImportSource ./launch\n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.test.mjs:698:12)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n      at Test.postRun (node:internal/test_runner/test:1542:19)\n      at Test.run (node:internal/test_runner/test:1467:12)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }\n"
+    }
+  },
+  "residuals": [
+    "data-review is pending by default, never automatic qualification.",
+    "Only supported closed literal/type syntax is eligible; source/directive/dynamic/symlink obligations remain unresolved.",
+    "Compiler-directive P2 was fixed; one test retry corrected an unrecognized single-line JSX pragma into the actual supported block pragma.",
+    "Source-only classification does not qualify consumers, emitted applications or process/platform behavior."
+  ]
+}

@@ -22,6 +22,7 @@ const RUN_ATTEMPT = 3;
 const ATTEMPT_STARTED_AT = "2026-08-29T10:00:00Z";
 const FRESH_STARTED_AT = "2026-08-29T10:01:00Z";
 const EVIDENCE_JOB_NAMES = [
+  "Process and endpoint boundary proof",
   "Select validation",
   "iOS build",
   "Frontend bundle",
@@ -92,10 +93,25 @@ function cli(input, overrides = {}) {
       values.runBaseSha,
       "--live-base-sha",
       values.liveBaseSha,
+      ...(values.requiredJobNames?.[0] ? ["--required-job", values.requiredJobNames[0]] : []),
     ],
     { input: JSON.stringify(input), encoding: "utf8" },
   );
 }
+
+test("required boundary proof evidence cannot be absent or carried forward", () => {
+  const name = "Process and endpoint boundary proof";
+  const required = context({ requiredJobNames: [name] });
+  assert.ok(staleEvidence([job("Select validation")], required).some((reason) => reason.includes(name)), "missing proof cannot be covered by another green job");
+  assert.ok(staleEvidence([job("Select validation"), job(name, { attempt: RUN_ATTEMPT - 1 })], required).some((reason) => reason.includes(name)), "a carried-forward proof is stale");
+  assert.deepEqual(staleEvidence([job("Select validation"), job(name)], required), []);
+});
+
+test("CLI required boundary proof rejects an omitted job with other fresh evidence present", () => {
+  const result = cli([job("Select validation")], { requiredJobNames: ["Process and endpoint boundary proof"] });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Process and endpoint boundary proof/);
+});
 
 test("each validation and E2E leg is retained by its exact job name", () => {
   const jobs = EVIDENCE_JOB_NAMES.map((name, index) => job(name, {
@@ -104,7 +120,7 @@ test("each validation and E2E leg is retained by its exact job name", () => {
   }));
   const latest = latestEvidenceJobs(jobs);
 
-  assert.equal(latest.size, 20);
+  assert.equal(latest.size, 21);
   assert.deepEqual([...latest.keys()], EVIDENCE_JOB_NAMES);
   assert.deepEqual(staleEvidence(jobs, context()), [
     `Frontend E2E (agentic) reported head ${OTHER_HEAD}; expected workflow head ${EXPECTED_HEAD}`,
@@ -425,6 +441,7 @@ test("missing or malformed required CLI metadata is a usage error", () => {
 
 test("evidence prefixes match every workflow family", () => {
   assert.deepEqual([...EVIDENCE_JOB_PREFIXES].sort(), [
+    "Process and endpoint boundary proof",
     "Frontend E2E",
     "Frontend bundle",
     "Frontend validation",
@@ -440,6 +457,7 @@ test("the workflow supplies same-domain head, timestamp, and exact base evidence
   );
   const build = workflow.match(/^  build:\n[\s\S]*$/m)?.[0];
   assert.ok(build, "CI must retain the Frontend build job");
+  assert.match(build, /--required-job "Process and endpoint boundary proof"/, "the required aggregate cannot omit the proof-presence check");
 
   assert.match(
     build,

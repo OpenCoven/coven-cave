@@ -1,16 +1,17 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile } from "node:child_process";
+import { constants as fsConstants } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import {
   mkdir,
   lstat,
   open,
-  readFile,
   readdir,
   rm,
 } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { windowsSystemRootEnvironment } from "../process-execution.ts";
 
 const INTENT_NAME =
   /^(\d{24})-(\d+)-([a-f0-9]{16})-([a-f0-9]+)\.lock$/;
@@ -90,18 +91,66 @@ function processIsAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    // Only definite absence can authorize reclamation of another owner.
+    return !(error && typeof error === "object" && "code" in error && error.code === "ESRCH");
   }
 }
 
-async function processStartIdentity(pid: number): Promise<string | null> {
+async function readProcessIdentityFile(file: string, maximumBytes: number, assertBudget: () => void): Promise<string> {
+  if (!Number.isSafeInteger(maximumBytes) || maximumBytes < 1 || maximumBytes > 65_536) {
+    throw new RangeError("invalid process identity byte budget");
+  }
+  assertBudget();
+  const handle = await open(file, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK);
+  try {
+    assertBudget();
+    const info = await handle.stat();
+    assertBudget();
+    if (!info.isFile()) throw new Error("process identity source is not a regular file");
+    const bytes = Buffer.alloc(maximumBytes + 1);
+    let size = 0;
+    while (size < bytes.length) {
+      assertBudget();
+      const remaining = bytes.length - size;
+      const { bytesRead } = await handle.read(bytes, size, remaining, null);
+      assertBudget();
+      if (!Number.isSafeInteger(bytesRead) || bytesRead < 0 || bytesRead > remaining) {
+        throw new Error("invalid process identity read count");
+      }
+      if (bytesRead === 0) return bytes.toString("utf8", 0, size);
+      size += bytesRead;
+      if (size > maximumBytes) throw new Error("process identity byte budget exceeded");
+    }
+    throw new Error("process identity byte budget exceeded");
+  } finally {
+    await handle.close();
+  }
+}
+
+async function processStartIdentity(pid: number, deadline?: number): Promise<string | null> {
+  const assertWithinDeadline = () => {
+    if (deadline !== undefined && (!Number.isFinite(deadline) || performance.now() >= deadline)) {
+      throw new Error(`could not verify process identity for PID ${pid}: deadline expired`);
+    }
+  };
+  const oracleTimeout = () => {
+    const remaining = deadline === undefined ? 2_000 : Math.min(2_000, Math.floor(deadline - performance.now()));
+    if (!Number.isSafeInteger(remaining) || remaining < 1) throw new Error("identity deadline expired");
+    return remaining;
+  };
+  assertWithinDeadline();
   if (!processIsAlive(pid)) return null;
   try {
     if (process.platform === "linux") {
-      const [stat, bootId] = await Promise.all([
-        readFile(`/proc/${pid}/stat`, "utf8"),
-        readFile("/proc/sys/kernel/random/boot_id", "utf8"),
-      ]);
+      const [statResult, bootResult] = await Promise.allSettled([
+        readProcessIdentityFile(`/proc/${pid}/stat`, 65_536, assertWithinDeadline),
+        readProcessIdentityFile("/proc/sys/kernel/random/boot_id", 256, assertWithinDeadline),
+      ] as const);
+      if (statResult.status === "rejected") throw statResult.reason;
+      if (bootResult.status === "rejected") throw bootResult.reason;
+      const stat = statResult.value;
+      const bootId = bootResult.value;
+      assertWithinDeadline();
       const commandEnd = stat.lastIndexOf(") ");
       const fields = stat.slice(commandEnd + 2).trim().split(/\s+/);
       const startTicks = fields[19];
@@ -116,19 +165,37 @@ async function processStartIdentity(pid: number): Promise<string | null> {
         `$p = Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}"`,
         `if ($null -ne $p) { $p.CreationDate.ToUniversalTime().Ticks }`,
       ].join("; ");
+      const system = windowsSystemRootEnvironment(process.env);
+      if (!system) throw new Error("Windows system directory is unresolved");
+      const system32 = path.win32.join(system.root, "System32");
+      const powerShell = path.win32.join(system32, "WindowsPowerShell", "v1.0");
+      const env = system.env;
+      env.PATH = system32;
+      // Do not auto-load a caller-controlled module while asking for identity.
+      env.PSModulePath = path.win32.join(powerShell, "Modules");
       const { stdout } = await execFileAsync(
-        "powershell.exe",
+        path.win32.join(powerShell, "powershell.exe"),
         ["-NoProfile", "-NonInteractive", "-Command", script],
-        { windowsHide: true },
+        { env, windowsHide: true, shell: false, timeout: oracleTimeout(), maxBuffer: 4_096, killSignal: "SIGKILL" },
       );
+      assertWithinDeadline();
       const startedAt = stdout.trim();
       if (startedAt) return `win32:${startedAt}`;
     } else {
+      const env = Object.create(null) as NodeJS.ProcessEnv;
+      env.PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
+      // Preserve legacy formatting context without inheriting credentials,
+      // loader controls, user PATH or shell startup configuration.
+      for (const key of ["LANG", "LC_ALL", "LC_TIME", "LC_CTYPE", "TZ"]) {
+        const value = process.env[key];
+        if (value !== undefined) env[key] = value;
+      }
       const { stdout } = await execFileAsync(
-        "ps",
+        "/bin/ps",
         ["-o", "lstart=", "-p", String(pid)],
-        { windowsHide: true },
+        { env, windowsHide: true, shell: false, timeout: oracleTimeout(), maxBuffer: 4_096, killSignal: "SIGKILL" },
       );
+      assertWithinDeadline();
       const startedAt = stdout.trim().replace(/\s+/g, " ");
       if (startedAt) return `${process.platform}:${startedAt}`;
     }
@@ -170,6 +237,7 @@ function choosingOwner(
 
 export type ProcessIntentLockOptions = {
   intentsDirectory: string;
+  /** Integer acquisition budget from 1 through 2,147,483,647 milliseconds. */
   timeoutMs?: number;
   label: string;
 };
@@ -179,11 +247,11 @@ function timeoutError(label: string): Error {
 }
 
 function assertBeforeDeadline(deadline: number, label: string): void {
-  if (Date.now() >= deadline) throw timeoutError(label);
+  if (performance.now() >= deadline) throw timeoutError(label);
 }
 
 async function waitBeforeRetry(deadline: number, label: string): Promise<void> {
-  const remainingMs = deadline - Date.now();
+  const remainingMs = deadline - performance.now();
   if (remainingMs <= 0) throw timeoutError(label);
   await new Promise<void>((resolve) =>
     setTimeout(
@@ -208,14 +276,18 @@ function assertIntentDirectory(
 /**
  * Cross-process FIFO lock where every contender owns one immutable intent
  * file. Release removes only the caller's unique file. Dead owners are
- * recoverable by PID plus verified process-start identity; a live owner is
- * never reclaimed merely because an I/O stall made its intent old.
+ * recovered only on definite process absence. Live mismatched identities are
+ * preserved: their caller-dependent hashes do not prove PID incarnation.
  */
 export async function acquireProcessIntentLock(
   options: ProcessIntentLockOptions,
 ): Promise<() => Promise<void>> {
   const timeoutMs = options.timeoutMs ?? 15_000;
-  const deadline = Date.now() + timeoutMs;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
+    throw new RangeError("process-intent timeout must be an integer from 1 through 2147483647 milliseconds");
+  }
+  const deadline = performance.now() + timeoutMs;
+  assertBeforeDeadline(deadline, options.label);
   let intentsInfo;
   try {
     intentsInfo = await lstat(
@@ -223,16 +295,26 @@ export async function acquireProcessIntentLock(
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    assertBeforeDeadline(deadline, options.label);
     await mkdir(
       /* turbopackIgnore: true */ options.intentsDirectory,
       { recursive: true },
     );
+    assertBeforeDeadline(deadline, options.label);
     intentsInfo = await lstat(
       /* turbopackIgnore: true */ options.intentsDirectory,
     );
   }
+  assertBeforeDeadline(deadline, options.label);
   assertIntentDirectory(intentsInfo, options.label);
-  const ownStartIdentity = await processStartIdentity(process.pid);
+  let ownStartIdentity: string | null;
+  try {
+    ownStartIdentity = await processStartIdentity(process.pid, deadline);
+  } catch (error) {
+    assertBeforeDeadline(deadline, options.label);
+    throw error;
+  }
+  assertBeforeDeadline(deadline, options.label);
   if (!ownStartIdentity) {
     throw new Error(`could not verify current process identity for ${options.label}`);
   }
@@ -257,6 +339,7 @@ export async function acquireProcessIntentLock(
     /* turbopackIgnore: true */ options.intentsDirectory,
     choosingName,
   );
+  assertBeforeDeadline(deadline, options.label);
   const choosingHandle = await open(
     /* turbopackIgnore: true */ choosingPath,
     "wx",
@@ -272,10 +355,12 @@ export async function acquireProcessIntentLock(
     // timed out. The guard this change adds is exactly what would make that
     // stall total, so its cleanup cannot depend on close() succeeding.
     try {
+      assertBeforeDeadline(deadline, options.label);
       await choosingHandle.writeFile(`${process.pid} ${new Date().toISOString()}\n`);
     } finally {
       await choosingHandle.close();
     }
+    assertBeforeDeadline(deadline, options.label);
     const order = process.hrtime.bigint().toString().padStart(24, "0");
     const ownName =
       `${order}-${process.pid}-${ownIdentityHash}-` +
@@ -284,6 +369,7 @@ export async function acquireProcessIntentLock(
       /* turbopackIgnore: true */ options.intentsDirectory,
       ownName,
     );
+    assertBeforeDeadline(deadline, options.label);
     const handle = await open(
       /* turbopackIgnore: true */ ownPath,
       "wx",
@@ -291,6 +377,7 @@ export async function acquireProcessIntentLock(
     );
     publishedIntentPath = ownPath;
     try {
+      assertBeforeDeadline(deadline, options.label);
       await handle.writeFile(`${process.pid} ${new Date().toISOString()}\n`);
     } finally {
       await handle.close();
@@ -329,15 +416,12 @@ export async function acquireProcessIntentLock(
           if (entry === choosingName) continue;
           const chooser = choosingOwner(entry);
           if (!chooser) continue;
-          const chooserIdentity = await processStartIdentity(chooser.pid);
+          const chooserIdentity = await processStartIdentity(chooser.pid, deadline);
           assertBeforeDeadline(deadline, options.label);
-          // Same policy as intents: age proves nothing. Only a dead PID or a
-          // different process incarnation makes a marker reclaimable, so a
-          // stalled-but-live chooser is waited for rather than stepped over.
-          if (
-            chooserIdentity === null ||
-            identityHash(chooserIdentity) !== chooser.startIdentityHash
-          ) {
+          // Human-formatted start identities depend on caller TZ/locale.
+          // A different hash cannot prove a different incarnation. Preserve
+          // live or uncertain owners until native incarnation proof exists.
+          if (chooserIdentity === null) {
             await removeIntent(
               path.join(
                 /* turbopackIgnore: true */ options.intentsDirectory,
@@ -368,14 +452,12 @@ export async function acquireProcessIntentLock(
         }
         if (oldest) {
           const owner = intentOwner(oldest)!;
-          const currentIdentity = await processStartIdentity(owner.pid);
+          const currentIdentity = await processStartIdentity(owner.pid, deadline);
           assertBeforeDeadline(deadline, options.label);
-          // Never infer death from age: only a dead PID or a demonstrably
-          // different process incarnation can make an intent reclaimable.
-          if (
-            currentIdentity === null ||
-            identityHash(currentIdentity) !== owner.startIdentityHash
-          ) {
+          // A mismatched legacy hash is not proof of PID reuse: differing
+          // caller environments can hash the same live process differently.
+          // Reclaim only definite absence; incarnation recovery is unproven.
+          if (currentIdentity === null) {
             const removed = await removeIntent(
               path.join(
                 /* turbopackIgnore: true */ options.intentsDirectory,
@@ -392,7 +474,7 @@ export async function acquireProcessIntentLock(
         await waitBeforeRetry(deadline, options.label);
       } catch (error) {
         if (error instanceof InvalidIntentDirectoryError) throw error;
-        if (Date.now() >= deadline) throw timeoutError(options.label);
+        if (performance.now() >= deadline) throw timeoutError(options.label);
         await waitBeforeRetry(deadline, options.label);
       }
     }

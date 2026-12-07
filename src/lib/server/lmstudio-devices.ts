@@ -13,14 +13,17 @@
 // can't be found or doesn't answer, the result says so; it never guesses that
 // a model is local.
 
-import { execFile } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
+import { terminateProcessTree } from "../process-execution.ts";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { canonicalProbeSpawnEnv, warmHarnessSpawnPath } from "../harness-spawn-env.ts";
 
 /** Runs `lms` with fixed arguments and resolves its stdout, or null when it fails. */
-export type LmsRunner = (args: string[]) => Promise<string | null>;
+export type LmsProbeOptions = { signal?: AbortSignal };
+export type LmsRunner = (args: string[], options?: LmsProbeOptions) => Promise<string | null>;
 
 export type LmStudioDeviceListing =
   | {
@@ -105,31 +108,103 @@ function lmsCommand(): string {
   return existsSync(installed) ? installed : executable;
 }
 
-/** Run the installed `lms` with a credential-free environment and a short timeout. */
-export const runLms: LmsRunner = async (args) => {
-  let env: NodeJS.ProcessEnv;
-  try {
-    // The probe environment's PATH comes from a login shell. Warm it without
-    // blocking first, as other request paths do, so building it reads the cache.
-    await warmHarnessSpawnPath();
-    env = canonicalProbeSpawnEnv();
-  } catch {
-    env = { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH, HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
-  }
+/** Run only admitted read-only `lms` probes; failures never certify location. */
+export const runLms: LmsRunner = (args, options = {}) => {
+  const admitted = [...args], signal = options.signal;
+  if (signal?.aborted || !(
+    (admitted.length === 2 && admitted[0] === "ls" && admitted[1] === "--json")
+    || (admitted.length === 3 && admitted[0] === "link" && admitted[1] === "status" && admitted[2] === "--json")
+  )) return Promise.resolve(null);
   return new Promise((resolve) => {
-    try {
-      execFile(lmsCommand(), args, { env, timeout: LMS_TIMEOUT_MS, maxBuffer: LMS_MAX_BYTES, windowsHide: true }, (error, stdout) => {
-        resolve(error ? null : String(stdout));
+    const expires = performance.now() + LMS_TIMEOUT_MS;
+    const expired = () => performance.now() >= expires;
+    let child: ChildProcess | undefined;
+    let stopping = false;
+    let settled = false;
+    const finish = (output: string | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(signal?.aborted || expired() ? null : output);
+    };
+    const stop = (output: string | null = null) => {
+      if (stopping || settled) return;
+      stopping = true;
+      clearTimeout(timer);
+      if (!child) { finish(null); return; }
+      void terminateProcessTree(child).then(
+        (complete) => finish(complete ? output : null),
+        () => finish(null),
+      );
+    };
+    const onAbort = () => stop();
+    const timer = setTimeout(onAbort, LMS_TIMEOUT_MS);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    // Warm-up is shared with other requests. Bound this caller's wait without
+    // terminating another caller's discovery process or launching after abort.
+    const launch = async () => {
+      let env: NodeJS.ProcessEnv;
+      try {
+        await warmHarnessSpawnPath();
+        if (stopping || settled || expired()) { stop(); return; }
+        env = canonicalProbeSpawnEnv();
+      } catch {
+        // No Vault restoration or server mode in the failure fallback.
+        env = Object.create(null) as NodeJS.ProcessEnv;
+        for (const key of ["PATH", "HOME", "USERPROFILE", "SystemRoot", "WINDIR", "TEMP", "TMP"]) {
+          const value = process.env[key] ?? (key === "SystemRoot" ? process.env.SYSTEMROOT : undefined);
+          if (typeof value === "string") env[key] = value;
+        }
+      }
+      if (stopping || settled || expired()) { stop(); return; }
+      const command = lmsCommand();
+      if (stopping || settled || expired()) { stop(); return; }
+      const launched = spawn(command, admitted, {
+        env, windowsHide: true, shell: false, detached: process.platform !== "win32",
+        stdio: ["ignore", "pipe", "ignore"],
       });
-    } catch {
-      resolve(null);
-    }
+      child = launched;
+      let output = "";
+      let bytesSeen = 0;
+      const decoder = new StringDecoder("utf8");
+      launched.stdout.on("data", (chunk) => {
+        if (stopping || settled) return;
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (bytes.length > LMS_MAX_BYTES - bytesSeen) { stop(); return; }
+        bytesSeen += bytes.length;
+        const next = output + decoder.write(bytes);
+        if (Buffer.byteLength(next, "utf8") > LMS_MAX_BYTES) { stop(); return; }
+        output = next;
+      });
+      launched.stdout.on("error", () => stop());
+      launched.on("error", () => stop());
+      launched.on("close", (code) => {
+        if (stopping || settled) return;
+        const final = output + decoder.end();
+        if (Buffer.byteLength(final, "utf8") > LMS_MAX_BYTES || expired()) { stop(); return; }
+        const result = code === 0 ? final : null;
+        if (process.platform === "win32") {
+          // Exited PIDs cannot identify their former tree through taskkill.
+          // Native per-request normal-exit ownership remains unqualified.
+          finish(result);
+        } else {
+          stop(result);
+        }
+      });
+      if (signal?.aborted) onAbort();
+    };
+    if (signal?.aborted) { onAbort(); return; }
+    void launch().catch(() => stop());
   });
 };
 
 /** Ask `lms` which device each model is on. Peer names are optional; the model list is not. */
-export async function readLmStudioDevices(runner: LmsRunner = runLms): Promise<LmStudioDeviceListing> {
-  const [list, link] = await Promise.all([runner(["ls", "--json"]), runner(["link", "status", "--json"])]);
+export async function readLmStudioDevices(runner: LmsRunner = runLms, options: LmsProbeOptions = {}): Promise<LmStudioDeviceListing> {
+  const signal = options.signal;
+  if (signal?.aborted) return { ok: false };
+  const [list, link] = await Promise.all([runner(["ls", "--json"], { signal }), runner(["link", "status", "--json"], { signal })]);
+  if (signal?.aborted) return { ok: false };
   const models = list === null ? null : parseLmsModelList(list);
   if (!models) return { ok: false };
   const status = link === null ? null : parseLmsLinkStatus(link);

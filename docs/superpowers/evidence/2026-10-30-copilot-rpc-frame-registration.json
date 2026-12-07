@@ -1,0 +1,49 @@
+{
+  "registration": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--check",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 0,
+    "result": {
+      "discovered": 65591,
+      "invalid": [],
+      "unverified": 65575,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--require-proof",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 1,
+    "result": {
+      "discovered": 65591,
+      "invalid": [],
+      "unverified": 65575,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "manifestSha256": "a5fc233363befbb72450fa69e6bbb6ad2125849985dafbae5f3efaf48ca1ec1d",
+  "units": 4827,
+  "wrapperRecords": 9426,
+  "explicitContracts": 37,
+  "verifiedSourceOnlyNonBoundaries": 16,
+  "fullyVerifiedRuntimeBoundaries": 0,
+  "limits": "Framing tests do not prove complete spawn/environment/lifecycle contracts. The separate four output confidentiality cases remain red."
+}

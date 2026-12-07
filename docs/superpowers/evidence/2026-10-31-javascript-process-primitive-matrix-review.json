@@ -1,0 +1,14 @@
+{
+  "reviewer": "/root/review_primitive_matrix",
+  "findings": [],
+  "scope": "Static matrix, embedded reproduction, current coverage index and input source bindings",
+  "verification": [
+    "All549 IDs exactly equal javascriptProcessPrimitiveSites selection from current index",
+    "All241 source hashes and manifest hash match current files",
+    "Embedded reproduction equals /tmp script",
+    "Write-suppressed regeneration matches artifact byte for byte",
+    "All8 dimensions remain unverified; candidate positions and key presence are not resolved runtime options",
+    "Getter/method forms preserved without evaluation or copied values"
+  ],
+  "limits": "No target modules, provider, credentials or host signals executed; no semantic completeness/runtime/platform acceptance."
+}

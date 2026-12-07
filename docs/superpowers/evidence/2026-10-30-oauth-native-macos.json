@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "status": "supporting-evidence-only",
+  "boundary": "codex-oauth-port-preflight",
+  "base": "53c726c66d31bdbb45f7fba88d4f60d55ceb8872",
+  "sourceSha256": {
+    "src/lib/server/codex-oauth-port.ts": "8a8249c877da93e5bc82d2d466822185b8ccc6cb4bd9a550decab76ce5e7dd7c",
+    "src/lib/server/codex-oauth-port.behavior.test.ts": "51ae9e0e0a7fc761acc2b1756392237db4e1177f0ee62ded6c37bea658ddf0cb",
+    "src/app/api/onboarding/codex-port-preflight/route.ts": "03a74a79111d5d1a84aba1ca2f37dc9aa66a77d895914f79ea14c3a04c17a054",
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts": "06b7f675f6759973f74bcfc9c5dee39e32041636e716a239a944d92ccb3a1368",
+    "package.json": "04c5da0e796773317731066f448ec0b587b996a795255bcd2a4cc050bbae4222",
+    "pnpm-lock.yaml": "0b750a2134754031696b516a3e9ec23c28ef53d3389ef2bf568329d64221f0f1",
+    "tsconfig.json": "df31c428fb6341fad432a85af424a3cc89939854103e16f87a462743f91e6e1d",
+    ".github/workflows/windows-startup.yml": "b1c2ff6aefa2bb2aeb62f31c795570780a09465a338d4fdfe3a15d7c67a30ea1"
+  },
+  "sourceUnchangedDuringRun": true,
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "src/lib/server/codex-oauth-port.behavior.test.ts",
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts"
+  ],
+  "startedAt": "2026-10-30T08:52:15.016113+00:00",
+  "finishedAt": "2026-10-30T08:52:15.205919+00:00",
+  "platform": "Darwin",
+  "actualWindowsExecuted": false,
+  "tests": 22,
+  "testNames": [
+    "src/app/api/onboarding/codex-port-preflight/route.test.ts",
+    "OAuth port bind EPERM cannot certify a free port",
+    "OAuth port bind EADDRNOTAVAIL cannot certify a free port",
+    "OAuth port bind ENOBUFS cannot certify a free port",
+    "OAuth port synchronous listen failure remains unavailable without rejecting",
+    "A codex-looking descriptor alone cannot authorize terminating a port holder",
+    "OAuth preflight response explains unverified ownership for a codex-looking holder",
+    "OAuth port close success certifies a free port",
+    "OAuth port close failure stays unavailable",
+    "OAuth port deadline is bounded and cannot certify freedom on late close",
+    "OAuth port close-deadline is bounded and cannot certify freedom on late close",
+    "OAuth port overdue-close is bounded and cannot certify freedom on late close",
+    "OAuth port abort is bounded and cannot certify freedom on late close",
+    "OAuth port pre-abort is bounded and cannot certify freedom on late close",
+    "OAuth preflight pre-abort cancellation stops further probing and ignores late results",
+    "OAuth preflight lsof cancellation stops further probing and ignores late results",
+    "OAuth preflight ps cancellation stops further probing and ignores late results",
+    "OAuth preflight POST forwards its request signal",
+    "OAuth holder PID output requires one complete positive uint32 decimal record",
+    "OAuth process descriptor rejects invalid PID selectors before invoking ps",
+    "native OAuth probe closes its own ephemeral loopback listener",
+    "native OAuth occupied-port probe preserves an owned listener and its protocol"
+  ],
+  "exitCode": 0,
+  "stdoutSha256": "88a41d1159aea805d241ee74374b2dd4c2ca3172f95c8c9fedbe672b82826773",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "coverage": "Actual helper/route code: two native Darwin TCP cases use only owned ephemeral loopback listeners; other cases use synthetic net/process/NextResponse edges. No OAuth endpoint, process discovery or signals.",
+  "residuals": [
+    "Synthetic route-to-bind/lookup signal forwarding, late-result refusal and helper deadlines pass; native cancellation/cleanup and lifecycle timing remain unqualified.",
+    "PID parsing/selector validation pass controlled cases; lsof/ps environment, output bounds and native executable provenance remain unqualified.",
+    "Native Darwin successful-close/occupied-listener preservation pass; Windows execution, endpoint ownership/ACLs, native deadlines/cancellation remain unqualified.",
+    "No owned-process receipt exists; this preflight no longer terminates holders."
+  ],
+  "nativeTcpTests": [
+    "native OAuth probe closes its own ephemeral loopback listener",
+    "native OAuth occupied-port probe preserves an owned listener and its protocol"
+  ]
+}

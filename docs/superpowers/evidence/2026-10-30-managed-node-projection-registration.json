@@ -1,0 +1,44 @@
+{
+  "sourceSha256": {
+    "src/lib/server/managed-node-toolchain.ts": "77bc383946e9a9980c16818597c23774690fbb253b1f8e081e2c09f770690edc",
+    "scripts/process-boundary-inventory.json": "5a7fcbed3573d525e0795c20ad9cde827c8ff34071a773555c02f5c0f39555d2",
+    "docs/superpowers/evidence/2026-10-30-managed-node-probe-projection-macos.json": "d23b72b44a2c66ffb62e76bcdb2890b140eaa499c7865a601ce0aabc1b3bfeda"
+  },
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 65515,
+      "invalid": [],
+      "unverified": 65499,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 65515,
+      "invalid": [],
+      "unverified": 65499,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "explicitContracts": 31,
+  "verifiedSourceOnly": 16,
+  "unverifiedRuntime": 15,
+  "relocation": {
+    "old": "src/lib/server/managed-node-toolchain.ts:575:30:call:1",
+    "new": "src/lib/server/managed-node-toolchain.ts:604:30:call:1",
+    "guard": "Exact old/new source hashes, boundaryID and unique actual ambient.fetch call before preserving the unverified record."
+  },
+  "limits": "Registration binds catalogue and receipt records; it does not establish exhaustiveness or runtime/platform acceptance."
+}

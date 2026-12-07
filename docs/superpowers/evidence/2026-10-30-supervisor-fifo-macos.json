@@ -1,0 +1,91 @@
+{
+  "scope": "Darwin actual FIFO descriptor validation and deterministic access-to-open replacement",
+  "result": {
+    "platform": "Darwin",
+    "sourceSha256": "ad8bfbe2b5950d6484e92cf03873f1d244056f3262950f704bcaf4532d0d16f5",
+    "workerSha256": "c92ecb8df38aadd57055de73f198d8c59e87e4ceec21f501b00edba8cea82a85",
+    "root": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9",
+    "cases": [
+      {
+        "mode": "fifo",
+        "args": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "/tmp/6303-supervisor-fifo-worker.cjs",
+          "/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery",
+          "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/fifo/coven"
+        ],
+        "env": {
+          "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/fifo",
+          "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/fifo",
+          "LANG": "C.UTF-8"
+        },
+        "exitCode": 0,
+        "deadlineExceeded": false,
+        "elapsedMs": 119.09154200111516,
+        "stdout": "{\"result\":null,\"replaced\":false,\"accesses\":1,\"opens\":1,\"reads\":0,\"closes\":1,\"elapsedMs\":0.5401659999999993,\"isFifo\":true}\n",
+        "stderr": "",
+        "result": {
+          "result": null,
+          "replaced": false,
+          "accesses": 1,
+          "opens": 1,
+          "reads": 0,
+          "closes": 1,
+          "elapsedMs": 0.5401659999999993,
+          "isFifo": true
+        }
+      },
+      {
+        "mode": "replacement",
+        "args": [
+          "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+          "/tmp/6303-supervisor-fifo-worker.cjs",
+          "/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery",
+          "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/replacement/coven",
+          "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/replacement/staged"
+        ],
+        "env": {
+          "HOME": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/replacement",
+          "TMPDIR": "/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/replacement",
+          "LANG": "C.UTF-8"
+        },
+        "exitCode": 0,
+        "deadlineExceeded": false,
+        "elapsedMs": 95.81791699747555,
+        "stdout": "{\"result\":null,\"replaced\":true,\"accesses\":1,\"opens\":1,\"reads\":0,\"closes\":1,\"elapsedMs\":0.7951660000000089,\"isFifo\":true}\n",
+        "stderr": "",
+        "result": {
+          "result": null,
+          "replaced": true,
+          "accesses": 1,
+          "opens": 1,
+          "reads": 0,
+          "closes": 1,
+          "elapsedMs": 0.7951660000000089,
+          "isFifo": true
+        }
+      }
+    ],
+    "scope": "Actual POSIX FIFO opens and descriptor checks; deterministic access-to-open replacement, VM dependencies stubbed; no executable launch or containment claim"
+  },
+  "exitCode": 0,
+  "artifacts": {
+    "/tmp/6303-supervisor-fifo-worker.cjs": {
+      "sha256": "c92ecb8df38aadd57055de73f198d8c59e87e4ceec21f501b00edba8cea82a85",
+      "content": "const fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');\nconst {createContext,runInContext}=require('node:vm');\nconst workspace=process.argv[2],target=process.argv[3],staged=process.argv[4];\nconst requireHere=createRequire(path.join(workspace,'package.json'));\nconst {transformSync}=requireHere('esbuild');\nconst source=fs.readFileSync(path.join(workspace,'src/lib/server/coven-process-supervisor.ts'),'utf8');\nlet replaced=false,accesses=0,opens=0,reads=0,closes=0;\nconst wrappedFs={...fs,accessSync(file,mode){accesses++;fs.accessSync(file,mode);if(staged){fs.renameSync(staged,file);replaced=true;}},openSync(...args){opens++;return fs.openSync(...args);},readSync(...args){reads++;return fs.readSync(...args);},closeSync(...args){closes++;return fs.closeSync(...args);}};\nconst modules={'node:child_process':{execFile(){throw Error('No child launch permitted');}},'node:fs':wrappedFs,'node:path':path,'../coven-bin.ts':{},'../harness-spawn-env.ts':{},'../utf16.ts':{hasUnpairedUtf16Surrogate:()=>false}};\nconst moduleValue={exports:{}};\nrunInContext(transformSync(source,{loader:'ts',format:'cjs'}).code,createContext({module:moduleValue,exports:moduleValue.exports,Buffer,require(name){if(!(name in modules))throw Error('Unexpected import '+name);return modules[name];}}));\nconst started=performance.now();const result=moduleValue.exports.validatedNativeCovenPath(target+'\\n',process.platform);\nconsole.log(JSON.stringify({result,replaced,accesses,opens,reads,closes,elapsedMs:performance.now()-started,isFifo:fs.statSync(target).isFIFO()}));\nif(result!==null||reads!==0||opens!==1||closes!==1||!!staged!==replaced)process.exitCode=1;\n"
+    },
+    "/tmp/6303-supervisor-fifo-run.py": {
+      "sha256": "51b213e1909cc65847b5c42fede4d9f61f114d9a8ac1f40ae1d123816d78a77a",
+      "content": "from pathlib import Path\nimport os,tempfile,subprocess,shutil,json,hashlib,time\nworkspace=Path('/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery')\nsource=workspace/'src/lib/server/coven-process-supervisor.ts'\nsha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()\nbefore=sha(source);root=Path(tempfile.mkdtemp(prefix='6303-fifo-validation-'));os.chmod(root,0o700)\nresults=[]\nfor mode in ['fifo','replacement']:\n case=root/mode;case.mkdir(mode=0o700);target=case/'coven';staged=case/'staged'\n if mode=='replacement':\n  target.write_bytes(bytes.fromhex('feedfacf')+b'owned fixture');target.chmod(0o700);os.mkfifo(staged,0o700)\n else:os.mkfifo(target,0o700)\n args=[shutil.which('node'),'/tmp/6303-supervisor-fifo-worker.cjs',str(workspace),str(target)]\n if mode=='replacement':args.append(str(staged))\n env={'HOME':str(case),'TMPDIR':str(case),'LANG':'C.UTF-8'}\n start=time.monotonic();child=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)\n timed_out=False\n try:out,err=child.communicate(timeout=3)\n except subprocess.TimeoutExpired:\n  timed_out=True;child.kill();out,err=child.communicate(timeout=1)\n assert len(out)+len(err)<16384\n record={'mode':mode,'args':args,'env':env,'exitCode':child.returncode,'deadlineExceeded':timed_out,'elapsedMs':(time.monotonic()-start)*1000,'stdout':out.decode(),'stderr':err.decode()}\n if out:record['result']=json.loads(out)\n results.append(record)\nassert sha(source)==before\nresult={'platform':os.uname().sysname,'sourceSha256':before,'workerSha256':sha(Path('/tmp/6303-supervisor-fifo-worker.cjs')),'root':str(root),'cases':results,'scope':'Actual POSIX FIFO opens and descriptor checks; deterministic access-to-open replacement, VM dependencies stubbed; no executable launch or containment claim'}\nPath('/tmp/6303-supervisor-fifo-result.json').write_text(json.dumps(result,indent=2)+'\\n')\nprint(json.dumps(result,indent=2))\nassert all(r['exitCode']==0 and not r['deadlineExceeded'] and not r['stderr'] for r in results)\n"
+    },
+    "/tmp/6303-supervisor-fifo.log": {
+      "sha256": "5c7b49e4aa1025f986d8f98b129c6988c7917703d033adbdb1cc3dfa6dcb0d84",
+      "content": "{\n  \"platform\": \"Darwin\",\n  \"sourceSha256\": \"ad8bfbe2b5950d6484e92cf03873f1d244056f3262950f704bcaf4532d0d16f5\",\n  \"workerSha256\": \"c92ecb8df38aadd57055de73f198d8c59e87e4ceec21f501b00edba8cea82a85\",\n  \"root\": \"/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9\",\n  \"cases\": [\n    {\n      \"mode\": \"fifo\",\n      \"args\": [\n        \"/Users/buns/.nvm/versions/node/v24.22.0/bin/node\",\n        \"/tmp/6303-supervisor-fifo-worker.cjs\",\n        \"/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery\",\n        \"/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/fifo/coven\"\n      ],\n      \"env\": {\n        \"HOME\": \"/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/fifo\",\n        \"TMPDIR\": \"/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/fifo\",\n        \"LANG\": \"C.UTF-8\"\n      },\n      \"exitCode\": 0,\n      \"deadlineExceeded\": false,\n      \"elapsedMs\": 119.09154200111516,\n      \"stdout\": \"{\\\"result\\\":null,\\\"replaced\\\":false,\\\"accesses\\\":1,\\\"opens\\\":1,\\\"reads\\\":0,\\\"closes\\\":1,\\\"elapsedMs\\\":0.5401659999999993,\\\"isFifo\\\":true}\\n\",\n      \"stderr\": \"\",\n      \"result\": {\n        \"result\": null,\n        \"replaced\": false,\n        \"accesses\": 1,\n        \"opens\": 1,\n        \"reads\": 0,\n        \"closes\": 1,\n        \"elapsedMs\": 0.5401659999999993,\n        \"isFifo\": true\n      }\n    },\n    {\n      \"mode\": \"replacement\",\n      \"args\": [\n        \"/Users/buns/.nvm/versions/node/v24.22.0/bin/node\",\n        \"/tmp/6303-supervisor-fifo-worker.cjs\",\n        \"/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery\",\n        \"/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/replacement/coven\",\n        \"/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/replacement/staged\"\n      ],\n      \"env\": {\n        \"HOME\": \"/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/replacement\",\n        \"TMPDIR\": \"/var/folders/5b/njd1qhwx4h97r9lvy_wpf5lc0000gn/T/6303-fifo-validation-kxwv3yf9/replacement\",\n        \"LANG\": \"C.UTF-8\"\n      },\n      \"exitCode\": 0,\n      \"deadlineExceeded\": false,\n      \"elapsedMs\": 95.81791699747555,\n      \"stdout\": \"{\\\"result\\\":null,\\\"replaced\\\":true,\\\"accesses\\\":1,\\\"opens\\\":1,\\\"reads\\\":0,\\\"closes\\\":1,\\\"elapsedMs\\\":0.7951660000000089,\\\"isFifo\\\":true}\\n\",\n      \"stderr\": \"\",\n      \"result\": {\n        \"result\": null,\n        \"replaced\": true,\n        \"accesses\": 1,\n        \"opens\": 1,\n        \"reads\": 0,\n        \"closes\": 1,\n        \"elapsedMs\": 0.7951660000000089,\n        \"isFifo\": true\n      }\n    }\n  ],\n  \"scope\": \"Actual POSIX FIFO opens and descriptor checks; deterministic access-to-open replacement, VM dependencies stubbed; no executable launch or containment claim\"\n}\n"
+    }
+  },
+  "review": {
+    "agent": "review_6303_foundation",
+    "mode": "static read-only",
+    "result": "No important defect; actual FIFO operations, scope limited to tested operations, not general deadlines, symlink/provenance/Windows/launch containment"
+  }
+}

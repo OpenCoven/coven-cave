@@ -1,0 +1,44 @@
+{
+  "status": "Investigation in progress; degraded refresh not accepted",
+  "degradedManifestSha256": "5bad080dfdf94b9f67f799694709dfa4e1d2adfeb76ffe5c33da20e0ddaf14db",
+  "degradedObligations": 39923,
+  "baselineObligations": 65538,
+  "nativeUnavailableSourceUnits": 78,
+  "directParser": {
+    "exitCode": 0,
+    "elapsedSeconds": 1.8974023329792544,
+    "inputBytes": 1549344,
+    "outputBytes": 3429989,
+    "inputSha256": "9c1300176e08e5afd1d5bf4250ab1aaa65856063ee3e411f34f7e0f8e4dfe807",
+    "outputSha256": "47cbbe00cb58ffeeceaa66e213276483f4b79b41dbc433b1fb7a787d81922bd4",
+    "identity": {
+      "sourceMatches": true,
+      "manifestMatches": true,
+      "lockMatches": true
+    }
+  },
+  "cause": "Unknown; absence/staleness contradicted by direct identity and complete run. No timeout/resource cause asserted without evidence.",
+  "nextStep": "Collect original refresh terminal status, retain first failure, and reconcile only validated native records before canonical registration.",
+  "reconciliation": {
+    "status": "Canonical registration passed, zero drift/invalid, 65551 unverified",
+    "method": "validateRustParserReply against all 78 current source bytes plus exact parser source/manifest/lock; canonical record ordering and ID assignment; preserve 34 existing explicit records before adding X partial record",
+    "nativeRecords": 25722,
+    "obligations": 65567,
+    "units": 4826,
+    "wrapperRecords": 9422,
+    "explicitContracts": 35,
+    "verifiedRuntimeBoundaries": 0,
+    "manifestSha256": "17aa008cf9aafc70cebc1ce803a6bb582d1d16dcbfcfa600b14b67885996ca1b",
+    "strictProofExitCode": 1,
+    "unverified": 65551
+  },
+  "supersededRefresh": {
+    "pid": 96894,
+    "command": "node /tmp/6303-refresh-owned-inventory.mjs",
+    "termination": "Owned exact root intentionally sent SIGTERM after replacement canonical check passed",
+    "stackSample": "/tmp/6303-x-refresh-stack.txt",
+    "observation": "Main thread repeatedly constructing typed arrays and copying memory; consistent with large assertion-diff rendering, not proof of the exact JS call. Initial parser fallback cause remains unknown.",
+    "notNaturalCompletion": true,
+    "exitCode": 143
+  }
+}

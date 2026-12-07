@@ -1,0 +1,31 @@
+{
+  "checkExit": 0,
+  "strictProofExit": 1,
+  "manifestSha256": "f8f08217515e9af4c9ffd913d52ce0683cdef40ae8d996cc0f1b692c76105e6a",
+  "check": {
+    "discovered": 65652,
+    "invalid": [],
+    "unverified": 65636,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strict": {
+    "discovered": 65652,
+    "invalid": [],
+    "unverified": 65636,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "explicitContracts": 37,
+  "verifiedRuntimeBoundaries": 0,
+  "refreshRetryExit": 0,
+  "scope": "Record binding only; explicit spawn contract reconciled 77:15 to 81:15 under exact before/after source hashes and child_process.spawn capability guard; all dimensions remain unverified"
+}

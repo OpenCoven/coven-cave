@@ -33,12 +33,12 @@ export type GitRunError = Error & {
 };
 
 /**
- * Run git so that its time limit stops what it started too (#5795): in a
- * process group of its own, which is killed whole. execFile's limit killed
- * git alone (and execFile drops `detached`), so a commit hook went on after
- * the 504 had said nothing was committed, then staged a file, and a pre-push
- * hook ran on after the answer. On Windows the tree goes through taskkill.
- * Rejects with `killed: true` once the group is gone.
+ * Runs Git hooks with a separate process group on POSIX and the existing timeout cleanup helper (#5795).
+ *
+ * Cleanup is requested; a returned error flag is not proof that all descendants are gone.
+ *
+ * Known #6303 gaps include silent overflow, unhandled stream errors, and accepting exit zero after timeout.
+ *
  */
 export function gitWithHooks(
   repoRoot: string,

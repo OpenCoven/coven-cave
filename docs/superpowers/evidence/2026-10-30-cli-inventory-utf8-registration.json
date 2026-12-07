@@ -1,0 +1,31 @@
+{
+  "checkExit": 0,
+  "strictProofExit": 1,
+  "manifestSha256": "57e91d718e405ae21e1726f4ea6ee05af91390f0c1068d6d5bab7b675c8f0dac",
+  "check": {
+    "discovered": 65649,
+    "invalid": [],
+    "unverified": 65633,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strict": {
+    "discovered": 65649,
+    "invalid": [],
+    "unverified": 65633,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "explicitContracts": 37,
+  "verifiedRuntimeBoundaries": 0,
+  "scope": "Record binding only; protocol UTF8 and retry-cache cases are partial output evidence",
+  "documentationCorrection": "Update only current qualification/table metrics; stale current wrapper count corrected to 9,433. Historical evidence receipts remain unchanged."
+}

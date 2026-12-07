@@ -1,0 +1,144 @@
+{
+  "status": "partial local Grok output and deadline evidence; all boundary dimensions remain unverified",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "sourceSha256": {
+    "src/lib/server/grok-models.ts": "cf8a4b9dd1c7c72b1b9774d2e0f917fef717240dab289d217325245687be6749",
+    "src/lib/server/grok-models.boundary.test.ts": "6ba76509f36abedfcd894056fedaefc42b2050a8a651b537d7f8f815e695c10b",
+    "src/lib/server/grok-models.test.ts": "14b4ad9189ca5e674d7e9b520744611acd6ba7e5c9145bedbe021ec7b5aae859",
+    "src/lib/grok-build.ts": "5bdcbc6fd76c2b42195ddfe02d589910b76e3f367275e93e5df35da0bc8b9945",
+    "src/lib/grok-build.test.ts": "1fc98bc11af09ddda589d651a8865038e99456dbfac1f060ff75a572a80499b6",
+    ".github/workflows/windows-startup.yml": "dd2215a6316d6d955d3987b5e3cb67aec6a5062cf84eb56c17e4dc0bbe9ebc60"
+  },
+  "red": {
+    "initial": "7 cases; 3 pass, 4 fail",
+    "review": "cross-stream label regression first failed with exit 1"
+  },
+  "green": {
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "--import",
+      "./scripts/test-alias-register.mjs",
+      "--test",
+      "--test-reporter=tap",
+      "src/app/api/chat/send/local-codex-preflight-stop.behavior.test.ts",
+      "src/app/api/chat/send/codex-preflight-stop.behavior.test.ts",
+      "src/app/api/chat/send/harness-routing-codex-preflight.test.ts",
+      "src/lib/server/local-codex-backends.shared-wait.test.ts",
+      "src/lib/server/local-codex-backends.boundary.test.ts",
+      "src/lib/server/local-codex-backends.test.ts",
+      "src/lib/server/lmstudio-devices.behavior.test.ts",
+      "src/lib/server/lmstudio-devices.test.ts",
+      "src/app/api/local-models/route.test.ts",
+      "src/lib/server/chat-stop-registry.test.ts",
+      "src/lib/server/cli-runtime-models.boundary.test.ts",
+      "src/lib/server/cli-runtime-models.test.ts",
+      "src/lib/server/cli-runtime-models.shared-wait.test.ts",
+      "src/lib/server/runtime-model-options.test.ts",
+      "src/lib/server/model-inventory-abort.behavior.test.ts",
+      "src/lib/server/grok-models.boundary.test.ts",
+      "src/lib/server/grok-models.test.ts",
+      "src/lib/grok-build.test.ts"
+    ],
+    "environment": {
+      "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+      "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+      "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+      "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exitCode": 0
+  },
+  "windowsSelectionBeforeReviewFix": {
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "--experimental-strip-types",
+      "--test",
+      "--test-reporter=tap",
+      "src/app/api/onboarding/ssh-check/route.behavior.test.ts",
+      "src/app/api/onboarding/ssh-check/route.test.ts",
+      "src/app/api/hosts/route.probe-environment.test.ts",
+      "src/app/api/hosts/route.admission.test.ts",
+      "src/app/api/harnesses/route.probe.test.ts",
+      "src/lib/codex-runtime-availability.boundary.test.ts",
+      "src/app/api/chat/send/codex-preflight-stop.behavior.test.ts",
+      "src/app/api/chat/send/local-codex-preflight-stop.behavior.test.ts",
+      "src/app/api/chat/send/harness-routing-codex-preflight.test.ts",
+      "src/lib/openclaw-bridge.boundary.test.ts",
+      "src/lib/openclaw-bridge.shared-wait.test.ts",
+      "src/lib/server/local-codex-backends.boundary.test.ts",
+      "src/lib/server/local-codex-backends.shared-wait.test.ts",
+      "src/lib/server/cli-runtime-models.boundary.test.ts",
+      "src/lib/server/cli-runtime-models.shared-wait.test.ts",
+      "src/lib/server/grok-models.boundary.test.ts"
+    ],
+    "environment": {
+      "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+      "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+      "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+      "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exitCode": 0,
+    "platform": "Darwin; not Windows acceptance"
+  },
+  "logs": {
+    "/tmp/6303-grok-boundary-red.log": "8b68bf9057d60338f4ed27e31a7bd0e0daff8212a53853e51cc79d467f52c80b",
+    "/tmp/6303-grok-review-red.log": "918279f62c029e1322d5c3a8c1ade839824ed6dcafd837f108c2a808e303aa9a",
+    "/tmp/6303-grok-review-green.log": "f319fe21144870255fe07465da451dbb040586e6764985045595056cf59cfd0e",
+    "/tmp/6303-grok-windows-selection-local.log": "133ecdc8e35ab8366cd6316fe627574e5608529040713d2d55a9b3194c6ee525",
+    "/tmp/6303-grok-reviewed-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "limits": [
+    "Isolated HOME and injected child fixtures; no installed provider executed.",
+    "107 selected tests pass; eight Grok cases.",
+    "141 Windows-targeted controlled cases pass on current source on Darwin; no actual Windows execution.",
+    "Root-only SIGTERM remains; no root retirement, descendant containment or caller cancellation proof.",
+    "Environment, arguments, timeout, output, cancellation, descendants, permissions and paths remain globally unverified.",
+    "First inventory refresh detected source mutation during review repair and failed consistency assertion; fresh stable refresh required."
+  ],
+  "windowsSelection": {
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "--experimental-strip-types",
+      "--test",
+      "--test-reporter=tap",
+      "src/app/api/onboarding/ssh-check/route.behavior.test.ts",
+      "src/app/api/onboarding/ssh-check/route.test.ts",
+      "src/app/api/hosts/route.probe-environment.test.ts",
+      "src/app/api/hosts/route.admission.test.ts",
+      "src/app/api/harnesses/route.probe.test.ts",
+      "src/lib/codex-runtime-availability.boundary.test.ts",
+      "src/app/api/chat/send/codex-preflight-stop.behavior.test.ts",
+      "src/app/api/chat/send/local-codex-preflight-stop.behavior.test.ts",
+      "src/app/api/chat/send/harness-routing-codex-preflight.test.ts",
+      "src/lib/openclaw-bridge.boundary.test.ts",
+      "src/lib/openclaw-bridge.shared-wait.test.ts",
+      "src/lib/server/local-codex-backends.boundary.test.ts",
+      "src/lib/server/local-codex-backends.shared-wait.test.ts",
+      "src/lib/server/cli-runtime-models.boundary.test.ts",
+      "src/lib/server/cli-runtime-models.shared-wait.test.ts",
+      "src/lib/server/grok-models.boundary.test.ts"
+    ],
+    "environment": {
+      "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+      "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+      "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+      "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exitCode": 0,
+    "platform": "Darwin; not Windows acceptance"
+  },
+  "review": {
+    "result": "Cross-stream label/value finding repaired and rereviewed; no further important issue reported.",
+    "executedByReviewer": false
+  },
+  "typecheckExitCode": 0,
+  "lintExitCode": 0
+}

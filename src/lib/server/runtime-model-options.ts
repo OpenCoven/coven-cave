@@ -25,17 +25,19 @@ import { localModelRunsHere, localModelsAllowRemote, probeLocalCodexBackend } fr
 import { readLocalModelSettings } from "./local-models-settings.ts";
 
 export type RuntimeModelOptionsDependencies = {
+  /** Request cancellation for admission, late results and supported discovery APIs. */
+  signal?: AbortSignal;
   allowOpenCodeInventory?: boolean;
   inventoryRestriction?: RuntimeModelDiscoveryIssue;
   /** Local discovery cannot describe an SSH/profile-bound runtime. */
   allowCliInventory?: boolean;
-  listCodexInventory?: (familiarId?: string | null) => ReturnType<typeof listCliRuntimeModels>;
+  listCodexInventory?: (familiarId?: string | null, options?: { signal?: AbortSignal }) => ReturnType<typeof listCliRuntimeModels>;
   /** Hermes API discovery is valid only for a bare, local binding. Callers
    * that resolved familiar profile/SSH state opt in explicitly. */
   allowHermesInventory?: boolean;
   listClaude?: (familiarId?: string | null) => Promise<RuntimeModelOption[]>;
   listCopilot?: typeof listCopilotModels;
-  listClaudeInventory?: (familiarId?: string | null) => ReturnType<typeof listCliRuntimeModels>;
+  listClaudeInventory?: (familiarId?: string | null, options?: { signal?: AbortSignal }) => ReturnType<typeof listCliRuntimeModels>;
   listCopilotInventory?: typeof listCopilotModelInventory;
   listGrok?: typeof listGrokModels;
   listHermes?: typeof listHermesModels;
@@ -121,11 +123,13 @@ export async function listRuntimeModelInventory(
   familiarId?: string | null,
   dependencies: RuntimeModelOptionsDependencies = {},
 ): Promise<RuntimeModelInventory> {
+  const signal = dependencies.signal;
   const canonicalRuntime = canonicalHarnessId(runtime);
   const fallback = fallbackInventory(canonicalRuntime, familiarId);
   if (dependencies.inventoryRestriction) {
     return { ...fallback, discoveryIssue: dependencies.inventoryRestriction };
   }
+  if (signal?.aborted) return fallback;
   const degraded = canonicalRuntime === "hermes"
     ? withProvenance(fallback, "runtime-managed", [])
     : fallback;
@@ -136,28 +140,30 @@ export async function listRuntimeModelInventory(
     } | null = null;
     if (canonicalRuntime === "codex") {
       if (dependencies.allowCliInventory === false) return degraded;
-      result = await (dependencies.listCodexInventory ?? ((id) => listCliRuntimeModels("codex", id)))(familiarId);
+      result = await (dependencies.listCodexInventory ?? ((id, options) => listCliRuntimeModels("codex", id, options)))(familiarId, { signal });
     } else if (canonicalRuntime === "claude") {
       if (dependencies.allowCliInventory === false) return degraded;
       const discovery = dependencies.listClaude
         ? { models: await dependencies.listClaude(familiarId), provenance: "live" as const }
-        : await (dependencies.listClaudeInventory ?? ((id) => listCliRuntimeModels("claude", id)))(familiarId);
+        : await (dependencies.listClaudeInventory ?? ((id, options) => listCliRuntimeModels("claude", id, options)))(familiarId, { signal });
       result = discovery;
     } else if (canonicalRuntime === "copilot") {
+      if (dependencies.allowCliInventory === false) return degraded;
       const discovery = dependencies.listCopilot
         ? { models: await dependencies.listCopilot(familiarId), provenance: "live" as const }
-        : await (dependencies.listCopilotInventory ?? listCopilotModelInventory)(familiarId);
+        : await (dependencies.listCopilotInventory ?? listCopilotModelInventory)(familiarId, { signal });
       result = discovery;
     } else if (canonicalRuntime === "grok") {
+      if (dependencies.allowCliInventory === false) return degraded;
       result = {
-        models: await (dependencies.listGrok ?? listGrokModels)(familiarId),
+        models: await (dependencies.listGrok ?? listGrokModels)(familiarId, { signal }),
         provenance: "live",
       };
     } else if (canonicalRuntime === "hermes") {
       if (dependencies.allowHermesInventory !== true) return degraded;
       const discovery = dependencies.listHermes
         ? { models: await dependencies.listHermes(familiarId), provenance: "live" as const }
-        : await (dependencies.listHermesInventory ?? listHermesModelInventory)(familiarId);
+        : await (dependencies.listHermesInventory ?? listHermesModelInventory)(familiarId, { signal });
       result = discovery;
     } else if (localCodexBackendInfo(canonicalRuntime)) {
       // Codex local mode lists what the server itself reports. Only chat
@@ -165,7 +171,8 @@ export async function listRuntimeModelInventory(
       // none says so rather than offering models that would fail.
       if (dependencies.allowCliInventory === false) return { ...degraded, discoveryIssue: "remote-runtime" };
       const info = localCodexBackendInfo(canonicalRuntime)!;
-      const probe = await (dependencies.probeLocalBackend ?? probeLocalCodexBackend)(info);
+      const probe = await (dependencies.probeLocalBackend ?? probeLocalCodexBackend)(info, { signal });
+      if (signal?.aborted) return degraded;
       if (probe.kind === "invalid-endpoint") return { ...degraded, discoveryIssue: "local-endpoint-invalid" };
       if (probe.kind !== "available") return { ...degraded, discoveryIssue: "local-server-unavailable" };
       const toolCapable = probe.models.filter((model) => model.tools);
@@ -178,6 +185,7 @@ export async function listRuntimeModelInventory(
       const allowRemote = usable.some((model) => model.lmLink)
         ? await (dependencies.localAllowRemote ?? readLocalAllowRemote)()
         : false;
+      if (signal?.aborted) return degraded;
       const offered = usable.filter((model) => localModelRunsHere(model, allowRemote));
       if (offered.length === 0) return { ...degraded, discoveryIssue: "local-models-on-other-computers" };
       result = {
@@ -190,12 +198,13 @@ export async function listRuntimeModelInventory(
     ) {
       result = {
         models: [
-          ...await (dependencies.listOpenCode ?? listOpenCodeModels)(familiarId),
+          ...await (dependencies.listOpenCode ?? listOpenCodeModels)(familiarId, { signal }),
         ],
         provenance: "live",
       };
     }
 
+    if (signal?.aborted) return degraded;
     if (result && result.models.length > 0) {
       const models = sanitizeModels(canonicalRuntime, result.models);
       if (models.length === 0) return degraded;

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server.js";
+import { JsonBodyTooLargeError, parseBoundedJsonBody } from "../voice/bounded-json.ts";
 
 import { LOCAL_REQUEST_REQUIRED_CODE } from "../project-errors.ts";
 import { isLocalOrigin } from "./local-origin.ts";
@@ -104,6 +105,8 @@ export async function rejectResearchMediaRequest(req: Request): Promise<NextResp
 export async function readJsonBody<T>(req: Request, maxBytes: number): Promise<JsonBodyResult<T>> {
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("application/json")) {
+    // Start teardown without awaiting an untrusted source's cancel promise.
+    void req.body?.cancel(new TypeError("application/json required")).catch(() => {});
     return {
       ok: false,
       response: NextResponse.json({ ok: false, error: "application/json required" }, { status: 415 }),
@@ -112,41 +115,25 @@ export async function readJsonBody<T>(req: Request, maxBytes: number): Promise<J
 
   const contentLength = req.headers.get("content-length");
   if (contentLength && Number(contentLength) > maxBytes) {
+    void req.body?.cancel(new JsonBodyTooLargeError()).catch(() => {});
     return {
       ok: false,
       response: NextResponse.json({ ok: false, error: "request body too large" }, { status: 413 }),
     };
   }
 
-  const reader = req.body?.getReader();
-  if (!reader) {
-    return {
-      ok: false,
-      response: NextResponse.json({ ok: false, error: "invalid json body" }, { status: 400 }),
-    };
-  }
-
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      return {
-        ok: false,
-        response: NextResponse.json({ ok: false, error: "request body too large" }, { status: 413 }),
-      };
-    }
-    chunks.push(value);
-  }
-
-  const raw = new TextDecoder().decode(Buffer.concat(chunks));
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
-  } catch {
+    parsed = await parseBoundedJsonBody(req, maxBytes);
+    req.signal.throwIfAborted();
+  } catch (error) {
+    if (req.signal.aborted) {
+      return { ok: false, response: NextResponse.json({ ok: false, error: "Request cancelled" }, { status: 499 }) };
+    }
+    if (error instanceof JsonBodyTooLargeError) {
+      return { ok: false, response: NextResponse.json({ ok: false, error: "request body too large" }, { status: 413 }) };
+    }
+    if (!(error instanceof SyntaxError) && !(error instanceof TypeError)) throw error;
     return {
       ok: false,
       response: NextResponse.json({ ok: false, error: "invalid json body" }, { status: 400 }),

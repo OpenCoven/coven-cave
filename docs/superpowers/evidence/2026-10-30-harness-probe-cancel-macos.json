@@ -1,0 +1,75 @@
+{
+  "status": "partial harness cancellation repair; runtime boundary unverified",
+  "sourceSha256": {
+    "src/app/api/harnesses/route.ts": "47507c243136cdc8815585df7290832ad9355dea8574787f67a85d89f7ff9935",
+    "src/app/api/harnesses/route.probe.test.ts": "89e6c53b5e136468b3d8aeaee33c797f891c9cab40f9c4a20269e186e361a69e",
+    "src/app/api/harnesses/route.test.ts": "8b8ee0a3270f3ec5f2f16c69e137a885c8fc9387c889b5c639340b47a7a07521",
+    ".github/workflows/windows-startup.yml": "c219e198d3a39bcf2ac1c71488de2d376086dcda8f1afc45e1533b6bfbf811cb",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6"
+  },
+  "priorReceipt": {
+    "path": "docs/superpowers/evidence/2026-10-30-harness-probe-budgets-macos.json",
+    "sha256": "b236c0e99e22fd6a5a467a4175291f27bb42aa7049ee0529442bf16c2eb502eb"
+  },
+  "firstFailures": [
+    {
+      "tests": 2,
+      "pass": 0,
+      "fail": 2,
+      "log": "\u2716 harness probe cancellation before spawn refuses output (4.485ms)\n\u2716 harness probe cancellation while running refuses output (1.364584ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 2\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 431.611584\n\n\u2716 failing tests:\n\ntest at src/app/api/harnesses/route.probe.test.ts:51:39\n\u2716 harness probe cancellation before spawn refuses output (4.485ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/harnesses/route.probe.test.ts:53:60)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/harnesses/route.probe.test.ts:51:39\n\u2716 harness probe cancellation while running refuses output (1.364584ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/harnesses/route.probe.test.ts:53:102)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+    },
+    {
+      "tests": 2,
+      "pass": 1,
+      "fail": 1,
+      "log": "\u2714 harness GET cancellation before warm-up refuses later work (18.34525ms)\n\u2716 harness GET cancellation during shared warm-up refuses later work (2.043542ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 379.024333\n\n\u2716 failing tests:\n\ntest at src/app/api/harnesses/route.probe.test.ts:60:39\n\u2716 harness GET cancellation during shared warm-up refuses later work (2.043542ms)\n  AssertionError [ERR_ASSERTION]: cancelled caller must not wait for shared warm-up\n  \n  false !== true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/harnesses/route.probe.test.ts:68:75)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+    }
+  ],
+  "sourceContractMigrationRetries": [
+    {
+      "path": "/tmp/6303-harness-cancel-green.log",
+      "exitCode": 1,
+      "tests": 11,
+      "pass": 10,
+      "fail": 1,
+      "sha256": "19d44b648e4646179d942ece3ea295a66e97b66fa510d81a36aa6990817b9681"
+    },
+    {
+      "path": "/tmp/6303-harness-cancel-qualified.log",
+      "exitCode": 1,
+      "tests": 11,
+      "pass": 10,
+      "fail": 1,
+      "sha256": "f9feb2d8a54c7cbcc5227c001d6a2e7c5fe8ff73f99f576f662b7ef53848fd0d"
+    }
+  ],
+  "migrationReason": "Existing exact source assertions updated for forwarded signal arguments and default environment resolution moved behind abort admission; original Hermes/Copilot/Grok behavior requirements retained.",
+  "verification": {
+    "command": "node --experimental-strip-types --test src/app/api/harnesses/route.probe.test.ts src/app/api/harnesses/route.test.ts src/lib/process-boundary-contracts.test.ts",
+    "tests": 13,
+    "pass": 13,
+    "fail": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "focusedLintExit": 0,
+    "clockCheckExit": 0
+  },
+  "windowsWiring": {
+    "localPlatform": "darwin",
+    "selectedTests": 52,
+    "pass": 52,
+    "fail": 0,
+    "skipped": 0,
+    "exactTapValidation": true,
+    "semanticCheckExit": 0,
+    "actionlintExit": 0,
+    "actualWindowsRun": false
+  },
+  "review": "Static reviewer found no important scoped cancellation defect; no reviewer execution.",
+  "limits": [
+    "Actual private probe and GET warm-up branches with controlled child/cleanup/warm-up dependencies; no real CLI/Vault/discovery/host signals.",
+    "Adapter availability subprocesses and OpenClaw registry internals are separate uncancelled or unqualified boundaries.",
+    "Shared warm-up continues; releasing caller wait does not establish discovery cleanup.",
+    "Native descendant cleanup, environment/path provenance, actual Windows/pipe owner/ACL and overall route completion remain unverified."
+  ]
+}

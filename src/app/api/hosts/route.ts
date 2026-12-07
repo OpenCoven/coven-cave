@@ -9,6 +9,8 @@ import { omnigentHostOptionId } from "@/lib/omnigent/ids";
 import { isOmnigentEnvConfigured, isOmnigentFleetActive, resolveOmnigentBaseUrl } from "@/lib/omnigent/token";
 import { rejectNonLocalRequest } from "@/lib/server/api-security";
 import { terminateProcessTree } from "@/lib/process-execution";
+import { JsonBodyTooLargeError, parseBoundedJsonBody } from "@/lib/voice/bounded-json";
+import { scrubInheritedProcessModeEnv, scrubSidecarInternalEnv } from "@/lib/child-spawn-env";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,32 +18,52 @@ export const runtime = "nodejs";
 /** Fast per-host reachability probe. BatchMode keeps it from hanging on a
  *  password prompt (key auth is the supported path, same as ssh-check). */
 const PROBE_TIMEOUT_MS = 3_500;
+const MAX_HOST_REQUEST_BODY_BYTES = 8_192;
 
-function probeSshHost(host: string): Promise<boolean> {
+function probeSshHost(host: string, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
   return new Promise((resolve) => {
     const child = spawn(
       "ssh",
       ["-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", "--", host, "true"],
       {
         windowsHide: true,
+        shell: false,
+        env: scrubSidecarInternalEnv(scrubInheritedProcessModeEnv({ ...process.env })),
         stdio: "ignore",
         detached: process.platform !== "win32",
       },
     );
+    const started = performance.now();
     let settled = false;
     let timedOut = false;
     const finish = (online: boolean) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve(online);
+      signal?.removeEventListener("abort", stop);
+      resolve(online && !signal?.aborted);
     };
-    const timer = setTimeout(() => {
+    const stop = () => {
+      if (settled || timedOut) return;
       timedOut = true;
-      void terminateProcessTree(child).then(() => finish(false));
-    }, PROBE_TIMEOUT_MS);
-    child.on("error", () => finish(false));
-    child.on("close", (code) => finish(!timedOut && code === 0));
+      void terminateProcessTree(child).then(
+        () => finish(false),
+        () => finish(false),
+      );
+    };
+    const timer = setTimeout(stop, PROBE_TIMEOUT_MS);
+    // Once timeout or cancellation cleanup starts, only its settlement may finish the probe.
+    child.on("error", () => {
+      if (performance.now() - started >= PROBE_TIMEOUT_MS) stop();
+      else if (!timedOut) finish(false);
+    });
+    child.on("close", (code) => {
+      if (performance.now() - started >= PROBE_TIMEOUT_MS) stop();
+      else if (!timedOut) finish(code === 0);
+    });
+    signal?.addEventListener("abort", stop, { once: true });
+    if (signal?.aborted) stop();
   });
 }
 
@@ -102,7 +124,7 @@ export async function GET(req: Request) {
   if (probe) {
     const results = await Promise.all(
       options.map(async (option) =>
-        option.kind === "ssh" ? { ...option, online: await probeSshHost(option.id) } : option,
+        option.kind === "ssh" ? { ...option, online: await probeSshHost(option.id, req.signal) } : option,
       ),
     );
     hosts = results;
@@ -125,12 +147,23 @@ export async function POST(req: Request) {
   const forbidden = rejectNonLocalRequest(req);
   if (forbidden) return forbidden;
 
-  let body: { host?: unknown; cwd?: unknown };
+  const cancelledResponse = () => NextResponse.json({ ok: false, error: "Host registration cancelled" }, { status: 499 });
+  if (req.signal.aborted) return cancelledResponse();
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
-  } catch {
+    const parsed = await parseBoundedJsonBody(req, MAX_HOST_REQUEST_BODY_BYTES);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ ok: false, error: "invalid json body" }, { status: 400 });
+    }
+    body = parsed as Record<string, unknown>;
+  } catch (error) {
+    if (req.signal.aborted) return cancelledResponse();
+    if (error instanceof JsonBodyTooLargeError) {
+      return NextResponse.json({ ok: false, error: "request body too large" }, { status: 413 });
+    }
     return NextResponse.json({ ok: false, error: "invalid json body" }, { status: 400 });
   }
+  if (req.signal.aborted) return cancelledResponse();
 
   const candidate = normalizeFamiliarRuntime({
     kind: "ssh",
@@ -148,7 +181,8 @@ export async function POST(req: Request) {
     );
   }
 
-  const reachable = await probeSshHost(candidate.host);
+  const reachable = await probeSshHost(candidate.host, req.signal);
+  if (req.signal.aborted) return cancelledResponse();
   if (!reachable) {
     return NextResponse.json(
       {
@@ -160,6 +194,7 @@ export async function POST(req: Request) {
   }
 
   const config = await loadConfig();
+  if (req.signal.aborted) return cancelledResponse();
   await saveConfig({
     remoteHosts: [
       ...config.remoteHosts.filter((entry) => entry.host !== candidate.host),

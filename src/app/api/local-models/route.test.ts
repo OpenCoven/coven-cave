@@ -15,7 +15,7 @@ for (const key of ["CAVE_OLLAMA_URL", "CAVE_LMSTUDIO_URL", "CAVE_LOCAL_MODELS_AL
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = String(input);
-  const json = (value) => ({ ok: true, status: 200, json: async () => value });
+  const json = (value) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
   if (url === "http://127.0.0.1:11500/api/version") return json({ version: "0.21.0" });
   if (url === "http://127.0.0.1:11500/api/tags") return json({ models: [{ name: "qwen3:8b" }] });
   if (url === "http://127.0.0.1:11500/api/show") return json({ capabilities: ["completion", "tools"], model_info: { "qwen3.context_length": 40960 } });

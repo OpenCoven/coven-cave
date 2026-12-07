@@ -1,0 +1,30 @@
+{
+  "checkExit": 0,
+  "strictProofExit": 1,
+  "manifestSha256": "b95aded68bdd4fa0c7ca8e3d901529202e0ffa10f920760780dc35cc834c79a4",
+  "check": {
+    "discovered": 65641,
+    "invalid": [],
+    "unverified": 65625,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strict": {
+    "discovered": 65641,
+    "invalid": [],
+    "unverified": 65625,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "explicitContracts": 37,
+  "verifiedRuntimeBoundaries": 0,
+  "scope": "Record binding only; UTF8 fixes and owned native fixtures remain partial dimension evidence"
+}

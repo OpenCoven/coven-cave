@@ -1,0 +1,51 @@
+{
+  "registration": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--check",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 0,
+    "result": {
+      "discovered": 65584,
+      "invalid": [],
+      "unverified": 65568,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--require-proof",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 1,
+    "result": {
+      "discovered": 65584,
+      "invalid": [],
+      "unverified": 65568,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "manifestSha256": "ad59414f737eda3dd6b15c79fd777cfbd711d77db741d9720b875ae8d6b68141",
+  "explicitContracts": 36,
+  "fullyVerifiedRuntimeBoundaries": 0,
+  "knownOutputCases": {
+    "pass": 6,
+    "fail": 4,
+    "productionRepairImplemented": false
+  },
+  "limits": "Registration and evidence metadata do not prove execution truth; four actual-output confidentiality cases remain red."
+}

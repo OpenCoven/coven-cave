@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { BoundedProcessOutput, terminateProcessTree } from "./process-execution.ts";
 import {
   covenWrapperSpawnEnv,
   type CovenLaunchCommand,
@@ -19,12 +20,15 @@ export type CovenAdapterListResult = {
   stdout: string;
   stderr: string;
   timedOut?: boolean;
+  outputExceeded?: boolean;
+  cancelled?: boolean;
   launchErrorCode?: string;
 };
 
 export type CovenAdapterListProbe = (
   launch: CovenLaunchCommand,
   env: NodeJS.ProcessEnv,
+  options?: { signal?: AbortSignal },
 ) => Promise<CovenAdapterListResult>;
 
 type CovenAdapterRow = {
@@ -104,55 +108,80 @@ export function codexAdapterFailureAvailability(text: string): CodexUnavailable 
  * Coven launch plan that native chat will use. No prompt is passed and no
  * provider/model request is made.
  */
-export const runCovenAdapterList: CovenAdapterListProbe = (launch, env) =>
-  new Promise((resolve) => {
+export const runCovenAdapterList: CovenAdapterListProbe = (launch, env, options = {}) => {
+  const signal = options.signal;
+  if (signal?.aborted) return Promise.resolve({ exitCode: null, stdout: "", stderr: "", cancelled: true });
+  return new Promise((resolve) => {
     let child;
     try {
       child = spawn(launch.command, [...launch.fixedArgs, "adapter", "list", "--json"], {
         env: covenWrapperSpawnEnv(env),
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
+        shell: false,
+        detached: process.platform !== "win32",
       });
     } catch (err) {
-      resolve({
-        exitCode: null,
-        stdout: "",
-        stderr: "",
-        launchErrorCode: (err as NodeJS.ErrnoException).code,
-      });
+      resolve({ exitCode: null, stdout: "", stderr: "", launchErrorCode: (err as NodeJS.ErrnoException).code });
       return;
     }
 
-    let stdout = "";
-    let stderr = "";
+    const started = performance.now();
+    const maxBytes = 64 * 1024;
+    // Structured stdout must retain exact Unicode paths; stderr is diagnostic.
+    const stdout = new BoundedProcessOutput(maxBytes, { redact: false });
+    const stderr = new BoundedProcessOutput(maxBytes);
+    let receivedBytes = 0;
     let settled = false;
-    const finish = (result: CovenAdapterListResult) => {
+    let timedOut = false;
+    let outputExceeded = false;
+    let cancelled = false;
+    const finish = (exitCode: number | null, launchErrorCode?: string) => {
       if (settled) return;
+      if (!timedOut && !outputExceeded && !cancelled) {
+        if (signal?.aborted) { stop("cancel"); return; }
+        if (performance.now() - started >= 2500) { stop("timeout"); return; }
+      }
       settled = true;
       clearTimeout(timeout);
-      resolve(result);
+      signal?.removeEventListener("abort", onAbort);
+      resolve({ exitCode, stdout: stdout.text(), stderr: stderr.text(), timedOut, outputExceeded, cancelled, ...(launchErrorCode ? { launchErrorCode } : {}) });
     };
-    const append = (current: string, data: Buffer) =>
-      current.length >= 64 * 1024 ? current : `${current}${data.toString("utf8")}`.slice(0, 64 * 1024);
-    child.stdout.on("data", (data: Buffer) => (stdout = append(stdout, data)));
-    child.stderr.on("data", (data: Buffer) => (stderr = append(stderr, data)));
-    const timeout = setTimeout(() => {
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        // The close/error handler settles the probe; a kill race is harmless.
-      }
-      finish({ exitCode: null, stdout, stderr, timedOut: true });
-    }, 2500);
-    child.on("error", (err: NodeJS.ErrnoException) =>
-      finish({ exitCode: null, stdout, stderr, launchErrorCode: err.code }),
-    );
-    child.on("close", (exitCode) => finish({ exitCode, stdout, stderr }));
+    const stop = (reason: "timeout" | "output" | "cancel") => {
+      if (settled || timedOut || outputExceeded || cancelled) return;
+      timedOut = reason === "timeout";
+      outputExceeded = reason === "output";
+      cancelled = reason === "cancel";
+      void terminateProcessTree(child).then(
+        () => finish(null),
+        () => finish(null),
+      );
+    };
+    const timeout = setTimeout(() => stop("timeout"), 2500);
+    const onAbort = () => stop("cancel");
+    const append = (target: BoundedProcessOutput, data: Buffer | string) => {
+      if (settled || timedOut || outputExceeded || cancelled) return;
+      receivedBytes += Buffer.byteLength(data);
+      if (receivedBytes > maxBytes) { stop("output"); return; }
+      target.append(data);
+    };
+    child.stdout.on("data", (data: Buffer) => append(stdout, data));
+    child.stderr.on("data", (data: Buffer) => append(stderr, data));
+    child.on("error", (err: NodeJS.ErrnoException) => {
+      if (!timedOut && !outputExceeded && !cancelled) finish(null, err.code);
+    });
+    child.on("close", (exitCode) => {
+      if (!timedOut && !outputExceeded && !cancelled) finish(exitCode);
+    });
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) onAbort();
   });
+};
 
 export type CodexRuntimeAvailabilityProbe = {
   launch: CovenLaunchCommand;
   env: NodeJS.ProcessEnv;
+  signal?: AbortSignal;
   /** The same static filesystem check that guards every direct runner. */
   covenProbe?: Omit<RuntimeAvailabilityProbe, "runner" | "command" | "env" | "unresolvedWindowsShim">;
   adapterList?: CovenAdapterListProbe;
@@ -168,6 +197,7 @@ export type CodexRuntimeAvailabilityProbe = {
 export async function probeCodexRuntimeAvailability(
   probe: CodexRuntimeAvailabilityProbe,
 ): Promise<RuntimeAvailability> {
+  if (probe.signal?.aborted) return unavailable("probe_failed", "adapter", CODEX_PROBE_MESSAGE);
   const coven = evaluateRuntimeAvailability({
     runner: "coven",
     command: probe.launch.command,
@@ -175,10 +205,11 @@ export async function probeCodexRuntimeAvailability(
     unresolvedWindowsShim: probe.launch.unresolvedWindowsShim === true,
     ...probe.covenProbe,
   });
+  if (probe.signal?.aborted) return unavailable("probe_failed", "adapter", CODEX_PROBE_MESSAGE);
   if (coven.state !== "ready") return covenUnavailable(coven);
 
-  const result = await (probe.adapterList ?? runCovenAdapterList)(probe.launch, probe.env);
-  if (result.timedOut) return unavailable("probe_failed", "adapter", CODEX_PROBE_MESSAGE);
+  const result = await (probe.adapterList ?? runCovenAdapterList)(probe.launch, probe.env, { signal: probe.signal });
+  if (probe.signal?.aborted || result.cancelled || result.timedOut || result.outputExceeded) return unavailable("probe_failed", "adapter", CODEX_PROBE_MESSAGE);
   if (result.launchErrorCode) {
     if (result.launchErrorCode === "ENOENT") {
       return unavailable("missing", "coven", missingRunnerMessage("coven"));

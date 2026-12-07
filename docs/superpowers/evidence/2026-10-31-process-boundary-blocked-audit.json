@@ -1,0 +1,29 @@
+{
+  "classification": "blocked-observation-not-progress-or-live-process-wait",
+  "consecutiveBlockedGoalTurns": 3,
+  "previousGoalTurn": "no progress: same required design/native/Windows decisions remained unresolved",
+  "observedAt": "2026-10-31T15:38:03.876358+00:00",
+  "commentCount": 18,
+  "unknownComments": 0,
+  "snapshotVerifiedFiles": 633,
+  "blocker": "Next concrete product repairs await pending design review; full runtime acceptance also requires maintained native ownership/terminal-proof support and an authorized Windows connected-pipe security lane.",
+  "unblockActors": [
+    "User/design reviewer",
+    "Maintainer/native-provider owner",
+    "Maintainer/Windows lane owner"
+  ],
+  "nextStep": "Review pending concrete designs and designate the native adapter owner plus authorized Windows execution lane.",
+  "scope": "Inventory and per-boundary work remain incomplete; no claim that every imaginable audit is impossible. No identified independent implementation step can clear the current runtime acceptance gates under existing authority.",
+  "goalTransition": "Three consecutive turns with same external decisions unresolved; mark blocked, preserving full incomplete objective.",
+  "selfHostedRunnerCount": 0,
+  "hostedPrivateCapacity": "unknown",
+  "status": "blocked-not-complete",
+  "fullScopePreserved": true,
+  "runtimeAcceptance": "Unproven:72123 obligations remain unverified;Windows/native requirements not waived.",
+  "pendingDesignDocuments": [
+    "docs/superpowers/specs/2026-10-31-oneshot-utf8-design.md",
+    "docs/superpowers/specs/2026-10-31-git-repository-environment-design.md",
+    "docs/superpowers/specs/2026-10-31-copilot-capability-output-design.md",
+    "docs/superpowers/plans/2026-10-30-process-output-redaction-plan.md"
+  ]
+}

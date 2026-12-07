@@ -1,0 +1,37 @@
+{
+  "coven": {
+    "main": "148317617bafbc39174b607380976a0b435b00b7",
+    "file": "crates/coven-cli/src/pty_runner.rs",
+    "sha256": "982a9b3c60cb8ded0d902ed01c161fe21c51d935e775d64a4c8c9f94939ca5bc",
+    "bytes": 408676,
+    "currentBinaryExecuted": false,
+    "url": "https://github.com/OpenCoven/coven/blob/148317617bafbc39174b607380976a0b435b00b7/crates/coven-cli/src/pty_runner.rs"
+  },
+  "sdk": {
+    "main": "89685543a62008533237478c31ecce565798ddf6",
+    "file": "packages/coven/src/transport-windows.ts",
+    "sha256": "c5c61e80b4851936a9b7085d0e33c90ea4a2bb44132eb7be75b60ca784cdc13f",
+    "bytes": 7396,
+    "currentBinaryExecuted": false,
+    "url": "https://github.com/OpenCoven/sdk/blob/89685543a62008533237478c31ecce565798ddf6/packages/coven/src/transport-windows.ts",
+    "inspection": "Inspected transport retains caller-supplied ownership methods including inspectConnected; no repository-wide absence claim."
+  },
+  "relatedPR1584": {
+    "state": "open",
+    "merged": false,
+    "head": "0f26c2bb5b66ae503a04484f58e6e5939b2814bb",
+    "base": "16847827f8629a8d7421777f72183ccff660cccf",
+    "title": "fix(pty): keep harness trees from inheriting another thread's descriptors"
+  },
+  "status": "Read-only exact-commit dependency refresh; no native implementation or platform acceptance",
+  "sameInspectedBytes": {
+    "covenSupervisor": true,
+    "sdkWindowsTransport": true
+  },
+  "limits": [
+    "Current source bytes are not binary attestation. No current-main binary or actual Windows fixture executed.",
+    "Related PR1584 remains open and is descriptor inheritance work, not a cleanup proof or takeover authority.",
+    "No upstream contact, owner acknowledgement, new native repair authority, daemon change or foreign VM mutation.",
+    "Existing native CLI repair scope question and approved issue-owned Windows execution path remain pending."
+  ]
+}

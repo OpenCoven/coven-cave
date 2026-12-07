@@ -1,0 +1,41 @@
+{
+  "status": "exact-wrapper-delegation-counterexample",
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "/tmp/6303-git-long-delegation-red.mjs"
+  ],
+  "exitCode": 1,
+  "summary": {
+    "tests": 3,
+    "pass": 2,
+    "fail": 1,
+    "skipped": 0,
+    "cancelled": 0
+  },
+  "sourceSha256": {
+    "src/app/api/changes/route.ts": "02699b454cfea818843efb638e361501b61773b40b65459c6a6d574a4e628b89",
+    "src/lib/server/commit-rollback.ts": "306f36e58503ae8e785d0872b9e89a44138b643c4860fd55a2486d630dcfaec3",
+    "src/lib/child-spawn-env.ts": "9ab69b5d4d01f060fdfe5416476b2ad12a4dd9e1b100e20cf1616f3f2b38a067"
+  },
+  "reproductionSource": "import assert from'node:assert/strict';import{readFileSync}from'node:fs';import{createRequire}from'node:module';import{runInNewContext}from'node:vm';import{EventEmitter}from'node:events';import test from'node:test';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery',files=['src/app/api/changes/route.ts','src/lib/server/commit-rollback.ts','src/lib/child-spawn-env.ts'],sources=new Map(files.map(f=>[f,readFileSync(root+'/'+f,'utf8')])),require=createRequire(root+'/package.json'),ts=require('typescript'),{transformSync}=require('esbuild');\nfunction take(file,names){const ast=ts.createSourceFile(file,sources.get(file),ts.ScriptTarget.Latest,true);return names.map(name=>{const found=ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);assert.equal(found.length,1);return found[0].getText(ast).replace(/^export /,'');}).join('\\n');}\nfunction setup(){const child=new EventEmitter();for(const s of['stdout','stderr']){child[s]=new EventEmitter();child[s].destroy=()=>{};}const timers=[],calls=[];const scrub={exports:{}};runInNewContext(transformSync(sources.get(files[2]),{loader:'ts',format:'cjs'}).code,{module:scrub,exports:scrub.exports,process:{platform:'darwin'}});const c={Buffer,process:{platform:'darwin',env:{COVEN_CAVE_GIT_LONG_TIMEOUT_MS:'100',COVEN_CAVE_AUTH_TOKEN:'owned synthetic token',OWNED_VISIBLE:'yes'}},scrubSidecarInternalEnv:scrub.exports.scrubSidecarInternalEnv,MAX_GIT_BUFFER:64*1024*1024,spawn:(command,args,options)=>{calls.push({command,args:Array.from(args),options});return child;},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},terminateProcessTree:async()=>false};const code=take(files[1],['gitWithHooks'])+'\\n'+take(files[0],['childEnv','netTimeoutMs','timedOut','gitLong'])+'\\nglobalThis.call=gitLong;globalThis.isTimeout=timedOut;';runInNewContext(transformSync(code,{loader:'ts'}).code,c);const p=c.call('/owned/工具 repo',['push','origin','refs/heads/owned:refs/heads/owned']);return{child,timers,calls,isTimeout:c.isTimeout,outcome:p.then(v=>({ok:true,value:v}),e=>({ok:false,error:e}))};}\ntest('exact gitLong wrapper keeps normal result, explicit argv and secret scrub',async()=>{const h=setup();h.child.emit('close',0);assert.equal((await h.outcome).ok,true);assert.equal(h.timers[0].ms,100);assert.equal(h.calls.length,1);assert.equal(h.calls[0].options.env.COVEN_CAVE_AUTH_TOKEN,undefined);assert.equal(h.calls[0].options.env.OWNED_VISIBLE,'yes');assert.deepEqual(h.calls[0].args,['push','origin','refs/heads/owned:refs/heads/owned']);});\ntest('exact gitLong wrapper must expose timeout even if zero close follows cleanup',async()=>{const h=setup();h.timers[0].fn();h.child.emit('close',0);const result=await h.outcome;assert.equal(result.ok,false,'Successful wrapper result prevents callers entering their timeout catch/readback path');assert.equal(h.isTimeout(result.error),true);});\ntest('exact timeout error predicate retains existing nonzero-close path',async()=>{const h=setup();h.timers[0].fn();h.child.emit('close',null,'SIGKILL');const result=await h.outcome;assert.equal(result.ok,false);assert.equal(h.isTimeout(result.error),true);});\ntest.after(()=>{for(const[f,s]of sources)assert.equal(readFileSync(root+'/'+f,'utf8'),s);});\n",
+  "rawTap": "TAP version 13\n# Subtest: exact gitLong wrapper keeps normal result, explicit argv and secret scrub\nok 1 - exact gitLong wrapper keeps normal result, explicit argv and secret scrub\n  ---\n  duration_ms: 52.071792\n  type: 'test'\n  ...\n# Subtest: exact gitLong wrapper must expose timeout even if zero close follows cleanup\nnot ok 2 - exact gitLong wrapper must expose timeout even if zero close follows cleanup\n  ---\n  duration_ms: 10.503292\n  type: 'test'\n  location: '/private/tmp/6303-git-long-delegation-red.mjs:6:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Successful wrapper result prevents callers entering their timeout catch/readback path\n    \n    true !== false\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: false\n  actual: true\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///private/tmp/6303-git-long-delegation-red.mjs:6:188)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: exact timeout error predicate retains existing nonzero-close path\nok 3 - exact timeout error predicate retains existing nonzero-close path\n  ---\n  duration_ms: 9.963291\n  type: 'test'\n  ...\n1..3\n# tests 3\n# suites 0\n# pass 2\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 204.204125\n",
+  "trace": "Exact gitLong -> gitWithHooks -> controlled spawn reproduces successful result after expiry; source-inspected callers enter timeout/readback/warning handling only on rejection. This is wrapper evidence, not HTTP route execution or an actual delivered commit/push.",
+  "limits": [
+    "Only exact AST helper functions and the pure secret scrubber execute with synthetic environment, child streams, timer and cleanup response.",
+    "No Git command, push, commit, hook, credential or real filesystem target executes. The synthetic credential value is owned fixture data.",
+    "Normal-result and nonzero-timeout controls pass; original expiry assertion remains failing.",
+    "No runtime dimension promoted and no Windows execution."
+  ],
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false,
+  "records": [
+    {
+      "id": "src/app/api/changes/route.ts:151:10:call:1",
+      "file": "src/app/api/changes/route.ts",
+      "sourceHash": "02699b454cfea818843efb638e361501b61773b40b65459c6a6d574a4e628b89",
+      "dependencyHash": "b90f0b5239d2e1413a68f2cc07e49321851a506e13eea6f44f2ad1e54bf5ee21"
+    }
+  ]
+}

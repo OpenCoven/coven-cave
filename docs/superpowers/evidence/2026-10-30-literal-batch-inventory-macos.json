@@ -1,0 +1,48 @@
+{
+  "status": "partial-source-only-dispositions-current",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "witness": {
+    "path": "docs/superpowers/evidence/2026-10-30-literal-batch-source-witness.json",
+    "sha256": "525fc7100ffecb103734eabfb34004f2e66f70236f381a60afe636c7cdb8d46e"
+  },
+  "inventorySha256": "73649f6fca5df0ffd9a999ec3992332ba14dda904e899523d4bb646adafab874",
+  "newDispositions": 15,
+  "totalSourceOnlyVerified": 16,
+  "explicitReviewRecords": 21,
+  "actualBoundaryDimensionsPromoted": 0,
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 56176,
+      "invalid": [],
+      "unverified": 56160,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-validation-only; behavioral evidence must be reviewed separately"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 56176,
+      "invalid": [],
+      "unverified": 56160,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-validation-only; behavioral evidence must be reviewed separately"
+    }
+  },
+  "recordingSource": "import {readFileSync,writeFileSync} from 'node:fs';\nimport {createHash} from 'node:crypto';\nimport {createRequire} from 'node:module';\nimport assert from 'node:assert/strict';\nimport {packInventory,unpackInventory} from '/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.mjs';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery';const file=root+'/scripts/process-boundary-inventory.json';\nconst receipt='docs/superpowers/evidence/2026-10-30-literal-batch-source-witness.json';const bytes=readFileSync(root+'/'+receipt);const witness=JSON.parse(bytes);const digest=createHash('sha256').update(bytes).digest('hex');\nfor(const [name,hash] of Object.entries(witness.sourceSha256))assert.equal(createHash('sha256').update(readFileSync(root+'/'+name)).digest('hex'),hash,'Witness input changed: '+name);\nconst require=createRequire(root+'/package.json');assert.equal(createHash('sha256').update(readFileSync(require.resolve('typescript'))).digest('hex'),witness.typescriptImplementationSha256);\nconst doc=JSON.parse(readFileSync(file,'utf8'));assert.equal(Object.keys(doc.contracts).length,6);const rows=unpackInventory(doc);for(const row of rows)if(!Object.hasOwn(doc.contracts,row.id))delete row.contract;\nassert.equal(rows.filter(r=>r.contract?.status==='verified').length,1);\nconst reasons={environment:'Only recorded literal initialization or erased types; this module reads/inherits no environment and launches no child.',arguments:'No invocation/command construction occurs in this module initialization; command-like strings remain data and consumers are separate.',deadline:'No asynchronous operation, process or endpoint is initiated by this literal/type-only module.',output:'No external output stream or protocol is created/read by this module initialization.',cancellation:'No cancellable execution is initiated by this module.',descendants:'No process or descendant is created; registry/script strings do not classify their consumers.',permissions:'No descriptor, filesystem operation, listener, socket or pipe is created/configured by this source.',paths:'No runtime path lookup/operation occurs here; literal path strings and type fields are data, not consumer proof.'};\nfor(const record of witness.records){\n const row=rows.find(r=>r.id===record.id);assert.ok(row);assert.equal(row.kind,'data-review');assert.equal(row.sourceHash,record.sourceHash);assert.equal(row.dependencyHash,record.dependencyHash);assert.ok(!row.contract,'No prior explicit classification may be overwritten');\n row.contract={status:'verified',classification:'not-a-boundary',boundaryId:'source-only:'+record.file,owner:'session:01a18246-6c55-7db3-be82-422e99b714fe',reviewedSourceHash:row.sourceHash,reviewedDependencyHash:row.dependencyHash,classificationEvidence:{reason:`Complete recorded module emits ${record.shape.constBindings} literal const bindings, ${record.shape.emptyModuleMarkers} empty module markers and ${record.shape.defaultLiteralExports} literal default exports, with no imports/calls/runtime delegation. Scope is this exact initialization, not consumers or production bundle.`,test:'Closed literal/type-erasure source witness: '+record.file,command:witness.command.join(' '),platform:'Static ESNext source/emit inspection on Darwin; target not evaluated',receipt,receiptSha256:digest},dimensions:Object.fromEntries(Object.entries(reasons).map(([dimension,reason])=>[dimension,{status:'not-applicable',reason}]))};\n}\nconst packed=packInventory(rows);assert.equal(Object.keys(packed.contracts).length,21);assert.equal(rows.filter(r=>r.contract?.status==='verified').length,16);const files=packed.files;delete packed.files;const head=JSON.stringify(packed,null,2);writeFileSync(file,head.slice(0,-2)+',\\n  \"files\": {\\n'+Object.entries(files).map(([key,value])=>'    '+JSON.stringify(key)+':'+JSON.stringify(value)).join(',\\n')+'\\n  }\\n}\\n');\nconsole.log(JSON.stringify({newSourceOnlyDispositions:15,totalSourceOnlyVerified:16,explicitReviewRecords:21,actualBoundaryDimensionsPromoted:0}));\n",
+  "refreshScope": "Existing refresh helper validates all batch source/context hashes, exact row/closure seals, compiler implementation hash and receipt digests before preserving classifications. Uncertain/other obligations are not cleared.",
+  "limits": [
+    "No application source edits or target module evaluation. Target files are archived only as unchanged witness inputs.",
+    "No consumer, production-bundle, native runtime, daemon, Windows or complete-inventory acceptance.",
+    "Five other explicit records remain unverified, including actual native/helper negative lifecycle evidence. Native scope question remains pending; no approval inferred."
+  ]
+}

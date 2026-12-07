@@ -1,0 +1,87 @@
+{
+  "status": "partial Flow admission qualification; full #6303 incomplete",
+  "sourceHashes": {
+    "src/lib/server/flow-copilot-session.ts": "06137cc0c4b690efa3eef079391308ca4a97328ef3af94bc68e4b5257e8311ea",
+    "src/lib/server/flow-copilot-session.test.ts": "56af18f190f8a76f5592f0f11ca319d263bc24461d8050a63ab5c2a3ea78d155",
+    ".github/workflows/windows-startup.yml": "bb9ba5bdf3329c4c56ab1de5b2eb1e2f29cbdc463e3cb880ed43992cfa2b0d56"
+  },
+  "initialOverflowQualification": {
+    "exitCode": 0,
+    "tests": 4,
+    "pass": 4,
+    "fail": 0,
+    "log": "\u2714 Flow admission overflow handles stderr (28.950375ms)\n\u2714 Flow admission overflow handles ready plus overflow (2.03525ms)\n\u2714 Flow admission overflow handles stdout (1.716625ms)\n\u2714 Flow admission overflow handles cleanup rejection (1.354584ms)\n\u2139 tests 4\n\u2139 suites 0\n\u2139 pass 4\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 318.72025\n"
+  },
+  "deadlineFirstRed": {
+    "exitCode": 1,
+    "tests": 1,
+    "pass": 0,
+    "fail": 1,
+    "log": "\u2716 Flow admission refuses a late ready frame before the expired timer callback (44.709416ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 303.181584\n\n\u2716 failing tests:\n\ntest at src/lib/server/flow-copilot-session.test.ts:1726:1\n\u2716 Flow admission refuses a late ready frame before the expired timer callback (44.709416ms)\n  AssertionError [ERR_ASSERTION]: late ready cannot admit a run outside its budget\n  + actual - expected\n  \n  + undefined\n  - 'CopilotProcessSupervisorError'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-session.test.ts:1744:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: 'CopilotProcessSupervisorError',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "firstGreen": {
+    "exitCode": 0,
+    "tests": 5,
+    "pass": 5,
+    "fail": 0,
+    "log": "\u2714 Flow admission overflow handles stderr (26.653542ms)\n\u2714 Flow admission overflow handles ready plus overflow (2.11175ms)\n\u2714 Flow admission overflow handles stdout (1.453708ms)\n\u2714 Flow admission overflow handles cleanup rejection (1.073375ms)\n\u2714 Flow admission refuses a late ready frame before the expired timer callback (1.348ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 5\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 317.695042\n"
+  },
+  "reviewFirstRed": {
+    "exitCode": 1,
+    "tests": 1,
+    "pass": 0,
+    "fail": 1,
+    "finding": "A ready prefix plus overflow could admit when cleanup rejection kept the stream open.",
+    "log": "\u2716 Flow admission overflow handles ready plus rejected cleanup (42.68925ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 326.423459\n\n\u2716 failing tests:\n\ntest at src/lib/server/flow-copilot-session.test.ts:1696:117\n\u2716 Flow admission overflow handles ready plus rejected cleanup (42.68925ms)\n  AssertionError [ERR_ASSERTION]: Missing expected rejection.\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-session.test.ts:1703:5)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    operator: 'rejects',\n    diff: 'simple'\n  }\n"
+  },
+  "reviewGreen": {
+    "exitCode": 0,
+    "tests": 6,
+    "pass": 6,
+    "fail": 0,
+    "log": "\u2714 Flow admission overflow handles stderr (23.350417ms)\n\u2714 Flow admission overflow handles ready plus overflow (1.463375ms)\n\u2714 Flow admission overflow handles stdout (0.901458ms)\n\u2714 Flow admission overflow handles cleanup rejection (1.898542ms)\n\u2714 Flow admission overflow handles ready plus rejected cleanup (0.9555ms)\n\u2714 Flow admission refuses a late ready frame before the expired timer callback (0.847042ms)\n\u2139 tests 6\n\u2139 suites 0\n\u2139 pass 6\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 296.990542\n"
+  },
+  "final": {
+    "exitCode": 0,
+    "tests": 20,
+    "pass": 20,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "[event-plane] event-plane publisher unavailable for topic \"sessions\"\n\u2714 the supervisor carries one complete prompt argv and persists stdout as the transcript (137.016625ms)\n\u2714 Flow Copilot preserves reported identity, tool evidence and disclosure on both launch transports (314.129583ms)\n\u2714 Flow output budget handles newline-free stdout (11.049334ms)\n\u2714 Flow output budget handles split stdout (10.265125ms)\n\u2714 Flow output budget handles invalid UTF-8 stdout (16.607125ms)\n\u2714 Flow output budget handles exact valid stdout (23.655458ms)\n\u2714 Flow output budget handles rejected cleanup stdout (15.646417ms)\n\u2714 Flow stderr budget handles overflow (14.521875ms)\n\u2714 Flow stderr budget handles split (9.512584ms)\n\u2714 Flow stderr budget handles exact valid (7.897292ms)\n\u2714 Flow stderr budget handles rejected cleanup (9.96675ms)\n\u2714 Flow stderr budget handles both streams (15.475834ms)\n\u2714 Flow admission overflow handles stderr (2.853ms)\n\u2714 Flow admission overflow handles ready plus overflow (1.421ms)\n\u2714 Flow admission overflow handles stdout (1.342458ms)\n\u2714 Flow admission overflow handles cleanup rejection (1.26925ms)\n\u2714 Flow admission overflow handles ready plus rejected cleanup (1.095375ms)\n\u2714 Flow admission ready at elapsed 9 respects its deadline (11.42925ms)\n\u2714 Flow admission ready at elapsed 10 respects its deadline (1.224416ms)\n\u2714 Flow admission ready at elapsed 11 respects its deadline (1.12925ms)\n\u2139 tests 20\n\u2139 suites 0\n\u2139 pass 20\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 889.563959\n",
+    "scope": "Eighteen controlled output/admission cases and two existing owned Node transport compatibility cases"
+  },
+  "windowsLaneCommand": {
+    "platform": "darwin",
+    "exitCode": 0,
+    "tests": 18,
+    "pass": 18,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "TAP version 13\n# Subtest: Flow output budget handles newline-free stdout\nok 1 - Flow output budget handles newline-free stdout\n  ---\n  duration_ms: 58.607834\n  type: 'test'\n  ...\n# Subtest: Flow output budget handles split stdout\nok 2 - Flow output budget handles split stdout\n  ---\n  duration_ms: 11.582792\n  type: 'test'\n  ...\n# Subtest: Flow output budget handles invalid UTF-8 stdout\nok 3 - Flow output budget handles invalid UTF-8 stdout\n  ---\n  duration_ms: 7.247375\n  type: 'test'\n  ...\n# Subtest: Flow output budget handles exact valid stdout\nok 4 - Flow output budget handles exact valid stdout\n  ---\n  duration_ms: 12.268166\n  type: 'test'\n  ...\n# Subtest: Flow output budget handles rejected cleanup stdout\nok 5 - Flow output budget handles rejected cleanup stdout\n  ---\n  duration_ms: 7.136334\n  type: 'test'\n  ...\n# Subtest: Flow stderr budget handles overflow\nok 6 - Flow stderr budget handles overflow\n  ---\n  duration_ms: 7.714208\n  type: 'test'\n  ...\n# Subtest: Flow stderr budget handles split\nok 7 - Flow stderr budget handles split\n  ---\n  duration_ms: 10.755375\n  type: 'test'\n  ...\n# Subtest: Flow stderr budget handles exact valid\nok 8 - Flow stderr budget handles exact valid\n  ---\n  duration_ms: 7.947208\n  type: 'test'\n  ...\n# Subtest: Flow stderr budget handles rejected cleanup\nok 9 - Flow stderr budget handles rejected cleanup\n  ---\n  duration_ms: 7.793917\n  type: 'test'\n  ...\n# Subtest: Flow stderr budget handles both streams\nok 10 - Flow stderr budget handles both streams\n  ---\n  duration_ms: 6.635167\n  type: 'test'\n  ...\n# Subtest: Flow admission overflow handles stderr\nok 11 - Flow admission overflow handles stderr\n  ---\n  duration_ms: 1.875041\n  type: 'test'\n  ...\n# Subtest: Flow admission overflow handles ready plus overflow\nok 12 - Flow admission overflow handles ready plus overflow\n  ---\n  duration_ms: 1.163792\n  type: 'test'\n  ...\n# Subtest: Flow admission overflow handles stdout\nok 13 - Flow admission overflow handles stdout\n  ---\n  duration_ms: 1.200833\n  type: 'test'\n  ...\n# Subtest: Flow admission overflow handles cleanup rejection\nok 14 - Flow admission overflow handles cleanup rejection\n  ---\n  duration_ms: 1.571542\n  type: 'test'\n  ...\n# Subtest: Flow admission overflow handles ready plus rejected cleanup\nok 15 - Flow admission overflow handles ready plus rejected cleanup\n  ---\n  duration_ms: 1.1665\n  type: 'test'\n  ...\n# Subtest: Flow admission ready at elapsed 9 respects its deadline\nok 16 - Flow admission ready at elapsed 9 respects its deadline\n  ---\n  duration_ms: 10.978875\n  type: 'test'\n  ...\n# Subtest: Flow admission ready at elapsed 10 respects its deadline\nok 17 - Flow admission ready at elapsed 10 respects its deadline\n  ---\n  duration_ms: 1.012459\n  type: 'test'\n  ...\n# Subtest: Flow admission ready at elapsed 11 respects its deadline\nok 18 - Flow admission ready at elapsed 11 respects its deadline\n  ---\n  duration_ms: 1.228042\n  type: 'test'\n  ...\n1..18\n# tests 18\n# suites 0\n# pass 18\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 446.315416\n"
+  },
+  "checks": {
+    "typecheck": 0,
+    "focusedEslint": 0,
+    "clockGate": 0,
+    "actionlint": 0,
+    "registration": 0,
+    "strictProof": 1,
+    "diffCheck": 0
+  },
+  "review": {
+    "actor": "review_6303_foundation",
+    "kind": "read-only static",
+    "initialImportantFindings": 1,
+    "finalImportantFindings": 0
+  },
+  "semantics": "Ready success checks monotonic elapsed budget. Post-handshake continuation refuses any already-reported output limit and uses existing abort-start cleanup. Cleanup denial retains sessionId ownership with cleanupUnconfirmed; unadmitted output is discarded. Controlled final close/cancel retires only the owned fixture.",
+  "limits": [
+    "No actual Windows execution or native containment proof",
+    "Injected terminators and controlled clocks do not establish kernel behavior",
+    "Arbitrary runtime timeout-input validation and hard completion under event-loop stalls remain unqualified",
+    "Existing supervisor-close success, escaped descendants and normal-result regressions remain open",
+    "No boundary contract promoted"
+  ]
+}

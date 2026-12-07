@@ -71,7 +71,7 @@ globalThis.fetch = async (input, init) => {
   const url = String(input);
   if (!url.startsWith("http://127.0.0.1:11434/") && !url.startsWith("http://127.0.0.1:11500/")) return realFetch(input, init);
   if (server === "down") throw new TypeError("fetch failed");
-  const json = (value) => ({ ok: true, status: 200, json: async () => value });
+  const json = (value) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
   if (url.endsWith("/api/version")) return json({ version: "0.21.0" });
   if (url.endsWith("/api/tags")) return json({ models: server === "ready" ? [{ name: "qwen3:8b" }] : [{ name: "llama2:7b" }] });
   if (url.endsWith("/api/show")) {
@@ -80,7 +80,7 @@ globalThis.fetch = async (input, init) => {
       ? { capabilities: ["completion", "tools"], model_info: { "qwen3.context_length": 40960 } }
       : { capabilities: ["completion"], model_info: {} });
   }
-  return { ok: false, status: 404, json: async () => ({}) };
+  return new Response("{}", { status: 404 });
 };
 
 const runCalls = async () => (await readFile(log, "utf8").catch(() => ""))

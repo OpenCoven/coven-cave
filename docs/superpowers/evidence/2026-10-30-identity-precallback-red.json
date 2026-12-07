@@ -1,0 +1,26 @@
+{
+  "status": "remaining-pre-callback-identity-counterexample",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "inputs": {
+    "src/lib/process-execution.ts": "0aedb533583108cadf616f777266557253b70dd7ed0403a0561b01c1b3e883b9",
+    "src/lib/process-execution.identity.test.ts": "48b782700935e191a23ceb7ce7fddb88af1e4c1ae052442db472b5f18623c30c"
+  },
+  "command": "node --test src/lib/process-execution.identity.test.ts",
+  "exitCode": 1,
+  "passed": 2,
+  "failed": 1,
+  "skipped": 0,
+  "stdout": "\u2714 POSIX cleanup cannot signal a replacement group after its root exited (1.17775ms)\n\u2139 {\"result\":false,\"delivered\":[],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2714 POSIX cleanup cannot escalate into a replacement group after root exit during grace (0.410459ms)\n\u2139 {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"original\"}],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2716 POSIX cleanup cannot trust stale live fields before the root exit callback (0.899125ms)\n\u2139 {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"replacement\"}],\"replacementAlive\":false,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 2\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 117.595167\n\n\u2716 failing tests:\n\ntest at src/lib/process-execution.identity.test.ts:57:1\n\u2716 POSIX cleanup cannot trust stale live fields before the root exit callback (0.899125ms)\n  AssertionError [ERR_ASSERTION]: An exited ChildProcess PID is not an owned group lifetime receipt\n  + actual - expected\n  \n  + [\n  +   {\n  +     generation: 'replacement',\n  +     pid: -424242,\n  +     signal: 'SIGTERM'\n  +   }\n  + ]\n  - []\n  \n      at observeCleanup (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:45:10)\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:58:3)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: [ { pid: -424242, signal: 'SIGTERM', generation: 'replacement' } ],\n    expected: [],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }\n",
+  "scope": "All groups/PIDs/signals synthetic; actual compiled guarded helper. Original root is kernel-exited/reaped but exitCode and signalCode still null until queued JavaScript callback. Replacement receives TERM before that callback. This models the callback gap; it does not measure native PID recycling frequency.",
+  "nativeCapabilityReview": {
+    "header": "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/sys/event.h",
+    "sha256": "435ed8fe99ae70c19404c3da14be6e2d217686ac256aed3b5df721b353dbb350",
+    "relevantDeclaration": "Installed SDK says NOTE_TRACK, NOTE_TRACKERR, and NOTE_CHILD no longer supported as of 10.5.",
+    "conclusion": "Do not assume automatic recursive kqueue descendant tracking is available. This does not prove all alternative native containment mechanisms impossible."
+  },
+  "limits": [
+    "Known-exit refusal is partial only. Test suite now intentionally has one failing identity regression.",
+    "No production changes in this stage. Full native lifetime/containment and diagnostic compatibility remain incomplete.",
+    "Earlier two-case green identity receipt remains historical for that test revision, not current three-case suite acceptance."
+  ]
+}

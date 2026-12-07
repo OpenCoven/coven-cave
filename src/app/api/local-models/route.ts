@@ -18,25 +18,48 @@ export const dynamic = "force-dynamic";
 const MAX_BODY_BYTES = 8_192;
 
 export async function GET(req: Request) {
-  const fresh = new URL(req.url).searchParams.get("fresh") === "1";
-  const status = await readLocalModelsStatus({ editable: rejectNonLocalRequest(req) === null, fresh });
-  return NextResponse.json(status, { headers: { "cache-control": "no-store" } });
+  const signal = req.signal;
+  try {
+    signal.throwIfAborted();
+    const fresh = new URL(req.url).searchParams.get("fresh") === "1";
+    const status = await readLocalModelsStatus({ editable: rejectNonLocalRequest(req) === null, fresh, signal });
+    signal.throwIfAborted();
+    return NextResponse.json(status, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    if (signal.aborted) return NextResponse.json({ ok: false, error: "Request cancelled" }, { status: 499 });
+    throw error;
+  }
 }
 
 export async function PUT(req: Request) {
+  const signal = req.signal;
   const rejected = rejectNonLocalRequest(req);
   if (rejected) return rejected;
-  const body = await readJsonBody<unknown>(req, MAX_BODY_BYTES);
-  if (!body.ok) return body.response;
-  const outcome = await updateLocalModelSettings((current) => {
-    const next = applyLocalModelsSettingsPatch(current, body.body);
-    return { settings: next.ok ? next.settings : null, result: next };
-  });
-  if (!outcome.ok) {
-    return NextResponse.json({ ok: false, error: outcome.error, ...(outcome.field ? { field: outcome.field } : {}) }, { status: 400 });
+  try {
+    signal.throwIfAborted();
+    const body = await readJsonBody<unknown>(req, MAX_BODY_BYTES);
+    signal.throwIfAborted();
+    if (!body.ok) return body.response;
+    const outcome = await updateLocalModelSettings((current) => {
+      // The serialized update may have waited behind another save. Refuse a
+      // cancelled change before the settings layer starts its write.
+      signal.throwIfAborted();
+      const next = applyLocalModelsSettingsPatch(current, body.body);
+      return { settings: next.ok ? next.settings : null, result: next };
+    });
+    if (!outcome.ok) {
+      signal.throwIfAborted();
+      return NextResponse.json({ ok: false, error: outcome.error, ...(outcome.field ? { field: outcome.field } : {}) }, { status: 400 });
+    }
+    // A completed write must invalidate the old address even if its caller
+    // disconnected during that write. Cancellation does not roll it back.
+    clearLocalCodexProbeCache();
+    signal.throwIfAborted();
+    const status = await readLocalModelsStatus({ editable: true, settings: outcome.settings, fresh: true, signal });
+    signal.throwIfAborted();
+    return NextResponse.json(status, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    if (signal.aborted) return NextResponse.json({ ok: false, error: "Request cancelled" }, { status: 499 });
+    throw error;
   }
-  // A changed address must never answer from the previous server's cache.
-  clearLocalCodexProbeCache();
-  const status = await readLocalModelsStatus({ editable: true, settings: outcome.settings, fresh: true });
-  return NextResponse.json(status, { headers: { "cache-control": "no-store" } });
 }

@@ -216,6 +216,7 @@ test("every job that checks out the PR tree runs the freshness guard", () => {
   const ci = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   const prTreeJobs = [
     "pr-checks",
+    "boundary-contracts",
     "paths",
     "ios",
     "frontend-validation",

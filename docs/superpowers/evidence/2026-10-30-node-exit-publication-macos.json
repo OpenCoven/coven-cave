@@ -1,0 +1,186 @@
+{
+  "status": "actual owned Darwin pre-callback lifetime counterexample; not replacement-signal or containment acceptance",
+  "sourceSha256": {
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6",
+    "src/lib/process-execution.identity.test.ts": "68d9eace245ad678bde04bf7991fd2d37d5758a9d624c0ebead3fdf5da1a67c8"
+  },
+  "variants": [
+    {
+      "kind": "hook",
+      "command": "python3 /tmp/6303-owned-exit-hook.py",
+      "launcherSource": "import pathlib,tempfile,subprocess,shutil,json\nroot=pathlib.Path(tempfile.mkdtemp(prefix='c6303-exit-hook-',dir='/tmp'));(root/'home').mkdir()\nsource='''const assert=require(\"node:assert/strict\");const{createHook}=require(\"node:async_hooks\");const{spawn,execFileSync}=require(\"node:child_process\");const{once}=require(\"node:events\");\nconst env={HOME:process.env.HOME,PATH:\"/usr/bin:/bin\",LANG:\"C\",LC_ALL:\"C\"};let armed=false,ownedId=null,child=null,observed=null;const ps=pid=>{try{return{status:0,stdout:execFileSync(\"/bin/ps\",[\"-p\",String(pid),\"-o\",\"pid=\",\"-o\",\"pgid=\",\"-o\",\"stat=\"],{env,encoding:\"utf8\",timeout:1000,maxBuffer:4096}),signal:null};}catch(error){return{status:error.status,stdout:String(error.stdout??\"\"),stderr:String(error.stderr??\"\"),signal:error.signal??null};}};\nconst hook=createHook({init(id,type){if(armed&&type===\"PROCESSWRAP\"){assert.equal(ownedId,null);ownedId=id;}},before(id){if(id!==ownedId||observed)return;hook.disable();const before={exitCode:child.exitCode,signalCode:child.signalCode};const os=ps(child.pid);observed={asyncType:\"PROCESSWRAP\",before,os,after:{exitCode:child.exitCode,signalCode:child.signalCode}};}});hook.enable();armed=true;child=spawn(process.execPath,[\"-e\",\"setTimeout(()=>process.exit(0),200)\"],{env,stdio:\"ignore\",detached:true});armed=false;const closed=once(child,\"close\");const baseline=ps(child.pid);\n(async()=>{const close=await closed;hook.disable();const retiredWithNullFields=Boolean(observed&&observed.os.status===1&&observed.os.stdout.trim()===\"\"&&!observed.os.signal&&observed.before.exitCode===null&&observed.before.signalCode===null&&observed.after.exitCode===null&&observed.after.signalCode===null);console.log(JSON.stringify({platform:process.platform,node:process.version,ownedPid:child.pid,ownedAsyncId:ownedId,baseline,observed,close,final:{exitCode:child.exitCode,signalCode:child.signalCode},retiredWithNullFields,scope:\"Owned child only; read-only ps metadata; no process.kill or group signalling; no PID reuse attempted\"}));assert.equal(baseline.status,0,\"fixture must first observe its owned live child\");assert.ok(observed,\"owned exit hook must be observed\");assert.equal(retiredWithNullFields,false,\"null public ChildProcess fields must not be treated as an authoritative retained-lifetime receipt\");})().catch(error=>{console.error(error);process.exitCode=1;});'''\n(root/'worker.cjs').write_text(source);env={'HOME':str(root/'home'),'PATH':'/usr/bin:/bin','LANG':'C','LC_ALL':'C'}\np=subprocess.run([shutil.which('node'),str(root/'worker.cjs')],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=10);pathlib.Path('/tmp/6303-owned-exit-hook.log').write_bytes(p.stdout);pathlib.Path('/tmp/6303-owned-exit-hook-reproduction.json').write_text(json.dumps({'root':str(root),'source':source,'environment':env,'exitCode':p.returncode},indent=2)+'\\n');print('owned hook fixture exit',p.returncode);raise SystemExit(p.returncode)\n",
+      "launcherSha256": "4290b155f6ef59698fa71f2242943830561f8438c28811ffff4b6300f8b21c5d",
+      "reproduction": {
+        "root": "/tmp/c6303-exit-hook-dftcxuis",
+        "source": "const assert=require(\"node:assert/strict\");const{createHook}=require(\"node:async_hooks\");const{spawn,execFileSync}=require(\"node:child_process\");const{once}=require(\"node:events\");\nconst env={HOME:process.env.HOME,PATH:\"/usr/bin:/bin\",LANG:\"C\",LC_ALL:\"C\"};let armed=false,ownedId=null,child=null,observed=null;const ps=pid=>{try{return{status:0,stdout:execFileSync(\"/bin/ps\",[\"-p\",String(pid),\"-o\",\"pid=\",\"-o\",\"pgid=\",\"-o\",\"stat=\"],{env,encoding:\"utf8\",timeout:1000,maxBuffer:4096}),signal:null};}catch(error){return{status:error.status,stdout:String(error.stdout??\"\"),stderr:String(error.stderr??\"\"),signal:error.signal??null};}};\nconst hook=createHook({init(id,type){if(armed&&type===\"PROCESSWRAP\"){assert.equal(ownedId,null);ownedId=id;}},before(id){if(id!==ownedId||observed)return;hook.disable();const before={exitCode:child.exitCode,signalCode:child.signalCode};const os=ps(child.pid);observed={asyncType:\"PROCESSWRAP\",before,os,after:{exitCode:child.exitCode,signalCode:child.signalCode}};}});hook.enable();armed=true;child=spawn(process.execPath,[\"-e\",\"setTimeout(()=>process.exit(0),200)\"],{env,stdio:\"ignore\",detached:true});armed=false;const closed=once(child,\"close\");const baseline=ps(child.pid);\n(async()=>{const close=await closed;hook.disable();const retiredWithNullFields=Boolean(observed&&observed.os.status===1&&observed.os.stdout.trim()===\"\"&&!observed.os.signal&&observed.before.exitCode===null&&observed.before.signalCode===null&&observed.after.exitCode===null&&observed.after.signalCode===null);console.log(JSON.stringify({platform:process.platform,node:process.version,ownedPid:child.pid,ownedAsyncId:ownedId,baseline,observed,close,final:{exitCode:child.exitCode,signalCode:child.signalCode},retiredWithNullFields,scope:\"Owned child only; read-only ps metadata; no process.kill or group signalling; no PID reuse attempted\"}));assert.equal(baseline.status,0,\"fixture must first observe its owned live child\");assert.ok(observed,\"owned exit hook must be observed\");assert.equal(retiredWithNullFields,false,\"null public ChildProcess fields must not be treated as an authoritative retained-lifetime receipt\");})().catch(error=>{console.error(error);process.exitCode=1;});",
+        "environment": {
+          "HOME": "/tmp/c6303-exit-hook-dftcxuis/home",
+          "PATH": "/usr/bin:/bin",
+          "LANG": "C",
+          "LC_ALL": "C"
+        },
+        "exitCode": 1
+      },
+      "observed": {
+        "platform": "darwin",
+        "node": "v24.22.0",
+        "ownedPid": 8569,
+        "ownedAsyncId": 3,
+        "baseline": {
+          "status": 0,
+          "stdout": " 8569  8569 Rs  \n",
+          "signal": null
+        },
+        "observed": {
+          "asyncType": "PROCESSWRAP",
+          "before": {
+            "exitCode": null,
+            "signalCode": null
+          },
+          "os": {
+            "status": 1,
+            "stdout": "",
+            "stderr": "",
+            "signal": null
+          },
+          "after": {
+            "exitCode": null,
+            "signalCode": null
+          }
+        },
+        "close": [
+          0,
+          null
+        ],
+        "final": {
+          "exitCode": 0,
+          "signalCode": null
+        },
+        "retiredWithNullFields": true,
+        "scope": "Owned child only; read-only ps metadata; no process.kill or group signalling; no PID reuse attempted"
+      },
+      "conformanceExitCode": 1,
+      "log": "{\"platform\":\"darwin\",\"node\":\"v24.22.0\",\"ownedPid\":8569,\"ownedAsyncId\":3,\"baseline\":{\"status\":0,\"stdout\":\" 8569  8569 Rs  \\n\",\"signal\":null},\"observed\":{\"asyncType\":\"PROCESSWRAP\",\"before\":{\"exitCode\":null,\"signalCode\":null},\"os\":{\"status\":1,\"stdout\":\"\",\"stderr\":\"\",\"signal\":null},\"after\":{\"exitCode\":null,\"signalCode\":null}},\"close\":[0,null],\"final\":{\"exitCode\":0,\"signalCode\":null},\"retiredWithNullFields\":true,\"scope\":\"Owned child only; read-only ps metadata; no process.kill or group signalling; no PID reuse attempted\"}\nAssertionError [ERR_ASSERTION]: null public ChildProcess fields must not be treated as an authoritative retained-lifetime receipt\n\ntrue !== false\n\n    at /private/tmp/c6303-exit-hook-dftcxuis/worker.cjs:4:786\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: true,\n  expected: false,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n"
+    },
+    {
+      "kind": "ordinary",
+      "command": "python3 /tmp/6303-owned-exit-order.py",
+      "launcherSource": "import pathlib,tempfile,subprocess,shutil,json\nroot=pathlib.Path(tempfile.mkdtemp(prefix='c6303-exit-order-',dir='/tmp'));(root/'home').mkdir()\nsource='''const assert=require(\"node:assert/strict\");const{spawn,execFileSync}=require(\"node:child_process\");const{once}=require(\"node:events\");const env={HOME:process.env.HOME,PATH:\"/usr/bin:/bin\",LANG:\"C\",LC_ALL:\"C\"};const children=[],observations=[];const ps=pid=>{try{return{status:0,stdout:execFileSync(\"/bin/ps\",[\"-p\",String(pid),\"-o\",\"pid=\",\"-o\",\"pgid=\",\"-o\",\"stat=\"],{env,encoding:\"utf8\",timeout:1000,maxBuffer:4096}),signal:null};}catch(error){return{status:error.status,stdout:String(error.stdout??\"\"),stderr:String(error.stderr??\"\"),signal:error.signal??null};}};\nfor(let i=0;i<2;i++)children.push(spawn(process.execPath,[\"-e\",\"setTimeout(()=>process.exit(0),200)\"],{env,stdio:\"ignore\",detached:true}));const closed=children.map(child=>once(child,\"close\"));for(const source of children)source.on(\"exit\",()=>{for(const target of children){if(target===source||target.exitCode!==null||target.signalCode!==null)continue;const fields={exitCode:target.exitCode,signalCode:target.signalCode};observations.push({sourcePid:source.pid,targetPid:target.pid,fields,os:ps(target.pid)});}});const baseline=children.map(child=>({pid:child.pid,os:ps(child.pid)}));Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,600);\n(async()=>{const close=await Promise.all(closed);const retiredWithNullFields=observations.some(x=>x.os.status===1&&x.os.stdout.trim()===\"\"&&!x.os.signal&&x.fields.exitCode===null&&x.fields.signalCode===null);console.log(JSON.stringify({platform:process.platform,node:process.version,baseline,observations,close,final:children.map(child=>({pid:child.pid,exitCode:child.exitCode,signalCode:child.signalCode})),retiredWithNullFields,scope:\"Ordinary owned-child exit callback; no async_hooks; no PID reuse or process.kill/group signals\"}));assert.ok(baseline.every(x=>x.os.status===0),\"fixture must first observe both owned live children\");assert.equal(retiredWithNullFields,false,\"null public fields cannot certify retained process identity across ordinary exit callbacks\");})().catch(error=>{console.error(error);process.exitCode=1;});'''\n(root/'worker.cjs').write_text(source);env={'HOME':str(root/'home'),'PATH':'/usr/bin:/bin','LANG':'C','LC_ALL':'C'}\np=subprocess.run([shutil.which('node'),str(root/'worker.cjs')],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=10);pathlib.Path('/tmp/6303-owned-exit-order.log').write_bytes(p.stdout);pathlib.Path('/tmp/6303-owned-exit-order-reproduction.json').write_text(json.dumps({'root':str(root),'source':source,'environment':env,'exitCode':p.returncode},indent=2)+'\\n');print('ordinary callback fixture exit',p.returncode);raise SystemExit(p.returncode)\n",
+      "launcherSha256": "96371efcab23dfde0d94d9b892926934f55c8f5593c7683efc8f5cfbfba33edb",
+      "reproduction": {
+        "root": "/tmp/c6303-exit-order-l2znu_5y",
+        "source": "const assert=require(\"node:assert/strict\");const{spawn,execFileSync}=require(\"node:child_process\");const{once}=require(\"node:events\");const env={HOME:process.env.HOME,PATH:\"/usr/bin:/bin\",LANG:\"C\",LC_ALL:\"C\"};const children=[],observations=[];const ps=pid=>{try{return{status:0,stdout:execFileSync(\"/bin/ps\",[\"-p\",String(pid),\"-o\",\"pid=\",\"-o\",\"pgid=\",\"-o\",\"stat=\"],{env,encoding:\"utf8\",timeout:1000,maxBuffer:4096}),signal:null};}catch(error){return{status:error.status,stdout:String(error.stdout??\"\"),stderr:String(error.stderr??\"\"),signal:error.signal??null};}};\nfor(let i=0;i<2;i++)children.push(spawn(process.execPath,[\"-e\",\"setTimeout(()=>process.exit(0),200)\"],{env,stdio:\"ignore\",detached:true}));const closed=children.map(child=>once(child,\"close\"));for(const source of children)source.on(\"exit\",()=>{for(const target of children){if(target===source||target.exitCode!==null||target.signalCode!==null)continue;const fields={exitCode:target.exitCode,signalCode:target.signalCode};observations.push({sourcePid:source.pid,targetPid:target.pid,fields,os:ps(target.pid)});}});const baseline=children.map(child=>({pid:child.pid,os:ps(child.pid)}));Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,600);\n(async()=>{const close=await Promise.all(closed);const retiredWithNullFields=observations.some(x=>x.os.status===1&&x.os.stdout.trim()===\"\"&&!x.os.signal&&x.fields.exitCode===null&&x.fields.signalCode===null);console.log(JSON.stringify({platform:process.platform,node:process.version,baseline,observations,close,final:children.map(child=>({pid:child.pid,exitCode:child.exitCode,signalCode:child.signalCode})),retiredWithNullFields,scope:\"Ordinary owned-child exit callback; no async_hooks; no PID reuse or process.kill/group signals\"}));assert.ok(baseline.every(x=>x.os.status===0),\"fixture must first observe both owned live children\");assert.equal(retiredWithNullFields,false,\"null public fields cannot certify retained process identity across ordinary exit callbacks\");})().catch(error=>{console.error(error);process.exitCode=1;});",
+        "environment": {
+          "HOME": "/tmp/c6303-exit-order-l2znu_5y/home",
+          "PATH": "/usr/bin:/bin",
+          "LANG": "C",
+          "LC_ALL": "C"
+        },
+        "exitCode": 1
+      },
+      "observed": {
+        "platform": "darwin",
+        "node": "v24.22.0",
+        "baseline": [
+          {
+            "pid": 27923,
+            "os": {
+              "status": 0,
+              "stdout": "27923 27923 Rs  \n",
+              "signal": null
+            }
+          },
+          {
+            "pid": 27924,
+            "os": {
+              "status": 0,
+              "stdout": "27924 27924 Rs  \n",
+              "signal": null
+            }
+          }
+        ],
+        "observations": [
+          {
+            "sourcePid": 27923,
+            "targetPid": 27924,
+            "fields": {
+              "exitCode": null,
+              "signalCode": null
+            },
+            "os": {
+              "status": 1,
+              "stdout": "",
+              "stderr": "",
+              "signal": null
+            }
+          }
+        ],
+        "close": [
+          [
+            0,
+            null
+          ],
+          [
+            0,
+            null
+          ]
+        ],
+        "final": [
+          {
+            "pid": 27923,
+            "exitCode": 0,
+            "signalCode": null
+          },
+          {
+            "pid": 27924,
+            "exitCode": 0,
+            "signalCode": null
+          }
+        ],
+        "retiredWithNullFields": true,
+        "scope": "Ordinary owned-child exit callback; no async_hooks; no PID reuse or process.kill/group signals"
+      },
+      "conformanceExitCode": 1,
+      "log": "{\"platform\":\"darwin\",\"node\":\"v24.22.0\",\"baseline\":[{\"pid\":27923,\"os\":{\"status\":0,\"stdout\":\"27923 27923 Rs  \\n\",\"signal\":null}},{\"pid\":27924,\"os\":{\"status\":0,\"stdout\":\"27924 27924 Rs  \\n\",\"signal\":null}}],\"observations\":[{\"sourcePid\":27923,\"targetPid\":27924,\"fields\":{\"exitCode\":null,\"signalCode\":null},\"os\":{\"status\":1,\"stdout\":\"\",\"stderr\":\"\",\"signal\":null}}],\"close\":[[0,null],[0,null]],\"final\":[{\"pid\":27923,\"exitCode\":0,\"signalCode\":null},{\"pid\":27924,\"exitCode\":0,\"signalCode\":null}],\"retiredWithNullFields\":true,\"scope\":\"Ordinary owned-child exit callback; no async_hooks; no PID reuse or process.kill/group signals\"}\nAssertionError [ERR_ASSERTION]: null public fields cannot certify retained process identity across ordinary exit callbacks\n\ntrue !== false\n\n    at /private/tmp/c6303-exit-order-l2znu_5y/worker.cjs:3:644\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: true,\n  expected: false,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n"
+    }
+  ],
+  "primarySourceReview": [
+    {
+      "git_url": "https://api.github.com/repos/nodejs/node/git/blobs/1277581784d8e617505555fe2896015746adc724",
+      "html_url": "https://github.com/nodejs/node/blob/v24.22.0/src/process_wrap.cc",
+      "path": "src/process_wrap.cc",
+      "sha": "1277581784d8e617505555fe2896015746adc724",
+      "nodeTag": "v24.22.0",
+      "linesZeroBasedFromWebView": "340-355",
+      "interpretation": "ProcessWrap forwards the native exit status to its JavaScript callback."
+    },
+    {
+      "git_url": "https://api.github.com/repos/nodejs/node/git/blobs/539e7d9417d3bf9b8e73bc416e1165b0d6d59d65",
+      "html_url": "https://github.com/nodejs/node/blob/v24.22.0/deps/uv/src/unix/process.c",
+      "path": "deps/uv/src/unix/process.c",
+      "sha": "539e7d9417d3bf9b8e73bc416e1165b0d6d59d65",
+      "nodeTag": "v24.22.0",
+      "linesZeroBasedFromWebView": "93-162",
+      "interpretation": "Known child roots are reaped into a pending queue before exit callbacks dispatch."
+    },
+    {
+      "git_url": "https://api.github.com/repos/nodejs/node/git/blobs/0b914acf7387df520b1ea9c557b2e6904bf61ed4",
+      "html_url": "https://github.com/nodejs/node/blob/v24.22.0/lib/internal/child_process.js",
+      "path": "lib/internal/child_process.js",
+      "sha": "0b914acf7387df520b1ea9c557b2e6904bf61ed4",
+      "nodeTag": "v24.22.0",
+      "linesZeroBasedFromWebView": "275-306",
+      "interpretation": "Public exit fields are assigned in each JavaScript exit handler before that child emits exit."
+    }
+  ],
+  "inference": "The observed OS absence and unpublished public fields are consistent with version-pinned native reaping preceding per-child JavaScript publication. Null fields cannot alone certify retained identity.",
+  "limits": [
+    "Only owned Node roots and scoped read-only ps metadata; no process.kill/group signals, PID reuse or signalling of replacement processes.",
+    "Ordinary callback variant avoids async_hooks; hook variant is separate additional observation.",
+    "This does not claim Node violates documented field semantics or prove the synthetic replacement signal occurred on the host.",
+    "Source version matches observed Node version; no independent binary/source provenance attestation.",
+    "Actual Darwin only; Linux/Windows/platform frequency and full native containment remain unqualified.",
+    "No product repair, private Node handle adoption, upstream native approval or delivered handoff."
+  ],
+  "review": "Artifact reviewer verified both launcher hashes and current helper/test source bindings; no important evidence defect or overclaim. Ordinary callback and hook variants remain separate from synthetic PID reuse/signalling. No reviewer execution, signals or edits."
+}

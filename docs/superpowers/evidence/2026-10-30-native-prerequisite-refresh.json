@@ -1,0 +1,35 @@
+{
+  "status": "read-only dependency refresh; no native design or repair authorized",
+  "coven": {
+    "main": "9323ece247cb5f93fdfb815617b1d81fe2cf678e",
+    "file": "crates/coven-cli/src/pty_runner.rs",
+    "sha256": "982a9b3c60cb8ded0d902ed01c161fe21c51d935e775d64a4c8c9f94939ca5bc",
+    "bytes": 408676,
+    "sameAsQualifiedDevelopmentSource": true,
+    "qualifiedBinaryMainPin": "aa68f73ced5c921c59d4ffb9ffa989c6b13941ce",
+    "currentBinaryExecuted": false,
+    "url": "https://github.com/OpenCoven/coven/blob/9323ece247cb5f93fdfb815617b1d81fe2cf678e/crates/coven-cli/src/pty_runner.rs"
+  },
+  "sdk": {
+    "main": "89685543a62008533237478c31ecce565798ddf6",
+    "file": "packages/coven/src/transport-windows.ts",
+    "sha256": "c5c61e80b4851936a9b7085d0e33c90ea4a2bb44132eb7be75b60ca784cdc13f",
+    "inspection": "Ownership adapter remains supplied by caller; interface includes inspectConnected. This inspected file does not implement a native owner provider.",
+    "url": "https://github.com/OpenCoven/sdk/blob/89685543a62008533237478c31ecce565798ddf6/packages/coven/src/transport-windows.ts"
+  },
+  "relatedPR1584": {
+    "state": "open",
+    "merged": false,
+    "head": "0f26c2bb5b66ae503a04484f58e6e5939b2814bb",
+    "base": "16847827f8629a8d7421777f72183ccff660cccf",
+    "scope": "Related descriptor-inheritance work; no takeover or cleanup guarantee inferred."
+  },
+  "readFailure": "Initial SDK directory query had unquoted ?ref=main rejected by zsh; quoted REST retry succeeded. No content or state mutation occurred.",
+  "limits": [
+    "Exact-commit raw contents fetched and hashes verified; current-main metadata and bytes are not binary attestation or platform execution.",
+    "No upstream owner contacted, no assignment/lease claimed, no daemon/provider/native source changed.",
+    "No repository-wide proof that a usable native binding does not exist; inspected explicit proposal files and SDK source directory names only.",
+    "Cross-repository CLI repair scope question is pending; no answer or approval inferred.",
+    "Approved Windows execution path remains missing; foreign VM and real-user state untouched."
+  ]
+}

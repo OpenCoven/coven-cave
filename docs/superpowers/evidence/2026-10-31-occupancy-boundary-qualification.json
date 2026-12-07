@@ -1,0 +1,72 @@
+{
+  "status": "partial-current-occupancy-boundary-qualification-no-product-repair",
+  "observedAt": "2026-10-31T10:45:09.192972+00:00",
+  "command": [
+    "node",
+    "--experimental-strip-types",
+    "--test",
+    "--test-reporter=tap",
+    "src/lib/daemon-socket-occupancy.test.ts",
+    "src/lib/daemon-socket-occupancy.platform.test.ts"
+  ],
+  "sourceSha256": {
+    "src/lib/daemon-socket-occupancy.ts": "ec91aa687eb40ac6b9f7051bd0646a2014b7d854f5a0f627d906ad5e61f7cef5",
+    "src/lib/daemon-socket-occupancy.test.ts": "152a4a76be634afc93cf5e6325c1444579d8ae5537b189e769b1b6bea91f0153",
+    "src/lib/daemon-socket-occupancy.platform.test.ts": "f4a7442b5cf212f2069c6600eeeea95d4786a905cc651d87842415aca8fe979a",
+    "src/lib/daemon-start.ts": "115438d048e358d3897999ade8739cc8484537a37984b0052e940dc95a38aeb4",
+    "src/lib/coven-daemon.ts": "6f17d2cd6d6e2eb72113d1dd1eea04f50f6f580cb118d304a470a2868bf2655f"
+  },
+  "tests": {
+    "exitCode": 0,
+    "tests": 26,
+    "pass": 26,
+    "fail": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "controlledCases": 23,
+    "ownedDarwinEndpointCases": 3,
+    "stdout": "TAP version 13\n# Subtest: OS occupancy probe sends no protocol data and releases its connection\nok 1 - OS occupancy probe sends no protocol data and releases its connection\n  ---\n  duration_ms: 3.194\n  type: 'test'\n  ...\n# Subtest: parallel probes and Windows case aliases preserve the endpoint owner\nok 2 - parallel probes and Windows case aliases preserve the endpoint owner\n  ---\n  duration_ms: 2.275125\n  type: 'test'\n  ...\n# Subtest: missing OS endpoint is free without creating or deleting anything\nok 3 - missing OS endpoint is free without creating or deleting anything\n  ---\n  duration_ms: 0.791833\n  type: 'test'\n  ...\n# daemon-socket-occupancy.test.ts: ok\n# Subtest: a completed connection proves the address is occupied\nok 4 - a completed connection proves the address is occupied\n  ---\n  duration_ms: 1.120791\n  type: 'test'\n  ...\n# Subtest: ECONNREFUSED means nothing is accepting, so a launch may proceed\nok 5 - ECONNREFUSED means nothing is accepting, so a launch may proceed\n  ---\n  duration_ms: 0.131208\n  type: 'test'\n  ...\n# Subtest: ENOENT means nothing is accepting, so a launch may proceed\nok 6 - ENOENT means nothing is accepting, so a launch may proceed\n  ---\n  duration_ms: 0.057458\n  type: 'test'\n  ...\n# Subtest: EACCES describes our ability to ask, not the address\nok 7 - EACCES describes our ability to ask, not the address\n  ---\n  duration_ms: 0.090833\n  type: 'test'\n  ...\n# Subtest: EPERM describes our ability to ask, not the address\nok 8 - EPERM describes our ability to ask, not the address\n  ---\n  duration_ms: 0.21825\n  type: 'test'\n  ...\n# Subtest: an unlabelled error describes our ability to ask, not the address\nok 9 - an unlabelled error describes our ability to ask, not the address\n  ---\n  duration_ms: 0.072375\n  type: 'test'\n  ...\n# Subtest: a synchronous connect throw is classified rather than propagated\nok 10 - a synchronous connect throw is classified rather than propagated\n  ---\n  duration_ms: 0.079666\n  type: 'test'\n  ...\n# Subtest: a silent address is ambiguous, not occupied\nok 11 - a silent address is ambiguous, not occupied\n  ---\n  duration_ms: 2.009666\n  type: 'test'\n  ...\n# Subtest: only the first outcome settles the probe\nok 12 - only the first outcome settles the probe\n  ---\n  duration_ms: 0.134584\n  type: 'test'\n  ...\n# Subtest: late connect cannot admit an occupancy verdict before the timer runs\nok 13 - late connect cannot admit an occupancy verdict before the timer runs\n  ---\n  duration_ms: 0.300375\n  type: 'test'\n  ...\n# Subtest: late ECONNREFUSED cannot admit an occupancy verdict before the timer runs\nok 14 - late ECONNREFUSED cannot admit an occupancy verdict before the timer runs\n  ---\n  duration_ms: 0.066333\n  type: 'test'\n  ...\n# Subtest: late ENOENT cannot admit an occupancy verdict before the timer runs\nok 15 - late ENOENT cannot admit an occupancy verdict before the timer runs\n  ---\n  duration_ms: 0.051833\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget 0 refuses before connecting\nok 16 - invalid occupancy budget 0 refuses before connecting\n  ---\n  duration_ms: 0.062459\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget -1 refuses before connecting\nok 17 - invalid occupancy budget -1 refuses before connecting\n  ---\n  duration_ms: 0.019834\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget 0.5 refuses before connecting\nok 18 - invalid occupancy budget 0.5 refuses before connecting\n  ---\n  duration_ms: 0.018459\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget NaN refuses before connecting\nok 19 - invalid occupancy budget NaN refuses before connecting\n  ---\n  duration_ms: 0.017583\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget Infinity refuses before connecting\nok 20 - invalid occupancy budget Infinity refuses before connecting\n  ---\n  duration_ms: 0.017375\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget -Infinity refuses before connecting\nok 21 - invalid occupancy budget -Infinity refuses before connecting\n  ---\n  duration_ms: 0.015042\n  type: 'test'\n  ...\n# Subtest: invalid occupancy budget 2147483648 refuses before connecting\nok 22 - invalid occupancy budget 2147483648 refuses before connecting\n  ---\n  duration_ms: 0.024459\n  type: 'test'\n  ...\n# Subtest: occupancy verdict at elapsed 9 respects the exact deadline\nok 23 - occupancy verdict at elapsed 9 respects the exact deadline\n  ---\n  duration_ms: 0.0895\n  type: 'test'\n  ...\n# Subtest: occupancy verdict at elapsed 10 respects the exact deadline\nok 24 - occupancy verdict at elapsed 10 respects the exact deadline\n  ---\n  duration_ms: 0.041375\n  type: 'test'\n  ...\n# Subtest: valid occupancy budget endpoint 1 still permits a prompt result\nok 25 - valid occupancy budget endpoint 1 still permits a prompt result\n  ---\n  duration_ms: 0.065125\n  type: 'test'\n  ...\n# Subtest: valid occupancy budget endpoint 2147483647 still permits a prompt result\nok 26 - valid occupancy budget endpoint 2147483647 still permits a prompt result\n  ---\n  duration_ms: 0.048916\n  type: 'test'\n  ...\n1..26\n# tests 26\n# suites 0\n# pass 26\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 76.354125\n"
+  },
+  "callerTrace": {
+    "productionCaller": "runLocalDaemonStartCore default inspectAddress in src/lib/daemon-start.ts",
+    "pathSource": "socketPath() -> resolveDaemonSocket() in src/lib/coven-daemon.ts",
+    "windowsPathPolicy": "Caller resolver applies localWindowsDaemonSocket for configured COVEN_SOCKET; occupancy helper itself is not an authentication/owner check.",
+    "execution": "Source read only; daemon-start/coven-daemon not imported or executed."
+  },
+  "dimensions": {
+    "environment": "No process environment is forwarded by this function; actual owned UDS observations send zero protocol bytes. Caller path/config provenance and supported platform behavior remain unqualified.",
+    "arguments": "Path is passed as the net.connect path field, without shell/argv; Unicode UDS path observations pass. Complete path provenance and native Windows handling remain unqualified.",
+    "deadline": "Controlled late/equal-deadline and invalid budget cases pass. Default750ms; permitted integer range1..2147483647. Synchronous connect preparation/event-loop stalls are not hard lifetime bounded.",
+    "output": "No request payload sent; no readiness/authentication verdict. Incoming stream/heap/CPU bounds across platforms are not qualified.",
+    "cancellation": "No caller AbortSignal API. Timeout/observation requests socket.destroy; explicit caller cancellation is not implemented or qualified.",
+    "descendants": "The default connector body contains no process spawn; injected connectors and enclosing daemon-start execution remain separate delegation/runtime obligations. Owned accepted UDS connections close in observations, but promise resolution does not await a client close acknowledgement.",
+    "permissions": "Only occupancy/free/unknown classification; no peer owner, connected-handle identity, ACL or credential authentication.",
+    "paths": "Owned Unicode UDS, parallel connection and missing-path cases pass. Case-alias named-pipe branch is not executed on Darwin; actual Windows remains unverified."
+  },
+  "limits": [
+    "Existing tests pass without source repair; no failing-first product-fix claim.",
+    "Fake connect/error/deadline cases are controlled observations, not native supported-platform proof.",
+    "Real endpoints are unique test-owned temporary UDS listeners only; no existing daemon path, credentials, user state or foreign listener touched.",
+    "Every contract dimension remains unverified; source call/wrapper records are observations, not an actual-runtime boundary count."
+  ],
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false,
+  "records": [
+    {
+      "boundaryId": "daemon-occupancy-default-local-connect",
+      "id": "src/lib/daemon-socket-occupancy.ts:58:69:call:1",
+      "file": "src/lib/daemon-socket-occupancy.ts",
+      "capability": "net.connect",
+      "sourceHash": "ec91aa687eb40ac6b9f7051bd0646a2014b7d854f5a0f627d906ad5e61f7cef5",
+      "dependencyHash": "013d8dc83e60db460c510f30e6520c1149c7fe2e565ad4e0ae185dead697c96d"
+    },
+    {
+      "boundaryId": "daemon-occupancy-connect-admission",
+      "id": "src/lib/daemon-socket-occupancy.ts:84:16:call:1",
+      "file": "src/lib/daemon-socket-occupancy.ts",
+      "capability": "local-wrapper:Identifier => net.connect",
+      "sourceHash": "ec91aa687eb40ac6b9f7051bd0646a2014b7d854f5a0f627d906ad5e61f7cef5",
+      "dependencyHash": "013d8dc83e60db460c510f30e6520c1149c7fe2e565ad4e0ae185dead697c96d"
+    }
+  ]
+}

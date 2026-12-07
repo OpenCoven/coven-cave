@@ -1,0 +1,1067 @@
+{
+  "status": "incomplete current acceptance audit; not a completion claim",
+  "observedAt": "2026-10-30T22:51:23.107836+00:00",
+  "objectiveSha256": "808376f4094ccdb399d77b19fa350c48f13f1675ec76e05cf9decf2b4b9ec9ef",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "ownerThread": "01a18246-6c55-7db3-be82-422e99b714fe",
+  "preAuditSnapshot": "f35951cb82a423ca3331d424d5da563b938af91cfb787eeac6dae5528b968acc",
+  "sourceSha256": {
+    "scripts/process-boundary-inventory.json": "cf35abb0a6ea20aadd3a7b73ada663228f512bd7f63fb8523576b31b006bb033",
+    "scripts/process-boundary-inventory.mjs": "6c649b8190fbb7335a233ed8220bd3113dbf8a07056c3ffca8e0e9f3e35d7f95",
+    "scripts/process-boundary-inventory.test.mjs": "6e18daf7c61fdaff7c574ed11013af8f6ddf61d668b4ab63df49751dace21722",
+    "scripts/process-boundary-javascript-graph.mjs": "adde87c4262252a440874645c1ef9ef22b063ad137928f52beda7c4a7772c2aa",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6",
+    "src/lib/process-execution.identity.test.ts": "68d9eace245ad678bde04bf7991fd2d37d5758a9d624c0ebead3fdf5da1a67c8",
+    "src/lib/server/opencode-models.ts": "806d2adfae7877232af026f11f6419e7fc79dd846ec5f2528f0257597f68a74d",
+    "src/lib/server/opencode-models.behavior.test.ts": "c3b37f831ca69343246955a652c0ea8675012f61771bad1a65edc8afe3cd3573",
+    "src/lib/server/tailscale-devices.ts": "64c0e7d2f20687c3208d487b4968be27d110625a069b84185f82c4e4d5e2be08",
+    "src/lib/server/tailscale-devices.behavior.test.ts": "ed8ff8b8a1519b2e986ba03272611fcdd99d234789e7e6ab79fa43ffe5166011",
+    ".github/workflows/ci.yml": "7b553ce0e7d86051c9a22cf927f2fab65432f265ad383a121e7bb82b345788ec",
+    ".github/workflows/windows-startup.yml": "fb6917813de6426828ef89caea8d1788c1a89f721bffb8f9884f8699056daa6f",
+    "docs/superpowers/plans/2026-10-30-process-boundary-acceptance-matrix.md": "e636c0eadbdb57c4df2dd650311ffd291535195ba43fa76ad015b336ec17f869",
+    "docs/daemon-connectivity-reliability.md": "29220e87edbbf839414e57d73e69c66c60adf1a797aabae80b316995471db446"
+  },
+  "requirements": [
+    {
+      "requirement": "Continuity and owners",
+      "state": "incomplete",
+      "nextStep": "Preserve issue-owned recovery and foreign owners; private execution coverage remains partial."
+    },
+    {
+      "requirement": "Every direct/indirect process/socket/pipe boundary on all supported paths",
+      "state": "incomplete",
+      "nextStep": "Disposition all obligations and prove unresolved expressions/wrappers/cross-language/platform coverage."
+    },
+    {
+      "requirement": "CI rejects missing contracts",
+      "state": "incomplete",
+      "nextStep": "Retain strict gate; complete reviewable candidate and obtain applicable delivery authority before hosted execution."
+    },
+    {
+      "requirement": "Eight dimensions for every actual boundary",
+      "state": "incomplete",
+      "nextStep": "Complete per-boundary platform receipts; zero actual-runtime dimensions are verified."
+    },
+    {
+      "requirement": "Failing-first fixes without a new runner",
+      "state": "incomplete",
+      "nextStep": "Repair shared native ownership and normal-result failures without weakening descendant acceptance."
+    },
+    {
+      "requirement": "Implement and run Windows named-pipe contracts on Windows",
+      "state": "incomplete",
+      "nextStep": "Maintainer must provide issue-owned execution path and select native owner/ACL approach."
+    },
+    {
+      "requirement": "Complete accurate connectivity documentation",
+      "state": "incomplete",
+      "nextStep": "Keep catalogue and evidence bindings synchronized; retain exhaustiveness unproven."
+    },
+    {
+      "requirement": "Restrictions, delivery and retirement",
+      "state": "incomplete",
+      "nextStep": "Keep local unit intentionally owned; no code publication/merge/release/retirement or daemon/state/trust changes inferred."
+    }
+  ],
+  "runs": {
+    "scanner": {
+      "command": [
+        "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "--test",
+        "scripts/process-boundary-inventory.test.mjs"
+      ],
+      "environment": {
+        "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+        "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+        "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+        "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        "LC_ALL": "C",
+        "COVEN_BOUNDARY_REQUIRE_RUST": "1"
+      },
+      "exitCode": 0,
+      "log": "/tmp/6303-current-audit-scanner.log",
+      "rawLog": "\u2714 renamed process imports and multi-hop wrappers retain the primitive call (18.3985ms)\n\u2714 relative wrapper consumers are source-bound unresolved obligations (5.745625ms)\n\u2714 cross-file wrapper calls are individually discovered through local aliases (3.972375ms)\n\u2714 barrels, default wrappers and namespaces preserve a multi-file call chain (3.77825ms)\n\u2714 static CommonJS and await-import consumers retain wrapper calls (3.682209ms)\n\u2714 cycles terminate and callee edits invalidate unchanged wrapper consumers (3.909ms)\n\u2714 wrapper review records bind the dependency closure separately from the caller source (2.563042ms)\n\u2714 side-effect imports, namespace exports and bare loads seal their runtime dependencies (9.696959ms)\n\u2714 namespace aliases and destructuring retain indirect member calls (2.153458ms)\n\u2714 inline wrapper inventory never copies command or credential literals from its expression (1.577583ms)\n\u2714 exhausted graph propagation retains an unresolved obligation for every source unit (0.463042ms)\n\u2714 one fanout cannot overshoot the capability propagation budget (0.113291ms)\n\u2714 the Cave alias configuration is source-bound and sealed into wrapper reviews (4.190417ms)\n\u2714 declared exact and wildcard compiler aliases resolve only to scanned source (3.690708ms)\n\u2714 local dynamic imports, require and import-equals retain unresolved delegation (7.11175ms)\n\u2714 capabilities in JS containers cannot silently lose their obligations (2.693625ms)\n\u2714 executable HTML and native launch configuration require review (2.378333ms)\n\u2714 package scripts, native configuration and dependency manifests cannot disappear as inert data (4.290083ms)\n\u2714 the generated catalogue is excluded from its own source hash denominator (2.79975ms)\n\u2714 JSON package lifecycle and platform Tauri hooks have individual source positions without executing them (2.308459ms)\n\u2714 malformed JSON and non-string command shapes remain explicit unresolved obligations (2.473ms)\n\u2714 the standalone server source entrypoint stays in the denominator (1.855792ms)\n\u2714 namespace, require, destructuring and computed access cannot disappear (2.786708ms)\n\u2714 dynamic imports, capability escapes and reassignment require review (1.7545ms)\n\u2714 import-equals and aliased require/createRequire retain load and spawn (2.370958ms)\n\u2714 destructuring assignment and exported capability references are obligations (1.884875ms)\n\u2714 promisified launchers, aliased eval and listener handles remain visible (1.92675ms)\n\u2714 aliased builtin loaders and destructured socket constructors are visible (2.077625ms)\n\u2714 generated-directory names cannot hide source under a different location (12.884875ms)\n\u2714 foreign, extensionless and unknown executable sources stay in denominator (975.9735ms)\n\u2714 Python AST discovery follows aliases and records indirect/dynamic operations (75.321625ms)\n\u2714 Python container storage and returned capabilities remain obligations (72.559042ms)\n\u2714 Rust bridge retains cfg paths or a missing-helper obligation; native lane requires the helper (5.849834ms)\n\u2714 Rust parser replies bind current helper inputs and reject unknown source units (0.202625ms)\n\u2714 source and removed rows invalidate recorded inventory; output deterministic (1.576833ms)\n\u2714 comments and inert strings are not calls; no repository source is executed (1.201084ms)\n\u2714 unclassified JS source cannot disappear from the source drift catalogue (1.586375ms)\n\u2714 unclassified Python source also retains a review obligation (78.048708ms)\n\u2714 symlinked files and directories are obligations without following targets (1.963208ms)\n\u2714 registered discovery cannot count as a proven contract (1.7325ms)\n\u2714 duplicate IDs and mismatched source cannot pass a contract audit (1.161042ms)\n\u2714 compact file catalogue retains every source/position and pending contract (1.345709ms)\n\u2714 Shell bridge enumerates sh/bash and extensionless shell entrypoints or retains missing-parser obligations (8.985458ms)\n\u2714 Shell records remain source-bound across nested and malformed command changes (11.982125ms)\n\u2714 Executable bits and shebangs cannot hide source behind an inert extension (6.379416ms)\n\u2714 CLI rejects surplus proof flags instead of silently running registration only (157.079375ms)\n\u2714 C native calls and platform branches need individual candidates or explicit parser absence (8.462208ms)\n\u2714 PowerShell commands, dynamic invocation and member calls need individual records (8.064333ms)\n\u2714 BOM-marked UTF16 PowerShell source retains byte hashes and individual commands (7.147917ms)\n\u2714 Malformed PowerShell encodings remain explicit obligations rather than disappearing (1.638209ms)\n\u2714 all-not-applicable records cannot silently qualify runtime boundaries (0.208625ms)\n\u2714 non-boundary classification needs separate evidence and cannot discharge unresolved discovery (0.307792ms)\n\u2714 closed literal and erased-type modules retain a distinct reviewable source witness (19.394ms)\n\u2714 literal witnesses exclude executable metadata, shebangs, malformed bytes and parse recovery (11.918333ms)\n\u2714 literal witnesses do not discharge functions, imports, spreads, getters or ambient values (15.023ms)\n\u2714 closed literal source records require non-boundary disposition (0.161ms)\n\u2714 compiler directives cannot hide delegation behind literal statements (19.552958ms)\n\u2714 global capability roots preserve builtin loaders, aliases and ambient constructors (4.22025ms)\n\u2714 dynamic global property acquisition remains an unresolved individual call (1.332417ms)\n\u2714 computed process loaders remain visible beside an independently classified boundary (1.748958ms)\n\u2714 capability selection through ?? retains both alternatives (2.076209ms)\n\u2714 capability selection through || retains both alternatives (2.38925ms)\n\u2714 capability selection through && retains both alternatives (2.357958ms)\n\u2714 logical assignment ??= retains alias calls and capability storage (2.547959ms)\n\u2714 logical assignment ||= retains alias calls and capability storage (1.722583ms)\n\u2714 logical assignment &&= retains alias calls and capability storage (1.511541ms)\n\u2714 inline ?? wrapper selection reaches downstream consumers (1.91775ms)\n\u2714 inline || wrapper selection reaches downstream consumers (2.5595ms)\n\u2714 inline && wrapper selection reaches downstream consumers (3.1055ms)\n\u2714 inline ??= wrapper selection reaches downstream consumers (2.669083ms)\n\u2714 inline ||= wrapper selection reaches downstream consumers (3.545833ms)\n\u2714 inline &&= wrapper selection reaches downstream consumers (2.179709ms)\n\u2714 comma-expression callees retain the final primitive and imported wrapper (3.363334ms)\n\u2714 destructuring defaults retain primitive and imported-wrapper alternatives (2.516375ms)\n\u2714 default form object retains primitive and wrapper calls (2.304458ms)\n\u2714 default form array retains primitive and wrapper calls (2.153875ms)\n\u2714 default form parameter retains primitive and wrapper calls (2.288667ms)\n\u2714 default form objectParameter retains primitive and wrapper calls (3.114375ms)\n\u2714 default form shorthandAssignment retains primitive and wrapper calls (2.155459ms)\n\u2714 default form renamedAssignment retains primitive and wrapper calls (2.341583ms)\n\u2714 default form arrayAssignment retains primitive and wrapper calls (1.800666ms)\n\u2714 default form nested retains primitive and wrapper calls (1.909542ms)\n\u2714 Reflect.apply retains individual primitive and downstream wrapper calls (3.000333ms)\n\u2714 Reflect.construct retains individual primitive and downstream wrapper calls (2.919334ms)\n\u2714 Reflect aliases retain global computed acquisition and alternate callable capabilities (2.234791ms)\n\u2714 Reflect invocation propagates returned loaders and endpoint handles (1.821875ms)\n\u2714 ambient fetch direct has an individual network call obligation (1.415333ms)\n\u2714 ambient fetch global has an individual network call obligation (1.673292ms)\n\u2714 ambient fetch alias has an individual network call obligation (1.966042ms)\n\u2714 ambient fetch bound has an individual network call obligation (1.158667ms)\n\u2714 ambient fetch reflected has an individual network call obligation (1.624333ms)\n\u2714 ambient fetch wrappers propagate through an exported barrel to the caller (2.395209ms)\n\u2714 verified receipt binding rejects a missing evidence file (2.909709ms)\n\u2714 verified receipt binding rejects changed bytes despite unchanged hash text (3.206459ms)\n\u2714 verified receipt binding rejects an unrelated source hash (3.375125ms)\n\u2714 verified receipt binding rejects a stale dependency record (2.667625ms)\n\u2714 verified receipt binding rejects traversal outside its evidence directory (2.916959ms)\n\u2714 verified receipt binding rejects a symlink file (3.6075ms)\n\u2714 verified receipt binding rejects a symlink evidence ancestor (3.232041ms)\n\u2714 verified receipt binding rejects an oversized evidence file (4.460041ms)\n\u2714 verified receipt binding rejects a FIFO without opening it (5.856542ms)\n\u2714 verified receipt binding rejects a hard-linked evidence file (4.176166ms)\n\u2714 verified receipt binding rejects invalid JSON with a matching byte hash (3.096791ms)\n\u2714 non-boundary classification also requires its receipt bytes (2.481333ms)\n\u2714 verified receipt binding accepts exact source and dependency evidence in an unusual root path (2.866417ms)\n\u2714 verified receipt binding rejects mutation during descriptor reading (3.734666ms)\n\u2714 verified receipt binding rejects ancestor replacement before reading bytes (2.839625ms)\n\u2714 verified receipt binding rechecks repeated references after bytes change (2.839125ms)\n\u2714 verified receipt binding rejects a conflicting record file (2.792083ms)\n\u2139 tests 109\n\u2139 suites 0\n\u2139 pass 109\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1956.693042\n",
+      "logSha256": "078e3b168902ec57a66642da3d6857131bd756ab5edbd2b555d984d9c2a5ccd0"
+    },
+    "identity": {
+      "command": [
+        "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "--experimental-strip-types",
+        "--test",
+        "src/lib/process-execution.identity.test.ts"
+      ],
+      "environment": {
+        "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+        "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+        "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+        "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "exitCode": 1,
+      "log": "/tmp/6303-current-audit-identity.log",
+      "rawLog": "\u2714 POSIX cleanup cannot signal a replacement group after its root exited (1.882792ms)\n\u2139 {\"result\":false,\"delivered\":[],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2714 POSIX cleanup cannot escalate into a replacement group after root exit during grace (0.78875ms)\n\u2139 {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"original\"}],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2716 POSIX cleanup cannot trust stale live fields before the root exit callback (1.487417ms)\n\u2139 {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"replacement\"}],\"replacementAlive\":false,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2714 POSIX cleanup polling expires despite a backward wall-clock adjustment (0.674959ms)\n\u2139 tests 4\n\u2139 suites 0\n\u2139 pass 3\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 140.700666\n\n\u2716 failing tests:\n\ntest at src/lib/process-execution.identity.test.ts:57:1\n\u2716 POSIX cleanup cannot trust stale live fields before the root exit callback (1.487417ms)\n  AssertionError [ERR_ASSERTION]: An exited ChildProcess PID is not an owned group lifetime receipt\n  + actual - expected\n  \n  + [\n  +   {\n  +     generation: 'replacement',\n  +     pid: -424242,\n  +     signal: 'SIGTERM'\n  +   }\n  + ]\n  - []\n  \n      at observeCleanup (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:45:10)\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:58:3)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: [ { pid: -424242, signal: 'SIGTERM', generation: 'replacement' } ],\n    expected: [],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }\n",
+      "logSha256": "01303c0d084cd04241a489529702c1c34912cab3324d651f3f6a129856ed9335"
+    },
+    "normal-results": {
+      "command": [
+        "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "--experimental-strip-types",
+        "--test",
+        "--test-name-pattern=actual shared cleanup keeps normal POSIX",
+        "src/lib/server/opencode-models.behavior.test.ts",
+        "src/lib/server/tailscale-devices.behavior.test.ts"
+      ],
+      "environment": {
+        "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+        "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+        "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+        "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "exitCode": 1,
+      "log": "/tmp/6303-current-audit-normal-results.log",
+      "rawLog": "\u2716 OpenCode actual shared cleanup keeps normal POSIX models usable (5.46175ms)\n\u2716 Tailscale actual shared cleanup keeps normal POSIX status usable (4.923417ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 2\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 137.483959\n\n\u2716 failing tests:\n\ntest at src/lib/server/opencode-models.behavior.test.ts:241:1\n\u2716 OpenCode actual shared cleanup keeps normal POSIX models usable (5.46175ms)\n  AssertionError [ERR_ASSERTION]: Normal model output must remain usable after ownership-safe tree cleanup\n  + actual - expected\n  \n  + '[]'\n  - '[{\"id\":\"provider/\u5de5\u5177-model\"}]'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/opencode-models.behavior.test.ts:264:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: '[]',\n    expected: '[{\"id\":\"provider/\u5de5\u5177-model\"}]',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/server/tailscale-devices.behavior.test.ts:208:1\n\u2716 Tailscale actual shared cleanup keeps normal POSIX status usable (4.923417ms)\n  AssertionError [ERR_ASSERTION]: Normal status output must remain usable after ownership-safe tree cleanup\n  \n  false !== true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/tailscale-devices.behavior.test.ts:230:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+      "logSha256": "dbcd3b8f705ac5e3667d69dc7b32d9452931c398c562fd0a4162dab859280699"
+    },
+    "registration": {
+      "command": [
+        "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "scripts/process-boundary-inventory.mjs",
+        "--check",
+        "scripts/process-boundary-inventory.json"
+      ],
+      "environment": {
+        "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+        "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+        "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+        "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "exitCode": 0,
+      "result": {
+        "discovered": 65437,
+        "invalid": [],
+        "unverified": 65421,
+        "drift": {
+          "missing": [],
+          "changed": [],
+          "removed": []
+        },
+        "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+      },
+      "rawLog": "{\n  \"discovered\": 65437,\n  \"invalid\": [],\n  \"unverified\": 65421,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-and-receipt-binding-only; execution and behavioral truth require independent review\"\n}\n",
+      "logSha256": "caaa47c34afac36fe3d6c4beacce2c0cc3f97b90056e6dcb71d9d96f5169ed19"
+    },
+    "proof": {
+      "command": [
+        "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+        "scripts/process-boundary-inventory.mjs",
+        "--require-proof",
+        "scripts/process-boundary-inventory.json"
+      ],
+      "environment": {
+        "HOME": "/tmp/c6303-local-json-2z5a6wdb/home",
+        "COVEN_CAVE_HOME": "/tmp/c6303-local-json-2z5a6wdb/cave",
+        "COVEN_HOME": "/tmp/c6303-local-json-2z5a6wdb/coven",
+        "COVEN_VAULT_DIR": "/tmp/c6303-local-json-2z5a6wdb/vault",
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        "LC_ALL": "C"
+      },
+      "exitCode": 1,
+      "result": {
+        "discovered": 65437,
+        "invalid": [],
+        "unverified": 65421,
+        "drift": {
+          "missing": [],
+          "changed": [],
+          "removed": []
+        },
+        "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+      },
+      "rawLog": "{\n  \"discovered\": 65437,\n  \"invalid\": [],\n  \"unverified\": 65421,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-and-receipt-binding-only; execution and behavioral truth require independent review\"\n}\n",
+      "logSha256": "caaa47c34afac36fe3d6c4beacce2c0cc3f97b90056e6dcb71d9d96f5169ed19"
+    }
+  },
+  "inventory": {
+    "obligations": 65437,
+    "units": 4819,
+    "explicitRecords": 30,
+    "verifiedSourceOnlyNonBoundaries": 16,
+    "unverifiedRuntimeRecords": 14,
+    "verifiedActualRuntimeDimensions": 0,
+    "unverifiedObligations": 65421
+  },
+  "evidenceBindings": [
+    {
+      "id": "scripts/build-gate-exit.mjs:14:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/app/api/harnesses/route.ts:124:15:call:1",
+      "field": "supportingEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-harness-probe-cancel-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/app/api/harnesses/route.ts": false,
+        "src/app/api/harnesses/route.probe.test.ts": false,
+        "src/app/api/harnesses/route.test.ts": false,
+        ".github/workflows/windows-startup.yml": false,
+        "src/lib/process-execution.ts": true
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/app/api/harnesses/route.ts:124:15:call:1",
+      "field": "historicalEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-harness-probe-budgets-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/app/api/harnesses/route.ts": false,
+        "src/app/api/harnesses/route.probe.test.ts": false,
+        "src/lib/process-execution.ts": true,
+        ".github/workflows/windows-startup.yml": false
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/app/api/hosts/route.ts:26:19:call:1",
+      "field": "supportingEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-host-registry-admission-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/app/api/hosts/route.ts": true,
+        "src/app/api/hosts/route.admission.test.ts": true,
+        "src/app/api/hosts/route.probe-environment.test.ts": true,
+        "src/lib/voice/bounded-json.ts": false,
+        ".github/workflows/windows-startup.yml": false
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/app/api/hosts/route.ts:26:19:call:1",
+      "field": "historicalEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-host-registry-cancel-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/app/api/hosts/route.ts": false,
+        "src/app/api/hosts/route.probe-environment.test.ts": true,
+        ".github/workflows/windows-startup.yml": false,
+        "src/lib/process-execution.ts": true
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/app/api/onboarding/ssh-check/route.ts:114:15:call:1",
+      "field": "supportingEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-ssh-body-budget-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {},
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/app/api/onboarding/ssh-check/route.ts:114:15:call:1",
+      "field": "historicalEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-ssh-admission-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {},
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/components/capability-card.tsx:1:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/components/familiar-chatout-codex/mockTranscript.ts:1:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/components/role-surfaces/ids.ts:5:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/automation-runs.ts:10:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/chat-session-removal.ts:15:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/codex-automations-types.ts:1:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/codex-runtime-availability.ts:117:15:call:1",
+      "field": "supportingEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-codex-normal-nativefs-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/codex-runtime-availability.ts": true,
+        "src/lib/process-execution.ts": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/codex-runtime-availability.ts:117:15:call:1",
+      "field": "historicalEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-codex-normal-descendant-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/codex-runtime-availability.ts": true,
+        "src/lib/process-execution.ts": true,
+        "docs/superpowers/plans/2026-10-30-native-provider-owner-contract.md": false
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/inbox-prefs-shape.ts:6:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/omnigent/types.ts:3:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/openclaw-bridge.ts:706:15:call:1",
+      "field": "supportingEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-openclaw-cache-clock-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/openclaw-bridge.ts": true,
+        "src/lib/openclaw-bridge.shared-wait.test.ts": true,
+        ".github/workflows/windows-startup.yml": false
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/openclaw-bridge.ts:706:15:call:1",
+      "field": "historicalEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-openclaw-shared-wait-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/openclaw-bridge.ts": false,
+        "src/lib/openclaw-bridge.shared-wait.test.ts": false,
+        "src/lib/openclaw-bridge.boundary.test.ts": true,
+        "src/app/api/harnesses/route.ts": true,
+        "src/app/api/harnesses/route.probe.test.ts": true,
+        "src/app/api/harnesses/route.test.ts": true,
+        ".github/workflows/windows-startup.yml": false
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/process-execution.ts:197:14:call:1",
+      "field": "historicalEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-process-cleanup-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/process-execution.ts": false,
+        "src/lib/process-execution.test.ts": false,
+        "src/lib/process-execution.windows.test.ts": true,
+        "src/lib/ansi.ts": true,
+        "src/lib/secret-redaction.ts": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true,
+        "tsconfig.json": true
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/research-automation-contract.ts:2:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/runtime-model-catalog.gen.ts:7:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/runtime-registry.gen.ts:13:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/salem/pathfinder-types.ts:5:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/server/cli-runtime-models.ts:77:15:call:1",
+      "field": "supportingEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-cli-runtime-inventory-wait-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/server/cli-runtime-models.ts": true,
+        "src/lib/server/cli-runtime-models.shared-wait.test.ts": true,
+        "src/lib/server/cli-runtime-models.boundary.test.ts": true,
+        "src/lib/server/cli-runtime-models.test.ts": true,
+        "src/lib/server/runtime-model-options.ts": true,
+        "src/lib/server/runtime-model-options.test.ts": true,
+        "src/lib/server/model-inventory-abort.behavior.test.ts": true,
+        ".github/workflows/windows-startup.yml": false
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/server/cli-runtime-models.ts:77:15:call:1",
+      "field": "historicalEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-cli-runtime-inventory-budgets-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/server/cli-runtime-models.ts": false,
+        "src/lib/server/cli-runtime-models.boundary.test.ts": true,
+        "src/lib/server/cli-runtime-models.test.ts": true,
+        "src/lib/runtime-models.ts": true,
+        "src/lib/runtime-model-families.ts": true,
+        ".github/workflows/windows-startup.yml": false,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/server/cli-runtime-models.ts:77:15:call:1",
+      "field": "counterexampleEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-cli-runtime-descendant-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/server/cli-runtime-models.ts": true,
+        "src/lib/runtime-models.ts": true,
+        "src/lib/runtime-model-families.ts": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/server/codex-oauth-port.ts:83:16:call:1",
+      "field": "historicalEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-oauth-real-system-tools-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/server/codex-oauth-port.ts": true,
+        "src/lib/server/codex-oauth-port.behavior.test.ts": true,
+        "src/app/api/onboarding/codex-port-preflight/route.ts": true,
+        "src/app/api/onboarding/codex-port-preflight/route.test.ts": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true,
+        "tsconfig.json": true,
+        ".github/workflows/windows-startup.yml": false,
+        "src/lib/server/codex-oauth-port.lifecycle.test.ts": true,
+        "src/lib/process-execution.ts": false,
+        "src/lib/ansi.ts": true,
+        "src/lib/secret-redaction.ts": true,
+        "scripts/run-tests.mjs": false
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/server/coven-process-supervisor.ts:113:19:call:1",
+      "field": "supportingEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-oracle-descendant-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {},
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/server/device-access/contract.ts:1:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/server/flow-copilot-session.ts:16:1:capability-import:1",
+      "field": "supportingEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-cave-supervisor-cancel-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {},
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/server/grok-models.ts:28:15:call:1",
+      "field": "supportingEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-grok-inventory-budgets-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/server/grok-models.ts": true,
+        "src/lib/server/grok-models.boundary.test.ts": true,
+        "src/lib/server/grok-models.test.ts": true,
+        "src/lib/grok-build.ts": true,
+        "src/lib/grok-build.test.ts": true,
+        ".github/workflows/windows-startup.yml": false
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/server/lmstudio-devices.ts:163:24:call:1",
+      "field": "historicalEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-lmstudio-probes-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/server/lmstudio-devices.ts": false,
+        "src/lib/server/lmstudio-devices.behavior.test.ts": false,
+        "src/lib/server/lmstudio-devices.test.ts": true,
+        "src/lib/server/local-codex-backends.ts": false,
+        "src/lib/server/local-codex-backends.test.ts": false,
+        "src/lib/harness-spawn-env.ts": true,
+        "src/lib/child-spawn-env.ts": true,
+        "src/lib/coven-bin.ts": true,
+        "src/lib/process-execution.ts": false,
+        "src/lib/ansi.ts": true,
+        "src/lib/secret-redaction.ts": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true,
+        "tsconfig.json": true,
+        "scripts/test-alias-register.mjs": true,
+        "scripts/test-alias-loader.mjs": true
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/server/tailscale-devices.ts:104:21:call:1",
+      "field": "historicalEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-tailscale-environment-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/server/tailscale-devices.ts": true,
+        "src/lib/server/tailscale-devices.behavior.test.ts": false,
+        "src/lib/server/tailscale-devices.test.ts": true,
+        "src/app/api/tailscale/devices/route.ts": true,
+        "src/app/api/tailscale/devices/route.test.ts": true,
+        "src/lib/mobile-handoff.ts": false,
+        "src/lib/process-execution.ts": false,
+        "src/lib/ansi.ts": true,
+        "src/lib/secret-redaction.ts": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true,
+        "tsconfig.json": true,
+        "src/lib/mobile-handoff.environment.test.ts": true
+      },
+      "allListedSourcePinsCurrent": false
+    },
+    {
+      "id": "src/lib/theme-storage.ts:11:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-literal-batch-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "scripts/build-gate-exit.mjs": true,
+        "src/components/capability-card.tsx": true,
+        "src/components/familiar-chatout-codex/mockTranscript.ts": true,
+        "src/components/role-surfaces/ids.ts": true,
+        "src/lib/automation-runs.ts": true,
+        "src/lib/chat-session-removal.ts": true,
+        "src/lib/codex-automations-types.ts": true,
+        "src/lib/inbox-prefs-shape.ts": true,
+        "src/lib/omnigent/types.ts": true,
+        "src/lib/research-automation-contract.ts": true,
+        "src/lib/runtime-model-catalog.gen.ts": true,
+        "src/lib/runtime-registry.gen.ts": true,
+        "src/lib/salem/pathfinder-types.ts": true,
+        "src/lib/server/device-access/contract.ts": true,
+        "src/lib/theme-storage.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/theme-sync-keys.ts:2:1:data-review:1",
+      "field": "classificationEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-theme-sync-receipt-binding-witness.json",
+      "exists": true,
+      "contractStatus": "verified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/theme-sync-keys.ts": true,
+        "scripts/process-boundary-inventory.mjs": true,
+        "scripts/process-boundary-inventory.test.mjs": true,
+        "scripts/process-boundary-javascript-graph.mjs": true,
+        "tsconfig.json": true,
+        "package.json": true,
+        "pnpm-lock.yaml": true
+      },
+      "allListedSourcePinsCurrent": true
+    },
+    {
+      "id": "src/lib/server/managed-node-toolchain.ts:156:26:call:1",
+      "field": "supportingEvidence",
+      "receipt": "docs/superpowers/evidence/2026-10-30-managed-node-probe-budgets-macos.json",
+      "exists": true,
+      "contractStatus": "unverified",
+      "byteHashMatches": true,
+      "sourcePinsCurrent": {
+        "src/lib/server/managed-node-toolchain.ts": true,
+        "src/lib/server/managed-node-toolchain.boundary.test.ts": true,
+        "src/lib/server/managed-node-toolchain.test.ts": true,
+        ".github/workflows/windows-startup.yml": true
+      },
+      "allListedSourcePinsCurrent": true
+    }
+  ],
+  "ciInspection": {
+    "strictProofCommandPresent": true,
+    "mandatoryRustScannerSuitePresent": true,
+    "requiredAggregatorIncludesBoundaryJob": true,
+    "hostedCandidateExecution": false
+  },
+  "continuity": {
+    "issue": "OpenCoven/coven-cave#6303",
+    "state": "open",
+    "commentsRead": 28,
+    "latestComment": 6535139923,
+    "relationship": "same-work",
+    "coverage": "scoped GitHub; partial private/native execution; no takeover"
+  },
+  "limitations": [
+    "Scanner examples passing do not prove exhaustiveness. Counts include conservative review obligations, overlap and false positives.",
+    "No actual Windows/Linux execution in this audit; Darwin controlled fixtures do not qualify them.",
+    "Source-only verified dispositions do not establish actual runtime guarantees.",
+    "Fresh identity and normal-result failures are controlled; no host PID signal or installed-provider execution.",
+    "Retained native descendant evidence is historical source-pinned evidence, not rerun/native binary attestation.",
+    "Receipt hashes/current source pins bind files, not execution truth or permission to act. Stale listed pins remain visible.",
+    "Full application suite, real-user discovery, installer and native acceptance were not run.",
+    "No native ownership implementation or maintainer approval inferred; no complete result or downstream unblock claim."
+  ]
+}

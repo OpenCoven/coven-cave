@@ -27,7 +27,7 @@ assert.match(
 );
 assert.match(
   source,
-  /h\.id === "hermes"\s*\?\s*hermesLaunch\?\.state === "ready" \? hermesLaunch\.command : null\s*:\s*await which\(h\.binary\)/,
+  /h\.id === "hermes"\s*\?\s*hermesLaunch\?\.state === "ready" \? hermesLaunch\.command : null\s*:\s*await which\(h\.binary, signal\)/,
   "an unready Hermes plan must not fall back to which/where and turn a Windows shim into a status path",
 );
 assert.match(
@@ -52,12 +52,12 @@ assert.match(
 );
 assert.match(
   source,
-  /const grokProbeEnv = h\.id === "grok" \? runtime\.spawnEnv : undefined;[\s\S]*?const grokReady = h\.id === "grok" && availability\.state === "ready";[\s\S]*?const readyGrokLaunch = grokReady \? grokLaunch : null;[\s\S]*?const version = h\.id === "grok" && !grokReady[\s\S]*?copilotLaunch\?\.env \?\? grokProbeEnv[\s\S]*?const grokCatalog = readyGrokLaunch \? await probeGrokModels\(readyGrokLaunch, grokProbeEnv\) : null;/,
+  /const grokProbeEnv = h\.id === "grok" \? runtime\.spawnEnv : undefined;[\s\S]*?const grokReady = h\.id === "grok" && availability\.state === "ready";[\s\S]*?const readyGrokLaunch = grokReady \? grokLaunch : null;[\s\S]*?const version = h\.id === "grok" && !grokReady[\s\S]*?copilotLaunch\?\.env \?\? grokProbeEnv[\s\S]*?const grokCatalog = readyGrokLaunch \? await probeGrokModels\(readyGrokLaunch, grokProbeEnv, signal\) : null;/,
   "Grok's version and authenticated catalog probes must only run after the shared launchability contract reports ready in the same scoped environment",
 );
 assert.match(
   source,
-  /const resolvedBinary = h\.id === "grok" \? grokBin\(\) : h\.binary;[\s\S]*?h\.id === "grok" && resolvedBinary !== h\.binary[\s\S]*?: await which\(h\.binary\)/,
+  /const resolvedBinary = h\.id === "grok" \? grokBin\(\) : h\.binary;[\s\S]*?h\.id === "grok" && resolvedBinary !== h\.binary[\s\S]*?: await which\(h\.binary, signal\)/,
   "WSL must report a Windows grok.exe discovered by the native launcher even though Linux which does not use PATHEXT",
 );
 assert.match(
@@ -72,12 +72,12 @@ assert.match(
 );
 assert.match(
   source,
-  /export async function GET\(\) \{[\s\S]*?const copilotRuntime = await adapterAvailability\("copilot"\);[\s\S]*?Promise\.all\([\s\S]*?const runtime = h\.id === "copilot"[\s\S]*?\? copilotRuntime[\s\S]*?: await adapterAvailability\(h\.id\)/,
+  /export async function GET\(req: Request\) \{[\s\S]*?const copilotRuntime = await adapterAvailability\("copilot", signal\);[\s\S]*?Promise\.all\([\s\S]*?const runtime = h\.id === "copilot"[\s\S]*?\? copilotRuntime[\s\S]*?: await adapterAvailability\(h\.id, signal\)/,
   "the harness catalog resolves Copilot before parallel generic adapter discovery can populate the PATH cache",
 );
 assert.match(
   source,
-  /const runtime = h\.id === "copilot"[\s\S]*?\? copilotRuntime[\s\S]*?: await adapterAvailability\(h\.id\);[\s\S]*?const copilotLaunch = runtime\.copilotLaunch;[\s\S]*?const path =\s*copilotLaunch[\s\S]*?copilotLaunch\.availability\.state === "ready"[\s\S]*?copilotLaunch\.availability\.resolvedPath[\s\S]*?: await which\(h\.binary\)/,
+  /const runtime = h\.id === "copilot"[\s\S]*?\? copilotRuntime[\s\S]*?: await adapterAvailability\(h\.id, signal\);[\s\S]*?const copilotLaunch = runtime\.copilotLaunch;[\s\S]*?const path =\s*copilotLaunch[\s\S]*?copilotLaunch\.availability\.state === "ready"[\s\S]*?copilotLaunch\.availability\.resolvedPath[\s\S]*?: await which\(h\.binary, signal\)/,
   "the harness catalog reports the resolved Copilot launch target without running an independent which probe",
 );
 assert.match(
@@ -87,7 +87,7 @@ assert.match(
 );
 assert.match(
   source,
-  /function probeVersion\([\s\S]*?env: NodeJS\.ProcessEnv = covenSpawnEnv\(\)[\s\S]*?runProbe\(binary,[\s\S]*?\{\s*env,/,
+  /function probeVersion\([\s\S]*?env\?: NodeJS\.ProcessEnv,[\s\S]*?runProbe\(binary,[\s\S]*?\{\s*env: env \?\? covenSpawnEnv\(\),/,
   "version probing accepts the exact launch environment instead of always rebuilding one",
 );
 assert.doesNotMatch(
@@ -97,7 +97,7 @@ assert.doesNotMatch(
 );
 assert.match(
   source,
-  /listOpenClawAgents\(\)/,
+  /listOpenClawAgents\(\{ signal \}\)/,
   "OpenClaw status should count the live CLI registry used by chat resolution",
 );
 assert.doesNotMatch(

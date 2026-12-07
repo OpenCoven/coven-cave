@@ -1,0 +1,43 @@
+{
+  "registration": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--check",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 0,
+    "discovered": 65538,
+    "unverified": 65522,
+    "invalid": [],
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    }
+  },
+  "units": 4825,
+  "localWrapperRecords": 9416,
+  "explicitContracts": 34,
+  "verifiedSourceOnlyNonBoundaries": 16,
+  "fullyVerifiedRuntimeBoundaries": 0,
+  "manifestSha256": "00d392c6754d66731e22e97d424cefc4b68f98ab8ce5732973b11ee796cef21f",
+  "limits": "Registration and receipt binding only; not completeness or behavioral/platform proof.",
+  "strictProof": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--require-proof",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 1,
+    "discovered": 65538,
+    "unverified": 65522,
+    "invalid": [],
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    }
+  }
+}

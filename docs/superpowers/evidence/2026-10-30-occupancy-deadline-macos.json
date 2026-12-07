@@ -1,0 +1,42 @@
+{
+  "status": "partial; not Windows acceptance",
+  "sourceHashes": {
+    "src/lib/daemon-socket-occupancy.ts": "729f7d35101bd4c743431c7e916b3ad3b67b2f8fb0ea19ecb5fdd76d9d2b0d75",
+    "src/lib/daemon-socket-occupancy.test.ts": "812d5e473b0b8f93fd46cef761559286f3d115625ebdb2de0068feeccc2d1ddb",
+    "src/lib/daemon-socket-occupancy.platform.test.ts": "f4a7442b5cf212f2069c6600eeeea95d4786a905cc651d87842415aca8fe979a"
+  },
+  "firstFailure": {
+    "command": "node --experimental-strip-types --test src/lib/daemon-socket-occupancy.test.ts",
+    "exitCode": 1,
+    "tests": 12,
+    "pass": 9,
+    "fail": 3,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "daemon-socket-occupancy.test.ts: ok\n\u2714 a completed connection proves the address is occupied (0.819458ms)\n\u2714 ECONNREFUSED means nothing is accepting, so a launch may proceed (0.334ms)\n\u2714 ENOENT means nothing is accepting, so a launch may proceed (0.086792ms)\n\u2714 EACCES describes our ability to ask, not the address (0.090334ms)\n\u2714 EPERM describes our ability to ask, not the address (1.100583ms)\n\u2714 an unlabelled error describes our ability to ask, not the address (0.139042ms)\n\u2714 a synchronous connect throw is classified rather than propagated (0.131625ms)\n\u2714 a silent address is ambiguous, not occupied (2.696542ms)\n\u2714 only the first outcome settles the probe (0.268375ms)\n\u2716 late connect cannot admit an occupancy verdict before the timer runs (1.118834ms)\n\u2716 late ECONNREFUSED cannot admit an occupancy verdict before the timer runs (0.185167ms)\n\u2716 late ENOENT cannot admit an occupancy verdict before the timer runs (0.084625ms)\n\u2139 tests 12\n\u2139 suites 0\n\u2139 pass 9\n\u2139 fail 3\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 85.400833\n\n\u2716 failing tests:\n\ntest at src/lib/daemon-socket-occupancy.test.ts:121:3\n\u2716 late connect cannot admit an occupancy verdict before the timer runs (1.118834ms)\n  AssertionError [ERR_ASSERTION]: elapsed budget wins even when the timer callback has not run\n  + actual - expected\n  \n  + 'occupied'\n  - 'unknown'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/daemon-socket-occupancy.test.ts:134:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 'occupied',\n    expected: 'unknown',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/daemon-socket-occupancy.test.ts:121:3\n\u2716 late ECONNREFUSED cannot admit an occupancy verdict before the timer runs (0.185167ms)\n  AssertionError [ERR_ASSERTION]: elapsed budget wins even when the timer callback has not run\n  \n  'free' !== 'unknown'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/daemon-socket-occupancy.test.ts:134:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 'free',\n    expected: 'unknown',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/daemon-socket-occupancy.test.ts:121:3\n\u2716 late ENOENT cannot admit an occupancy verdict before the timer runs (0.084625ms)\n  AssertionError [ERR_ASSERTION]: elapsed budget wins even when the timer callback has not run\n  \n  'free' !== 'unknown'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/daemon-socket-occupancy.test.ts:134:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 'free',\n    expected: 'unknown',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "verification": {
+    "command": "node --experimental-strip-types --test src/lib/daemon-socket-occupancy.test.ts src/lib/daemon-socket-occupancy.platform.test.ts",
+    "exitCode": 0,
+    "tests": 15,
+    "pass": 15,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "\u2714 OS occupancy probe sends no protocol data and releases its connection (5.431166ms)\n\u2714 parallel probes and Windows case aliases preserve the endpoint owner (3.098792ms)\n\u2714 missing OS endpoint is free without creating or deleting anything (1.620417ms)\ndaemon-socket-occupancy.test.ts: ok\n\u2714 a completed connection proves the address is occupied (0.919625ms)\n\u2714 ECONNREFUSED means nothing is accepting, so a launch may proceed (0.176125ms)\n\u2714 ENOENT means nothing is accepting, so a launch may proceed (0.079542ms)\n\u2714 EACCES describes our ability to ask, not the address (0.260375ms)\n\u2714 EPERM describes our ability to ask, not the address (0.089292ms)\n\u2714 an unlabelled error describes our ability to ask, not the address (0.078709ms)\n\u2714 a synchronous connect throw is classified rather than propagated (0.096125ms)\n\u2714 a silent address is ambiguous, not occupied (2.623792ms)\n\u2714 only the first outcome settles the probe (0.214959ms)\n\u2714 late connect cannot admit an occupancy verdict before the timer runs (0.5175ms)\n\u2714 late ECONNREFUSED cannot admit an occupancy verdict before the timer runs (0.097791ms)\n\u2714 late ENOENT cannot admit an occupancy verdict before the timer runs (0.060834ms)\n\u2139 tests 15\n\u2139 suites 0\n\u2139 pass 15\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 92.726166\n",
+    "eslintExitCode": 0,
+    "clockCheckExitCode": 0,
+    "typecheckExitCode": 0,
+    "registrationExitCode": 0,
+    "strictProofExitCode": 1,
+    "diffCheckExitCode": 0
+  },
+  "meaning": "Monotonic elapsed budget is checked on settlement, including connect/error observations delivered before an expired timer callback. Late occupied/free observations become unknown; owned socket destruction and first-settlement guard remain.",
+  "limits": [
+    "Controlled elapsed-time cases on macOS; no actual Windows run",
+    "No connected owner, ACL, server identity or readiness proof",
+    "No new abort interface or validation of arbitrary timeout inputs",
+    "No hard bound on event-loop scheduling or synchronous connector work",
+    "No #6305 source/test file overlap; connectivity doc count header only"
+  ]
+}

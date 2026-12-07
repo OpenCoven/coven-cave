@@ -3003,7 +3003,24 @@ async function postAdmittedChat(
         error: `${info.label} runs on this computer with its own ${info.product} server. Switch the host to this computer to use it.`,
       }, { status: 409 });
     }
-    const preflight = await preflightLocalCodex(binding.harness, cleanModelId(desiredModel));
+    // Attach setup to the existing Stop registry before waiting on shared
+    // local discovery. A transport disconnect still permits a resumable turn.
+    const localProbeAbort = new AbortController();
+    admission.handle ??= tryRegisterChatRun([body.runId, body.sessionId], { runId: body.runId });
+    if (!admission.handle) {
+      return NextResponse.json({ ok: false, code: "chat_run_active", error: "This chat is still running an earlier turn. Wait for it to finish, or stop it, then send again." }, { status: 409 });
+    }
+    setChatRunStopHandler(admission.handle, () => localProbeAbort.abort());
+    let preflight: Awaited<ReturnType<typeof preflightLocalCodex>>;
+    try {
+      preflight = await preflightLocalCodex(binding.harness, cleanModelId(desiredModel), { signal: localProbeAbort.signal });
+    } catch (error) {
+      if (!localProbeAbort.signal.aborted) throw error;
+      return NextResponse.json({ ok: false, code: "chat_run_cancelled", error: "Chat stopped" }, { status: 499 });
+    }
+    if (localProbeAbort.signal.aborted || admission.handle.stopRequested) {
+      return NextResponse.json({ ok: false, code: "chat_run_cancelled", error: "Chat stopped" }, { status: 499 });
+    }
     if (preflight && !preflight.ok) {
       return NextResponse.json({
         ok: false,
@@ -5304,8 +5321,10 @@ async function postAdmittedChat(
       // turn finishes and persists, bounded by the detach cap.
       let currentChild: ReturnType<typeof spawn> | null = null;
       let currentHermesAbort: AbortController | null = null;
+      let currentCodexProbeAbort: AbortController | null = null;
       const killCurrentChild = () => {
         try {
+          currentCodexProbeAbort?.abort();
           currentChild?.kill("SIGTERM");
           currentHermesAbort?.abort();
         } catch {
@@ -6041,12 +6060,20 @@ async function postAdmittedChat(
             }
           : null;
       if (codexLaunchPlan && localRuntimePlan) {
+        // A transport detach is resumable; only the run's Stop/deadline handler
+        // cancels this preflight, matching the child-attempt lifecycle.
+        const probeAbort = new AbortController();
+        currentCodexProbeAbort = probeAbort;
+        if (runHandle.stopRequested) probeAbort.abort();
         const availability = await probeCodexRuntimeAvailability({
           launch: codexLaunchPlan,
           env: localRuntimePlan.env,
+          signal: probeAbort.signal,
+        }).finally(() => {
+          if (currentCodexProbeAbort === probeAbort) currentCodexProbeAbort = null;
         });
         codexFallbackAdapterAvailability = availability;
-        if (availability.state !== "ready") {
+        if (availability.state !== "ready" && !runHandle.stopRequested) {
           launchFailure = { code: availability.code, message: availability.message };
           result.is_error = true;
           pushProgress(

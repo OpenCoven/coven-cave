@@ -1,0 +1,60 @@
+{
+  "status": "partial SSH request admission repair; full boundary unverified",
+  "sourceHashes": {
+    "src/app/api/onboarding/ssh-check/route.ts": "963b4b8b12added0e3e21d3d6b583c4c8f5c8846cc912da6a8d09c6b084ed0e8",
+    "src/app/api/onboarding/ssh-check/route.behavior.test.ts": "9929b2ed42f332dd6e384b231f0caa3994f3d71455fc34b71ee889fbbdfc5394",
+    "src/app/api/onboarding/ssh-check/route.test.ts": "00e0dadb167416dd1f682f62eaad5748acd75c3245d1819bbb0f1cb7a2f91a06",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6"
+  },
+  "frameworkGuide": {
+    "path": "node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md",
+    "sha256": "765cccdd91d78ffc971e0f4964ad5aacfc49b8df77bc86159e8d6ab51f11c143",
+    "meaning": "Installed route-handler guide read before route edits; no new framework API introduced."
+  },
+  "firstRed": {
+    "exitCode": 1,
+    "tests": 12,
+    "pass": 6,
+    "fail": 6,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "\u2714 SSH preflight preserves array args, scoped env and owns the child group (15.258458ms)\n\u2714 SSH diagnostic output stays bounded and redacts split secrets (3.885291ms)\n\u2714 timeout cannot become success and waits for owned-tree cleanup (1.696ms)\n\u2714 request cancellation cleans the owned tree; already aborted never spawns (1.630167ms)\n\u2714 asynchronous and synchronous spawn failures return path-free diagnostics (1.28075ms)\n\u2714 invalid hosts are rejected before spawning (0.536375ms)\n\u2716 SSH admission refuses not-json before path discovery (0.909333ms)\n\u2716 SSH admission refuses null before path discovery (0.544584ms)\n\u2716 SSH admission refuses [] before path discovery (0.426458ms)\n\u2716 SSH admission refuses \"host\" before path discovery (0.373583ms)\n\u2716 SSH admission refuses {\"host\":\"bad; command\"} before path discovery (0.329167ms)\n\u2716 SSH already-aborted admission never starts path discovery (0.4005ms)\n\u2139 tests 12\n\u2139 suites 0\n\u2139 pass 6\n\u2139 fail 6\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 165.89675\n\n\u2716 failing tests:\n\ntest at src/app/api/onboarding/ssh-check/route.behavior.test.ts:127:84\n\u2716 SSH admission refuses not-json before path discovery (0.909333ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/onboarding/ssh-check/route.behavior.test.ts:131:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/onboarding/ssh-check/route.behavior.test.ts:127:84\n\u2716 SSH admission refuses null before path discovery (0.544584ms)\n  TypeError [Error]: Cannot read properties of null (reading 'host')\n      at Object.POST [as post] (ssh-check-route.cjs:47:28)\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/onboarding/ssh-check/route.behavior.test.ts:130:17)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n\ntest at src/app/api/onboarding/ssh-check/route.behavior.test.ts:127:84\n\u2716 SSH admission refuses [] before path discovery (0.426458ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/onboarding/ssh-check/route.behavior.test.ts:131:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/onboarding/ssh-check/route.behavior.test.ts:127:84\n\u2716 SSH admission refuses \"host\" before path discovery (0.373583ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/onboarding/ssh-check/route.behavior.test.ts:131:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/onboarding/ssh-check/route.behavior.test.ts:127:84\n\u2716 SSH admission refuses {\"host\":\"bad; command\"} before path discovery (0.329167ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/onboarding/ssh-check/route.behavior.test.ts:131:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/app/api/onboarding/ssh-check/route.behavior.test.ts:135:1\n\u2716 SSH already-aborted admission never starts path discovery (0.4005ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/app/api/onboarding/ssh-check/route.behavior.test.ts:139:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+  },
+  "behaviorGreen": {
+    "exitCode": 0,
+    "tests": 14,
+    "pass": 14,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "\u2714 SSH preflight preserves array args, scoped env and owns the child group (26.314041ms)\n\u2714 SSH diagnostic output stays bounded and redacts split secrets (4.66575ms)\n\u2714 timeout cannot become success and waits for owned-tree cleanup (2.525916ms)\n\u2714 request cancellation cleans the owned tree; already aborted never spawns (2.48825ms)\n\u2714 asynchronous and synchronous spawn failures return path-free diagnostics (2.671583ms)\n\u2714 invalid hosts are rejected before spawning (0.841583ms)\n\u2714 SSH admission refuses not-json before path discovery (0.878084ms)\n\u2714 SSH admission refuses null before path discovery (0.784458ms)\n\u2714 SSH admission refuses [] before path discovery (0.923625ms)\n\u2714 SSH admission refuses \"host\" before path discovery (0.71675ms)\n\u2714 SSH admission refuses {\"host\":\"bad; command\"} before path discovery (0.868291ms)\n\u2714 SSH already-aborted admission never starts path discovery (0.810333ms)\n\u2714 SSH cancellation while parsing refuses before path discovery (0.739584ms)\n\u2714 SSH cancellation during shared warm-up prevents later SSH spawn (1.576834ms)\n\u2139 tests 14\n\u2139 suites 0\n\u2139 pass 14\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 200.658416\n"
+  },
+  "final": {
+    "command": "node --experimental-strip-types --test src/app/api/onboarding/ssh-check/route.behavior.test.ts src/app/api/onboarding/ssh-check/route.test.ts",
+    "exitCode": 0,
+    "tests": 15,
+    "pass": 15,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "\u2714 SSH preflight preserves array args, scoped env and owns the child group (17.353833ms)\n\u2714 SSH diagnostic output stays bounded and redacts split secrets (3.352ms)\n\u2714 timeout cannot become success and waits for owned-tree cleanup (1.662666ms)\n\u2714 request cancellation cleans the owned tree; already aborted never spawns (2.715291ms)\n\u2714 asynchronous and synchronous spawn failures return path-free diagnostics (2.171125ms)\n\u2714 invalid hosts are rejected before spawning (0.763333ms)\n\u2714 SSH admission refuses not-json before path discovery (0.952ms)\n\u2714 SSH admission refuses null before path discovery (0.610916ms)\n\u2714 SSH admission refuses [] before path discovery (0.671167ms)\n\u2714 SSH admission refuses \"host\" before path discovery (0.513167ms)\n\u2714 SSH admission refuses {\"host\":\"bad; command\"} before path discovery (0.676584ms)\n\u2714 SSH already-aborted admission never starts path discovery (0.486333ms)\n\u2714 SSH cancellation while parsing refuses before path discovery (0.438ms)\n\u2714 SSH cancellation during shared warm-up prevents later SSH spawn (1.456458ms)\nonboarding ssh-check route.test.ts: ok\n\u2714 src/app/api/onboarding/ssh-check/route.test.ts (56.946625ms)\n\u2139 tests 15\n\u2139 suites 0\n\u2139 pass 15\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 151.754375\n"
+  },
+  "checks": {
+    "focusedEslint": 0,
+    "typecheck": 0,
+    "clockGate": 0
+  },
+  "review": {
+    "actor": "review_6303_foundation",
+    "kind": "read-only static",
+    "importantDefects": 0
+  },
+  "semantics": "Already-aborted requests return499 before body parsing or shared warm. Malformed/nonobject/array bodies and invalid hosts return400 before PATH discovery. Cancellation after parsing/before warm and after warm prevents later SSH spawn. Valid request behavior and existing argument/output/timeout assertions retained.",
+  "limits": [
+    "All SSH children, PATH warm and environment builder calls are mocked; no real SSH, Vault, credentials or remote target accessed",
+    "Request body read/size and shared warm duration are not bounded or cancelled by this change",
+    "No actual environment/provenance/SSH-config/known-host behavior or remote semantics qualified",
+    "No normal-exit descendant or native Windows cleanup proof; timeout cleanup remains dependent on unresolved foundation",
+    "No actual boundary dimension promoted"
+  ]
+}

@@ -1,0 +1,305 @@
+{
+  "registration": {
+    "exitCode": 0,
+    "discovered": 65766,
+    "invalid": [],
+    "unverified": 65750,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "discovered": 65766,
+    "invalid": [],
+    "unverified": 65750,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "inventorySummary": {
+    "obligations": 65766,
+    "sourceUnits": 4836,
+    "wrapperRecords": 9459,
+    "explicitReviewRecords": 55,
+    "preservedSourceOnlyWitnesses": 16,
+    "newlyHistoricallyFenced": 31,
+    "changes": [
+      {
+        "id": "src/app/api/harnesses/route.ts:124:15:call:1",
+        "boundaryId": "harness-catalog-command-probe",
+        "oldSourceHash": "8bd6328c3d3a3d391e4704c170a166a7e2d699909af9a00fbc6e9af405959f5e",
+        "sourceHash": "8bd6328c3d3a3d391e4704c170a166a7e2d699909af9a00fbc6e9af405959f5e",
+        "oldDependencyHash": "e1f168c640e4e3705437b63246e3955f23666ac8b7d4e5f015ba91577d48a8e7",
+        "dependencyHash": "a7b25244415b6d8f6fe08c40e14954bef3c67ddabc737637cbc8c0c2b2e8401d"
+      },
+      {
+        "id": "src/app/api/hosts/route.ts:26:19:call:1",
+        "boundaryId": "host-registry-ssh-reachability",
+        "oldSourceHash": "6a9ab0f05383b32ba5aee7279b3666c07097442d92ae25a9e2f8b2ceb9b3eed8",
+        "sourceHash": "6a9ab0f05383b32ba5aee7279b3666c07097442d92ae25a9e2f8b2ceb9b3eed8",
+        "oldDependencyHash": "54a602ed9ea41e35c1dcbb893c65d2bc99eefb04bf9e0fce164a8d1040e99141",
+        "dependencyHash": "e3084fd4c3ecfab63fd8f81c499154ed51f9b0a513aaf06aeb0940bcff38c18a"
+      },
+      {
+        "id": "src/app/api/onboarding/ssh-check/route.ts:114:15:call:1",
+        "boundaryId": "onboarding-ssh-preflight",
+        "oldSourceHash": "2c33ce8c12b8c238cf8de8a46b5c57f66eef7f09bca9005f04c7c190c0e2679a",
+        "sourceHash": "2c33ce8c12b8c238cf8de8a46b5c57f66eef7f09bca9005f04c7c190c0e2679a",
+        "oldDependencyHash": "ad9fb9850c333b8ba3711370c28feb5feed0acf6f82c5fe61a5a19ae254396b0",
+        "dependencyHash": "1065d001742d594ed22d681128a6b5283c9b86cd791845b3134134515cf2ba0f"
+      },
+      {
+        "id": "src/lib/codex-runtime-availability.ts:117:15:call:1",
+        "boundaryId": "codex-adapter-list-probe",
+        "oldSourceHash": "ba9bf1fdf9792f1f25f60d760507de465a1bbef1d85bd3701332ac47a74ef47b",
+        "sourceHash": "ba9bf1fdf9792f1f25f60d760507de465a1bbef1d85bd3701332ac47a74ef47b",
+        "oldDependencyHash": "d50df026d7099016e4fec900dfe146eed5ffe4c0d31386d234647f7dbc7bac59",
+        "dependencyHash": "eaf6f04a4da121f8a3d556ccb27c4ad9a113d66b77a8b28f75f95f201da37e7d"
+      },
+      {
+        "id": "src/lib/coven-bin.ts:180:7:call:1",
+        "boundaryId": "version-manager-node-sync",
+        "oldSourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "sourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "oldDependencyHash": "0f34b9b629d429b12ee39590868d733a4f71d0c02e84eadf8c8ff74da90dcf53",
+        "dependencyHash": "6de0b7d0ace1afc801d584fdf4b2fe4cff5f745f389a8e7a99bd12cc71d7f369"
+      },
+      {
+        "id": "src/lib/coven-bin.ts:188:7:call:1",
+        "boundaryId": "version-manager-npm-sync",
+        "oldSourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "sourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "oldDependencyHash": "0f34b9b629d429b12ee39590868d733a4f71d0c02e84eadf8c8ff74da90dcf53",
+        "dependencyHash": "6de0b7d0ace1afc801d584fdf4b2fe4cff5f745f389a8e7a99bd12cc71d7f369"
+      },
+      {
+        "id": "src/lib/coven-bin.ts:214:5:call:1",
+        "boundaryId": "version-manager-default-async-adapter",
+        "oldSourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "sourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "oldDependencyHash": "0f34b9b629d429b12ee39590868d733a4f71d0c02e84eadf8c8ff74da90dcf53",
+        "dependencyHash": "6de0b7d0ace1afc801d584fdf4b2fe4cff5f745f389a8e7a99bd12cc71d7f369"
+      },
+      {
+        "id": "src/lib/coven-bin.ts:262:15:call:1",
+        "boundaryId": "version-manager-node-async-admission",
+        "oldSourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "sourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "oldDependencyHash": "0f34b9b629d429b12ee39590868d733a4f71d0c02e84eadf8c8ff74da90dcf53",
+        "dependencyHash": "6de0b7d0ace1afc801d584fdf4b2fe4cff5f745f389a8e7a99bd12cc71d7f369"
+      },
+      {
+        "id": "src/lib/coven-bin.ts:270:15:call:1",
+        "boundaryId": "version-manager-npm-async-admission",
+        "oldSourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "sourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "oldDependencyHash": "0f34b9b629d429b12ee39590868d733a4f71d0c02e84eadf8c8ff74da90dcf53",
+        "dependencyHash": "6de0b7d0ace1afc801d584fdf4b2fe4cff5f745f389a8e7a99bd12cc71d7f369"
+      },
+      {
+        "id": "src/lib/coven-bin.ts:584:17:call:1",
+        "boundaryId": "coven-login-shell-path-sync",
+        "oldSourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "sourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "oldDependencyHash": "0f34b9b629d429b12ee39590868d733a4f71d0c02e84eadf8c8ff74da90dcf53",
+        "dependencyHash": "6de0b7d0ace1afc801d584fdf4b2fe4cff5f745f389a8e7a99bd12cc71d7f369"
+      },
+      {
+        "id": "src/lib/coven-bin.ts:642:5:call:1",
+        "boundaryId": "coven-login-shell-path-async",
+        "oldSourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "sourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "oldDependencyHash": "0f34b9b629d429b12ee39590868d733a4f71d0c02e84eadf8c8ff74da90dcf53",
+        "dependencyHash": "6de0b7d0ace1afc801d584fdf4b2fe4cff5f745f389a8e7a99bd12cc71d7f369"
+      },
+      {
+        "id": "src/lib/coven-bin.ts:713:19:call:1",
+        "boundaryId": "coven-windows-registry-path",
+        "oldSourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "sourceHash": "f282820857d6de2226be4a5b308a9837e10d35b7ffa2fa6489cb2dcd4d88f9d7",
+        "oldDependencyHash": "0f34b9b629d429b12ee39590868d733a4f71d0c02e84eadf8c8ff74da90dcf53",
+        "dependencyHash": "6de0b7d0ace1afc801d584fdf4b2fe4cff5f745f389a8e7a99bd12cc71d7f369"
+      },
+      {
+        "id": "src/lib/openclaw-bridge.ts:706:15:call:1",
+        "boundaryId": "openclaw-shared-agent-registry",
+        "oldSourceHash": "fc35731f01f0f8c6e9e9a468a2945da5ab2a17edb51b97dc07ce097672cd359e",
+        "sourceHash": "fc35731f01f0f8c6e9e9a468a2945da5ab2a17edb51b97dc07ce097672cd359e",
+        "oldDependencyHash": "d666bb699f71097bba74050c8693ac2adc23865ce26f7dfcb971b0d99115cc7a",
+        "dependencyHash": "62a60e9307c8a1981d3fa09a47da5f58827e1c47554a622285245b939bf9cece"
+      },
+      {
+        "id": "src/lib/process-execution.ts:1:1:capability-import:1",
+        "boundaryId": "posix-cleanup-selector-admission",
+        "oldSourceHash": "9801c1c6bd0af8a07fef3b18614150340ec1430e2e3e35063c50bffaa541f0e4",
+        "sourceHash": "234852c3ffbb9db61b19d0bfe5f0542da80265a6037d4a430358ae57f0a576d5",
+        "oldDependencyHash": "24531183eb10b55cfebc431718c9fb2a5d0923847a8d13d5dd70becbe0c0a333",
+        "dependencyHash": "52fccdff2727e69203dbbe462e30bdd42b39d7d8a563f177d4acb98b5cacd7dd"
+      },
+      {
+        "id": "src/lib/process-execution.ts:197:14:call:1",
+        "boundaryId": "windows-taskkill-helper",
+        "oldSourceHash": "9801c1c6bd0af8a07fef3b18614150340ec1430e2e3e35063c50bffaa541f0e4",
+        "sourceHash": "234852c3ffbb9db61b19d0bfe5f0542da80265a6037d4a430358ae57f0a576d5",
+        "oldDependencyHash": "24531183eb10b55cfebc431718c9fb2a5d0923847a8d13d5dd70becbe0c0a333",
+        "dependencyHash": "52fccdff2727e69203dbbe462e30bdd42b39d7d8a563f177d4acb98b5cacd7dd"
+      },
+      {
+        "id": "src/lib/server/cli-runtime-models.ts:82:15:call:1",
+        "boundaryId": "cli-runtime-control-inventory",
+        "oldSourceHash": "586fcada0cdbd9e3f36ad90836a48625c34687b8f6707d8eba1c3612a18b30f4",
+        "sourceHash": "586fcada0cdbd9e3f36ad90836a48625c34687b8f6707d8eba1c3612a18b30f4",
+        "oldDependencyHash": "3cd3b326c4e155cdd75106409664e288dce6af2d6ac7c00e548539d19ff97963",
+        "dependencyHash": "52e8820a2cf54be5f0030fa202001a3b3d36c6923f5571d4f397fa88ca5a04b7"
+      },
+      {
+        "id": "src/lib/server/codex-oauth-port.ts:83:16:call:1",
+        "boundaryId": "codex-oauth-port-bind",
+        "oldSourceHash": "8bc0bb65f349c2f68df661330e33ad9dbe18dc19c8f1674f30f5e61879c46e96",
+        "sourceHash": "a4dcdd6a01c5748b1418155520bd624bd6a892f1c70b67de1dc368e86c2488dd",
+        "oldDependencyHash": "ab0c7efcef633d473246327e0c14f6b590ab8406eac1b26f0bc83d8caff28f1b",
+        "dependencyHash": "9db611cd723ec29f0e86d4bb7b35e87864093b2741d46919c7ef79b9c3c1deb5"
+      },
+      {
+        "id": "src/lib/server/codex-oauth-port.ts:137:24:call:1",
+        "boundaryId": "codex-oauth-listener-diagnostic",
+        "oldSourceHash": "8bc0bb65f349c2f68df661330e33ad9dbe18dc19c8f1674f30f5e61879c46e96",
+        "sourceHash": "a4dcdd6a01c5748b1418155520bd624bd6a892f1c70b67de1dc368e86c2488dd",
+        "oldDependencyHash": "ab0c7efcef633d473246327e0c14f6b590ab8406eac1b26f0bc83d8caff28f1b",
+        "dependencyHash": "9db611cd723ec29f0e86d4bb7b35e87864093b2741d46919c7ef79b9c3c1deb5"
+      },
+      {
+        "id": "src/lib/server/codex-oauth-port.ts:212:24:call:1",
+        "boundaryId": "codex-oauth-process-diagnostic",
+        "oldSourceHash": "8bc0bb65f349c2f68df661330e33ad9dbe18dc19c8f1674f30f5e61879c46e96",
+        "sourceHash": "a4dcdd6a01c5748b1418155520bd624bd6a892f1c70b67de1dc368e86c2488dd",
+        "oldDependencyHash": "ab0c7efcef633d473246327e0c14f6b590ab8406eac1b26f0bc83d8caff28f1b",
+        "dependencyHash": "9db611cd723ec29f0e86d4bb7b35e87864093b2741d46919c7ef79b9c3c1deb5"
+      },
+      {
+        "id": "src/lib/server/copilot-capability-probe.ts:259:15:call:1",
+        "boundaryId": "copilot-capability-version-output",
+        "oldSourceHash": "7117fae029203a69c54d7e3bd5cd55392c68f9d30542660cfb9fdf06c5c48b12",
+        "sourceHash": "7117fae029203a69c54d7e3bd5cd55392c68f9d30542660cfb9fdf06c5c48b12",
+        "oldDependencyHash": "315919c6eecd747c017f18495c25538de2d244e24aaa871ce523d9efe6c7dd0d",
+        "dependencyHash": "3cdd90b967403ccabd79faa690b48007a4f307018f6f9b312618d615f92eb35d"
+      },
+      {
+        "id": "src/lib/server/copilot-models.ts:202:15:call:1",
+        "boundaryId": "copilot-model-rpc-stdio",
+        "oldSourceHash": "008407e09c057691e0b1539107c7ede7f841d2db1159c609a64d06e383f0a010",
+        "sourceHash": "008407e09c057691e0b1539107c7ede7f841d2db1159c609a64d06e383f0a010",
+        "oldDependencyHash": "937c3804d15ef264de5258273e63746c12f612422018d88d1fd8bb8ba0131e55",
+        "dependencyHash": "abb657399ff2b6d45894972252cb5c996d673315acacf79d94042dd3185901a2"
+      },
+      {
+        "id": "src/lib/server/coven-process-supervisor.ts:113:19:call:1",
+        "boundaryId": "coven-native-path-oracle",
+        "oldSourceHash": "ad8bfbe2b5950d6484e92cf03873f1d244056f3262950f704bcaf4532d0d16f5",
+        "sourceHash": "ad8bfbe2b5950d6484e92cf03873f1d244056f3262950f704bcaf4532d0d16f5",
+        "oldDependencyHash": "86391ee5aaccd9a049db6eacc2ef92ca781248cdae58871acc98df67d45c2119",
+        "dependencyHash": "fddb2da6e567caa2cf1d6fe01fddfdceb44736c56a63cfaa48ec4aa32970eda1"
+      },
+      {
+        "id": "src/lib/server/flow-copilot-session.ts:16:1:capability-import:1",
+        "boundaryId": "copilot-flow-supervisor-lifecycle",
+        "oldSourceHash": "9b4849ec24d5581745593880d151af53bdedf917f2763a1cb3ce9ffc7a88da31",
+        "sourceHash": "9b4849ec24d5581745593880d151af53bdedf917f2763a1cb3ce9ffc7a88da31",
+        "oldDependencyHash": "75afb66be456b6f947b1ffa2620386ee99070a9483f150c5a3ed45c12afc8336",
+        "dependencyHash": "797b6c4d9cce8e87d52247caacf34fcefb9aa737028073f43c84079b099d59fa"
+      },
+      {
+        "id": "src/lib/server/grok-models.ts:37:15:call:1",
+        "boundaryId": "grok-model-inventory",
+        "oldSourceHash": "4f3d80d952ca7944345ce7ce05250c5dde346d847955728ff679421b88efe208",
+        "sourceHash": "4f3d80d952ca7944345ce7ce05250c5dde346d847955728ff679421b88efe208",
+        "oldDependencyHash": "32b7b34dd25ba27c75b178aee4b164c0f9515f2032cb2f82b3e02c569149af4b",
+        "dependencyHash": "d838cb88b1511f257be24bd5695ecd1181d5abb66bd40eceebb75317ef0a628b"
+      },
+      {
+        "id": "src/lib/server/hermes-models.ts:111:21:call:1",
+        "boundaryId": "hermes-model-http",
+        "oldSourceHash": "8872773dddd257f4a56b3b6bcac9daee636a321116f032739f7c5082cb8ebd1a",
+        "sourceHash": "8872773dddd257f4a56b3b6bcac9daee636a321116f032739f7c5082cb8ebd1a",
+        "oldDependencyHash": "76f562943769d17835222d68e3409c6e8b6b8adf2394f661c3cce821d8fa4dca",
+        "dependencyHash": "cc06db5c47b8e5bf4b17536962e39f13eb1be481192737fbbd2c1fdb3dace203"
+      },
+      {
+        "id": "src/lib/server/lmstudio-devices.ts:163:24:call:1",
+        "boundaryId": "lmstudio-device-probes",
+        "oldSourceHash": "8cc6bf21da4011434caf906a83f6b383adeb4d457d7bf104439624d8968dcdb4",
+        "sourceHash": "8cc6bf21da4011434caf906a83f6b383adeb4d457d7bf104439624d8968dcdb4",
+        "oldDependencyHash": "f6018833453526a8b82044fa645b3b400c64077781fd3b16564ae87c47b5ca4f",
+        "dependencyHash": "b770f9a39cf2fb29a6cd67e41f16ceb01efa8ef0a6318b3b92432d9b50dd4b4d"
+      },
+      {
+        "id": "src/lib/server/onboarding-prerequisite-probes.ts:44:30:call:1",
+        "boundaryId": "onboarding-command-location",
+        "oldSourceHash": "2ea92d1b30020ffd19811cb93f164d2d394af98312721db873c164cb86a8797a",
+        "sourceHash": "99975623d627101daf752bffa869c4f1f4a4b85c69fb2a4d5d9d4279a1c5047a",
+        "oldDependencyHash": "fde7a3d8e3f3f6a03bf5767d1653510b2db1dc0b7e1bdc404a5de33abe43917a",
+        "dependencyHash": "d3cd8d5a4c6beb832789dd3f0788f1cd3f45319820572edc6f1c10109fc6bad7"
+      },
+      {
+        "id": "src/lib/server/onboarding-prerequisite-probes.ts:105:32:call:1",
+        "boundaryId": "onboarding-webview-registry",
+        "oldSourceHash": "2ea92d1b30020ffd19811cb93f164d2d394af98312721db873c164cb86a8797a",
+        "sourceHash": "99975623d627101daf752bffa869c4f1f4a4b85c69fb2a4d5d9d4279a1c5047a",
+        "oldDependencyHash": "fde7a3d8e3f3f6a03bf5767d1653510b2db1dc0b7e1bdc404a5de33abe43917a",
+        "dependencyHash": "d3cd8d5a4c6beb832789dd3f0788f1cd3f45319820572edc6f1c10109fc6bad7"
+      },
+      {
+        "id": "src/lib/server/onboarding-prerequisite-probes.ts:114:32:call:1",
+        "boundaryId": "onboarding-linux-library-cache",
+        "oldSourceHash": "2ea92d1b30020ffd19811cb93f164d2d394af98312721db873c164cb86a8797a",
+        "sourceHash": "99975623d627101daf752bffa869c4f1f4a4b85c69fb2a4d5d9d4279a1c5047a",
+        "oldDependencyHash": "fde7a3d8e3f3f6a03bf5767d1653510b2db1dc0b7e1bdc404a5de33abe43917a",
+        "dependencyHash": "d3cd8d5a4c6beb832789dd3f0788f1cd3f45319820572edc6f1c10109fc6bad7"
+      },
+      {
+        "id": "src/lib/server/opencode-models.ts:50:21:call:1",
+        "boundaryId": "opencode-model-inventory",
+        "oldSourceHash": "584dd10c60369d076097f5637858ce1ef9fee20707e0952e6b1efdb34dbac9c7",
+        "sourceHash": "584dd10c60369d076097f5637858ce1ef9fee20707e0952e6b1efdb34dbac9c7",
+        "oldDependencyHash": "45b18d8404f8e3208d4bd2abef1c8bc120bd58f479fe326df7812597d3031748",
+        "dependencyHash": "1d38a31358ae0752c35585949771858bc628e3751376690c692fcb5d746e9a77"
+      },
+      {
+        "id": "src/lib/server/tailscale-devices.ts:108:21:call:1",
+        "boundaryId": "tailscale-device-status",
+        "oldSourceHash": "6c46f0e96db2ff1efa9ded239fad4d02a30547edcea63c6d335ac46a52a30174",
+        "sourceHash": "6c46f0e96db2ff1efa9ded239fad4d02a30547edcea63c6d335ac46a52a30174",
+        "oldDependencyHash": "3843773113caddade1b8dc6035224abc60f0b170884369d2f601a762afb5da8e",
+        "dependencyHash": "1179c88a5abb09e7a19582526c570aee86bf1019676fe9a47e07ad279ec8983c"
+      }
+    ],
+    "relocations": {
+      "src/lib/process-execution.ts:197:14:call:1": "src/lib/process-execution.ts:206:14:call:1",
+      "src/lib/server/codex-oauth-port.ts:83:16:call:1": "src/lib/server/codex-oauth-port.ts:74:16:call:1",
+      "src/lib/server/codex-oauth-port.ts:137:24:call:1": "src/lib/server/codex-oauth-port.ts:128:24:call:1",
+      "src/lib/server/codex-oauth-port.ts:212:24:call:1": "src/lib/server/codex-oauth-port.ts:203:24:call:1"
+    },
+    "currentPartialBindings": 7,
+    "unverified": 65750,
+    "invalid": [],
+    "drift": {
+      "missing": 0,
+      "changed": 0,
+      "removed": 0
+    },
+    "manifestSha256": "e84155a55f63a43fe2ddd4fca465ecca4cced3051aeceb1c148a911249969796",
+    "metadataRefinement": "Seven supporting commands refer to the exact saved producer selection for each scope."
+  },
+  "reconciliationSource": "import fs from 'node:fs';import{createRequire}from'node:module';import assert from 'node:assert/strict';import {createHash}from'node:crypto';import {discoverBoundaries,unpackInventory,packInventory,compareInventory,auditContracts,CONTRACT_DIMENSIONS}from'/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.mjs';\nconst root='/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery',manifest=root+'/scripts/process-boundary-inventory.json',prior=JSON.parse(fs.readFileSync(manifest)),old=new Map(unpackInventory(prior).map(r=>[r.id,r])),fresh=discoverBoundaries(root),current=new Map(fresh.map(r=>[r.id,r])),sha=b=>createHash('sha256').update(b).digest('hex');\nconst require=createRequire(root+'/package.json'),ts=require('typescript'),relocations=new Map();\nfor(const[file,name,callee,boundaryId]of [['src/lib/process-execution.ts','terminateWindowsTree','spawn','windows-taskkill-helper'],['src/lib/server/codex-oauth-port.ts','portIsFree','createServer','codex-oauth-port-bind'],['src/lib/server/codex-oauth-port.ts','pidHoldingPort','spawn','codex-oauth-listener-diagnostic'],['src/lib/server/codex-oauth-port.ts','describePid','spawn','codex-oauth-process-diagnostic']]){const ast=ts.createSourceFile(file,fs.readFileSync(root+'/'+file,'utf8'),ts.ScriptTarget.Latest,true),fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name),calls=[];assert.ok(fn);function walk(n){if(ts.isCallExpression(n)&&ts.isIdentifier(n.expression)&&n.expression.text===callee)calls.push(n);ts.forEachChild(n,walk);}walk(fn);assert.equal(calls.length,1);const p=ast.getLineAndCharacterOfPosition(calls[0].getStart(ast)),target=fresh.find(r=>r.file===file&&r.line===p.line+1&&r.column===p.character+1&&r.kind==='call');assert.ok(target);const entry=Object.entries(prior.contracts).find(([id,c])=>c.boundaryId===boundaryId);assert.ok(entry);relocations.set(entry[0],target.id);}\nlet preserved=0,fenced=0;const changes=[];for(const [id,c]of Object.entries(prior.contracts)){const before=old.get(id),target=current.get(relocations.get(id)??id);assert.ok(target,'explicit site disappeared '+id);assert.equal(target.capability,before.capability);const unchanged=before.sourceHash===target.sourceHash&&before.dependencyHash===target.dependencyHash;if(c.status==='verified'){assert.ok(unchanged,'positive witness changed '+id);preserved++;}if(unchanged){target.contract=c;continue;}changes.push({id,boundaryId:c.boundaryId,oldSourceHash:before.sourceHash,sourceHash:target.sourceHash,oldDependencyHash:before.dependencyHash,dependencyHash:target.dependencyHash});target.contract={status:'unverified',owner:c.owner,boundaryId:c.boundaryId,candidateSourceHash:target.sourceHash,candidateDependencyHash:target.dependencyHash,reason:'Source/dependency changed during shared system-diagnostic policy extraction; prior receipts remain historical until requalified.',historicalContract:c,dimensions:Object.fromEntries(CONTRACT_DIMENSIONS.map(d=>[d,{status:'unverified',reason:'Prior binding changed; complete '+d+' evidence remains unqualified.',supportingTests:[]}]))};fenced++;}\nconst receipt='docs/superpowers/evidence/2026-10-31-system-diagnostic-environment-repair.json',partial=new Set(['posix-cleanup-selector-admission','windows-taskkill-helper','codex-oauth-port-bind','codex-oauth-listener-diagnostic','codex-oauth-process-diagnostic','onboarding-webview-registry','onboarding-linux-library-cache']);const evidence=JSON.parse(fs.readFileSync(root+'/'+receipt)),scopeCommand=id=>(id==='posix-cleanup-selector-admission'?evidence.negativeRequalification.runs.identity.command:id.startsWith('onboarding-')?evidence.red.command:evidence.broaderOnDarwin.owned.command).join(' ');let partialCount=0;\nfor(const target of fresh){const c=target.contract;if(!partial.has(c?.boundaryId))continue;assert.ok(c.candidateSourceHash);c.reason='Partial current policy/controlled/owned-fixture support; negative identity/output/normal-result evidence and full native/platform gaps remain.';c.supportingEvidence={receipt,receiptSha256:sha(fs.readFileSync(root+'/'+receipt)),command:scopeCommand(c.boundaryId),platform:'Darwin controlled/owned fixtures; no actual Windows acceptance'};for(const d of CONTRACT_DIMENSIONS)c.dimensions[d].reason='Current scoped observations are partial; complete '+d+' qualification remains missing. Known negative acceptance cases remain unrepaired.';if(c.boundaryId==='onboarding-linux-library-cache'||c.boundaryId.startsWith('codex-oauth-')&&c.boundaryId!=='codex-oauth-port-bind')c.dimensions.environment.reason='Existing three-key POSIX dictionary is unchanged and shared; controlled inheritance/private-key/fresh-dictionary cases pass. Native directory/executable provenance remains unqualified.';if(c.boundaryId==='onboarding-webview-registry')c.dimensions.environment.reason='Existing system-root validator and OS-only dictionary still pass controlled cases; Windows directory/executable/ACL provenance remains unqualified.';partialCount++;}assert.equal(partialCount,7);\nconst packed=packInventory(fresh);assert.equal(Object.keys(packed.contracts).length,Object.keys(prior.contracts).length);const files=packed.files;delete packed.files;const header=JSON.stringify(packed,null,2);fs.writeFileSync(manifest,header.slice(0,-2)+',\\n  \"files\": {\\n'+Object.entries(files).map(([f,v])=>'    '+JSON.stringify(f)+':'+JSON.stringify(v)).join(',\\n')+'\\n  }\\n}\\n');const stored=unpackInventory(JSON.parse(fs.readFileSync(manifest))),again=discoverBoundaries(root),drift=compareInventory(again,stored),audit=auditContracts(again,stored,{evidenceRoot:root});assert.equal(audit.invalid.length,0);assert.ok(Object.values(drift).every(v=>v.length===0));const summary={obligations:again.length,sourceUnits:Object.keys(files).length,wrapperRecords:again.filter(r=>r.capability.startsWith('local-wrapper:')).length,explicitReviewRecords:Object.keys(prior.contracts).length,preservedSourceOnlyWitnesses:preserved,newlyHistoricallyFenced:fenced,changes,relocations:Object.fromEntries(relocations),currentPartialBindings:partialCount,unverified:audit.unverified.length,invalid:audit.invalid,drift:Object.fromEntries(Object.entries(drift).map(([k,v])=>[k,v.length])),manifestSha256:sha(fs.readFileSync(manifest))};fs.writeFileSync('/tmp/6303-system-diagnostic-registration-summary.json',JSON.stringify(summary,null,2)+'\\n');console.log(JSON.stringify(summary));\n",
+  "baselineSnapshotDigest": "8d417b77adb97011dc1912a56e3794580f316698176ca94c39976d63c33d5c0d",
+  "phaseDiff": "--- before/src/lib/process-execution.ts\n+++ after/src/lib/process-execution.ts\n@@ -146,6 +146,15 @@\n     if (!processGroupAlive(pid)) return true;\n     await new Promise((resolve) => setTimeout(resolve, Math.min(20, remainingMs)));\n   }\n+}\n+\n+/** Fixed POSIX system-tool search and locale; no application credentials or hooks. */\n+export function systemDiagnosticEnvironment(): NodeJS.ProcessEnv {\n+  const env = Object.create(null) as NodeJS.ProcessEnv;\n+  env.PATH = \"/usr/bin:/bin:/usr/sbin:/sbin\";\n+  env.LANG = \"C\";\n+  env.LC_ALL = \"C\";\n+  return env;\n }\n \n export function windowsSystemRootEnvironment(source: NodeJS.ProcessEnv) {\n--- before/src/lib/server/codex-oauth-port.ts\n+++ after/src/lib/server/codex-oauth-port.ts\n@@ -25,17 +25,8 @@\n import { createServer } from \"node:net\";\n import { spawn, type ChildProcess } from \"node:child_process\";\n import { StringDecoder } from \"node:string_decoder\";\n-import { terminateProcessTree } from \"../process-execution.ts\";\n-\n-\n-/** POSIX diagnostics need system utilities, not application credentials/startup hooks. */\n-function diagnosticEnvironment(): NodeJS.ProcessEnv {\n-  const env = Object.create(null) as NodeJS.ProcessEnv;\n-  env.PATH = \"/usr/bin:/bin:/usr/sbin:/sbin\";\n-  env.LANG = \"C\";\n-  env.LC_ALL = \"C\";\n-  return env;\n-}\n+import { systemDiagnosticEnvironment as diagnosticEnvironment, terminateProcessTree } from \"../process-execution.ts\";\n+\n \n \n /** The fixed port Codex CLI's OAuth callback server tries to bind. */\n--- before/src/lib/server/codex-oauth-port.behavior.test.ts\n+++ after/src/lib/server/codex-oauth-port.behavior.test.ts\n@@ -5,7 +5,7 @@\n import { spawn as nativeSpawn, type ChildProcess } from \"node:child_process\";\n import { StringDecoder } from \"node:string_decoder\";\n import { PassThrough } from \"node:stream\";\n-import { terminateProcessTree } from \"../process-execution.ts\";\n+import { systemDiagnosticEnvironment, terminateProcessTree } from \"../process-execution.ts\";\n import { createServer, createConnection, type Server } from \"node:net\";\n import { createContext as nativeCreateContext, runInContext } from \"node:vm\";\n import { test } from \"node:test\";\n@@ -15,7 +15,7 @@\n   const requireModule = globals.require as (name: string) => unknown;\n   return nativeCreateContext({ Buffer, performance, setTimeout, clearTimeout, ...globals, require(name: string) {\n     if (name === \"node:string_decoder\") return { StringDecoder };\n-    if (name === \"../process-execution.ts\") return { terminateProcessTree: globals.terminateProcessTree ?? (async () => true) };\n+    if (name === \"../process-execution.ts\") return { systemDiagnosticEnvironment, terminateProcessTree: globals.terminateProcessTree ?? (async () => true) };\n     return requireModule(name);\n   } });\n }\n--- before/src/lib/server/codex-oauth-port.lifecycle.test.ts\n+++ after/src/lib/server/codex-oauth-port.lifecycle.test.ts\n@@ -3,9 +3,18 @@\n import { readFileSync } from \"node:fs\";\n import { PassThrough } from \"node:stream\";\n import { StringDecoder } from \"node:string_decoder\";\n-import { createContext, runInContext } from \"node:vm\";\n+import { createContext as nativeCreateContext, runInContext } from \"node:vm\";\n+import { systemDiagnosticEnvironment } from \"../process-execution.ts\";\n import { test } from \"node:test\";\n import { transformSync } from \"esbuild\";\n+\n+function createContext(globals: Record<string, unknown>) {\n+  const loader = globals.require as (name: string) => Record<string, unknown>;\n+  return nativeCreateContext({ ...globals, require(name: string) {\n+    const value = loader(name);\n+    return name === \"../process-execution.ts\" ? { systemDiagnosticEnvironment, ...value } : value;\n+  } });\n+}\n \n const code = transformSync(readFileSync(new URL(\"./codex-oauth-port.ts\", import.meta.url), \"utf8\"), { loader: \"ts\", format: \"cjs\" }).code;\n \n--- before/src/lib/server/onboarding-prerequisite-probes.ts\n+++ after/src/lib/server/onboarding-prerequisite-probes.ts\n@@ -15,7 +15,7 @@\n import { covenSpawnEnvAsync, pickWindowsLauncher } from \"../coven-bin.ts\";\n import { openCovenToolReadinessStatuses } from \"../opencoven-tools-status.ts\";\n import { probeManagedNodeToolchain } from \"./managed-node-toolchain.ts\";\n-import { windowsSystemRootEnvironment } from \"../process-execution.ts\";\n+import { systemDiagnosticEnvironment, windowsSystemRootEnvironment } from \"../process-execution.ts\";\n \n const execFileAsync = promisify(execFile);\n const PROBE_TIMEOUT_MS = 1_500;\n@@ -111,7 +111,7 @@\n   if (definition.id === \"linux-desktop-runtime\") {\n     const session = process.env.WAYLAND_DISPLAY || process.env.DISPLAY;\n     try {\n-      const { stdout } = await execFileAsync(\"ldconfig\", [\"-p\"], { windowsHide: true, timeout: PROBE_TIMEOUT_MS });\n+      const { stdout } = await execFileAsync(\"ldconfig\", [\"-p\"], { windowsHide: true, env: systemDiagnosticEnvironment(), timeout: PROBE_TIMEOUT_MS });\n       const webkit = /libwebkit2gtk-4\\.1/i.test(stdout);\n       const fuse = await commandPath(\"fusermount3\") ?? await commandPath(\"fusermount\");\n       if (!webkit || !session) {\n--- before/src/lib/server/onboarding-prerequisite-probes.environment.test.mjs\n+++ after/src/lib/server/onboarding-prerequisite-probes.environment.test.mjs\n@@ -4,6 +4,7 @@\n import { createRequire } from 'node:module';\n import { createContext, runInContext } from 'node:vm';\n import test from 'node:test';\n+import * as execution from '../process-execution.ts';\n const require = createRequire(import.meta.url), ts = require('typescript'), { transformSync } = require('esbuild');\n function extract(file, name) {\n   const source = readFileSync(new URL(file, import.meta.url), 'utf8');\n@@ -14,10 +15,11 @@\n }\n const probe = extract('./onboarding-prerequisite-probes.ts', 'desktopNativeProbe');\n const rootPolicy = extract('../process-execution.ts', 'windowsSystemRootEnvironment');\n-async function run(env, { stdout = 'WebView2 Runtime', fail = false, id = 'windows-webview2' } = {}) {\n+async function run(env, { stdout = 'WebView2 Runtime', fail = false, id = 'windows-webview2', platform = 'win32' } = {}) {\n   const calls = [], module = { exports: {} };\n   runInContext(transformSync(rootPolicy + '\\n' + probe + '\\nexport { desktopNativeProbe };', { loader: 'ts', format: 'cjs' }).code,\n-    createContext({ module, exports: module.exports, path, process: { platform: 'win32', env }, PROBE_TIMEOUT_MS: 1500,\n+    createContext({ module, exports: module.exports, path, process: { platform, env }, PROBE_TIMEOUT_MS: 1500,\n+      systemDiagnosticEnvironment: () => execution.systemDiagnosticEnvironment(), commandPath: async () => null, linuxRecoveryHint: async () => 'fixture recovery',\n       writableStateRoot: async () => 'pass', homedir: () => '/owned-fixture-home', statfs: async () => ({ bavail: 1024, bsize: 1024 * 1024 }),\n       execFileAsync: async (command, args, options) => { calls.push({ command, args, options }); if (fail) throw new Error('synthetic registry failure'); return { stdout }; },\n     }));\n@@ -51,3 +53,32 @@\n test('other native-runtime observations do not invoke the Windows registry', async () => {\n   const { result, calls } = await run({}, { id: 'macos-native-runtime' }); assert.equal(result.state, 'pass'); assert.equal(calls.length, 0);\n });\n+\n+test('Linux library diagnostic excludes private variables and untrusted executable search', async () => {\n+  const env = { DISPLAY: ':fixture', PATH: '/untrusted fixture', OPENAI_API_KEY: 'fixture-secret', NODE_OPTIONS: 'fixture-injection', LD_PRELOAD: 'fixture-loader', HTTPS_PROXY: 'fixture-proxy' };\n+  const { result, calls } = await run(env, { id: 'linux-desktop-runtime', platform: 'linux', stdout: 'libwebkit2gtk-4.1.so' });\n+  assert.equal(result.state, 'pass'); assert.equal(calls.length, 1);\n+  assert.ok(calls[0].options.env, 'omitted env inherits arbitrary server credentials');\n+  assert.equal(Object.getPrototypeOf(calls[0].options.env), null);\n+  assert.deepEqual(Object.keys(calls[0].options.env).sort(), ['LANG', 'LC_ALL', 'PATH']);\n+  assert.equal(calls[0].options.env.PATH, '/usr/bin:/bin:/usr/sbin:/sbin');\n+  assert.equal(calls[0].options.env.LANG, 'C'); assert.equal(calls[0].options.env.LC_ALL, 'C');\n+  assert.equal(calls[0].command, 'ldconfig'); assert.equal(JSON.stringify(calls[0].args), '[\"-p\"]'); assert.equal(calls[0].options.timeout, 1500);\n+  assert.equal(env.PATH, '/untrusted fixture'); assert.equal(env.OPENAI_API_KEY, 'fixture-secret');\n+});\n+test('Linux diagnostic environments are independent and cannot poison a later operation', async () => {\n+  const options = { id: 'linux-desktop-runtime', platform: 'linux', stdout: 'libwebkit2gtk-4.1.so' };\n+  const first = await run({ DISPLAY: ':fixture' }, options); assert.ok(first.calls[0].options.env);\n+  first.calls[0].options.env.PATH = '/poisoned fixture'; first.calls[0].options.env.PRIVATE = 'fixture-secret';\n+  const second = await run({ DISPLAY: ':fixture' }, options);\n+  assert.equal(second.calls[0].options.env.PATH, '/usr/bin:/bin:/usr/sbin:/sbin'); assert.equal(second.calls[0].options.env.PRIVATE, undefined);\n+});\n+for (const [name, env, options, state] of [\n+  ['X11', { DISPLAY: ':fixture' }, { stdout: 'libwebkit2gtk-4.1.so' }, 'pass'],\n+  ['Wayland', { WAYLAND_DISPLAY: 'fixture-wayland' }, { stdout: 'libwebkit2gtk-4.1.so' }, 'pass'],\n+  ['missing session', {}, { stdout: 'libwebkit2gtk-4.1.so' }, 'fail'],\n+  ['missing library', { DISPLAY: ':fixture' }, { stdout: 'other.so' }, 'fail'],\n+  ['unavailable tool', { DISPLAY: ':fixture' }, { fail: true }, 'unknown'],\n+]) test('Linux diagnostic retains ' + name + ' classification', async () => {\n+  const { result, calls } = await run(env, { id: 'linux-desktop-runtime', platform: 'linux', ...options }); assert.equal(result.state, state); assert.equal(calls.length, 1);\n+});\n--- before/.github/workflows/windows-startup.yml\n+++ after/.github/workflows/windows-startup.yml\n@@ -57,7 +57,7 @@\n           $output | ForEach-Object { Write-Host $_ }\n           if ($code -ne 0) { throw 'Controlled probe admission contracts failed.' }\n           $report = $output -join \"`n\"\n-          foreach ($summary in @('tests 572', 'pass 572', 'fail 0', 'cancelled 0', 'skipped 0')) {\n+          foreach ($summary in @('tests 579', 'pass 579', 'fail 0', 'cancelled 0', 'skipped 0')) {\n             if ($report -notmatch ('(?m)^# ' + [regex]::Escape($summary) + '\\s*$')) {\n               throw \"Missing exact Windows probe fixture summary: $summary\"\n             }\n",
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

@@ -1,0 +1,30 @@
+{
+  "status": "partial-safety-repair-with-known-functional-regression",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "inputs": {
+    "src/lib/process-execution.ts": "0aedb533583108cadf616f777266557253b70dd7ed0403a0561b01c1b3e883b9",
+    "src/lib/process-execution.identity.test.ts": "7c2270f061d2e87577e56ee46da5eaaba843c93df5732591af1e55a18e86ad8a",
+    "scripts/run-tests.mjs": "75bd5226691427727c2525f05d953b76a07af7f011a0ed7ea8bdfc75c63f494d",
+    "src/lib/server/codex-oauth-port.ts": "b7b34e3d4d222d768a0d9422d8f399a231dcf56a77750f33b0b7af07cbd80fca",
+    "src/lib/server/codex-oauth-port.lifecycle.test.ts": "a3a7c27fdbdc508cd7b52f830e141f23ee2fd9824cb64e59dd676dc74f202b81"
+  },
+  "verification": {
+    "command": "node --test src/lib/process-execution.identity.test.ts src/lib/process-execution.windows.test.ts",
+    "exitCode": 0,
+    "tests": 14,
+    "skips": 0,
+    "rawLog": "\u2714 POSIX cleanup cannot signal a replacement group after its root exited (1.689334ms)\n\u2139 {\"result\":false,\"delivered\":[],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2714 POSIX cleanup cannot escalate into a replacement group after root exit during grace (0.691958ms)\n\u2139 {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"original\"}],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2714 Windows cleanup uses a direct system-directory executable and a credential-free environment (2.40575ms)\n\u2714 the cleanup environment cannot inherit credentials from an object prototype (0.900708ms)\n\u2714 taskkill timeout waits for its owned helper to close and cannot become success (3.956792ms)\n\u2714 unreapable helper remains an explicit bounded cleanup failure (1.668416ms)\n\u2714 a successful tool exit cannot certify a root that is still alive (1.45ms)\n\u2714 invalid PID, deadline or already-exited root cannot launch a killer (5.741833ms)\n\u2714 unresolved or ambiguous Windows roots fail without executable search (3.536417ms)\n\u2714 an immediate close from killing the helper is fenced as failure (0.607625ms)\n\u2714 an error from a live helper triggers owned teardown before resolving (2.368917ms)\n\u2714 a failed kill attempt is bounded without claiming helper exit (1.883292ms)\n\u2714 root exit can complete a successful tool result and failed tools stay false (2.105416ms)\n\u2714 spawn failures settle false without path-bearing errors or live timers (2.452333ms)\n\u2139 tests 14\n\u2139 suites 0\n\u2139 pass 14\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 177.19\n"
+  },
+  "negativeCompatibility": {
+    "command": "node --test --test-name-pattern='native OAuth fixed-system tools' src/lib/server/codex-oauth-port.lifecycle.test.ts",
+    "exitCode": 1,
+    "rawLog": "\u2716 native OAuth fixed-system tools inspect only the owned listener and test PID (143.008167ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 304.1625\n\n\u2716 failing tests:\n\ntest at src/lib/server/codex-oauth-port.lifecycle.test.ts:164:1\n\u2716 native OAuth fixed-system tools inspect only the owned listener and test PID (143.008167ms)\n  AssertionError [ERR_ASSERTION]: Installed lsof must identify this test's owned listener; absent lsof must remain unknown\n  \n  null !== 16669\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/codex-oauth-port.lifecycle.test.ts:185:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: null,\n    expected: 16669,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+    "finding": "Known-exited root refusal prevents diagnostic result acceptance; native ownership backend must repair this without restoring stale numeric signalling."
+  },
+  "limits": [
+    "Known-exited guard is not native lifetime retention. Kernel exit before JS observation remains unproven.",
+    "Same-group surviving descendants after root exit are deliberately not signalled, and cleanup returns false. Full descendant contract remains unmet.",
+    "Existing cleanup-dependent receipts and inventory source seals are stale for this changed helper. No current-head platform acceptance is claimed.",
+    "Native TERM-resistant-descendant fixture was not run because its emergency numeric-group cleanup is itself unsafe after root reap."
+  ]
+}

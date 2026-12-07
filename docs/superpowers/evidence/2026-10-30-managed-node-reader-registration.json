@@ -1,0 +1,48 @@
+{
+  "sourceSha256": {
+    "scripts/process-boundary-inventory.json": "f3fd13147e0e7cf722c9d3ff45dc47249421c9adc78bfbc8a7da87b2fea9fdce",
+    "src/lib/server/managed-node-toolchain.ts": "d0ef01f4eb8aa732e0f216eaf7368451d826b7f0f0276a53bc9f765ce0f7e8af",
+    "docs/superpowers/evidence/2026-10-30-managed-node-archive-reader-macos.json": "ea597cfdc793b1dd55d3099d9cc2dd666fdbb3acc99e6d01cba25ef1d88b1d37"
+  },
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 65510,
+      "invalid": [],
+      "unverified": 65494,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 65510,
+      "invalid": [],
+      "unverified": 65494,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "explicitContracts": 31,
+  "verifiedSourceOnly": 16,
+  "unverifiedRuntime": 15,
+  "bindingGuardFailure": {
+    "exitCode": 1,
+    "stage": "Before writing manifest",
+    "observed": "65510 !== 31",
+    "cause": "unpackInventory materializes generic default contracts; initial explicit-count assertion caught unintended expansion. No manifest written by failed binder.",
+    "correction": "Drop materialized generic contracts whose IDs were not explicit before assigning the one intended download contract.",
+    "retryExitCode": 0
+  },
+  "readerReceipt": "docs/superpowers/evidence/2026-10-30-managed-node-archive-reader-macos.json",
+  "limits": "Registration and receipt binding are not execution truth or full boundary acceptance. Strict proof intentionally remains failing."
+}

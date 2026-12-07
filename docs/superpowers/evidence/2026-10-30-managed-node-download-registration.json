@@ -1,0 +1,46 @@
+{
+  "sourceSha256": {
+    "src/lib/server/managed-node-toolchain.ts": "a54441bb3059732ba653af3e87f320e5414ad19010c262969c3f2e8bb4293dc1",
+    "scripts/process-boundary-inventory.json": "75eaf13bd0356df29c75d3cb73d1d52915e06a537a26af6f4df2206159f28abb",
+    "docs/superpowers/evidence/2026-10-30-managed-node-download-deadline-macos.json": "1747f970dd787f6007bf0df09ad2a4b8988475829732dd4d79bb652535f80457"
+  },
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 65525,
+      "invalid": [],
+      "unverified": 65509,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 65525,
+      "invalid": [],
+      "unverified": 65509,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "units": 4823,
+  "wrapperRecords": 9424,
+  "explicitContracts": 31,
+  "verifiedSourceOnly": 16,
+  "unverifiedRuntime": 15,
+  "relocation": {
+    "old": "src/lib/server/managed-node-toolchain.ts:604:30:call:1",
+    "new": "src/lib/server/managed-node-toolchain.ts:620:30:call:1",
+    "guard": "Exact old/new source hashes, boundaryId and unique actual ambient.fetch call; all prior explicit records preserved."
+  },
+  "limits": "Registration/receipt binding is not execution truth, full exhaustiveness or runtime/platform acceptance."
+}

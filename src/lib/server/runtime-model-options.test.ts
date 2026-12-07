@@ -82,6 +82,18 @@ assert.deepEqual(
 );
 assert.equal(openCodeCalls, 1);
 
+const inventoryAbort = new AbortController();
+let observedInventorySignal: AbortSignal | undefined;
+await listRuntimeModelInventory("opencode", "sage", {
+  allowOpenCodeInventory: true,
+  signal: inventoryAbort.signal,
+  listOpenCode: async (_familiarId, options) => {
+    observedInventorySignal = options?.signal;
+    return [];
+  },
+});
+assert.equal(observedInventorySignal, inventoryAbort.signal, "OpenCode discovery receives the request cancellation signal");
+
 const codexModel = { id: "openai/gpt-6.1-sol", label: "GPT-6.1 Sol" };
 assert.deepEqual(
   (await listRuntimeModelInventory("codex", "sage", {
@@ -361,4 +373,40 @@ for (const [runtime, id] of [
     probeLocalBackend: async () => { throw new Error("boom"); },
   })).discoveryIssue, "local-server-unavailable");
   assert.ok(LOCAL_CODEX_BACKENDS["codex-ollama"]);
+}
+
+{
+  const controller = new AbortController(); let captured: AbortSignal | undefined;
+  await listRuntimeModelInventory("hermes", "owned-scope", { signal: controller.signal, allowHermesInventory: true, listHermesInventory: async (_scope, options: { signal?: AbortSignal } = {}) => { captured = options.signal; return { models: [], provenance: "live" }; } });
+  assert.equal(captured, controller.signal, "Hermes inventory receives the runtime facade caller signal");
+}
+
+{
+  const controller = new AbortController(); let captured: AbortSignal | undefined;
+  await listRuntimeModelInventory("copilot", "owned-scope", { signal: controller.signal, listCopilotInventory: async (_scope, options: { signal?: AbortSignal } = {}) => { captured = options.signal; return { models: [], provenance: "live" }; } });
+  assert.equal(captured, controller.signal, "Copilot inventory receives the runtime facade caller signal");
+}
+
+// No provider is launched: these injected callbacks observe resolver admission.
+for (const [runtime, kind] of [["copilot", "legacy"], ["copilot", "inventory"], ["grok", "legacy"]] as const) {
+  await (await import("node:test")).test(`${runtime} ${kind} refuses disabled local CLI inventory`, async () => {
+    let calls = 0;
+    const models = [{ id: "owned/model", label: "Owned model" }];
+    const discover = async () => { calls++; return models; };
+    const dependencies = kind === "inventory"
+      ? { listCopilotInventory: async () => { calls++; return { models, provenance: "live" as const }; } }
+      : runtime === "copilot" ? { listCopilot: discover } : { listGrok: discover };
+    const refused = await listRuntimeModelInventory(runtime, "owned-scope", { ...dependencies, allowCliInventory: false });
+    assert.equal(calls, 0, "disabled discovery must not enter the local provider callback");
+    assert.deepEqual(refused.models, []);
+    const allowed = await listRuntimeModelInventory(runtime, "owned-scope", { ...dependencies, allowCliInventory: true });
+    assert.equal(calls, 1);
+    assert.deepEqual(allowed.models, models);
+  });
+}
+
+{
+  const controller = new AbortController(); let captured: AbortSignal | undefined;
+  await listRuntimeModelInventory("grok", "owned-scope", { signal: controller.signal, listGrok: async (_scope, options = {}) => { captured = options.signal; return []; } });
+  assert.equal(captured, controller.signal, "Grok receives the runtime facade caller signal");
 }

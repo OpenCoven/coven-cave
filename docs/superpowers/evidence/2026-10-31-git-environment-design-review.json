@@ -1,0 +1,31 @@
+{
+  "status": "reviewed-design-awaiting-user-approval",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "design": "docs/superpowers/specs/2026-10-31-git-repository-environment-design.md",
+  "designSha256": "cf2077862b120f4eb6b1cef028b7ffb837451d93f78432855eb5f359f8f7487c",
+  "productSourceSha256": {
+    "src/lib/child-spawn-env.ts": "9ab69b5d4d01f060fdfe5416476b2ad12a4dd9e1b100e20cf1616f3f2b38a067",
+    "src/lib/server/repository-lock-key.ts": "b604c043e6daa01654fe38e0ca9713f979b34f018c003bb8a47e92f8e2a59f37",
+    "src/lib/server/git-operation-in-progress.ts": "a715a555ef11588aafa82f4fd8b33535af54a1df0d04aa737a158b2f8245da1c",
+    "src/app/api/changes/route.ts": "02699b454cfea818843efb638e361501b61773b40b65459c6a6d574a4e628b89",
+    "src/lib/server/checkpoint-restore.ts": "0d5114d5e1093d43ed95bd0e85c74034ec492993bd2401c0312a5c61df3bf4d0",
+    "src/lib/server/commit-rollback.ts": "306f36e58503ae8e785d0872b9e89a44138b643c4860fd55a2486d630dcfaec3",
+    "src/lib/server/issue-worktree-provision.ts": "c4a35e14ad3e4b89e9a913ebbef6efa390d76cbf4a19183a32e3e7752b729373"
+  },
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false,
+  "approval": null,
+  "builderReview": {
+    "agent": "/root/git_environment_design_builder_check",
+    "questions": [
+      {
+        "question": "Should checkpoint hashText use policy?",
+        "resolution": "Yes; all four checkpoint Git boundaries now named."
+      },
+      {
+        "question": "Should sanitized requests retain old disallowed-B 403?",
+        "resolution": "No; select A after sanitization and separately test genuinely disallowed returned roots."
+      }
+    ]
+  }
+}

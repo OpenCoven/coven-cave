@@ -1,0 +1,13 @@
+{
+  "reviewer": "/root/review_primitive_reexports",
+  "scope": "Static three-file delta vs /tmp/6303-primitive-export-{graph,inventory,tests}-before.mjs plus scanner tests",
+  "findings": [],
+  "assessment": "Existing capability roster reused, local links preserved, type-only forms skipped, finite seeds and existing propagation budget/dependency sealing retained.",
+  "verification": {
+    "focused": "9/9 pass",
+    "full": "226/226 pass",
+    "skips": 0,
+    "failures": 0
+  },
+  "limits": "Static/scanner only; no target fixture/provider execution or platform acceptance."
+}

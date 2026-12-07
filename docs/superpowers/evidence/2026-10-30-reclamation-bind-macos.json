@@ -1,0 +1,75 @@
+{
+  "scope": "Reclamation fence bind refusal, timeout abort and monotonic admission deadline; controlled ordering tests plus actual idleTCP regression",
+  "inputs": {
+    "src/lib/mobile-handoff.ts": "8fedd249b977bbf1cd7d86fd5112738b59db5df3a99a0a8da9724e31c15e6cbd",
+    "src/lib/mobile-handoff.fence.behavior.test.ts": "e2142d78088d61fcb3503a3247aeff44751d722010b11fa98769273af59a41b7",
+    "src/lib/mobile-handoff.test.ts": "e9ad392a4a64c782017f8d147c7639002897165aecf679c87a93bccc9a1ec269",
+    "scripts/process-boundary-inventory.json": "9e335d6a2f922e955e7b9a9ab812cf9c1e3b0dcb35fd4f4781d29084667b95d0"
+  },
+  "testSource": "// Transport-only extraction: no lease files, Tailscale, tokens or fixed ports.\nimport assert from \"node:assert/strict\";\nimport { once, EventEmitter } from \"node:events\";\nimport { readFileSync } from \"node:fs\";\nimport { createServer, createConnection, type Server } from \"node:net\";\nimport { createContext, runInContext } from \"node:vm\";\nimport test from \"node:test\";\nimport ts from \"typescript\";\nimport { transformSync } from \"esbuild\";\n\ntest(\"Tailscale reclamation fence release cannot be held open by an accepted idle client\", { timeout: 5000 }, async () => {\n  const source = readFileSync(new URL(\"./mobile-handoff.ts\", import.meta.url), \"utf8\");\n  const ast = ts.createSourceFile(\"mobile-handoff.ts\", source, ts.ScriptTarget.Latest, true);\n  const fn = ast.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === \"acquireTailscaleServeReclamationFence\");\n  assert.ok(fn);\n  let server!: Server;\n  const module = { exports: {} as { acquireTailscaleServeReclamationFence(): Promise<{ release(): Promise<void> } | null> } };\n  runInContext(transformSync(fn.getText(ast) + \"\\nexport { acquireTailscaleServeReclamationFence };\", { loader: \"ts\", format: \"cjs\" }).code,\n    createContext({ module, exports: module.exports, setTimeout, clearTimeout, AbortController, performance,\n      TAILSCALE_SERVE_RECLAMATION_PORT: 0, TAILSCALE_SERVE_RECLAMATION_TIMEOUT_MS: 500,\n      createServer() { server = createServer(); return server; },\n    }));\n  const fence = await module.exports.acquireTailscaleServeReclamationFence();\n  assert.ok(fence);\n  const address = server.address();\n  assert.ok(address && typeof address !== \"string\");\n  const accepted = once(server, \"connection\");\n  const client = createConnection({ host: \"127.0.0.1\", port: address.port });\n  client.on(\"error\", () => {});\n  let timer: ReturnType<typeof setTimeout> | undefined;\n  try {\n    await accepted;\n    assert.equal(server.listening, true, \"An incoming client must not release the fence\");\n    await Promise.race([\n      fence.release(),\n      new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error(\"Idle client held fence release open\")), 1000); }),\n    ]);\n    assert.equal(server.listening, false);\n  } finally {\n    clearTimeout(timer);\n    client.destroy();\n    server.close();\n  }\n});\n\nfor (const scenario of [\"timeout\", \"late-listen\", \"throw\"] as const) test(`Tailscale reclamation fence cancels an unsuccessful bind: ${scenario}`, async () => {\n  const source = readFileSync(new URL(\"./mobile-handoff.ts\", import.meta.url), \"utf8\");\n  const ast = ts.createSourceFile(\"mobile-handoff.ts\", source, ts.ScriptTarget.Latest, true);\n  const fn = ast.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === \"acquireTailscaleServeReclamationFence\");\n  assert.ok(fn);\n  let timeout!: () => void;\n  let listening!: () => void;\n  let signal: AbortSignal | undefined;\n  let now = 0, closes = 0;\n  const server = Object.assign(new EventEmitter(), {\n    close() { closes++; },\n    unref() {},\n    listen(options: { signal?: AbortSignal }, callback: () => void) {\n      signal = options.signal;\n      listening = callback;\n      if (scenario === \"throw\") throw new Error(\"Synthetic bind failure\");\n    },\n  });\n  const module = { exports: {} as { acquireTailscaleServeReclamationFence(): Promise<unknown> } };\n  runInContext(transformSync(fn.getText(ast) + \"\\nexport { acquireTailscaleServeReclamationFence };\", { loader: \"ts\", format: \"cjs\" }).code,\n    createContext({ module, exports: module.exports, AbortController,\n      performance: { now: () => now }, setTimeout(callback: () => void) { timeout = callback; return 1; }, clearTimeout() {},\n      TAILSCALE_SERVE_RECLAMATION_PORT: 0, TAILSCALE_SERVE_RECLAMATION_TIMEOUT_MS: 500,\n      createServer() { return server; },\n    }));\n  const pending = module.exports.acquireTailscaleServeReclamationFence();\n  if (scenario === \"timeout\") timeout();\n  if (scenario === \"late-listen\") { now = 500; listening(); }\n  assert.equal(await pending, null, \"An unsuccessful or late bind must refuse the fence\");\n  assert.equal(signal?.aborted, true, \"Cancel the native bind, not only a JavaScript timer\");\n  assert.ok(closes > 0, \"Close only the owned server after refusal\");\n});\n",
+  "command": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test src/lib/mobile-handoff.fence.behavior.test.ts src/lib/mobile-handoff.test.ts",
+  "runs": {
+    "red": {
+      "exitCode": 1,
+      "output": "\u2716 Tailscale reclamation fence cancels an unsuccessful bind: timeout (130.0705ms)\n\u2716 Tailscale reclamation fence cancels an unsuccessful bind: late-listen (16.182ms)\n\u2716 Tailscale reclamation fence cancels an unsuccessful bind: throw (14.238708ms)\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 3\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1399.524333\n\n\u2716 failing tests:\n\ntest at src/lib/mobile-handoff.fence.behavior.test.ts:46:70\n\u2716 Tailscale reclamation fence cancels an unsuccessful bind: timeout (130.0705ms)\n  AssertionError [ERR_ASSERTION]: Cancel the native bind, not only a JavaScript timer\n  + actual - expected\n  \n  + undefined\n  - true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/mobile-handoff.fence.behavior.test.ts:75:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/mobile-handoff.fence.behavior.test.ts:46:70\n\u2716 Tailscale reclamation fence cancels an unsuccessful bind: late-listen (16.182ms)\n  AssertionError [ERR_ASSERTION]: An unsuccessful or late bind must refuse the fence\n  + actual - expected\n  \n  + {\n  +   release: [Function: release]\n  + }\n  - null\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/mobile-handoff.fence.behavior.test.ts:74:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: [Object],\n    expected: null,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/mobile-handoff.fence.behavior.test.ts:46:70\n\u2716 Tailscale reclamation fence cancels an unsuccessful bind: throw (14.238708ms)\n  Error: Synthetic bind failure\n      at EventEmitter.listen (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/mobile-handoff.fence.behavior.test.ts:61:39)\n      at evalmachine.<anonymous>:42:12\n      at new Promise (<anonymous>)\n      at Object.acquireTailscaleServeReclamationFence (evalmachine.<anonymous>:24:10)\n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/mobile-handoff.fence.behavior.test.ts:71:34)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)\n      at Test.postRun (node:internal/test_runner/test:1542:19)\n      at Test.run (node:internal/test_runner/test:1467:12)\n"
+    },
+    "green": {
+      "exitCode": 0,
+      "output": "\u2714 Tailscale reclamation fence release cannot be held open by an accepted idle client (149.935167ms)\n\u2714 Tailscale reclamation fence cancels an unsuccessful bind: timeout (25.738458ms)\n\u2714 Tailscale reclamation fence cancels an unsuccessful bind: late-listen (13.104291ms)\n\u2714 Tailscale reclamation fence cancels an unsuccessful bind: throw (12.891833ms)\nmobile-handoff.test.ts OK\npairing checklist: ok\n\u2714 src/lib/mobile-handoff.test.ts (1899.561958ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 5\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1911.720416\n"
+    }
+  },
+  "checks": {
+    "typecheck": {
+      "exitCode": 0,
+      "output": ""
+    },
+    "lint": {
+      "exitCode": 0,
+      "output": ""
+    },
+    "clock": {
+      "exitCode": 0,
+      "output": "\u2713 no frozen-write / live-read time bombs (75 TTL-bearing helpers registered)\n"
+    },
+    "registration": {
+      "exitCode": 0,
+      "output": "{\n  \"discovered\": 56259,\n  \"invalid\": [],\n  \"unverified\": 56243,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-validation-only; behavioral evidence must be reviewed separately\"\n}\n"
+    },
+    "proof": {
+      "exitCode": 1,
+      "output": "{\n  \"discovered\": 56259,\n  \"invalid\": [],\n  \"unverified\": 56243,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-validation-only; behavioral evidence must be reviewed separately\"\n}\n"
+    }
+  },
+  "review": {
+    "agent": "review_6303_foundation",
+    "mode": "static read-only",
+    "result": "No important defect; settled-beforeabort fences reentrant errors/latecallbacks, monotonicdeadline, synclistenthrowrefusal"
+  },
+  "limits": [
+    "Pending bind/late callback/throw are synthetic server and clock scenarios, not native pending-bind cancellation qualification",
+    "Actual TCP scenario covers normal acquisition and idle-client release on macOS with ephemeralport only",
+    "Existing top-level mobile test file is one reported test; total5 notindividualassertioncount",
+    "No fixed production port, user-state, credential, lease-file or Rust change",
+    "Does not establish strict wall-clock bounds during blocked event loop, complete endpoint contract or Windows execution",
+    "Prior idle-fence receipt remains historical after source change; current selection reruns that case"
+  ],
+  "beforeSourceSha256": "b45ff48d2e03dc7d0a4912b33389fc5c501661a24ec79222617dc5ef91f4e555",
+  "catalogue": {
+    "obligations": 56259,
+    "units": 4804,
+    "wrapperCalls": 4427,
+    "kinds": {
+      "call": 9747,
+      "capability-import": 338,
+      "data-review": 16,
+      "dynamic-load": 40,
+      "escape": 2126,
+      "module-review": 8079,
+      "source-review": 35913
+    },
+    "explicitReviewRecords": 21,
+    "helperRow": "src/lib/process-execution.ts:191:14:call:1",
+    "helperSourceHash": "6ffad609d114ddca2cd29c7fc6241902745d0647d52f8b8d9cfadd7d021e6128",
+    "receiptSha256": "c46d601c9efd5772cc1ddfedf968fb1ac10a5fbe370ea93ba9ff2c0cf4a679cf"
+  }
+}

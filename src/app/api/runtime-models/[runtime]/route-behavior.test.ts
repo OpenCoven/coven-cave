@@ -1,8 +1,8 @@
 // @ts-nocheck
 import { beforeEach, expect, test, vi } from "vitest";
-const state = vi.hoisted(() => ({ local: true, binding: { harness: "claude", runtime: { kind: "local" } }, inventory: vi.fn() }));
+const state = vi.hoisted(() => ({ local: true, config: {}, binding: { harness: "claude", runtime: { kind: "local" } }, inventory: vi.fn() }));
 vi.mock("@/lib/harness-spawn-env", () => ({ warmHarnessSpawnPath: async () => {} }));
-vi.mock("@/lib/cave-config", () => ({ loadConfig: async () => ({}), bindingFor: () => state.binding }));
+vi.mock("@/lib/cave-config", () => ({ loadConfig: async () => state.config, bindingFor: (config, familiarId) => { expect(config).toBe(state.config); expect(familiarId).toBe("cody"); return state.binding; } }));
 vi.mock("@/lib/server/api-security", () => ({ rejectNonLocalRequest: () => state.local ? null : new Response(null, { status: 403 }) }));
 vi.mock("@/lib/server/runtime-model-options", () => ({ listRuntimeModelInventory: state.inventory }));
 import { GET } from "./route";
@@ -52,4 +52,17 @@ test("the static OpenCode route rejects malformed familiar scope", async () => {
   const response = await getOpenCode(new Request("http://localhost/api/runtime-models/opencode?familiarId=../private"));
   expect(response.status).toBe(400);
   expect(state.inventory).not.toHaveBeenCalled();
+});
+
+test.each([
+  { label: "bare local", local: true, extra: {}, allowed: true },
+  { label: "remote request", local: false, extra: {}, allowed: false },
+  { label: "other harness", local: true, extra: { harness: "claude" }, allowed: false },
+  { label: "profile", local: true, extra: { hermesProfile: { id: "owned-profile" } }, allowed: false },
+  { label: "invalid profile", local: true, extra: { hasInvalidHermesProfileBinding: true }, allowed: false },
+  { label: "SSH runtime", local: true, extra: { runtime: { kind: "ssh", host: "owned", cwd: "/owned", command: "coven" } }, allowed: false },
+])("Hermes discovery preserves $label permission gating", async ({ local, extra, allowed }) => {
+  state.local = local; state.binding = { harness: "hermes", runtime: { kind: "local" }, ...extra };
+  await GET(new Request("http://localhost/api/runtime-models/hermes?familiarId=cody"), { params: Promise.resolve({ runtime: "hermes" }) });
+  expect(state.inventory).toHaveBeenCalledWith("hermes", "cody", expect.objectContaining({ allowHermesInventory: allowed }));
 });

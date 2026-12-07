@@ -1,0 +1,40 @@
+# Existing native supervisor qualification packet
+
+Status: read-only review and proposed qualification, not native implementation approval. Keep the full #6303 objective and #6305 ownership unchanged. No Coven native/daemon source is edited or executed by this packet. The local candidate remains incomplete and has intentional failing regressions.
+
+Reuse Cave’s existing `src/lib/server/coven-process-supervisor.ts` provider seam and `coven.process-supervisor.v1` transport before considering a separate application native provider. The earlier NAPI experiments remain historical research. The installed `libproc.h` labels its interfaces private; source availability and installed header declarations do not establish a supported production API.
+
+The dependency pin is Coven `aa68f73ced5c921c59d4ffb9ffa989c6b13941ce`, `crates/coven-cli/src/pty_runner.rs`, Git blob `d70530b5a2736db323a900a8aa66993a9c81e62b`, SHA256 `982a9b3c60cb8ded0d902ed01c161fe21c51d935e775d64a4c8c9f94939ca5bc`. Root exit polling is non-consuming on Unix, and group termination plus guardian finish occur before root reap. This is the useful launch-through-cleanup ownership architecture already present in Coven. It does not prove complete cleanup: group termination and guardian K only send KILL, no terminal receipt is emitted by this CLI, and normal stdout/stderr pump joins have no finite deadline or active main-loop cancellation polling.
+
+| Qualification requirement | Required proof | Current state |
+| --- | --- | --- |
+| Root identity retained until final cleanup | Exact native launch/observation/termination/reap ordering and current binary binding | Static pin inspected; source-bound macOS development binary passes basic launch; installed binary not qualified |
+| Bounded normal drain and abort | Owned escaped descendant keeps output open; caller abort/deadline must settle within the admitted budget without stale signalling | Actual held-stream fixture remains live450ms after owner EOF, beyond Cave400ms grace; incomplete |
+| Native terminal receipt | Provider-owned, unforgeable terminal acknowledgement distinguishes root exit, same-group exit and complete execution-tree exit | v1 has ready admission only; close0 insufficient |
+| Receipt provenance | Target stdout/stderr cannot impersonate control events, including exact prefix/frame injection attempts | Target stderr is forwarded after ready; adding a terminal text prefix alone would not be adequate |
+| Complete descendant ownership | Same-group TERM resistance, new group, new session, inherited streams closed/open, descendants spawning descendants | Actual pinned native binary exits0 and a new-session descendant answers afterward; escaped-session requirement fails |
+| Finite cleanup under failures | Native errors, rights failure, partial spawn, failed admission, cancellation, shutdown and retained ownership have explicit bounded outcomes | Unproven for this provider path |
+| Supported platforms | Actual Windows Job and pipe lane plus macOS/Linux source-bound cases | Actual Windows missing; macOS basic ready/null-stdin/session/stream case passes; full runtime contract unproven |
+| Safe client integration | One diagnostic caller uses existing foundation/provider and only accepts cleanup-qualified output after authoritative receipt | Known-exited direct-spawn guard currently discards valid normal output |
+
+A future provider receipt must preserve the actual guarantee’s scope. A same-group receipt must not be renamed complete-tree proof. Emitting a control-looking line through a stream also writable by the target cannot establish provenance. The native owner must define a separate trusted control mechanism or an unambiguous provider-owned framing contract before Cave can use a terminal receipt for cleanup acceptance.
+
+Next action for the native provider owner: qualify and repair finite normal completion/drain and terminal acknowledgement in the existing provider, preserving the unreaped root until all signals are finished. Demonstrate escaped-descendant containment separately. Do not restore normal diagnostic acceptance merely from supervisor close0. Obtain exact installed executable/source identity before any runtime acceptance, and use only owned temporary fixtures with explicit environment and no daemon/user-state initialization. The reviewed main dispatch places this CLI command before settings/state-lock initialization, and the initial review did not run it. A later source-bound basic macOS qualification is recorded in `../evidence/2026-10-30-existing-supervisor-native-baseline-macos.json`; it does not establish full cleanup.
+
+Related upstream work: Coven #1067 tracks intermittent macOS piped-lifecycle failures. A bounded open-issue search found this related outcome; it does not establish causation or authorize takeover. Claims, active PRs and execution ownership still need upstream continuity checks before native edits. No upstream message or repair was published by this packet.
+
+The actual native escaped-session counterexample is now recorded in `../evidence/2026-10-30-existing-supervisor-escape-macos.json`. The original group’s target root exits0 and its streams close, the supervisor returns0, and a surviving descendant answers a fresh owned FIFO command afterward. A quit command is acknowledged, not promoted to kernel-exit proof. This confirms that current supervisor close is insufficient for Cave’s complete-tree acceptance.
+
+The paired actual drain qualification is recorded in `../evidence/2026-10-30-existing-supervisor-drain-macos.json`: a held-stream descendant keeps the provider alive through450ms of owner-EOF observation, while the source-bound Cave first-phase grace is400ms. Releasing the fixture streams with a controlled quit lets the provider exit about4ms later. This demonstrates the EOF/drain gap without testing or claiming the later TERM fallback.
+
+## Dependency refresh and related repair, 2026-10-30
+
+Read-only REST refresh found Cave main still at `796f4c206e38ed9d6bd45c82f29edd2342be2df0` and Coven main at `aa7581e37099471cd7bc0b8c1ef21110ed5d07ca`. The current Coven `pty_runner.rs` remains byte-identical to the pinned source above. This establishes source-file freshness only; no current-main binary or dependency tree was built or qualified.
+
+Related open [Coven PR #1584](https://github.com/OpenCoven/coven/pull/1584), exact head `0f26c2bb5b66ae503a04484f58e6e5939b2814bb`, changes descriptor inheritance in that file. Its candidate SHA256 is `db27517aea81a76b044c00750b0868b930a37e9e11c56ca65afca83bc63a5037`. The actual head prepares an inherited-descriptor sweep and marks descriptors starting at 3 close-on-exec; standard descriptors remain available. The exact `run_process_supervisor` section is unchanged, SHA256 `1620de3d1a65c09c220133ad8d5609f711e14e432800822e45e8ce6b012fe163`. Source inspection therefore finds no new terminal receipt or bounded pump join, and this descriptor sweep does not itself contain a descendant retaining its own standard streams after creating a new session. These are source observations, not execution results for the PR candidate.
+
+Preserve #1584 ownership and its #1067 relationship. The search covers scoped public GitHub records, not private execution references, and neither authorship nor an open PR establishes an execution lease. No upstream edits, review approval, message, build, merge or takeover occurred. Native CLI repair scope remains unanswered; continue independent Cave work and retain an owner-coordinated handoff as a proposal.
+
+## Proposed owner conformance contract
+
+[The native-provider owner contract](2026-10-30-native-provider-owner-contract.md) consolidates exact failure evidence, distinct identity/drain/tree-proof states, required Cave consumer changes and adversarial adoption gates. A fresh native-lifecycle builder check found no important omission for the proposed evidence/handoff scope; it did not approve a protocol/mechanism, implementation, platform or native repair. This is recorded-only local review preparation. Native scope and owner coordination remain unresolved; no upstream message or takeover occurred.

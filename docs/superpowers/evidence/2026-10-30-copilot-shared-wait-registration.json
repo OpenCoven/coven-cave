@@ -1,0 +1,56 @@
+{
+  "registration": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--check",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 0,
+    "result": {
+      "discovered": 65612,
+      "invalid": [],
+      "unverified": 65596,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "command": [
+      "node",
+      "scripts/process-boundary-inventory.mjs",
+      "--require-proof",
+      "scripts/process-boundary-inventory.json"
+    ],
+    "exitCode": 1,
+    "result": {
+      "discovered": 65612,
+      "invalid": [],
+      "unverified": 65596,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "manifestSha256": "6acd328ff76c7cdf1d42e67a8e6d9a50897607e335189a0fb3b4f22455bb6ee4",
+  "units": 4831,
+  "wrapperRecords": 9427,
+  "explicitContracts": 37,
+  "verifiedSourceOnlyNonBoundaries": 16,
+  "fullyVerifiedRuntimeBoundaries": 0,
+  "relocation": {
+    "from": "src/lib/server/copilot-models.ts:201:15:call:1",
+    "to": "src/lib/server/copilot-models.ts:202:15:call:1",
+    "beforeSourceSha256": "465d81a43c95a79d7b1dfe5f3c9e3f20e35880332388418dcf0d8d5460cb7494",
+    "afterSourceSha256": "3db184972ad8ef813a73f800b9af1666ee701333ab9642c65b7d7c19756fc4d7",
+    "status": "unverified"
+  },
+  "limits": "Record/receipt binding only. Caller cancellation is not physical settlement. Legacy generic override callbacks and all complete native/Windows contracts remain unqualified; four output confidentiality cases remain red."
+}

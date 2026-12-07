@@ -16,22 +16,18 @@
  *      free; we drop the listener and return PortFree.
  *   2. If bind fails with EADDRINUSE, asks `lsof -a -ti tcp:1455 -sTCP:LISTEN` for the
  *      holding pid.
- *   3. Looks the pid up with `ps -o command=` to get a process descriptor
- *      and only kills it if its argv/path clearly contains a `codex`
- *      token (split on whitespace + path separators — won't match
- *      substrings like "vscodex" or "not-codex-tool").
- *   4. Re-checks the port is rebindable, with a short retry budget.
+ *   3. Reports the holder without terminating it. A codex-looking argv does
+ *      not establish ownership, staleness or a stable process identity.
  *
- * If the holder doesn't look like codex, OR if we can't identify it at
- * all (no lsof, ambiguous results), the preflight refuses to kill anything
- * and returns a HeldByOther / HeldUnknown result. The caller surfaces a
- * "run `lsof -i tcp:1455` to investigate" message.
+ * Ambiguous or inaccessible holders remain unknown. This probe never stops
+ * an existing process; the caller can surface investigation instructions.
  */
 import { createServer } from "node:net";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { spawn, type ChildProcess } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
+import { systemDiagnosticEnvironment as diagnosticEnvironment, terminateProcessTree } from "../process-execution.ts";
 
-const execFileAsync = promisify(execFile);
+
 
 /** The fixed port Codex CLI's OAuth callback server tries to bind. */
 export const CODEX_OAUTH_PORT = 1455;
@@ -43,20 +39,53 @@ export type PreflightOutcome =
   | { kind: "held-unknown" };
 
 /** Probe whether a TCP port on 127.0.0.1 is rebindable right now. */
-export async function portIsFree(port: number): Promise<boolean> {
+export async function portIsFree(
+  port: number,
+  options: { signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<boolean> {
+  const timeoutMs = options.timeoutMs ?? 1000;
+  if (options.signal?.aborted || !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) return false;
+  const started = performance.now();
   return new Promise<boolean>((resolve) => {
-    const server = createServer();
-    server.unref();
-    server.once("error", (err: NodeJS.ErrnoException) => {
-      // EADDRINUSE → not free. Any other bind error (EACCES, …) → also
-      // treat as not-free so we surface the real error later when we
-      // re-bind for the actual auth flow.
-      resolve(err.code !== "EADDRINUSE" && err.code !== "EACCES" ? true : false);
-    });
-    server.once("listening", () => {
-      server.close(() => resolve(true));
-    });
-    server.listen({ port, host: "127.0.0.1", exclusive: true });
+    const controller = new AbortController();
+    let server: ReturnType<typeof createServer> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let settled = false;
+    const closeOwnedServer = () => {
+      try { server?.close(); } catch { /* A failed bind may have no handle. */ }
+    };
+    const finish = (free: boolean) => {
+      if (settled) return;
+      free = free && !options.signal?.aborted && performance.now() - started < timeoutMs;
+      settled = true;
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onAbort);
+      if (!free) {
+        // Cancels a pending native listen as well as closing an active probe.
+        controller.abort();
+        closeOwnedServer();
+      }
+      resolve(free);
+    };
+    const onAbort = () => finish(false);
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    timer = setTimeout(() => finish(false), timeoutMs);
+    try {
+      server = createServer();
+      server.unref();
+      // A connection accepted during the short probe must not hold close open.
+      server.on("connection", (socket) => socket.destroy());
+      server.once("error", () => finish(false));
+      server.once("listening", () => {
+        if (settled) { closeOwnedServer(); return; }
+        try { server!.close((error) => finish(error === undefined)); }
+        catch { finish(false); }
+      });
+      if (performance.now() - started >= timeoutMs) { finish(false); return; }
+      server.listen({ port, host: "127.0.0.1", exclusive: true, signal: controller.signal });
+    } catch {
+      finish(false);
+    }
   });
 }
 
@@ -65,62 +94,147 @@ export async function portIsFree(port: number): Promise<boolean> {
  * Returns null if lsof is missing, the port has no holder, or multiple
  * processes hold it (refuses to disambiguate — safer to print instructions).
  */
-export async function pidHoldingPort(port: number): Promise<number | null> {
-  // lsof is a POSIX tool; on Windows the probe could only ENOENT and report
-  // "no holder" anyway. Skip it explicitly so the caller's HeldUnknown branch
-  // is a deliberate platform fact rather than a swallowed spawn failure
-  // (cave-drb8w).
-  if (process.platform === "win32") return null;
-  let stdout: string;
-  try {
-    const result = await execFileAsync("lsof", ["-a", "-ti", `tcp:${port}`, "-sTCP:LISTEN"], {
-      windowsHide: true,
-      timeout: 2000,
-    });
-    stdout = result.stdout;
-  } catch (err: unknown) {
-    const code = (err as { code?: unknown }).code;
-    // lsof returns exit code 1 when no matching open files; that's not
-    // an error condition for us. Anything else (ENOENT for missing lsof,
-    // timeout, etc) → return null and let the caller fall through to
-    // HeldUnknown.
-    if (code === 1) return null;
-    return null;
-  }
-
-  const pids = stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .map((line) => Number.parseInt(line, 10))
-    .filter((n) => Number.isFinite(n));
-
-  if (pids.length !== 1) return null;
-  return pids[0]!;
+export async function pidHoldingPort(port: number, signal?: AbortSignal): Promise<number | null> {
+  if (signal?.aborted || process.platform === "win32" || !Number.isInteger(port) || port < 1 || port > 65535) return null;
+  return new Promise<number | null>((resolve) => {
+    const expires = performance.now() + 2000;
+    let child: ChildProcess | undefined;
+    let stopping = false;
+    let settled = false;
+    const finish = (output: number | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(signal?.aborted || performance.now() >= expires ? null : output);
+    };
+    const stop = (output: number | null = null) => {
+      if (stopping || settled) return;
+      stopping = true;
+      clearTimeout(timer);
+      if (!child) { finish(null); return; }
+      void terminateProcessTree(child).then(
+        (complete) => finish(complete ? output : null),
+        () => finish(null),
+      );
+    };
+    const onAbort = () => stop();
+    const timer = setTimeout(onAbort, 2000);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) { stop(); return; }
+    try {
+      const env = diagnosticEnvironment();
+      if (performance.now() >= expires) { stop(); return; }
+      const launched = spawn("lsof", ["-a", "-nP", "-ti", `tcp:${port}`, "-sTCP:LISTEN"], {
+        env, shell: false, detached: true, windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      child = launched;
+      const decoder = new StringDecoder("utf8");
+      let output = "";
+      let stdoutBytes = 0;
+      let stderrBytes = 0;
+      launched.stdout.on("data", (chunk: Buffer | string) => {
+        if (stopping || settled) return;
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (bytes.length > 65536 - stdoutBytes) { stop(); return; }
+        stdoutBytes += bytes.length;
+        const next = output + decoder.write(bytes);
+        if (Buffer.byteLength(next) > 65536) { stop(); return; }
+        output = next;
+      });
+      launched.stderr.on("data", (chunk: Buffer | string) => {
+        if (stopping || settled) return;
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (bytes.length > 65536 - stderrBytes) { stop(); return; }
+        stderrBytes += bytes.length;
+      });
+      launched.stdout.on("error", () => stop());
+      launched.stderr.on("error", () => stop());
+      launched.on("error", () => stop());
+      launched.on("close", (code) => {
+        if (stopping || settled) return;
+        const final = output + decoder.end();
+        const records = final.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        const pid = records.length === 1 && /^[1-9]\d*$/.test(records[0]!) ? Number(records[0]) : NaN;
+        const valid = code === 0 && Buffer.byteLength(final) <= 65536 && Number.isSafeInteger(pid) && pid <= 0xffffffff;
+        stop(valid ? pid : null);
+      });
+      if (signal?.aborted) onAbort();
+    } catch { stop(); }
+  });
 }
 
 /**
  * Get a best-effort process descriptor for `pid` via `ps -o command=`.
  * Returns an empty string if the process is gone or ps is unavailable.
  */
-export async function describePid(pid: number): Promise<string> {
-  // ps is a POSIX tool; pidHoldingPort never returns a pid on Windows, so
-  // this probe is unreachable there — guard it explicitly anyway so the
-  // "unknown" result is deliberate rather than a swallowed spawn failure
-  // (cave-drb8w).
-  if (process.platform === "win32") return "";
-  try {
-    // `command=` (with the trailing =) suppresses the header so we get
-    // just the argv line. Works on both macOS and Linux ps.
-    const { stdout } = await execFileAsync(
-      "ps",
-      ["-o", "command=", "-p", String(pid)],
-      { windowsHide: true, timeout: 2000 },
-    );
-    return stdout.trim();
-  } catch {
-    return "";
-  }
+export async function describePid(pid: number, signal?: AbortSignal): Promise<string> {
+  if (signal?.aborted || process.platform === "win32" || !Number.isSafeInteger(pid) || pid < 1 || pid > 0xffffffff) return "";
+  return new Promise<string>((resolve) => {
+    const expires = performance.now() + 2000;
+    let child: ChildProcess | undefined;
+    let stopping = false;
+    let settled = false;
+    const finish = (output: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(signal?.aborted || performance.now() >= expires ? "" : output);
+    };
+    const stop = (output = "") => {
+      if (stopping || settled) return;
+      stopping = true;
+      clearTimeout(timer);
+      if (!child) { finish(""); return; }
+      void terminateProcessTree(child).then(
+        (complete) => finish(complete ? output : ""),
+        () => finish(""),
+      );
+    };
+    const onAbort = () => stop();
+    const timer = setTimeout(onAbort, 2000);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) { stop(); return; }
+    try {
+      const env = diagnosticEnvironment();
+      if (performance.now() >= expires) { stop(); return; }
+      const launched = spawn("ps", ["-o", "command=", "-p", String(pid)], {
+        env, shell: false, detached: true, windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      child = launched;
+      const decoder = new StringDecoder("utf8");
+      let output = "";
+      let stdoutBytes = 0;
+      let stderrBytes = 0;
+      launched.stdout.on("data", (chunk: Buffer | string) => {
+        if (stopping || settled) return;
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (bytes.length > 65536 - stdoutBytes) { stop(); return; }
+        stdoutBytes += bytes.length;
+        const next = output + decoder.write(bytes);
+        if (Buffer.byteLength(next) > 65536) { stop(); return; }
+        output = next;
+      });
+      launched.stderr.on("data", (chunk: Buffer | string) => {
+        if (stopping || settled) return;
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (bytes.length > 65536 - stderrBytes) { stop(); return; }
+        stderrBytes += bytes.length;
+      });
+      launched.stdout.on("error", () => stop());
+      launched.stderr.on("error", () => stop());
+      launched.on("error", () => stop());
+      launched.on("close", (code) => {
+        if (stopping || settled) return;
+        const final = output + decoder.end();
+        stop(code === 0 && Buffer.byteLength(final) <= 65536 ? final.trim() : "");
+      });
+      if (signal?.aborted) onAbort();
+    } catch { stop(); }
+  });
 }
 
 /**
@@ -141,84 +255,27 @@ export function descriptorLooksLikeCodex(descriptor: string): boolean {
 }
 
 /**
- * SIGTERM the pid, wait up to 1s, then SIGKILL if still alive. Returns
- * true if the process actually exited.
+ * Check the port and identify its holder for diagnostics. Without a verified
+ * owned-process receipt, leave every holder untouched.
  */
-async function killPid(pid: number): Promise<boolean> {
-  try {
-    process.kill(pid, "SIGTERM");
-  } catch (err) {
-    // ESRCH = already gone; treat as success.
-    if ((err as NodeJS.ErrnoException).code === "ESRCH") return true;
-    return false;
-  }
-
-  // Wait up to 1s for graceful exit.
-  for (let i = 0; i < 10; i++) {
-    await new Promise((r) => setTimeout(r, 100));
-    if (!isPidAlive(pid)) return true;
-  }
-
-  // Escalate to SIGKILL.
-  try {
-    process.kill(pid, "SIGKILL");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ESRCH") return true;
-    return false;
-  }
-
-  for (let i = 0; i < 10; i++) {
-    await new Promise((r) => setTimeout(r, 50));
-    if (!isPidAlive(pid)) return true;
-  }
-  return !isPidAlive(pid);
-}
-
-function isPidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== "ESRCH";
-  }
-}
-
-async function waitForPortFree(port: number, maxMs: number): Promise<boolean> {
-  const deadline = Date.now() + maxMs;
-  while (Date.now() < deadline) {
-    if (await portIsFree(port)) return true;
-    await new Promise((r) => setTimeout(r, 75));
-  }
-  return portIsFree(port);
-}
-
-/**
- * Full preflight: check the port, identify and (if-and-only-if it's a
- * codex process) clear a stale holder, then re-verify the port is free.
- */
-export async function preflightCodexOAuthPort(): Promise<PreflightOutcome> {
-  if (await portIsFree(CODEX_OAUTH_PORT)) {
+export async function preflightCodexOAuthPort(options: { signal?: AbortSignal } = {}): Promise<PreflightOutcome> {
+  const { signal } = options;
+  if (signal?.aborted) return { kind: "held-unknown" };
+  const free = await portIsFree(CODEX_OAUTH_PORT, { signal });
+  if (signal?.aborted) return { kind: "held-unknown" };
+  if (free) {
     return { kind: "port-free" };
   }
 
-  const pid = await pidHoldingPort(CODEX_OAUTH_PORT);
-  if (pid === null) {
+  const pid = await pidHoldingPort(CODEX_OAUTH_PORT, signal);
+  if (signal?.aborted || pid === null) {
     return { kind: "held-unknown" };
   }
 
-  const descriptor = await describePid(pid);
-  if (!descriptorLooksLikeCodex(descriptor)) {
-    return { kind: "held-by-other", pid, descriptor };
-  }
-
-  const killed = await killPid(pid);
-  if (!killed) {
-    return { kind: "held-by-other", pid, descriptor };
-  }
-
-  if (!(await waitForPortFree(CODEX_OAUTH_PORT, 1500))) {
-    return { kind: "held-by-other", pid, descriptor };
-  }
-
-  return { kind: "cleared-stale-codex", killedPid: pid, descriptor };
+  const descriptor = await describePid(pid, signal);
+  if (signal?.aborted) return { kind: "held-unknown" };
+  // A descriptor is diagnostic text, not an owned-process receipt. Another
+  // login flow or an unrelated program can contain the same token, and a PID
+  // can be reused. Leave the holder untouched when ownership is unproven.
+  return { kind: "held-by-other", pid, descriptor };
 }

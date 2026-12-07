@@ -1,0 +1,42 @@
+{
+  "status": "incomplete-counterexample-and-native-primitive-only",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "node": "v24.22.0",
+  "libuv": "1.52.1",
+  "inputs": {
+    "src/lib/process-execution.ts": "a9684f8f9521b0ca8bd879698e8a587cbc8993da0eaf670a345c6bc93e07a9b4",
+    "src/lib/process-execution.identity.test.ts": "7c2270f061d2e87577e56ee46da5eaaba843c93df5732591af1e55a18e86ad8a"
+  },
+  "syntheticRegression": {
+    "command": "node --test src/lib/process-execution.identity.test.ts",
+    "exitCode": 1,
+    "stdout": "\u2716 POSIX cleanup cannot signal a replacement group after its root exited (2.932584ms)\n\u2139 {\"result\":true,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"replacement\"}],\"replacementAlive\":false,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2716 POSIX cleanup cannot escalate into a replacement group after root exit during grace (0.820667ms)\n\u2139 {\"result\":true,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"original\"},{\"pid\":-424242,\"signal\":\"SIGKILL\",\"generation\":\"replacement\"}],\"replacementAlive\":false,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 2\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 182.895\n\n\u2716 failing tests:\n\ntest at src/lib/process-execution.identity.test.ts:48:1\n\u2716 POSIX cleanup cannot signal a replacement group after its root exited (2.932584ms)\n  AssertionError [ERR_ASSERTION]: An exited ChildProcess PID is not an owned group lifetime receipt\n  + actual - expected\n  \n  + [\n  +   {\n  +     generation: 'replacement',\n  +     pid: -424242,\n  +     signal: 'SIGTERM'\n  +   }\n  + ]\n  - []\n  \n      at observeCleanup (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:44:10)\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:49:3)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: [ { pid: -424242, signal: 'SIGTERM', generation: 'replacement' } ],\n    expected: [],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/process-execution.identity.test.ts:52:1\n\u2716 POSIX cleanup cannot escalate into a replacement group after root exit during grace (0.820667ms)\n  AssertionError [ERR_ASSERTION]: An exited ChildProcess PID is not an owned group lifetime receipt\n  + actual - expected\n  \n  + [\n  +   {\n  +     generation: 'replacement',\n  +     pid: -424242,\n  +     signal: 'SIGKILL'\n  +   }\n  + ]\n  - []\n  \n      at observeCleanup (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:44:10)\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:53:3)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: [ { pid: -424242, signal: 'SIGKILL', generation: 'replacement' } ],\n    expected: [],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }\n",
+    "stderr": "",
+    "scope": "Actual compiled helper; synthetic exited root and replacement group only. No host signal or empirical PID recycling experiment. Test remains deliberately failing and is not yet in the runner manifest.",
+    "cases": 2
+  },
+  "nativePrimitive": {
+    "source": "#include <sys/types.h>\n#include <sys/wait.h>\n#include <unistd.h>\n#include <signal.h>\n#include <errno.h>\n#include <stdio.h>\n#include <string.h>\nint main(void) {\n  pid_t child = fork();\n  if (child == -1) return 10;\n  if (child == 0) { _exit(37); }\n  siginfo_t first = {0}, second = {0};\n  int observed = 0, failed = 0;\n  for (int i = 0; i < 2000; ++i) {\n    memset(&first, 0, sizeof(first));\n    if (waitid(P_PID, child, &first, WEXITED | WNOWAIT | WNOHANG) == -1) { failed = 11; break; }\n    if (first.si_pid == child) { observed = 1; break; }\n    usleep(1000);\n  }\n  if (!failed && !observed) failed = 12;\n  if (!failed && (first.si_code != CLD_EXITED || first.si_status != 37)) failed = 13;\n  if (!failed && waitid(P_PID, child, &second, WEXITED | WNOWAIT | WNOHANG) == -1) failed = 14;\n  if (!failed && (second.si_pid != child || second.si_status != 37)) failed = 15;\n  /* Own direct child only. Always reap, including failed observation. */\n  int status = 0; pid_t reaped;\n  do { reaped = waitpid(child, &status, 0); } while (reaped == -1 && errno == EINTR);\n  if (reaped != child || !WIFEXITED(status) || WEXITSTATUS(status) != 37) failed = 16;\n  errno = 0;\n  int after = waitid(P_PID, child, &second, WEXITED | WNOWAIT | WNOHANG);\n  if (after != -1 || errno != ECHILD) failed = 17;\n  printf(\"{\\\"repeatableUnreapedExit\\\":%s,\\\"finalReap\\\":%s,\\\"afterReapECHILD\\\":%s,\\\"failure\\\":%d}\\n\", observed && first.si_status == 37 ? \"true\" : \"false\", reaped == child ? \"true\" : \"false\", after == -1 && errno == ECHILD ? \"true\" : \"false\", failed);\n  return failed;\n}\n",
+    "sourceSha256": "fc7e93b8872f509c1fe4cff57e192918777bc005cbcfcfccb30cee9fd0de9289",
+    "compileCommand": "clang -Wall -Wextra -Werror /tmp/6303-waitid-lifetime.c -o /tmp/6303-waitid-lifetime",
+    "command": "/tmp/6303-waitid-lifetime",
+    "exitCode": 0,
+    "stdout": "{\"repeatableUnreapedExit\":true,\"finalReap\":true,\"afterReapECHILD\":true,\"failure\":0}\n",
+    "scope": "Standalone own fork/_exit child; two non-consuming exit observations then final own-child reap. No group signals or Node/libuv integration."
+  },
+  "primarySources": [
+    {
+      "url": "https://nodejs.org/api/child_process.html#subprocesskillsignal",
+      "finding": "Node warns about sending signals after PID reassignment."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/libuv/libuv/v1.51.0/src/unix/process.c",
+      "finding": "Inspected reference source waitpid precedes exit_cb. Reference tag is not an attestation of the installed Node binary."
+    }
+  ],
+  "limits": [
+    "Does not prove PID reuse frequency, safe native group signalling, descendant containment, deadline integration, Linux behavior, or Windows behavior.",
+    "Existing process-execution helper remains unrepaired. Earlier green tests do not prove ownership identity."
+  ]
+}

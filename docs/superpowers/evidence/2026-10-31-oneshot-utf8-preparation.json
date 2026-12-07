@@ -1,0 +1,17 @@
+{
+  "status": "design-pending-no-implementation",
+  "observedAt": "2026-10-31T15:07:03.488319+00:00",
+  "design": "docs/superpowers/specs/2026-10-31-oneshot-utf8-design.md",
+  "priorTurn": "progress: source-bound one-shot counterexamples, review, registration and canonical issue record",
+  "selfHostedRunnerRefresh": {
+    "command": "gh api repos/OpenCoven/coven-cave/actions/runners",
+    "exitCode": 0,
+    "total_count": 0,
+    "runners": [],
+    "limits": "Repository self-hosted runners only; hosted/private Windows capacity remains unknown. No Windows executor was found among current tool descriptions. No foreign VM accessed."
+  },
+  "approvalRequest": "Async short-design approval requested; no response received at preparation time. Elapsed time is not approval.",
+  "implementationChanged": false,
+  "sourceWitnessesRenewed": false,
+  "reason": "No implementation, scanner or test source changed during preparation."
+}

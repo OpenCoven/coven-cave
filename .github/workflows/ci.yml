@@ -136,6 +136,47 @@ jobs:
             echo "- Suites: app=$APP_OUTCOME api=$API_OUTCOME mobile=$MOBILE_OUTCOME"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  boundary-contracts:
+    name: Process and endpoint boundary proof
+    if: github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
+          persist-credentials: false
+      - name: Refuse a stale merge-tree checkout
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test -f scripts/check-merge-tree-freshness.mjs || {
+            echo "::error::Checked-out tree lacks the boundary merge-freshness guard; refusing validation."
+            exit 1
+          }
+          node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+      - name: Build and test the read-only Rust boundary parser
+        run: |
+          cargo test --locked --manifest-path scripts/process-boundary-rust/Cargo.toml
+          cargo build --locked --manifest-path scripts/process-boundary-rust/Cargo.toml
+      - name: Require actual native parser integration coverage
+        env:
+          COVEN_BOUNDARY_REQUIRE_RUST: '1'
+        run: node --test scripts/process-boundary-inventory.test.mjs
+      # #6303: registration is not proof. Unreviewed contracts must fail this gate.
+      - name: Process and endpoint boundary contracts
+        run: node scripts/process-boundary-inventory.mjs --require-proof scripts/process-boundary-inventory.json
+
   paths:
     name: Select validation
     if: github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha
@@ -684,7 +725,7 @@ jobs:
 
   build:
     name: Frontend build
-    needs: [paths, ios, frontend-validation, frontend-bundle, frontend-e2e, frontend-e2e-agentic, windows-conformance]
+    needs: [paths, boundary-contracts, ios, frontend-validation, frontend-bundle, frontend-e2e, frontend-e2e-agentic, windows-conformance]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -705,6 +746,7 @@ jobs:
       - name: Require selected validation
         env:
           PATHS_RESULT: ${{ needs.paths.result }}
+          BOUNDARY_CONTRACTS_RESULT: ${{ needs.boundary-contracts.result }}
           FRONTEND_ENABLED: ${{ needs.paths.outputs.frontend }}
           FRONTEND_VALIDATION_RESULT: ${{ needs.frontend-validation.result }}
           FRONTEND_BUNDLE_RESULT: ${{ needs.frontend-bundle.result }}
@@ -717,6 +759,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$PATHS_RESULT" = "success"
+          test "$BOUNDARY_CONTRACTS_RESULT" = "success"
           if [ "$FRONTEND_ENABLED" = "true" ]; then
             test "$FRONTEND_VALIDATION_RESULT" = "success"
             test "$FRONTEND_BUNDLE_RESULT" = "success"
@@ -789,6 +832,7 @@ jobs:
             --run-base-ref "$RUN_BASE_REF" \
             --run-base-sha "$RUN_BASE_SHA" \
             --live-base-sha "$LIVE_BASE_SHA" \
+            --required-job "Process and endpoint boundary proof" \
             < /tmp/cave-build-evidence-jobs.json 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Runs without pnpm install: these tests import only node builtins, so a

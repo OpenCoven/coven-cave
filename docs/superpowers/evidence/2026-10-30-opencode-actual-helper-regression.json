@@ -1,0 +1,83 @@
+{
+  "scope": "Controlled actual-helper OpenCode normal-close compatibility regression; no production repair or native acceptance",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "inputs": {
+    "src/lib/server/opencode-models.ts": "806d2adfae7877232af026f11f6419e7fc79dd846ec5f2528f0257597f68a74d",
+    "src/lib/server/opencode-models.behavior.test.ts": "c3b37f831ca69343246955a652c0ea8675012f61771bad1a65edc8afe3cd3573",
+    "src/lib/process-execution.ts": "6ffad609d114ddca2cd29c7fc6241902745d0647d52f8b8d9cfadd7d021e6128",
+    "scripts/test-alias-register.mjs": "867662fec2978870d38e09df7fc6e00e79b5041f2133df45d7b1487e4299fa4c",
+    "scripts/process-boundary-inventory.json": "a79a24878053310c8f296da754e2e02460eb16d41e6598211b42a59309eac24c"
+  },
+  "commands": {
+    "first": "node --import tsx --test --test-name-pattern=\"OpenCode actual shared cleanup\" src/lib/server/opencode-models.behavior.test.ts",
+    "qualified": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test --test-name-pattern=\"OpenCode actual shared cleanup\" src/lib/server/opencode-models.behavior.test.ts",
+    "control": "node --experimental-strip-types --import ./scripts/test-alias-register.mjs --test --test-name-pattern=\"OpenCode uses a scoped environment\" src/lib/server/opencode-models.behavior.test.ts"
+  },
+  "runs": {
+    "red": {
+      "path": "/tmp/6303-opencode-actual-helper-red.log",
+      "exitCode": 1,
+      "content": "node:internal/modules/package_json_reader:331\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package 'tsx' imported from /Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)\n    at packageResolve (node:internal/modules/esm/resolve:784:25)\n    at moduleResolve (node:internal/modules/esm/resolve:873:18)\n    at defaultResolve (node:internal/modules/esm/resolve:1006:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)\n    at #resolve (node:internal/modules/esm/loader:687:17)\n    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)\n    at node:internal/modules/esm/loader:636:32 {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.22.0\n\u2716 src/lib/server/opencode-models.behavior.test.ts (58.811125ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 67.749667\n\n\u2716 failing tests:\n\ntest at src/lib/server/opencode-models.behavior.test.ts:1:1\n\u2716 src/lib/server/opencode-models.behavior.test.ts (58.811125ms)\n  'test failed'\n",
+      "sha256": "453187ce233c5a07b15e0c99766fec3b63efaec563014af1e9e628d9807d4ada"
+    },
+    "qualified-red": {
+      "path": "/tmp/6303-opencode-actual-helper-qualified-red.log",
+      "exitCode": 1,
+      "content": "\u2716 OpenCode actual shared cleanup keeps normal POSIX models usable (13.9835ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 330.699917\n\n\u2716 failing tests:\n\ntest at src/lib/server/opencode-models.behavior.test.ts:241:1\n\u2716 OpenCode actual shared cleanup keeps normal POSIX models usable (13.9835ms)\n  AssertionError [ERR_ASSERTION]: Normal model output must remain usable after ownership-safe tree cleanup\n  + actual - expected\n  \n  + '[]'\n  - '[{\"id\":\"provider/\u5de5\u5177-model\"}]'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/opencode-models.behavior.test.ts:264:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: '[]',\n    expected: '[{\"id\":\"provider/\u5de5\u5177-model\"}]',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+      "sha256": "e817485a8b0a7c673c34be685e4c2d068abd0c4096839408cb0722f36f244d12"
+    },
+    "mocked-control": {
+      "path": "/tmp/6303-opencode-mocked-control.log",
+      "exitCode": 0,
+      "content": "\u2714 OpenCode uses a scoped environment, fixed array arguments and owned POSIX group (3.4645ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 301.142084\n",
+      "sha256": "4299442b3eb720027bc50bed3f246f437996b36e0c6c7ade80149ccf8d080b46"
+    }
+  },
+  "checks": {
+    "typecheck": {
+      "exitCode": 0,
+      "output": ""
+    },
+    "lint": {
+      "exitCode": 0,
+      "output": ""
+    },
+    "registration": {
+      "exitCode": 0,
+      "output": "{\n  \"discovered\": 56178,\n  \"invalid\": [],\n  \"unverified\": 56162,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-validation-only; behavioral evidence must be reviewed separately\"\n}\n"
+    },
+    "proof": {
+      "exitCode": 1,
+      "output": "{\n  \"discovered\": 56178,\n  \"invalid\": [],\n  \"unverified\": 56162,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-validation-only; behavioral evidence must be reviewed separately\"\n}\n"
+    }
+  },
+  "review": {
+    "agent": "review_6303_foundation",
+    "mode": "read-only static",
+    "result": "No important defect; actual modules composed, realistic exit fields, host operations denied. Stubs limit this to controlled integration."
+  },
+  "catalogue": {
+    "obligations": 56178,
+    "units": 4802,
+    "wrapperCalls": 4417,
+    "kinds": {
+      "call": 9721,
+      "capability-import": 335,
+      "data-review": 16,
+      "dynamic-load": 40,
+      "escape": 2103,
+      "module-review": 8063,
+      "source-review": 35900
+    },
+    "explicitReviewRecords": 21,
+    "helperRow": "src/lib/process-execution.ts:191:14:call:1",
+    "helperSourceHash": "6ffad609d114ddca2cd29c7fc6241902745d0647d52f8b8d9cfadd7d021e6128",
+    "receiptSha256": "c46d601c9efd5772cc1ddfedf968fb1ac10a5fbe370ea93ba9ff2c0cf4a679cf"
+  },
+  "limits": [
+    "Known desired compatibility assertion is red; cleanup ownership repair remains missing",
+    "No real OpenCode, credentials, Vault or host process signals",
+    "No Windows execution",
+    "No commit, push, merge or upstream native changes"
+  ]
+}

@@ -8,25 +8,12 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * POST /api/onboarding/codex-port-preflight
- *
- * Onboarding helper: probe Codex CLI's OAuth callback port (TCP 1455) and,
- * if a stale `codex` process is holding it, clear it so the next
- * `codex login` can bind. Returns a normalized outcome the onboarding UI
- * uses to either pop a success toast or surface lsof investigation steps.
- *
- * Conservative: only kills a holder whose argv/path clearly contains a
- * `codex` token. Anything else (or unidentified holders) is reported with
- * lsof instructions so the user can investigate.
- *
- * This route is unauthenticated by Cave convention (loopback-only Next.js
- * server, same as the rest of /api/onboarding/*). The only privileged
- * action it can take is SIGTERM/SIGKILL on a clearly-identified codex
- * process — the same thing the user could do with `kill <pid>` in their
- * own terminal. We accept that trade for the one-click ergonomics.
+ * Probe the Codex OAuth callback port and report its availability or holder.
+ * Existing processes remain untouched: descriptor text cannot establish
+ * ownership or staleness. Keep POST for the existing onboarding API contract.
  */
-export async function POST() {
-  const outcome = await preflightCodexOAuthPort();
+export async function POST(request?: Request) {
+  const outcome = await preflightCodexOAuthPort({ signal: request?.signal });
 
   switch (outcome.kind) {
     case "port-free":
@@ -42,7 +29,8 @@ export async function POST() {
         outcome: "cleared-stale-codex",
         port: CODEX_OAUTH_PORT,
         killedPid: outcome.killedPid,
-        descriptor: outcome.descriptor,
+        // Never expose arbitrary process arguments or filesystem paths.
+        descriptor: "",
         message: `Cleared a stale codex process (pid ${outcome.killedPid}) that was holding port ${CODEX_OAUTH_PORT}. You can run \`codex login\` now.`,
       });
     case "held-by-other":
@@ -52,8 +40,9 @@ export async function POST() {
           outcome: "held-by-other",
           port: CODEX_OAUTH_PORT,
           pid: outcome.pid,
-          descriptor: outcome.descriptor,
-          message: `Port ${CODEX_OAUTH_PORT} is held by pid ${outcome.pid} (\`${outcome.descriptor}\`), which does not look like a codex OAuth helper. Refusing to kill it — run \`lsof -i tcp:${CODEX_OAUTH_PORT}\` to investigate, then either stop that process or retry once it is gone.`,
+          // Never expose arbitrary process arguments or filesystem paths.
+          descriptor: "",
+          message: `Port ${CODEX_OAUTH_PORT} is held by pid ${outcome.pid}; its ownership and staleness are unverified. The process was left running. Run \`lsof -i tcp:${CODEX_OAUTH_PORT}\` to investigate, then either stop that process or retry once it is gone.`,
         },
         { status: 409 },
       );

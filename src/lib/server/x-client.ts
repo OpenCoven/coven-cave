@@ -1,3 +1,4 @@
+import { JsonBodyTooLargeError, parseBoundedJsonBody } from "../voice/bounded-json.ts";
 import {
   X_API_BASE_URL,
   X_OAUTH_REDIRECT_URI,
@@ -127,39 +128,16 @@ function retryAt(headers: Headers): string | undefined {
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : undefined;
 }
 
-function parseJson(value: string): unknown {
+async function readBoundedJson(response: Response, signal: AbortSignal, checkDeadline: () => void): Promise<unknown> {
   try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    throw invalidResponse();
-  }
-}
-
-async function readBoundedJson(response: Response): Promise<string> {
-  const contentLength = response.headers.get("content-length");
-  if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_X_JSON_BYTES) {
-    throw invalidResponse();
-  }
-  const reader = response.body?.getReader();
-  if (!reader) return "";
-
-  const decoder = new TextDecoder();
-  let bytes = 0;
-  let text = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > MAX_X_JSON_BYTES) {
-        void reader.cancel().catch(() => {});
-        throw invalidResponse();
-      }
-      text += decoder.decode(value, { stream: true });
+    return await parseBoundedJsonBody({ body: response.body, headers: response.headers, signal }, MAX_X_JSON_BYTES, checkDeadline);
+  } catch (error) {
+    if (signal.aborted) throw signal.reason;
+    if (error instanceof JsonBodyTooLargeError || error instanceof SyntaxError
+      || (error instanceof TypeError && (error as NodeJS.ErrnoException).code === "ERR_ENCODING_INVALID_ENCODED_DATA")) {
+      throw invalidResponse();
     }
-    return text + decoder.decode();
-  } finally {
-    reader.releaseLock();
+    throw error;
   }
 }
 
@@ -264,6 +242,7 @@ export function createXClient(options: XClientOptions = {}): XClient {
   const fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
   const clientId = options.clientId ?? getXClientId();
   const now = options.now ?? Date.now;
+  const monotonicNow = performance.now.bind(performance);
   const setTimeoutImpl = options.setTimeout ?? setTimeout;
   const clearTimeoutImpl = options.clearTimeout ?? clearTimeout;
   if (!strictString(clientId)) throw invalidRequest();
@@ -274,6 +253,15 @@ export function createXClient(options: XClientOptions = {}): XClient {
     write = false,
   ): Promise<unknown> {
     const controller = new AbortController();
+    const expires = monotonicNow() + REQUEST_TIMEOUT_MS;
+    const checkDeadline = () => {
+      if (monotonicNow() >= expires) controller.abort();
+      controller.signal.throwIfAborted();
+    };
+    const cancelled = Symbol("X request timeout");
+    let cancelWait!: () => void;
+    const cancellation = new Promise<typeof cancelled>(resolve => { cancelWait = () => resolve(cancelled); });
+    controller.signal.addEventListener("abort", cancelWait, { once: true });
     const timeout = setTimeoutImpl(() => controller.abort(), REQUEST_TIMEOUT_MS);
     // Flipped the instant a write is known to have been *accepted* by X.
     // Everything that can still fail past that point — an unreadable body, an
@@ -281,8 +269,24 @@ export function createXClient(options: XClientOptions = {}): XClient {
     // created, so none of it may be reported as a definite failure.
     let accepted = false;
     try {
-      const response = await fetchImpl(url, { ...init, signal: controller.signal });
+      checkDeadline();
+      const pending = fetchImpl(url, { ...init, signal: controller.signal }).then(response => {
+        // A fetch may ignore abort. Consume its late settlement and initiate
+        // cancellation of a late response without waiting for transport cleanup.
+        try { checkDeadline(); } catch (error) {
+          void response.body?.cancel().catch(() => {});
+          throw error;
+        }
+        return response;
+      });
+      const response = await Promise.race([pending, cancellation]);
+      if (response === cancelled) throw controller.signal.reason;
+      try { checkDeadline(); } catch (error) {
+        void response.body?.cancel().catch(() => {});
+        throw error;
+      }
       if (!response.ok) {
+        void response.body?.cancel().catch(() => {});
         // A 4xx is X saying it refused the request, so nothing was created and
         // the caller may safely try again. A 5xx is X failing *after* the
         // request arrived and says nothing about whether the post was made.
@@ -290,12 +294,15 @@ export function createXClient(options: XClientOptions = {}): XClient {
         throw httpError(response.status, response.headers);
       }
       accepted = write;
-      return parseJson(await readBoundedJson(response));
+      const payload = await readBoundedJson(response, controller.signal, checkDeadline);
+      checkDeadline();
+      return payload;
     } catch (error) {
       if (accepted) throw ambiguousWrite("X accepted the post but its reply was unreadable");
       if (error instanceof XApiError) throw error;
       throw write ? ambiguousWrite() : unavailable();
     } finally {
+      controller.signal.removeEventListener("abort", cancelWait);
       clearTimeoutImpl(timeout);
     }
   }

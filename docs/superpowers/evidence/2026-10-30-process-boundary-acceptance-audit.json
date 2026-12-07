@@ -1,0 +1,161 @@
+{
+  "status": "incomplete; not a completion claim",
+  "objectiveSha256": "808376f4094ccdb399d77b19fa350c48f13f1675ec76e05cf9decf2b4b9ec9ef",
+  "completeOriginalObjective": "Complete OpenCoven/coven-cave#6303, preserving its full scope and acceptance criteria under parent #6119.\n\nFirst read AGENTS.md, work-continuity, the issue and all comments. Refresh linked PRs, ownership and authorized execution records. Preserve existing owners; do not infer takeover permission from an old comment or missing process. Record the acting session, scope, branch/worktree and starting commit on #6303 before editing. Use an issue-owned worktree from fresh origin/main within the worktree budget.\n\nEnumerate every process-spawn and socket/pipe boundary in src, scripts and src-tauri. Include a reproducible inventory and CI enforcement that fails when a boundary lacks a contract. Prove the inventory covers indirect wrappers and supported platform paths.\n\nFor every boundary, verify environment inheritance, argument handling, timeout, output limits, cancellation and descendant cleanup, permissions, and unusual-path compatibility. Reuse the existing process-execution and boundary-contract foundations. Add failing-first regressions for missing guarantees; repair defects without introducing another process runner.\n\nImplement and run Windows named-pipe contracts on the Windows lane. Update docs/daemon-connectivity-reliability.md with the complete inventory, per-boundary evidence and accurate residual risks. Remove \u201cexhaustiveness unproven\u201d only when the complete proof supports it.\n\nKeep #6305\u2019s separately owned race fixes untouched. Do not modify the Coven daemon, real-user state, credentials, trust settings or branch protection. No release or destructive cleanup.\n\nContinue implementation, meaningful verification and review preparation until all original criteria are proven or a genuine external blocker remains. Preserve exact commits, commands, first failures, retries, skips and platform omissions. Commit, push and protected merge require applicable explicit authority.\n\nBefore completion, audit every original acceptance criterion against current evidence. Record delivery separately from platform acceptance, and record worktree preservation or authorized retirement. If blocked, name the responsible actor and one imperative unblock step.\n",
+  "head": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "preAuditSnapshot": "fc4cb1d28ac9b1ad2ff7ca17644f51ffda346445b0ba903729dc4f5b85905cd7",
+  "sourceHashes": {
+    "scripts/process-boundary-inventory.mjs": "e827fa836227f2d88ff3c31fb89193abc6d98df478a77216998d3a4b4e1384ba",
+    "scripts/process-boundary-inventory.test.mjs": "c4eceeb1c64f0358b8376bb0c3d614ab17aaed8f1c9f0b72d75d9d3096a2edcf",
+    "scripts/process-boundary-javascript-graph.mjs": "0887ddef6351e8936278bbb1772765f222be8fccfce7d04293b59418b67a4166",
+    "scripts/process-boundary-inventory.json": "501327381ec8dcd9ca2748045036507aca1fcf549e94e70baab73948524e3693",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6",
+    "src/lib/process-execution.identity.test.ts": "68d9eace245ad678bde04bf7991fd2d37d5758a9d624c0ebead3fdf5da1a67c8",
+    "src/lib/server/opencode-models.ts": "806d2adfae7877232af026f11f6419e7fc79dd846ec5f2528f0257597f68a74d",
+    "src/lib/server/opencode-models.behavior.test.ts": "c3b37f831ca69343246955a652c0ea8675012f61771bad1a65edc8afe3cd3573",
+    "src/lib/server/tailscale-devices.ts": "64c0e7d2f20687c3208d487b4968be27d110625a069b84185f82c4e4d5e2be08",
+    "src/lib/server/tailscale-devices.behavior.test.ts": "ed8ff8b8a1519b2e986ba03272611fcdd99d234789e7e6ab79fa43ffe5166011",
+    "src/lib/server/coven-process-supervisor.ts": "ad8bfbe2b5950d6484e92cf03873f1d244056f3262950f704bcaf4532d0d16f5",
+    "src/lib/server/flow-copilot-session.ts": "9b4849ec24d5581745593880d151af53bdedf917f2763a1cb3ce9ffc7a88da31",
+    "src/lib/server/flow-copilot-session.test.ts": "e981c5fb7b8d736871c718d4b89ad504865d8d8e6f046905bcbd5f6d052a9ae7",
+    ".github/workflows/ci.yml": "7b553ce0e7d86051c9a22cf927f2fab65432f265ad383a121e7bb82b345788ec",
+    ".github/workflows/windows-startup.yml": "95d8d6941e4dde577719211218c33f215f6cbc39248d3f45bf73ac6bd98f219a",
+    "docs/daemon-connectivity-reliability.md": "8cc69fbd8c2e2174e79157900325bd257656b8f863201a9934cf1a333d24c8a2",
+    "docs/superpowers/plans/2026-10-30-process-boundary-acceptance-matrix.md": "47ee4957ce02b23e86f23681405cb0853f72eca98452869d6da17ed29b04fa45"
+  },
+  "registration": {
+    "command": "node scripts/process-boundary-inventory.mjs --check scripts/process-boundary-inventory.json",
+    "exitCode": 0,
+    "result": {
+      "discovered": 57193,
+      "invalid": [],
+      "unverified": 57177,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-validation-only; behavioral evidence must be reviewed separately"
+    }
+  },
+  "strictProof": {
+    "command": "node scripts/process-boundary-inventory.mjs --require-proof scripts/process-boundary-inventory.json",
+    "exitCode": 1,
+    "result": {
+      "discovered": 57193,
+      "invalid": [],
+      "unverified": 57177,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-validation-only; behavioral evidence must be reviewed separately"
+    }
+  },
+  "freshRegressions": {
+    "identity": {
+      "command": "node --experimental-strip-types --test src/lib/process-execution.identity.test.ts",
+      "exitCode": 1,
+      "tests": 4,
+      "pass": 3,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "scope": "Synthetic process identities; no host PID observed/signalled",
+      "log": "\u2714 POSIX cleanup cannot signal a replacement group after its root exited (1.864166ms)\n\u2139 {\"result\":false,\"delivered\":[],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2714 POSIX cleanup cannot escalate into a replacement group after root exit during grace (0.931042ms)\n\u2139 {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"original\"}],\"replacementAlive\":true,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2716 POSIX cleanup cannot trust stale live fields before the root exit callback (1.443208ms)\n\u2139 {\"result\":false,\"delivered\":[{\"pid\":-424242,\"signal\":\"SIGTERM\",\"generation\":\"replacement\"}],\"replacementAlive\":false,\"scope\":\"Synthetic reused group, no host PID observed or signalled\"}\n\u2714 POSIX cleanup polling expires despite a backward wall-clock adjustment (0.68825ms)\n\u2139 tests 4\n\u2139 suites 0\n\u2139 pass 3\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 159.191875\n\n\u2716 failing tests:\n\ntest at src/lib/process-execution.identity.test.ts:57:1\n\u2716 POSIX cleanup cannot trust stale live fields before the root exit callback (1.443208ms)\n  AssertionError [ERR_ASSERTION]: An exited ChildProcess PID is not an owned group lifetime receipt\n  + actual - expected\n  \n  + [\n  +   {\n  +     generation: 'replacement',\n  +     pid: -424242,\n  +     signal: 'SIGTERM'\n  +   }\n  + ]\n  - []\n  \n      at observeCleanup (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:45:10)\n      at async TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/process-execution.identity.test.ts:58:3)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: [ { pid: -424242, signal: 'SIGTERM', generation: 'replacement' } ],\n    expected: [],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }\n"
+    },
+    "normalResults": {
+      "command": "node --experimental-strip-types --test --test-name-pattern='actual shared cleanup keeps normal POSIX' src/lib/server/opencode-models.behavior.test.ts src/lib/server/tailscale-devices.behavior.test.ts",
+      "exitCode": 1,
+      "tests": 2,
+      "pass": 0,
+      "fail": 2,
+      "cancelled": 0,
+      "skipped": 0,
+      "scope": "Actual helper code composed with controlled child/process operations",
+      "log": "\u2716 OpenCode actual shared cleanup keeps normal POSIX models usable (5.547833ms)\n\u2716 Tailscale actual shared cleanup keeps normal POSIX status usable (5.714708ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 2\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 160.147125\n\n\u2716 failing tests:\n\ntest at src/lib/server/opencode-models.behavior.test.ts:241:1\n\u2716 OpenCode actual shared cleanup keeps normal POSIX models usable (5.547833ms)\n  AssertionError [ERR_ASSERTION]: Normal model output must remain usable after ownership-safe tree cleanup\n  + actual - expected\n  \n  + '[]'\n  - '[{\"id\":\"provider/\u5de5\u5177-model\"}]'\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/opencode-models.behavior.test.ts:264:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: '[]',\n    expected: '[{\"id\":\"provider/\u5de5\u5177-model\"}]',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/server/tailscale-devices.behavior.test.ts:208:1\n\u2716 Tailscale actual shared cleanup keeps normal POSIX status usable (5.714708ms)\n  AssertionError [ERR_ASSERTION]: Normal status output must remain usable after ownership-safe tree cleanup\n  \n  false !== true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/tailscale-devices.behavior.test.ts:230:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+    }
+  },
+  "requirements": [
+    {
+      "id": "continuity",
+      "state": "incomplete",
+      "reason": "Same issue-owned continuation; private execution coverage remains partial."
+    },
+    {
+      "id": "completeIndirectInventory",
+      "state": "incomplete",
+      "reason": "57193 conservative obligations; supported syntax/platform/cross-language completeness unproven."
+    },
+    {
+      "id": "ciEnforcement",
+      "state": "incomplete",
+      "reason": "Local registration passes and proof fails; candidate not published or hosted-qualified."
+    },
+    {
+      "id": "allEightDimensions",
+      "state": "incomplete",
+      "reason": "Six runtime records unverified; all16verified records are source-only non-boundaries."
+    },
+    {
+      "id": "regressionsAndRepairs",
+      "state": "contradicted",
+      "reason": "Three desired cleanup/normal-result assertions fail freshly on current source."
+    },
+    {
+      "id": "windowsNamedPipeImplementationAndExecution",
+      "state": "incomplete",
+      "reason": "No actual candidate Windows run; connected owner/ACL adapter is not implemented or qualified."
+    },
+    {
+      "id": "connectivityDocumentationAndExhaustiveness",
+      "state": "incomplete",
+      "reason": "Current matrix and accurate residuals added; complete inventory/proof still missing; phrase retained."
+    },
+    {
+      "id": "restrictionsAndDelivery",
+      "state": "incomplete",
+      "reason": "Owned local scope preserved; commit/push/merge/native expansion authority and Windows/platform delivery absent."
+    }
+  ],
+  "dimensions": {
+    "environment": "incomplete",
+    "arguments": "incomplete",
+    "timeout": "incomplete",
+    "output": "incomplete",
+    "cancellation": "contradicted",
+    "descendants": "contradicted",
+    "permissions": "incomplete",
+    "paths": "incomplete"
+  },
+  "dependencyRefresh": {
+    "caveMain": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+    "covenMain": "aa7581e37099471cd7bc0b8c1ef21110ed5d07ca",
+    "relatedPr1584": {
+      "state": "open",
+      "merged": false,
+      "head": "0f26c2bb5b66ae503a04484f58e6e5939b2814bb"
+    },
+    "issue6303": {
+      "state": "open",
+      "comments": 21,
+      "updated_at": "2026-10-30T17:03:31Z"
+    },
+    "authority": "Read-only REST; no takeover/approval inferred; no new upstream native repair delivered."
+  },
+  "nextAction": "Repair ownership-safe cleanup acceptance through existing foundations while preserving native owner scope; continue independent discovery and boundary work. Retain all original acceptance criteria.",
+  "goalDisposition": "active; incomplete; independent work available",
+  "delivery": "recorded-only audit and local recovery snapshot; not a PR, release, acknowledged native handoff or platform acceptance",
+  "review": {
+    "actor": "review_6303_foundation",
+    "kind": "read-only static acceptance-packet review",
+    "materialFindings": 0,
+    "scope": "Full objective, eight dimensions, restrictions, evidence/platform limits and delivery distinctions; source hashes were checked. Final canonical link clarification and hashes revalidated by primary."
+  },
+  "checks": {
+    "diffCheck": 0,
+    "jsonParse": 0,
+    "finalSourceHashValidation": 0
+  }
+}

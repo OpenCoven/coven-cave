@@ -1,0 +1,60 @@
+{
+  "status": "partial-native-path-probe-timeout-repair",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "node": "v24.22.0",
+  "inputs": {
+    "src/lib/server/coven-process-supervisor.ts": "1d4df0cc7dfcd421f69c68ad3450f367306446a12844fb5dd8bbf58f7f1a1724",
+    "src/lib/server/coven-process-supervisor.test.ts": "e83bd44e0180c4f8838afe448bffa8eb258879ff05d84625547948b7b1c5d3b2"
+  },
+  "firstFailure": {
+    "command": "node --test --test-name-pattern='wrapper refusal settles' src/lib/server/coven-process-supervisor.test.ts",
+    "exitCode": 1,
+    "stdout": "\u2716 native-path wrapper refusal settles when its owned wrapper ignores TERM (3295.914ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 3627.085125\n\n\u2716 failing tests:\n\ntest at src/lib/server/coven-process-supervisor.test.ts:114:1\n\u2716 native-path wrapper refusal settles when its owned wrapper ignores TERM (3295.914ms)\n  AssertionError [ERR_ASSERTION]: Default TERM timeout cannot bound a wrapper that ignores TERM\n  \n  false !== true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/coven-process-supervisor.test.ts:147:10)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+    "scope": "Actual execFile with own fixed Node wrapper, installed TERM ignore handler and readiness. Default probe timeout does not settle before3200ms fence; fixture finally kills/reaps only its own retained direct ChildProcess."
+  },
+  "qualification": {
+    "command": "node --test src/lib/server/coven-process-supervisor.test.ts",
+    "exitCode": 0,
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "stdout": "\u2714 machine-path output accepts only one absolute native Coven executable (6.169458ms)\n\u2714 an already-native Coven path bypasses the npm wrapper and uses exact supervisor argv (0.827417ms)\n\u2714 the npm wrapper is only a bounded machine-path oracle (38.579292ms)\n\u2714 unsupported, ambiguous, and malformed providers fail closed (114.474708ms)\n\u2714 native-path wrapper refusal settles when its owned wrapper ignores TERM (2508.383625ms)\n\u2139 tests 5\n\u2139 suites 0\n\u2139 pass 5\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 2830.219125\n",
+    "scope": "Explicit SIGKILL timeout makes resistant wrapper reject with the typed unavailable error at about2500ms. No real Coven/native target process-supervisor or daemon command executed. Other resolver cases use owned fixtures."
+  },
+  "typecheck": {
+    "firstExitCode": 2,
+    "firstFailure": "src/lib/server/coven-process-supervisor.test.ts(116,11): error TS2339: Property 'once' does not exist on type '{ default: typeof EventEmitter; prototype: EventEmitter<any>; errorMonitor: unique symbol; captureRejectionSymbol: unique symbol; captureRejections: boolean; defaultMaxListeners: number; EventEmitter: typeof EventEmitter; EventEmitterAsyncResource: typeof EventEmitterAsyncResource; }'.\n",
+    "correction": "Use existing static once import idiom instead of dynamically destructuring the node:events namespace, whose current type shape omits once.",
+    "retryCommand": "pnpm exec tsc --noEmit",
+    "retryExitCode": 0,
+    "retryStdout": ""
+  },
+  "lint": {
+    "command": "pnpm exec eslint src/lib/server/coven-process-supervisor.ts src/lib/server/coven-process-supervisor.test.ts",
+    "exitCode": 0,
+    "stdout": ""
+  },
+  "limits": [
+    "Direct owned wrapper timeout refusal only; descendant containment and native ChildProcess PID incarnation are not proven.",
+    "Coven resolution, canonical environment construction and native-path validation include synchronous work outside execFile timeout; this is not complete end-to-end deadline acceptance.",
+    "Filesystem executable identity/ownership, TOCTOU, all environment paths and actual Windows/Linux remain unqualified.",
+    "No restoration of model/device/OAuth normal-result acceptance or supervisor terminal cleanup guarantee.",
+    "No daemon/native Coven edit, commit, push, merge, release or foreign worktree change."
+  ],
+  "registration": {
+    "command": "node scripts/process-boundary-inventory.mjs --check scripts/process-boundary-inventory.json",
+    "exitCode": 0,
+    "result": {
+      "discovered": 56173,
+      "invalid": [],
+      "unverified": 56172,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-validation-only; behavioral evidence must be reviewed separately"
+    }
+  }
+}

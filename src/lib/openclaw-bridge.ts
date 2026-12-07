@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { BoundedProcessOutput, terminateProcessTree } from "./process-execution.ts";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -696,68 +697,98 @@ export async function readOpenClawAgentBinding(familiarId: string): Promise<stri
 }
 
 async function loadOpenClawAgents(): Promise<OpenClawAgentSummary[]> {
-  const {
-    openClawBin,
-    openClawNeedsShell,
-    openClawSpawnArgs,
-    openClawSpawnEnv,
-  } = await import("./openclaw-bin.ts");
+  const { openClawLaunchCommand, openClawSpawnEnv } = await import("./openclaw-bin.ts");
   return new Promise((resolve) => {
-    const child = spawn(openClawBin(), openClawSpawnArgs(["agents", "list", "--json"]), {
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "ignore"],
-      env: openClawSpawnEnv(),
-      shell: openClawNeedsShell(),
-    });
-    let stdout = "";
+    let child;
+    try {
+      const launch = openClawLaunchCommand();
+      if (launch.unresolvedWindowsShim) { resolve([]); return; }
+      child = spawn(launch.command, [...launch.fixedArgs, "agents", "list", "--json"], {
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "ignore"],
+        env: openClawSpawnEnv(),
+        shell: false,
+        detached: process.platform !== "win32",
+      });
+    } catch {
+      resolve([]);
+      return;
+    }
+    const started = performance.now();
+    const maxBytes = 1024 * 1024;
+    const stdout = new BoundedProcessOutput(maxBytes, { redact: false });
+    let receivedBytes = 0;
     let settled = false;
+    let stopping = false;
     const finish = (agents: OpenClawAgentSummary[]) => {
       if (settled) return;
+      if (!stopping && performance.now() - started >= 15_000) { stop(); return; }
       settled = true;
       clearTimeout(timeout);
       resolve(agents);
     };
-    const timeout = setTimeout(() => {
-      child.kill("SIGTERM");
-      finish([]);
-    }, 15_000);
+    const stop = () => {
+      if (settled || stopping) return;
+      stopping = true;
+      void terminateProcessTree(child).then(
+        () => finish([]),
+        () => finish([]),
+      );
+    };
+    const timeout = setTimeout(stop, 15_000);
     child.stdout.on("data", (data: Buffer) => {
-      stdout += data.toString("utf8");
+      if (settled || stopping) return;
+      receivedBytes += Buffer.byteLength(data);
+      if (receivedBytes > maxBytes) { stop(); return; }
+      stdout.append(data);
     });
-    child.on("error", () => finish([]));
+    child.on("error", () => { if (!stopping) finish([]); });
     child.on("close", (code) => {
-      if (code !== 0) {
-        finish([]);
-        return;
-      }
-      try {
-        finish(parseOpenClawAgentList(JSON.parse(stdout.trim())));
-      } catch {
-        finish([]);
-      }
+      if (stopping) return;
+      if (code !== 0) { finish([]); return; }
+      try { finish(parseOpenClawAgentList(JSON.parse(stdout.text().trim()))); }
+      catch { finish([]); }
     });
   });
 }
 
-export async function listOpenClawAgents(): Promise<OpenClawAgentSummary[]> {
-  const now = Date.now();
+export async function listOpenClawAgents(
+  options: { signal?: AbortSignal } = {},
+): Promise<OpenClawAgentSummary[]> {
+  const signal = options.signal;
+  if (signal?.aborted) return [];
+  const now = performance.now();
   if (openClawAgentCache && openClawAgentCache.expiresAt > now) {
     return openClawAgentCache.agents;
   }
-  if (openClawAgentListInFlight) return openClawAgentListInFlight;
-
-  openClawAgentListInFlight = loadOpenClawAgents()
-    .then((agents) => {
-      openClawAgentCache = {
-        expiresAt: Date.now() + OPENCLAW_AGENT_CACHE_TTL_MS,
-        agents,
-      };
-      return agents;
-    })
-    .finally(() => {
-      openClawAgentListInFlight = null;
-    });
-  return openClawAgentListInFlight;
+  if (!openClawAgentListInFlight) {
+    openClawAgentListInFlight = loadOpenClawAgents()
+      .then((agents) => {
+        openClawAgentCache = {
+          expiresAt: performance.now() + OPENCLAW_AGENT_CACHE_TTL_MS,
+          agents,
+        };
+        return agents;
+      })
+      .finally(() => {
+        openClawAgentListInFlight = null;
+      });
+  }
+  const shared = openClawAgentListInFlight;
+  if (!signal) return shared;
+  // This caller owns only its wait; the cached query serves other callers.
+  let stopWaiting!: () => void;
+  const cancelled = new Promise<OpenClawAgentSummary[]>((resolve) => {
+    stopWaiting = () => resolve([]);
+  });
+  signal.addEventListener("abort", stopWaiting, { once: true });
+  try {
+    if (signal.aborted) stopWaiting();
+    const agents = await Promise.race([shared, cancelled]);
+    return signal.aborted ? [] : agents;
+  } finally {
+    signal.removeEventListener("abort", stopWaiting);
+  }
 }
 
 export function resolveOpenClawAgentIdFromSources(

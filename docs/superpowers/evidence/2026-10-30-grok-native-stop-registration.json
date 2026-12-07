@@ -1,0 +1,31 @@
+{
+  "checkExit": 0,
+  "strictProofExit": 1,
+  "wiringExit": 0,
+  "manifestSha256": "e0a1e0a67531631230e18df27c9b2818b5c7f175d8c9f9d9050ef8e31051b30c",
+  "check": {
+    "discovered": 65641,
+    "invalid": [],
+    "unverified": 65625,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "strict": {
+    "discovered": 65641,
+    "invalid": [],
+    "unverified": 65625,
+    "drift": {
+      "missing": [],
+      "changed": [],
+      "removed": []
+    },
+    "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+  },
+  "explicitContracts": 37,
+  "verifiedRuntimeBoundaries": 0,
+  "scope": "Final atomic-readiness fixture source registration and binding only; no native/full dimension upgrade"
+}

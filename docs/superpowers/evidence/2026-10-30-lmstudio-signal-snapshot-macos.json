@@ -1,0 +1,81 @@
+{
+  "status": "partial controlled cancellation evidence; not complete boundary qualification",
+  "boundary": "lmstudio-device-probes",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "sourceSha256": {
+    "src/lib/server/lmstudio-devices.ts": "53257864acf2f1371cd25ea14ba0994b1a72d0acfbcc3aa882c3683f4921676b",
+    "src/lib/server/lmstudio-devices.behavior.test.ts": "e4fc8959ea6ace33f4a8664b99a7041ec051edefbcd6eac057afa82a0285642c",
+    "src/lib/server/lmstudio-devices.test.ts": "d925f623ce9b6bd6fb0c370594d86e1503e019b7d321260cae2386eac6e3cc79",
+    "src/lib/server/local-codex-backends.test.ts": "e10ff7b9b3ab86e7f60f8ee045cadd4e0ef21228845fcc680702945f332a85a4",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6",
+    ".github/workflows/windows-startup.yml": "bfd0ccb2a0ef66432792a58757c1d013e2adc7f5d8599f7a619d05c2b2f218f1"
+  },
+  "stages": {
+    "red": {
+      "exitCode": 1,
+      "logSha256": "d0666c601394c4ee2fcd3db7a98d44f216f076b4926c1dd50eac22fbc50b753f",
+      "output": "\u2716 lms removes the admitted signal listener after caller options change (5.707416ms)\n\u2716 lms preserves admitted cancellation during cleanup after options change (3.157833ms)\n\u2716 LM Studio listing keeps its admitted signal across asynchronous probes (1.110708ms)\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 3\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 249.006166\n\n\u2716 failing tests:\n\ntest at src/lib/server/lmstudio-devices.behavior.test.ts:167:1\n\u2716 lms removes the admitted signal listener after caller options change (5.707416ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/lmstudio-devices.behavior.test.ts:178:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/server/lmstudio-devices.behavior.test.ts:182:1\n\u2716 lms preserves admitted cancellation during cleanup after options change (3.157833ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  'valid' !== null\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/lmstudio-devices.behavior.test.ts:195:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 'valid',\n    expected: null,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at src/lib/server/lmstudio-devices.behavior.test.ts:198:1\n\u2716 LM Studio listing keeps its admitted signal across asynchronous probes (1.110708ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  true !== false\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/lmstudio-devices.behavior.test.ts:209:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: true,\n    expected: false,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+    },
+    "green": {
+      "exitCode": 0,
+      "logSha256": "7a71e904ca5fd31f6b0e2899669d10d1a6b691d9e9458d650cf0ae380522bbb9",
+      "output": "\u2714 lms uses admitted read-only array args, direct execution, existing probe env and owned group (7.009667ms)\n\u2714 lms timeout waits for cleanup and rejects late close (2.119542ms)\n\u2714 lms pre-abort and cancellation during warm-up never start a child (2.605459ms)\n\u2714 lms active abort and cancellation during successful close suppress output (2.507917ms)\n\u2714 lms bounds raw and decoded UTF8 stdout and preserves split characters (10.792833ms)\n\u2714 lms fallback excludes server mode and credentials; spawn and cleanup failures stay unavailable (8.904917ms)\n\u2714 lms Windows normal completion does not taskkill an exited PID (2.764583ms)\n\u2714 LM Studio device listing forwards its caller signal to both read-only probes (1.041792ms)\n\u2714 real darwin lms timeout leaves no fixture PID within its bounded reap window (52.193083ms)\n\u2714 lms removes the admitted signal listener after caller options change (1.191042ms)\n\u2714 lms preserves admitted cancellation during cleanup after options change (1.415083ms)\n\u2714 LM Studio listing keeps its admitted signal across asynchronous probes (0.859375ms)\n\u2139 tests 12\n\u2139 suites 0\n\u2139 pass 12\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 261.503375\n"
+    },
+    "full": {
+      "exitCode": 0,
+      "logSha256": "8be78723ea45f19b36a1516677ba5cf42f1b780d03dca44958b64c721970aa1c",
+      "output": "TAP version 13\n# Subtest: lms uses admitted read-only array args, direct execution, existing probe env and owned group\nok 1 - lms uses admitted read-only array args, direct execution, existing probe env and owned group\n  ---\n  duration_ms: 5.052333\n  type: 'test'\n  ...\n# Subtest: lms caller deadline includes the shared async warm-up and cannot launch after it expires\nok 2 - lms caller deadline includes the shared async warm-up and cannot launch after it expires\n  ---\n  duration_ms: 3.672834\n  type: 'test'\n  ...\n# Subtest: lms refuses an overdue warm-up even when its timer callback has not run\nok 3 - lms refuses an overdue warm-up even when its timer callback has not run\n  ---\n  duration_ms: 2.919791\n  type: 'test'\n  ...\n# Subtest: lms snapshots admitted arguments and refuses mutation or non-probe commands\nok 4 - lms snapshots admitted arguments and refuses mutation or non-probe commands\n  ---\n  duration_ms: 15.764417\n  type: 'test'\n  ...\n# Subtest: lms timeout waits for cleanup and rejects late close\nok 5 - lms timeout waits for cleanup and rejects late close\n  ---\n  duration_ms: 3.957792\n  type: 'test'\n  ...\n# Subtest: lms pre-abort and cancellation during warm-up never start a child\nok 6 - lms pre-abort and cancellation during warm-up never start a child\n  ---\n  duration_ms: 3.161209\n  type: 'test'\n  ...\n# Subtest: lms active abort and cancellation during successful close suppress output\nok 7 - lms active abort and cancellation during successful close suppress output\n  ---\n  duration_ms: 3.414291\n  type: 'test'\n  ...\n# Subtest: lms bounds raw and decoded UTF8 stdout and preserves split characters\nok 8 - lms bounds raw and decoded UTF8 stdout and preserves split characters\n  ---\n  duration_ms: 13.863708\n  type: 'test'\n  ...\n# Subtest: lms fallback excludes server mode and credentials; spawn and cleanup failures stay unavailable\nok 9 - lms fallback excludes server mode and credentials; spawn and cleanup failures stay unavailable\n  ---\n  duration_ms: 12.759917\n  type: 'test'\n  ...\n# Subtest: lms Windows normal completion does not taskkill an exited PID\nok 10 - lms Windows normal completion does not taskkill an exited PID\n  ---\n  duration_ms: 1.911791\n  type: 'test'\n  ...\n# Subtest: LM Studio device listing forwards its caller signal to both read-only probes\nok 11 - LM Studio device listing forwards its caller signal to both read-only probes\n  ---\n  duration_ms: 1.67175\n  type: 'test'\n  ...\n# Subtest: real darwin lms timeout leaves no fixture PID within its bounded reap window\nok 12 - real darwin lms timeout leaves no fixture PID within its bounded reap window\n  ---\n  duration_ms: 95.925333\n  type: 'test'\n  ...\n# Subtest: real darwin lms cancellation leaves no fixture PID within its bounded reap window\nok 13 - real darwin lms cancellation leaves no fixture PID within its bounded reap window\n  ---\n  duration_ms: 55.863583\n  type: 'test'\n  ...\n# Subtest: LM Studio listing rejects cancellation after models finish while optional peer status is pending\nok 14 - LM Studio listing rejects cancellation after models finish while optional peer status is pending\n  ---\n  duration_ms: 1.21325\n  type: 'test'\n  ...\n# Subtest: lms removes the admitted signal listener after caller options change\nok 15 - lms removes the admitted signal listener after caller options change\n  ---\n  duration_ms: 1.160125\n  type: 'test'\n  ...\n# Subtest: lms preserves admitted cancellation during cleanup after options change\nok 16 - lms preserves admitted cancellation during cleanup after options change\n  ---\n  duration_ms: 2.421583\n  type: 'test'\n  ...\n# Subtest: LM Studio listing keeps its admitted signal across asynchronous probes\nok 17 - LM Studio listing keeps its admitted signal across asynchronous probes\n  ---\n  duration_ms: 1.397792\n  type: 'test'\n  ...\n# Subtest: lms ls marks each model's device: null is this computer\nok 18 - lms ls marks each model's device: null is this computer\n  ---\n  duration_ms: 1.003125\n  type: 'test'\n  ...\n# Subtest: lms link status names the peers\nok 19 - lms link status names the peers\n  ---\n  duration_ms: 0.190417\n  type: 'test'\n  ...\n# Subtest: a model is on this computer only when lms lists it here and nowhere else\nok 20 - a model is on this computer only when lms lists it here and nowhere else\n  ---\n  duration_ms: 0.314\n  type: 'test'\n  ...\n# Subtest: without lms Cave says it couldn't check; peer names are optional\nok 21 - without lms Cave says it couldn't check; peer names are optional\n  ---\n  duration_ms: 0.101625\n  type: 'test'\n  ...\n# Subtest: Ollama: chat models with their tool support and context; embedding models are not choices\nok 22 - Ollama: chat models with their tool support and context; embedding models are not choices\n  ---\n  duration_ms: 14.542625\n  type: 'test'\n  ...\n# Subtest: an Ollama cloud model is listed as cloud and never runs locally, whatever the remote permission\nok 23 - an Ollama cloud model is listed as cloud and never runs locally, whatever the remote permission\n  ---\n  duration_ms: 3.93975\n  type: 'test'\n  ...\n# Subtest: LM Studio: llm and vlm models with tool_use; embeddings left out\nok 24 - LM Studio: llm and vlm models with tool_use; embeddings left out\n  ---\n  duration_ms: 1.9445\n  type: 'test'\n  ...\n# Subtest: LM Studio on another computer is gated by its address, so lms isn't asked\nok 25 - LM Studio on another computer is gated by its address, so lms isn't asked\n  ---\n  duration_ms: 0.592209\n  type: 'test'\n  ...\n# Subtest: a model LM Link serves from another computer needs the remote permission\nok 26 - a model LM Link serves from another computer needs the remote permission\n  ---\n  duration_ms: 0.620833\n  type: 'test'\n  ...\n# Subtest: a stopped server is unreachable, a foreign one is an invalid response, and failures are cached only briefly\nok 27 - a stopped server is unreachable, a foreign one is an invalid response, and failures are cached only briefly\n  ---\n  duration_ms: 1.387917\n  type: 'test'\n  ...\n# Subtest: a success is reused for 15 s, so a menu and a turn share one read\nok 28 - a success is reused for 15 s, so a menu and a turn share one read\n  ---\n  duration_ms: 1.226666\n  type: 'test'\n  ...\n# Subtest: endpoints stay on this machine unless a remote server is explicitly allowed\nok 29 - endpoints stay on this machine unless a remote server is explicitly allowed\n  ---\n  duration_ms: 0.881833\n  type: 'test'\n  ...\n# Subtest: preflight names what to do for every refusal, and never picks a model itself\nok 30 - preflight names what to do for every refusal, and never picks a model itself\n  ---\n  duration_ms: 1.229958\n  type: 'test'\n  ...\n# Subtest: a ready preflight gives the native model and the Codex overrides for this endpoint\nok 31 - a ready preflight gives the native model and the Codex overrides for this endpoint\n  ---\n  duration_ms: 3.520041\n  type: 'test'\n  ...\n# Subtest: an address comes from the environment, then Settings, then the default\nok 32 - an address comes from the environment, then Settings, then the default\n  ---\n  duration_ms: 0.335334\n  type: 'test'\n  ...\n# Subtest: a Settings change is validated against the permission that holds afterwards\nok 33 - a Settings change is validated against the permission that holds afterwards\n  ---\n  duration_ms: 0.421959\n  type: 'test'\n  ...\n# Subtest: the spawned Codex reaches only this session's server\nok 34 - the spawned Codex reaches only this session's server\n  ---\n  duration_ms: 0.104125\n  type: 'test'\n  ...\n# Subtest: Settings status reports both servers, where each address came from, and what each can run\nok 35 - Settings status reports both servers, where each address came from, and what each can run\n  ---\n  duration_ms: 0.483125\n  type: 'test'\n  ...\n# Subtest: a saved custom address reaches the preflight and its Codex overrides\nok 36 - a saved custom address reaches the preflight and its Codex overrides\n  ---\n  duration_ms: 0.193084\n  type: 'test'\n  ...\n1..36\n# tests 36\n# suites 0\n# pass 36\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 506.295334\n"
+    },
+    "lint": {
+      "exitCode": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": ""
+    },
+    "actionlint": {
+      "exitCode": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": ""
+    },
+    "wiring": {
+      "exitCode": 0,
+      "logSha256": "9322729b83b7d9165f13ab0e70291f2ba230ee8e233e84172519cea3d188b7e3",
+      "output": "SSH triggers, actual-host guard, command, exit status and exact non-skipped summary checks present; no Windows execution claim.\n"
+    },
+    "typecheck": {
+      "command": "pnpm typecheck",
+      "exitCode": 0,
+      "logSha256": "0fa75881b542f6f317af3fb0b56a1a12e2a6980317e36f68ea6c6fa19df98f52",
+      "output": "\n> coven-cave@0.5.18 typecheck /Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery\n> tsc --noEmit\n\n"
+    }
+  },
+  "fullRun": {
+    "command": [
+      "/Users/buns/.nvm/versions/node/v24.22.0/bin/node",
+      "--import",
+      "./scripts/test-alias-register.mjs",
+      "--test",
+      "--test-reporter=tap",
+      "src/lib/server/lmstudio-devices.behavior.test.ts",
+      "src/lib/server/lmstudio-devices.test.ts",
+      "src/lib/server/local-codex-backends.test.ts"
+    ],
+    "environment": {
+      "HOME": "/tmp/c6303-lms-signal-xrc62b97/home",
+      "COVEN_HOME": "/tmp/c6303-lms-signal-xrc62b97/coven",
+      "COVEN_CAVE_HOME": "/tmp/c6303-lms-signal-xrc62b97/cave",
+      "COVEN_VAULT_DIR": "/tmp/c6303-lms-signal-xrc62b97/vault",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exitCode": 0
+  },
+  "result": "Three first-failing controlled module regressions now pass: original abort listener removed despite options mutation, original abort suppresses output during pending cleanup, aggregate retains admitted cancellation. Full LM Studio/parser/backend selection passes 36/36 with no skips.",
+  "limits": [
+    "Controlled production-module VM dependencies for signal mutation; no actual LM Studio CLI, service, credentials, Vault or real-user state.",
+    "Existing normal-exit POSIX identity and descendant compatibility failures remain unresolved; mocked cleanup success is not native containment proof.",
+    "Windows workflow expected selected count increased from 115 to 118; no actual Windows execution.",
+    "Project-wide suite not run; this receipt establishes only the named selection."
+  ],
+  "priorReceipt": "docs/superpowers/evidence/2026-10-30-lmstudio-probes-macos.json"
+}

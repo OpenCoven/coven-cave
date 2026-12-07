@@ -1,0 +1,83 @@
+{
+  "status": "actual owned Darwin normal-exit descendant-survival with production filesystem checks; not acceptance",
+  "sourceSha256": {
+    "src/lib/codex-runtime-availability.ts": "ba9bf1fdf9792f1f25f60d760507de465a1bbef1d85bd3701332ac47a74ef47b",
+    "src/lib/process-execution.ts": "70f9f2d624af3d910b26011241cf35beaaf36bf7478c66f642cc4ec35b7f63d6"
+  },
+  "priorReceipt": {
+    "path": "docs/superpowers/evidence/2026-10-30-codex-normal-descendant-macos.json",
+    "sha256": "45f9b09516025899cebd9de31e572f41202e6759ff49f16dc696a639553b0a0b"
+  },
+  "command": "python3 /tmp/6303-codex-normal-nativefs.py",
+  "launcherSource": "import pathlib,tempfile,subprocess,shutil,json,hashlib\nroot=pathlib.Path(tempfile.mkdtemp(prefix='c6303 adapter \u5de5\u5177 ',dir='/tmp'))\nfor name in ['home','state','cave']:(root/name).mkdir()\ndesc='''const fs=require(\"node:fs\");const [marker,exit]=process.argv.slice(2);let seq=0;function write(){const value={seq:++seq,pid:process.pid,mono:process.hrtime.bigint().toString()};fs.writeFileSync(marker+\".next\",JSON.stringify(value));fs.renameSync(marker+\".next\",marker);}write();const tick=setInterval(write,20);setTimeout(()=>{clearInterval(tick);fs.writeFileSync(exit,JSON.stringify({kind:\"self-deadline\",seq,pid:process.pid}));process.exit(0);},3000);'''\nwrapper='''const fs=require(\"node:fs\");const {spawn}=require(\"node:child_process\");const [script,marker,exit]=process.argv.slice(2,5);const child=spawn(process.execPath,[script,marker,exit],{env:process.env,stdio:\"ignore\",detached:true});child.unref();const began=performance.now();const poll=setInterval(()=>{if(fs.existsSync(marker)){clearInterval(poll);process.stdout.write(JSON.stringify([{id:\"codex\",available:true}])+\"\\\\n\");process.exit(0);}if(performance.now()-began>1000){clearInterval(poll);process.exit(2);}},10);'''\nworker='''import assert from \"node:assert/strict\";import{readFileSync,existsSync}from\"node:fs\";import path from\"node:path\";import{probeCodexRuntimeAvailability,runCovenAdapterList}from\"/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.ts\";\nconst root=process.argv[2],marker=path.join(root,\"marker.json\"),exit=path.join(root,\"exit.json\");const sleep=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));const env={...process.env};let observed;const began=performance.now();\nconst availability=await probeCodexRuntimeAvailability({launch:{command:process.execPath,fixedArgs:[path.join(root,\"root.cjs\"),path.join(root,\"desc.cjs\"),marker,exit]},env,adapterList:async(...args)=>{observed=await runCovenAdapterList(...args);return observed;}});\nconst elapsedMs=performance.now()-began;const first=existsSync(marker)?JSON.parse(readFileSync(marker,\"utf8\")):null;await sleep(160);const second=existsSync(marker)?JSON.parse(readFileSync(marker,\"utf8\")):null;const survived=availability.state===\"ready\"&&first&&second&&second.seq>first.seq&&!existsSync(exit);const waitStart=performance.now();while(!existsSync(exit)&&performance.now()-waitStart<5000)await sleep(20);const selfDeadlineMarker=existsSync(exit)?JSON.parse(readFileSync(exit,\"utf8\")):null;\nconsole.log(JSON.stringify({platform:process.platform,node:process.version,availability,observed,elapsedMs,first,second,survived:Boolean(survived),selfDeadlineMarker,limits:[\"Only owned Node programs, not installed Coven or its native provider.\",\"Production filesystem inspection used; full executable provenance remains unqualified.\",\"Fresh marker writes prove descendant activity after readiness; a self-deadline marker does not prove kernel reaping.\",\"No numeric PID/group signals; no credentials/user state/provider access.\"]}));assert.equal(Boolean(survived),false,\"readiness must not certify descendant cleanup while owned descendant continues fresh writes\");'''\nfor name,source in [('desc.cjs',desc),('root.cjs',wrapper),('worker.ts',worker)]:(root/name).write_text(source)\nenv={'HOME':str(root/'home'),'COVEN_HOME':str(root/'state'),'COVEN_CAVE_HOME':str(root/'cave'),'COVEN_VAULT_FILE':str(root/'vault.json'),'PATH':'/usr/bin:/bin','LANG':'C','LC_ALL':'C','NODE_ENV':'test'}\np=subprocess.run([shutil.which('node'),'--experimental-strip-types','--import','./scripts/test-alias-register.mjs',str(root/'worker.ts'),str(root)],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=15)\npathlib.Path('/tmp/6303-codex-normal-nativefs.log').write_bytes(p.stdout);pathlib.Path('/tmp/6303-codex-normal-nativefs-reproduction.json').write_text(json.dumps({'root':str(root),'programs':{n:(root/n).read_text() for n in ['desc.cjs','root.cjs','worker.ts']},'environment':env,'exitCode':p.returncode},indent=2)+'\\n');print('owned fixture root',root,'conformance exit',p.returncode);raise SystemExit(p.returncode)\n",
+  "launcherSha256": "f0f5fcae1776610b5dfc8ac9861e2d3bdda329e4aa029618ec56210da27e96cf",
+  "reproduction": {
+    "root": "/tmp/c6303 adapter \u5de5\u5177 pc6fh6wn",
+    "programs": {
+      "desc.cjs": "const fs=require(\"node:fs\");const [marker,exit]=process.argv.slice(2);let seq=0;function write(){const value={seq:++seq,pid:process.pid,mono:process.hrtime.bigint().toString()};fs.writeFileSync(marker+\".next\",JSON.stringify(value));fs.renameSync(marker+\".next\",marker);}write();const tick=setInterval(write,20);setTimeout(()=>{clearInterval(tick);fs.writeFileSync(exit,JSON.stringify({kind:\"self-deadline\",seq,pid:process.pid}));process.exit(0);},3000);",
+      "root.cjs": "const fs=require(\"node:fs\");const {spawn}=require(\"node:child_process\");const [script,marker,exit]=process.argv.slice(2,5);const child=spawn(process.execPath,[script,marker,exit],{env:process.env,stdio:\"ignore\",detached:true});child.unref();const began=performance.now();const poll=setInterval(()=>{if(fs.existsSync(marker)){clearInterval(poll);process.stdout.write(JSON.stringify([{id:\"codex\",available:true}])+\"\\n\");process.exit(0);}if(performance.now()-began>1000){clearInterval(poll);process.exit(2);}},10);",
+      "worker.ts": "import assert from \"node:assert/strict\";import{readFileSync,existsSync}from\"node:fs\";import path from\"node:path\";import{probeCodexRuntimeAvailability,runCovenAdapterList}from\"/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/codex-runtime-availability.ts\";\nconst root=process.argv[2],marker=path.join(root,\"marker.json\"),exit=path.join(root,\"exit.json\");const sleep=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));const env={...process.env};let observed;const began=performance.now();\nconst availability=await probeCodexRuntimeAvailability({launch:{command:process.execPath,fixedArgs:[path.join(root,\"root.cjs\"),path.join(root,\"desc.cjs\"),marker,exit]},env,adapterList:async(...args)=>{observed=await runCovenAdapterList(...args);return observed;}});\nconst elapsedMs=performance.now()-began;const first=existsSync(marker)?JSON.parse(readFileSync(marker,\"utf8\")):null;await sleep(160);const second=existsSync(marker)?JSON.parse(readFileSync(marker,\"utf8\")):null;const survived=availability.state===\"ready\"&&first&&second&&second.seq>first.seq&&!existsSync(exit);const waitStart=performance.now();while(!existsSync(exit)&&performance.now()-waitStart<5000)await sleep(20);const selfDeadlineMarker=existsSync(exit)?JSON.parse(readFileSync(exit,\"utf8\")):null;\nconsole.log(JSON.stringify({platform:process.platform,node:process.version,availability,observed,elapsedMs,first,second,survived:Boolean(survived),selfDeadlineMarker,limits:[\"Only owned Node programs, not installed Coven or its native provider.\",\"Production filesystem inspection used; full executable provenance remains unqualified.\",\"Fresh marker writes prove descendant activity after readiness; a self-deadline marker does not prove kernel reaping.\",\"No numeric PID/group signals; no credentials/user state/provider access.\"]}));assert.equal(Boolean(survived),false,\"readiness must not certify descendant cleanup while owned descendant continues fresh writes\");"
+    },
+    "environment": {
+      "HOME": "/tmp/c6303 adapter \u5de5\u5177 pc6fh6wn/home",
+      "COVEN_HOME": "/tmp/c6303 adapter \u5de5\u5177 pc6fh6wn/state",
+      "COVEN_CAVE_HOME": "/tmp/c6303 adapter \u5de5\u5177 pc6fh6wn/cave",
+      "COVEN_VAULT_FILE": "/tmp/c6303 adapter \u5de5\u5177 pc6fh6wn/vault.json",
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C",
+      "LC_ALL": "C",
+      "NODE_ENV": "test"
+    },
+    "exitCode": 1
+  },
+  "observed": {
+    "platform": "darwin",
+    "node": "v24.22.0",
+    "availability": {
+      "state": "ready",
+      "runner": "codex",
+      "resolvedPath": "/Users/buns/.nvm/versions/node/v24.22.0/bin/node"
+    },
+    "observed": {
+      "exitCode": 0,
+      "stdout": "[{\"id\":\"codex\",\"available\":true}]\n",
+      "stderr": "",
+      "timedOut": false,
+      "outputExceeded": false,
+      "cancelled": false
+    },
+    "elapsedMs": 69.67249999999999,
+    "first": {
+      "seq": 1,
+      "pid": 42263,
+      "mono": "212495062121250"
+    },
+    "second": {
+      "seq": 9,
+      "pid": 42263,
+      "mono": "212495229473875"
+    },
+    "survived": true,
+    "selfDeadlineMarker": {
+      "kind": "self-deadline",
+      "seq": 144,
+      "pid": 42263
+    },
+    "limits": [
+      "Only owned Node programs, not installed Coven or its native provider.",
+      "Production filesystem inspection used; full executable provenance remains unqualified.",
+      "Fresh marker writes prove descendant activity after readiness; a self-deadline marker does not prove kernel reaping.",
+      "No numeric PID/group signals; no credentials/user state/provider access."
+    ]
+  },
+  "conformanceExitCode": 1,
+  "log": "{\"platform\":\"darwin\",\"node\":\"v24.22.0\",\"availability\":{\"state\":\"ready\",\"runner\":\"codex\",\"resolvedPath\":\"/Users/buns/.nvm/versions/node/v24.22.0/bin/node\"},\"observed\":{\"exitCode\":0,\"stdout\":\"[{\\\"id\\\":\\\"codex\\\",\\\"available\\\":true}]\\n\",\"stderr\":\"\",\"timedOut\":false,\"outputExceeded\":false,\"cancelled\":false},\"elapsedMs\":69.67249999999999,\"first\":{\"seq\":1,\"pid\":42263,\"mono\":\"212495062121250\"},\"second\":{\"seq\":9,\"pid\":42263,\"mono\":\"212495229473875\"},\"survived\":true,\"selfDeadlineMarker\":{\"kind\":\"self-deadline\",\"seq\":144,\"pid\":42263},\"limits\":[\"Only owned Node programs, not installed Coven or its native provider.\",\"Production filesystem inspection used; full executable provenance remains unqualified.\",\"Fresh marker writes prove descendant activity after readiness; a self-deadline marker does not prove kernel reaping.\",\"No numeric PID/group signals; no credentials/user state/provider access.\"]}\nnode:internal/modules/run_main:107\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: readiness must not certify descendant cleanup while owned descendant continues fresh writes\n\ntrue !== false\n\n    at file:///private/tmp/c6303%20adapter%20%E5%B7%A5%E5%85%B7%20pc6fh6wn/worker.ts:5:541 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: true,\n  expected: false,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v24.22.0\n",
+  "qualificationDelta": "Removed the supplied covenProbe/statFile override; production launchability filesystem inspection runs unchanged. All subprocess work remains the actual adapter helper on owned Node programs.",
+  "limits": [
+    "No installed Coven/native provider qualification or general executable-provenance guarantee.",
+    "Actual Darwin only; Windows not executed.",
+    "Self-deadline marker observed, kernel reaping unproven; no numeric PID/group signals.",
+    "Adapter availability truth is separate from descendant quiescence; no product repair or native approval implied."
+  ],
+  "review": "Artifact reviewer verified removal of filesystem override and current/launcher/prior receipt hashes; no important defect found. No reviewer execution or edits."
+}

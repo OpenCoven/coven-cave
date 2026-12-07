@@ -1,0 +1,239 @@
+{
+  "status": "scanner-repaired-current-registration-incomplete-proof",
+  "registration": {
+    "obligations": 68929,
+    "sourceUnits": 4838,
+    "wrappers": 11158,
+    "analysisLimitRows": 0,
+    "explicitReviews": 64,
+    "renewedSourceOnlyWitnesses": 17,
+    "runtimeDimensionsPromoted": 0,
+    "changedPriorRuntimeBindings": 0,
+    "unverified": 68912,
+    "invalid": [],
+    "drift": {
+      "missing": 0,
+      "changed": 0,
+      "removed": 0
+    },
+    "newWrapperId": "src/app/api/changes/route.ts:151:10:call:1",
+    "manifestSha256": "2df7c71513b0fe0ce1596b92abda335ad39a8988f979408ece4410f0e3b048b8"
+  },
+  "registrationSource": "import fs from'node:fs';import assert from'node:assert/strict';import{createHash}from'node:crypto';import{unpackInventory,packInventory,discoverBoundaries,auditContracts,CONTRACT_DIMENSIONS}from'/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.mjs';\nconst root=process.cwd(),manifest=root+'/scripts/process-boundary-inventory.json',before=JSON.parse(fs.readFileSync(manifest)),old=new Map(unpackInventory(before).map(r=>[r.id,r])),rows=unpackInventory(JSON.parse(fs.readFileSync('/tmp/6303-callback-fresh.json'))),byId=new Map(rows.map(r=>[r.id,r])),sha=b=>createHash('sha256').update(b).digest('hex');assert.equal(Object.keys(before.contracts).length,63);for(const r of rows)delete r.contract;let changed=0;\nconst witnessPath='docs/superpowers/evidence/2026-10-31-callback-graph-source-witnesses.json',witnessBytes=fs.readFileSync(root+'/'+witnessPath),witness=JSON.parse(witnessBytes),witnessRows=new Map(witness.records.map(r=>[r.id,r]));for(const[f,h]of Object.entries(witness.sourceSha256))assert.equal(sha(fs.readFileSync(root+'/'+f)),h);\nfor(const[id,c]of Object.entries(before.contracts)){const r=byId.get(id),p=old.get(id);assert.ok(r,'Retain explicit site '+id);if(c.status==='verified'){const proof=witnessRows.get(id);assert.ok(proof);assert.equal(r.file,p.file);assert.equal(r.sourceHash,proof.sourceHash);assert.equal(r.dependencyHash,proof.dependencyHash);r.contract={...c,reviewedSourceHash:r.sourceHash,reviewedDependencyHash:r.dependencyHash,historicalClassificationEvidence:c.classificationEvidence,classificationEvidence:{...c.classificationEvidence,receipt:witnessPath,receiptSha256:sha(witnessBytes),command:'node /tmp/6303-theme-sync-witness.mjs && node /tmp/6303-literal-batch-witness.mjs && node /tmp/6303-type-erasure-review.mjs'}};}else if(p.sourceHash!==r.sourceHash||p.dependencyHash!==r.dependencyHash||p.capability!==r.capability){changed++;r.contract={status:'unverified',owner:c.owner,boundaryId:c.boundaryId,candidateSourceHash:r.sourceHash,candidateDependencyHash:r.dependencyHash,historicalContract:c,reason:'Discovery summary/source context changed after callback graph repair; prior support is historical and no dimension is promoted.',dimensions:Object.fromEntries(CONTRACT_DIMENSIONS.map(d=>[d,{status:'unverified',reason:'Complete '+d+' qualification remains unresolved under the refreshed discovery context.'}]))};}else r.contract=c;}\nconst receipt='docs/superpowers/evidence/2026-10-31-git-long-delegation-counterexample.json',e=JSON.parse(fs.readFileSync(root+'/'+receipt)),r=rows.find(r=>r.file==='src/app/api/changes/route.ts'&&r.line===151&&r.column===10&&r.kind==='call');assert.ok(r);assert.equal(r.capability,'local-wrapper:Identifier => child_process.spawn');assert.ok(!r.contract);for(const[f,h]of Object.entries(e.sourceSha256))assert.equal(sha(fs.readFileSync(root+'/'+f)),h);e.records=[{id:r.id,file:r.file,sourceHash:r.sourceHash,dependencyHash:r.dependencyHash}];fs.writeFileSync(root+'/'+receipt,JSON.stringify(e,null,2)+'\\n');r.contract={status:'unverified',boundaryId:'changes-git-long-wrapper',owner:'session:01a18246-6c55-7db3-be82-422e99b714fe',candidateSourceHash:r.sourceHash,candidateDependencyHash:r.dependencyHash,reason:'Exact-source controlled wrapper propagates late-success defect; discovery now records this delegated process call.',supportingEvidence:{receipt,receiptSha256:sha(fs.readFileSync(root+'/'+receipt)),command:e.command.join(' '),platform:'Controlled exact-source wrapper on Darwin; no Git or native Windows execution'},dimensions:Object.fromEntries(CONTRACT_DIMENSIONS.map(d=>[d,{status:'unverified',reason:'Full '+d+' contract is not established by this conditional wrapper reproduction; primitive runner and caller scope remain independently unresolved.'}]))};\nconst packed=packInventory(rows);assert.equal(Object.keys(packed.contracts).length,64);const files=packed.files;delete packed.files;const header=JSON.stringify(packed,null,2);fs.writeFileSync(manifest,header.slice(0,-2)+',\\n  \"files\": {\\n'+Object.entries(files).map(([f,v])=>'    '+JSON.stringify(f)+':'+JSON.stringify(v)).join(',\\n')+'\\n  }\\n}\\n');const actual=discoverBoundaries(root),audit=auditContracts(actual,unpackInventory(JSON.parse(fs.readFileSync(manifest))),{evidenceRoot:root});assert.equal(audit.invalid.length,0);assert.ok(Object.values(audit.drift).every(v=>v.length===0));const summary={obligations:actual.length,sourceUnits:Object.keys(files).length,wrappers:actual.filter(r=>r.capability.startsWith('local-wrapper:')).length,analysisLimitRows:actual.filter(r=>r.capability==='javascript-wrapper-analysis-limit').length,explicitReviews:64,renewedSourceOnlyWitnesses:17,runtimeDimensionsPromoted:0,changedPriorRuntimeBindings:changed,unverified:audit.unverified.length,invalid:audit.invalid,drift:Object.fromEntries(Object.entries(audit.drift).map(([k,v])=>[k,v.length])),newWrapperId:r.id,manifestSha256:sha(fs.readFileSync(manifest))};fs.writeFileSync('/tmp/6303-callback-graph-registration-summary.json',JSON.stringify(summary,null,2)+'\\n');console.log(JSON.stringify(summary));\n",
+  "proofFinalizationSource": "import fs from'node:fs';import assert from'node:assert/strict';import{createHash}from'node:crypto';import{unpackInventory,discoverBoundaries,auditContracts}from'/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/scripts/process-boundary-inventory.mjs';const root=process.cwd(),name='docs/superpowers/evidence/2026-10-31-callback-graph-source-witnesses.json',w=JSON.parse(fs.readFileSync(name));w.reproductionSources=Object.fromEntries(['/tmp/6303-theme-sync-witness.mjs','/tmp/6303-literal-batch-witness.mjs','/tmp/6303-type-erasure-review.mjs'].map(p=>[p,fs.readFileSync(p,'utf8')]));fs.writeFileSync(name,JSON.stringify(w,null,2)+'\\n');const sha=b=>createHash('sha256').update(b).digest('hex'),digest=sha(fs.readFileSync(name)),manifest='scripts/process-boundary-inventory.json',d=JSON.parse(fs.readFileSync(manifest));let n=0;for(const c of Object.values(d.contracts))if(c.classificationEvidence?.receipt===name){c.classificationEvidence.receiptSha256=digest;n++;}assert.equal(n,17);const files=d.files;delete d.files;const header=JSON.stringify(d,null,2);fs.writeFileSync(manifest,header.slice(0,-2)+',\\n  \"files\": {\\n'+Object.entries(files).map(([f,v])=>'    '+JSON.stringify(f)+':'+JSON.stringify(v)).join(',\\n')+'\\n  }\\n}\\n');const rows=discoverBoundaries(root),audit=auditContracts(rows,unpackInventory(JSON.parse(fs.readFileSync(manifest))),{evidenceRoot:root});assert.equal(audit.invalid.length,0);assert.equal(audit.unverified.length,68912);assert.ok(Object.values(audit.drift).every(a=>a.length===0));const summary=JSON.parse(fs.readFileSync('/tmp/6303-callback-graph-registration-summary.json'));summary.manifestSha256=sha(fs.readFileSync(manifest));fs.writeFileSync('/tmp/6303-callback-graph-registration-summary.json',JSON.stringify(summary,null,2)+'\\n');console.log(JSON.stringify({obligations:rows.length,unverified:audit.unverified.length,invalid:audit.invalid,drift:Object.fromEntries(Object.entries(audit.drift).map(([k,v])=>[k,v.length])),renewedWitnessBindings:n,manifestSha256:summary.manifestSha256}));\n",
+  "finalBindingAudit": {
+    "obligations": 68929,
+    "unverified": 68912,
+    "invalid": [],
+    "drift": {
+      "missing": 0,
+      "changed": 0,
+      "removed": 0
+    },
+    "renewedWitnessBindings": 17,
+    "manifestSha256": "2df7c71513b0fe0ce1596b92abda335ad39a8988f979408ece4410f0e3b048b8"
+  },
+  "gates": [
+    {
+      "name": "coverage",
+      "command": [
+        "node",
+        "/tmp/6303-coverage-index-callback-graph.mjs"
+      ],
+      "exitCode": 0,
+      "expected": 0
+    },
+    {
+      "name": "check",
+      "command": [
+        "node",
+        "scripts/process-boundary-inventory.mjs",
+        "--check",
+        "scripts/process-boundary-inventory.json"
+      ],
+      "exitCode": 0,
+      "expected": 0
+    },
+    {
+      "name": "proof",
+      "command": [
+        "node",
+        "scripts/process-boundary-inventory.mjs",
+        "--require-proof",
+        "scripts/process-boundary-inventory.json"
+      ],
+      "exitCode": 1,
+      "expected": 1
+    }
+  ],
+  "finalGates": [
+    {
+      "name": "coverage-final",
+      "command": [
+        "node",
+        "/tmp/6303-coverage-index-callback-graph.mjs"
+      ],
+      "exitCode": 0,
+      "expected": 0
+    },
+    {
+      "name": "proof-final",
+      "command": [
+        "node",
+        "scripts/process-boundary-inventory.mjs",
+        "--require-proof",
+        "scripts/process-boundary-inventory.json"
+      ],
+      "exitCode": 1,
+      "expected": 1
+    }
+  ],
+  "registrationCheckOutput": "{\n  \"discovered\": 68929,\n  \"invalid\": [],\n  \"unverified\": 68912,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-and-receipt-binding-only; execution and behavioral truth require independent review\"\n}\n",
+  "strictProofOutput": "{\n  \"discovered\": 68929,\n  \"invalid\": [],\n  \"unverified\": 68912,\n  \"drift\": {\n    \"missing\": [],\n    \"changed\": [],\n    \"removed\": []\n  },\n  \"proof\": \"record-and-receipt-binding-only; execution and behavioral truth require independent review\"\n}\n",
+  "coverageSummary": {
+    "totals": {
+      "obligations": 68929,
+      "sourceUnits": 4838,
+      "explicitReviews": 64,
+      "verifiedSourceOnlyNonBoundaries": 17
+    },
+    "families": [
+      {
+        "family": "c-operation",
+        "obligations": 13,
+        "units": 1,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "javascript-ambient-call",
+        "obligations": 853,
+        "units": 343,
+        "explicitReviews": 3,
+        "verified": 0
+      },
+      {
+        "family": "javascript-local-wrapper",
+        "obligations": 11158,
+        "units": 1046,
+        "explicitReviews": 2,
+        "verified": 0
+      },
+      {
+        "family": "javascript-node-endpoint-operation",
+        "obligations": 431,
+        "units": 61,
+        "explicitReviews": 3,
+        "verified": 0
+      },
+      {
+        "family": "javascript-process-member-or-composite",
+        "obligations": 1,
+        "units": 1,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "javascript-process-primitive",
+        "obligations": 549,
+        "units": 241,
+        "explicitReviews": 35,
+        "verified": 0
+      },
+      {
+        "family": "non-call-capability-import",
+        "obligations": 345,
+        "units": 297,
+        "explicitReviews": 2,
+        "verified": 0
+      },
+      {
+        "family": "non-call-data-review",
+        "obligations": 16,
+        "units": 16,
+        "explicitReviews": 16,
+        "verified": 16
+      },
+      {
+        "family": "non-call-dynamic-load",
+        "obligations": 40,
+        "units": 26,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "non-call-escape",
+        "obligations": 5230,
+        "units": 760,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "non-call-module-review",
+        "obligations": 8322,
+        "units": 3461,
+        "explicitReviews": 1,
+        "verified": 1
+      },
+      {
+        "family": "non-call-source-review",
+        "obligations": 37535,
+        "units": 4423,
+        "explicitReviews": 2,
+        "verified": 0
+      },
+      {
+        "family": "other-call-unresolved",
+        "obligations": 347,
+        "units": 122,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "powershell-operation",
+        "obligations": 1180,
+        "units": 5,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "python-capability-operation",
+        "obligations": 28,
+        "units": 5,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "rust-operation",
+        "obligations": 547,
+        "units": 43,
+        "explicitReviews": 0,
+        "verified": 0
+      },
+      {
+        "family": "shell-operation",
+        "obligations": 2334,
+        "units": 18,
+        "explicitReviews": 0,
+        "verified": 0
+      }
+    ],
+    "javascriptProcessPrimitiveUnits": 241,
+    "javascriptProcessPrimitiveSites": 549,
+    "explicitPrimitiveSites": 35
+  },
+  "previousCounts": {
+    "obligations": 65811,
+    "wrappers": 9459,
+    "sourceUnits": 4838,
+    "sourceOnlyPositives": 17
+  },
+  "limits": [
+    "All 63 prior explicit records are preserved; seventeen source-only witness bindings renewed from actual inspections. No runtime dimension is promoted.",
+    "The new gitLong wrapper record has current controlled counterexample support; its underlying runtime defect is not repaired.",
+    "Native parser requirement and controlled test success are scoped scanner evidence; hosted CI, semantic exhaustiveness and Windows acceptance remain unverified."
+  ],
+  "localScannerImplementation": true,
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

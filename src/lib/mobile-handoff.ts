@@ -119,7 +119,9 @@ function processIsAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return nodeErrorCode(error) === "EPERM";
+    // Recovery needs proof of absence. Permission and unknown probe failures
+    // must preserve the owner's lease rather than authorize reclamation.
+    return nodeErrorCode(error) !== "ESRCH";
   }
 }
 
@@ -144,39 +146,48 @@ type RecoverStaleTailscaleServeLeaseOptions = {
 async function acquireTailscaleServeReclamationFence():
   Promise<TailscaleServeReclamationFence | null> {
   return new Promise((resolve) => {
+    const started = performance.now();
+    const controller = new AbortController();
     const server = createServer();
+    // The listener is a lock, not a protocol endpoint. An accepted idle client
+    // must not keep release() waiting after the listening handle is closed.
+    server.on("connection", (socket) => socket.destroy());
     let settled = false;
+    const closeOwnedServer = () => {
+      try { server.close(); } catch { /* A pending bind may have no listener. */ }
+    };
     const finish = (value: TailscaleServeReclamationFence | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (value === null) {
+        controller.abort();
+        closeOwnedServer();
+      }
       resolve(value);
     };
-    const timer = setTimeout(() => {
-      try {
-        server.close();
-      } catch {
-        // A bind that has not completed has no listener to close yet.
-      }
-      finish(null);
-    }, TAILSCALE_SERVE_RECLAMATION_TIMEOUT_MS);
+    const timer = setTimeout(() => finish(null), TAILSCALE_SERVE_RECLAMATION_TIMEOUT_MS);
     server.once("error", () => finish(null));
-    server.listen({
-      host: "127.0.0.1",
-      port: TAILSCALE_SERVE_RECLAMATION_PORT,
-      exclusive: true,
-    }, () => {
-      if (settled) {
-        server.close();
-        return;
-      }
-      server.unref();
-      finish({
-        release: () => new Promise<void>((released) => {
-          server.close(() => released());
-        }),
+    try {
+      server.listen({
+        host: "127.0.0.1",
+        port: TAILSCALE_SERVE_RECLAMATION_PORT,
+        exclusive: true,
+        signal: controller.signal,
+      }, () => {
+        if (settled) { closeOwnedServer(); return; }
+        if (performance.now() - started >= TAILSCALE_SERVE_RECLAMATION_TIMEOUT_MS) {
+          finish(null);
+          return;
+        }
+        server.unref();
+        finish({
+          release: () => new Promise<void>((released) => {
+            server.close(() => released());
+          }),
+        });
       });
-    });
+    } catch { finish(null); }
   });
 }
 
@@ -1063,7 +1074,45 @@ export function tailscaleBin() {
   return cachedTailscaleBin;
 }
 
-export function tailscaleSpawnEnv(): NodeJS.ProcessEnv {
+const TAILSCALE_STATUS_ENV_KEYS = [
+  "PATH", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USER", "USERNAME", "LOGNAME",
+  "SystemRoot", "WINDIR", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR",
+  "LANG", "LC_ALL", "LC_CTYPE", "TERM",
+] as const;
+
+/** Status needs OS/profile settings, not provider keys or shell startup files. */
+function tailscaleStatusEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const windows = process.platform === "win32";
+  const canonical = new Map(TAILSCALE_STATUS_ENV_KEYS.map((key) => [windows ? key.toUpperCase() : key, key]));
+  // Next's ProcessEnv augmentation assumes NODE_ENV; native utilities do not
+  // need that server mode. Keep a null-prototype OS-settings dictionary.
+  const env = Object.create(null) as NodeJS.ProcessEnv;
+  for (const key of Object.keys(source)) {
+    const name = canonical.get(windows ? key.toUpperCase() : key);
+    if (!name) continue;
+    const value = source[key];
+    if (typeof value !== "string") continue;
+    if (Object.hasOwn(env, name) && env[name] !== value) throw new Error("ambiguous Tailscale system environment");
+    env[name] = value;
+  }
+  const inherited = env.PATH?.split(path.delimiter) ?? [];
+  const parts = windows ? inherited : [
+    TAILSCALE_APP_DIR, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", ...inherited,
+  ];
+  const seen = new Set<string>();
+  env.PATH = parts.filter((part) => {
+    const identity = windows ? part.toLowerCase() : part;
+    if (!part || seen.has(identity)) return false;
+    seen.add(identity);
+    return true;
+  }).join(path.delimiter);
+  env.TERM = env.TERM?.trim() ? env.TERM : "dumb";
+  return env;
+}
+
+export function tailscaleSpawnEnv(options: { purpose?: "status-probe" } = {}): NodeJS.ProcessEnv {
+  if (options.purpose === "status-probe") return tailscaleStatusEnvironment(process.env);
+
   if (cachedTailscalePath === null) {
     const delimiter = path.delimiter;
     const fromShell = loginShellPath();

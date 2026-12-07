@@ -1,0 +1,188 @@
+{
+  "status": "actual-native-owner-eof-drain-counterexample",
+  "caveBase": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "dependencyPin": "aa68f73ced5c921c59d4ffb9ffa989c6b13941ce",
+  "binarySha256": "761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97",
+  "fixtureSha256": "11b9093ed8696e401e0e93efc734b606759b7275f8e0536b8890ca6605345ad1",
+  "buildReceipt": "2026-10-30-existing-supervisor-native-baseline-macos.json",
+  "sources": {
+    "6303-existing-provider-drain.c": {
+      "sha256": "3bff7f8f075dc9945ca9f622d25ab69e5a4524bfbc8dc2dd7b61a24939a1e7e0",
+      "content": "#include <unistd.h>\n#include <fcntl.h>\n#include <poll.h>\n#include <time.h>\n#include <errno.h>\n#include <string.h>\nstatic double seconds(void) { struct timespec t; if(clock_gettime(CLOCK_MONOTONIC,&t)) return -1; return t.tv_sec+t.tv_nsec/1e9; }\nint main(int argc,char**argv) {\n  if(argc!=4 || (strcmp(argv[3],\"close\") && strcmp(argv[3],\"hold\"))) return 41;\n  int ready[2]; if(pipe(ready)) return 42;\n  pid_t child=fork();if(child==-1)return 43;\n  if(child==0) {\n    close(ready[0]);if(setsid()==-1)_exit(44);\n    int control=open(argv[1],O_RDWR|O_NONBLOCK|O_NOFOLLOW);\n    int reply=open(argv[2],O_RDWR|O_NONBLOCK|O_NOFOLLOW);\n    if(control==-1||reply==-1)_exit(45);\n    close(0);if(!strcmp(argv[3],\"close\")){close(1);close(2);}\n    if(write(ready[1],\"r\",1)!=1)_exit(46);close(ready[1]);\n    double begin=seconds();if(begin<0)_exit(47);\n    for (;;) {\n      double now=seconds();if(now<begin||now-begin>=5)break;\n      struct pollfd p={.fd=control,.events=POLLIN};\n      if(poll(&p,1,20)>0&&(p.revents&POLLIN)) {\n        char command;if(read(control,&command,1)!=1)continue;\n        if(command=='p') {if(write(reply,\"a\",1)!=1)break;}\n        if(command=='q') {write(reply,\"q\",1);break;}\n      }\n    }\n    close(control);close(reply);_exit(0);\n  }\n  close(ready[1]);char byte;ssize_t count;\n  do {count=read(ready[0],&byte,1);} while(count==-1&&errno==EINTR);\n  close(ready[0]);return count==1&&byte=='r'?0:48;\n}\n"
+    },
+    "6303-run-existing-provider-drain-qualified.py": {
+      "sha256": "ef6b5de038d4614aef526c4a4935866ecacccff725fa0f0324550af0d59bc822",
+      "content": "from pathlib import Path\nimport os,json,subprocess,selectors,time,hashlib,tempfile,re\nprofile=json.loads(Path('/tmp/6303-existing-native-build-profile.json').read_text());assert profile['status']=='built';root=Path(profile['root']);binary=root/'target/debug/coven';assert hashlib.sha256(binary.read_bytes()).hexdigest()=='761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97'\ngrace_source=Path('/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-session.ts')\ngrace_ms=int(re.search(r'COPILOT_PROCESS_TERMINATION_GRACE_MS = (\\d+);',grace_source.read_text()).group(1))\nfixture=root/'owned-drain-fixture';subprocess.run(['/usr/bin/clang','-Wall','-Wextra','-Werror','/tmp/6303-existing-provider-drain.c','-o',str(fixture)],env=profile['env'],check=True)\ndef run(mode):\n case=Path(tempfile.mkdtemp(prefix='runtime-drain-'+mode+'-',dir=root))\n for name in ['home','state','tmp']:(case/name).mkdir(mode=0o700)\n for name in ['control','reply']:os.mkfifo(case/name,0o600)\n control=os.open(case/'control',os.O_RDWR|os.O_NONBLOCK);reply=os.open(case/'reply',os.O_RDWR|os.O_NONBLOCK)\n env={'HOME':str(case/'home'),'COVEN_HOME':str(case/'state'),'TMPDIR':str(case/'tmp')+'/', 'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','LANG':'C','LC_ALL':'C'}\n request={'version':1,'program':str(fixture),'args':[str(case/'control'),str(case/'reply'),mode],'cwd':str(case)}\n child=subprocess.Popen([str(binary),'process-supervisor','--protocol','coven.process-supervisor.v1'],cwd=case,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)\n selector=selectors.DefaultSelector();buffers={'stdout':bytearray(),'stderr':bytearray()};begin=time.monotonic();result={'mode':mode,'request':request,'env':env}\n for name in buffers:\n  stream=getattr(child,name);os.set_blocking(stream.fileno(),False);selector.register(stream,selectors.EVENT_READ,name)\n def pump(duration):\n  deadline=time.monotonic()+duration\n  while time.monotonic()<deadline:\n   for key,_ in selector.select(min(.01,max(0,deadline-time.monotonic()))):\n    chunk=os.read(key.fileobj.fileno(),65536)\n    if not chunk:selector.unregister(key.fileobj);continue\n    buffers[key.data].extend(chunk)\n    if len(buffers[key.data])>65536:raise ValueError('Fixture output cap')\n   if not selector.get_map() and child.poll() is not None:return\n def response(expected):\n  deadline=time.monotonic()+1\n  while time.monotonic()<deadline:\n   try:\n    value=os.read(reply,1)\n    if value:return value==expected\n   except BlockingIOError:pass\n   time.sleep(.001)\n  return False\n try:\n  child.stdin.write((json.dumps(request)+'\\n').encode());child.stdin.flush()\n  ready_deadline=time.monotonic()+2\n  while b'\\n' not in buffers['stderr'] and time.monotonic()<ready_deadline:pump(.01)\n  first=bytes(buffers['stderr']).split(b'\\n',1)[0];assert first.startswith(b'COVEN_PROCESS_SUPERVISOR_V1 '),first\n  assert json.loads(first.split(b' ',1)[1])['event']=='ready'\n  os.write(control,b'p');assert response(b'a'),'Descendant readiness pulse'\n  if mode=='close':\n   pump(2);assert child.poll()==0,'Closed-stream control must finish normally'\n   os.write(control,b'p');assert response(b'a');result['aliveAfterNormalExit']=True\n  else:\n   pump(.15);assert child.poll() is None,'Held-stream provider unexpectedly finished'\n   eof_at=time.monotonic();child.stdin.close();pump(grace_ms/1000+.05)\n   result['ownerEofObservationSeconds']=time.monotonic()-eof_at\n   result['runningAfterOwnerEofWindow']=child.poll() is None\n   os.write(control,b'p');result['descendantAnsweredAfterOwnerEof']=response(b'a')\n   assert result['runningAfterOwnerEofWindow'] and result['descendantAnsweredAfterOwnerEof'],result\n  quit_at=time.monotonic();os.write(control,b'q');result['controlledQuitAcknowledged']=response(b'q');assert result['controlledQuitAcknowledged']\n  pump(2);result['exitCode']=child.wait(timeout=1);result['secondsFromQuitToProviderExit']=time.monotonic()-quit_at\n  result['elapsedSeconds']=time.monotonic()-begin;result['stdout']=buffers['stdout'].decode();result['stderr']=buffers['stderr'].decode();assert result['exitCode']==0,result\n finally:\n  os.write(control,b'q')\n  if not child.stdin.closed:child.stdin.close()\n  selector.close();os.close(control);os.close(reply)\n  if child.poll() is None:child.kill();child.wait(timeout=2)\n result['runtimeStateEntries']={n:sorted(str(f.relative_to(case/n)) for f in (case/n).rglob('*')) for n in ['home','state','tmp']};assert all(not v for v in result['runtimeStateEntries'].values())\n return result\nresults=[run('close'),run('hold')];report={'binarySha256':hashlib.sha256(binary.read_bytes()).hexdigest(),'fixtureSha256':hashlib.sha256(fixture.read_bytes()).hexdigest(),'cases':results,'callerGraceMs':grace_ms,'callerGraceSource':str(grace_source),'callerGraceSourceSha256':hashlib.sha256(grace_source.read_bytes()).hexdigest()}\nPath('/tmp/6303-existing-provider-drain-qualified-result.json').write_text(json.dumps(report,indent=2)+'\\n');print(json.dumps({'closeCaseExit':results[0]['exitCode'],'holdCaseRunningAfterOwnerEof':results[1]['runningAfterOwnerEofWindow'],'descendantAnsweredAfterOwnerEof':results[1]['descendantAnsweredAfterOwnerEof'],'holdCaseExitAfterQuit':results[1]['exitCode'],'boundedDrainAcceptance':False}))\n"
+    }
+  },
+  "firstObservation": {
+    "command": "python3 /tmp/6303-run-existing-provider-drain.py",
+    "exitCode": 0,
+    "stdout": "{\"closeCaseExit\": 0, \"holdCaseRunningAfterOwnerEof\": true, \"descendantAnsweredAfterOwnerEof\": true, \"holdCaseExitAfterQuit\": 0, \"boundedDrainAcceptance\": false}\n",
+    "result": {
+      "binarySha256": "761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97",
+      "fixtureSha256": "11b9093ed8696e401e0e93efc734b606759b7275f8e0536b8890ca6605345ad1",
+      "cases": [
+        {
+          "mode": "close",
+          "request": {
+            "version": 1,
+            "program": "/tmp/6303-existing-provider-qux0ql5r/owned-drain-fixture",
+            "args": [
+              "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-l8ryq93x/control",
+              "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-l8ryq93x/reply",
+              "close"
+            ],
+            "cwd": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-l8ryq93x"
+          },
+          "env": {
+            "HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-l8ryq93x/home",
+            "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-l8ryq93x/state",
+            "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-l8ryq93x/tmp/",
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "LANG": "C",
+            "LC_ALL": "C"
+          },
+          "aliveAfterNormalExit": true,
+          "controlledQuitAcknowledged": true,
+          "exitCode": 0,
+          "secondsFromQuitToProviderExit": 0.012399790983181447,
+          "elapsedSeconds": 0.17799112500506453,
+          "stdout": "",
+          "stderr": "COVEN_PROCESS_SUPERVISOR_V1 {\"event\":\"ready\",\"protocol\":\"coven.process-supervisor.v1\"}\n",
+          "runtimeStateEntries": {
+            "home": [],
+            "state": [],
+            "tmp": []
+          }
+        },
+        {
+          "mode": "hold",
+          "request": {
+            "version": 1,
+            "program": "/tmp/6303-existing-provider-qux0ql5r/owned-drain-fixture",
+            "args": [
+              "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-wt2358ua/control",
+              "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-wt2358ua/reply",
+              "hold"
+            ],
+            "cwd": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-wt2358ua"
+          },
+          "env": {
+            "HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-wt2358ua/home",
+            "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-wt2358ua/state",
+            "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-wt2358ua/tmp/",
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "LANG": "C",
+            "LC_ALL": "C"
+          },
+          "ownerEofObservationSeconds": 0.3006256249791477,
+          "runningAfterOwnerEofWindow": true,
+          "descendantAnsweredAfterOwnerEof": true,
+          "controlledQuitAcknowledged": true,
+          "exitCode": 0,
+          "secondsFromQuitToProviderExit": 0.0017053330084308982,
+          "elapsedSeconds": 0.47796912500052713,
+          "stdout": "",
+          "stderr": "COVEN_PROCESS_SUPERVISOR_V1 {\"event\":\"ready\",\"protocol\":\"coven.process-supervisor.v1\"}\n",
+          "runtimeStateEntries": {
+            "home": [],
+            "state": [],
+            "tmp": []
+          }
+        }
+      ]
+    },
+    "scope": "Initial300ms owner-EOF observation; qualified run expands observation to actual Cave400ms grace plus50ms, without relaxing a passing criterion."
+  },
+  "qualification": {
+    "command": "python3 /tmp/6303-run-existing-provider-drain-qualified.py",
+    "exitCode": 0,
+    "stdout": "{\"closeCaseExit\": 0, \"holdCaseRunningAfterOwnerEof\": true, \"descendantAnsweredAfterOwnerEof\": true, \"holdCaseExitAfterQuit\": 0, \"boundedDrainAcceptance\": false}\n",
+    "result": {
+      "binarySha256": "761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97",
+      "fixtureSha256": "11b9093ed8696e401e0e93efc734b606759b7275f8e0536b8890ca6605345ad1",
+      "cases": [
+        {
+          "mode": "close",
+          "request": {
+            "version": 1,
+            "program": "/tmp/6303-existing-provider-qux0ql5r/owned-drain-fixture",
+            "args": [
+              "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-3e2bv0et/control",
+              "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-3e2bv0et/reply",
+              "close"
+            ],
+            "cwd": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-3e2bv0et"
+          },
+          "env": {
+            "HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-3e2bv0et/home",
+            "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-3e2bv0et/state",
+            "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-close-3e2bv0et/tmp/",
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "LANG": "C",
+            "LC_ALL": "C"
+          },
+          "aliveAfterNormalExit": true,
+          "controlledQuitAcknowledged": true,
+          "exitCode": 0,
+          "secondsFromQuitToProviderExit": 0.012798874988220632,
+          "elapsedSeconds": 0.07754379100515507,
+          "stdout": "",
+          "stderr": "COVEN_PROCESS_SUPERVISOR_V1 {\"event\":\"ready\",\"protocol\":\"coven.process-supervisor.v1\"}\n",
+          "runtimeStateEntries": {
+            "home": [],
+            "state": [],
+            "tmp": []
+          }
+        },
+        {
+          "mode": "hold",
+          "request": {
+            "version": 1,
+            "program": "/tmp/6303-existing-provider-qux0ql5r/owned-drain-fixture",
+            "args": [
+              "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-1fckk7zc/control",
+              "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-1fckk7zc/reply",
+              "hold"
+            ],
+            "cwd": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-1fckk7zc"
+          },
+          "env": {
+            "HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-1fckk7zc/home",
+            "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-1fckk7zc/state",
+            "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/runtime-drain-hold-1fckk7zc/tmp/",
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "LANG": "C",
+            "LC_ALL": "C"
+          },
+          "ownerEofObservationSeconds": 0.4504010000091512,
+          "runningAfterOwnerEofWindow": true,
+          "descendantAnsweredAfterOwnerEof": true,
+          "controlledQuitAcknowledged": true,
+          "exitCode": 0,
+          "secondsFromQuitToProviderExit": 0.0042558749846648425,
+          "elapsedSeconds": 0.6425886249926407,
+          "stdout": "",
+          "stderr": "COVEN_PROCESS_SUPERVISOR_V1 {\"event\":\"ready\",\"protocol\":\"coven.process-supervisor.v1\"}\n",
+          "runtimeStateEntries": {
+            "home": [],
+            "state": [],
+            "tmp": []
+          }
+        }
+      ],
+      "callerGraceMs": 400,
+      "callerGraceSource": "/Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/flow-copilot-session.ts",
+      "callerGraceSourceSha256": "49028d781d0f9a8dd044614dea06a59f47c2177e6fd55e0e4f4c2b1b84211768"
+    },
+    "scope": "Same compiled target and provider, differing only descendant close/hold standard-stream mode and owned per-case directories. Closed-stream control exits0 while descendant still responds. Holding-stream variant remains running for450ms after owner stdin closes and responds to a fresh FIFO pulse; own quit releases streams and native exits0 about4ms later."
+  },
+  "limits": [
+    "Observed EOF first-phase exceeds source-bound Cave default400ms grace; not a test of its later TERM fallback or total user-cancel behavior.",
+    "No unconditional timing claim under every host load; monotonic measured observations and static native unbounded-join review corroborate the gap.",
+    "Harness sends no signals on successful paths. Own fixed descendant has5second lifetime and controlled quit; kernel descendant exit/reap is not measured or claimed.",
+    "No native/daemon source edit, installed/shipped artifact change, user-state/credential/trust/protection mutation or foreign worktree edit.",
+    "No complete native containment/terminal receipt, actual Windows/Linux acceptance, or repair of Cave identity/normal-result regressions."
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "sourceSha256": {
+    "src/lib/voice/bounded-json.ts": "8f41d2ff247b37021b24a94a07a5b90590769388f9dc7e97b9d99c882ef197e5",
+    "src/lib/server/api-security.ts": "eba42a64e7cc358af9fb5d77854bcbcbd02ff50c8f68a98187c18fa048046588",
+    "scripts/process-boundary-inventory.json": "e0102e97d794e39b1a1da1f98521bcb1b505aa2ddfe8ec677d70dc93774d3cd4",
+    "docs/superpowers/evidence/2026-10-30-body-early-cancellation-macos.json": "3b5c07e80eb1fe73a323a303ec50fd56000ee0b1615db123ed9191bb2edead37"
+  },
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 65531,
+      "invalid": [],
+      "unverified": 65515,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 65531,
+      "invalid": [],
+      "unverified": 65515,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "units": 4823,
+  "wrapperRecords": 9424,
+  "explicitContracts": 32,
+  "verifiedSourceOnly": 16,
+  "unverifiedRuntimeAndDiscovery": 16,
+  "newExplicitReview": "src/lib/voice/bounded-json.ts:1:1:source-review:1",
+  "limits": "Whole-file discovery remains unresolved. No runtime dimension, callback-capable helper or source-review obligation is promoted by these receipts."
+}

@@ -61,7 +61,7 @@ function server(routes: Record<string, Route>) {
     if (!route) throw new TypeError("fetch failed");
     const answer = route(init);
     if (answer instanceof Error) throw answer;
-    return { ok: (answer.status ?? 200) < 400, status: answer.status ?? 200, json: async () => answer.json } as Response;
+    return new Response(JSON.stringify(answer.json), { status: answer.status ?? 200, headers: { "content-type": "application/json" } });
   };
   return { calls, fetchImpl };
 }

@@ -1,0 +1,11 @@
+{
+  "status": "scoped-read-only-review-no-findings",
+  "reviewer": "/root/review_destructure_graph",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "head": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "scope": "Uncommitted graph/test delta vs /tmp/6303-destructure-graph-before.mjs and /tmp/6303-destructure-tests-before.mjs only.",
+  "findings": [],
+  "reviewText": "No Critical, Important, or Minor findings in the scoped delta. Inherited capability refs survive nested, default, rest, and assignment patterns. Recursive projection uses the separate qualified refs, avoiding exponential fallback reprojection. The added tests cover the reported container propagation failures and linear nested-binding retention. Top-level member initializers can still introduce extra conservative projected paths because qualifiedRefs initially defaults to refs; this remains within the stated overapproximation contract. Review was read-only. I did not independently run tests or verify repository scan/witness results.",
+  "codeDelivery": false,
+  "actualWindowsAcceptance": false
+}

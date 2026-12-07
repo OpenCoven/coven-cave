@@ -1,0 +1,47 @@
+{
+  "sourceSha256": {
+    "src/lib/server/hermes-models.ts": "e957ec2249fbaba8d849e0d7b59920b6406c58d28e776da704d74a9a83ffc7a7",
+    "src/lib/server/runtime-model-options.ts": "e82954b9c544f5af1f327f6b25e3d7496fefea2851bc843e1dd6ea41409eccca",
+    "scripts/process-boundary-inventory.json": "b984e38c62ee1809ed602ff8e9126914fdfabd8bf903621598a28f48e378a723",
+    "docs/superpowers/evidence/2026-10-30-hermes-shared-wait-macos.json": "425a424669cbde6b721cc087eaca42cb7c1ce46508fde9bd9eceae306bc8eca0"
+  },
+  "registration": {
+    "exitCode": 0,
+    "result": {
+      "discovered": 65544,
+      "invalid": [],
+      "unverified": 65528,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "strictProof": {
+    "exitCode": 1,
+    "result": {
+      "discovered": 65544,
+      "invalid": [],
+      "unverified": 65528,
+      "drift": {
+        "missing": [],
+        "changed": [],
+        "removed": []
+      },
+      "proof": "record-and-receipt-binding-only; execution and behavioral truth require independent review"
+    }
+  },
+  "units": 4824,
+  "wrapperRecords": 9425,
+  "explicitContracts": 33,
+  "verifiedSourceOnly": 16,
+  "unverifiedRuntimeAndDiscovery": 17,
+  "relocation": {
+    "old": "src/lib/server/hermes-models.ts:105:28:call:1",
+    "new": "src/lib/server/hermes-models.ts:106:28:call:1",
+    "guard": "Exact source hashes, boundaryId and unique ambient.fetch call; all explicit contracts preserved."
+  },
+  "limits": "Caller-only waiting/default cache evidence is partial; physical settlement, whole caller/platform coverage and full runtime dimensions remain unverified."
+}

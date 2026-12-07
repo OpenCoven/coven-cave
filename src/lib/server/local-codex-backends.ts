@@ -35,12 +35,15 @@ import {
 } from "./local-models-settings.ts";
 import { lmStudioModelLocation, readLmStudioDevices, type LmsRunner } from "./lmstudio-devices.ts";
 
+import { parseBoundedJsonBody } from "../voice/bounded-json.ts";
+
 export type { LocalSettingSource };
 
 export const LOCAL_MODELS_ALLOW_REMOTE_ENV = "CAVE_LOCAL_MODELS_ALLOW_REMOTE";
 
 type Env = Readonly<Record<string, string | undefined>>;
 const REQUEST_TIMEOUT_MS = 2_500;
+const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 const MAX_MODELS = 50;
 const SHOW_CONCURRENCY = 3;
 const CACHE_TTL_MS = 15_000;
@@ -142,15 +145,25 @@ class ProbeError extends Error {
 
 async function getJson(fetchImpl: FetchLike, url: string, init?: RequestInit): Promise<unknown> {
   let response: Response;
+  const expires = performance.now() + REQUEST_TIMEOUT_MS;
+  const expired = () => performance.now() >= expires;
+  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   try {
-    response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    response = await fetchImpl(url, { ...init, signal });
   } catch {
     throw new ProbeError("unreachable");
   }
-  if (!response.ok) throw new ProbeError("invalid-response");
   try {
-    return await response.json();
-  } catch {
+    if (expired()) throw new ProbeError("unreachable");
+    if (!response.ok) throw new ProbeError("invalid-response");
+    const value = await parseBoundedJsonBody({ body: response.body, headers: response.headers, signal }, MAX_RESPONSE_BYTES);
+    if (expired()) throw new ProbeError("unreachable");
+    return value;
+  } catch (error) {
+    // Header admission can refuse before the reader is acquired. Initiate
+    // cancellation without waiting for an untrusted source's completion.
+    if (response.body && !response.body.locked) void response.body.cancel().catch(() => {});
+    if (error instanceof ProbeError) throw error;
     throw new ProbeError("invalid-response");
   }
 }
@@ -267,7 +280,7 @@ export function localModelRunsHere(model: LocalModel, allowRemote: boolean): boo
   return !model.lmLink || allowRemote;
 }
 
-type CacheEntry = { at: number; ttl: number; promise: Promise<LocalBackendProbe> };
+type CacheEntry = { at: number | null; ttl: number; promise: Promise<LocalBackendProbe> };
 const cache = new Map<string, CacheEntry>();
 
 /** Forget cached probes; tests and an explicit "check again" use this. */
@@ -275,31 +288,54 @@ export function clearLocalCodexProbeCache(): void {
   cache.clear();
 }
 
+/** Cancel only this wait; shared discovery and filesystem reads keep their owners. */
+function waitForLocalProbe<T>(shared: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return shared;
+  return new Promise<T>((resolve, reject) => {
+    const cleanup = () => signal.removeEventListener("abort", onAbort);
+    const onAbort = () => { cleanup(); reject(signal.reason); };
+    signal.addEventListener("abort", onAbort, { once: true });
+    // Attach both handlers even after an admission race, consuming late failure.
+    void shared.then((value) => {
+      cleanup();
+      if (signal.aborted) reject(signal.reason);
+      else resolve(value);
+    }, (error: unknown) => { cleanup(); reject(error); });
+    if (signal.aborted) onAbort();
+  });
+}
+
 /** Probe one backend, cached briefly per endpoint so a chat turn and a model menu share one read. */
 export async function probeLocalCodexBackend(
   info: LocalCodexBackendInfo,
-  options: { env?: Env; settings?: LocalModelSettings; fetchImpl?: FetchLike; lms?: LmsRunner; now?: () => number; fresh?: boolean } = {},
+  options: { env?: Env; settings?: LocalModelSettings; fetchImpl?: FetchLike; lms?: LmsRunner; now?: () => number; fresh?: boolean; signal?: AbortSignal } = {},
 ): Promise<LocalBackendProbe> {
-  const settings = options.settings ?? await readLocalModelSettings();
+  const signal = options.signal;
+  signal?.throwIfAborted();
+  const settings = options.settings ?? await waitForLocalProbe(readLocalModelSettings(), signal);
+  signal?.throwIfAborted();
   const resolution = resolveLocalCodexEndpoint(info, options.env, settings);
   if (!resolution.ok) return { kind: "invalid-endpoint", reason: resolution.reason };
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => performance.now());
   const key = `${info.backend}\0${resolution.endpoint}`;
   const cached = cache.get(key);
-  if (!options.fresh && cached && now() - cached.at < cached.ttl) return cached.promise;
+  if (!options.fresh && cached && (cached.at === null || now() - cached.at < cached.ttl)) return waitForLocalProbe(cached.promise, signal);
   const fetchImpl = options.fetchImpl ?? fetch;
   const entry: CacheEntry = {
-    at: now(),
+    at: null,
     ttl: CACHE_TTL_MS,
     promise: (info.backend === "ollama" ? probeOllama(resolution.endpoint, fetchImpl) : probeLmStudio(resolution.endpoint, fetchImpl, options.lms)).catch((error) => {
       entry.ttl = FAILURE_TTL_MS;
       return error instanceof ProbeError && error.kind === "invalid-response"
         ? { kind: "invalid-response" as const, endpoint: resolution.endpoint }
         : { kind: "unreachable" as const, endpoint: resolution.endpoint };
+    }).then((result) => {
+      entry.at = now();
+      return result;
     }),
   };
   cache.set(key, entry);
-  return entry.promise;
+  return waitForLocalProbe(entry.promise, signal);
 }
 
 export type LocalCodexPreflight =
@@ -329,10 +365,12 @@ export type LocalCodexFailureCode = Exclude<LocalCodexRefusalCode, "local_codex_
 export async function preflightLocalCodex(
   harness: string,
   modelId: string | null | undefined,
-  options: { env?: Env; settings?: LocalModelSettings; fetchImpl?: FetchLike; lms?: LmsRunner; now?: () => number } = {},
+  options: { env?: Env; settings?: LocalModelSettings; fetchImpl?: FetchLike; lms?: LmsRunner; now?: () => number; signal?: AbortSignal } = {},
 ): Promise<LocalCodexPreflight | null> {
   const info = localCodexBackendInfo(harness);
   if (!info) return null;
+  const signal = options.signal;
+  signal?.throwIfAborted();
   const nativeModel = localCodexNativeModel(info, modelId);
   if (!nativeModel) {
     return {
@@ -341,8 +379,10 @@ export async function preflightLocalCodex(
       message: `Choose a model for ${info.label}. Local sessions run only the model you pick; Cave never substitutes a cloud model.`,
     };
   }
-  const settings = options.settings ?? await readLocalModelSettings();
-  const probe = await probeLocalCodexBackend(info, { ...options, settings });
+  const settings = options.settings ?? await waitForLocalProbe(readLocalModelSettings(), signal);
+  signal?.throwIfAborted();
+  const probe = await probeLocalCodexBackend(info, { ...options, settings, signal });
+  signal?.throwIfAborted();
   if (probe.kind === "invalid-endpoint") return { ok: false, code: "local_endpoint_invalid", message: probe.reason };
   if (probe.kind === "unreachable") {
     return { ok: false, code: "local_server_unreachable", message: `${info.product} isn't reachable at ${probe.endpoint}. ${info.startHint} Then send again.` };
@@ -413,12 +453,16 @@ export async function readLocalModelsStatus(options: {
   fetchImpl?: FetchLike;
   lms?: LmsRunner;
   fresh?: boolean;
+  signal?: AbortSignal;
 }): Promise<LocalModelsStatus> {
+  const signal = options.signal;
+  signal?.throwIfAborted();
   const env = options.env ?? process.env;
-  const settings = options.settings ?? await readLocalModelSettings();
+  const settings = options.settings ?? await waitForLocalProbe(readLocalModelSettings(), signal);
+  signal?.throwIfAborted();
   const backends = await Promise.all(Object.values(LOCAL_CODEX_BACKENDS).map(async (info): Promise<LocalModelsBackendStatus> => {
     const resolution = resolveLocalCodexEndpoint(info, env, settings);
-    const probe = await probeLocalCodexBackend(info, { env, settings, fetchImpl: options.fetchImpl, lms: options.lms, fresh: options.fresh });
+    const probe = await probeLocalCodexBackend(info, { env, settings, fetchImpl: options.fetchImpl, lms: options.lms, fresh: options.fresh, signal });
     return {
       backend: info.backend,
       harness: info.harness,
@@ -443,6 +487,7 @@ export async function readLocalModelsStatus(options: {
         : { state: "invalid-address", reason: probe.reason },
     };
   }));
+  signal?.throwIfAborted();
   return { ok: true, editable: options.editable, allowRemote: localModelsAllowRemote(env, settings), backends };
 }
 

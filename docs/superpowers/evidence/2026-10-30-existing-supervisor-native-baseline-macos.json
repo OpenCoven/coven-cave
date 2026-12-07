@@ -1,0 +1,169 @@
+{
+  "status": "source-bound-native-supervisor-basic-macos-only",
+  "caveBase": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "dependencyPin": "aa68f73ced5c921c59d4ffb9ffa989c6b13941ce",
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "buildProfile": {
+    "status": "built",
+    "pin": "aa68f73ced5c921c59d4ffb9ffa989c6b13941ce",
+    "root": "/tmp/6303-existing-provider-qux0ql5r",
+    "source": "/tmp/6303-existing-provider-qux0ql5r/source",
+    "archiveSha256": "735fd251cda957d98e15873c6f2bfec8f6d27aa088b59b4b0f39ed464a3c513e",
+    "env": {
+      "HOME": "/tmp/6303-existing-provider-qux0ql5r/home",
+      "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/state",
+      "CARGO_HOME": "/tmp/6303-existing-provider-qux0ql5r/cargo",
+      "CARGO_TARGET_DIR": "/tmp/6303-existing-provider-qux0ql5r/target",
+      "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/tmp/",
+      "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+      "LANG": "C",
+      "LC_ALL": "C",
+      "RUSTC": "/opt/homebrew/Cellar/rust/1.99.1/bin/rustc",
+      "RUSTDOC": "/opt/homebrew/Cellar/rust/1.99.1/bin/rustdoc",
+      "COVEN_BUILD_VERSION": "6303-qualification-aa68f73",
+      "COVEN_BUILD_COMMIT": "aa68f73ced5c921c59d4ffb9ffa989c6b13941ce",
+      "CARGO_PROFILE_DEV_DEBUG": "0"
+    },
+    "cargo": "/opt/homebrew/Cellar/rust/1.99.1/bin/cargo",
+    "command": [
+      "build",
+      "-p",
+      "coven-cli",
+      "--bin",
+      "coven",
+      "--locked",
+      "--offline",
+      "-j",
+      "2"
+    ],
+    "cacheSymlinksChecked": 0,
+    "buildPid": 34980,
+    "offlineExitCode": 101,
+    "onlineCommand": [
+      "build",
+      "-p",
+      "coven-cli",
+      "--bin",
+      "coven",
+      "--locked",
+      "-j",
+      "2"
+    ],
+    "onlineEnv": {
+      "HOME": "/tmp/6303-existing-provider-qux0ql5r/home",
+      "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/state",
+      "CARGO_HOME": "/tmp/6303-existing-provider-qux0ql5r/cargo",
+      "CARGO_TARGET_DIR": "/tmp/6303-existing-provider-qux0ql5r/target",
+      "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/tmp/",
+      "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+      "LANG": "C",
+      "LC_ALL": "C",
+      "RUSTC": "/opt/homebrew/Cellar/rust/1.99.1/bin/rustc",
+      "RUSTDOC": "/opt/homebrew/Cellar/rust/1.99.1/bin/rustdoc",
+      "COVEN_BUILD_VERSION": "6303-qualification-aa68f73",
+      "COVEN_BUILD_COMMIT": "aa68f73ced5c921c59d4ffb9ffa989c6b13941ce",
+      "CARGO_PROFILE_DEV_DEBUG": "0",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "GIT_CONFIG_GLOBAL": "/dev/null",
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_CONFIG_COUNT": "1",
+      "GIT_CONFIG_KEY_0": "credential.helper",
+      "GIT_CONFIG_VALUE_0": "",
+      "CARGO_NET_RETRY": "1"
+    },
+    "lockSha256Before": "f23909fb7a7c3ad0cdf99c117dae9434afe719b6bc203c33aa78f1f3c79668a6",
+    "lockSha256After": "f23909fb7a7c3ad0cdf99c117dae9434afe719b6bc203c33aa78f1f3c79668a6",
+    "onlineExitCode": 0
+  },
+  "sourceVerification": {
+    "sourceFiles": 1473,
+    "changed": [],
+    "missing": [],
+    "added": [],
+    "archiveSha256": "735fd251cda957d98e15873c6f2bfec8f6d27aa088b59b4b0f39ed464a3c513e",
+    "lockSha256": "f23909fb7a7c3ad0cdf99c117dae9434afe719b6bc203c33aa78f1f3c79668a6",
+    "binarySha256": "761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13) (Homebrew)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: aarch64-apple-darwin\nrelease: 1.99.1\nLLVM version: 23.1.3\n"
+  },
+  "reproductionSources": {
+    "6303-prepare-native-provider.py": {
+      "sha256": "2efa36caacb72a231291270391bcc5ab07249391e0794e94d529bf3040dd2be8",
+      "content": "from pathlib import Path\nimport subprocess,tempfile,tarfile,shutil,json,hashlib,os\npin='aa68f73ced5c921c59d4ffb9ffa989c6b13941ce'\nprofile_path=Path('/tmp/6303-existing-native-build-profile.json')\nassert not profile_path.exists(), 'Existing build profile must be resumed, not replaced'\nroot=Path(tempfile.mkdtemp(prefix='6303-existing-provider-',dir='/tmp'))\nsource=root/'source';source.mkdir();archive=root/'source.tar'\nwith archive.open('wb') as out: subprocess.run(['git','-C','/Users/buns/Documents/GitHub/OpenCoven/coven','archive','--format=tar',pin],stdout=out,check=True)\nwith tarfile.open(archive) as tar: tar.extractall(source,filter='data')\nfor name in ['home','state','cargo','target','tmp']: (root/name).mkdir()\nassert hashlib.sha256((source/'crates/coven-cli/src/pty_runner.rs').read_bytes()).hexdigest()=='982a9b3c60cb8ded0d902ed01c161fe21c51d935e775d64a4c8c9f94939ca5bc'\nenv={'HOME':str(root/'home'),'COVEN_HOME':str(root/'state'),'CARGO_HOME':str(root/'cargo'),'CARGO_TARGET_DIR':str(root/'target'),'TMPDIR':str(root/'tmp')+'/', 'PATH':'/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin','LANG':'C','LC_ALL':'C','RUSTC':'/opt/homebrew/Cellar/rust/1.99.1/bin/rustc','RUSTDOC':'/opt/homebrew/Cellar/rust/1.99.1/bin/rustdoc','COVEN_BUILD_VERSION':'6303-qualification-aa68f73','COVEN_BUILD_COMMIT':pin,'CARGO_PROFILE_DEV_DEBUG':'0'}\nprofile={'status':'preparing','pin':pin,'root':str(root),'source':str(source),'archiveSha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'env':env,'cargo':'/opt/homebrew/Cellar/rust/1.99.1/bin/cargo','command':['build','-p','coven-cli','--bin','coven','--locked','--offline','-j','2']}\nprofile_path.write_text(json.dumps(profile,indent=2)+'\\n');print(json.dumps({'root':str(root),'phase':'copy-public-registry-cache-only'}),flush=True)\nshutil.copytree('/Users/buns/.cargo/registry',root/'cargo/registry',symlinks=True)\nprofile['status']='prepared';profile_path.write_text(json.dumps(profile,indent=2)+'\\n');print('Prepared isolated pinned source and cache; no shared source or credentials copied',flush=True)\n"
+    },
+    "6303-build-existing-provider.py": {
+      "sha256": "2fe35e77e6b619a031d5939143037ca5b1609e6d23b4413db6c82b50f6e07cdd",
+      "content": "from pathlib import Path\nimport subprocess,json,os\nprofile_path=Path('/tmp/6303-existing-native-build-profile.json');p=json.loads(profile_path.read_text());assert p['status']=='prepared'\nroot=Path(p['root']);links=0\nfor item in (root/'cargo/registry').rglob('*'):\n if item.is_symlink():\n  links+=1\n  assert item.resolve().is_relative_to(root/'cargo'), 'Cache symlink would escape owned Cargo home'\np['cacheSymlinksChecked']=links;p['status']='building-offline';profile_path.write_text(json.dumps(p,indent=2)+'\\n')\nlog=Path('/tmp/6303-existing-native-build-offline.log')\nwith log.open('x') as out:\n child=subprocess.Popen([p['cargo'],*p['command']],cwd=p['source'],env=p['env'],stdout=out,stderr=subprocess.STDOUT,start_new_session=True)\n p['buildPid']=child.pid;profile_path.write_text(json.dumps(p,indent=2)+'\\n');print(json.dumps({'phase':p['status'],'pid':child.pid,'log':str(log)}),flush=True)\n code=child.wait()\np['offlineExitCode']=code;p['status']='built' if code==0 else 'offline-build-failed';profile_path.write_text(json.dumps(p,indent=2)+'\\n');print(json.dumps({'exitCode':code,'status':p['status']}),flush=True)\n"
+    },
+    "6303-build-existing-provider-online.py": {
+      "sha256": "a24172d8ae2a79aa73ee26bab685ca645642b885c7615070c0fe51766b16a675",
+      "content": "from pathlib import Path\nimport subprocess,json,hashlib\nprofile_path=Path('/tmp/6303-existing-native-build-profile.json');p=json.loads(profile_path.read_text());assert p['status']=='offline-build-failed'\nlock=Path(p['source'])/'Cargo.lock';before=hashlib.sha256(lock.read_bytes()).hexdigest()\nenv={**p['env'],'GIT_CONFIG_NOSYSTEM':'1','GIT_CONFIG_GLOBAL':'/dev/null','GIT_TERMINAL_PROMPT':'0','GIT_CONFIG_COUNT':'1','GIT_CONFIG_KEY_0':'credential.helper','GIT_CONFIG_VALUE_0':'','CARGO_NET_RETRY':'1'}\ncommand=[part for part in p['command'] if part!='--offline'];p['onlineCommand']=command;p['onlineEnv']=env;p['lockSha256Before']=before;p['status']='building-anonymous';profile_path.write_text(json.dumps(p,indent=2)+'\\n')\nlog=Path('/tmp/6303-existing-native-build-anonymous.log')\nwith log.open('x') as out:\n child=subprocess.Popen([p['cargo'],*command],cwd=p['source'],env=env,stdout=out,stderr=subprocess.STDOUT,start_new_session=True)\n p['buildPid']=child.pid;profile_path.write_text(json.dumps(p,indent=2)+'\\n');print(json.dumps({'phase':p['status'],'pid':child.pid,'log':str(log)}),flush=True)\n code=child.wait()\np['lockSha256After']=hashlib.sha256(lock.read_bytes()).hexdigest();assert p['lockSha256After']==before\np['onlineExitCode']=code;p['status']='built' if code==0 else 'anonymous-build-failed';profile_path.write_text(json.dumps(p,indent=2)+'\\n');print(json.dumps({'exitCode':code,'status':p['status']}),flush=True)\n"
+    },
+    "6303-existing-provider-fixture.c": {
+      "sha256": "6c0a866c5e3223c9cac76c1a736deac42173aef8322762a28d45122b02ef2a6a",
+      "content": "#include <unistd.h>\n#include <stdlib.h>\n#include <string.h>\nint main(void) {\n  char input;\n  if (read(0, &input, 1) != 0) return 41;\n  if (getsid(0) != getpid() || getpgrp() != getpid()) return 42;\n  const char* marker = getenv(\"CAVE_FIXTURE_MARKER\");\n  if (!marker || strcmp(marker, \"owned-native-qualification\")) return 43;\n  const char output[] = \"{\\\"fixture\\\":\\\"native-supervisor\\\",\\\"stdinEof\\\":true,\\\"privateSession\\\":true,\\\"explicitEnvMarker\\\":true}\\n\";\n  if (write(1, output, sizeof(output)-1) != sizeof(output)-1) return 44;\n  const char diagnostic[] = \"owned-fixture-stderr\\n\";\n  if (write(2, diagnostic, sizeof(diagnostic)-1) != sizeof(diagnostic)-1) return 45;\n  return 0;\n}\n"
+    },
+    "6303-run-existing-provider-basic.py": {
+      "sha256": "92ca9833ed7ff6686fb3729ff23838efb650a495cafe82bec3544732bf1e2023",
+      "content": "from pathlib import Path\nimport subprocess,json,hashlib,selectors,time,os\nprofile=json.loads(Path('/tmp/6303-existing-native-build-profile.json').read_text());assert profile['status']=='built'\nroot=Path(profile['root']);binary=root/'target/debug/coven';fixture=root/'owned-native-fixture'\nsubprocess.run(['/usr/bin/clang','-Wall','-Wextra','-Werror','/tmp/6303-existing-provider-fixture.c','-o',str(fixture)],env=profile['env'],check=True)\ncase=root/'runtime-basic';case.mkdir(mode=0o700)\nfor name in ['home','state','tmp']: (case/name).mkdir(mode=0o700)\nenv={'HOME':str(case/'home'),'COVEN_HOME':str(case/'state'),'TMPDIR':str(case/'tmp')+'/', 'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','LANG':'C','LC_ALL':'C','CAVE_FIXTURE_MARKER':'owned-native-qualification'}\ncommand=[str(binary),'process-supervisor','--protocol','coven.process-supervisor.v1']\nrequest={'version':1,'program':str(fixture),'args':[],'cwd':str(case)}\nchild=subprocess.Popen(command,cwd=case,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)\nstreams={'stdout':bytearray(),'stderr':bytearray()};selector=selectors.DefaultSelector();begin=time.monotonic()\nfor name in streams:\n stream=getattr(child,name);os.set_blocking(stream.fileno(),False);selector.register(stream,selectors.EVENT_READ,name)\ntry:\n child.stdin.write((json.dumps(request)+'\\n').encode());child.stdin.flush()\n while selector.get_map() or child.poll() is None:\n  if time.monotonic()-begin>8: raise TimeoutError('Owned native provider basic case exceeded8seconds')\n  for key,_ in selector.select(0.02):\n   chunk=os.read(key.fileobj.fileno(),65536)\n   if not chunk: selector.unregister(key.fileobj);continue\n   streams[key.data].extend(chunk)\n   if len(streams[key.data])>65536: raise ValueError('Owned native fixture output limit')\n code=child.wait(timeout=1)\nfinally:\n child.stdin.close();selector.close()\n if child.poll() is None:\n  # Single-threaded Popen owns the native provider PID until it is reaped.\n  child.kill();child.wait(timeout=2)\nresult={'command':command,'request':request,'env':env,'exitCode':code,'elapsedSeconds':time.monotonic()-begin,'stdout':streams['stdout'].decode('utf8',errors='strict'),'stderr':streams['stderr'].decode('utf8',errors='strict'),'binarySha256':hashlib.sha256(binary.read_bytes()).hexdigest(),'fixtureSha256':hashlib.sha256(fixture.read_bytes()).hexdigest(),'runtimeStateEntries':{n:sorted(str(p.relative_to(case/n)) for p in (case/n).rglob('*')) for n in ['home','state','tmp']}}\nPath('/tmp/6303-existing-provider-basic-result.json').write_text(json.dumps(result,indent=2)+'\\n')\nassert code==0,result\nassert json.loads(result['stdout'])=={'fixture':'native-supervisor','stdinEof':True,'privateSession':True,'explicitEnvMarker':True}\nlines=result['stderr'].splitlines();assert lines[0].startswith('COVEN_PROCESS_SUPERVISOR_V1 '),result\ncontrol=json.loads(lines[0].split(' ',1)[1]);assert control['event']=='ready' and control['protocol']=='coven.process-supervisor.v1'\nassert lines[1:]==['owned-fixture-stderr'],result\nassert all(not entries for entries in result['runtimeStateEntries'].values()),result\nprint(json.dumps({'exitCode':code,'nativeReady':True,'privateSession':True,'stateDirectoriesEmpty':True,'terminalContainmentReceipt':False,'binarySha256':result['binarySha256']}))\n"
+    }
+  },
+  "offlineFirstFailure": {
+    "command": "python3 /tmp/6303-build-existing-provider.py",
+    "exitCode": 101,
+    "stdout": "error: failed to get `coven-runtime-spec` as a dependency of package `coven-cli v0.0.0 (/private/tmp/6303-existing-provider-qux0ql5r/source/crates/coven-cli)`\n\nCaused by:\n  failed to load source for dependency `coven-runtime-spec`\n\nCaused by:\n  unable to update https://github.com/OpenCoven/coven-runtimes?tag=v0.2.0#2f0e0680\n\nCaused by:\n  can't checkout from 'https://github.com/OpenCoven/coven-runtimes': you are in the offline mode (--offline)\n",
+    "cause": "Fresh isolated Cargo home lacks locked Git dependency checkout; shared credential/config/Git caches were not copied."
+  },
+  "anonymousRetry": {
+    "command": "python3 /tmp/6303-build-existing-provider-online.py",
+    "exitCode": 0,
+    "stdout": "    Updating git repository `https://github.com/OpenCoven/coven-runtimes`\n    Updating git repository `https://github.com/OpenCoven/coven-threads`\n    Updating git repository `https://github.com/OpenCoven/familiar-contract`\n   Compiling proc-macro2 v1.0.106\n   Compiling unicode-ident v1.0.24\n   Compiling quote v1.0.45\n   Compiling libc v0.2.190\n   Compiling syn v2.0.117\n   Compiling cfg-if v1.0.4\n   Compiling typenum v1.20.0\n   Compiling subtle v2.6.1\n   Compiling syn v3.0.3\n   Compiling zeroize_derive v1.5.0\n   Compiling zeroize v1.9.1\n   Compiling serde_core v1.0.229\n   Compiling version_check v0.9.5\n   Compiling autocfg v1.5.0\n   Compiling num-traits v0.2.19\n   Compiling find-msvc-tools v0.1.9\n   Compiling shlex v1.3.0\n   Compiling cc v1.2.61\n   Compiling bitflags v2.13.0\n   Compiling rand_core v0.10.1\n   Compiling getrandom v0.2.17\n   Compiling getrandom v0.4.2\n   Compiling generic-array v0.14.7\n   Compiling serde v1.0.229\n   Compiling serde_derive v1.0.229\n   Compiling memchr v2.8.0\n   Compiling itoa v1.0.18\n   Compiling hybrid-array v0.4.15\n   Compiling synstructure v0.13.2\n   Compiling foldhash v0.2.0\n   Compiling smallvec v1.15.1\n   Compiling equivalent v1.0.2\n   Compiling allocator-api2 v0.2.21\n   Compiling cmov v0.5.4\n   Compiling zerofrom-derive v0.1.7\n   Compiling ctutils v0.4.6\n   Compiling rand_core v0.6.4\n   Compiling const-oid v0.10.2\n   Compiling zerocopy v0.8.50\n   Compiling zerofrom v0.1.8\n   Compiling crypto-common v0.1.7\n   Compiling hashbrown v0.17.0\n   Compiling yoke-derive v0.8.2\n   Compiling zerocopy-derive v0.8.50\n   Compiling stable_deref_trait v1.2.1\n   Compiling getrandom v0.3.4\n   Compiling yoke v0.8.3\n   Compiling crypto-common v0.2.2\n   Compiling errno v0.3.14\n   Compiling thiserror v2.0.21\n   Compiling zmij v1.0.23\n   Compiling ring v0.17.14\n   Compiling thiserror-impl v2.0.21\n   Compiling zerovec-derive v0.11.3\n   Compiling serde_json v1.0.151\n   Compiling heck v0.5.0\n   Compiling zerovec v0.11.6\n   Compiling block-buffer v0.12.1\n   Compiling displaydoc v0.2.6\n   Compiling rustix v1.1.5\n   Compiling strsim v0.11.1\n   Compiling digest v0.11.3\n   Compiling unicode-segmentation v1.13.2\n   Compiling parking_lot_core v0.9.12\n   Compiling base64ct v1.8.3\n   Compiling pem-rfc7468 v1.0.0\n   Compiling num-integer v0.1.46\n   Compiling once_cell v1.21.4\n   Compiling cpubits v0.1.1\n   Compiling log v0.4.29\n   Compiling rustversion v1.0.22\n   Compiling unicode-width v0.2.2\n   Compiling scopeguard v1.2.0\n   Compiling lock_api v0.4.14\n   Compiling crypto-bigint v0.7.10\n   Compiling der v0.8.2\n   Compiling tinystr v0.8.3\n   Compiling strum_macros v0.28.0\n   Compiling block-buffer v0.10.4\n   Compiling ff v0.14.0\n   Compiling regex-syntax v0.8.11\n   Compiling semver v1.0.28\n   Compiling writeable v0.6.3\n   Compiling objc2 v0.6.4\n   Compiling litemap v0.8.2\n   Compiling ident_case v1.0.1\n   Compiling untrusted v0.9.0\n   Compiling darling_core v0.23.0\n   Compiling icu_locale_core v2.2.0\n   Compiling rustc_version v0.4.1\n   Compiling strum v0.28.0\n   Compiling digest v0.10.7\n   Compiling parking_lot v0.12.5\n   Compiling num-bigint v0.4.8\n   Compiling zerotrie v0.2.4\n   Compiling potential_utf v0.1.5\n   Compiling aho-corasick v1.1.4\n   Compiling ahash v0.8.12\n   Compiling rustls-pki-types v1.15.1\n   Compiling either v1.15.0\n   Compiling ref-cast v1.0.27\n   Compiling io-lifetimes v2.0.4\n   Compiling utf8_iter v1.0.4\n   Compiling icu_properties_data v2.2.0\n   Compiling io-lifetimes v3.0.1\n   Compiling anstyle v1.0.14\n   Compiling objc2-encode v4.1.0\n   Compiling icu_normalizer_data v2.2.0\n   Compiling signal-hook v0.3.18\n   Compiling icu_collections v2.2.0\n   Compiling itertools v0.14.0\n   Compiling regex-automata v0.4.18\n   Compiling num-rational v0.4.2\n   Compiling icu_provider v2.2.0\n   Compiling castaway v0.2.4\n   Compiling darling_macro v0.23.0\n   Compiling group v0.14.0\n   Compiling spki v0.8.1\n   Compiling num-iter v0.1.46\n   Compiling convert_case v0.10.0\n   Compiling signal-hook-registry v1.4.8\n   Compiling hashbrown v0.16.1\n   Compiling num-complex v0.4.6\n   Compiling ref-cast-impl v1.0.27\n   Compiling cpufeatures v0.2.17\n   Compiling instability v0.3.12\n   Compiling time-core v0.1.9\n   Compiling io-extras v0.19.0\n   Compiling utf8parse v0.2.2\n   Compiling pkg-config v0.3.33\n   Compiling static_assertions v1.1.0\n   Compiling num-conv v0.2.2\n   Compiling base16ct v1.0.0\n   Compiling vcpkg v0.2.15\n   Compiling ryu v1.0.23\n   Compiling percent-encoding v2.3.2\n   Compiling compact_str v0.9.0\n   Compiling libsqlite3-sys v0.38.2\n   Compiling sec1 v0.8.1\n   Compiling time-macros v0.2.32\n   Compiling anstyle-parse v1.0.0\n   Compiling num v0.4.3\n   Compiling kasuari v0.4.12\n   Compiling derive_more-impl v2.1.1\n   Compiling pkcs8 v0.11.0\n   Compiling darling v0.23.0\n   Compiling unicode-truncate v2.0.1\n   Compiling mio v1.2.0\n   Compiling lru v0.18.0\n   Compiling inout v0.1.4\n   Compiling deranged v0.5.8\n   Compiling siphasher v1.0.4\n   Compiling litrs v1.0.0\n   Compiling is_terminal_polyfill v1.70.2\n   Compiling powerfmt v0.2.0\n   Compiling indoc v2.0.7\n   Compiling colorchoice v1.0.5\n   Compiling unicode-general-category v1.1.0\n   Compiling borrow-or-share v0.2.4\n   Compiling thiserror v1.0.69\n   Compiling bit-vec v0.8.0\n   Compiling anstyle-query v1.1.5\n   Compiling cfg_aliases v0.1.1\n   Compiling jsonschema-value v0.58.6\n   Compiling cap-primitives v4.0.3\n   Compiling nix v0.28.0\n   Compiling bit-set v0.8.0\n   Compiling anstream v1.0.0\n   Compiling fluent-uri v0.4.1\n   Compiling time v0.3.55\n   Compiling document-features v0.2.12\n   Compiling signal-hook-mio v0.2.5\n   Compiling cipher v0.4.4\n   Compiling ratatui-core v0.1.2\n   Compiling icu_normalizer v2.2.0\n   Compiling icu_properties v2.2.0\n   Compiling fs-set-times v0.20.3\n   Compiling derive_more v2.1.1\n   Compiling elliptic-curve v0.14.1\n   Compiling fraction v0.17.0\n   Compiling objc2-core-foundation v0.3.2\n   Compiling curve25519-dalek v4.1.3\n   Compiling primefield v0.14.0\n   Compiling hmac v0.13.0\n   Compiling ppv-lite86 v0.2.21\n   Compiling rand_core v0.9.5\n   Compiling universal-hash v0.5.1\n   Compiling blake3 v1.8.7\n   Compiling thiserror-impl v1.0.69\n   Compiling cpufeatures v0.3.0\n   Compiling maybe-owned v0.3.4\n   Compiling winnow v1.0.3\n   Compiling data-encoding v2.11.0\n   Compiling cap-std v4.0.3\n   Compiling ipnet v2.12.0\n   Compiling num-cmp v0.1.0\n   Compiling core-foundation-sys v0.8.7\n   Compiling ambient-authority v0.0.2\n   Compiling bytecount v0.6.9\n   Compiling anyhow v1.0.104\n   Compiling crc32fast v1.5.0\n   Compiling micromap v0.3.0\n   Compiling vsimd v0.8.0\n   Compiling rustls v0.23.46\n   Compiling opaque-debug v0.3.1\n   Compiling clap_lex v1.1.0\n   Compiling httparse v1.10.1\n   Compiling outref v0.5.2\n   Compiling uuid-simd v0.8.0\n   Compiling clap_builder v4.6.7\n   Compiling poly1305 v0.8.0\n   Compiling referencing v0.58.6\n   Compiling iana-time-zone v0.1.65\n   Compiling toml_parser v1.1.2+spec-1.1.0\n   Compiling sha2 v0.11.1\n   Compiling rand_chacha v0.9.0\n   Compiling rfc6979 v0.6.0\n   Compiling wnaf v0.14.1\n   Compiling idna_adapter v1.2.2\n   Compiling crossterm v0.29.0\n   Compiling chacha20 v0.9.1\n   Compiling fancy-regex v0.19.1\n   Compiling phf_shared v0.12.1\n   Compiling sha2 v0.10.9\n   Compiling regex v1.13.1\n   Compiling objc2-foundation v0.3.2\n   Compiling rustls-webpki v0.103.16\n   Compiling webpki-roots v1.0.10\n   Compiling snow v0.10.0\n   Compiling jsonschema-regex v0.58.6\n   Compiling signature v3.0.0\n   Compiling clap_derive v4.6.7\n   Compiling half v2.7.1\n   Compiling hashlink v0.12.0\n   Compiling aead v0.5.2\n   Compiling email_address v0.2.9\n   Compiling line-clipping v0.3.7\n   Compiling toml_datetime v1.1.1+spec-1.1.0\n   Compiling serde_spanned v1.1.1\n   Compiling encoding_rs v0.8.35\n   Compiling cap-fs-ext v4.0.3\n   Compiling sha1_smol v1.0.1\n   Compiling tinyvec_macros v0.1.1\n   Compiling ciborium-io v0.2.2\n   Compiling fallible-streaming-iterator v0.1.9\n   Compiling ryu-js v0.2.2\n   Compiling fallible-iterator v0.3.0\n   Compiling arrayvec v0.7.8\n   Compiling simd-adler32 v0.3.9\n   Compiling bytes v1.11.1\n   Compiling toml_writer v1.1.2+spec-1.1.0\n   Compiling chrono-tz v0.10.4\n   Compiling constant_time_eq v0.4.2\n   Compiling base64 v0.23.1\n   Compiling adler2 v2.0.1\n   Compiling arraydeque v0.5.1\n   Compiling pem v4.0.0\n   Compiling granit-parser v2.0.0\n   Compiling miniz_oxide v0.9.1\n   Compiling http v1.4.1\n   Compiling rusqlite v0.40.2\n   Compiling encoding_rs_io v0.1.8\n   Compiling ciborium-ll v0.2.2\n   Compiling tinyvec v1.12.0\n   Compiling uuid v1.28.0\n   Compiling clap v4.6.7\n   Compiling ratatui-widgets v0.3.2\n   Compiling jsonschema v0.58.6\n   Compiling chacha20poly1305 v0.10.1\n   Compiling ecdsa v0.17.0\n   Compiling webpki-roots v0.26.11\n   Compiling objc2-open-directory v0.3.2\n   Compiling phf v0.12.1\n   Compiling ratatui-crossterm v0.1.2\n   Compiling idna v1.1.0\n   Compiling primeorder v0.14.0\n   Compiling rand v0.9.5\n   Compiling filedescriptor v0.8.3\n   Compiling chrono v0.4.45\n   Compiling objc2-io-kit v0.3.2\n   Compiling yasna v0.6.0\n   Compiling form_urlencoded v1.2.2\n   Compiling sha1 v0.10.6\n   Compiling annotate-snippets v0.12.16\n   Compiling blake2 v0.10.6\n   Compiling indexmap v2.14.0\n   Compiling bstr v1.12.1\n   Compiling chacha20 v0.10.2\n   Compiling serial2 v0.2.36\n   Compiling socket2 v0.6.5\n   Compiling dirs-sys-next v0.1.2\n   Compiling unicode-linebreak v0.1.5\n   Compiling downcast-rs v1.2.1\n   Compiling shell-words v1.1.1\n   Compiling coven-cli v0.0.0 (/private/tmp/6303-existing-provider-qux0ql5r/source/crates/coven-cli)\n   Compiling smawk v0.3.2\n   Compiling ucd-trie v0.1.7\n   Compiling fastrand v2.4.1\n   Compiling tempfile v3.27.0\n   Compiling json5 v1.3.1\n   Compiling textwrap v0.16.2\n   Compiling portable-pty v0.9.0\n   Compiling dirs-next v2.0.0\n   Compiling opencoven-coven-client v0.1.0 (/private/tmp/6303-existing-provider-qux0ql5r/source/crates/coven-client)\n   Compiling rand v0.10.3\n   Compiling globset v0.4.20\n   Compiling toml_edit v0.25.13+spec-1.1.0\n   Compiling serde-saphyr v2.0.0\n   Compiling rcgen v0.14.10\n   Compiling tungstenite v0.29.0\n   Compiling url v2.5.8\n   Compiling sysinfo v0.39.6\n   Compiling flate2 v1.1.10\n   Compiling p256 v0.14.0\n   Compiling ratatui v0.30.2\n   Compiling familiar-contract v0.7.0 (https://github.com/OpenCoven/familiar-contract?rev=93f486cf9e7b66f7f3a49131fbcfd003dd9da8ac#93f486cf)\n   Compiling clap_complete v4.6.11\n   Compiling coven-threads-core v0.2.0 (https://github.com/OpenCoven/coven-threads?rev=7b5a9e688bff46bf9093e6065820921d119c4747#7b5a9e68)\n   Compiling unicode-normalization v0.1.25\n   Compiling ciborium v0.2.2\n   Compiling coven-afs v0.1.0 (/private/tmp/6303-existing-provider-qux0ql5r/source/crates/coven-afs)\n   Compiling toml v1.1.3+spec-1.1.0\n   Compiling serde_jcs v0.2.0\n   Compiling coven-runtime-spec v0.2.0 (https://github.com/OpenCoven/coven-runtimes?tag=v0.2.0#2f0e0680)\n   Compiling fs2 v0.4.3\n   Compiling unicode-casefold v0.2.0\n   Compiling qrcode v0.14.1\n   Compiling similar v3.2.0\n    Finished `dev` profile [unoptimized] target(s) in 2m 26s\n",
+    "scope": "Fixed lockfile, pinned Rust1.99.1, own source archive/Cargo home/target/home/state/tmp. Git system/global config, credential helpers and prompts disabled. No source or shared checkout edit."
+  },
+  "nativeQualification": {
+    "command": "python3 /tmp/6303-run-existing-provider-basic.py",
+    "exitCode": 0,
+    "stdout": "{\"exitCode\": 0, \"nativeReady\": true, \"privateSession\": true, \"stateDirectoriesEmpty\": true, \"terminalContainmentReceipt\": false, \"binarySha256\": \"761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97\"}\n",
+    "result": {
+      "command": [
+        "/tmp/6303-existing-provider-qux0ql5r/target/debug/coven",
+        "process-supervisor",
+        "--protocol",
+        "coven.process-supervisor.v1"
+      ],
+      "request": {
+        "version": 1,
+        "program": "/tmp/6303-existing-provider-qux0ql5r/owned-native-fixture",
+        "args": [],
+        "cwd": "/tmp/6303-existing-provider-qux0ql5r/runtime-basic"
+      },
+      "env": {
+        "HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-basic/home",
+        "COVEN_HOME": "/tmp/6303-existing-provider-qux0ql5r/runtime-basic/state",
+        "TMPDIR": "/tmp/6303-existing-provider-qux0ql5r/runtime-basic/tmp/",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "LANG": "C",
+        "LC_ALL": "C",
+        "CAVE_FIXTURE_MARKER": "owned-native-qualification"
+      },
+      "exitCode": 0,
+      "elapsedSeconds": 1.309035332989879,
+      "stdout": "{\"fixture\":\"native-supervisor\",\"stdinEof\":true,\"privateSession\":true,\"explicitEnvMarker\":true}\n",
+      "stderr": "COVEN_PROCESS_SUPERVISOR_V1 {\"event\":\"ready\",\"protocol\":\"coven.process-supervisor.v1\"}\nowned-fixture-stderr\n",
+      "binarySha256": "761d0d974884f25ab20c24bf7619ac3827efb1da3bcb3c12d7f34255c28eee97",
+      "fixtureSha256": "58b7048d5d75420382efc5562d7d63e316cdf098063f2c1a92019ca5a605c5eb",
+      "runtimeStateEntries": {
+        "home": [],
+        "state": [],
+        "tmp": []
+      }
+    },
+    "scope": "Actual built existing native supervisor invokes one compiled owned fixture. Owner stdin stays open through normal completion. Fixture confirms null stdin, private session/group, supplied env marker, stdout/stderr forwarding. Owned HOME/state/tmp directories remain empty. Harness sends no signal on the successful path; native supervisor executes its own group cleanup."
+  },
+  "limits": [
+    "Unoptimized development artifact under owned temporary root; not installed, shipped, published or release-attested.",
+    "Source archive1473files unchanged after build and Cargo.lock unchanged; this is local source/build binding, not complete supply-chain or OS executable provenance proof.",
+    "Observed ready admission and normal exit0 with no terminal containment receipt. Basic fixture has no descendant; no complete cleanup/containment acceptance.",
+    "No claim for inherited-pipe holders, escaped groups/sessions, deadline/cancellation failures, actual Windows/Linux or named-pipe lane.",
+    "Does not repair Cave pre-callback identity failure or model/device/OAuth normal-result regressions. No Coven daemon/native source edit or user-state/credential/trust/protection change."
+  ]
+}

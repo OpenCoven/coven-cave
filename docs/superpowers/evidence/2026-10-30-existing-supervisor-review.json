@@ -1,0 +1,117 @@
+{
+  "status": "read-only-review-and-existing-provider-qualification-required",
+  "base": "796f4c206e38ed9d6bd45c82f29edd2342be2df0",
+  "reviewer": "/root/review_6303_foundation",
+  "caveInputs": {
+    "src/lib/process-execution.ts": "0aedb533583108cadf616f777266557253b70dd7ed0403a0561b01c1b3e883b9",
+    "src/lib/process-execution.identity.test.ts": "48b782700935e191a23ceb7ce7fddb88af1e4c1ae052442db472b5f18623c30c",
+    "src/lib/server/tailscale-devices.behavior.test.ts": "ed8ff8b8a1519b2e986ba03272611fcdd99d234789e7e6ab79fa43ffe5166011",
+    "src/lib/server/coven-process-supervisor.ts": "aceb27ed98231aea29282997f3451a41f5815b10b077337b8ff4aef5251743b1",
+    "src/lib/server/flow-copilot-session.ts": "49028d781d0f9a8dd044614dea06a59f47c2177e6fd55e0e4f4c2b1b84211768"
+  },
+  "pinnedDependency": {
+    "repo": "OpenCoven/coven",
+    "commit": "aa68f73ced5c921c59d4ffb9ffa989c6b13941ce",
+    "path": "crates/coven-cli/src/pty_runner.rs",
+    "gitBlob": "d70530b5a2736db323a900a8aa66993a9c81e62b",
+    "sha256": "982a9b3c60cb8ded0d902ed01c161fe21c51d935e775d64a4c8c9f94939ca5bc",
+    "url": "https://github.com/OpenCoven/coven/blob/aa68f73ced5c921c59d4ffb9ffa989c6b13941ce/crates/coven-cli/src/pty_runner.rs"
+  },
+  "findings": [
+    {
+      "severity": "P1",
+      "finding": "Known-exited guard deterministically discards successful normal POSIX results in OpenCode, Tailscale, LM Studio and both OAuth diagnostics.",
+      "status": "confirmed by code review; Tailscale actual-helper VM integration regression fails, OAuth native diagnostic failure already retained"
+    },
+    {
+      "severity": "P1",
+      "finding": "Existing native supervisor retains Unix root through group termination and guardian finish, eliminating that normal native ownership path stale-PGID gap. But close0 is not same-group quiescence receipt.",
+      "lines": [
+        1760,
+        1776,
+        2477,
+        2479,
+        2566,
+        2586,
+        2645,
+        2649,
+        2805,
+        2814
+      ]
+    },
+    {
+      "severity": "P1",
+      "finding": "Normal exit joins target stdout/stderr pumps without finite deadline; main no longer polls cancellation while joining, so owner EOF does not interrupt an inherited-pipe holder.",
+      "lines": [
+        2821,
+        2828
+      ]
+    },
+    {
+      "severity": "P1 acceptance gap",
+      "finding": "StrictChildProcessTree Unix attachment is process-group containment, not escaped-group/session containment. Native counterexample remains applicable.",
+      "lines": [
+        1443,
+        1485
+      ]
+    },
+    {
+      "severity": "P1 evidence gap",
+      "finding": "Only ready admission frame is emitted; no terminal containment receipt. Cave Flow treeProven assignments overstate successful-close evidence. No Flow repair or native dependency edit performed in this stage.",
+      "lines": [
+        2635,
+        2749,
+        2750
+      ]
+    }
+  ],
+  "newRegression": {
+    "command": "node --test --test-name-pattern='Tailscale actual shared cleanup' src/lib/server/tailscale-devices.behavior.test.ts",
+    "exitCode": 1,
+    "selectedCases": 1,
+    "stdout": "\u2716 Tailscale actual shared cleanup keeps normal POSIX status usable (5.732583ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 1\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 155.336916\n\n\u2716 failing tests:\n\ntest at src/lib/server/tailscale-devices.behavior.test.ts:208:1\n\u2716 Tailscale actual shared cleanup keeps normal POSIX status usable (5.732583ms)\n  AssertionError [ERR_ASSERTION]: Normal status output must remain usable after ownership-safe tree cleanup\n  \n  false !== true\n  \n      at TestContext.<anonymous> (file:///Users/buns/Documents/GitHub/OpenCoven/coven-cave/.worktrees/issue-6303-boundary-recovery/src/lib/server/tailscale-devices.behavior.test.ts:230:10)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+    "scope": "Actual caller plus actual compiled helper in isolated VMs; known-exited synthetic child; no Tailscale/Vault/host launch/signal. Synthetic cleanup stubs in prior behavior tests masked this broader regression."
+  },
+  "nativeDirection": "Qualify existing Coven native supervisor before any new application native provider. NAPI prototypes are retained research, not selected production direction.",
+  "apiCaveat": "Installed libproc.h explicitly describes its interfaces as PRIVATE and subject to change. SDK visibility/public XNU source is not supported public API approval. Membership/audit-token observations are research only.",
+  "relatedWork": {
+    "url": "https://github.com/OpenCoven/coven/issues/1067",
+    "relationship": "related-work; intermittent native piped-lifecycle source-suite failures, not established cause or same ownership scope",
+    "coverage": "bounded REST search open process-supervisor issues returned4 without truncation; read1067body only; execution claims/PRs not cleared; no upstream takeover"
+  },
+  "authority": "No Coven daemon/native source edit or execution, no claim, commit, push, merge, release or retirement. Existing owners preserved.",
+  "next": "Owner-approved qualification/repair of existing native provider bounded drain and terminal receipts, plus containment proof. Adapt one diagnostic only after native semantics and installed-binary/source binding qualify; keep full escaped-tree acceptance red.",
+  "verification": {
+    "typecheck": {
+      "command": "pnpm exec tsc --noEmit",
+      "exitCode": 0,
+      "stdout": ""
+    },
+    "lint": {
+      "command": "pnpm exec eslint src/lib/server/tailscale-devices.behavior.test.ts",
+      "exitCode": 0,
+      "stdout": ""
+    },
+    "registration": {
+      "command": "node scripts/process-boundary-inventory.mjs --check scripts/process-boundary-inventory.json",
+      "exitCode": 0,
+      "result": {
+        "discovered": 56165,
+        "invalid": [],
+        "unverified": 56164,
+        "drift": {
+          "missing": [],
+          "changed": [],
+          "removed": []
+        },
+        "proof": "record-validation-only; behavioral evidence must be reviewed separately"
+      }
+    },
+    "wiring": {
+      "command": "pnpm check:tests-wired",
+      "exitCode": 0,
+      "files": 2179
+    },
+    "qualification": "The selected actual-helper Tailscale integration remains deliberately red; no aggregate runtime suite or native platform acceptance claimed."
+  }
+}

@@ -146,3 +146,41 @@ for (const runtime of ["codex", "claude"] as const) {
   }
 }
 console.log("cli-runtime-models.test.ts: ok");
+
+for (const runtime of ["codex", "claude"] as const) {
+  await (await import("node:test")).test(`${runtime} refuses malformed label bytes without poisoning its retry cache`, async () => {
+    clearCliRuntimeModelCache(); let attempts = 0;
+    const nativeId = runtime === "codex" ? "gpt-6.1-sol" : "claude-opus-5-5";
+    const spawn = (() => {
+      const attempt = ++attempts;
+      const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill() { queueMicrotask(() => child.emit("close", 0)); return true; } });
+      child.stdin.on("data", bytes => {
+        const request = JSON.parse(String(bytes)); if (request.method === "initialized") return;
+        const row = runtime === "codex" ? { model: nativeId, displayName: "Owned 工具�" } : { resolvedModel: nativeId, displayName: "Owned 工具�" };
+        const response = runtime === "codex" ? { id: request.id, result: request.method === "initialize" ? {} : { data: [row], nextCursor: null } }
+          : { type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { models: [row] } } };
+        let frame = Buffer.from(JSON.stringify(response) + "\n");
+        if (attempt === 1 && request.method !== "initialize") {
+          const marker = Buffer.from("Owned 工具�"), offset = frame.indexOf(marker); assert.ok(offset >= 0);
+          frame = Buffer.concat([frame.subarray(0, offset), Buffer.from("Owned"), Buffer.from([0xff]), frame.subarray(offset + marker.length)]);
+        }
+        queueMicrotask(() => child.stdout.write(frame));
+      });
+      return child;
+    }) as unknown as typeof import("node:child_process").spawn;
+    const deps = { ...dependencies, spawnImpl: spawn };
+    assert.deepEqual(await listCliRuntimeModels(runtime, "owned-utf8-cache", deps), { models: [], provenance: "unavailable" });
+    const expected = [{ id: `${runtime === "codex" ? "openai" : "anthropic"}/${nativeId}`, label: "Owned 工具�" }];
+    const retry = await listCliRuntimeModels(runtime, "owned-utf8-cache", deps);
+    assert.equal(retry.provenance, "live"); assert.deepEqual(retry.models, expected); assert.equal(attempts, 2);
+    const cached = await listCliRuntimeModels(runtime, "owned-utf8-cache", deps);
+    assert.equal(cached.provenance, "cached"); assert.deepEqual(cached.models, expected); assert.equal(attempts, 2);
+  });
+}
+
+await (await import("node:test")).test("CLI actual module keeps admitted budgets after asynchronous warm-up mutation", async () => {
+  clearCliRuntimeModelCache();
+  const options = { ...dependencies, timeoutMs: 8000, maxBytes: 2 * 1024 * 1024, warmSpawnPath: async () => { await Promise.resolve(); options.timeoutMs = NaN; options.maxBytes = Infinity; } };
+  const result = await listCliRuntimeModels("codex", "owned-admission-snapshot", options);
+  assert.equal(result.provenance, "live"); assert.deepEqual(result.models.map(model => model.id), ["openai/gpt-6.1-sol", "openai/gpt-6-astra"]);
+});

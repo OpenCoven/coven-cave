@@ -1,0 +1,22 @@
+{
+  "status": "static-observations-only",
+  "firstAttempt": {
+    "exitCode": 1,
+    "error": "node:internal/modules/run_main:107\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    'arguments',\n    'cancellation',\n-   'deadline',\n    'descendants',\n    'environment',\n    'output',\n    'paths',\n    'permissions',\n+   'timeout'\n  ]\n\n    at file:///private/tmp/6303-process-primitive-matrix.mjs:46:9 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: [\n    'arguments',\n    'cancellation',\n    'descendants',\n    'environment',\n    'output',\n    'paths',\n    'permissions',\n    'timeout'\n  ],\n  expected: [\n    'arguments',\n    'cancellation',\n    'deadline',\n    'descendants',\n    'environment',\n    'output',\n    'paths',\n    'permissions'\n  ],\n  operator: 'deepStrictEqual',\n  diff: 'simple'\n}\n\nNode.js v24.22.0\n",
+    "cause": "Audit assembly used timeout as a dimension key, while canonical schema uses deadline. No artifact write or manifest/source mutation occurred before failure."
+  },
+  "correctedAttempt": {
+    "command": [
+      "node",
+      "/tmp/6303-process-primitive-matrix.mjs"
+    ],
+    "exitCode": 0,
+    "output": "{\n  \"processPrimitiveSites\": 549,\n  \"sourceUnits\": 241,\n  \"testNamedSites\": 306,\n  \"otherSites\": 243,\n  \"explicitReviews\": 36,\n  \"verified\": 0,\n  \"staticCandidateKeySites\": {\n    \"env\": 240,\n    \"cwd\": 256,\n    \"timeout\": 130,\n    \"maxBuffer\": 42,\n    \"signal\": 4,\n    \"killSignal\": 4,\n    \"detached\": 29,\n    \"stdio\": 154,\n    \"shell\": 39,\n    \"uid\": 0,\n    \"gid\": 0,\n    \"windowsHide\": 129\n  }\n}\n",
+    "correction": "Canonical deadline dimension key and BOM-preserving UTF8 decoding."
+  },
+  "manifestSha256": "c42b975731d0098639bfad2c28a26f7a187b9fe86ca80682f1fc895d18d55fc1",
+  "contractsChanged": false,
+  "sourceToolingChanged": false,
+  "sourceOnlyWitnessesRenewed": false,
+  "reason": "Only new audit evidence and documentation changed; scanner/tooling/production source inputs and current manifest unchanged. Existing250-case suite and gates retain their pinned meaning; no rerun or fresh runtime qualification claimed."
+}
