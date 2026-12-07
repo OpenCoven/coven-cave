@@ -136,10 +136,13 @@ assert.equal(
   false,
 );
 assert.ok(windowsConformance.steps.some((step) => step.name === "Refuse a stale merge-tree checkout"));
-assert.deepEqual(
-  windowsConformance.steps.find((step) => step.uses?.startsWith("actions/setup-node@")).with,
-  { "node-version": 24, cache: "pnpm" },
-);
+assert.ok(windowsConformance.steps.some((step) => step.uses === "./.github/actions/setup-cave-node"));
+const sharedNodeSetup = parse(await readFile(new URL("../.github/actions/setup-cave-node/action.yml", import.meta.url), "utf8"));
+assert.equal(sharedNodeSetup.runs.using, "composite");
+assert.deepEqual(sharedNodeSetup.runs.steps, [
+  { uses: "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1" },
+  { uses: "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", with: { "node-version": 24, cache: "pnpm" } },
+]);
 assert.deepEqual(windowsConformance.steps.filter((step) => step.run?.startsWith("pnpm ")).map((step) => step.run),
   ["pnpm install --frozen-lockfile"]);
 assert.equal(
@@ -419,5 +422,44 @@ assert.deepEqual(
   ],
   "artifact builds wait for release validation without depending on TestFlight publication",
 );
+
+const sharedWindowsActionPath = ".github/actions/validate-windows-native";
+const sharedWindowsAction = parse(await readFile(
+  new URL("../.github/actions/validate-windows-native/action.yml", import.meta.url), "utf8",
+));
+const fullValidationWorkflow = parse(await readFile(
+  new URL("../.github/workflows/full-validation.yml", import.meta.url), "utf8",
+));
+assert.equal(sharedWindowsAction.runs.using, "composite");
+const nativeChecks = sharedWindowsAction.runs.steps.filter((step) => step.shell === "pwsh");
+assert.equal(nativeChecks.length, 7, "the shared action runs all seven native checks");
+for (const step of nativeChecks) {
+  assert.match(step.run, /cargo test[^\n]+--locked/);
+  assert.match(step.run, /\$LASTEXITCODE/);
+  assert.match(step.run, /test result: ok/);
+}
+const releaseWindows = releaseWorkflow.jobs["release-windows-native"];
+const candidateWindows = fullValidationWorkflow.jobs["windows-native"];
+for (const [job, sourceRef] of [
+  [releaseWindows, "${{ needs.source-version.outputs.release-commit }}"],
+  [candidateWindows, "${{ inputs.ref }}"],
+]) {
+  assert.equal(job["runs-on"], "windows-latest");
+  const [source, tooling, validate] = job.steps;
+  assert.ok(source.uses.startsWith("actions/checkout@"));
+  assert.equal(source.with.ref, sourceRef);
+  assert.equal(source.with.path, undefined, "the release source stays in the workspace root");
+  assert.ok(tooling.uses.startsWith("actions/checkout@"));
+  assert.deepEqual(tooling.with, {
+    ref: "${{ github.workflow_sha }}",
+    path: ".workflow-tooling",
+    "sparse-checkout": sharedWindowsActionPath,
+    "persist-credentials": false,
+  });
+  assert.equal(validate.uses, `./.workflow-tooling/${sharedWindowsActionPath}`);
+  assert.match(job.steps.at(-1).run, /windows-upgrade-diagnostics\.test\.ps1/);
+}
+assert.equal(releaseWindows.steps.length, 4);
+assert.equal(candidateWindows.steps.length, 6, "candidate-only startup checks still run before upgrade diagnostics");
 
 console.log("ci-recovery-workflow.test.mjs: ok");

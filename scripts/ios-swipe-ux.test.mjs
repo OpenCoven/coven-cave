@@ -5,6 +5,7 @@
 // to pass.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { blockAfter } from "./ios-source-block.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
@@ -30,21 +31,6 @@ assert.match(
 // a window can slide onto an identical-looking Button elsewhere in the file
 // (TasksView has one at the row context menu) and pass while the swipe itself
 // regressed.
-function blockAfter(src, marker) {
-  const start = src.indexOf(marker);
-  if (start < 0) return null;
-  let i = start + marker.length - 1; // marker ends at its opening brace
-  let depth = 0;
-  for (; i < src.length; i += 1) {
-    if (src[i] === "{") depth += 1;
-    else if (src[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return src.slice(start, i + 1);
-    }
-  }
-  return null;
-}
-
 const trailingSwipe = blockAfter(
   tasksView,
   ".swipeActions(edge: .trailing, allowsFullSwipe: true) {",

@@ -1,4 +1,4 @@
-import { openDesk, switchWorkbenchSession } from "./fixtures/coding-workbench";
+import { codingSession, openDesk, shortenCommitTimeout, switchWorkbenchSession } from "./fixtures/coding-workbench";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
@@ -19,21 +19,7 @@ const OLD_ISO = "2026-06-12T10:00:00.000Z";
 const NEW_ISO = "2026-06-12T12:00:00.000Z";
 const WORK_ROOT = "/repo/alpha/.worktrees/feat-flux";
 
-const mkSession = (over: Record<string, unknown>) => ({
-  status: "running",
-  origin: "chat",
-  harness: "claude",
-  familiarId: "nova",
-  model: "openclaw-local",
-  runtime: "local",
-  exit_code: null,
-  archived_at: null,
-  created_at: OLD_ISO,
-  updated_at: OLD_ISO,
-  ...over,
-});
-
-const NEWEST = mkSession({
+const NEWEST = codingSession({
   id: "s-new",
   title: "Wire the flux capacitor",
   project_root: "/repo/alpha",
@@ -49,7 +35,7 @@ const NEWEST = mkSession({
   pullRequest: { repo: "acme/alpha", number: 7, url: "https://github.com/acme/alpha/pull/7", state: "open" },
   diff: { additions: 12, deletions: 3 },
 });
-const OLDER = mkSession({
+const OLDER = codingSession({
   id: "s-old",
   title: "Fix login retry",
   status: "idle",
@@ -1319,7 +1305,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("33. in a project inside a larger repo, the empty viewer opens changed files at their real path", async ({ page }) => {
-    const sub = mkSession({
+    const sub = codingSession({
       id: "s-sub",
       title: "Tune the app package",
       project_root: "/repo/mono/packages/app",
@@ -1941,7 +1927,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("52. the picker points to matches in other groups instead of offering a duplicate", async ({ page }) => {
-    const beta = mkSession({
+    const beta = codingSession({
       id: "s-beta",
       title: "Beta login retry",
       status: "idle",
@@ -2405,7 +2391,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("70. a refresh asked for mid-load runs after it, so an idle session's list catches up", async ({ page }) => {
-    const idle = mkSession({ ...(NEWEST as Record<string, unknown>), status: "idle" });
+    const idle = codingSession({ ...(NEWEST as Record<string, unknown>), status: "idle" });
     await base(page, [idle, OLDER]);
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
@@ -2473,7 +2459,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("72. the picker keeps the highlighted session when a poll re-sorts the list", async ({ page }) => {
-    const third = mkSession({
+    const third = codingSession({
       id: "s-third", title: "Polish the dial", status: "idle", project_root: "/repo/alpha", familiarWorkspace: false,
       updated_at: "2026-06-12T09:00:00.000Z",
       git: { branch: "feat/dial", repositoryUrl: "https://github.com/acme/alpha", worktreeRoot: "/repo/alpha/.worktrees/dial", isWorktree: true },
@@ -2823,7 +2809,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("85. with many sessions, the picker's list scrolls, and a poll leaves it where it is", async ({ page }) => {
-    const many = Array.from({ length: 24 }, (_, i) => mkSession({ ...OLDER, id: `s-${i}`, title: `Session number ${i}`, updated_at: `2026-06-1${i % 9}T10:00:00.000Z` }));
+    const many = Array.from({ length: 24 }, (_, i) => codingSession({ ...OLDER, id: `s-${i}`, title: `Session number ${i}`, updated_at: `2026-06-1${i % 9}T10:00:00.000Z` }));
     let tick = 0;
     await base(page, [NEWEST, ...many]);
     await page.route("**/api/sessions/list**", (route) => {
@@ -2858,8 +2844,8 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("88. a session with no folder says so once, and a row without a root doesn't take the room down", async ({ page }) => {
-    const rootless = mkSession({ id: "s-rootless", title: "No folder session", project_root: "", updated_at: NEW_ISO, familiarWorkspace: false });
-    const broken = mkSession({ id: "s-broken", title: "Broken row", project_root: null, updated_at: OLD_ISO, familiarWorkspace: false });
+    const rootless = codingSession({ id: "s-rootless", title: "No folder session", project_root: "", updated_at: NEW_ISO, familiarWorkspace: false });
+    const broken = codingSession({ id: "s-broken", title: "Broken row", project_root: null, updated_at: OLD_ISO, familiarWorkspace: false });
     await base(page, [NEWEST, rootless, broken, OLDER]);
     const desk = await openDesk(page);
     await expect(page.getByText(/couldn't finish loading/)).toHaveCount(0);
@@ -2870,7 +2856,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("89. a session whose folder is gone says so once, with Check again", async ({ page }) => {
-    const gone = mkSession({ ...NEWEST, id: "s-gone", title: "Gone worktree session", git: { ...(NEWEST as unknown as { git: object }).git, worktreeRoot: "/repo/alpha/.worktrees/gone" } });
+    const gone = codingSession({ ...NEWEST, id: "s-gone", title: "Gone worktree session", git: { ...(NEWEST as unknown as { git: object }).git, worktreeRoot: "/repo/alpha/.worktrees/gone" } });
     await base(page, [gone, OLDER]);
     await page.route("**/api/changes**", (route) => {
       if (!(new URL(route.request().url()).searchParams.get("projectRoot") ?? "").includes("/gone")) return route.fallback();
@@ -3300,7 +3286,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   test("106. an idle session's working tree is read again: when the window regains focus, and on a slow poll", async ({ page }) => {
     test.setTimeout(120_000);
     const fixture = { current: CHANGED_FILES as typeof CHANGED_FILES | "fail" };
-    await base(page, [mkSession({ ...NEWEST, status: "idle" }), OLDER], fixture);
+    await base(page, [codingSession({ ...NEWEST, status: "idle" }), OLDER], fixture);
     const reads: number[] = [];
     await page.route("**/api/changes**", (route) => {
       const url = new URL(route.request().url());
@@ -3548,7 +3534,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
 
   test("115. on a narrow desk, the no-folder notice has no step tabs", async ({ page }) => {
     await page.setViewportSize({ width: 720, height: 900 });
-    const rootless = mkSession({ id: "s-rootless", title: "No folder session", project_root: "", updated_at: NEW_ISO, familiarWorkspace: false });
+    const rootless = codingSession({ id: "s-rootless", title: "No folder session", project_root: "", updated_at: NEW_ISO, familiarWorkspace: false });
     await base(page, [rootless, NEWEST, OLDER]);
     await page.goto("/?mode=code&session=s-rootless", { waitUntil: "domcontentloaded" });
     const desk = page.getByTestId("code-workbench");
@@ -3612,15 +3598,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
 
   test("117. a commit that outlives the client's time limit but lands gets its result and Create PR", async ({ page }) => {
     // The client gives up at 180 s; here, at once.
-    await page.addInitScript(() => {
-      const native = AbortSignal.timeout.bind(AbortSignal);
-      AbortSignal.timeout = (ms: number) => {
-        if (ms !== 180_000) return native(ms);
-        const controller = new AbortController();
-        setTimeout(() => controller.abort(new DOMException("signal timed out", "TimeoutError")), 600);
-        return controller.signal;
-      };
-    });
+    await shortenCommitTimeout(page);
     const announced = await recordAnnouncements(page);
     const worktree: ChangesFixture = { current: CHANGED_FILES };
     await base(page, [NEWEST, OLDER], worktree);
@@ -3802,7 +3780,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
 
   test("124. a long branch name ends in an ellipsis inside the header, with the whole name in its tooltip", async ({ page }) => {
     const LONG_BRANCH = "feature/very-long-branch-name-for-the-flux-capacitor-wiring-and-retry-handling";
-    const long = mkSession({ ...NEWEST, id: "s-long", workBranch: LONG_BRANCH, git: { ...(NEWEST as unknown as { git: object }).git, branch: LONG_BRANCH } });
+    const long = codingSession({ ...NEWEST, id: "s-long", workBranch: LONG_BRANCH, git: { ...(NEWEST as unknown as { git: object }).git, branch: LONG_BRANCH } });
     await base(page, [long, OLDER]);
     for (const width of [720, 390]) {
       await page.setViewportSize({ width, height: 900 });
@@ -3900,7 +3878,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
 
   test("127. returning to the tab, or one refresh signal, reads the change list once", async ({ page }) => {
     // Idle, so its slow poll doesn't land in the count.
-    await base(page, [mkSession({ ...NEWEST, status: "idle" }), OLDER]);
+    await base(page, [codingSession({ ...NEWEST, status: "idle" }), OLDER]);
     const reads: number[] = [];
     await page.route("**/api/changes**", (route) => {
       const url = new URL(route.request().url());
@@ -3924,7 +3902,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
 
   test("128. a file read sent before a save, answering after it, doesn't put back the older text", async ({ page }) => {
     const worktree: ChangesFixture = { current: CHANGED_FILES };
-    await base(page, [mkSession({ ...NEWEST, status: "idle" }), OLDER], worktree);
+    await base(page, [codingSession({ ...NEWEST, status: "idle" }), OLDER], worktree);
     const disk = { content: "export const flux = 1;\n", version: "v1" };
     let hold: Promise<void> | null = null;
     let heldReads = 0;
@@ -4015,15 +3993,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("131. a commit that outlives the client's limit and lands on its feature branch gets Create PR", async ({ page }) => {
-    await page.addInitScript(() => {
-      const native = AbortSignal.timeout.bind(AbortSignal);
-      AbortSignal.timeout = (ms: number) => {
-        if (ms !== 180_000) return native(ms);
-        const controller = new AbortController();
-        setTimeout(() => controller.abort(new DOMException("signal timed out", "TimeoutError")), 600);
-        return controller.signal;
-      };
-    });
+    await shortenCommitTimeout(page);
     const worktree: ChangesFixture = { current: CHANGED_FILES };
     await base(page, [NEWEST, OLDER], worktree);
     let branchReads = 0;

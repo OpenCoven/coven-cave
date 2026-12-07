@@ -8,6 +8,7 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { caveHome } from "./coven-paths.ts";
 import { writeFileAtomic, writeJsonAtomic } from "./server/atomic-write.ts";
+import { createKeyedTransactionLock } from "./server/keyed-transaction-lock.ts";
 import { invalidateSessionsListCache } from "./server/sessions-list-cache.ts";
 import { externalizeInlineImages } from "./server/externalize-inline-images.ts";
 import { removeChatImageAttachment } from "./server/chat-attachment-store.ts";
@@ -31,7 +32,7 @@ import {
 } from "./chat-attention.ts";
 
 const CONV_DIR = path.join(/* turbopackIgnore: true */ caveHome(), "conversations");
-const conversationLockTails = new Map<string, Promise<void>>();
+const conversationTransaction = createKeyedTransactionLock();
 const VALID_ATTENTION_REASON_SET = new Set<string>(CHAT_ATTENTION_REASONS);
 
 export type ChatTurn = {
@@ -876,22 +877,7 @@ export async function withConversationLock<T>(
   operation: () => Promise<T>,
 ): Promise<T> {
   if (!isSafeConversationSessionId(sessionId)) throw new Error("invalid session id");
-  const previous = conversationLockTails.get(sessionId) ?? Promise.resolve();
-  let release!: () => void;
-  const current = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const tail = previous.catch(() => undefined).then(() => current);
-  conversationLockTails.set(sessionId, tail);
-  await previous.catch(() => undefined);
-  try {
-    return await operation();
-  } finally {
-    release();
-    if (conversationLockTails.get(sessionId) === tail) {
-      conversationLockTails.delete(sessionId);
-    }
-  }
+  return conversationTransaction(sessionId, operation);
 }
 
 /** Whether any turn still carries a pasted image inline (#5611). */

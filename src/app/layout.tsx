@@ -10,13 +10,7 @@ import { SidecarAuthBridge } from "@/components/security/sidecar-auth-bridge";
 import { SidecarAuthMonitor } from "@/components/security/sidecar-auth-monitor";
 import { ScreenMagnificationController } from "@/components/screen-magnification-controller";
 import { ReadingSizeController } from "@/components/reading-size-controller";
-import { ReadingLeadingController } from "@/components/reading-leading-controller";
-import { ReadingTrackingController } from "@/components/reading-tracking-controller";
-import { ReadingAlignController } from "@/components/reading-align-controller";
-import { ReadingWidthController } from "@/components/reading-width-controller";
-import { ReadingWeightController } from "@/components/reading-weight-controller";
-import { ReadingHyphensController } from "@/components/reading-hyphens-controller";
-import { CornerRadiusController } from "@/components/corner-radius-controller";
+import { SplashCursorController } from "@/components/splash-cursor-controller";
 import { RemoteThemeController } from "@/components/remote-theme-controller";
 import { TauriTitlebarMarker } from "@/components/tauri-titlebar-marker";
 import { TauriWindowsTheme } from "@/components/tauri-windows-theme";
@@ -31,7 +25,7 @@ import { DevCacheResetScript } from "@/components/dev-cache-reset-script";
 import { DevShellRecovery } from "@/components/dev-shell-recovery";
 import { WebVitalsReporter } from "@/components/perf/web-vitals-reporter";
 import { PerfOverlay } from "@/components/perf/perf-overlay";
-import { PreferencesBootstrapController } from "@/components/preferences-bootstrap-controller";
+import { AppearancePreferencesController, PreferencesBootstrapController } from "@/components/preferences-bootstrap-controller";
 import { DaemonReleaseAlignmentTrigger } from "@/components/update-available";
 import { createDefaultPreferences } from "@/lib/preferences-schema";
 import { SettingsSaveToast } from "@/components/ui/settings-save-toast";
@@ -111,13 +105,8 @@ export default function RootLayout({
             <SidecarAuthMonitor />
             <ScreenMagnificationController />
             <ReadingSizeController />
-            <ReadingLeadingController />
-            <ReadingTrackingController />
-            <ReadingAlignController />
-            <ReadingWidthController />
-            <ReadingWeightController />
-            <ReadingHyphensController />
-            <CornerRadiusController />
+            <AppearancePreferencesController />
+            <SplashCursorController />
             <RemoteThemeController />
             <TauriTitlebarMarker />
             <TauriWindowsTheme />

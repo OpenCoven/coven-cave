@@ -26,10 +26,12 @@ import {
   type ResourceSnapshotV1,
   type ResourceTombstoneV1,
 } from "../research-resource-contracts.ts";
+import type { ProtocolParseResult } from "../research-protocol/common.ts";
 import { canonicalJson, sha256Digest } from "../research-protocol/digest.ts";
 import { caveHome } from "../coven-paths.ts";
 import { assertExclusivePathOwnership } from "./client-v1/path-ownership.ts";
 import { withProcessIntentLock } from "./process-intent-lock.ts";
+import { syncDirectory, writeAllFileBytes } from "./atomic-write.ts";
 
 export const MAX_RESEARCH_RESOURCE_BLOB_BYTES = 512 * 1024 * 1024;
 export const MAX_RESEARCH_RESOURCE_MANIFESTS = 100_000;
@@ -426,19 +428,6 @@ function exclusiveWriteFlags(): number {
   return constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | noFollowFlag();
 }
 
-async function syncDirectory(directory: string): Promise<void> {
-  let handle: FileHandle | null = null;
-  try {
-    handle = await open(directory, constants.O_RDONLY);
-    await handle.sync();
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code ?? "";
-    if (!new Set(["EINVAL", "EISDIR", "ENOTSUP"]).has(code)) throw error;
-  } finally {
-    await handle?.close().catch(() => {});
-  }
-}
-
 async function readSafeFileWithIdentity(input: {
   target: string;
   rootRealPath: string;
@@ -526,15 +515,6 @@ async function readSafeFile(input: {
   return (await readSafeFileWithIdentity(input)).bytes;
 }
 
-async function writeAll(handle: FileHandle, bytes: Uint8Array): Promise<void> {
-  let offset = 0;
-  while (offset < bytes.byteLength) {
-    const { bytesWritten } = await handle.write(bytes, offset, bytes.byteLength - offset, null);
-    if (bytesWritten <= 0) throw new Error("Research Resource write made no progress");
-    offset += bytesWritten;
-  }
-}
-
 async function publishNoReplace(input: {
   layout: StoreLayout;
   directory: PathIdentity;
@@ -560,7 +540,7 @@ async function publishNoReplace(input: {
     if (!openedIdentity.isFile() || !sameIdentity(openedIdentity, temporaryInfo)) {
       throw new ResearchResourceStoreError("symlink", `${input.label} temporary identity changed`);
     }
-    await writeAll(handle, input.bytes);
+    await writeAllFileBytes(handle, input.bytes, "Research Resource write made no progress");
     await handle.sync();
     await handle.close();
     handle = null;
@@ -628,7 +608,7 @@ async function publishReplace(input: {
     if (!openedIdentity.isFile() || !sameIdentity(openedIdentity, temporaryInfo)) {
       throw new ResearchResourceStoreError("symlink", `${input.label} temporary identity changed`);
     }
-    await writeAll(handle, input.bytes);
+    await writeAllFileBytes(handle, input.bytes, "Research Resource write made no progress");
     await handle.sync();
     await handle.close();
     handle = null;
@@ -668,34 +648,32 @@ async function publishReplace(input: {
   }
 }
 
-function parseManifest(value: unknown): ResourceManifestV1 {
-  const parsed = parseResourceManifestV1(value);
+function requireStoreRecord<T>(
+  parsed: ProtocolParseResult<T>,
+  code: ResearchResourceStoreError["code"],
+): T {
   if (!parsed.ok) {
-    throw new ResearchResourceStoreError(
-      "invalid-manifest",
-      `${parsed.error.path}: ${parsed.error.message}`,
-    );
+    throw new ResearchResourceStoreError(code, `${parsed.error.path}: ${parsed.error.message}`);
   }
-  assertResourceId(parsed.value.id);
-  if (parsed.value.canonicalIdentity.trim() !== parsed.value.canonicalIdentity) {
+  return parsed.value;
+}
+
+function parseManifest(value: unknown): ResourceManifestV1 {
+  const record = requireStoreRecord(parseResourceManifestV1(value), "invalid-manifest");
+  assertResourceId(record.id);
+  if (record.canonicalIdentity.trim() !== record.canonicalIdentity) {
     throw new ResearchResourceStoreError(
       "invalid-manifest",
       "canonicalIdentity must not have leading or trailing whitespace",
     );
   }
-  return parsed.value;
+  return record;
 }
 
 function parseSnapshot(value: unknown): ResourceSnapshotV1 {
-  const parsed = parseResourceSnapshotV1(value);
-  if (!parsed.ok) {
-    throw new ResearchResourceStoreError(
-      "invalid-snapshot",
-      `${parsed.error.path}: ${parsed.error.message}`,
-    );
-  }
-  assertSnapshotId(parsed.value.id);
-  return parsed.value;
+  const record = requireStoreRecord(parseResourceSnapshotV1(value), "invalid-snapshot");
+  assertSnapshotId(record.id);
+  return record;
 }
 
 function parseJson(bytes: Uint8Array, label: string): unknown {
@@ -1479,38 +1457,26 @@ function assertUtcTimestamp(value: unknown, label: string): asserts value is str
 }
 
 function parseJob(value: unknown): ResourceIngestJobV1 {
-  const parsed = parseResourceIngestJobV1(value);
-  if (!parsed.ok) {
-    throw new ResearchResourceStoreError(
-      "invalid-operational-record",
-      `${parsed.error.path}: ${parsed.error.message}`,
-    );
-  }
-  assertStoreId(parsed.value.id, "job");
-  assertResourceId(parsed.value.resourceId);
-  if (parsed.value.attempt > 5) {
+  const record = requireStoreRecord(parseResourceIngestJobV1(value), "invalid-operational-record");
+  assertStoreId(record.id, "job");
+  assertResourceId(record.resourceId);
+  if (record.attempt > 5) {
     throw new ResearchResourceStoreError("invalid-operational-record", "job attempt exceeds five");
   }
-  return parsed.value;
+  return record;
 }
 
 function parseEmbeddingTask(value: unknown): ResourceEmbeddingTaskRecordV1 {
-  const parsed = parseResourceEmbeddingTaskV1(value);
-  if (!parsed.ok) {
-    throw new ResearchResourceStoreError(
-      "invalid-operational-record",
-      `${parsed.error.path}: ${parsed.error.message}`,
-    );
-  }
-  assertResourceId(parsed.value.resourceId);
-  assertSnapshotId(parsed.value.snapshotId);
-  if (typeof parsed.value.modelRevision !== "string" || !/^[a-f0-9]{64}$/.test(parsed.value.modelRevision)) {
+  const record = requireStoreRecord(parseResourceEmbeddingTaskV1(value), "invalid-operational-record");
+  assertResourceId(record.resourceId);
+  assertSnapshotId(record.snapshotId);
+  if (typeof record.modelRevision !== "string" || !/^[a-f0-9]{64}$/.test(record.modelRevision)) {
     throw new ResearchResourceStoreError(
       "invalid-operational-record",
       "embedding task modelRevision must be a lowercase SHA-256 digest",
     );
   }
-  return parsed.value as ResourceEmbeddingTaskRecordV1;
+  return record as ResourceEmbeddingTaskRecordV1;
 }
 
 function parseFailure(value: unknown): ResourceIngestFailureV1 {
@@ -1606,15 +1572,9 @@ function parseJournal(value: unknown): ResourceDeletionJournalV1 {
 }
 
 function parseTombstone(value: unknown): ResourceTombstoneV1 {
-  const parsed = parseResourceTombstoneV1(value);
-  if (!parsed.ok) {
-    throw new ResearchResourceStoreError(
-      "invalid-operational-record",
-      `${parsed.error.path}: ${parsed.error.message}`,
-    );
-  }
-  assertResourceId(parsed.value.resourceId);
-  return parsed.value;
+  const record = requireStoreRecord(parseResourceTombstoneV1(value), "invalid-operational-record");
+  assertResourceId(record.resourceId);
+  return record;
 }
 
 async function scanOperationalRecords<T>(input: {

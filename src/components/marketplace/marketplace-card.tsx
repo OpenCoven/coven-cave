@@ -4,7 +4,7 @@ import { Card } from "@opencoven/ui/components/ui/card";
 import { memo } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
-import { pluginBadgeState, type MarketplacePlugin } from "@/lib/marketplace-catalog";
+import { pluginBadgeState, pluginKindPresentation, type MarketplacePlugin } from "@/lib/marketplace-catalog";
 import { MarketplaceEntryButton } from "@/components/marketplace/marketplace-entry-button";
 
 const TRUST_LABEL: Record<string, string> = {
@@ -27,24 +27,6 @@ type Props = {
   onRemove: (id: string) => void;
   onConfigure: (id: string) => void;
 };
-
-function kindIcon(kind: MarketplacePlugin["kind"]) {
-  if (kind === "knowledge-pack") return "ph:books";
-  if (kind === "craft") return "ph:package-bold";
-  if (kind === "mcp") return "ph:plug-bold";
-  if (kind === "api") return "ph:cloud-bold";
-  if (kind === "prompt") return "ph:chat-centered-text";
-  return "ph:sparkle-bold";
-}
-
-function kindLabel(kind: MarketplacePlugin["kind"]) {
-  if (kind === "knowledge-pack") return "Knowledge pack";
-  if (kind === "craft") return "Craft";
-  if (kind === "mcp") return "MCP";
-  if (kind === "api") return "API";
-  if (kind === "prompt") return "Prompts";
-  return "Skill";
-}
 
 // What "Add" actually does differs by kind — the button says so on hover
 // instead of leaving the verb ambiguous.
@@ -104,6 +86,8 @@ export const MarketplaceCard = memo(function MarketplaceCard({
   onConfigure,
 }: Props) {
   const state = plugin.unlisted ? "added" : pluginBadgeState(plugin);
+  const kind = pluginKindPresentation(plugin.kind, "card");
+  const kindLabel = plugin.unlisted ? "Installed item" : kind.label;
   const setup = setupEffortLabel(plugin);
   const capability = capabilityPreview(plugin);
   const roleFit = roleFitLabel(plugin);
@@ -113,7 +97,7 @@ export const MarketplaceCard = memo(function MarketplaceCard({
         <MarketplaceEntryButton
           id={plugin.id}
           name={plugin.displayName}
-          description={`${plugin.unlisted ? "Installed item" : kindLabel(plugin.kind)} · ${plugin.author}`}
+          description={`${kindLabel} · ${plugin.author}`}
           logo={plugin.logo}
           onOpen={() => onOpen(plugin.id)}
         />
@@ -198,8 +182,8 @@ export const MarketplaceCard = memo(function MarketplaceCard({
       </div>
       <div className="marketplace-card__meta">
         <span>
-          <Icon name={kindIcon(plugin.kind)} width={11} aria-hidden />{" "}
-          {plugin.unlisted ? "Installed item" : kindLabel(plugin.kind)}
+          <Icon name={kind.icon} width={11} aria-hidden />{" "}
+          {kindLabel}
         </span>
         <span>
           <Icon name={plugin.unlisted ? "ph:folder-open" : "ph:seal-check"} width={11} aria-hidden />{" "}

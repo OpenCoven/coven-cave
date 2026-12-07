@@ -1288,14 +1288,18 @@ export async function initializeSessionTitleOwnership(
   return setSessionTitleAutoIfOwned(sessionId, title, new Set());
 }
 
-/** Mark a session as archived in the Cave (does not touch the daemon row). */
-export async function archiveSessionLocal(sessionId: string): Promise<string> {
+async function markSessionLocally(field: "sessionArchived" | "sessionSacrificed", sessionId: string) {
   const now = new Date().toISOString();
   await updateState((state) => {
-    state.sessionArchived[sessionId] = now;
+    state[field][sessionId] = now;
   });
   invalidateSessionsListCache();
   return now;
+}
+
+/** Mark a session as archived in the Cave (does not touch the daemon row). */
+export function archiveSessionLocal(sessionId: string): Promise<string> {
+  return markSessionLocally("sessionArchived", sessionId);
 }
 
 /** Restore a previously archived session in the Cave. Applies a short
@@ -1312,31 +1316,30 @@ export async function summonSessionLocal(sessionId: string): Promise<void> {
   invalidateSessionsListCache();
 }
 
-/** Mark or unmark a session keep (never auto-archived). Manual archive still works. */
-export async function setSessionKeepLocal(sessionId: string, keep: boolean): Promise<boolean> {
+async function setSessionFlag(
+  field: "sessionKeep" | "sessionPinned",
+  sessionId: string,
+  enabled: boolean,
+): Promise<boolean> {
   await updateState((state) => {
-    if (keep) {
-      state.sessionKeep[sessionId] = new Date().toISOString();
+    if (enabled) {
+      state[field][sessionId] = new Date().toISOString();
     } else {
-      delete state.sessionKeep[sessionId];
+      delete state[field][sessionId];
     }
   });
   invalidateSessionsListCache();
-  return keep;
+  return enabled;
 }
 
-/** Pin or unpin a session so chat lists sort it to the top. Stored like
- *  `sessionKeep`: an ISO stamp when set, key absent when cleared. */
+/** Mark or unmark a session keep (never auto-archived). Manual archive still works. */
+export async function setSessionKeepLocal(sessionId: string, keep: boolean): Promise<boolean> {
+  return setSessionFlag("sessionKeep", sessionId, keep);
+}
+
+/** Pin or unpin a session so chat lists sort it to the top. */
 export async function setSessionPinnedLocal(sessionId: string, pinned: boolean): Promise<boolean> {
-  await updateState((state) => {
-    if (pinned) {
-      state.sessionPinned[sessionId] = new Date().toISOString();
-    } else {
-      delete state.sessionPinned[sessionId];
-    }
-  });
-  invalidateSessionsListCache();
-  return pinned;
+  return setSessionFlag("sessionPinned", sessionId, pinned);
 }
 
 /** Push a session's auto-archive deadline out to `untilIso`. */
@@ -1500,13 +1503,8 @@ export async function archiveSessionsForMergedPrs(
  * The daemon-side row is left intact; sacrifice is reversible by editing
  * cave-state.json if the user changes their mind.
  */
-export async function sacrificeSessionLocal(sessionId: string): Promise<string> {
-  const now = new Date().toISOString();
-  await updateState((state) => {
-    state.sessionSacrificed[sessionId] = now;
-  });
-  invalidateSessionsListCache();
-  return now;
+export function sacrificeSessionLocal(sessionId: string): Promise<string> {
+  return markSessionLocally("sessionSacrificed", sessionId);
 }
 
 /** Upsert a role's config entry (active state, activatedAt). */

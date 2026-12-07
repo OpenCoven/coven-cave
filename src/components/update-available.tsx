@@ -1,5 +1,6 @@
 "use client";
 
+import { readStoredValue, writeStoredValue } from "@/lib/local-json-storage";
 import {
   useCallback,
   useEffect,
@@ -48,21 +49,11 @@ const RELEASES_PAGE = "https://github.com/OpenCoven/coven-cave/releases/latest";
 const DISMISS_KEY = (version: string) => `cave:update:dismissed:${version}`;
 
 function isDismissed(version: string): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(DISMISS_KEY(version)) === "1";
-  } catch {
-    return false; // private mode
-  }
+  return readStoredValue(DISMISS_KEY(version)) === "1";
 }
 
 function markDismissed(version: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(DISMISS_KEY(version), "1");
-  } catch {
-    /* private mode — ignore */
-  }
+  writeStoredValue(DISMISS_KEY(version), "1");
 }
 
 type NativeCheckResult =

@@ -36,8 +36,14 @@ assert.match(
 );
 assert.match(
   compatibilitySource,
-  /const terminate = \(\) => \{[\s\S]*?child\.kill\("SIGTERM"\);[\s\S]*?child\.kill\("SIGKILL"\);[\s\S]*?timer = setTimeout\(\(\) => \{[\s\S]*?terminate\(\);[\s\S]*?finish\(null\);[\s\S]*?\}, 2_500\)/,
+  /const terminate = \(\) => \{[\s\S]*?child\.kill\("SIGTERM"\);[\s\S]*?child\.kill\("SIGKILL"\);[\s\S]*?timer = setTimeout\(\(\) => \{[\s\S]*?terminate\(\);[\s\S]*?finish\(null\);[\s\S]*?\}, timeoutMs\)/,
   "a probe that ignores SIGTERM must return at the deadline and be force-killed shortly afterward",
+);
+
+assert.match(
+  compatibilitySource,
+  /collectClaudeProbeOutput\(child, \{\s*timeoutMs: 2_500,\s*maxOutputBytes: PROBE_MAX_OUTPUT_BYTES,\s*forceKillGraceMs: PROBE_FORCE_KILL_GRACE_MS,/,
+  "compatibility probes pass the existing deadline, output and cleanup limits to the shared reader",
 );
 
 const compatible = await resolveInstalledClaudeCompatibility({

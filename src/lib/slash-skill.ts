@@ -4,6 +4,8 @@
 // list is passed in (fetched from /api/skills/local) so this never pulls server
 // code into the bundle. Mirrors slash-model.ts.
 
+import { resolveSlashOption } from "./slash-option-match.ts";
+
 export type SkillOption = {
   id: string;
   name: string;
@@ -67,14 +69,7 @@ export function skillSlashOptions(text: string, skills: SkillOption[]): SkillOpt
 /** Resolve a typed /skill argument to a concrete skill: exact id/name match
  *  first, then a substring match. Returns null for an empty/unknown argument. */
 export function resolveSkillArg(arg: string, skills: SkillOption[]): SkillOption | null {
-  const a = arg.trim().toLowerCase();
-  if (!a) return null;
-  const exact = skills.find((s) => s.id.toLowerCase() === a || s.name.toLowerCase() === a);
-  if (exact) return exact;
-  const partial = skills.find(
-    (s) => s.id.toLowerCase().includes(a) || s.name.toLowerCase().includes(a),
-  );
-  return partial ?? null;
+  return resolveSlashOption(arg, skills, "name");
 }
 
 /** Resolve a typed `/skill` argument that may carry trailing arguments after

@@ -8,7 +8,6 @@ const styles = [
   readFileSync(new URL("../styles/sidebar-minimal/shell-chrome.css", import.meta.url), "utf8"),
   readFileSync(new URL("../styles/sidebar-minimal/navigation-recents.css", import.meta.url), "utf8"),
   readFileSync(new URL("../styles/sidebar-minimal/familiars.css", import.meta.url), "utf8"),
-  readFileSync(new URL("../styles/sidebar-minimal/activity-rail.css", import.meta.url), "utf8"),
 ].join("\n");
 const source = readFileSync(new URL("./sidebar-minimal.tsx", import.meta.url), "utf8");
 // The scope switcher + New chat are SHARED with the Chat rail (SidebarRailHeader),
@@ -81,12 +80,12 @@ assert.match(
 // compressed rows below their min-height as soon as the list overflowed.
 assert.match(
   styles,
-  /\.sidebar-folder-row,\n\.sidebar-actions--footer \.sidebar-action-row\s*\{[^}]*flex: none;[^}]*min-height:\s*var\(--rail-control\)/,
+  /\.sidebar-folder-row\s*\{[^}]*flex: none;[^}]*min-height:\s*var\(--rail-control\)/,
   "Desktop sidebar option rows take the shared rail control height and never shrink",
 );
 assert.match(
   styles,
-  /\.sidebar-folder-row,\n\.sidebar-actions--footer \.sidebar-action-row\s*\{[^}]*padding:\s*0 var\(--rail-lead\)/,
+  /\.sidebar-folder-row\s*\{[^}]*padding:\s*0 var\(--rail-lead\)/,
   "Desktop sidebar option rows lead their icon from the shared rail column",
 );
 
@@ -105,18 +104,6 @@ assert.match(source, /itemSelector: "\.sidebar-folder-row"/, "visible destinatio
 assert.doesNotMatch(source, /role="tabpanel"/, "the destination list is not a tabpanel any more");
 assert.match(source, /<SidebarSection id="navigation" label="Workspace">/, "workspace destinations share a visible heading");
 assert.match(source, /<SidebarSection\s+id="explore"/, "quiet destinations sit under their own Explore heading");
-// Retiring the SidebarSection assertions took this rule's only coverage with
-// them. Its section-heading half is dead — nothing emits sidebar-section*
-// anymore — but the recent-activity half is live: RecentActivityRollup still
-// renders in the Code section, and the 56px rail has no room for it.
-// Tolerant of the group's ordering: the dead .sidebar-section-label half should
-// eventually be deleted from this rule, and that cleanup must not fail here.
-assert.match(
-  styles,
-  /\.shell-nav--rail \.recent-activity[^{]*\{[^}]*display:\s*none/,
-  "the icon rail hides the recent-activity list while retaining destination icons",
-);
-
 // The standalone Knowledge section is gone; Library is now isolated on its
 // feature branch, so the integrated sidebar renders one flat app list.
 assert.doesNotMatch(
@@ -329,8 +316,8 @@ assert.doesNotMatch(
 
 assert.match(
   styles,
-  /\.sidebar-foot-bell,\n\.sidebar-foot-btn/,
-  "Legacy bell and footer buttons keep shared footer row treatment",
+  /\.sidebar-foot-btn\s*\{[^}]*min-height:\s*var\(--rail-control\)/,
+  "Live footer buttons use the shared rail control height",
 );
 
 assert.match(
@@ -452,11 +439,6 @@ assert.match(
   /\.workspace-context-switcher__crew \.familiar-switcher__trigger--labeled \{[\s\S]*?flex:\s*1 1 auto;[\s\S]*?width:\s*100%;/,
   "the expanded familiar control fills its available width in the crew section",
 );
-assert.match(
-  workspaceContextSwitcherCss,
-  /\.shell-nav--rail \.workspace-context-switcher__crew \.familiar-switcher__trigger-label,[\s\S]*?display: none/,
-  "the rail keeps the avatar-only trigger (label drops)",
-);
 assert.doesNotMatch(
   source,
   /onToggleSidebar/,
@@ -464,18 +446,13 @@ assert.doesNotMatch(
 );
 assert.match(
   styles,
-  /\.sidebar-action-stack \.sidebar-action-row\s*\{[^}]*border-radius:\s*var\(--radius-control\);/,
-  "Sidebar action rows should follow the shared control radius setting",
+  /\.sidebar-folder-row\s*\{[^}]*border-radius:\s*var\(--radius-control\);/,
+  "Sidebar destination rows use the shared control radius",
 );
 assert.match(
   styles,
-  /\.sidebar-folder-row,\n\.sidebar-actions--footer \.sidebar-action-row\s*\{[^}]*border-radius:\s*var\(--radius-control\);/,
-  "Sidebar folder/footer rows should follow the shared control radius setting",
-);
-assert.match(
-  styles,
-  /@media \(max-width: 1023px\) \{[\s\S]*\.sidebar-header,[\s\S]*\.sidebar-folder-row,[\s\S]*\.sidebar-foot-btn,[\s\S]*\.sidebar-familiar-filter__select[\s\S]*min-height:\s*var\(--touch-target\)/,
-  "Mobile sidebar drawer rows and familiar select should meet the shared touch target",
+  /@media \(max-width: 1023px\) \{\s*\.sidebar-minimal \.sidebar-folder-row,\s*\.sidebar-minimal \.sidebar-foot-btn\s*\{[^}]*min-height:\s*var\(--touch-target\)/,
+  "Mobile destination and footer rows meet the shared touch target",
 );
 
 // Every surface carries a one-line description, and FolderRow surfaces it as a
@@ -695,7 +672,7 @@ assert.doesNotMatch(
   assert.doesNotMatch(source, /count=\{rooms\.length\}/, "Rooms doesn't repeat the number of rows visible beneath it");
   assert.match(
     css,
-    /\.sidebar-folder-row,\s*\.sidebar-actions--footer \.sidebar-action-row \{[^}]*gap: var\(--space-2\);/,
+    /\.sidebar-folder-row \{[^}]*gap: var\(--space-2\);/,
     "destination rows put 8px between icon and label",
   );
   assert.match(css, /\.sidebar-foot-btn \{[^}]*gap: var\(--space-2\);/, "footer rows share the destinations' label column");

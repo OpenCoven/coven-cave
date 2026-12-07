@@ -1,22 +1,26 @@
 // @ts-nocheck
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const TMP = mkdtempSync(join(tmpdir(), "voice-append-"));
-process.env.HOME = TMP;
+const covenHome = join(TMP, ".coven");
+const caveHome = join(covenHome, "cave");
+const conversationDir = join(caveHome, "conversations");
+process.env.COVEN_HOME = covenHome;
+process.env.COVEN_CAVE_HOME = caveHome;
+after(() => rmSync(TMP, { recursive: true, force: true }));
 
 const { appendVoiceOriginTurn } = await import("./append-voice-turn.ts");
 
 const SESSION_ID = "sess-app";
 
 function seedConv() {
-  const dir = join(TMP, ".coven", "cave", "conversations");
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(conversationDir, { recursive: true });
   writeFileSync(
-    join(dir, `${SESSION_ID}.json`),
+    join(conversationDir, `${SESSION_ID}.json`),
     JSON.stringify({
       sessionId: SESSION_ID,
       familiarId: "m",
@@ -31,8 +35,7 @@ function seedConv() {
 }
 
 function readConv() {
-  const dir = join(TMP, ".coven", "cave", "conversations");
-  return JSON.parse(readFileSync(join(dir, `${SESSION_ID}.json`), "utf8"));
+  return JSON.parse(readFileSync(join(conversationDir, `${SESSION_ID}.json`), "utf8"));
 }
 
 test("appends a turn with origin:voice and voiceCallId stamped", async () => {
@@ -77,6 +80,5 @@ test("does nothing when session file is missing (matches appendTurn behavior)", 
     text: "x",
     createdAt: "2026-06-09T12:00:00Z",
   });
-  const dir = join(TMP, ".coven", "cave", "conversations");
-  assert.equal(existsSync(join(dir, "no-such-session.json")), false);
+  assert.equal(existsSync(join(conversationDir, "no-such-session.json")), false);
 });

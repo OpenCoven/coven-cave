@@ -33,9 +33,10 @@ import { generateArtifactCode } from "@/lib/canvas-generate";
 import { buildCanvasCommentsRequest } from "@/lib/canvas-comments";
 import { resolveEscapeAction } from "@/lib/canvas-editor-escape";
 import {
-  CANVAS_INSPECTOR_READY_MESSAGE_TYPE,
+  canvasInspectorBootstrapPort,
   createCanvasInspectorChannel,
   isCanvasComponentSelectedMessage,
+  listenForCanvasSandboxErrors,
 } from "@/lib/canvas-inspector";
 import {
   CANVAS_VIEWPORT_PRESETS,
@@ -324,21 +325,8 @@ export function CanvasEditor(props: {
     inspectorChannelRef.current = channel;
 
     function onBootstrap(event: MessageEvent) {
-      // Validation invariant (cave-mnz1, same as chat-artifact-viewer): the
-      // e.source identity check IS the security boundary — do NOT add an
-      // e.origin check. The sandbox omits allow-same-origin, so the frame's
-      // origin is OPAQUE (e.origin === "null") and an origin comparison would
-      // silently drop every legitimate message. Source identity is stronger
-      // anyway: only this exact frame's contentWindow passes.
-      if (event.source !== frameRef.current?.contentWindow) return;
-      if (
-        event.data?.type !== CANVAS_INSPECTOR_READY_MESSAGE_TYPE
-        || event.data?.generation !== inspectorGeneration
-        || !event.ports?.[0]
-      ) {
-        return;
-      }
-      channel.acceptBootstrap(event.ports[0]);
+      const port = canvasInspectorBootstrapPort(event, frameRef.current?.contentWindow, inspectorGeneration);
+      if (port) channel.acceptBootstrap(port);
     }
 
     window.addEventListener("message", onBootstrap);
@@ -389,14 +377,7 @@ export function CanvasEditor(props: {
   // e.source-identity check as the bootstrap listener (see cave-mnz1 above).
   useEffect(() => {
     setRuntimeError(null);
-    function onMessage(e: MessageEvent) {
-      if (e.source !== frameRef.current?.contentWindow) return;
-      if (e.data?.type === "sandbox-error" && typeof e.data.message === "string") {
-        setRuntimeError(e.data.message);
-      }
-    }
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    return listenForCanvasSandboxErrors(frameRef, setRuntimeError);
   }, [srcDoc]);
 
   // A frame reload (new code/generation) drops preview-only inline styles, so

@@ -1,3 +1,5 @@
+import { mkdtemp, rm } from "node:fs/promises";
+
 import {
   CLIENT_V1_HPKE_MECHANISM,
   type ClientV1HpkeAuthority,
@@ -14,6 +16,7 @@ import {
   clientV1HpkePublicKey,
   createClientV1HpkeSuite,
 } from "../hpke-bound-v1.ts";
+import { createClientV1Runtime, type ClientV1Runtime } from "../runtime.ts";
 
 export type ClientV1HpkeRouteTestAuthority = {
   authority: ClientV1HpkeAuthority;
@@ -83,4 +86,24 @@ export async function withClientV1HpkeRouteTestAuthority<T>(
       process.env.COVEN_CAVE_CLIENT_V1_INSTANCE_ID = previousInstanceId;
     }
   }
+}
+
+export function clientV1RouteRuntimeFixture(scratchPrefix: string, loopbackSecret: string) {
+  return async function withRuntime<T>(
+    scopes: ("chat:read" | "chat:write")[],
+    body: (runtime: ClientV1Runtime, bearer: string) => Promise<T>,
+  ): Promise<T> {
+    const root = await mkdtemp(scratchPrefix);
+    try {
+      const runtime = createClientV1Runtime({ credentialRoot: root, loopbackSecret });
+      const issued = await runtime.credentialStore.issue({
+        appName: "OpenCoven Chat",
+        installationId: "chat-install-1",
+        scopes,
+      });
+      return await body(runtime, issued.bearer);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  };
 }

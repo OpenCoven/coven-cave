@@ -110,26 +110,19 @@ assert.match(
 );
 
 // --- Connected moment ----------------------------------------------------------
-assert.match(
-  src,
+const connect = src.match(/private func connect\(\) \{([\s\S]*?)\n    \}/)?.[1] ?? "";
+const applyInvite = src.match(/private func apply\(_ input: String\) \{([\s\S]*?)\n    \}/)?.[1] ?? "";
+const authenticate = src.match(/private func authenticateInvite\(_ invite: CaveInvite\) \{([\s\S]*?)\n    \}/)?.[1] ?? "";
+assert.match(connect, /guard appLock\.canBeginAuthentication else \{ return \}[\s\S]*?authenticateInvite\(invite\)/,
+  "manual Connect runs the shared authentication path after the in-flight guard");
+assert.match(applyInvite, /if invite\.token != nil \{[\s\S]*?guard appLock\.canBeginAuthentication else \{ return \}[\s\S]*?authenticateInvite\(invite\)/,
+  "credential-bearing paste and scan use the same guarded authentication path");
+assert.match(authenticate,
+  /app\.stagePairingDestination\(pairingIntent\)\s*let result = await configurePairing\(pairingIntent\)[\s\S]*?if result\.outcome == \.authorized, let lease = result\.lease \{\s*app\.armPairingDestination\(pairingIntent, lease: lease\)\s*\} else \{\s*app\.cancelPairingDestination\(matching: pairingIntent\.id\)/,
+  "the shared path stages the destination, then arms it only under the authorized lease");
+assert.match(authenticate,
   /if result\.outcome == \.authorized,\s*result\.lease != nil,\s*app\.connectionState == \.connected \{\s*Haptics\.success\(\)\s*\}/,
-  "only an approved configuration that retained lease ownership lands with success haptics",
-);
-assert.equal(
-  [...src.matchAll(/result\.lease != nil,\s*app\.connectionState == \.connected/g)].length,
-  2,
-  "manual and credential-bearing paste/scan flows both suppress stale success haptics",
-);
-assert.equal(
-  [...src.matchAll(/app\.stagePairingDestination\(pairingIntent\)/g)].length,
-  2,
-  "both manual connect and credential-bearing paste/scan flows retain the requested chat while connecting",
-);
-assert.equal(
-  [...src.matchAll(/app\.armPairingDestination\(pairingIntent, lease: lease\)/g)].length,
-  2,
-  "both manual connect and credential-bearing paste/scan flows arm the retained chat against the completed configuration",
-);
+  "only an approved configuration that retained lease ownership lands with success haptics");
 assert.match(
   src,
   /@State private var pendingManualInvite: CaveInvite\?/,

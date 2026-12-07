@@ -13,6 +13,7 @@ import {
   titleFromPrompt,
   type CanvasArtifact,
 } from "@/lib/canvas-artifacts";
+import { listenForCanvasSandboxErrors } from "@/lib/canvas-inspector";
 import { buildReactSrcDoc } from "@/lib/canvas-react-harness";
 import {
   INITIAL_ADD_TILE_STATE,
@@ -214,14 +215,7 @@ export function CanvasAddTile({
 
   useEffect(() => {
     setRuntimeError(null);
-    function onMessage(event: MessageEvent) {
-      if (event.source !== frameRef.current?.contentWindow) return;
-      if (event.data?.type === "sandbox-error" && typeof event.data.message === "string") {
-        setRuntimeError(event.data.message);
-      }
-    }
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    return listenForCanvasSandboxErrors(frameRef, setRuntimeError);
   }, [previewSrc]);
 
   const handledTerminalRunRef = useRef<string | null>(null);

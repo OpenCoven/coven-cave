@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setupPreferenceDom } from "./testing/preference-dom.ts";
 import {
   READING_TRACKING_KEY,
   READING_TRACKING_VALUES,
@@ -10,27 +11,6 @@ import {
   applyReadingTracking,
 } from "./reading-tracking.ts";
 
-function setupDom() {
-  const store = new Map();
-  const props = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
-      removeItem: (k) => store.delete(k),
-    },
-  };
-  globalThis.document = {
-    documentElement: {
-      style: {
-        setProperty: (k, v) => props.set(k, v),
-        removeProperty: (k) => props.delete(k),
-      },
-    },
-  };
-  return { store, props };
-}
-
 test("normalize falls back to default for junk/unknown", () => {
   assert.equal(normalizeReadingTracking("wider"), "wider");
   assert.equal(normalizeReadingTracking("huge"), DEFAULT_READING_TRACKING);
@@ -38,7 +18,7 @@ test("normalize falls back to default for junk/unknown", () => {
 });
 
 test("apply(non-default) sets the var to the level's em value and persists", () => {
-  const { store, props } = setupDom();
+  const { store, props } = setupPreferenceDom();
   applyReadingTracking("wide");
   assert.equal(props.get("--cave-reading-tracking"), READING_TRACKING_VALUES.wide);
   assert.equal(store.get(READING_TRACKING_KEY), "wide");
@@ -46,7 +26,7 @@ test("apply(non-default) sets the var to the level's em value and persists", () 
 });
 
 test("apply(default/normal) removes the override so the stylesheet fallback wins", () => {
-  const { store, props } = setupDom();
+  const { store, props } = setupPreferenceDom();
   applyReadingTracking("wider");
   applyReadingTracking("normal");
   assert.equal(props.has("--cave-reading-tracking"), false);
@@ -54,7 +34,7 @@ test("apply(default/normal) removes the override so the stylesheet fallback wins
 });
 
 test("read returns default for unknown stored value", () => {
-  const { store } = setupDom();
+  const { store } = setupPreferenceDom();
   store.set(READING_TRACKING_KEY, "garbage");
   assert.equal(readReadingTracking(), DEFAULT_READING_TRACKING);
 });

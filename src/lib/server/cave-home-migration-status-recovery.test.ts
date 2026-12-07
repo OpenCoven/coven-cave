@@ -1,76 +1,16 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
-import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { baseState, createCaveHomeRecoveryFixture, denySymlink, json, kind, probeNativeFileSymlink } from "./cave-home-recovery-fixture.ts";
 
-const roots: string[] = [];
 const { ensureCaveHomeReconciled, migrateCaveHome, withCaveHomeReconciledStore } = await import("./cave-home-migration.ts");
 const { reconcileCaveHome } = await import("./cave-home-reconciliation.ts");
 const { caveHomeMigrationStatus } = await import("./cave-home-migration-status.ts");
 const { createDefaultPreferences } = await import("../preferences-schema.ts");
 
-async function home(name: string) {
-  const root = await mkdtemp(path.join(tmpdir(), `cave-home-${name}-`));
-  roots.push(root);
-  process.env.COVEN_HOME = path.join(root, ".coven");
-  delete process.env.COVEN_CAVE_HOME;
-  delete process.env.COVEN_PREFERENCES_PATH;
-  delete process.env.COVEN_THEME_PATH;
-  delete process.env.COVEN_BACKDROP_PATH;
-  await mkdir(process.env.COVEN_HOME, { recursive: true });
-  return { root, coven: process.env.COVEN_HOME, cave: path.join(process.env.COVEN_HOME, "cave") };
-}
-
-async function json(target: string) {
-  return JSON.parse(await readFile(target, "utf8"));
-}
-
-async function kind(target: string) {
-  try {
-    const value = await lstat(target);
-    return value.isSymbolicLink() ? "symlink" : value.isDirectory() ? "dir" : "file";
-  } catch {
-    return "missing";
-  }
-}
-
-async function denySymlink() {
-  const error = new Error("Administrator privilege required") as NodeJS.ErrnoException;
-  error.code = "EPERM";
-  throw error;
-}
-
-// Native Windows requires Developer Mode or elevated privilege for file
-// symlinks. Keep the real-link recovery cases when the host permits them;
-// the explicit `denySymlink` cases below still cover the normal fallback.
-const nativeFileSymlinkAvailable = await (async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "cave-home-symlink-probe-"));
-  const target = path.join(root, "target");
-  const link = path.join(root, "link");
-  try {
-    await writeFile(target, "probe", "utf8");
-    await symlink("target", link, "file");
-    return true;
-  } catch (error) {
-    if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") {
-      return false;
-    }
-    throw error;
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-})();
-
-const baseState = () => ({
-  sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {},
-  sessionKeep: {}, sessionArchiveExtendedUntil: {}, sessionOwned: {}, mergedPrAutoArchived: {},
-  travel: {
-    manualOffline: false, hubUnreachableSince: null, lastHubReachableAt: null,
-    staleCache: false, localSubdaemonWakeRequestedAt: null, localBindHost: "127.0.0.1",
-    offlineQueue: [],
-  },
-});
+const { home, dispose } = createCaveHomeRecoveryFixture();
+const nativeFileSymlinkAvailable = await probeNativeFileSymlink();
 
 try {
   // Existing Cave-home and per-store path overrides remain authoritative.
@@ -385,5 +325,5 @@ try {
 
   console.log("cave-home-migration-status-recovery.test.ts: ok");
 } finally {
-  for (const root of roots) await rm(root, { recursive: true, force: true });
+  await dispose();
 }

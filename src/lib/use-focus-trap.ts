@@ -46,6 +46,26 @@ export type FocusTrapPortalLayers = {
   elements: () => readonly HTMLElement[];
 };
 
+export function createFocusTrapPortalLayers(): FocusTrapPortalLayers {
+  const registrations = new Map<HTMLElement, number>();
+  return {
+    register(element) {
+      registrations.set(element, (registrations.get(element) ?? 0) + 1);
+      return () => {
+        const remaining = (registrations.get(element) ?? 1) - 1;
+        if (remaining === 0) registrations.delete(element);
+        else registrations.set(element, remaining);
+      };
+    },
+    contains(node) {
+      if (!node) return false;
+      for (const element of registrations.keys()) if (element.contains(node)) return true;
+      return false;
+    },
+    elements: () => [...registrations.keys()],
+  };
+}
+
 export const FocusTrapPortalLayersContext = createContext<FocusTrapPortalLayers | null>(null);
 export const PortalLayerDepthContext = createContext(0);
 export const PortalLayerRootContext = createContext<number | null>(null);

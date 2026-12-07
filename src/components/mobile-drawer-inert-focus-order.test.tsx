@@ -87,6 +87,19 @@ function makeWindow() {
   };
 }
 
+function useInertFixture(active: boolean, shell: { inert: boolean }, order: Order) {
+  useEffect(() => {
+    if (!active) return;
+    const prevInert = shell.inert;
+    shell.inert = true;
+    order.push("inert:set(true)");
+    return () => {
+      shell.inert = prevInert;
+      order.push(`inert:cleanup(restored=${prevInert})`);
+    };
+  }, [active]);
+}
+
 /** Mirrors mobile-drawer.tsx's FIXED effect order: the shell-inert effect is
  * declared BEFORE useFocusTrap(...), so its cleanup (clearing `shell.inert`)
  * runs before useFocusTrap's own cleanup (which restores focus). */
@@ -101,16 +114,7 @@ function FixedOrderDrawer({
 }) {
   const containerRef = useRef<unknown>(null);
 
-  useEffect(() => {
-    if (!active) return;
-    const prevInert = shell.inert;
-    shell.inert = true;
-    order.push("inert:set(true)");
-    return () => {
-      shell.inert = prevInert;
-      order.push(`inert:cleanup(restored=${prevInert})`);
-    };
-  }, [active]);
+  useInertFixture(active, shell, order);
 
   useFocusTrap(active, containerRef as never, {});
 
@@ -133,16 +137,7 @@ function BuggyOrderDrawer({
 
   useFocusTrap(active, containerRef as never, {});
 
-  useEffect(() => {
-    if (!active) return;
-    const prevInert = shell.inert;
-    shell.inert = true;
-    order.push("inert:set(true)");
-    return () => {
-      shell.inert = prevInert;
-      order.push(`inert:cleanup(restored=${prevInert})`);
-    };
-  }, [active]);
+  useInertFixture(active, shell, order);
 
   return <div ref={containerRef as never} />;
 }

@@ -4,14 +4,13 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
   SECTIONS,
-  SECTION_HIGHLIGHTS,
   getSectionMeta,
   settingsSectionLabel,
 } from "./settings-sections.ts";
 
 // ── settings-sections catalog (pure) ─────────────────────────────────────────
 
-test("every section has full overview metadata + a highlight strip", () => {
+test("every section has full overview metadata", () => {
   const ids = ["profile", "general", "voice", "local-models", "daemon", "mobile", "client-access", "appearance", "about"];
   assert.deepEqual(SECTIONS.map((s) => s.id), ids, "the section set matches the shell nav");
   for (const s of SECTIONS) {
@@ -21,7 +20,6 @@ test("every section has full overview metadata + a highlight strip", () => {
     } else {
       assert.match(s.accent, /^#[0-9a-f]{6}$/i, `${s.id} keeps its established accent`);
     }
-    assert.ok(Array.isArray(SECTION_HIGHLIGHTS[s.id]) && SECTION_HIGHLIGHTS[s.id].length > 0, `${s.id} has highlights`);
   }
   assert.deepEqual(getSectionMeta("voice"), {
     id: "voice",
@@ -30,11 +28,6 @@ test("every section has full overview metadata + a highlight strip", () => {
     description: "Providers, voices, local speech, and defaults for new familiars.",
     accent: "var(--accent-presence)",
   });
-  assert.deepEqual(SECTION_HIGHLIGHTS.voice, [
-    "Provider readiness",
-    "Voices & models",
-    "New familiar defaults",
-  ]);
 });
 
 test("getSectionMeta / settingsSectionLabel resolve, with a safe fallback", () => {

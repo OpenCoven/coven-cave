@@ -313,6 +313,8 @@ function sameDependencyValue(left: TaskDependency, right: TaskDependency): boole
     && left.state === right.state
     && left.origin === right.origin
     && left.createdAt === right.createdAt
+    && (left.waitStartedAt ?? null) === (right.waitStartedAt ?? null)
+    && (left.followUpAt ?? null) === (right.followUpAt ?? null)
   );
 }
 

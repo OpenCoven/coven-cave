@@ -5,18 +5,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createSharedRequests } from "./shared-requests.ts";
 
-function deferred() {
-  let resolve, reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
 const shared = () => createSharedRequests({ keep: (v) => v !== "failed", maxEntries: 8 });
 const opts = (extra = {}) => ({ freshMs: 60_000, ...extra });
 
 test("a forced refresh that finishes first is not overwritten by the older request", async () => {
   const requests = shared();
-  const older = deferred();
-  const newer = deferred();
+  const older = Promise.withResolvers();
+  const newer = Promise.withResolvers();
   const olderCallers = requests.run("k", () => older.promise, opts());
   const forced = requests.run("k", () => newer.promise, opts({ force: true }));
   newer.resolve("after-action");
@@ -28,8 +23,8 @@ test("a forced refresh that finishes first is not overwritten by the older reque
 
 test("an older request that finishes first defers to the forced one still in flight", async () => {
   const requests = shared();
-  const older = deferred();
-  const newer = deferred();
+  const older = Promise.withResolvers();
+  const newer = Promise.withResolvers();
   const olderCallers = requests.run("k", () => older.promise, opts());
   const forced = requests.run("k", () => newer.promise, opts({ force: true }));
   older.resolve("before-action");
@@ -41,7 +36,7 @@ test("an older request that finishes first defers to the forced one still in fli
 
 test("a superseded request that fails hands its callers the newest answer", async () => {
   const requests = shared();
-  const older = deferred();
+  const older = Promise.withResolvers();
   const olderCallers = requests.run("k", () => older.promise, opts());
   await requests.run("k", () => Promise.resolve("fresh"), opts({ force: true }));
   older.reject(new Error("network"));
@@ -69,7 +64,7 @@ test("unchanged sharing: join, reuse while fresh, expire, never keep failures", 
 // Review on #5672: a newer failure still wins over an older success.
 test("the newest outcome wins even when it is a failure", async () => {
   const requests = shared();
-  const older = deferred();
+  const older = Promise.withResolvers();
   const olderCallers = requests.run("k", () => older.promise, opts());
   const forced = requests.run("k", async () => "failed", opts({ force: true }));
   assert.equal(await forced, "failed");
@@ -77,7 +72,7 @@ test("the newest outcome wins even when it is a failure", async () => {
   assert.equal(await olderCallers, "failed", "the superseded request reports the newest outcome");
 
   const requests2 = shared();
-  const older2 = deferred();
+  const older2 = Promise.withResolvers();
   const olderCallers2 = requests2.run("k", () => older2.promise, opts());
   const forced2 = requests2.run("k", async () => { throw new Error("newest failed"); }, opts({ force: true }));
   await assert.rejects(forced2, /newest failed/);
@@ -87,7 +82,7 @@ test("the newest outcome wins even when it is a failure", async () => {
 
 test("per-key bookkeeping is dropped once nothing for the key is in flight", async () => {
   const requests = shared();
-  const older = deferred();
+  const older = Promise.withResolvers();
   const olderCallers = requests.run("k", () => older.promise, opts());
   await requests.run("k", async () => "fresh", opts({ force: true }));
   assert.ok(requests.trackedKeys() > 0, "kept while the older request is still pending");

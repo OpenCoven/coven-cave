@@ -2017,9 +2017,7 @@ final class AppModel {
         .sorted { lhs, rhs in
             switch (lhs, rhs) {
             case (.project(let left), .project(let right)):
-                let order = left.name.localizedCaseInsensitiveCompare(right.name)
-                if order == .orderedSame { return left.id < right.id }
-                return order == .orderedAscending
+                return ProjectInfo.precedesInNameOrder(left, right)
             case (.project, .unassigned):
                 return true
             case (.unassigned, .project):
@@ -2672,27 +2670,29 @@ final class AppModel {
         connectionState = .connected
     }
 
+    private static let previewCodeFamiliar = Familiar(
+        id: "nyx",
+        displayName: "Nyx",
+        role: "Code familiar",
+        description: "Keeps implementation work moving.",
+        pronouns: nil,
+        color: nil,
+        status: "active",
+        harness: "codex",
+        model: "gpt-5.6",
+        icon: "moon.stars.fill",
+        avatarUrl: nil,
+        activeSessions: 1,
+        memoryFreshness: "Fresh"
+    )
+
     private func configureEmptyChatPreview() {
         connection = ChatSendPreview.isRequested ? CaveConnection(host: ChatSendPreview.origin) : nil
         // The send fixture owns a scratch thread store that is never read
         // back, so its delivery checkpoint may persist without hydration.
         if ChatSendPreview.isRequested { threadsHydrated = true }
         familiars = [
-            Familiar(
-                id: "nyx",
-                displayName: "Nyx",
-                role: "Code familiar",
-                description: "Keeps implementation work moving.",
-                pronouns: nil,
-                color: nil,
-                status: "active",
-                harness: "codex",
-                model: "gpt-5.6",
-                icon: "moon.stars.fill",
-                avatarUrl: nil,
-                activeSessions: 1,
-                memoryFreshness: "Fresh"
-            ),
+            Self.previewCodeFamiliar,
         ]
         familiarsLoaded = true
 
@@ -3061,21 +3061,7 @@ final class AppModel {
         previewChatProjects = projects
         projectsLoaded = true
         familiars = [
-            Familiar(
-                id: "nyx",
-                displayName: "Nyx",
-                role: "Code familiar",
-                description: "Keeps implementation work moving.",
-                pronouns: nil,
-                color: nil,
-                status: "active",
-                harness: "codex",
-                model: "gpt-5.6",
-                icon: "moon.stars.fill",
-                avatarUrl: nil,
-                activeSessions: 1,
-                memoryFreshness: "Fresh"
-            ),
+            Self.previewCodeFamiliar,
             Familiar(
                 id: "lyra",
                 displayName: "Lyra",
@@ -3325,21 +3311,7 @@ final class AppModel {
         let previewOutput = ProcessInfo.processInfo.arguments.contains("--ui-preview-tool-output")
         connection = previewOutput ? CaveConnection(host: "http://tool-output-preview.invalid") : nil
         familiars = [
-            Familiar(
-                id: "nyx",
-                displayName: "Nyx",
-                role: "Code familiar",
-                description: "Keeps implementation work moving.",
-                pronouns: nil,
-                color: nil,
-                status: "active",
-                harness: "codex",
-                model: "gpt-5.6",
-                icon: "moon.stars.fill",
-                avatarUrl: nil,
-                activeSessions: 1,
-                memoryFreshness: "Fresh"
-            ),
+            Self.previewCodeFamiliar,
         ]
         familiarsLoaded = true
         tasksLoaded = true
@@ -7924,11 +7896,7 @@ final class AppModel {
     private func globalOpenProjects(for familiarId: String) -> [ProjectInfo] {
         projectMembership.projectIDs(forFamiliarID: familiarId)
             .compactMap(project)
-            .sorted {
-                let order = $0.name.localizedCaseInsensitiveCompare($1.name)
-                if order == .orderedSame { return $0.id < $1.id }
-                return order == .orderedAscending
-            }
+            .sorted(by: ProjectInfo.precedesInNameOrder)
     }
 
     private func reportGlobalFamiliarOpenFailure(for familiarId: String) {
@@ -8606,6 +8574,16 @@ final class AppModel {
         guard let target = threads.first(where: { $0.id == thread.id }),
               target.muted != muted else { return }
         target.muted = muted
+        persistThreads()
+    }
+
+    /// Turn a connector on or off for one chat (#5845) and persist the
+    /// choice. Only the chat's own record changes: the desktop keeps every
+    /// credential, and turns already written keep the connectors they had.
+    func setThreadConnector(_ thread: ChatThread, _ connectorId: String, enabled: Bool) {
+        guard let target = threads.first(where: { $0.id == thread.id }),
+              target.connectorIds.contains(connectorId) != enabled else { return }
+        target.setConnector(connectorId, enabled: enabled)
         persistThreads()
     }
 

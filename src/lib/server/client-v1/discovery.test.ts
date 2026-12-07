@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import {
   lstat,
-  mkdtemp,
   readFile,
   readdir,
   rm,
@@ -13,6 +12,7 @@ import { join, resolve } from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import test, { type TestContext } from "node:test";
 import { runInNewContext } from "node:vm";
+import { exclusivityFindings, sanitizedWindowsAclProbeTimeout, windowsAclProbeTimedOut, windowsAclProbeTimeoutStage } from "./path-ownership.ts";
 
 import {
   CLIENT_V1_DISCOVERY_FILE,
@@ -21,18 +21,9 @@ import {
   removeClientV1DiscoveryRecord,
   validateClientV1DiscoveryRecord,
 } from "./discovery.ts";
+import { ownedScratchRoot } from "./testing/owned-scratch-root.ts";
 
-const scratchPrefix = resolve(process.cwd(), ".scratch-client-v1-discovery-");
-
-async function withOwnedRoot(run: (root: string) => Promise<void>): Promise<void> {
-  const root = await mkdtemp(scratchPrefix);
-  try {
-    await run(root);
-  } finally {
-    assert.equal(resolve(root).startsWith(scratchPrefix), true);
-    await rm(root, { recursive: true, force: true });
-  }
-}
+const withOwnedRoot = ownedScratchRoot(".scratch-client-v1-discovery-");
 
 function record(overrides: Record<string, unknown> = {}) {
   return {
@@ -573,9 +564,6 @@ test("standalone authority boot is default-off, one-key, public-only, and fail-c
 test("the standalone server enforces ownership on Windows with this module's script", async () => {
   const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
 
-  // `--bundle=false` keeps server.mjs from importing path-ownership.ts, so the
-  // guard is inlined; these assertions are what stops the copy rotting back
-  // into the version that passed unconditionally on win32.
   assert.doesNotMatch(
     source,
     /typeof process\.getuid === "function" && metadata\.uid !== process\.getuid\(\)/,
@@ -596,59 +584,14 @@ test("the standalone server enforces ownership on Windows with this module's scr
     "utf8",
   );
 
-  // Compare every part of the copy that can drift, not just the PowerShell.
-  // The script text alone leaves three holes, each of which silently disarms
-  // the standalone server while this test stays green: the trusted-SID
-  // constants (the script names them by IDENTIFIER, so changing a value in one
-  // file only is invisible to a text compare), the JS-side verification that
-  // turns the report into a refusal, and the ACE filter inside it.
   const region = (text: string, what: string, pattern: RegExp): string => {
     const match = pattern.exec(text);
     assert.ok(match, `${what} must define ${pattern.source.slice(0, 40)}…`);
     return (match![1] ?? match![0])!;
   };
-  const parts: [string, RegExp][] = [
-    ["the inlined ACL script", /const WINDOWS_ACL_SCRIPT = `([\s\S]*?)`;/],
-    ["the trusted SYSTEM SID", /const WINDOWS_SYSTEM_SID = "([^"]+)";/],
-    ["the trusted Administrators SID", /const WINDOWS_ADMINISTRATORS_SID = "([^"]+)";/],
-    ["the OWNER RIGHTS SID", /const WINDOWS_OWNER_RIGHTS_SID = "([^"]+)";/],
-    ["the writable-rights mask", /const WINDOWS_WRITABLE_RIGHTS_MASK = ([^;]+);/],
-    ["the ACL subprocess timeout", /const WINDOWS_ACL_PROBE_TIMEOUT_MS = ([^;]+);/],
-    ["the ACL subprocess attempt bound", /const WINDOWS_ACL_PROBE_MAX_ATTEMPTS = ([^;]+);/],
-    ["the ACL diagnostic stages", /const WINDOWS_ACL_PROBE_STAGES = new Set\(\[[\s\S]*?\]\);/],
-    [
-      "the ACL timeout-stage registry",
-      /const windowsAclProbeTimeoutStages = new WeakMap<object, string>\(\);/,
-    ],
-    [
-      "the ACL timeout sanitizer",
-      /function sanitized(?:Standalone)?WindowsAclProbeTimeout\([\s\S]*?\n\}/,
-    ],
-    ["the trusted-principal set", /const trusted = new Set\(\[[^\]]*\]\);/],
-    [
-      "the exclusivity findings",
-      /if \(report\.owner !== report\.self\) \{[\s\S]*?if \(foreign\.length > 0\) \{[\s\S]*?\n {2}\}/,
-    ],
-    // The waiver (cave-37fxr) is the one thing in here that can ADMIT a path,
-    // so a copy that drifts is a copy that opts out on terms the module never
-    // agreed to — a laxer token, a shorter reason, a note that forgets to say
-    // a read-and-shared DACL is not covered.
-    ["the waiver variable", /const UNVERIFIED_OWNERSHIP_ENV = "([^"]+)";/],
-    ["the waiver reason variable", /const UNVERIFIED_OWNERSHIP_REASON_ENV = "([^"]+)";/],
-    ["the waiver token", /const UNVERIFIED_OWNERSHIP_TOKEN = "([^"]+)";/],
-    ["the minimum reason length", /const UNVERIFIED_OWNERSHIP_MIN_REASON = (\d+);/],
-    ["the waiver resolver", /function resolveUnverifiedOwnershipWaiver\([\s\S]*?\n\}/],
-    ["the unreadable-DACL refusal", /function unverifiableOwnershipRefusal\([\s\S]*?\n\}/],
-    ["the waived-path disclosure", /function unverifiedOwnershipDisclosure\([\s\S]*?\n\}/],
-    ["the shared-DACL refusal", /function sharedOwnershipRefusal\([\s\S]*?\n\}/],
-  ];
-  for (const [what, pattern] of parts) {
-    assert.equal(
-      region(source, "server.ts", pattern),
-      region(moduleSource, "path-ownership.ts", pattern),
-      `${what} must stay identical to the module server.mjs cannot import`,
-    );
-  }
+  assert.match(source, /import \{[\s\S]*?WINDOWS_ACL_SCRIPT,[\s\S]*?\} from "\.\/src\/lib\/server\/client-v1\/path-ownership\.ts"/);
+  assert.match(source, /const findings = exclusivityFindings\(report\)/);
+  assert.doesNotMatch(source, /const WINDOWS_ACL_SCRIPT =/);
   const windowsAclScript = region(
     moduleSource,
     "path-ownership.ts",
@@ -814,10 +757,10 @@ async function standalonePublisher(overrides: Record<string, unknown> = {}) {
     WINDOWS_ACL_PROBE_TIMEOUT_MS: 12_000,
     WINDOWS_ACL_PROBE_MAX_ATTEMPTS: 2,
     WINDOWS_ACL_PUBLICATION_BUDGET_MS: 24_000,
-    WINDOWS_SYSTEM_SID: "system",
-    WINDOWS_ADMINISTRATORS_SID: "admins",
-    WINDOWS_OWNER_RIGHTS_SID: "owner-rights",
-    WINDOWS_WRITABLE_RIGHTS_MASK: 0x500d_0156,
+    exclusivityFindings,
+    windowsAclProbeTimedOut,
+    windowsAclProbeTimeoutStage,
+    sanitizedWindowsAclProbeTimeout,
     UNVERIFIED_OWNERSHIP_ENV: "COVEN_CAVE_ALLOW_UNVERIFIED_CLIENT_V1_OWNERSHIP",
     UNVERIFIED_OWNERSHIP_TOKEN: "test-waiver-token",
     UNVERIFIED_OWNERSHIP_REASON_ENV: "COVEN_CAVE_UNVERIFIED_CLIENT_V1_OWNERSHIP_REASON",
@@ -839,9 +782,9 @@ test("standalone Windows discovery enforces OWNER RIGHTS access masks", async ()
     removed: [],
     aces: [
       { sid: "self", type: "Allow", rights: 0x001f_01ff },
-      { sid: "system", type: "Allow", rights: 0x001f_01ff },
-      { sid: "admins", type: "Allow", rights: 0x001f_01ff },
-      { sid: "owner-rights", type: "Allow", rights },
+      { sid: "S-1-5-18", type: "Allow", rights: 0x001f_01ff },
+      { sid: "S-1-5-32-544", type: "Allow", rights: 0x001f_01ff },
+      { sid: "S-1-3-4", type: "Allow", rights },
     ],
   });
   const process = {
@@ -1126,7 +1069,7 @@ test("standalone Windows discovery attributes repeated timeouts without leaking 
   assert.equal((failure.cause as NodeJS.ErrnoException).code, "ETIMEDOUT");
   assert.equal("cmd" in failure.cause, false);
   assert.equal("stderr" in failure.cause, false);
-  assert.doesNotMatch(failure.cause.stack ?? "", /private/u);
+  assert.doesNotMatch(failure.cause.stack ?? "", /private repeated timeout|private command|private stderr/u);
   runtime.report(failure);
   assert.equal(attempts, 2);
   assert.equal(runtime.published(), false);

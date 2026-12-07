@@ -67,10 +67,6 @@ const navigator = await read("./role-surfaces/navigator-surface.tsx");
 assert.doesNotMatch(navigator, /cr-help__body">\{body\}<|in this session\) — ⌘Z`\s*:/, "NavigatorSurface no longer renders help copy or the undo title verbatim");
 assert.match(navigator, /platformizeHint\(body, keys\)[\s\S]*platformizeHint\(`Undo the last chart edit \(\$\{history\.length\} in this session\) — ⌘Z`, keys\)/, "NavigatorSurface platformizes help copy and the undo title");
 
-const familiarMultiSelect = await read("./automation-familiar-select.tsx");
-assert.doesNotMatch(familiarMultiSelect, /⌘-click/, "FamiliarMultiSelect no longer hard-codes ⌘-click");
-assert.match(familiarMultiSelect, /\$\{keys\.mod\}-click to multi-select[\s\S]*\{keys\.mod\}-click to combine/, "FamiliarMultiSelect reads the modifier from useKeySymbols");
-
 const familiarCarousel = await read("./automations/familiar-carousel.tsx");
 assert.doesNotMatch(familiarCarousel, /(aria-label|__role">)[^\n]*⌘-click/, "FamiliarCarousel no longer hard-codes ⌘-click in rendered copy");
 assert.match(familiarCarousel, /\$\{keys\.mod\}-click to combine\.[\s\S]*\{keys\.mod\}-click filters/, "FamiliarCarousel reads the modifier from useKeySymbols");

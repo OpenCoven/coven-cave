@@ -8,7 +8,7 @@
 // and turn each item into a deep link the standalone report/dashboard routes
 // can hand back to the app shell.
 
-import type { InboxItem, ItemKind, LinkRef } from "./cave-inbox";
+import type { InboxItem, LinkRef } from "./cave-inbox";
 
 export type DailyReportStats = {
   reminders: number;
@@ -55,16 +55,6 @@ export function isSameLocalDay(iso: string | null | undefined, day: Date): boole
   return value.getTime() >= start && value.getTime() < start + 24 * 60 * 60 * 1000;
 }
 
-/** Time-of-day greeting for the dashboard hero. */
-export function greeting(date: Date): string {
-  const h = date.getHours();
-  if (h < 5) return "Still up";
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  if (h < 21) return "Good evening";
-  return "Good night";
-}
-
 // Intl.DateTimeFormat construction is the expensive part of these labels
 // (fresh locale-data resolution per call), and day rails call them per row
 // per render — share one instance per shape instead.
@@ -99,22 +89,6 @@ export function relativeDayLabel(date: Date, now = new Date()): string {
 // relative-time module; re-export it so existing dashboard/daily-report
 // importers (and the daily-report test) keep working unchanged.
 export { relativeTime } from "./relative-time.ts";
-
-export const KIND_LABEL: Record<ItemKind, string> = {
-  reminder: "Reminder",
-  agent: "Familiar update",
-  "response-needed": "Response needed",
-  "daily-summary": "Daily report",
-  milestone: "Milestone",
-};
-
-export const KIND_ICON: Record<ItemKind, string> = {
-  reminder: "ph:bell",
-  agent: "ph:sparkle",
-  "response-needed": "ph:chat-circle-dots",
-  "daily-summary": "ph:newspaper",
-  milestone: "ph:trophy-fill",
-};
 
 /**
  * Turn an inbox item into an href the standalone routes can use. In-app

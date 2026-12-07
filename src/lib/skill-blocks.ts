@@ -16,7 +16,7 @@
  * src/components/skill-stage-card.tsx.
  */
 
-import { markdownCodeRanges } from "./github-blocks.ts";
+import { hasUnquotedTagClose, markdownCodeRanges } from "./github-blocks.ts";
 
 export type SkillStage = "loaded" | "running" | "done" | "error";
 
@@ -84,7 +84,7 @@ export function extractSkillMarkers(text: string): { visible: string; updates: S
   const tail = visible.lastIndexOf("<coven:s");
   if (
     tail !== -1 &&
-    !hasUnquotedGtAfter(visible, tail) &&
+    !hasUnquotedTagClose(visible, tail) &&
     !markdownCodeRanges(visible).some(([start, end]) => tail >= start && tail < end)
   ) {
     const frag = visible.slice(tail);
@@ -94,16 +94,6 @@ export function extractSkillMarkers(text: string): { visible: string; updates: S
   }
 
   return { visible, updates: [...byName.values()] };
-}
-
-function hasUnquotedGtAfter(s: string, from: number): boolean {
-  let inQuote = false;
-  for (let i = from; i < s.length; i++) {
-    const c = s[i];
-    if (c === '"') inQuote = !inQuote;
-    else if (c === ">" && !inQuote) return true;
-  }
-  return false;
 }
 
 // buildSkillPrompt (src/lib/slash-skill.ts) shapes — anchored so ordinary

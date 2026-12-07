@@ -18,6 +18,7 @@
 // so prefetch, treat it as absent), but it still paints on reopen through
 // readConversationForPaint while that revalidation runs.
 
+import { setNewestMapEntry, trimOldestMapEntries } from "./ordered-map-cache.ts";
 import { invalidateChatAccess, subscribeChatAccessInvalidation } from "./chat-access-invalidation.ts";
 import { startSpan } from "./perf/marks.ts";
 
@@ -90,8 +91,7 @@ export function readCachedConversation(
   // Past the paint TTL the entry stays for revalidation only (#5607).
   if (now - entry.at > TTL_MS) return null;
   // Refresh recency so LRU eviction tracks reads, not just writes.
-  cache.delete(sessionId);
-  cache.set(sessionId, entry);
+  setNewestMapEntry(cache, sessionId, entry);
   return entry.payload;
 }
 
@@ -103,14 +103,9 @@ export function storeConversation(
   etag: string | null = null,
 ): void {
   if (!sessionId || !payload || payload.ok !== true || !payload.conversation) return;
-  cache.delete(sessionId);
-  cache.set(sessionId, { payload, at: now, etag });
+  setNewestMapEntry(cache, sessionId, { payload, at: now, etag });
   if (etag) payloadEtags.set(payload, etag);
-  while (cache.size > MAX_ENTRIES) {
-    const oldest = cache.keys().next().value;
-    if (oldest === undefined) break;
-    cache.delete(oldest);
-  }
+  trimOldestMapEntries(cache, MAX_ENTRIES);
 }
 
 /**

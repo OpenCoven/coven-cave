@@ -89,13 +89,7 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: pnpm
-
+      - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
@@ -225,13 +219,7 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: pnpm
-
+      - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
       - run: brew install xcodegen
       - run: bash scripts/ios-xcodegen.sh
@@ -443,13 +431,7 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: pnpm
-
+      - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
       - run: pnpm ${{ matrix.validation.command }}
 
@@ -482,13 +464,7 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: pnpm
-
+      - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
       - name: Validate Windows startup controls
         run: node --experimental-strip-types --test --test-concurrency=1 scripts/client-v1-conformance.test.mjs
@@ -524,13 +500,7 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: pnpm
-
+      - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
 
       - name: Build with Turbopack flake retry
@@ -574,13 +544,7 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: pnpm
-
+      - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
 
       # The tests run inside the official Playwright image for the installed
@@ -671,13 +635,7 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: pnpm
-
+      - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
 
       # The tests run inside the official Playwright image for the installed

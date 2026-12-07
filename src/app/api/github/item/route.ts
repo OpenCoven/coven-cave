@@ -35,12 +35,10 @@ import {
 import { githubViewerLogin } from "@/lib/server/github-viewer";
 import { isPullRequestAuthor } from "@/lib/own-pr-review";
 import { positiveInteger, upstreamFailureAnswer } from "@/lib/server/upstream-answer";
-import { upstreamFetch } from "@/lib/server/upstream-fetch";
+import { readGitHubRest } from "@/lib/server/github-rest-read";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const GH = "https://api.github.com";
 
 // owner/name — exactly one slash, each segment a safe GitHub identifier. This
 // is the barrier that keeps the value safe to interpolate into the API path.
@@ -124,17 +122,6 @@ function num(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-async function ghFetch(path: string, token: string | null) {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await upstreamFetch("github", `${GH}${path}`, { headers, cache: "no-store" });
-  const data = await res.json().catch(() => null);
-  return { res, data };
-}
-
 const EMPTY_TALLY: ReviewTally = { approved: 0, changesRequested: 0, commented: 0 };
 
 const REVIEW_BUCKET: Record<string, keyof ReviewTally> = {
@@ -151,7 +138,7 @@ const REVIEW_BUCKET: Record<string, keyof ReviewTally> = {
  * revoked) confer nothing and are skipped rather than counted.
  */
 async function fetchReviewTally(repo: string, number: number, token: string | null): Promise<ReviewTally> {
-  const { res, data } = await ghFetch(`/repos/${repo}/pulls/${number}/reviews?per_page=100`, token);
+  const { res, data } = await readGitHubRest(`/repos/${repo}/pulls/${number}/reviews?per_page=100`, token);
   if (!res.ok || !Array.isArray(data)) return { ...EMPTY_TALLY };
   const latest = new Map<string, keyof ReviewTally>();
   for (const raw of data as Array<Record<string, unknown>>) {
@@ -177,7 +164,7 @@ async function fetchPullSummary(
   author: string | null,
 ): Promise<PullSummary | null> {
   const [head, reviews, viewer] = await Promise.all([
-    ghFetch(`/repos/${repo}/pulls/${number}`, token).catch(() => null),
+    readGitHubRest(`/repos/${repo}/pulls/${number}`, token).catch(() => null),
     fetchReviewTally(repo, number, token).catch(() => ({ ...EMPTY_TALLY })),
     githubViewerLogin(token).catch(() => null),
   ]);
@@ -241,7 +228,7 @@ async function loadItem(
 ): Promise<CachedGitHubItem> {
   try {
     // repo passed REPO_RE and number is a positive integer — both safe to interpolate.
-    const { res, data } = await ghFetch(`/repos/${repo}/issues/${number}`, token);
+    const { res, data } = await readGitHubRest(`/repos/${repo}/issues/${number}`, token);
     if (res.status === 404) {
       return jsonResult({ ok: false, error: "not_found" }, 404);
     }

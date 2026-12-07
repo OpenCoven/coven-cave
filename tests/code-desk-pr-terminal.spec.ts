@@ -1,4 +1,4 @@
-import { openDesk, switchWorkbenchSession } from "./fixtures/coding-workbench";
+import { codingSession, openCodeRailChat, openDesk, openRailSession, REPO_CHAT_ROOT, REPO_CHAT_SESSION, switchWorkbenchSession } from "./fixtures/coding-workbench";
 import { expect, test, type Page } from "@playwright/test";
 
 // The Coding Desk's PR tab, full PR view and terminal drawer: the seventh
@@ -13,25 +13,10 @@ import { expect, test, type Page } from "@playwright/test";
 // Daemon-less — onboarding dismissed, every endpoint mocked via page.route.
 // Helpers copied from tests/code-desk.spec.ts.
 
-const OLD_ISO = "2026-06-12T10:00:00.000Z";
 const NEW_ISO = "2026-06-12T12:00:00.000Z";
 const WORK_ROOT = "/repo/alpha/.worktrees/feat-flux";
 
-const mkSession = (over: Record<string, unknown>) => ({
-  status: "running",
-  origin: "chat",
-  harness: "claude",
-  familiarId: "nova",
-  model: "openclaw-local",
-  runtime: "local",
-  exit_code: null,
-  archived_at: null,
-  created_at: OLD_ISO,
-  updated_at: OLD_ISO,
-  ...over,
-});
-
-const NEWEST = mkSession({
+const NEWEST = codingSession({
   id: "s-new",
   title: "Wire the flux capacitor",
   project_root: "/repo/alpha",
@@ -48,7 +33,7 @@ const NEWEST = mkSession({
   pullRequest: { repo: "acme/alpha", number: 7, url: "https://github.com/acme/alpha/pull/7", state: "open", attribution: "branch" },
   diff: { additions: 12, deletions: 3 },
 });
-const OLDER = mkSession({
+const OLDER = codingSession({
   id: "s-old",
   title: "Fix login retry",
   status: "idle",
@@ -418,7 +403,7 @@ test.describe("Coding Desk PR tab and terminal (#5795)", () => {
 
   test("27. past four sessions, the least recently used session's desk shells are stopped, and start again on return", async ({ page }) => {
     const sessions = Array.from({ length: 6 }, (_, i) =>
-      mkSession({
+      codingSession({
         id: `s${i + 1}`,
         title: `Session ${i + 1}`,
         status: "idle",
@@ -603,47 +588,12 @@ const shellStarted = async (page: Page, threadId: string) =>
 const focusIn = (page: Page, selector: string) =>
   page.evaluate((selector) => Boolean(document.activeElement?.closest(selector)), selector);
 
-/** Chat with a repository session, for the chat rail (tests/code-rail.spec.ts). */
-const RAIL_SESSION = mkSession({ id: "s-repo", title: "Refactor auth flow", project_root: "/repo/alpha" });
-
 async function openRepoChat(page: Page) {
-  await page.addInitScript(() => {
-    window.localStorage.setItem("cave:active-familiar", "nova");
-    // The rail fixture opens its repo session from an unfiltered project list.
-    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    window.localStorage.setItem("cave:familiar:nova:last-surface", "chat");
-    window.localStorage.setItem("cave:onboarding:dismissed", "1");
-    window.localStorage.setItem("cave:code-rail:pinned:v1", "false");
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3", "1");
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3.two-pane", "1");
-  });
-  await page.route("**/api/familiars**", (route) =>
-    route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", icon: "ph:sparkle-fill" }] } }),
-  );
-  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [RAIL_SESSION] } }));
-  await page.route("**/api/projects**", (route) =>
-    route.fulfill({
-      json: { ok: true, projects: [{ id: "repo-alpha", name: "alpha", root: "/repo/alpha", access: "write", createdAt: OLD_ISO, updatedAt: OLD_ISO }] },
-    }),
-  );
-  await page.route("**/api/daemon/status**", (route) =>
-    route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }),
-  );
-  await page.route("**/api/daemon/connection**", (route) =>
-    route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }),
-  );
-  await page.route("**/api/inbox**", (route) => route.fulfill({ json: { ok: true, items: [], unreadCount: 0 } }));
-  await page.route("**/api/chat/conversation/**", (route) =>
-    route.fulfill({
-      json: { ok: true, conversation: { turns: [{ id: "t1", role: "assistant", text: "On it.", createdAt: OLD_ISO }] }, context: {} },
-    }),
-  );
   await page.route("**/api/changes**", (route) =>
-    route.fulfill({ json: { ok: true, repo: true, repoRoot: "/repo/alpha", files: [] } }),
+    route.fulfill({ json: { ok: true, repo: true, repoRoot: REPO_CHAT_ROOT, files: [] } }),
   );
-  await page.goto("/?mode=chat");
-  await page.waitForSelector(".chat-surface", { timeout: 30_000 });
-  await page.locator(".chat-sidebar").getByText("Refactor auth flow", { exact: false }).first().click();
+  await openCodeRailChat(page, [REPO_CHAT_SESSION]);
+  await openRailSession(page, "Refactor auth flow");
   await expect(page.getByRole("button", { name: "Terminal", exact: true })).toBeVisible();
 }
 

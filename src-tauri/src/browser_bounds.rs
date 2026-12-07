@@ -8,6 +8,14 @@ pub(super) enum BrowserBounds {
     Visible { x: f64, y: f64, w: f64, h: f64 },
 }
 
+pub(super) fn validate_browser_geometry(values: &[f64]) -> Result<(), String> {
+    if values.iter().all(|value| value.is_finite()) {
+        Ok(())
+    } else {
+        Err("browser bounds must be finite".to_string())
+    }
+}
+
 pub(super) fn browser_bounds_within_client(
     client_w: f64,
     client_h: f64,
@@ -16,15 +24,7 @@ pub(super) fn browser_bounds_within_client(
     w: f64,
     h: f64,
 ) -> Result<BrowserBounds, String> {
-    if !client_w.is_finite()
-        || !client_h.is_finite()
-        || !x.is_finite()
-        || !y.is_finite()
-        || !w.is_finite()
-        || !h.is_finite()
-    {
-        return Err("browser bounds must be finite".to_string());
-    }
+    validate_browser_geometry(&[client_w, client_h, x, y, w, h])?;
 
     let client_w = client_w.max(0.0);
     let client_h = client_h.max(0.0);
@@ -88,13 +88,7 @@ pub(super) fn offscreen_browser_position(
     child_w: f64,
     child_h: f64,
 ) -> Result<(f64, f64), String> {
-    if !client_w.is_finite()
-        || !client_h.is_finite()
-        || !child_w.is_finite()
-        || !child_h.is_finite()
-    {
-        return Err("browser bounds must be finite".to_string());
-    }
+    validate_browser_geometry(&[client_w, client_h, child_w, child_h])?;
 
     Ok((
         -(client_w.max(0.0).max(child_w.max(0.0)) + OFFSCREEN_MARGIN),

@@ -343,7 +343,7 @@ export function ChatProjectWorkspace({
         <div className="chat-project-space__main">
           {visible && !expanded && sectionHeader}
           {!current && (
-            <div className="chat-project-space__empty">
+            <div className="chat-project-space__empty" data-empty-workspace>
               <h2>Open a project</h2>
               <p>Choose a project to start a chat pane.</p>
             </div>

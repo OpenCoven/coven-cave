@@ -9,6 +9,7 @@ const read = (relativePath: string) => {
 };
 
 const source = read("./composer-options-menu.tsx");
+const actions = read("./composer-actions-menu.tsx");
 const hosts = read("./composer-host-chip.tsx");
 const popover = read("./ui/popover.tsx");
 
@@ -18,29 +19,24 @@ assert.match(
   "model controls retain a persisted selection while scoped inventory is unavailable",
 );
 
-assert.match(source, /export function useComposerResponseHosts\(hostValue: string\)/);
+assert.match(source, /export function useComposerResponseHosts\(hostValue: string, open: boolean\)/);
 assert.match(
-  source,
-  /load: \(force\?: boolean\) => Promise<boolean>/,
-  "the response-host controller preserves the host loader's success result",
-);
-assert.match(
-  source,
-  /const \{ hostOptions, load, removeHost \} = useComposerResponseHosts\(hostValue\);/,
+  actions,
+  /const \{ hostOptions, removeHost, refreshOnNextOpen \} = useComposerResponseHosts\(response\.hostValue, open\);/,
 );
 assert.match(
   source,
   /export function ComposerResponseSections\(\{[\s\S]*?hostValue,[\s\S]*?hostOptions,[\s\S]*?onHostPick,[\s\S]*?onRemoveHost,/,
 );
-assert.match(source, /onRemoveHost=\{\(host\) => void removeHost\(host\)\}/);
+assert.match(actions, /onRemoveHost=\{\(host\) => void removeHost\(host\)\}/);
 assert.match(
   source,
   /const hostRefreshPending = useRef\(false\);[\s\S]*?const hostsLoaded = useRef\(false\);[\s\S]*?useEffect\(\(\) => \{[\s\S]*?if \(!open\) return;[\s\S]*?const force = hostRefreshPending\.current;[\s\S]*?if \(hostsLoaded\.current && !force\) return;[\s\S]*?hostRefreshPending\.current = false;[\s\S]*?if \(force\) hostsLoaded\.current = false;[\s\S]*?void load\(force\)\.then\(\(loaded\) => \{[\s\S]*?if \(!cancelled && loaded\) hostsLoaded\.current = true;/,
   "the options menu caches only successful host loads and retries failures on the next open",
 );
 assert.match(
-  source,
-  /onConnected=\{\(host\) => \{[\s\S]*?onHostPick\(host\);[\s\S]*?hostRefreshPending\.current = true;[\s\S]*?\}\}/,
+  actions,
+  /onConnected=\{\(host\) => \{[\s\S]*?response\.onHostPick\(host\);[\s\S]*?refreshOnNextOpen\(\);[\s\S]*?\}\}/,
 );
 assert.doesNotMatch(source, /hostRefreshKey/);
 assert.doesNotMatch(
@@ -91,9 +87,9 @@ assert.doesNotMatch(
 );
 
 assert.match(
-  source,
-  /usePopoverInitialFocus\(open, "\.composer-options__panel"\);/,
-  "opening the options panel moves focus into its portaled content",
+  actions,
+  /usePopoverInitialFocus\(open, "\.composer-actions__panel"\);/,
+  "opening the Chat options panel moves focus into its portaled content",
 );
 assert.match(
   popover,

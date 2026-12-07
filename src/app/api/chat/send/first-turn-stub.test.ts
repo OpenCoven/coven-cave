@@ -63,7 +63,7 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /await claimGroupReply\(body\.groupRoomId, body\.runId, body\.familiarId\)[\s\S]{0,460}groupAdmission = true;/,
+  /await claimGroupReply\(body\.groupRoomId, body\.runId, body\.familiarId, \{[\s\S]{0,640}groupAdmission = true;/,
   "only a server-claimed Group Chat reservation can own the first exchange",
 );
 

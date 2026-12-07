@@ -23,13 +23,11 @@ import { readFileSync } from "node:fs";
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const railHeader = read("./sidebar-rail-header.tsx");
-const sidebarScopeSelector = read("./sidebar-scope-selector.tsx");
 const homeSidebar = read("./sidebar-minimal.tsx");
 const chatSidebar = read("./workspace-sidebar.tsx");
 const railHeaderCss = read("../styles/globals/rail-header.css");
 const workspaceContextSwitcherCss = read("../styles/globals/workspace-context-switcher.css");
 const homeCss = read("../styles/sidebar-minimal/shell-chrome.css");
-const homeRailCss = read("../styles/sidebar-minimal/activity-rail.css");
 const chatCss = read("../styles/globals/shell-navigation.css");
 const globals = read("../app/globals.css");
 
@@ -100,7 +98,7 @@ assert.match(
 );
 
 for (const [name, css] of [
-  ["Home", homeCss + homeRailCss],
+  ["Home", homeCss],
   ["Chat", chatCss],
 ]) {
   // Selectors only — both sheets carry prose pointing at rail-header.css.
@@ -113,7 +111,7 @@ for (const [name, css] of [
 
 // The retired forks must stay retired; re-adding one is the regression.
 assert.doesNotMatch(
-  homeCss + homeRailCss,
+  homeCss,
   /^[^\r\n]*(\.sidebar-familiar-switch\b|\.sidebar-actions:not\(\.sidebar-actions--footer\))[^\r\n]*\{/m,
   "the Home rail's forked switcher and New-chat CTA styles stay retired",
 );
@@ -123,76 +121,26 @@ assert.doesNotMatch(
   "the Chat rail's forked header styles stay retired",
 );
 
-// ── The parity-critical properties resolve from the shared rule ─────────────
-// Selector-specific layout for the crew/project triggers moved from
-// rail-header.css into workspace-context-switcher.css (Task 5). The New-chat
-// rule stays in rail-header.css unchanged.
-const scopeRule =
-  workspaceContextSwitcherCss.match(/\.sidebar-scope-selector__trigger \{[\s\S]*?\n\}/)?.[0] ?? "";
+// ── Shared rail size and radius ────────────────────────────────────────────
+const crewRule =
+  workspaceContextSwitcherCss.match(/\.workspace-context-switcher__crew \.familiar-switcher__trigger--labeled \{[\s\S]*?\n\}/)?.[0] ?? "";
 const newRule = railHeaderCss.match(/\.rail-header__new \{[\s\S]*?\n\}/)?.[0] ?? "";
 
-assert.notEqual(scopeRule, "", "the shared scope-trigger rule exists");
-assert.notEqual(newRule, "", "the shared New-chat rule exists");
-
-// Radius comes from the token, never a literal. themes.css moves
-// --radius-control to 7/12/16/18px across palettes, so a hardcoded px value
-// here silently diverges on most of the 42 theme combinations — which is the
-// exact bug this file exists to prevent.
 for (const [label, rule] of [
-  ["scope trigger", scopeRule],
+  ["familiar switcher", crewRule],
   ["New chat", newRule],
 ]) {
   assert.match(rule, /border-radius: var\(--radius-control\);/, `the ${label} takes its radius from the token`);
+  assert.match(rule, /min-height: var\(--rail-control\);/, `the ${label} shares the rail control height`);
   assert.doesNotMatch(rule, /border-radius:\s*\d+px/, `the ${label} does not hardcode a radius`);
   assert.doesNotMatch(rule, /\n\s*height:\s*\d+px/, `the ${label} does not pin a fixed height`);
 }
 
-assert.match(
-  scopeRule,
-  /min-height: calc\(var\(--rail-control\) \+ var\(--space-3\)\);/,
-  "the two-line scope trigger grows from the shared rail control token",
-);
-assert.match(
-  newRule,
-  /min-height: var\(--rail-control\);/,
-  "New chat shares the rail control height",
-);
 assert.match(newRule, /font-size: var\(--text-base\);/, "the New chat label uses the rail's base type size");
-assert.match(
-  workspaceContextSwitcherCss,
-  /\.sidebar-scope-selector__identity-copy strong \{[\s\S]*?font-size: var\(--text-sm\);/,
-  "the scope identities use the denser sidebar label size",
-);
-assert.match(
-  scopeRule,
-  /border: 1px solid var\(--border-hairline\);/,
-  "the scope selector uses a quiet hairline instead of a heavy accent outline",
-);
-assert.match(
-  scopeRule,
-  /background: var\(--bg-subtle\);/,
-  "the scope selector rests on the rail's subtle surface",
-);
-assert.match(
-  scopeRule,
-  /width: 100%;/,
-  "the scope selector fills the available rail width",
-);
-assert.match(
-  workspaceContextSwitcherCss,
-  /\.sidebar-scope-selector__project \{[\s\S]*?min-width: 0;[\s\S]*?border-right: 1px solid var\(--border-hairline\);/,
-  "the project segment shares the row and keeps a quiet divider",
-);
-assert.match(
-  workspaceContextSwitcherCss,
-  /\.sidebar-scope-selector__familiar \{[\s\S]*?background: color-mix\(in oklch, var\(--accent-presence\) 14%, transparent\);/,
-  "the active familiar segment derives its selected tint from one accent token",
-);
-assert.match(
-  sidebarScopeSelector,
-  /sidebar-scope-selector__project[\s\S]*?>Project<[\s\S]*?\{projectLabel\}[\s\S]*?sidebar-scope-selector__familiar[\s\S]*?>Familiar<[\s\S]*?\{familiarLabel\}/,
-  "the full-width trigger names project first and the active familiar second",
-);
+assert.match(crewRule, /border: 1px solid var\(--border-hairline\);/, "the familiar switcher uses a quiet hairline");
+assert.match(crewRule, /background: var\(--bg-subtle\);/, "the familiar switcher rests on the rail's subtle surface");
+assert.match(crewRule, /width: 100%;/, "the familiar switcher fills the available rail width");
+
 // The Home/Chat switcher is retired (cave-fh9so) and section-tabs.css became
 // sidebar-sections.css. What replaced it is a plain heading per group, so the
 // assertion is that the headings are NOT controls.
@@ -281,23 +229,12 @@ assert.match(
 
 // ── Design-system hygiene ───────────────────────────────────────────────────
 assert.doesNotMatch(railHeaderCss, /#[0-9a-fA-F]{3,8}\b/, "no hardcoded colors in the shared header styles");
-assert.match(railHeaderCss, /\.shell-nav--rail \.rail-header/, "the shared header has a collapsed-rail story");
 assert.match(railHeaderCss, /@media \(max-width: 1023px\)/, "the shared header meets the mobile touch target");
 assert.match(railHeader, /className="rail-header__new focus-ring"/, "the primary action carries the shared focus ring");
 
 assert.match(railHeader, /selectedFamiliarIds \?\? EMPTY_SELECTED_FAMILIAR_IDS/);
 
-// ── Crew trigger border: quiet rail chrome ───────────────────────────────────
-assert.match(
-  workspaceContextSwitcherCss,
-  /border: 1px solid var\(--border-hairline\)/,
-  "crew trigger border uses the quiet rail hairline",
-);
-assert.doesNotMatch(
-  workspaceContextSwitcherCss,
-  /border: 2px solid var\(--accent-presence\)/,
-  "crew trigger must not use the old 2px solid accent border",
-);
+assert.doesNotMatch(crewRule, /border: 2px solid var\(--accent-presence\)/, "the familiar trigger keeps a quiet border");
 
 // ── No raw 10px gaps in workspace-context-switcher.css ──────────────────────
 assert.doesNotMatch(
@@ -306,12 +243,6 @@ assert.doesNotMatch(
   "workspace-context-switcher.css gap uses spacing tokens, not raw 10px",
 );
 
-// ── Collapsed segmented control ─────────────────────────────────────────────
-assert.match(
-  workspaceContextSwitcherCss,
-  /\.shell-nav--rail \.sidebar-scope-selector__project,[\s\S]*?\.shell-nav--rail \.sidebar-scope-selector__identity-copy,[\s\S]*?\.shell-nav--rail \.sidebar-scope-selector__caret \{[\s\S]*?display: none;/,
-  "the collapsed rail hides the project segment, identity copy, and caret",
-);
 assert.doesNotMatch(
   workspaceContextSwitcherCss,
   /\.ph-caret-up-down-bold/,

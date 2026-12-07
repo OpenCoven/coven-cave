@@ -164,26 +164,15 @@ assert.match(
 );
 assert.match(editorStyles, /\.canvas-editor__delivery-route/, "the editor renders the provenance strip");
 
-// Inspector wiring replicates the viewer's deliberate security boundary.
 assert.match(
   editor,
-  /event\.source !== frameRef\.current\?\.contentWindow/,
-  "the bootstrap is accepted only from the exact sketch frame",
-);
-assert.match(
-  editor,
-  /cave-mnz1/,
-  "the deliberate e.source-identity-not-origin invariant keeps its explanatory comment",
-);
-assert.match(
-  editor,
-  /event\.data\?\.generation !== inspectorGeneration/,
-  "stale bootstraps cannot cross srcDoc generations",
+  /canvasInspectorBootstrapPort\(event, frameRef\.current\?\.contentWindow, inspectorGeneration\)/,
+  "the editor uses the shared current-frame and generation bootstrap check",
 );
 assert.match(editor, /channel\.dispose\(\)/, "stale inspector ports are closed on cleanup");
 assert.match(
   editor,
-  /e\.source !== frameRef\.current\?\.contentWindow[\s\S]{0,200}?sandbox-error/,
+  /listenForCanvasSandboxErrors\(frameRef, setRuntimeError\)/,
   "sandbox runtime errors pass the same source-identity check",
 );
 assert.match(

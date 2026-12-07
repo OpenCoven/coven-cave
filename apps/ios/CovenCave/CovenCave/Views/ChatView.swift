@@ -55,6 +55,8 @@ struct ChatView: View {
     @State private var scheduledReplyLaunch: ScheduledReplyLaunch?
 
     @State private var showCommands = false
+    /// The composer's + → Connectors sheet for this chat (#5845).
+    @State private var showConnectors = false
     @State private var showNewChat = false
     @State private var showFamiliarPicker = false
     @State private var forwardingMessage: DisplayMessage?
@@ -511,6 +513,9 @@ struct ChatView: View {
         }
         .caveSheet(isPresented: $showCommands) {
             CommandsSheet { command in prefill(command) }
+        }
+        .caveSheet(isPresented: $showConnectors) {
+            ChatConnectorsSheet(thread: thread)
         }
         .caveSheet(isPresented: $showNewChat) {
             NewChatView(initialFamiliarIds: thread.familiarIds) { fresh in
@@ -1526,6 +1531,9 @@ struct ChatView: View {
             if !pendingImages.isEmpty {
                 attachmentPreviews
             }
+            if !thread.connectorIds.isEmpty {
+                connectorChips
+            }
             if let replyingTo {
                 replyBanner(replyingTo)
             }
@@ -1597,8 +1605,45 @@ struct ChatView: View {
             FloatingAction(id: "files", systemImage: "folder", label: "Files") { showFileImporter = true },
             FloatingAction(id: "dictation", systemImage: "mic.fill", label: "Dictate") { startDictation() },
             FloatingAction(id: "commands", systemImage: "command", label: "Commands") { showCommands = true },
+            FloatingAction(id: "connectors", systemImage: "link", label: "Connectors") { showConnectors = true },
             FloatingAction(id: "send-later", systemImage: "clock", label: "Send later") { openSendLater() },
         ]
+    }
+
+    /// The connectors on for this chat (#5845), as chips above the composer.
+    /// A chip opens the Connectors sheet; its x turns that connector off for
+    /// the chat's next messages.
+    private var connectorChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(thread.connectorIds, id: \.self) { id in
+                    let name = ConnectorStatus.displayName(for: id)
+                    HStack(spacing: 2) {
+                        Button { showConnectors = true } label: {
+                            Label(name, systemImage: "link")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(chrome.textPrimary)
+                                .padding(.leading, 12)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("\(name) on for this chat")
+                        .accessibilityHint("Opens connectors")
+                        Button { app.setThreadConnector(thread, id, enabled: false) } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(chrome.textSecondary)
+                                .frame(width: 32, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Turn off \(name)")
+                    }
+                    .buttonStyle(.plain)
+                    .glass(.control, in: Capsule())
+                }
+            }
+            .padding(.horizontal, 14)
+        }
     }
 
     /// A scrollable row of attached-image thumbnails above the composer, each

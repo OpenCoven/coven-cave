@@ -1,3 +1,4 @@
+import { runProcessWrite } from "./keyed-transaction-lock.ts";
 import { randomBytes } from "node:crypto";
 import { copyFile, mkdir, open, readFile, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -114,16 +115,8 @@ async function loadPreferencesUnlocked(options: { seedLegacy: boolean }): Promis
   return { preferences: seeded, state: disk.state };
 }
 
-declare global {
-  // eslint-disable-next-line no-var
-  var __cavePreferencesWriteChain: Promise<unknown> | undefined;
-}
-
 function withPreferencesLock<T>(operation: () => Promise<T>): Promise<T> {
-  const previous = globalThis.__cavePreferencesWriteChain ?? Promise.resolve();
-  const next = previous.then(operation, operation);
-  globalThis.__cavePreferencesWriteChain = next.catch(() => undefined);
-  return next;
+  return runProcessWrite("__cavePreferencesWriteChain", operation);
 }
 
 const FILE_LOCK_TIMEOUT_MS = 15_000;

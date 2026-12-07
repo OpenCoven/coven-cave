@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { ChildProcess } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -15,6 +15,7 @@ import {
   type DaemonConnectionPoll,
 } from "../src/lib/daemon-connection-supervisor.ts";
 import { waitForDaemonReadiness } from "../src/lib/daemon-readiness.ts";
+import { waitFor } from "../src/lib/testing/wait-for.ts";
 import {
   RuntimeStartupCoordinator,
   RuntimeStartupThrottle,
@@ -25,14 +26,6 @@ const fixtureLaunch = () => ({
   args: ["daemon-connectivity-fault-fixture"],
 });
 const fixtureEnvironment = (): NodeJS.ProcessEnv => ({ NODE_ENV: "test" });
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((onResolve) => {
-    resolve = onResolve;
-  });
-  return { promise, resolve };
-}
 
 function fakeChild(pid = 43_210): ChildProcess {
   const child = new ChildProcess();
@@ -226,7 +219,7 @@ test("resolved Windows launch paths stay structured instead of passing through c
 test("duplicate launches coalesce and repeated failures consume one bounded lane", async () => {
   const throttle = new RuntimeStartupThrottle(2, 60_000);
   const coordinator = new RuntimeStartupCoordinator<{ ok: boolean; code: string }>(throttle);
-  const pending = deferred<{ ok: boolean; code: string }>();
+  const pending = Promise.withResolvers<{ ok: boolean; code: string }>();
   let operations = 0;
   const run = () => coordinator.run(
     () => {
@@ -283,12 +276,12 @@ test("sleep, wake, cancellation, and stale completions keep only the newest endp
   const requests: Array<{
     signal: AbortSignal;
     fresh: boolean;
-    result: ReturnType<typeof deferred<DaemonConnectionPoll>>;
+    result: PromiseWithResolvers<DaemonConnectionPoll>;
   }> = [];
   const publications: DaemonConnectionPoll[] = [];
   const supervisor = createDaemonConnectionSupervisor<number>({
     request({ signal, fresh }) {
-      const result = deferred<DaemonConnectionPoll>();
+      const result = Promise.withResolvers<DaemonConnectionPoll>();
       requests.push({ signal, fresh, result });
       return result.promise;
     },
@@ -334,13 +327,20 @@ test("repeated actual startup cleanup leaves no root or descendant process", asy
   const fixtureRoot = await mkdtemp(path.join(tmpdir(), "coven cave faults-"));
   const fixture = path.join(fixtureRoot, "owned tree.cjs");
   const marker = path.join(fixtureRoot, "descendant.pid");
+  const descendant = [
+    "const { renameSync, writeFileSync } = require('node:fs');",
+    "const [marker, root] = process.argv.slice(1);",
+    "process.on('SIGTERM', () => {});",
+    "const pending = marker + '.tmp';",
+    "writeFileSync(pending, JSON.stringify({ root: Number(root), descendant: process.pid }));",
+    "renameSync(pending, marker);",
+    "setInterval(() => {}, 1000);",
+  ].join("\n");
   await writeFile(
     fixture,
     [
       "const { spawn } = require('node:child_process');",
-      `const { writeFileSync } = require('node:fs');`,
-      `const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"], { stdio: 'ignore' });`,
-      `writeFileSync(${JSON.stringify(marker)}, JSON.stringify({ root: process.pid, descendant: child.pid }));`,
+      `spawn(process.execPath, ['-e', ${JSON.stringify(descendant)}, ${JSON.stringify(marker)}, String(process.pid)], { stdio: 'ignore' });`,
       "setInterval(() => {}, 1000);",
     ].join("\n"),
     "utf8",
@@ -350,16 +350,30 @@ test("repeated actual startup cleanup leaves no root or descendant process", asy
     for (let cycle = 0; cycle < 8; cycle += 1) {
       await rm(marker, { force: true });
       const tracked = new Set<number>();
+      let setup: Promise<void> | undefined;
+      let setupError: unknown;
       try {
         const result = await startLocalDaemon({
           restart: true,
-          startTimeoutMs: 500,
-          readinessPollMs: 25,
-          probe: async () => ({ ok: false }),
+          startTimeoutMs: 0,
+          findService: async () => null,
+          probe: async () => {
+            // Exercise cleanup only after the descendant has installed its SIGTERM handler.
+            setup ??= waitFor(
+              () => access(marker).then(() => true, (error: NodeJS.ErrnoException) => {
+                if (error.code === "ENOENT") return false;
+                throw error;
+              }),
+              { timeoutMs: 10_000, intervalMs: 25, describe: "the owned daemon descendant" },
+            ).catch((error: unknown) => { setupError = error; });
+            await setup;
+            return { ok: false };
+          },
           launchCommand: () => ({ command: process.execPath, args: [fixture] }),
           spawnEnvironment: () => ({ ...process.env, NODE_ENV: "test" }),
           platform: process.platform,
         });
+        if (setupError) throw setupError;
         assert.equal(result.ok, false);
         assert.equal(result.code, "readiness_timeout");
         assert.deepEqual(result.cleanup, {

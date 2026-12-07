@@ -1086,6 +1086,11 @@ struct CaveClient {
         /// files inside the chat's validated root.
         var mentionedFiles: [String]? = nil
         var mentionedFilesRoot: String? = nil
+        /// Connectors turned on for this chat when the turn was written
+        /// (#5845), such as `github` or `asana`. The desktop allowlists them
+        /// and checks what the familiar's own environment really holds; no
+        /// credential travels with the turn. Omitted when none is on.
+        var connectors: [String]? = nil
     }
 
     /// One decoded SSE frame: the event plus the server's `id:` (the run

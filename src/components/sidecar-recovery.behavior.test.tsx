@@ -14,7 +14,6 @@ let calls, removed;
 const ready = { phase: "ready", progress: 100, message: "CovenCave is ready", canRetry: false, canCancel: false };
 const failed = { phase: "failed", progress: 0, message: "Could not start local services", canRetry: true, canCancel: false };
 const starting = { phase: "starting", progress: 70, message: "Starting local services", canRetry: false, canCancel: true };
-function deferred() { let resolve, reject; const promise = new Promise((a,b) => {resolve=a; reject=b;}); return {promise,resolve,reject}; }
 function Probe() { banners = useShellBanners().banners; return null; }
 function banner() { return banners.find(b => b.id === "sidecar-recovery"); }
 async function mount() { await act(async () => { tree = create(<LiveRegionProvider><ShellBannersProvider><SidecarRecoveryTrigger /><Probe /></ShellBannersProvider></LiveRegionProvider>); }); }
@@ -53,13 +52,13 @@ test("late mount restores native failure and Retry instead of requiring another 
   expect(calls.map(c=>c[0])).toEqual(["plugin:event|listen", "sidecar_startup_status"]);
 });
 test("a late initial snapshot cannot overwrite a newer recovery event", async () => {
-  const pending = deferred(); snapshot = () => pending.promise; await mount();
+  const pending = Promise.withResolvers(); snapshot = () => pending.promise; await mount();
   await emit(failed); await act(async () => pending.resolve(ready));
   expect(banner().cta.label).toBe("Retry");
 });
 test("Retry admits one command and command acceptance is not readiness", async () => {
   snapshot = async () => failed; await mount(); const click = banner().cta.onClick;
-  const pending = deferred(); retry = () => pending.promise;
+  const pending = Promise.withResolvers(); retry = () => pending.promise;
   await act(async () => { click(); click(); });
   expect(calls.filter(c=>c[0] === "retry_sidecar_startup")).toHaveLength(1);
   expect(banner().cta).toBeUndefined();
@@ -72,7 +71,7 @@ test("command rejection restores actionable failure, while newer native state wi
   snapshot = async () => failed; retry = async () => { throw new Error("Startup busy"); };
   await mount(); await act(async () => banner().cta.onClick());
   expect(banner().detail).toContain("Startup busy"); expect(banner().cta.label).toBe("Retry");
-  const pending = deferred(); retry = () => pending.promise;
+  const pending = Promise.withResolvers(); retry = () => pending.promise;
   await act(async () => { banner().cta.onClick(); }); await emit(ready);
   await act(async () => pending.reject(new Error("old command failure")));
   expect(banner()).toBeUndefined();
@@ -90,7 +89,7 @@ test("a browser never loads native recovery", async () => {
   delete window.__TAURI_INTERNALS__; await mount(); expect(calls).toEqual([]);
 });
 test("late subscription and snapshot are disposed after unmount", async () => {
-  const pending = deferred(); subscription = () => pending.promise; await mount();
+  const pending = Promise.withResolvers(); subscription = () => pending.promise; await mount();
   await act(async () => tree.unmount()); tree = null;
   await act(async () => pending.resolve(17));
   expect(removed).toEqual([17]); expect(calls.filter(c=>c[0] === "sidecar_startup_status")).toEqual([]);

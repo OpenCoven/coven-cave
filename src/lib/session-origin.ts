@@ -1,9 +1,8 @@
 import type { SessionOrigin, SessionRow } from "@/lib/types";
 import type { IconName } from "@/lib/icon";
 
-export const SESSION_ORIGINS: readonly SessionOrigin[] = [
+const ACTIVE_SESSION_ORIGINS = new Set<SessionOrigin>([
   "chat",
-  "flow",
   "mention",
   "board",
   "cron",
@@ -12,7 +11,11 @@ export const SESSION_ORIGINS: readonly SessionOrigin[] = [
   "canvas",
   "journal",
   "enhance",
-] as const;
+]);
+
+export function isActiveSessionOrigin(value: unknown): value is SessionOrigin {
+  return typeof value === "string" && ACTIVE_SESSION_ORIGINS.has(value as SessionOrigin);
+}
 
 export const ORIGIN_LABEL: Record<SessionOrigin, string> = {
   chat: "chat",
