@@ -56,7 +56,7 @@ assert.match(
 )
 assert.match(workspace, /onSessionsDeleted=\{handleSessionsDeleted\}/, "nested chat surfaces receive the shared boundary");
 
-for (const component of ["ChatProjectWorkspace", "ProjectsView", "ChatRouter"]) {
+for (const component of ["ProjectsView", "ChatRouter"]) {
   const invocation = chatSurface.match(new RegExp(`<${component}\\s[\\s\\S]*?/>`))?.[0] ?? "";
   assert.ok(invocation.includes("onSessionsDeleted={onSessionsDeleted}"), component + " must reconcile deleted sessions");
 }

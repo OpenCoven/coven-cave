@@ -10,7 +10,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
 import { readProjectsRetryRoute, discardProjectsRetry } from "@/components/chat-view";
 import type { ProjectsRetryRoute } from "@/lib/chat-projects-retry";
-import { ChatProjectWorkspace } from "@/components/chat-project-workspace";
 import { ChatRouter, type ChatRouterHandle } from "@/components/chat-router";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import { CHAT_SESSION_LEVEL, registerSurfaceHistoryGate } from "@/lib/surface-history";
@@ -78,7 +77,7 @@ const chatStorage = {
 // Memory is deliberately absent: familiar memory lives in the Familiars
 // surface and the Grimoire editor, not as a chat scope (cave-liut).
 // Keep the legacy familiar scope readable for navigation-history handoffs.
-type FamiliarsScope = "split" | "conversation" | "projects" | "coven" | "familiar";
+type FamiliarsScope = "conversation" | "projects" | "coven" | "familiar";
 
 type Props = {
   familiars: Familiar[];
@@ -129,9 +128,8 @@ type Props = {
 
 
 /** The chat section tabs, shared by the strip and the phone chat-list sheet. */
-const CHAT_SECTION_ITEMS: Array<{ id: FamiliarsScope; label: string; title?: string }> = [
+const CHAT_SECTION_ITEMS: Array<{ id: FamiliarsScope; label: string }> = [
   { id: "conversation", label: "Chats" },
-  { id: "split", label: "CMUX", title: "Chat Multiplexer" },
   { id: "projects", label: "Projects" },
 ];
 
@@ -173,7 +171,7 @@ export function ChatSurface({
   // mirror it locally so the rail can render the active row without ChatSurface
   // reaching into the router for state it is handed anyway.
   const [railActiveSessionId, setRailActiveSessionId] = useState<string | null>(null);
-  const { projects, loading: projectsLoading, loadedSuccessfully: projectsLoaded, error: projectsError, reload: reloadProjects } =
+  const { projects, loading: projectsLoading, loadedSuccessfully: projectsLoaded, error: projectsError } =
     useProjects({ familiarId: browseScope?.familiarIds !== undefined ? null : activeFamiliarId });
   const projectOverrides = useProjectOverrides();
   const effectiveBrowseScope = useMemo(
@@ -285,8 +283,6 @@ export function ChatSurface({
 
   // The rail only exists on the conversation tab; Projects/Familiar are
   // full-width surfaces of their own.
-  const [splitVisited, setSplitVisited] = useState(false);
-  useEffect(() => { if (scope === "split") setSplitVisited(true); }, [scope]);
   const railAvailable = !hideThreadRail && scope === "conversation";
   // Tell the title-bar button what to render. `available` is what keeps the
   // toggle off surfaces that have no rail, so it must be re-emitted whenever
@@ -564,11 +560,7 @@ export function ChatSurface({
         className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         value={scope}
         onChange={(s) => {
-          const tabHadFocus = document.activeElement?.closest('[role="tablist"]')?.getAttribute("aria-label") === "Chat sections";
           selectScope(s);
-          if (tabHadFocus && (scope === "split" || s === "split")) {
-            requestAnimationFrame(() => surfaceRef.current?.querySelector<HTMLElement>('.chat-scope-tabs [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true }));
-          }
           if (s === "conversation" && !(scope === "projects" && projectsRetryRoute && readProjectsRetryRoute() === projectsRetryRoute)) {
             window.setTimeout(() => routerRef.current?.goToList(), 0);
           }
@@ -658,31 +650,9 @@ export function ChatSurface({
             Chat keeps Projects discoverable as a first-class tab. The optional
             browse filter lives here; acting-familiar and project choices for
             a new chat remain in the launch/composer flow. */}
-        {scope !== "split" && sectionHeader}
+        {sectionHeader}
 
-        {(scope === "split" || splitVisited) && (
-          <ChatProjectWorkspace
-            sectionHeader={sectionHeader}
-            visible={scope === "split"}
-            onFocusedSessionChange={handleActiveSessionChange}
-            storageKey={`cave:split-view:v1:${scopeHistoryId}`}
-            projects={projects}
-            workspaceCrew={{ familiars, loading: familiarsLoaded === false, error: familiarsError ?? null, loadedSuccessfully: familiarsLoaded !== false && !familiarsError, reload: onRetryFamiliars ?? reloadProjects }}
-            loadError={projectsError}
-            retry={reloadProjects}
-            sessions={sessions}
-            daemonRunning={daemonRunning}
-            activeFamiliarId={activeFamiliarId}
-            onSessionsChanged={onSessionsChanged ?? onSessionStarted}
-            onSessionsDeleted={onSessionsDeleted}
-            onOpenTask={onOpenTask}
-            onOpenUrl={onOpenUrl}
-            onOpenPreview={onOpenPreview}
-            onOpenOnboarding={onOpenOnboarding}
-            onSlashCommand={onSlashFromChat}
-          />
-        )}
-        {scope === "split" ? null : scope === "projects" ? (
+        {scope === "projects" ? (
           <ProjectsView sessions={sessions} familiars={familiars} onNewChat={startProjectChat} onSessionsChanged={onSessionsChanged} onSessionsDeleted={onSessionsDeleted} activeFamiliarId={activeFamiliarId} />
         ) : scope === "coven" ? (
           // Group Chat ("coven") lives here as a first-class chat tab instead of
