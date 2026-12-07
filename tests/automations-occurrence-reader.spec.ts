@@ -130,7 +130,7 @@ test.describe("Occurrence reader", () => {
     const { section, rows } = await openReader(page);
     await section.getByRole("button", { name: "Show older", exact: true }).click();
     await expect(rows).toHaveCount(20);
-    for (const [theme, mode, width] of [["coven", "dark", 1280], ["coven", "light", 390], ["tide", "dark", 768]] as const) {
+    for (const [theme, mode, width] of [["coven", "dark", 1280], ["coven", "light", 390], ["claymorphism", "dark", 768]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(({ theme, mode }) => {
         document.documentElement.dataset.theme = theme;

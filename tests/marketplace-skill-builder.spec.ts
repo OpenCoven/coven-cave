@@ -140,7 +140,7 @@ for (const width of [1280, 600]) {
       "marketplace.section": "browse", "marketplace.kind": "skill",
       "marketplace.status": "all", "marketplace.category": "All",
     });
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(({ theme, mode }) => {
         document.documentElement.setAttribute("data-theme", theme);
         document.documentElement.setAttribute("data-mode", mode);

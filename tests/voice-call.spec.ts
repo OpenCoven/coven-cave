@@ -115,7 +115,7 @@ test("voice controls stay reachable in a narrow viewport with keyboard focus con
   await page.keyboard.press("Tab");
   await expect.poll(() => dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;
@@ -195,7 +195,7 @@ test("long game captions follow new words in a narrow viewport", async ({ page }
   const userCaption = captions.locator("p").first();
   await expect(userCaption).toContainText("These are the latest words.");
   await expect.poll(() => userCaption.evaluate(p => p.scrollTop > 0 && p.scrollHeight - p.clientHeight - p.scrollTop <= 1)).toBe(true);
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => { document.documentElement.dataset.theme = theme; document.documentElement.dataset.mode = mode; }, { theme, mode });
     await page.screenshot({ path: test.info().outputPath(`voice-game-${theme}-${mode}.png`), animations: "disabled" });
   }

@@ -133,7 +133,7 @@ assert.deepEqual(
 // it cannot tell that apart from "token defined nowhere". --destructive was the
 // second case: defined only inside six [data-theme] blocks, referenced 19× with
 // no fallback across the four Research surfaces. On the default Coven palette
-// and on tide/ember/slate/contrast/solstice the declarations were therefore
+// and on ember, slate and since-retired palettes the declarations were therefore
 // dropped and every failed/error colour inherited body text — while this file
 // reported a clean audit, because the pair was skipped rather than checked.
 // --shadow-popover had the same shape (3 palettes, 5 bare references).
@@ -162,20 +162,10 @@ assert.deepEqual(
   );
 }
 
-// The High Contrast theme holds itself to AAA body text (7:1), both modes.
-for (const mode of ["dark", "light"] as const) {
-  const tokens = themeTokens(css, "contrast", mode);
-  for (const [fg, bg] of [
-    ["--text-primary", "--bg-base"],
-    ["--text-secondary", "--bg-base"],
-    ["--text-muted", "--bg-panel"],
-  ] as const) {
-    const f = resolveThemeColor(tokens, fg)!;
-    const b = surface(tokens, bg)!;
-    const ratio = contrastRatio(flattenOnto(f, b), b);
-    assert.ok(ratio >= 7, `contrast/${mode}: ${fg} on ${bg} = ${ratio.toFixed(2)} — AAA (7:1) required`);
-  }
-}
+// The High Contrast theme and its AAA (7:1) floor were retired with Pastel
+// Dreams, Snow, Tide and Solstice (#6724). Every remaining palette is still held
+// to AA above; nothing may quietly keep the retired id.
+assert.equal((THEME_IDS as readonly string[]).includes("contrast"), false, "High Contrast is retired");
 
 console.log(`theme-contrast-audit: ${checked} pairs across ${THEME_IDS.length} themes × 2 modes, 0 failures`);
 

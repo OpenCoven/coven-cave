@@ -379,8 +379,8 @@ assert.doesNotMatch(
 
 assert.match(
   themes,
-  /\[data-theme="pastel-dreams"\]\s*\{[\s\S]*--font-sans:\s*var\(--font-open-sans\)[\s\S]*--font-mono:\s*var\(--font-ibm-plex-mono\)[\s\S]*--radius:\s*1\.5rem[\s\S]*--radius-control:\s*18px[\s\S]*--shadow-popover:[\s\S]*--cave-reading-leading:\s*1\.7/,
-  "Pastel Dreams should carry TweakCN typography, radius, shadow, and reading-spacing tokens, not just colors",
+  /\[data-theme="claymorphism"\]\s*\{[\s\S]*--font-sans:\s*var\(--font-public-sans\)[\s\S]*--font-mono:\s*var\(--font-roboto-mono\)[\s\S]*--radius:\s*1\.25rem[\s\S]*--radius-control:\s*16px[\s\S]*--shadow-popover:[\s\S]*--cave-reading-leading:\s*1\.6/,
+  "TweakCN palettes (Claymorphism since Pastel Dreams retired, #6724) carry typography, radius, shadow, and reading-spacing tokens, not just colors",
 );
 
 // ── Manual resync button + per-token overrides ───────────────────────────────

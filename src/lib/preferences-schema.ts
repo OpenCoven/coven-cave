@@ -318,7 +318,7 @@ type UnknownRecord = Record<string, unknown>;
 
 const LEGACY_THEME_RENAME: Record<string, CaveThemeId> = {
   "mood-c": "coven",
-  sky: "tide",
+  sky: "coven",
   orchid: "coven",
   midnight: "slate",
   openai: "codex",
@@ -331,6 +331,12 @@ const LEGACY_THEME_RENAME: Record<string, CaveThemeId> = {
   beacon: "coven",
   trucker: "coven",
   meatseeks: "coven",
+  // Retired 7 December 2026 (#6724): a saved pick falls back to the default.
+  tide: "coven",
+  "pastel-dreams": "coven",
+  snow: "coven",
+  contrast: "coven",
+  solstice: "coven",
 };
 
 const THEME_ID_SET = new Set<string>([...THEME_IDS, "custom"]);

@@ -163,7 +163,7 @@ for (const summaries of [true, false]) {
   });
 }
 
-for (const [width, theme, mode, reducedMotion] of [[1440, "coven", "dark", "no-preference"], [1100, "tide", "dark", "reduce"], [390, "coven", "light", "reduce"]] as const) {
+for (const [width, theme, mode, reducedMotion] of [[1440, "coven", "dark", "no-preference"], [1100, "claymorphism", "dark", "reduce"], [390, "coven", "light", "reduce"]] as const) {
   test(`D0 inline Activity preserves older reading, Run Details focus and the next draft: ${width}px ${theme} ${mode}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ reducedMotion });

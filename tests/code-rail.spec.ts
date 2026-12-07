@@ -139,7 +139,7 @@ test.describe("code rail beside chat", () => {
     const reopen = page.locator(".workspace-rail-reopen");
     await expect(reopen).toHaveAttribute("data-change-count", "0");
     await page.evaluate(() => {
-      document.documentElement.dataset.theme = "tide";
+      document.documentElement.dataset.theme = "claymorphism";
       document.documentElement.dataset.mode = "light";
     });
     filesRef.count = 1;

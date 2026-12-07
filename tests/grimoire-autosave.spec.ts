@@ -211,7 +211,7 @@ test.describe("grimoire autosave (desktop)", () => {
   test("Memories reading surfaces fit narrow panes across supported theme modes", async ({ page }, testInfo) => {
     await gotoGrimoire(page);
     const capture = async (surface: string) => {
-      for (const [mode, theme] of [["dark", "coven"], ["light", "coven"], ["dark", "tide"]]) {
+      for (const [mode, theme] of [["dark", "coven"], ["light", "coven"], ["dark", "claymorphism"]]) {
         await page.evaluate(({ mode, theme }) => {
           document.documentElement.dataset.mode = mode;
           document.documentElement.dataset.theme = theme;

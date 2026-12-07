@@ -485,7 +485,7 @@ test("the guide contains keyboard focus and fits narrow light and alternate-them
     const active = await page.evaluate(() => ({ tag: document.activeElement?.tagName, label: document.activeElement?.getAttribute("aria-label") }));
     await expect.poll(() => guide.evaluate((element) => element.contains(document.activeElement)), { message: `Tab ${index}: ${JSON.stringify(active)}` }).toBe(true);
   }
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(([theme, mode]) => { document.documentElement.dataset.theme = theme; document.documentElement.dataset.mode = mode; }, [theme, mode]);
     expect(await guide.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`guide-narrow-${theme}-${mode}.png`) });

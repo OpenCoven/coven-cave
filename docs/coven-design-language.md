@@ -21,7 +21,7 @@ letting it drift.**
 
 ## 1. Brand foundations
 
-- **Coven uses neutral surfaces and lavender accents.** The default background follows the Coven presentation on ui.opencoven.ai in both modes. All shared components consume the surface and type roles below. Light mode has its own contrast adjustments and every one of the 12 theme palettes ships both modes.
+- **Coven uses neutral surfaces and lavender accents.** The default background follows the Coven presentation on ui.opencoven.ai in both modes. All shared components consume the surface and type roles below. Light mode has its own contrast adjustments and every one of the 7 theme palettes ships both modes.
 - **One palette, two vocabularies.** Tokens exist under shadcn-style names
   (`--background`, `--card`, `--muted`) *and* semantic aliases (`--bg-base`,
   `--bg-raised`, `--border-hairline`, `--text-*`). They resolve to the same
@@ -119,13 +119,13 @@ color.
   `:focus-visible` via the `.focus-ring` / `.focus-ring-inset` utilities.
 
 ### Theming
-`data-theme` (12 palettes: coven, tide, ember, slate, ghosty, claymorphism,
-claude, codex, pastel-dreams, snow, contrast, solstice)
+`data-theme` (7 palettes: coven, ember, slate, ghosty, claymorphism, claude,
+codex)
 × `data-mode` (dark/light) are orthogonal attributes on `:root`, hydrated by
 `theme-script.tsx`. External shadcn themes import via tweakcn and are enriched
 with the Cave's derived semantic tokens (`settings-shell.tsx` →
 `enrichTweakcnTheme`). **Consequence: never hardcode a color; every surface
-must survive all 24 palette×mode combinations.**
+must survive all 14 palette×mode combinations.**
 
 ## 3. Signature idioms
 
