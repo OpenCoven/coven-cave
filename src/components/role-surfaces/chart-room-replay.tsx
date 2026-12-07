@@ -4,6 +4,7 @@ import { ChartRoomClaimRecord } from "./chart-room-claim-record";
 import { ChartRoomHandoffReference } from "./chart-room-handoff-reference";
 import { StandardSelect } from "@/components/ui/select";
 import { DisclosurePanel } from "@/components/ui/disclosure";
+import { ChartNodeFace } from "./chart-room-graph";
 import { CHART_STAGES } from "./chart-room-model";
 import { ChartRoomSchedule } from "./chart-room-schedule";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -145,7 +146,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
         if (parent) x = Math.max(x, parent.x + 208);
       }
       const row = rows.get(x) ?? 0;
-      slots.set(step.id, { x, y: row * 74 });
+      slots.set(step.id, { x, y: row * 100 });
       rows.set(x, row + 1);
     }
     return slots;
@@ -154,7 +155,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     let width = 220, height = 80;
     for (const pos of positions.values()) {
       width = Math.max(width, pos.x + 200);
-      height = Math.max(height, pos.y + 74);
+      height = Math.max(height, pos.y + 100);
     }
     return { width, height };
   }, [positions]);
@@ -258,11 +259,11 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
           if (source.x >= target.x) {
             // Use the gutter so a returning arrow stays visible beside its target.
             const gutterX = source.x + 190;
-            const gutterY = target.y + 64;
-            const path = `M ${source.x + 177} ${source.y + 32} H ${gutterX} V ${gutterY} H ${target.x + 132} V ${target.y + 53}`;
+            const gutterY = target.y + 90;
+            const path = `M ${source.x + 177} ${source.y + 39} H ${gutterX} V ${gutterY} H ${target.x + 132} V ${target.y + 79}`;
             return <path key={step.id + "/" + dep.id} className="cr-replay-return-edge" data-state={dep.state} d={path} markerEnd={`url(#${arrowId})`}><title>{dep.label} · {dep.state}</title></path>;
           }
-          return <line key={step.id + "/" + dep.id} data-state={dep.state} markerEnd={`url(#${arrowId})`} x1={source.x + 176} y1={source.y + 26} x2={target.x} y2={target.y + 26}><title>{dep.label} · {dep.state}</title></line>;
+          return <line key={step.id + "/" + dep.id} data-state={dep.state} markerEnd={`url(#${arrowId})`} x1={source.x + 176} y1={source.y + 39} x2={target.x} y2={target.y + 39}><title>{dep.label} · {dep.state}</title></line>;
         }))}
         {frame.map((step, position) => {
           const p = positions.get(step.id)!;
@@ -281,9 +282,12 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
               }
             }}
             transform={`translate(${p.x + 1} ${p.y + 1})`} data-changed={index > 0 && revision.steps.some(s => s.id === step.id)}>
-            <title>{step.title}</title><rect width={176} height={52} rx={8}/>
-            <foreignObject x={8} y={2} width={160} height={32}><div className="cr-replay-node-title">{step.title}</div></foreignObject>
-            <text x={10} y={47}>{stageNames.get(step.status) ?? step.status}</text>
+            <title>{step.title}</title>
+            <foreignObject width={176} height={78}>
+              <div className="cr-graph__node cr-replay-node">
+                <ChartNodeFace title={step.title} status={stageNames.get(step.status) ?? step.status} state={step.status}/>
+              </div>
+            </foreignObject>
           </g>;
         })}
       </svg>

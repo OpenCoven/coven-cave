@@ -7,12 +7,7 @@
 .cr-replay-map :is(line, .cr-replay-return-edge) { fill: none; stroke: var(--muted-foreground); }
 .cr-replay-map :is(line, .cr-replay-return-edge)[data-state="unresolved"] { stroke-dasharray: 5 4; }
 .cr-replay-map :is(line, .cr-replay-return-edge)[data-state="waived"] { stroke-dasharray: 1 4; stroke-linecap: round; }
-.cr-replay-map rect { fill: var(--bg-raised); stroke: var(--border); }
-.cr-replay-map [data-changed="true"] rect { stroke: var(--foreground); stroke-width: 2; }
 .cr-replay-map g[role="button"] { cursor: pointer; }
-.cr-replay-map g[aria-pressed="true"] rect { stroke: var(--room-accent, var(--accent)); stroke-width: 2; fill: var(--room-accent-soft, var(--bg-raised)); }
-.cr-replay-map g:focus-visible rect { stroke: var(--foreground); stroke-width: 3; stroke-dasharray: 5 2; }
-.cr-replay-map text { fill: var(--foreground); font-size: var(--text-sm); }
 .cr-replay section { display: grid; justify-items: start; gap: var(--space-2); }
 .cr-replay section h3 { font-size: var(--text-base); font-weight: 600; }
 .cr-replay section li > button { margin-inline-start: var(--space-2); }
@@ -72,9 +67,23 @@
   .cr-replay-scrubber input, .cr-replay-scrubber input::-webkit-slider-thumb { appearance: auto; }
 }
 .cr-replay-transport { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-md); }
-.cr-replay-node-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--foreground); font-size: var(--text-sm); line-height: var(--space-4); }
 .cr-replay-map { background: var(--bg-base); min-block-size: min(8rem, 40vh); }
 
 .cr-replay-picker { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .cr-replay-picker > span { flex: none; color: var(--text-muted); font-size: var(--text-sm); }
 .cr-replay-picker > button { max-width: 100%; min-width: 0; }
+
+.cr-replay-map .cr-replay-node {
+  position: static;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+}
+.cr-replay-node .cr-node__top { padding-inline-end: 0; }
+.cr-replay-map [data-changed="true"] .cr-replay-node { border-inline-start-color: var(--text-muted); }
+.cr-replay-map [aria-pressed="true"] .cr-replay-node {
+  background: var(--room-accent-soft, var(--bg-raised));
+  border-color: var(--room-accent, var(--ring-focus));
+}
+.cr-replay-map g:focus-visible .cr-replay-node { outline: var(--ring-width) solid var(--ring-focus); outline-offset: calc(-1 * var(--ring-width)); }

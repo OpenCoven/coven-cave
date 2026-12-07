@@ -14,6 +14,18 @@ import { Icon } from "@/lib/icon";
 import { ChartDot } from "./chart-room-parts";
 import { graphStatusLabel, type ChartStep, type GraphLayout } from "./chart-room-model";
 
+export function ChartNodeFace({ title, status, state, children }: {
+  title: string; status: string; state: string; children?: React.ReactNode;
+}) {
+  return <>
+    <span className="cr-node__title">{title}</span>
+    <span className="cr-node__top">
+      <span className="cr-state" data-state={state}>{status}</span>
+      {children}
+    </span>
+  </>;
+}
+
 export type RouteVisibility = "dim" | "hide" | "show";
 
 export function ChartRoomGraph({
@@ -188,12 +200,10 @@ export function ChartRoomGraph({
               }}
               onClick={() => onTrace(step.id)}
             >
-              <span className="cr-node__title">{step.title}</span>
-              <span className="cr-node__top">
-                <span className="cr-state" data-state={step.state}>{graphStatusLabel(step, scopedIds)}</span>
+              <ChartNodeFace title={step.title} status={graphStatusLabel(step, scopedIds)} state={step.state}>
                 <ChartDot color={projectColor(step.project)} />
                 <span className="cr-mono">{projectName(step.project)}</span>
-              </span>
+              </ChartNodeFace>
               <span className="cr-node__foot">
                 {claims.length ? (
                   <span className="cr-mono" title={claims.map(claim => `${claim.subject}: ${claim.state}`).join("\n")}>
