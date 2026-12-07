@@ -14,14 +14,16 @@ import "@/styles/cave-composer.css";
 // useComposerConnectors); picking a skill inserts `/skill <id> ` into the
 // composer for argument editing (the host wires onPickSkill → setText/focus).
 
-import { type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
-import { PopoverLabel, PopoverSeparator, PopoverSubmenu } from "@/components/ui/popover";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { Popover, PopoverBody, usePopoverInitialFocus, PopoverLabel, PopoverSeparator, PopoverSubmenu } from "@/components/ui/popover";
 import { ENHANCE_INTENTS, type EnhanceIntent } from "@/lib/prompt-enhancer";
 import {
   useComposerConnectors,
   useComposerSkills,
 } from "@/lib/composer-add-menu-data";
+import { composerSkillGroups } from "@/lib/composer-skill-groups";
 import type { SkillOption } from "@/lib/slash-skill";
 import { CHAT_OPEN_SKILLS_EVENT, markSkillsTabPending } from "@/lib/chat-tab-events";
 import {
@@ -345,69 +347,12 @@ export function ComposerAddMenu({
       ) : null}
       {skills ? (
         <PopoverSubmenu icon="ph:puzzle-piece" label="Skills" minWidth={230}>
-          {skillData.loading ? <MenuNote>Loading skills…</MenuNote> : null}
-          {skillData.loaded && skillData.skills.length === 0 ? (
-            <MenuNote>No skills installed yet.</MenuNote>
-          ) : null}
-          {skillData.skills.map((s) => (
-            <AddMenuRow
-              key={s.id}
-              icon="ph:puzzle-piece"
-              label={s.name || s.id}
-              title={s.description}
-              onSelect={() => {
-                onClose();
-                skills.onPickSkill(s);
-              }}
-            />
-          ))}
-          <PopoverSeparator />
-          <AddMenuRow
-            icon="ph:wrench"
-            label="Manage skills"
-            onSelect={() => {
-              onClose();
-              openSkillsTab();
-            }}
-          />
-          <AddMenuRow
-            icon="ph:storefront"
-            label="Browse skills"
-            onSelect={() => {
-              onClose();
-              openMarketplace();
-            }}
-          />
+          <SkillsRows skillData={skillData} onClose={onClose} skills={skills} />
         </PopoverSubmenu>
       ) : null}
       {connectors ? (
         <PopoverSubmenu icon="ph:plugs" label="Connectors" minWidth={230}>
-          {connectorData.loading ? <MenuNote>Loading connectors…</MenuNote> : null}
-          {connectorData.loaded && connectorData.connectors.length === 0 ? (
-            <MenuNote>No connectors configured yet.</MenuNote>
-          ) : null}
-          {connectorData.connectors.map((c) => (
-            <AddMenuRow
-              key={c.id}
-              icon="ph:plug"
-              label={c.id}
-              hint={c.transport}
-              title={c.target}
-              onSelect={() => {
-                onClose();
-                openMarketplace();
-              }}
-            />
-          ))}
-          <PopoverSeparator />
-          <AddMenuRow
-            icon="ph:wrench"
-            label="Manage connectors"
-            onSelect={() => {
-              onClose();
-              openMarketplace();
-            }}
-          />
+          <ConnectorsRows connectorData={connectorData} onClose={onClose} />
         </PopoverSubmenu>
       ) : null}
       {legacy ? (
@@ -507,4 +452,87 @@ export function ComposerAddMenu({
       {footer}
     </>
   );
+}
+
+function SkillsRows({ skillData, onClose, skills, draft = "" }: { draft?: string; skillData: ReturnType<typeof useComposerSkills>; onClose: () => void; skills: { onPickSkill: (skill: SkillOption) => void } }) {
+  return <>
+    {skillData.loading ? <MenuNote>Loading skills…</MenuNote> : null}
+    {skillData.loaded && skillData.skills.length === 0 ? (
+      <MenuNote>No skills installed yet.</MenuNote>
+    ) : null}
+    {composerSkillGroups(skillData.skills, draft).map(group => <div role="group" aria-label={group.label} className="composer-skills-group" key={group.label}>
+      <div className="composer-skills-group__heading" aria-hidden="true">
+        <Icon name={group.icon} width={14} /><strong>{group.label}</strong><span>{group.skills.length}</span>
+      </div>
+      {group.skills.map(s => <AddMenuRow key={s.id} icon={group.icon} label={s.name || s.id} ariaLabel={s.name || s.id}
+        description={s.description} title={s.description} onSelect={() => { onClose(); skills.onPickSkill(s); }} />)}
+    </div>)}
+    <PopoverSeparator />
+    <AddMenuRow
+      icon="ph:wrench"
+      label="Manage skills"
+      onSelect={() => {
+        onClose();
+        openSkillsTab();
+      }}
+    />
+    <AddMenuRow
+      icon="ph:storefront"
+      label="Browse skills"
+      onSelect={() => {
+        onClose();
+        openMarketplace();
+      }}
+    />
+  </>;
+}
+
+function ConnectorsRows({ connectorData, onClose }: { connectorData: ReturnType<typeof useComposerConnectors>; onClose: () => void }) {
+  return <>
+    {connectorData.loading ? <MenuNote>Loading connectors…</MenuNote> : null}
+    {connectorData.loaded && connectorData.connectors.length === 0 ? (
+      <MenuNote>No connectors configured yet.</MenuNote>
+    ) : null}
+    {connectorData.connectors.map((c) => (
+      <AddMenuRow
+        key={c.id}
+        icon="ph:plug"
+        label={c.id}
+        hint={c.transport}
+        title={c.target}
+        onSelect={() => {
+          onClose();
+          openMarketplace();
+        }}
+      />
+    ))}
+    <PopoverSeparator />
+    <AddMenuRow
+      icon="ph:wrench"
+      label="Manage connectors"
+      onSelect={() => {
+        onClose();
+        openMarketplace();
+      }}
+    />
+  </>;
+}
+
+export function ComposerSkillsButton({ draft, onPickSkill }: { draft: string; onPickSkill: (skill: SkillOption) => void }) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const skillData = useComposerSkills(open);
+  usePopoverInitialFocus(open, ".composer-skills-panel");
+  return <>
+    <CovenButton ref={anchorRef} variant="ghost" size="icon" density="compact" type="button"
+      className="cave-composer-plus cave-composer-tool-button focus-ring" aria-label="Skills" title="Skills" aria-haspopup="menu" aria-expanded={open}
+      onClick={() => setOpen(value => !value)}>
+      <Icon name="ph:puzzle-piece" width={18} aria-hidden />
+    </CovenButton>
+    <Popover open={open} onOpenChange={setOpen} anchorRef={anchorRef} placement="top-start" minWidth={300} ariaLabel="Skills" className="composer-skills-panel">
+      <PopoverBody role="menu" ariaLabel="Skills">
+        <SkillsRows draft={draft} skillData={skillData} onClose={() => setOpen(false)} skills={{ onPickSkill }} />
+      </PopoverBody>
+    </Popover>
+  </>;
 }

@@ -146,6 +146,67 @@ test("a denied first send leaves the composer available for a new attempt", asyn
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
 });
 
+test("new chat centers the composer and pages recent chats above RSS updates", async ({ page }) => {
+  await seed(page);
+  await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [
+    ...SESSIONS, { ...SESSIONS[0], id: "second", title: "Second recent chat" },
+  ] } }));
+  await page.route("**/api/board**", route => route.fulfill({ json: { ok: true, cards: ["First task", "Second task"].map((title, index) => ({
+    id: String(index), title, familiarId: "nova", status: "todo", priority: "medium", updatedAt: "2026-09-01T12:00:00.000Z",
+  })) } }));
+  await page.route("**/api/rss", route => route.fulfill({ json: { ok: true, items: [
+    { id: "a", title: "First update", link: "https://example.com/a", source: "News" },
+    { id: "b", title: "Second update", link: "https://example.com/b", source: "News" },
+  ] } }));
+  await page.goto("/?mode=chat");
+  await openMainComposer(page);
+  const dashboard = page.getByTestId("chat-new-dashboard");
+  const carousel = dashboard.locator('[aria-roledescription="carousel"]');
+  const slide = carousel.locator(".cave-sf__tile");
+  await expect(slide).toHaveCount(1);
+  const first = await slide.textContent();
+  await carousel.getByRole("button", { name: "Next start-from page" }).click();
+  await expect(slide).not.toHaveText(first!);
+  await dashboard.getByRole("tab", { name: /Tasks/ }).click();
+  await expect(slide).toHaveCount(1);
+  const firstTask = await slide.textContent();
+  await carousel.getByRole("button", { name: "Next start-from page" }).click();
+  await expect(slide).not.toHaveText(firstTask!);
+  const feed = dashboard.getByRole("complementary", { name: "RSS updates" });
+  await expect(feed.locator(".chat-updates__track")).toHaveCSS("scrollbar-width", "none");
+  await expect(feed.getByRole("link", { name: /First update/ })).toHaveAttribute("href", "https://example.com/a");
+  await feed.getByRole("button", { name: "Pause headline scrolling" }).click();
+  await expect(feed.getByRole("button", { name: "Resume headline scrolling" })).toBeVisible();
+  const panel = await dashboard.boundingBox();
+  const composer = await dashboard.locator(".home-dash__composer").boundingBox();
+  expect(Math.abs((panel!.x + panel!.width / 2) - (composer!.x + composer!.width / 2))).toBeLessThan(3);
+});
+
+test("Skills opens beside the composer mode switch with Connectors hidden", async ({ page, isMobile }) => {
+  await seed(page);
+  await page.route("**/api/skills/local", route => route.fulfill({ json: { ok: true, skills: [{ id: "verify", name: "Verify", tags: ["regression"], description: "Check the selected change." }, { id: "release", name: "Release", tags: ["deploy"] }] } }));
+  await page.goto("/?mode=chat");
+  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  const composer = await openMainComposer(page);
+  const input = composer.getByRole("textbox", { name: "Message" });
+  await input.fill("check regression");
+  const connectors = composer.getByRole("button", { name: "Connectors", exact: true });
+  const skills = composer.getByRole("button", { name: "Skills", exact: true });
+  const modes = composer.getByRole("tablist", { name: "Composer mode" });
+  await expect(connectors).toHaveCount(0);
+  const boxes = await Promise.all([skills, modes].map(control => control.boundingBox()));
+  expect(boxes.every(Boolean)).toBe(true);
+  expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x + 1);
+  await composer.getByRole("button", { name: /^(Tools|Chat options)$/ }).click();
+  await expect(page.getByRole("menuitem", { name: "Skills", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await skills.click();
+  await expect(page.getByRole("group", { name: "For this draft" }).getByRole("menuitem", { name: "Verify" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Build & ship" }).getByRole("menuitem", { name: "Release" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Verify", exact: true }).click();
+  await expect(input).toHaveValue("/skill verify check regression");
+});
+
 test("Chat switches a draft to a read-only plan without changing its project", async ({ page, isMobile }) => {
   await seed(page);
   const sends: Record<string, unknown>[] = [];

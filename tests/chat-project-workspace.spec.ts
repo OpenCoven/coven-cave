@@ -97,7 +97,15 @@ test("project panes send through their own familiar and retain the focused conve
   await spine.press("Enter");
   await expect(collapseRail).toBeFocused();
   await page.getByRole("button", { name: "Open project", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: /Alpha/ }).click();
+  const picker = page.getByRole("dialog", { name: "Open project", exact: true });
+  const search = picker.getByRole("combobox");
+  await expect(search).toBeFocused();
+  await search.fill("no-matching-project");
+  await expect(picker.getByRole("status")).toHaveText("No projects match your search.");
+  await search.fill("Alpha");
+  await expect(picker.getByRole("option", { name: /Alpha/ })).toBeVisible();
+  await search.press("Enter");
+  await expect(picker).toBeHidden();
   const add = page.getByRole("button", { name: "Add chat pane" });
   await add.click();
   await page.getByRole("menuitemradio", { name: "Sage", exact: true }).click();
@@ -361,4 +369,39 @@ test("one project rail switches twelve panes and preserves drafts in focused vie
     expect(sent.at(-1)).toMatchObject({ familiarId, projectRoot: homeProject.root });
     expect(sent.at(-1)).not.toHaveProperty("noProject");
   }
+});
+
+test("Open project keeps a long list searchable and distinguishes open projects", async ({ page }) => {
+  const projects = Array.from({ length: 40 }, (_, i) => ({
+    id: "project-" + i, name: "Project " + i, root: "/Users/demo/Work/team-" + i,
+    access: "write", workspaceFamiliarIds: i === 0 ? ["sage"] : [],
+  }));
+  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects } }));
+  await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [
+    { id: "sage", display_name: "Sage", harness: "codex", status: "active" },
+  ] } }));
+  await installCompletedFirstUse(page, { project: projects[0], familiarIds: ["sage"], actingFamiliarId: "sage", seedWorkspaceScope: true });
+  await page.goto("/?mode=chat");
+  await page.getByRole("tab", { name: "CMUX", exact: true }).click();
+  const trigger = page.getByRole("button", { name: "Open project", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Open project", exact: true });
+  const input = dialog.getByRole("combobox");
+  await expect(input).toBeFocused();
+  const list = dialog.getByRole("listbox");
+  expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  await expect(dialog.getByRole("option")).toHaveCount(40);
+  await input.fill("work/team-39");
+  const match = dialog.getByRole("option");
+  await expect(match).toHaveCount(1);
+  await expect(match).toContainText("~/Work/team-39");
+  await match.click();
+  await trigger.click();
+  await expect(dialog.getByRole("group", { name: "Open", exact: true }).getByRole("option", { name: /Project 39/ })).toHaveAttribute("aria-current", "true");
+  await input.fill("Project");
+  const before = await input.getAttribute("aria-activedescendant");
+  await input.press("ArrowDown");
+  await expect(input).not.toHaveAttribute("aria-activedescendant", before!);
+  await input.press("Escape");
+  await expect(trigger).toBeFocused();
 });

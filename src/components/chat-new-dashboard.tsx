@@ -38,6 +38,7 @@ import {
   type StartFromBand,
   type StartFromTile,
 } from "@/components/chat-start-from-bands";
+import { ChatUpdatesStrip } from "@/components/chat-updates-strip";
 import { queueFollowUpLabel } from "@/lib/chat-queue-followups";
 import { useQueueFollowUps } from "@/lib/use-queue-followups";
 import { reviewRequestLabel, reviewRequestSub } from "@/lib/chat-review-requests";
@@ -388,6 +389,7 @@ export function ChatNewDashboard({
           {bands.length > 0 ? (
             <ChatStartFromBands
               bands={bands}
+              carousel
               label="Continue working"
               note=""
             />
@@ -395,6 +397,7 @@ export function ChatNewDashboard({
 
         </div>
       </main>
+      <ChatUpdatesStrip />
     </div>
   );
 }

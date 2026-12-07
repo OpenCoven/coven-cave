@@ -22,6 +22,7 @@ import { FocusViewButton } from "@/components/ui/focus-view-button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import { nextRovingId } from "@/lib/roving-list";
+import { OpenProjectPicker } from "@/components/open-project-picker";
 import { StandardSelect } from "@/components/ui/select";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { deriveChatProjectGroups } from "@/lib/chat-projects";
@@ -328,17 +329,8 @@ export function ChatProjectWorkspace({
               </section>;
             })}
           </div>
-          <StandardSelect
-            label="Open project"
-            value=""
-            title="Open project"
-            className="chat-project-nav__open"
-            showCaret={false}
-            renderValue={() => <><Icon name="ph:folder-plus" width={16} aria-hidden /> Open project</>}
-            disabled={!ready || !projects.length}
-            options={projects.map((p) => ({ value: p.id, label: p.name, detail: p.root }))}
-            onChange={openProject}
-          />
+          <OpenProjectPicker projects={projects} openIds={opened.map(({ project }) => project.id)}
+            currentId={current?.project.id} disabled={!ready || !projects.length} onPick={openProject} />
         </aside>
         <div className="chat-project-space__main">
           {visible && !expanded && sectionHeader}

@@ -61,7 +61,7 @@ test("launcher uses source tabs and one paged tile deck", () => {
   assert.match(bands, /aria-selected=\{active\}/, "the active source is exposed accessibly");
   assert.match(bands, /className="cave-sf__deck"[\s\S]{0,80}role="tabpanel"/, "only one source deck renders at a time");
   assert.match(bands, /const START_FROM_PAGE_SIZE = 4;/, "each page is capped to four tiles");
-  assert.match(bands, /pageItems = items\.slice\(pageStart, pageStart \+ START_FROM_PAGE_SIZE\)/, "the deck paginates instead of scrolling");
+  assert.match(bands, /pageItems = items\.slice\(pageStart, pageStart \+ pageSize\)/, "the deck paginates instead of scrolling");
   assert.match(bands, /aria-label="Previous start-from page"/, "the deck has explicit previous-page navigation");
   assert.match(bands, /aria-label="Next start-from page"/, "the deck has explicit next-page navigation");
   // Tile: a clamped title with one short badge, then a dotted mono sub-line.

@@ -57,10 +57,12 @@ export function ChatStartFromBands({
   bands,
   note = START_FROM_NOTE,
   label = "Start from",
+  carousel = false,
 }: {
   bands: StartFromBand[];
   note?: string;
   label?: string;
+  carousel?: boolean;
 }) {
   const tabsId = useId();
   const pagerRef = useRef<HTMLDivElement>(null);
@@ -79,10 +81,12 @@ export function ChatStartFromBands({
       : [],
     [activeBand],
   );
-  const pageCount = Math.max(1, Math.ceil(items.length / START_FROM_PAGE_SIZE));
+  const isCarousel = carousel && (activeBand?.meta.kind === "chats" || activeBand?.meta.kind === "tasks");
+  const pageSize = isCarousel ? 1 : START_FROM_PAGE_SIZE;
+  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
   const page = Math.min(activeBand ? pageByKind[activeBand.meta.kind] ?? 0 : 0, pageCount - 1);
-  const pageStart = page * START_FROM_PAGE_SIZE;
-  const pageItems = items.slice(pageStart, pageStart + START_FROM_PAGE_SIZE);
+  const pageStart = page * pageSize;
+  const pageItems = items.slice(pageStart, pageStart + pageSize);
 
   useEffect(() => {
     if (!bands.some((band) => band.meta.kind === activeKind)) {
@@ -156,7 +160,7 @@ export function ChatStartFromBands({
         })}
       </div>
 
-      <div className="cave-sf__deck-frame">
+      <div className="cave-sf__deck-frame" role={isCarousel ? "group" : undefined} aria-roledescription={isCarousel ? "carousel" : undefined} aria-label={isCarousel ? activeBand.meta.label : undefined}>
         <div
           className="cave-sf__deck"
           role="tabpanel"

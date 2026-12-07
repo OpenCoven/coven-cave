@@ -6,8 +6,7 @@ import "@/styles/cave-composer.css";
 
 // ComposerActionsMenu — the chat composer's "+" menu, now the shared
 // hierarchical ComposerAddMenu cascade (reference design): attach on top,
-// then "Add to project ›", "Add from GitHub ›" (linked work), Skills ›,
-// Connectors ›, the improve utilities, and a chat-specific footer (Model &
+// then "Add to project ›", "Add from GitHub ›" (linked work), the improve utilities, and a chat-specific footer (Model &
 // tuning / Branch via the chained context pickers, Response options ›,
 // Save as template). The old four stacked sections (Context / Linked Work /
 // Improve / Response) fold into this one compact root menu.
@@ -39,7 +38,6 @@ import {
 import { AddMenuRow, ComposerAddMenu, type AddMenuPhoneActions } from "@/components/composer-add-menu";
 import { Icon } from "@/lib/icon";
 import { NO_PROJECT_ID } from "@/lib/chat-projects";
-import type { SkillOption } from "@/lib/slash-skill";
 import type { EnhanceIntent } from "@/lib/prompt-enhancer";
 
 export function ComposerLinkedWorkActions(props: ComposerLinkedWorkActionsProps) {
@@ -88,8 +86,6 @@ export type ComposerActionsMenuProps = {
     disabled?: boolean;
     hint?: string;
   };
-  /** Skills flyout; picking inserts `/skill <id> ` into the composer. */
-  skills?: { onPickSkill: (skill: SkillOption) => void };
   disabled?: boolean;
   /** The docked chat composer presents the same menu as an edge-mounted Tools control. */
   triggerVariant?: "icon" | "tools";
@@ -103,7 +99,6 @@ export function ComposerActionsMenu({
   improve,
   response,
   attach,
-  skills,
   disabled,
   triggerVariant = "icon",
   phoneActions,
@@ -229,8 +224,6 @@ export function ComposerActionsMenu({
                 />
               ),
             }}
-            skills={skills}
-            connectors
             legacy={{
               dictation: improve.dictation,
               promptSnippets: improve.promptSnippets,

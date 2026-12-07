@@ -158,6 +158,22 @@ async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, se
 }
 
 test.describe("chat threads rail", () => {
+  test("a project collapses only within its own section", async ({ page }) => {
+    await gotoChat(page);
+    const rail = page.locator(RAIL);
+    const today = rail.getByRole("region", { name: "Today", exact: true });
+    const yesterday = rail.getByRole("region", { name: "Yesterday", exact: true });
+    const toggle = today.getByRole("button", { name: /alpha/i }).first();
+    await expect(railTitle(today, "Refactor auth flow")).toBeVisible();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toContainText("1 chat");
+    await expect(railTitle(today, "Refactor auth flow")).toBeHidden();
+    await expect(railTitle(yesterday, "Fix eslint config")).toBeVisible();
+    await toggle.press("Enter");
+    await expect(railTitle(today, "Refactor auth flow")).toBeVisible();
+  });
+
   test("a failed sessions read says so and offers Retry instead of claiming no conversations", async ({ page }) => {
     // Design language §10: a failed request never renders as a convincing
     // empty collection (#5527).

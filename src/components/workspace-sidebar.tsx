@@ -1,6 +1,7 @@
 "use client";
 
 import { Button as CaveAction } from "@/components/ui/button";
+import { DisclosurePanel, disclosureCount } from "@/components/ui/disclosure";
 import "@/styles/workspace-sidebar.css";
 
 import { useEffect, useId, useMemo, useState, type Ref } from "react";
@@ -658,25 +659,30 @@ export function SidebarChatsSection({
     return [...buckets].map(([key, { project, threads }]) => {
       const name = folderLabel(project);
       return <li className="cnav__project-group" key={key}>
-        <h3 className="cnav__project-heading" title={project.projectRoot ?? name}>
-          {project.projectRoot ? <ProjectAvatar name={name} root={project.projectRoot} color={project.projectColor} size="sm" />
-            : <Icon name="ph:folder" width={14} aria-hidden />}
-          <span>{name}</span>
-        </h3>
-        <ul aria-label={name}>
-          {threads.map(session => <li key={session.id}>
-            <ThreadRow session={session} active={session.id === activeSessionId || session.id === outOfScopeActiveSession?.id}
-              pinned={allowPin && isSessionPinned(pinnedIds, session.id)} now={now}
-              glyph={threadLeadingIcon(sessionRailTitle(session))} onOpenUrl={onOpenUrl}
-              onOpen={() => onOpenSession(session)}
-              onOpenInSplit={onOpenSessionInSplit ? () => onOpenSessionInSplit(session) : undefined}
-              onTogglePin={allowPin ? () => togglePin(session.id) : undefined}
-              onToggleArchive={() => void setSessionArchived(session, !session.archived_at)} archiving={archivingId !== null}
-              confirming={confirmingSessionId === session.id} deleting={deletingSessionId === session.id}
-              onRequestDelete={() => setConfirmingSessionId(session.id)} onCancelDelete={() => setConfirmingSessionId(null)}
-              onConfirmDelete={() => void handleDeleteSession(session)} />
-          </li>)}
-        </ul>
+        <DisclosurePanel defaultOpen className="cnav__project-disclosure"
+          triggerProps={{ className: "cnav__project-heading", title: project.projectRoot ?? name }}
+          summary={<>
+            {project.projectRoot ? <ProjectAvatar name={name} root={project.projectRoot} color={project.projectColor} size="sm" />
+              : <Icon name="ph:folder" width={14} aria-hidden />}
+            <span className="cnav__project-name">{name}</span>
+          </>}
+          preview={disclosureCount(threads.length, "chat")}
+        >
+          <ul aria-label={name}>
+            {threads.map(session => <li key={session.id}>
+              <ThreadRow session={session} active={session.id === activeSessionId || session.id === outOfScopeActiveSession?.id}
+                pinned={allowPin && isSessionPinned(pinnedIds, session.id)} now={now}
+                glyph={threadLeadingIcon(sessionRailTitle(session))} onOpenUrl={onOpenUrl}
+                onOpen={() => onOpenSession(session)}
+                onOpenInSplit={onOpenSessionInSplit ? () => onOpenSessionInSplit(session) : undefined}
+                onTogglePin={allowPin ? () => togglePin(session.id) : undefined}
+                onToggleArchive={() => void setSessionArchived(session, !session.archived_at)} archiving={archivingId !== null}
+                confirming={confirmingSessionId === session.id} deleting={deletingSessionId === session.id}
+                onRequestDelete={() => setConfirmingSessionId(session.id)} onCancelDelete={() => setConfirmingSessionId(null)}
+                onConfirmDelete={() => void handleDeleteSession(session)} />
+            </li>)}
+          </ul>
+        </DisclosurePanel>
       </li>;
     });
   }

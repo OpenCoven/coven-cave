@@ -223,6 +223,7 @@ import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { ComposerSubmitButton } from "@/components/composer-submit-button";
 import { ComposerModeTabs } from "@/components/composer-mode-tabs";
 import { planningPrompt, placeholderFor } from "@/components/home/home-destinations";
+import { ComposerSkillsButton } from "@/components/composer-add-menu";
 import { ComposerActionsMenu } from "@/components/composer-actions-menu";
 import { ThinkingIndicator } from "@/components/ui/thinking-indicator";
 import { DebugPane } from "@/components/debug-pane";
@@ -8063,7 +8064,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         : modelState?.runtime ?? session?.runtime ?? (modelState ? "local" : null)}
     />
   );
-  const composerModeTabs = (
+  function insertComposerSkill(skill: SkillOption) {
+    const insertion = skillComposerInsertion(input, skill);
+    setInput(insertion.text);
+    inputRef.current?.focus();
+    requestAnimationFrame(() => inputRef.current?.setSelectionRange(insertion.caret, insertion.caret));
+  }
+  const composerModeTabs = (<>
+    <ComposerSkillsButton draft={input} onPickSkill={insertComposerSkill} />
     <ComposerModeTabs
       value={composerMode}
       idPrefix={modeTabsId}
@@ -8077,7 +8085,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         setPlanSelected(next === "plan");
       }}
     />
-  );
+  </>);
 
   // One Tools menu, placed by width (#5954): desktop puts it in the action
   // cluster beside Send, where the context meter sat; narrower layouts keep
@@ -8088,18 +8096,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onSelect: () => fileInputRef.current?.click(),
         disabled: attachments.length >= MAX_CHAT_ATTACHMENTS,
         hint: keys.mod === "⌘" ? "⌘⇧A" : "Ctrl+Shift+A",
-      }}
-      skills={{
-        onPickSkill: (skill) => {
-          // Keep whatever is already typed — it becomes the skill's
-          // arguments on send instead of being overwritten.
-          const ins = skillComposerInsertion(input, skill);
-          setInput(ins.text);
-          inputRef.current?.focus();
-          requestAnimationFrame(() =>
-            inputRef.current?.setSelectionRange(ins.caret, ins.caret),
-          );
-        },
       }}
       context={{
         projects,
