@@ -1456,7 +1456,10 @@ type LockedBoardUpdate = {
   card: Card;
 };
 
+export class BoardRevisionConflict extends Error {}
+
 type UpdateCardOptions = {
+  expectedUpdatedAt?: string;
   automated?: boolean;
   actor?: string;
   /**
@@ -1478,6 +1481,9 @@ async function updateCardLocked(
   const idx = board.cards.findIndex((c) => c.id === id);
   if (idx < 0) return null;
   const current = board.cards[idx];
+  if (options.expectedUpdatedAt !== undefined && current.updatedAt !== options.expectedUpdatedAt) {
+    throw new BoardRevisionConflict("Task changed. Reopen it and review its current gate.");
+  }
   // Intent ops resolve against the CURRENT card here, inside the write lock —
   // a toggle/add/remove on one element can never clobber a concurrent edit to
   // another (the full-array clobber the board audit flagged). The resolved

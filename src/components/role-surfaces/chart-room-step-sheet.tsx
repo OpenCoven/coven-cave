@@ -193,6 +193,7 @@ export function ChartRoomStepSheet({
             ) : null}
           </div>
 
+          {step.approvals?.map(gate => <p key={gate.id}><strong>{gate.label}</strong> · {gate.outcome}</p>)}
           <ChartRoomSchedule label="Task schedule" startDate={step.startDate} endDate={step.endDate}/>
           <ChartRoomHandoff key={"handoff-" + step.id} step={step} refresh={refresh}/>
           <ChartRoomClaims thresholdDays={thresholdDays} key={step.id} step={step} refresh={refresh}/>

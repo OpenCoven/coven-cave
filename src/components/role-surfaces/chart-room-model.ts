@@ -1,3 +1,4 @@
+import { recordedGateApprovals } from "../../lib/chart-room-approval.ts";
 /**
  * chart-room-model — the Chart Room's charting rules.
  *
@@ -131,6 +132,7 @@ export type ChartStep = {
   needsHuman: boolean;
   requiresApproval?: boolean;
   readiness?: TaskReadiness;
+  approvals?: ReturnType<typeof recordedGateApprovals>;
   claims?: TaskClaim[];
   handoff?: Card["handoff"];
   nextActor?: string | null;
@@ -236,6 +238,7 @@ export function toChartSteps(cards: readonly Card[], today: string): ChartStep[]
         }),
       nextActor: card.nextStep?.actorFamiliarId ?? null,
       nextInstruction: card.nextStep?.summary ?? null,
+      approvals: recordedGateApprovals(card),
       claims: card.claims,
       handoff: card.handoff,
       readiness: deriveReadiness(card, cards, cyclic),

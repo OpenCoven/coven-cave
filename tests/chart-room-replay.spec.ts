@@ -570,3 +570,20 @@ test("copying a prepared handoff for relay preserves its marker and delivery sta
   await expect(dialog.getByText("Copy failed. Select and copy the relay text below.")).toBeVisible();
   expect(writes).toEqual([]);
 });
+
+test("clearing human attention leaves an unresolved human dependency awaiting approval", async ({ page }) => {
+  await prepareRoom(page, "navigator");
+  const at = "2026-12-06T09:00:00Z";
+  const task = {
+    id: "funding", projectId: "room", familiarId: "navigator", title: "Funding release", status: "blocked",
+    needsHuman: false, createdAt: at, updatedAt: at, labels: [], steps: [], links: [], github: [], asana: [],
+    dependencies: [{ id: "review", kind: "human", state: "unresolved", origin: "human", label: "Budget decision", createdAt: at }],
+    primaryBlockerId: "review", nextStep: { summary: "Review budget", requiresApproval: false, origin: "human", updatedAt: at },
+  };
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [task] } }));
+  await page.goto("/?mode=surface:navigator-chart-room");
+  await page.locator('[data-step-id="funding"]').click();
+  const inspector = page.getByRole("dialog", { name: "Step — Funding release" });
+  await expect(inspector.getByText("Budget decision · Awaiting approval")).toBeVisible();
+  await expect(inspector.getByText(/Approved — recorded by/)).toHaveCount(0);
+});

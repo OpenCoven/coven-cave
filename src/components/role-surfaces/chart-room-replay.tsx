@@ -297,6 +297,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       onChange={id => { setPlaying(false); setSelected(id); }}
       options={[{ value: "", label: "Choose a step" }, ...frame.map(step => ({ value: step.id, label: step.title }))]}/></div>
     {chosen && <section aria-label="Recorded step" onFocusCapture={() => setPlaying(false)}><h3>{chosen.title}</h3><Button variant="ghost" disabled={openingLive} onClick={() => void returnLive(true)}>Inspect live task</Button><p>{stageNames.get(chosen.status) ?? chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
+      {chosen.approvals?.map(gate => <p key={gate.id}><strong>{gate.label}</strong> · {gate.outcome}</p>)}
       <ChartRoomSchedule label="Recorded schedule" startDate={chosen.startDate} endDate={chosen.endDate}/>
       {chosen.handoff && <><p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p><ChartRoomHandoffReference handoff={chosen.handoff} taskId={chosen.id}/></>}
       {(chosen.nextInstruction || chosen.nextActor) && <div role="group" aria-label="Recorded next step">

@@ -1,3 +1,4 @@
+import { recordedGateApprovals } from "./chart-room-approval.ts";
 import type { Card } from "./cave-board-types.ts";
 
 /** Only planning fields enter the journal. Attachments, conversations and execution credentials stay out. */
@@ -9,6 +10,7 @@ export function projectReplaySteps(cards: readonly Card[]) {
     projectId: card.projectId ?? null,
     title: card.title,
     status: card.status,
+    ...(Array.isArray(card.dependencies) && card.dependencies.some(dep => dep?.kind === "human" || dep?.kind === "credential") ? { approvals: recordedGateApprovals(card) } : {}),
     ...(card.handoff ? { handoff: card.handoff } : {}),
     ...(card.claims?.length ? { claims: card.claims } : {}),
     owner: card.familiarId ?? null,
@@ -46,6 +48,7 @@ function validReplayEvidence(step: ReplayStep): boolean {
   const text = (value: unknown) => typeof value === "string" && value.trim().length > 0;
   const timestamp = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));
   const { handoff, claims } = step;
+  if (step.approvals !== undefined && !(Array.isArray(step.approvals) && step.approvals.every(gate => gate && text(gate.id) && text(gate.label) && text(gate.outcome)))) return false;
   if (handoff != null && !(handoff.state === "prepared" && (handoff.marker === undefined || text(handoff.marker)) && text(handoff.id) && text(handoff.sender) &&
       text(handoff.recipient) && text(handoff.instruction) && timestamp(handoff.preparedAt))) return false;
   return claims == null || (Array.isArray(claims) && claims.every(claim => claim &&
@@ -156,6 +159,10 @@ export function replayEvents(previous: ReplayStep | undefined, step: ReplayStep)
     add("Next step", "Recorded instruction cleared");
   }
   if (step.handoff && previous?.handoff?.id !== step.handoff.id) add("Handoff", `Prepared for ${step.handoff.recipient}. ${step.handoff.sender} owns sending.`);
+  const priorApprovals = new Map(previous?.approvals?.map(gate => [gate.id, gate.outcome]));
+  for (const gate of step.approvals ?? []) {
+    if (priorApprovals.get(gate.id) !== gate.outcome) add("Approval", `“${gate.label}”: ${gate.outcome}`);
+  }
   const priorClaims = new Map(previous?.claims?.map(claim => [claim.id, claim]));
   for (const claim of step.claims ?? []) {
     const prior = priorClaims.get(claim.id);
