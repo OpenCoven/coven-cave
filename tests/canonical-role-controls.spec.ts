@@ -92,7 +92,7 @@ test("the Chart Room keeps its table search when expanded and restored", async (
   await expect(search).toHaveValue("Next release");
 });
 
-test("the project stats backdrop returns to the chart briefing", async ({ page }) => {
+async function projectStatsControl(page: Page) {
   await prepareRoom(page, "navigator");
   const updatedAt = new Date().toISOString();
   const card = {
@@ -107,7 +107,12 @@ test("the project stats backdrop returns to the chart briefing", async ({ page }
   if (await briefing.getAttribute("aria-expanded") === "false") await briefing.click();
   const stats = page.getByRole("button", { name: "Show all project stats" });
   if (!await stats.isVisible()) await page.getByRole("button", { name: "Open project stats", exact: true }).click();
-  await stats.click();
+  return stats;
+}
+
+test("the project stats backdrop returns to the chart briefing", async ({ page }) => {
+  const stats = await projectStatsControl(page);
+  await stats.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Project stats", exact: true });
   await expect(dialog).toBeVisible();
   const backdrop = page.getByRole("button", { name: "Close project stats" });
@@ -115,6 +120,13 @@ test("the project stats backdrop returns to the chart briefing", async ({ page }
   await backdrop.click({ position: { x: 4, y: 8 } });
   await expect(dialog).toHaveCount(0);
   await expect(stats).toBeVisible();
+});
+
+test("a touch user can open project stats from the stacked briefing", async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, "Requires a touch device");
+  const stats = await projectStatsControl(page);
+  await stats.tap();
+  await expect(page.getByRole("dialog", { name: "Project stats", exact: true })).toBeVisible();
 });
 
 test("Chart Room choices retain a single selection across lenses, filters and chain views", async ({ page }, info) => {
