@@ -153,12 +153,14 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
   }, [revisions]);
   const size = useMemo(() => {
     let width = 220, height = 80;
-    for (const pos of positions.values()) {
+    for (const step of frame) {
+      const pos = positions.get(step.id)!;
       width = Math.max(width, pos.x + 200);
-      height = Math.max(height, pos.y + 100);
+      const returnEdge = step.dependencies.some(dep => dep.taskId && (positions.get(dep.taskId)?.x ?? -1) >= pos.x);
+      height = Math.max(height, pos.y + (returnEdge ? 94 : 80));
     }
     return { width, height };
-  }, [positions]);
+  }, [positions, frame]);
   const stepsById = useMemo(() => new Map(frame.map(step => [step.id, step])), [frame]);
   const chosen = selected ? stepsById.get(selected) : undefined;
   const selectedHistory = chosen ? filteredLog.filter(row => row.stepId === chosen.id ||
@@ -239,7 +241,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       }}>{playing ? "Pause" : "Play"}</Button>
       <Button disabled={index + 1 >= revisions.length} onClick={() => seek(index + 1)}>Next change</Button>
       </div>
-      <Button variant="ghost" disabled={nextPlanningChange < 0} title="Skip task additions and renames" onClick={() => seek(nextPlanningChange)}>Next planning change</Button>
+      {nextPlanningChange >= 0 && <Button variant="ghost" title="Skip task additions and renames" onClick={() => seek(nextPlanningChange)}>Next planning change</Button>}
       <div className="cr-replay-scrubber">
         <progress aria-hidden="true" max={Math.max(1, revisions.length - 1)} value={index}/>
         <input className="focus-ring" type="range" aria-label="Replay position" aria-valuetext={revisionLabel} min={0} max={revisions.length - 1} value={index} onChange={e => seek(Number(e.target.value))}/>
@@ -296,7 +298,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     <div className="cr-replay-picker"><span>Inspect a step</span><StandardSelect id={inspectorId} label="Inspect a step" value={chosen?.id ?? ""}
       onChange={id => { setPlaying(false); setSelected(id); }}
       options={[{ value: "", label: "Choose a step" }, ...frame.map(step => ({ value: step.id, label: step.title }))]}/></div>
-    {chosen && <section aria-label="Recorded step" onFocusCapture={() => setPlaying(false)}><h3>{chosen.title}</h3><Button variant="ghost" disabled={openingLive} onClick={() => void returnLive(true)}>Inspect live task</Button><p>{stageNames.get(chosen.status) ?? chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
+    {chosen && <section aria-label="Recorded step" onFocusCapture={() => setPlaying(false)}><h3>{chosen.title}</h3><p className="cr-replay-meta"><span className="cr-state" data-state={chosen.status}>{stageNames.get(chosen.status) ?? chosen.status}</span> {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
       {chosen.approvals?.map(gate => <p key={gate.id}><strong>{gate.label}</strong> · {gate.outcome}</p>)}
       <ChartRoomSchedule label="Recorded schedule" startDate={chosen.startDate} endDate={chosen.endDate}/>
       {chosen.handoff && <><p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p><ChartRoomHandoffReference handoff={chosen.handoff} taskId={chosen.id}/></>}
@@ -326,6 +328,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
           {links.map(link => <span key={link.id}> · {link.label} ({link.state})</span>)}
         </li>)}</ul>
       </DisclosurePanel>}
+      <Button className="cr-replay-live-link focus-ring" variant="ghost" disabled={openingLive} onClick={() => void returnLive(true)}>Inspect live task</Button>
       <DisclosurePanel summary="Step history" role="region" aria-label="Step history">
         {historyFilters}
         {!invalidRange && !selectedHistory.length && <p role="status">No changes to this step match these filters.</p>}

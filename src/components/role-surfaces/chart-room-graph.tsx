@@ -86,7 +86,7 @@ export function ChartRoomGraph({
     const scale = Math.max(minimumZoom, Math.min(maximumZoom, availableWidth / width, availableHeight / height));
     onFit(scale, {
       x: 16 + Math.max(0, (availableWidth - width * scale) / 2) - (node?.offsetLeft ?? 0) * scale,
-      y: 16 + (availableHeight - height * scale) / 2 - (node?.offsetTop ?? 0) * scale,
+      y: 16 + (minimumZoom > 0 ? 0 : (availableHeight - height * scale) / 2) - (node?.offsetTop ?? 0) * scale,
     }, { width: frame.clientWidth, height: frame.clientHeight });
   }
 

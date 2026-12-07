@@ -67,7 +67,12 @@
   .cr-replay-scrubber input, .cr-replay-scrubber input::-webkit-slider-thumb { appearance: auto; }
 }
 .cr-replay-transport { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-md); }
-.cr-replay-map { background: var(--bg-base); min-block-size: min(8rem, 40vh); }
+.cr-replay-map { background: var(--bg-base); min-block-size: var(--space-12); }
+
+.cr-replay-map > svg { display: block; }
+.cr-replay section > .ui-disclosure { justify-self: stretch; }
+.cr-replay-meta { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-muted); }
+.cr-replay-live-link { text-decoration: underline; text-underline-offset: 0.2em; }
 
 .cr-replay-picker { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .cr-replay-picker > span { flex: none; color: var(--text-muted); font-size: var(--text-sm); }
