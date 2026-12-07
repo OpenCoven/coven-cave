@@ -1,6 +1,6 @@
 .cr-replay { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; align-content: start; gap: var(--space-3); padding: var(--space-4); overflow: auto; min-width: 0; }
 .cr-replay header, .cr-replay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.cr-replay header h2 { margin-inline-end: auto; }
+.cr-replay header h2 { margin-inline-end: auto; font-size: var(--text-xl); font-weight: 600; line-height: var(--leading-tight); color: var(--text-primary); }
 .cr-replay label, .cr-replay select { max-inline-size: 100%; }
 .cr-replay section button, .cr-replay details button { max-inline-size: 100%; white-space: normal; height: auto; min-block-size: var(--space-8); }
 .cr-replay select { color: var(--foreground); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-1); }
@@ -11,7 +11,7 @@
 .cr-replay-map rect { fill: var(--bg-raised); stroke: var(--border); }
 .cr-replay-map [data-changed="true"] rect { stroke: var(--foreground); stroke-width: 2; }
 .cr-replay-map g[role="button"] { cursor: pointer; }
-.cr-replay-map g[aria-pressed="true"] rect { stroke: var(--foreground); stroke-width: 3; fill: color-mix(in oklch, var(--foreground) 12%, var(--bg-raised)); }
+.cr-replay-map g[aria-pressed="true"] rect { stroke: var(--room-accent, var(--accent)); stroke-width: 2; fill: var(--room-accent-soft, var(--bg-raised)); }
 .cr-replay-map g:focus-visible rect { stroke: var(--foreground); stroke-width: 3; stroke-dasharray: 5 2; }
 .cr-replay-map text { fill: var(--foreground); font-size: var(--text-sm); }
 .cr-replay section { display: grid; justify-items: start; gap: var(--space-2); }

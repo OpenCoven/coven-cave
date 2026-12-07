@@ -89,7 +89,7 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(picker).toHaveValue(review.id);
   await expect(schedule).toHaveCount(0);
   await expect(replay.getByText("Handoff reference", { exact: true })).toHaveCount(0);
-  await replay.getByText("Dependent tasks (1)").press("Enter");
+  await replay.getByRole("button", { name: "Dependent tasks (1)", exact: true }).press("Enter");
   await expect(replay.getByText("· Proposal review (unresolved)", { exact: true })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(replay.getByRole("button", { name: submit.title, exact: true })).toBeFocused();
@@ -104,8 +104,8 @@ test("replay recovers from a history gap and follows recorded dependencies with 
   await expect(picker).toBeFocused();
   await expect(picker).toHaveValue(submit.id);
   await expect(replay.locator("output")).toContainText("Revision 1");
-  const stepHistory = replay.locator("details").filter({ has: page.locator("summary", { hasText: /^Step history$/ }) });
-  await stepHistory.locator("summary").click();
+  const stepHistory = replay.getByRole("region", { name: "Step history" });
+  await stepHistory.getByRole("button", { name: "Step history", exact: true }).click();
   await stepHistory.getByLabel("From date").fill("2027-01-01");
   await expect(stepHistory.getByRole("status")).toHaveText("No changes to this step match these filters.");
   await expect(stepHistory.getByRole("listitem")).toHaveCount(0);
@@ -331,7 +331,7 @@ test("returning to a historical step rechecks its live project and preserves the
   const play = replay.getByRole("button", { name: "Play", exact: true });
   await play.click();
   await expect(replay.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
-  await replay.getByText("Step history", { exact: true }).focus();
+  await replay.getByRole("button", { name: "Step history", exact: true }).focus();
   await expect(play).toBeVisible();
   await expect(replay.getByRole("slider")).toHaveAttribute("aria-valuetext", /^Revision 7 · /);
   const openLive = replay.getByRole("button", { name: "Inspect live task" });

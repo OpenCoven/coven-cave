@@ -2,12 +2,16 @@
 
 import { ChartRoomClaimRecord } from "./chart-room-claim-record";
 import { ChartRoomHandoffReference } from "./chart-room-handoff-reference";
+import { DisclosurePanel } from "@/components/ui/disclosure";
+import { CHART_STAGES } from "./chart-room-model";
 import { ChartRoomSchedule } from "./chart-room-schedule";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@opencoven/ui/components/ui/button";
 import { replayEvents, replayFrame, replayMatchesProject, type ProjectReplay, type ReplayStep } from "@/lib/chart-room-replay";
 import { useLatestAsyncData } from "@/lib/use-role-surfaces";
 import "./chart-room-replay.css";
+
+const stageNames = new Map<string, string>(CHART_STAGES.map(stage => [stage.id, stage.name]));
 
 type Project = { id: string; name: string };
 
@@ -217,15 +221,14 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     {cursor && cursor.project === stream.projectId && savedIndex < 0 && <p role="status">{expiredCursor
       ? `Your saved revision ${cursor.sequence} has expired. The earliest retained revision is ${stream.baseline.sequence}.`
       : "Your saved revision is outside the retained history."}</p>}
-    <details>
-      <summary className="focus-ring">Review progress</summary>
+    <DisclosurePanel summary="Review progress">
       <p role="status">{reviewed === null ? "Choose a revision to remember where you finished reviewing this project." :
         `Reviewed through revision ${reviewed}. ${firstUnreviewed < 0 ? "You’re up to date." : "Newer revisions are available."}`}</p>
       {reviewGap && <p>Unreviewed revisions have expired. The earliest available revision is {stream.baseline.sequence}.</p>}
       <Button disabled={reviewed !== null && reviewed >= revision.sequence} onClick={markReviewed}>Mark reviewed through this revision</Button>
       {firstUnreviewed >= 0 && <Button onClick={() => seek(firstUnreviewed)}>{reviewGap ? "Go to earliest available revision" : "Go to first unreviewed revision"}</Button>}
       {reviewError && <p role="alert">Review progress could not be saved in this browser.</p>}
-    </details>
+    </DisclosurePanel>
     {liveError && <p role="alert">{liveError}</p>}
     <div className="cr-replay-controls">
       <Button variant="primary" disabled={openingLive} onClick={() => void returnLive(false)}>Return to live</Button>
@@ -279,7 +282,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
             transform={`translate(${p.x + 1} ${p.y + 1})`} data-changed={index > 0 && revision.steps.some(s => s.id === step.id)}>
             <title>{step.title}</title><rect width={176} height={52} rx={8}/>
             <foreignObject x={8} y={2} width={160} height={32}><div className="cr-replay-node-title">{step.title}</div></foreignObject>
-            <text x={10} y={47}>{step.status}</text>
+            <text x={10} y={47}>{stageNames.get(step.status) ?? step.status}</text>
           </g>;
         })}
       </svg>
@@ -288,7 +291,7 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
     <label>Inspect a step <select ref={inspectorSelect} value={chosen?.id ?? ""} onChange={e => { setPlaying(false); setSelected(e.target.value); }}>
       <option value="">Choose a step</option>{frame.map(step => <option key={step.id} value={step.id}>{step.title}</option>)}
     </select></label>
-    {chosen && <section aria-label="Recorded step" onFocusCapture={() => setPlaying(false)}><h3>{chosen.title}</h3><Button variant="ghost" disabled={openingLive} onClick={() => void returnLive(true)}>Inspect live task</Button><p>{chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
+    {chosen && <section aria-label="Recorded step" onFocusCapture={() => setPlaying(false)}><h3>{chosen.title}</h3><Button variant="ghost" disabled={openingLive} onClick={() => void returnLive(true)}>Inspect live task</Button><p>{stageNames.get(chosen.status) ?? chosen.status} · {chosen.owner ?? "Unassigned"}{chosen.requiresApproval && " · Approval required"}</p>
       <ChartRoomSchedule label="Recorded schedule" startDate={chosen.startDate} endDate={chosen.endDate}/>
       {chosen.handoff && <><p>Prepared, unsent · {chosen.handoff.sender} to {chosen.handoff.recipient} · {chosen.handoff.instruction}</p><ChartRoomHandoffReference handoff={chosen.handoff} taskId={chosen.id}/></>}
       {(chosen.nextInstruction || chosen.nextActor) && <div role="group" aria-label="Recorded next step">
@@ -309,21 +312,20 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
           {prerequisite && <Button onClick={() => inspectRelated(prerequisite.id)}>Inspect prerequisite · {prerequisite.title}</Button>}
         </li>;
       })}</ul>
-      {dependentSteps.length > 0 && <details key={chosen.id}>
-        <summary>Dependent tasks ({dependentSteps.length})</summary>
+      {dependentSteps.length > 0 && <DisclosurePanel key={chosen.id} summary={`Dependent tasks (${dependentSteps.length})`}>
         <ul>{dependentSteps.map(({ step, links }) => <li key={step.id}>
           <Button onClick={() => inspectRelated(step.id)}>{step.title}</Button>
           {links.map(link => <span key={link.id}> · {link.label} ({link.state})</span>)}
         </li>)}</ul>
-      </details>}
-      <details><summary>Step history</summary>
+      </DisclosurePanel>}
+      <DisclosurePanel summary="Step history" role="region" aria-label="Step history">
         {historyFilters}
         {!invalidRange && !selectedHistory.length && <p role="status">No changes to this step match these filters.</p>}
         <ol>{selectedHistory.map(({ i, text }) => <li key={revisions[i].sequence}><button type="button" className="focus-ring" aria-current={i === index ? "step" : undefined} onClick={() => seek(i)}>
           Revision {revisions[i].sequence} · {text}
         </button></li>)}</ol>
-      </details></section>}
-    <details><summary>Voyage log</summary>
+      </DisclosurePanel></section>}
+    <DisclosurePanel summary="Voyage log">
       {historyFilters}
       {!invalidRange && filteredLog.length === 0 && <p role="status">No changes match these filters.</p>}
       <ol>{filteredLog.map(({ i, stepId, title, text }) => <li key={JSON.stringify([i, stepId])}><button type="button" className="focus-ring" aria-current={i === index && selected === stepId ? "step" : undefined} onClick={() => {
@@ -333,6 +335,6 @@ function Timeline({ stream, cursor, onLive }: { stream: ProjectReplay; cursor: R
       }}>
         Revision {revisions[i].sequence} · {title && title + " · "}{text}
       </button></li>)}</ol>
-    </details>
+    </DisclosurePanel>
   </>;
 }
