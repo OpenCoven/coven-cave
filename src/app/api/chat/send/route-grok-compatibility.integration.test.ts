@@ -1,5 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -127,14 +128,6 @@ await writeFile(launcherPath, launcher, { mode: 0o755 });
 if (process.platform === "win32") await writeFile(windowsShimTarget, windowsShimProgram);
 process.env.GROK_BIN = launcherPath;
 
-async function readSse(response: Response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const body = await response.text();
-  return {
-    body,
-    events: body.split("\n").filter((line) => line.startsWith("data: ")).map((line) => JSON.parse(line.slice(6))),
-  };
-}
 
 try {
   const { saveConfig } = await import("@/lib/cave-config");

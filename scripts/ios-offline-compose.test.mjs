@@ -323,8 +323,13 @@ assert.match(
 );
 assert.match(
   thread,
-  /catch is CancellationError \{[\s\S]*?outcome = \.cancelled[\s\S]*?return outcome[\s\S]*?if let recoveryError,[\s\S]{0,160}\{[\s\S]*?onConnectionFailure\?\(recoveryError\)[\s\S]*?outcome = \.noAcknowledgement/,
-  "cancelled recovery stays cancelled while transient reconciliation failures retain the durable run marker",
+  /catch is CancellationError \{\s*mutate\(messageId\) \{ \$0\.streaming = false \}\s*return finish\(\.cancelled\)\s*\}/,
+  "cancelled recovery stops streaming and reports cancellation through the shared completion path",
+);
+assert.match(
+  thread,
+  /if let recoveryError,[\s\S]{0,160}\{[\s\S]*?onConnectionFailure\?\(recoveryError\)[\s\S]*?outcome = \.noAcknowledgement/,
+  "transient reconciliation failures retain the durable run marker",
 );
 assert.match(
   thread,

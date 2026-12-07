@@ -120,9 +120,8 @@ registerRoleSurface({
 //
 // The id stays `code` while the title reads "Coding Desk" (cave-smaji), and
 // that gap is deliberate: the id is a PERSISTED workspace mode (`surface:code`)
-// that the `?mode=code` and `?mode=github` aliases resolve into, so renaming it
-// would strand every stored last-surface and every saved link for a change no
-// one can see.
+// that the `?mode=code` and `?mode=github` aliases resolve into. Saved links
+// depend on it.
 registerRoleSurface({
   id: CODE_SURFACE_ID,
   role: "coder",

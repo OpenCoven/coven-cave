@@ -24,7 +24,21 @@ test("workflow and script changes run their validation lanes", () => {
     ios: true,
     docs: false,
   });
+  assert.deepEqual(classifyCiPaths([".github/actions/setup-cave-node/action.yml"]), {
+    frontend: true,
+    rust: false,
+    e2e: true,
+    ios: true,
+    docs: false,
+  });
   assert.equal(classifyCiPaths([".github/workflows/full-validation.yml"]).rust, true);
+  assert.deepEqual(classifyCiPaths([".github/actions/validate-windows-native/action.yml"]), {
+    frontend: true,
+    rust: true,
+    e2e: false,
+    ios: false,
+    docs: false,
+  });
   assert.equal(classifyCiPaths(["scripts/rust-doctest-ci.test.mjs"]).rust, true);
   assert.equal(classifyCiPaths(["scripts/run-tests.mjs"]).frontend, true);
   assert.equal(classifyCiPaths(["scripts/run-tests.mjs"]).ios, false);

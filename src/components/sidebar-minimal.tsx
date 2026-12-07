@@ -251,16 +251,6 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
 
   return (
     <nav className="sidebar-minimal" aria-label="Primary">
-      {/* No rail-only brand mark here any more (it was chat-revamp phase D
-          chrome, decorative and aria-hidden). The expanded panel never had a
-          counterpart for it, so in the 56px rail it pushed every control below
-          it ~32px out of line with its own hover-peek position — see #4351 and
-          the retirement note in styles/sidebar-minimal/activity-rail.css. */}
-      {/* Static wordmark. Collapsing the sidebar is now owned by the shell's
-          floating top-left toggle (and ⌘B), so the header is no longer a
-          button — it just leaves room for the float. */}
-      {/* New chat and the compact scope selector remain in the desktop rail;
-          mobile drawers keep the full stacked project/familiar controls. */}
       <SidebarRailHeader
         familiars={familiars}
         activeFamiliarId={activeFamiliarId ?? null}

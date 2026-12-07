@@ -128,7 +128,7 @@ test("command-palette focus scrolls and flashes the row", () => {
 test("a persisted three-view switcher replaces the old grouped/flat boolean", () => {
   assert.match(view, /const VIEW_STORAGE_KEY = "cave:projects:view"/, "preference key follows the cave:<surface>:<pref> convention");
   assert.match(view, /isViewMode\(stored\) \? stored : "grid"/, "grid stays the default, and an unknown stored value can't break the page");
-  assert.match(view, /window\.localStorage\.setItem\(VIEW_STORAGE_KEY, next\)/, "picking a view persists it");
+  assert.match(view, /setView\(next\);\s*writeStoredValue\(VIEW_STORAGE_KEY, next\);/, "picking a view persists it");
   assert.match(view, /icon: "ph:squares-four", label: "Grid"/, "Grid is the card view");
   assert.match(view, /icon: "ph:rows", label: "Rows"/, "Rows is the dense list — the old flat mode");
   assert.match(view, /icon: "ph:stack", label: "Tree"/, "Tree is the by-access-level audit");
@@ -349,8 +349,7 @@ test("Access, Groups, and Activity are three peer panes", () => {
 test("the pane preference survives a reload and rejects junk", () => {
   assert.match(view, /const PANE_STORAGE_KEY = "cave:projects:pane"/, "the pane is a persisted preference");
   assert.match(view, /isPane\(stored\) \? stored : "access"/, "an unrecognised stored value falls back to Access");
-  // Storage failures (private mode) must lose the preference, never the pane.
-  assert.match(view, /window\.localStorage\.setItem\(PANE_STORAGE_KEY, next\);\s*\} catch \{/, "a storage failure is swallowed");
+  assert.match(view, /setPane\(next\);\s*writeStoredValue\(PANE_STORAGE_KEY, next\);/, "the pane changes before best-effort persistence");
 });
 
 test("one-familiar controls stay on the panes that have a familiar to act on", () => {

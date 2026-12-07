@@ -182,7 +182,7 @@ enum ProjectContext: Codable, Hashable, Identifiable, Sendable {
         }
 
         if allowAlphabeticalFallback,
-           let project = sortedProjects(projects).first {
+           let project = projects.sorted(by: ProjectInfo.precedesInNameOrder).first {
             return SelectionDecision(context: .project(project), reason: .alphabeticalFallback)
         }
 
@@ -425,16 +425,6 @@ enum ProjectContext: Codable, Hashable, Identifiable, Sendable {
             normalizedNonEmptyValue(session.archivedAt) == nil
                 && !session.isGeneratedRun
                 && !boundSessionIDs.contains(session.id)
-        }
-    }
-
-    private static func sortedProjects(_ projects: [ProjectInfo]) -> [ProjectInfo] {
-        projects.sorted {
-            let order = $0.name.localizedCaseInsensitiveCompare($1.name)
-            if order == .orderedSame {
-                return $0.id < $1.id
-            }
-            return order == .orderedAscending
         }
     }
 

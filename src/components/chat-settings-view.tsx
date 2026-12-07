@@ -192,16 +192,15 @@ export function ChatSettingsView() {
     return () => ctl.abort();
   }, []);
 
-  // Optimistic patch: apply locally, persist the changed fields, revert on failure.
-  const update = useCallback((patch: Partial<ChatAutoArchivePolicy>) => {
-    const previous = policyRef.current;
-    if (!previous) return;
-    setPolicy({ ...previous, ...patch });
+  const persistPolicy = useCallback((patch: {
+    chatAutoArchive?: Partial<ChatAutoArchivePolicy>;
+    chatAutoRename?: Partial<ChatAutoRenamePolicy>;
+  }, restore: () => void) => {
     setSaveState("saving");
     fetch("/api/config", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chatAutoArchive: patch }),
+      body: JSON.stringify(patch),
     })
       .then((r) => r.json())
       .then((json: { ok?: boolean; error?: string }) => {
@@ -210,33 +209,24 @@ export function ChatSettingsView() {
         showSettingsSavedToast();
       })
       .catch(() => {
-        setPolicy(previous);
+        restore();
         setSaveState("error");
       });
   }, []);
 
-  // Same optimistic round-trip for the auto-rename policy.
+  const update = useCallback((patch: Partial<ChatAutoArchivePolicy>) => {
+    const previous = policyRef.current;
+    if (!previous) return;
+    setPolicy({ ...previous, ...patch });
+    persistPolicy({ chatAutoArchive: patch }, () => setPolicy(previous));
+  }, [persistPolicy]);
+
   const updateRename = useCallback((patch: Partial<ChatAutoRenamePolicy>) => {
     const previous = renamePolicyRef.current;
     if (!previous) return;
     setRenamePolicy({ ...previous, ...patch });
-    setSaveState("saving");
-    fetch("/api/config", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chatAutoRename: patch }),
-    })
-      .then((r) => r.json())
-      .then((json: { ok?: boolean; error?: string }) => {
-        if (!json.ok) throw new Error(json.error ?? "failed to save");
-        setSaveState("idle");
-        showSettingsSavedToast();
-      })
-      .catch(() => {
-        setRenamePolicy(previous);
-        setSaveState("error");
-      });
-  }, []);
+    persistPolicy({ chatAutoRename: patch }, () => setRenamePolicy(previous));
+  }, [persistPolicy]);
 
   const sweepOff = policy ? !policy.enabled : false;
   const renameOff = renamePolicy ? !renamePolicy.enabled : false;

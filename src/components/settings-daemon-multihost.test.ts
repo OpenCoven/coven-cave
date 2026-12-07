@@ -266,9 +266,10 @@ assert.match(
 
 assert.match(
   sections,
-  /daemon: \["Runtime health", "Local\/hub routing", "Socket & version"\]/,
-  "Daemon settings overview should advertise local/hub routing",
+  /section: "daemon", group: "Connection", keywords: "[^"]*hub[^"]*executor/,
+  "Settings search should index the Daemon connection controls",
 );
+assert.match(daemon, /id="settings-group-connection"/, "Daemon search results should have a rendered connection target");
 
 assert.match(
   sections,
@@ -368,15 +369,24 @@ assert.match(
   /resolveOmnigentBaseUrl\(config\.omnigent\.baseUrl\)/,
   "the status probe resolves the base URL Vault-first",
 );
-// Every fleet entry point refuses while the master switch is off: the three
-// omnigent proxies, the /api/hosts fleet options, and createOmnigentRun.
-for (const rel of [
-  "../app/api/omnigent/hosts/route.ts",
-  "../app/api/omnigent/sessions/route.ts",
-  "../app/api/omnigent/agents/route.ts",
-  "../app/api/hosts/route.ts",
-  "../lib/omnigent/run.ts",
-]) {
+// All three list routes reach the same Vault- and toggle-gated loader.
+for (const resource of ["hosts", "sessions", "agents"]) {
+  const route = readFileSync(new URL(`../app/api/omnigent/${resource}/route.ts`, import.meta.url), "utf8");
+  assert.match(route, /import \{ readOmnigentFleet \} from "@\/lib\/omnigent\/read-fleet";/);
+  assert.ok(route.includes(`return readOmnigentFleet("${resource}");`), `${resource} delegates to the gated reader`);
+}
+const fleetReader = readFileSync(new URL("../lib/omnigent/read-fleet.ts", import.meta.url), "utf8");
+assert.match(
+  fleetReader,
+  /if \(!isOmnigentFleetActive\(config\.omnigent\)\)[\s\S]*return[\s\S]*resolveOmnigentBaseUrl\(config\.omnigent\.baseUrl\)/,
+  "fleet reads refuse before Vault resolution unless the URL and enable toggle hold",
+);
+
+// Session POST delegates admission to run creation. Host options gate inline.
+const sessionsRoute = readFileSync(new URL("../app/api/omnigent/sessions/route.ts", import.meta.url), "utf8");
+assert.match(sessionsRoute, /import \{ createOmnigentRun, WardPreflightError \} from "@\/lib\/omnigent\/run";/);
+assert.match(sessionsRoute, /export async function POST\(req: Request\)[\s\S]*await createOmnigentRun\(config, \{/);
+for (const rel of ["../app/api/hosts/route.ts", "../lib/omnigent/run.ts"]) {
   const src = readFileSync(new URL(rel, import.meta.url), "utf8");
   assert.match(
     src,

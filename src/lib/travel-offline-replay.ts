@@ -26,11 +26,9 @@ import { resolveActivePath } from "@/lib/conversation-tree";
 import { flowExecutionOrder, flowPartialExecutionOrder, compileFlowPrompt } from "@/lib/flow/flow-compile";
 import type { FlowExecutionMode } from "@/lib/flow/flow-compile";
 import type { FlowDoc } from "@/lib/flow/flow-doc";
-import { catalogNode } from "@/lib/flow/flow-catalog";
-import { extractFlowCustomData } from "@/lib/flow/flow-execution-data";
+import { extractFlowCustomData, initialFlowRunSteps } from "@/lib/flow/flow-execution-data";
 import { flowRunRedactsData } from "@/lib/flow/flow-doc";
 import { isResearchMissionFlowSnapshot } from "@/lib/research-mission-flow";
-import type { FlowRunStepStatus } from "@/lib/flows";
 import { runRoutine } from "@/lib/server/coven-automations-client";
 import { recordFlowRun, updateFlowRun } from "@/lib/server/flow-store";
 import { assertProjectRootAccess } from "@/lib/project-permissions";
@@ -418,22 +416,6 @@ function flowFamiliar(flow: FlowDoc): string | null {
   return null;
 }
 
-function initialFlowRunStepStatus(
-  flow: FlowDoc,
-  stepId: string,
-  seenActiveAgentStep: { value: boolean },
-): FlowRunStepStatus {
-  const node = flow.nodes.find((item) => item.id === stepId);
-  const def = node ? catalogNode(node.type) : undefined;
-  if (def?.isTrigger) return "succeeded";
-  if (node?.type.startsWith("input.")) return "succeeded";
-  if (!seenActiveAgentStep.value) {
-    seenActiveAgentStep.value = true;
-    return "running";
-  }
-  return "pending";
-}
-
 function flowExecutionMode(value: unknown): FlowExecutionMode {
   return value === "production" ? "production" : "manual";
 }
@@ -468,10 +450,8 @@ async function replayFlow(item: CaveTravelQueueItem, config: CaveConfig): Promis
   });
 
   const order = targetNodeId ? flowPartialExecutionOrder(flow, targetNodeId) : flowExecutionOrder(flow);
-  const byId = new Map(flow.nodes.map((node) => [node.id, node]));
   const customData = extractFlowCustomData(flow);
   const redacted = flowRunRedactsData(flow, options.mode as never);
-  const seenActiveAgentStep = { value: false };
   const runFields = {
     flowId: flow.id,
     flowName: flow.name,
@@ -480,11 +460,7 @@ async function replayFlow(item: CaveTravelQueueItem, config: CaveConfig): Promis
     ...(Object.keys(customData).length > 0 ? { customData } : {}),
     ...(redacted ? { redacted: true } : {}),
     startedAt: new Date().toISOString(),
-    steps: order.map((stepId) => ({
-      id: stepId,
-      type: byId.get(stepId)?.type ?? "unknown",
-      status: initialFlowRunStepStatus(flow, stepId, seenActiveAgentStep),
-    })),
+    steps: initialFlowRunSteps(flow, order),
     summary: `replayed agent session ${sessionId.slice(0, 8)}`,
     source: "cave" as const,
     sessionId,

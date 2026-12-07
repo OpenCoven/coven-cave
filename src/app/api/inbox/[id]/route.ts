@@ -7,9 +7,9 @@ import {
 } from "@/lib/cave-inbox";
 import {
   broadcastDeleted,
-  broadcastUpdated,
   startScheduler,
 } from "@/lib/inbox-scheduler";
+import { updatedInboxItemResponse } from "./item-update-response";
 
 export const dynamic = "force-dynamic";
 
@@ -56,12 +56,7 @@ export async function PATCH(
     }
     (body as Record<string, unknown>)[key] = raw[key];
   }
-  const item = await updateItem(id, body);
-  if (!item) {
-    return NextResponse.json({ ok: false, error: "not found" }, { status: 404 });
-  }
-  broadcastUpdated(item);
-  return NextResponse.json({ ok: true, item });
+  return updatedInboxItemResponse(await updateItem(id, body));
 }
 
 export async function DELETE(

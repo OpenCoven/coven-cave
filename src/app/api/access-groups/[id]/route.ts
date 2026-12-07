@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { readGrantMutationPayload, rejectRelayedApproval } from "@/lib/server/trusted-grant-mutation";
+
 import {
   AccessGroupNotFoundError,
   CavePrivateStateGrantError,
@@ -15,34 +17,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/**
- * Access groups grant project access to every member familiar, so mutations
- * follow the same discipline as direct grants: the human confirms directly in
- * the UI. A request that carries a familiar identity (or claims relayed human
- * approval) is a familiar trying to change its own reach — reject it.
- */
-function rejectRelayedApproval(payload: Record<string, unknown>): Response | null {
-  if (
-    payload.familiarId != null ||
-    payload.proposedBy != null ||
-    payload.claimedHumanApproval === true
-  ) {
-    return NextResponse.json(
-      { ok: false, error: "access group changes must be confirmed directly by the human" },
-      { status: 403 },
-    );
-  }
-  return null;
-}
-
-async function readPayload(req: Request): Promise<Record<string, unknown> | Response> {
-  try {
-    return (await req.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ ok: false, error: "invalid JSON body" }, { status: 400 });
-  }
-}
-
 export async function PATCH(
   req: Request,
   { params: rawParams }: { params: Promise<{ id: string }> },
@@ -50,9 +24,9 @@ export async function PATCH(
   const blocked = requireLocalHumanGrantMutation(req);
   if (blocked) return blocked;
   const params = await rawParams;
-  const payload = await readPayload(req);
+  const payload = await readGrantMutationPayload(req);
   if (payload instanceof Response) return payload;
-  const rejected = rejectRelayedApproval(payload);
+  const rejected = rejectRelayedApproval(payload, "access group changes must be confirmed directly by the human");
   if (rejected) return rejected;
 
   const name = payload.name === undefined
@@ -113,7 +87,7 @@ export async function DELETE(
   } catch {
     // DELETE may ship no body; that's still a valid human-confirmed request.
   }
-  const rejected = rejectRelayedApproval(payload);
+  const rejected = rejectRelayedApproval(payload, "access group changes must be confirmed directly by the human");
   if (rejected) return rejected;
 
   const deleted = await deleteAccessGroup(params.id, { actor: "loopback" });

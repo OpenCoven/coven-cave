@@ -1,4 +1,4 @@
-import { markdownCodeRanges } from "./github-blocks.ts";
+import { hasUnquotedTagClose, markdownCodeRanges } from "./github-blocks.ts";
 import type { ResearchMission } from "./research-missions.ts";
 
 export type ResearchRunSurfaceStatus =
@@ -299,16 +299,6 @@ export function parseResearchRunPreviewUrl(value: string): ResearchRunSurfaceMod
   };
 }
 
-function hasUnquotedGtAfter(value: string, from: number): boolean {
-  let inQuote = false;
-  for (let index = from; index < value.length; index += 1) {
-    const char = value[index];
-    if (char === '"') inQuote = !inQuote;
-    else if (char === ">" && !inQuote) return true;
-  }
-  return false;
-}
-
 /**
  * Chat transport for research-run snapshots emitted by Coven-native skills.
  * Markers are deliberately small and declarative; durable state continues to
@@ -377,7 +367,7 @@ export function extractResearchRunMarkers(
   const tail = visible.lastIndexOf("<");
   if (
     tail !== -1
-    && !hasUnquotedGtAfter(visible, tail)
+    && !hasUnquotedTagClose(visible, tail)
     && !markdownCodeRanges(visible).some(([start, end]) => tail >= start && tail < end)
   ) {
     const fragment = visible.slice(tail);

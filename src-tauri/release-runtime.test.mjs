@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
 
-const WINDOWS_NATIVE_RUST_STEPS = [
+const WINDOWS_CANDIDATE_RUST_STEPS = [
   {
     name: "Test Windows fatal-dialog helper lifecycle",
     filter: "startup_failure_dialog::native_tests::helper_survives_failed_host_and_does_not_retain_port_claim",
@@ -13,6 +13,9 @@ const WINDOWS_NATIVE_RUST_STEPS = [
     filter: "windows_instance_activation::native::tests::native_window_discovery_requires_port_marker_and_owner",
     exact: true,
   },
+];
+
+const WINDOWS_SHARED_RUST_STEPS = [
   {
     name: "Test Windows native Browser lifecycle reducer",
     filter: "browser::lifecycle_tests",
@@ -103,11 +106,8 @@ function getNamedWorkflowStep(job, name) {
   return lines.slice(start, end).join("\n");
 }
 
-// These steps used to live on the sidecar-runtime matrix and carried a per-step
-// `if: matrix.os == 'windows-latest'`. They now sit in the dedicated
-// windows-native job (cave-b3d), which is windows-only by `runs-on`, so the
-// Windows guarantee is asserted once on the job itself — see
-// assertWindowsOnlyJob — rather than repeated on every step.
+// Both jobs are Windows-only. Each individual filter must run tests and propagate
+// a Cargo failure before trusting the reported count.
 function assertWindowsNativeRustStep(job, expected) {
   const step = getNamedWorkflowStep(job, expected.name);
   assert.match(step, /^\s+shell: pwsh$/m);
@@ -561,21 +561,34 @@ test("Windows owned process trees use bounded kernel Job Object cleanup", async 
 });
 
 test("Windows native Rust regression filters are isolated and cannot pass with zero tests", async () => {
-  const workflow = await readFile(
-    new URL("../.github/workflows/full-validation.yml", import.meta.url),
-    "utf8",
+  const [validation, release, nativeAction] = await Promise.all(
+    [
+      "../.github/workflows/full-validation.yml",
+      "../.github/workflows/release.yml",
+      "../.github/actions/validate-windows-native/action.yml",
+    ].map((file) => readFile(new URL(file, import.meta.url), "utf8")),
   );
-  const windowsNativeJob = getWorkflowJob(workflow, "windows-native");
-  assertWindowsOnlyJob(windowsNativeJob, "windows-native");
-
-  for (const expected of WINDOWS_NATIVE_RUST_STEPS) {
-    assertWindowsNativeRustStep(windowsNativeJob, expected);
+  const windowsNativeJob = getWorkflowJob(validation, "windows-native");
+  const releaseNativeJob = getWorkflowJob(release, "release-windows-native");
+  for (const [name, job] of [["windows-native", windowsNativeJob], ["release-windows-native", releaseNativeJob]]) {
+    assertWindowsOnlyJob(job, name);
+    assert.equal(
+      job.match(/^ {6}- uses: \.\/\.github\/actions\/validate-windows-native$/gm)?.length,
+      1,
+      `${name} must run the shared native validation action exactly once`,
+    );
   }
-  // Checked against BOTH jobs: the filter is cfg-disabled on Windows wherever it
-  // is invoked from, so the guard must not lapse just because the steps moved.
-  const sidecarRuntimeJob = getWorkflowJob(workflow, "runtime");
+  assert.match(nativeAction, /^  using: composite$/m);
+  for (const expected of WINDOWS_CANDIDATE_RUST_STEPS) assertWindowsNativeRustStep(windowsNativeJob, expected);
+  for (const expected of WINDOWS_SHARED_RUST_STEPS) assertWindowsNativeRustStep(nativeAction, expected);
+
+  // This filter is cfg-disabled on Windows even when a job completes with
+  // zero tests, so pin its absence in both native jobs, the action, and runtime.
+  const sidecarRuntimeJob = getWorkflowJob(validation, "runtime");
   for (const [name, job] of [
     ["windows-native", windowsNativeJob],
+    ["release-windows-native", releaseNativeJob],
+    ["validate-windows-native", nativeAction],
     ["runtime", sidecarRuntimeJob],
   ]) {
     assert.doesNotMatch(
@@ -595,9 +608,9 @@ test("Windows native Rust regression filters are isolated and cannot pass with z
     "sidecar archive extraction must stay in the job that builds the archive",
   );
   assert.doesNotMatch(
-    windowsNativeJob,
+    windowsNativeJob + releaseNativeJob + nativeAction,
     /sidecar_archive/,
-    "sidecar archive extraction must not move to the bundle-less job, where it would silently test nothing",
+    "sidecar archive extraction must not move to a bundle-less job, where it would silently test nothing",
   );
 });
 
@@ -966,11 +979,13 @@ test("Windows app-owned console children share the native no-window launcher", a
     /fn hidden_system32_command[\s\S]*windows_system32_binary\(program\)[\s\S]*current_dir\(system32\)/,
     "system children must use absolute System32 programs and a trusted cwd",
   );
-  assert.equal(
-    discovery.match(/windows_command::hidden_system32_command\("where\.exe"\)/g)?.length,
-    2,
-    "Node and Coven where.exe discovery must use the hidden launcher and an absolute System32 path",
+  assert.match(
+    discovery,
+    /fn host_path_binary\(query: &str\)[^{]*\{\s*#\[cfg\(target_os = "windows"\)\]\s*let output = windows_command::hidden_system32_command\("where\.exe"\)\s*\.arg\(query\)/,
+    "shared Windows discovery must start an absolute System32 child through the hidden launcher",
   );
+  assert.match(discovery, /fn find_node\([^)]*\)[\s\S]*?host_path_binary\("node"\)/);
+  assert.match(discovery, /fn find_coven_by_discovery\(\)[\s\S]*?host_path_binary\("coven"\)/);
   assert.match(
     shellCommands,
     /CovenFolderPicker[\s\S]*windows_command::hidden_system32_command\(\s*r"WindowsPowerShell\\v1\.0\\powershell\.exe",?\s*\)[\s\S]*"-Sta"/,
@@ -1251,7 +1266,7 @@ test("Windows startup PRs compile native code without release authority", async 
   assert.match(workflow, /timeout-minutes: 20/);
   assert.match(workflow, /cargo build --manifest-path src-tauri\/Cargo.toml --locked --bin app/);
   assert.match(workflow, /COVEN_STARTUP_DIALOG_TEST_EXE/);
-  for (const { filter } of WINDOWS_NATIVE_RUST_STEPS.slice(0, 2)) {
+  for (const { filter } of WINDOWS_CANDIDATE_RUST_STEPS) {
     assert.ok(workflow.includes(`Invoke-NativeTest '${filter}' 1 -Exact`), filter);
   }
   assert.match(workflow, /Invoke-NativeTest 'sidecar_diagnostics::tests' 9/);

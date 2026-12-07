@@ -782,36 +782,19 @@ export function setGroupResponseMode(
   };
 }
 
-/**
- * Update the optional details-drawer fields (subject / running summary).
- * Returns the SAME object when nothing changed so callers can skip a persist
- * (and the updatedAt-driven rail reorder) on a no-op blur commit.
- */
-export function setGroupDetails(
-  group: CovenGroup,
-  details: { subject?: string; summary?: string },
-  now: string,
-): CovenGroup {
-  const subject = details.subject !== undefined ? details.subject : group.subject;
-  const summary = details.summary !== undefined ? details.summary : group.summary;
-  if (subject === group.subject && summary === group.summary) return group;
-  return { ...group, subject, summary, updatedAt: now };
-}
+const GROUP_TEXT_FIELDS = ["subject", "summary", "topic", "goal"] as const;
+export type GroupTextPatch = Partial<Pick<CovenGroup, (typeof GROUP_TEXT_FIELDS)[number]>>;
 
-/**
- * Update the shared conversation topic and goal shown in the group header.
- * Returns the SAME object when nothing changed so callers can skip a persist
- * (and the updatedAt-driven rail reorder) on a no-op blur commit.
- */
-export function setGroupTopicGoal(
-  group: CovenGroup,
-  patch: { topic?: string; goal?: string },
-  now: string,
-): CovenGroup {
-  const topic = patch.topic !== undefined ? patch.topic : group.topic;
-  const goal = patch.goal !== undefined ? patch.goal : group.goal;
-  if (topic === group.topic && goal === group.goal) return group;
-  return { ...group, topic, goal, updatedAt: now };
+/** Keep the same group on an untouched blur so it stays in place in the rail. */
+export function setGroupText(group: CovenGroup, patch: GroupTextPatch, now: string): CovenGroup {
+  let next = group;
+  for (const field of GROUP_TEXT_FIELDS) {
+    const value = patch[field];
+    if (value === undefined || value === group[field]) continue;
+    if (next === group) next = { ...group, updatedAt: now };
+    next[field] = value;
+  }
+  return next;
 }
 
 /** Filter recipients without changing the user-selected Coven order. */

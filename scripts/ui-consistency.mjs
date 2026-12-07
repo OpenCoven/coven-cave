@@ -132,7 +132,6 @@ const nativeControls = new Set(["button", "input", "textarea", "select", "detail
 const nativeFileTriggers = new Map([
   ["src/components/chat-view.tsx", "fileInputRef"],
   ["src/components/board-inspector.tsx", "fileInputRef"],
-  ["src/components/familiar-studio-inline.tsx", "inputRef"],
 ]);
 
 const backdropLabels = new Map([

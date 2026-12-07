@@ -114,8 +114,11 @@ assert.match(bell, /aria-pressed=\{active\}/, "sound chips announce the selected
 assert.match(bell, /aria-pressed=\{muted\}/, "mute chips are real toggles");
 assert.match(bell, /function BellItemTime\(\{ iso, waiting \}[\s\S]{0,120}useMinuteTick\(\)/, "item timestamps tick while mounted");
 assert.match(bell, /<RelativeTime iso=\{iso\} fallback="—" \/>/, "timestamps render through the shared RelativeTime");
-assert.match(bell, /addEventListener\("pointerdown", onDown\)/, "outside-close listens to pointerdown (mouse + pen + touch)");
-assert.doesNotMatch(bell, /addEventListener\("mousedown", onDown\)/, "the mouse-only closer stays gone");
+assert.match(
+  bell,
+  /useOutsidePress\(wrapRef, close, \{[^}]*\bevent: "pointerdown"/,
+  "the bell uses the shared outside press listener for mouse, pen, and touch",
+);
 
 // ── Toast urgency + pausable auto-hide + single dismiss (cave-bj68) ─────────
 assert.match(toast, /const urgent = t\.kind === "response-needed"/, "reply requests announce assertively, everything else politely");

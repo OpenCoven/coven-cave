@@ -2,12 +2,11 @@
 
 import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import { StatusIcon } from "@/components/automations/status-icon";
 import { InboxDailyReportRow } from "@/components/automations/inbox-daily-report-row";
+import { InboxItemAction } from "@/components/automations/inbox-item-action";
 import type { InboxItem } from "@/lib/cave-inbox";
 import { repoFromGithubSubTag } from "@/lib/github-sub-tags";
-import { type IconName } from "@/lib/icon";
 import { inboxKindLabel } from "@/lib/inbox-feed";
 import { relativeTimeSigned } from "@/lib/relative-time";
 
@@ -55,21 +54,6 @@ function ritualItemDate(item: InboxItem): Date | null {
 
 function relativeTime(iso: string | undefined | null): string {
   return iso ? relativeTimeSigned(iso) : "—";
-}
-
-function RitualAction({ icon, label, text, onClick }: { icon: IconName; label: string; text: string; onClick: () => void }) {
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      aria-label={label}
-      onClick={onClick}
-      className="shrink-0 rounded-[var(--radius-control)] px-2 py-1 text-[length:var(--text-xs)] font-medium transition-colors hover:bg-[color-mix(in_oklch,var(--foreground)_10%,transparent)] [color:var(--text-secondary)]!"
-      leadingIcon={icon}
-    >
-      <span className="@max-[520px]:hidden">{text}</span>
-    </Button>
-  );
 }
 
 function RitualActions({ children }: { children: ReactNode }) {
@@ -120,10 +104,10 @@ export function RitualNeedsRow({ item, familiarLabel, onSelect, onDone, onSnooze
         <span className="rituals-overview__meta">{item.firedAt ? relativeTime(item.firedAt) : relativeTime(item.updatedAt)}</span>
       </button>
       <RitualActions>
-        <RitualAction icon="ph:check-bold" label={`Mark ${item.title} done`} text="Done" onClick={() => onDone(item)} />
-        {item.status === "fired" ? <RitualAction icon="ph:clock-countdown" label={`Snooze ${item.title} for 1 hour`} text="Snooze" onClick={() => onSnooze(item)} /> : null}
-        {onUnwatch && watchedRepo ? <RitualAction icon="ph:bell-slash" label={`Unwatch ${watchedRepo} — stop GitHub notifications from it`} text="Unwatch" onClick={() => onUnwatch(item, watchedRepo)} /> : null}
-        <RitualAction icon="ph:x" label={`Dismiss ${item.title}`} text="Dismiss" onClick={() => onDismiss(item)} />
+        <InboxItemAction icon="ph:check-bold" label={`Mark ${item.title} done`} text="Done" onClick={() => onDone(item)} />
+        {item.status === "fired" ? <InboxItemAction icon="ph:clock-countdown" label={`Snooze ${item.title} for 1 hour`} text="Snooze" onClick={() => onSnooze(item)} /> : null}
+        {onUnwatch && watchedRepo ? <InboxItemAction icon="ph:bell-slash" label={`Unwatch ${watchedRepo} — stop GitHub notifications from it`} text="Unwatch" onClick={() => onUnwatch(item, watchedRepo)} /> : null}
+        <InboxItemAction icon="ph:x" label={`Dismiss ${item.title}`} text="Dismiss" onClick={() => onDismiss(item)} />
       </RitualActions>
     </li>
   );
@@ -163,7 +147,7 @@ export function RitualFinishedGroup({ items, familiarLabel, busy = false, onSele
           <span className="rituals-overview__meta">{relativeTime(latest.firedAt ?? latest.updatedAt)}</span>
         </button>
         <RitualActions>
-          <RitualAction
+          <InboxItemAction
             icon="ph:x"
             label={busy ? `Dismissing ${count} finished ${noun}` : `Dismiss all ${count} finished ${noun}`}
             text={busy ? "Dismissing…" : "Dismiss all"}
@@ -184,7 +168,7 @@ export function RitualFinishedGroup({ items, familiarLabel, busy = false, onSele
                   <span className="rituals-overview__meta">{relativeTime(item.firedAt ?? item.updatedAt)}</span>
                 </button>
                 <RitualActions>
-                  <RitualAction icon="ph:x" label={`Dismiss ${item.title}`} text="Dismiss" onClick={() => onDismiss(item)} />
+                  <InboxItemAction icon="ph:x" label={`Dismiss ${item.title}`} text="Dismiss" onClick={() => onDismiss(item)} />
                 </RitualActions>
               </li>
             );

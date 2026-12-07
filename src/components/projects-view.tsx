@@ -4,6 +4,7 @@
 // projects.css. Import it directly so the surface is always styled — it's
 // reachable straight from the Chat → Projects tab, before any other surface
 // has ever mounted.
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import "@/styles/projects.css";
@@ -32,6 +33,7 @@ import {
   type AccessOp,
   type AccessState,
 } from "@/lib/projects/access-page";
+import { readStoredValue, writeStoredValue } from "@/lib/local-json-storage";
 import { projectOrganizationGroups } from "@/lib/project-organizations";
 import {
   accessLedger,
@@ -231,21 +233,12 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
 
   // ── Pane ───────────────────────────────────────────────────────────────
   const [pane, setPane] = useState<ProjectsPane>(() => {
-    if (typeof window === "undefined") return "access";
-    try {
-      const stored = window.localStorage.getItem(PANE_STORAGE_KEY);
-      return isPane(stored) ? stored : "access";
-    } catch {
-      return "access";
-    }
+    const stored = readStoredValue(PANE_STORAGE_KEY);
+    return isPane(stored) ? stored : "access";
   });
   const pickPane = useCallback((next: ProjectsPane) => {
     setPane(next);
-    try {
-      window.localStorage.setItem(PANE_STORAGE_KEY, next);
-    } catch {
-      // Storage failures (private mode) only lose the preference, not the pane.
-    }
+    writeStoredValue(PANE_STORAGE_KEY, next);
   }, []);
   const groupCount = grantsData?.groups.length ?? 0;
 
@@ -398,22 +391,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
   const searchRef = useRef<HTMLInputElement | null>(null);
   // Grid by default; the preference survives reloads per profile.
   const [view, setView] = useState<ProjectViewMode>(() => {
-    if (typeof window === "undefined") return "grid";
-    try {
-      const stored = window.localStorage.getItem(VIEW_STORAGE_KEY);
-      return isViewMode(stored) ? stored : "grid";
-    } catch {
-      return "grid";
-    }
+    const stored = readStoredValue(VIEW_STORAGE_KEY);
+    return isViewMode(stored) ? stored : "grid";
   });
   const pickView = useCallback(
     (next: ProjectViewMode) => {
       setView(next);
-      try {
-        window.localStorage.setItem(VIEW_STORAGE_KEY, next);
-      } catch {
-        // Storage failures (private mode) only lose the preference, not the view.
-      }
+      writeStoredValue(VIEW_STORAGE_KEY, next);
       announce(
         next === "grid"
           ? "Projects shown as cards."
@@ -437,23 +421,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
   // ── Section collapse ───────────────────────────────────────────────────
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const toggleSection = useCallback((key: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    setCollapsed((prev) => toggleSetMember(prev, key));
   }, []);
 
   // ── Card disclosure ────────────────────────────────────────────────────
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleExpanded = useCallback((projectId: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(projectId)) next.delete(projectId);
-      else next.add(projectId);
-      return next;
-    });
+    setExpanded((prev) => toggleSetMember(prev, projectId));
   }, []);
 
   // ── Bulk selection ─────────────────────────────────────────────────────
@@ -464,12 +438,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
     setSelected(new Set());
   }, []);
   const toggleSelected = useCallback((projectId: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(projectId)) next.delete(projectId);
-      else next.add(projectId);
-      return next;
-    });
+    setSelected((prev) => toggleSetMember(prev, projectId));
   }, []);
   // Leaving a familiar mid-selection would carry checkmarks onto a different
   // access map, so the selection is dropped with the matrix.

@@ -207,19 +207,6 @@ assert.doesNotMatch(
   "the float CSS is pruned",
 );
 
-// The edge-rail chip survives — the collapsed chat-projects strip still uses it
-// for its reopen tab.
-assert.match(css, /\.edge-rail-chip \{/, "edge-rail chip class exists");
-assert.match(
-  css,
-  /\.edge-rail-chip \{[^}]*width: 20px;[^}]*box-shadow:/,
-  "edge-rail chip should be visibly pressable without feeling bulky",
-);
-assert.match(
-  css,
-  /button:active > \.edge-rail-chip/,
-  "edge-rail chip has a pressed state",
-);
 assert.doesNotMatch(
   css,
   /familiar-trigger-rail/,

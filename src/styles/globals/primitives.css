@@ -365,25 +365,6 @@
   line-height: 1.4;
 }
 
-/* ---- Floating dock chat ------------------------------------ */
-.ui-dock-chat {
-  position: fixed;
-  right: var(--space-4);
-  bottom: var(--space-4);
-  width: 440px;
-  max-width: calc(100vw - 2 * var(--space-4));
-  background: var(--glass-raised);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-panel);
-  box-shadow: 0 16px 48px oklch(0 0 0 / 50%);
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition: width 0.18s ease, height 0.18s ease;
-}
-
 /* ============================================================
    Worldclass primitives — Button, IconButton, EmptyState,
    Skeleton, ViewHeader, SearchInput, Popover, Tooltip,
@@ -545,10 +526,7 @@
    Tailwind accent utilities the rows pass in — so the selected segment showed
    no selection (cave-q42g). Unlayered + !important wins the state back;
    parity with the shared Segmented control (Corner radius). */
-.settings-segment[aria-pressed="true"] {
-  background: var(--accent-presence) !important;
-  color: var(--accent-presence-foreground) !important;
-}
+.settings-segment[aria-pressed="true"],
 .settings-segment[aria-pressed="true"]:hover {
   background: var(--accent-presence) !important;
   color: var(--accent-presence-foreground) !important;
@@ -1343,13 +1321,8 @@ html[data-backdrop-on] .glass-overlay {
   .familiar-switcher__popover {
     background: var(--bg-elevated);
   }
-  .ui-dock-chat,
-  .cave-cal-detail-panel,
-  .familiar-studio__drawer {
+  .cave-cal-detail-panel {
     background: var(--bg-raised);
-  }
-  .quick-chat-overlay {
-    background: var(--bg-panel);
   }
 }
 
@@ -1363,14 +1336,8 @@ html[data-backdrop-on] .glass-overlay {
     background: var(--bg-elevated);
     backdrop-filter: none;
   }
-  .ui-dock-chat,
-  .cave-cal-detail-panel,
-  .familiar-studio__drawer {
+  .cave-cal-detail-panel {
     background: var(--bg-raised);
-    backdrop-filter: none;
-  }
-  .quick-chat-overlay {
-    background: var(--bg-panel);
     backdrop-filter: none;
   }
   .ui-modal-backdrop {

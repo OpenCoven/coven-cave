@@ -792,10 +792,7 @@
   white-space: nowrap;
   transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
-.fwq-act:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
+.fwq-act:hover:not(:disabled),
 .fwq-act.is-active {
   background: var(--bg-hover);
   color: var(--text-primary);

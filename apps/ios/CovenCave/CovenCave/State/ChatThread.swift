@@ -2188,6 +2188,21 @@ final class ChatThread: Identifiable, Hashable {
             onChange()
             return .noAcknowledgement
         }
+        func finish(_ outcome: ChatSendOutcome) -> ChatSendOutcome {
+            updatedAt = Date()
+            onChange()
+            ChatTurnNotifier.shared.turnFinished(thread: self, messageId: messageId)
+            onStreamResult?(
+                ChatSendResult(
+                    familiarId: familiarId,
+                    userMessageId: userMessageId,
+                    assistantMessageId: messageId,
+                    outcome: outcome
+                )
+            )
+            return outcome
+        }
+
         var receivedAnyEvent = false
         // Resume cursor: the last applied frame's SSE id (run-buffer seq).
         var cursor = 0
@@ -2262,19 +2277,7 @@ final class ChatThread: Identifiable, Hashable {
             }
             if error is CancellationError || Task.isCancelled {
                 mutate(messageId) { $0.streaming = false }
-                outcome = .cancelled
-                updatedAt = Date()
-                onChange()
-                ChatTurnNotifier.shared.turnFinished(thread: self, messageId: messageId)
-                onStreamResult?(
-                    ChatSendResult(
-                        familiarId: familiarId,
-                        userMessageId: userMessageId,
-                        assistantMessageId: messageId,
-                        outcome: outcome
-                    )
-                )
-                return outcome
+                return finish(.cancelled)
             }
             let serverError = error as? CaveError
             // These connect-level errors plus zero response frames prove that
@@ -2322,19 +2325,7 @@ final class ChatThread: Identifiable, Hashable {
                     try Task.checkCancellation()
                 } catch is CancellationError {
                     mutate(messageId) { $0.streaming = false }
-                    outcome = .cancelled
-                    updatedAt = Date()
-                    onChange()
-                    ChatTurnNotifier.shared.turnFinished(thread: self, messageId: messageId)
-                    onStreamResult?(
-                        ChatSendResult(
-                            familiarId: familiarId,
-                            userMessageId: userMessageId,
-                            assistantMessageId: messageId,
-                            outcome: outcome
-                        )
-                    )
-                    return outcome
+                    return finish(.cancelled)
                 } catch {
                     recoveryError = error
                 }
@@ -2433,18 +2424,7 @@ final class ChatThread: Identifiable, Hashable {
                 clearQueuedDeliveryIfComplete(userMessageId)
             }
         }
-        updatedAt = Date()
-        onChange()
-        ChatTurnNotifier.shared.turnFinished(thread: self, messageId: messageId)
-        onStreamResult?(
-            ChatSendResult(
-                familiarId: familiarId,
-                userMessageId: userMessageId,
-                assistantMessageId: messageId,
-                outcome: outcome
-            )
-        )
-        return outcome
+        return finish(outcome)
     }
 
     /// Apply one stream event to the thread — shared by the original send

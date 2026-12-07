@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { useCallback, useMemo } from "react";
+import { useAutomationOverview } from "./use-automation-overview.ts";
 import {
   LIFECYCLE_MAX_IDS,
   lifecycleView,
@@ -15,15 +15,7 @@ import {
   type AutomationLifecycleView,
 } from "./lifecycle.ts";
 
-/** Re-read while the surface is visible. Staleness is judged against LIFECYCLE_STALE_AFTER_MS. */
-const REFRESH_MS = 30_000;
-/** How often the shown freshness is re-judged without a new read. */
-const CLOCK_MS = 15_000;
-
-// The newest read survives a remount within the session, so returning to the
-// surface shows the last known state (marked stale once it ages) instead of
-// "Checking" for every row.
-let sessionCache: AutomationLifecycleCache = { lastGood: null, latest: null };
+const sessionCache: { current: AutomationLifecycleCache } = { current: { lastGood: null, latest: null } };
 
 async function readOverview(ids: readonly string[], signal: AbortSignal): Promise<AutomationLifecycleOverview> {
   const chunks: string[][] = [];
@@ -77,39 +69,9 @@ export type AutomationLifecycleHandle = {
 };
 
 export function useAutomationLifecycle(ids: readonly string[]): AutomationLifecycleHandle {
-  const [cache, setCache] = useState<AutomationLifecycleCache>(sessionCache);
-  const [now, setNow] = useState(() => Date.now());
   const key = useMemo(() => [...new Set(ids)].sort().join("\n"), [ids]);
-  const requestRef = useRef(0);
-  const controllerRef = useRef<AbortController | null>(null);
-
-  const refresh = useCallback(async () => {
-    const wanted = key ? key.split("\n") : [];
-    if (wanted.length === 0) return;
-    const request = ++requestRef.current;
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    const result = await readOverview(wanted, controller.signal);
-    // A superseded or abandoned read never overwrites a newer one.
-    if (request !== requestRef.current || controller.signal.aborted) return;
-    setCache((previous) => {
-      const next: AutomationLifecycleCache = result.kind === "available"
-        ? { lastGood: result, latest: "available" }
-        : { lastGood: previous.lastGood, latest: result.kind };
-      sessionCache = next;
-      return next;
-    });
-    setNow(Date.now());
-  }, [key]);
-
-  useEffect(() => {
-    void refresh();
-    return () => controllerRef.current?.abort();
-  }, [refresh]);
-  usePausablePoll(refresh, REFRESH_MS, { enabled: key.length > 0, serialize: true });
-  usePausablePoll(() => setNow(Date.now()), CLOCK_MS);
-
+  const read = useCallback((signal: AbortSignal) => readOverview(key.split("\n"), signal), [key]);
+  const { cache, now, refresh } = useAutomationOverview(key ? read : null, sessionCache);
   const view = useCallback((id: string) => lifecycleView(cache, id, now), [cache, now]);
 
   const send = useCallback(async (id: string, command: AutomationLifecycleCommand, expectedRevision: number) => {

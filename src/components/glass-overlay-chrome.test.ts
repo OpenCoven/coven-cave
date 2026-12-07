@@ -93,12 +93,9 @@ assert.doesNotMatch(bell, /notification-bell__popover[^"]*glass-overlay/, "notif
 // nothing goes see-through where the blur can't render.
 const GLASS_RE = String.raw`background: var\(--glass-(?:elevated|raised)\);\s*\n\s*backdrop-filter: blur\(var\(--glass-blur\)\) saturate\(var\(--glass-saturate\)\);`;
 const frostedGlobals = [
-  String.raw`\.ui-dock-chat`,
   String.raw`\.ui-tooltip`,
   String.raw`\.familiar-switcher__popover`,
   String.raw`\.cave-cal-detail-panel`,
-  String.raw`\.familiar-studio__drawer`,
-  String.raw`\.quick-chat-overlay`,
   String.raw`\.ui-undo-toast`,
 ];
 for (const sel of frostedGlobals) {
@@ -111,21 +108,18 @@ for (const sel of frostedGlobals) {
 // Both fallback blocks restore an opaque fill for every frosted global.
 const supportsBlock = css.match(/@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\) \{[\s\S]*?\n\}/)?.[0] ?? "";
 const reducedBlock = css.match(/@media \(prefers-reduced-transparency: reduce\) \{[\s\S]*?\n\}/)?.[0] ?? "";
-for (const sel of ["ui-dock-chat", "ui-tooltip", "familiar-switcher__popover", "cave-cal-detail-panel", "familiar-studio__drawer", "quick-chat-overlay", "ui-undo-toast"]) {
+for (const sel of ["ui-tooltip", "familiar-switcher__popover", "cave-cal-detail-panel", "ui-undo-toast"]) {
   assert.ok(supportsBlock.includes(sel), `${sel} has an opaque no-backdrop-filter fallback`);
   assert.ok(reducedBlock.includes(sel), `${sel} respects reduced transparency`);
 }
 
 // Feature stylesheets carry the same pairing + their own fallback blocks.
-// (#3264 split: snooze menu → dash-act.css; model popover → cave-composer.css;
-// each sheet owns its selectors' fallbacks so
-// surfaces loading only the split sheet keep opaque glass.)
+// Each feature sheet owns its selectors' fallbacks so its overlays stay legible.
 const featureSheets: Array<[string, string[]]> = [
   // The shared sparkline's sheet, imported by src/components/ui/sparkline.tsx.
   ["../styles/sparkline.css", ["spark-tip"]],
   ["../styles/dash-act.css", ["dash-snooze__menu"]],
   ["../styles/voice-call.css", ["voice-call-overlay__dialog"]],
-  ["../styles/cave-composer.css", ["cave-chat-model-popover"]],
   // flow.css left with the retired FlowView surface (cave-c3yt).
   ["../styles/composer-slash-menu.css", ["hc-slash-menu"]],
   ["../styles/summoning-circle.css", ["summoning-dialog"]],

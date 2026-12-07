@@ -1,3 +1,4 @@
+import { parseStoredStringArray } from "./local-json-storage.ts";
 import type { CovenGroup, GroupReply, GroupTurn, GroupUserTurn } from "./group-chat.ts";
 
 export type SharedGroup = {
@@ -77,8 +78,7 @@ const SHARED_IDS_KEY = "cave:group-chat:shared-ids:v1";
 
 export function loadSharedGroupIds(): string[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(SHARED_IDS_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+    return parseStoredStringArray(localStorage.getItem(SHARED_IDS_KEY)) ?? [];
   } catch {
     return [];
   }

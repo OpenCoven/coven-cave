@@ -16,6 +16,19 @@ export type CardLifecycle =
   | "failed"
   | "cancelled";
 
+/**
+ * Old cards predate the lifecycle machine. Map their column `status` to the
+ * closest lifecycle state so visuals look sane the first time a user opens
+ * the Board after upgrading.
+ */
+export function lifecycleForStatus(status: CardStatus): CardLifecycle {
+  if (status === "running") return "running";
+  if (status === "review") return "review";
+  if (status === "done") return "completed";
+  if (status === "blocked") return "failed";
+  return "queued";
+}
+
 export type CardStep = {
   id: string;        // nanoid — stable across edits
   text: string;      // what needs to be done

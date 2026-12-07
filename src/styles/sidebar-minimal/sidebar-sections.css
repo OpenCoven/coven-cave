@@ -70,17 +70,6 @@
   min-width: 0;
 }
 
-/* In the collapsed 56px rail the headings would wrap to nothing useful; the
-   rows themselves already collapse to icons, so hide the chrome and let the
-   spacing alone separate the groups. */
-.shell-nav--rail .sidebar-section__head-row {
-  display: none;
-}
-
-.shell-nav--rail .sidebar-section + .sidebar-section {
-  margin-top: var(--space-3);
-}
-
 /* New chat on the standalone rail (cave-10kr8).
  *
  * Settings, Dashboard and Analytics render their own rail rather than the

@@ -1,82 +1,11 @@
-/* ── FamiliarStrip (FamiliarPanel top) ──────────────────────────────────────── */
-.familiar-strip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: var(--space-2) 10px 6px;
-  border-bottom: 1px solid var(--border-hairline);
-  flex-shrink: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.familiar-strip::-webkit-scrollbar {
-  display: none;
-}
-
-.familiar-strip-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1.5px solid transparent;
-  background: var(--bg-raised);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: border-color 0.12s ease, background 0.12s ease;
-  padding: 0;
-}
-
-.familiar-strip-avatar:hover {
-  border-color: var(--border-strong);
-}
-
-.familiar-strip-avatar--active {
-  border-color: var(--accent-presence);
-  box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent-presence) 35%, transparent);
-  background: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-raised));
-}
-
-/* ── Familiars section (left nav) ────────────────────────────────────────── */
-
-/* ── Familiar list container ─────────────────────────────────────── */
-
-/* ── Familiar nav rows ───────────────────────────────────────────────────── */
-
 /* ── Focus rings (keyboard-only) ─────────────────────────────────────────── */
-.sidebar-action-row,
-.sidebar-folder-row,
-.familiar-strip-avatar {
+.sidebar-folder-row {
   outline: none;
 }
 
-.sidebar-action-row:focus-visible,
 .sidebar-folder-row:focus-visible {
   outline: var(--ring-width) solid var(--ring-focus);
   outline-offset: -1px;
-}
-
-.familiar-strip-avatar:focus-visible {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 2px;
-}
-
-/* ── Tighten the "Add-ins" section eyebrow ─────────────────────────────── */
-
-.sidebar-action-stack .sidebar-action-row {
-  min-height: 38px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-raised) 78%, transparent);
-  padding: 0 11px;
-  font-size: var(--text-base);
-}
-
-.sidebar-action-stack .sidebar-action-row:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-elevated);
 }
 
 .sidebar-nav-scroll::-webkit-scrollbar {
@@ -96,8 +25,7 @@
    for the same reason — .sidebar-nav-scroll is a flex column, so without it an
    overflowing list silently compressed every row below its min-height and the
    rail's fixed 32px squares no longer matched the panel's pitch. */
-.sidebar-folder-row,
-.sidebar-actions--footer .sidebar-action-row {
+.sidebar-folder-row {
   position: relative;
   flex: none;
   /* One label column for the whole sidebar: New chat, destinations and the
@@ -116,8 +44,7 @@
   height: var(--icon-md);
 }
 
-.sidebar-folder-row:hover,
-.sidebar-actions--footer .sidebar-action-row:hover {
+.sidebar-folder-row:hover {
   background: var(--bg-raised);
   color: var(--text-primary);
 }
@@ -147,14 +74,6 @@
   opacity: 0.45;
 }
 
-.sidebar-foot-bell > .relative {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  place-items: center;
-}
-
 /* The footer glyph's cell is exactly the glyph. A wider cell would centre the
    icon inside it and push it off the rail's icon column, which is the one
    thing the footer rows must not do (issue 4351). */
@@ -166,31 +85,9 @@
   place-items: center;
 }
 
-
-/* A short-viewport (max-height: 760px) block used to live here. It set
-   per-selector min-heights of 31px plus a looser .sidebar-nav-scroll gap and a
-   blanket .sidebar-minimal gap/padding-top — and all of it reached the expanded
-   panel ONLY, because the rail's own .shell-nav--rail rules are more specific
-   and won. At 1280x720 that split the two states apart again (rows 32px/4px
-   apart in the rail against 31px/8px in the panel), which walked the footer 6px
-   on hover-peek — the drift issue 4351 is about.
-
-   It is gone rather than re-scoped: 31px was 1px TALLER than the base row it
-   claimed to compact, the wider gap made a short column looser rather than
-   denser, and the blanket .sidebar-minimal gap contradicted that rule's own
-   contract, where each band carries its own margin precisely so the column
-   cannot shift. If short viewports need a denser rail again, override
-   --rail-control on .shell-nav (see shell-navigation.css) — one knob that both
-   states read — rather than per-selector heights that only one state sees. */
-
 @media (max-width: 1023px) {
-  .sidebar-minimal .sidebar-header,
-  .sidebar-minimal .sidebar-action-row,
   .sidebar-minimal .sidebar-folder-row,
-  .sidebar-minimal .sidebar-foot-bell,
-  .sidebar-minimal .sidebar-foot-btn,
-  .sidebar-minimal .sidebar-foot-icon-btn,
-  .sidebar-minimal .sidebar-familiar-filter__select {
+  .sidebar-minimal .sidebar-foot-btn {
     min-height: var(--touch-target);
     -webkit-tap-highlight-color: transparent;
   }

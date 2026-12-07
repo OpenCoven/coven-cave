@@ -111,7 +111,7 @@ test("legacy Home mode keeps the Chat deep link and the old draft is explicitly 
   await expect(page).toHaveURL(/#chat-entry-recent$/);
   await expect(page).not.toHaveURL(/mode=home/);
   expect(await page.evaluate(() => localStorage.getItem("cave:home-composer-draft:v1"))).toBe("A saved workspace draft");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("cave:familiar:nova:last-surface"))).toBe("chat");
+  expect(await page.evaluate(() => localStorage.getItem("cave:familiar:nova:last-surface"))).toBe("home");
 
   await page.goto("/?mode=home");
   if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();

@@ -1,5 +1,6 @@
 import type { InitialCommandControls } from "@/lib/command-controls";
 import type { SessionOrigin } from "@/lib/types";
+import { isActiveSessionOrigin } from "./session-origin.ts";
 
 export const AGENTS_NEW_CHAT_EVENT = "cave:agents-new-chat";
 export const AGENTS_NEW_RIGHT_CHAT_EVENT = "cave:agents-new-right-chat";
@@ -22,18 +23,6 @@ export type AgentsNewChatRequest = {
   initialControls?: InitialCommandControls | null;
   origin?: SessionOrigin;
 };
-
-const SESSION_ORIGINS: ReadonlySet<SessionOrigin> = new Set([
-  "chat",
-  "mention",
-  "board",
-  "cron",
-  "heartbeat",
-  "call",
-  "canvas",
-  "journal",
-  "enhance",
-]);
 
 function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === "string";
@@ -85,8 +74,7 @@ function isAgentsNewChatRequest(value: unknown): value is AgentsNewChatRequest {
     && (request.initialControls === undefined
       || request.initialControls === null
       || isInitialCommandControls(request.initialControls))
-    && (request.origin === undefined
-      || (typeof request.origin === "string" && SESSION_ORIGINS.has(request.origin as SessionOrigin)))
+    && (request.origin === undefined || isActiveSessionOrigin(request.origin))
   );
 }
 

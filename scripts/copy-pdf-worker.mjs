@@ -27,7 +27,6 @@
 // would.
 
 import { copyFile, mkdir, readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,10 +49,6 @@ export function installedPdfjsVersion() {
   return require("pdfjs-dist/package.json").version;
 }
 
-function digest(bytes) {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
 async function readOrNull(filePath) {
   try {
     return await readFile(filePath);
@@ -73,7 +68,7 @@ export async function stagePdfWorker(root = process.cwd()) {
   const target = path.join(root, PDF_WORKER_PUBLIC_PATH);
   const wanted = await readFile(source);
   const current = await readOrNull(target);
-  const changed = current === null || digest(current) !== digest(wanted);
+  const changed = current === null || !current.equals(wanted);
 
   if (changed) {
     await mkdir(path.dirname(target), { recursive: true });
@@ -102,7 +97,7 @@ export async function verifyStagedPdfWorker(root = process.cwd()) {
     );
   }
   const wanted = await readFile(source);
-  if (digest(current) !== digest(wanted)) {
+  if (!current.equals(wanted)) {
     throw new Error(
       `${PDF_WORKER_PUBLIC_PATH} does not match the installed pdfjs-dist ${version}: ` +
         `pdf.js refuses a worker whose version differs from the API; ${repair}`,

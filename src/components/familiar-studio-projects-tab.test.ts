@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const tab = readFileSync(new URL("./familiar-studio-projects-tab.tsx", import.meta.url), "utf8");
-const inline = readFileSync(new URL("./familiar-studio-inline.tsx", import.meta.url), "utf8");
 const settings = readFileSync(new URL("./familiar-tab-settings.tsx", import.meta.url), "utf8");
 const projectsView = readFileSync(new URL("./projects-view.tsx", import.meta.url), "utf8");
 const shell = readFileSync(new URL("./settings-shell.tsx", import.meta.url), "utf8");
@@ -16,9 +15,6 @@ const route = readFileSync(new URL("../app/api/project-grants/route.ts", import.
 // gone; this component survives as the Activity pane of Chat → Projects.
 assert.match(tab, /export function FamiliarStudioProjectsTab/, "exports the per-familiar Projects tab");
 assert.match(context, /"projects"/, "studio tab union still carries projects for the redirect handoff");
-assert.doesNotMatch(inline, /id: "projects", label: "Projects"/, "inline studio no longer exposes a Projects tab");
-assert.doesNotMatch(inline, /activeTab === "projects" \? \(/, "inline studio no longer renders a Projects body");
-assert.doesNotMatch(inline, /AccessGroupsSection/, "access groups no longer hide inside the inline studio");
 assert.doesNotMatch(settings, /id: "projects", label: "Projects"/, "familiar settings no longer lists a Projects tab");
 assert.doesNotMatch(settings, /AccessGroupsSection/, "access groups no longer hide inside familiar settings");
 // A stored/deep-linked `projects` target must go somewhere real, not silently
@@ -28,12 +24,6 @@ assert.match(
   /initialTab === "projects"[\s\S]{0,200}CHAT_OPEN_PROJECTS_EVENT/,
   "a projects target redirects to Chat → Projects",
 );
-assert.match(
-  inline,
-  /activeTab === "contract" \|\| activeTab === "projects" \? "identity"/,
-  "a stored projects tab resolves to a tab that still exists",
-);
-
 // ── Chat → Projects mounts all three panes ───────────────────────────────────
 assert.match(projectsView, /type ProjectsPane = "access" \| "groups" \| "activity"/, "the surface names three panes");
 assert.match(

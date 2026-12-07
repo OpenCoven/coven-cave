@@ -19,7 +19,14 @@ import type {
   TaskDependencyState,
   TaskRecordOrigin,
 } from "@/lib/cave-board-types";
-import { dependenciesOf, isGraphEdge } from "../../lib/task-orchestration.ts";
+import {
+  ancestorsFromGraph,
+  collectDependencyCycles,
+  dependenciesOf,
+  dependencyDepthFromGraph,
+  isGraphEdge,
+  TRAVERSAL_GUARD,
+} from "../../lib/task-orchestration.ts";
 import { COURSE_LANES } from "./navigator-charts.ts";
 
 // ── Stages ───────────────────────────────────────────────────────────────────
@@ -204,10 +211,6 @@ export function toChartSteps(cards: readonly Card[], today: string): ChartStep[]
 
 // ── Graph walks ──────────────────────────────────────────────────────────────
 
-/** Mirrors the canonical validator's traversal guard (task-orchestration.ts):
- *  a graph this deep is a data fault, not a chart. */
-const GUARD = 1000;
-
 function indexById(steps: readonly ChartStep[]): Map<string, ChartStep> {
   return new Map(steps.map((step) => [step.id, step]));
 }
@@ -230,42 +233,12 @@ export function dependants(steps: readonly ChartStep[], id: string): ChartStep[]
  */
 export function stepCycles(steps: readonly ChartStep[]): string[][] {
   const byId = indexById(steps);
-  const cycles: string[][] = [];
-  const seen = new Set<string>();
-  const settled = new Set<string>();
-  const stack: string[] = [];
-  const onStack = new Set<string>();
-
-  const walk = (id: string, depth: number): void => {
-    if (depth >= GUARD) return;
-    seen.add(id);
-    stack.push(id);
-    onStack.add(id);
-    for (const parent of parentsOf(byId, id)) {
-      if (onStack.has(parent)) {
-        cycles.push(stack.slice(stack.indexOf(parent)));
-      } else if (!settled.has(parent)) {
-        walk(parent, depth + 1);
-      }
-    }
-    stack.pop();
-    onStack.delete(id);
-    settled.add(id);
-  };
-
-  for (const step of steps) {
-    if (!seen.has(step.id)) walk(step.id, 0);
-  }
-  return cycles;
+  return collectDependencyCycles(byId.keys(), (id) => parentsOf(byId, id));
 }
 
 /** Ids that sit on any cycle. */
 export function cyclicStepIds(steps: readonly ChartStep[]): Set<string> {
-  const out = new Set<string>();
-  for (const cycle of stepCycles(steps)) {
-    for (const id of cycle) out.add(id);
-  }
-  return out;
+  return new Set(stepCycles(steps).flat());
 }
 
 /**
@@ -282,7 +255,7 @@ export function cycleFor(steps: readonly ChartStep[], id: string): string[] | nu
   let found: string[] | null = null;
 
   const walk = (cursor: string): void => {
-    if (found || path.length >= GUARD) return;
+    if (found || path.length >= TRAVERSAL_GUARD) return;
     path.push(cursor);
     onPath.add(cursor);
     for (const parent of parentsOf(byId, cursor)) {
@@ -311,42 +284,16 @@ export function cycleFor(steps: readonly ChartStep[], id: string): string[] | nu
  */
 export function dependencyDepth(steps: readonly ChartStep[]): Record<string, number> {
   const byId = indexById(steps);
-  const cyclic = cyclicStepIds(steps);
-  const memo: Record<string, number> = {};
-  const walk = (id: string, seen: Set<string>): number => {
-    if (cyclic.has(id)) {
-      memo[id] = 0;
-      return 0;
-    }
-    const cached = memo[id];
-    if (cached !== undefined) return cached;
-    if (seen.has(id) || seen.size >= GUARD) return 0;
-    seen.add(id);
-    let depth = 0;
-    for (const parent of parentsOf(byId, id)) {
-      depth = Math.max(depth, walk(parent, seen) + 1);
-    }
-    seen.delete(id);
-    memo[id] = depth;
-    return depth;
-  };
-  for (const step of steps) walk(step.id, new Set());
-  return memo;
+  const readParents = (id: string) => parentsOf(byId, id);
+  const cyclic = new Set(collectDependencyCycles(byId.keys(), readParents).flat());
+  return dependencyDepthFromGraph(byId.keys(), readParents, cyclic);
 }
 
 /** Every id upstream of this one across every parent branch, so a downstream
  *  link can never close a loop. */
 export function ancestorsOf(steps: readonly ChartStep[], id: string): Set<string> {
   const byId = indexById(steps);
-  const out = new Set<string>();
-  const queue = [...parentsOf(byId, id)];
-  while (queue.length > 0 && out.size < GUARD) {
-    const next = queue.shift() as string;
-    if (out.has(next)) continue;
-    out.add(next);
-    queue.push(...parentsOf(byId, next));
-  }
-  return out;
+  return ancestorsFromGraph(id, (parent) => parentsOf(byId, parent));
 }
 
 /**
@@ -396,14 +343,14 @@ export function chainOf(steps: readonly ChartStep[], id: string): ChartStep[] {
   const seenUp = new Set<string>([id]);
   let cursor = gateParent(steps, id, depth);
   let guard = 0;
-  while (cursor && !seenUp.has(cursor.id) && guard++ < GUARD) {
+  while (cursor && !seenUp.has(cursor.id) && guard++ < TRAVERSAL_GUARD) {
     seenUp.add(cursor.id);
     up.unshift(cursor);
     cursor = gateParent(steps, cursor.id, depth);
   }
 
   const longestDownstream = (head: string, seen: Set<string>, at: number): ChartStep[] => {
-    if (at >= GUARD) return [];
+    if (at >= TRAVERSAL_GUARD) return [];
     let longest: ChartStep[] = [];
     for (const next of steps) {
       if (!next.needs.includes(head) || seen.has(next.id)) continue;

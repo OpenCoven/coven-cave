@@ -347,6 +347,11 @@ test("200 sessions skip off-screen rendering while retaining focus, search and g
     project_root: index % 2 ? "/other" : "/repo",
     updated_at: iso(index + 1),
   }));
+  // The synthetic history crosses the hundred-session milestone. Keep its
+  // toast from covering the list controls this test exercises.
+  await page.route("**/api/milestones", (route) => route.fulfill({
+    json: { ok: true, awarded: ["summon:first", "sessions:100"] },
+  }));
   await openSessionsList(page, largeList);
   await expect(rows(page)).toHaveCount(200);
 

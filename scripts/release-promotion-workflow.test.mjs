@@ -4,6 +4,7 @@ import test from "node:test";
 import { parse } from "yaml";
 
 const root = new URL("../", import.meta.url);
+const webValidationPath = "./.github/workflows/validate-web.yml";
 
 async function workflow(name) {
   return parse(await readFile(new URL(`.github/workflows/${name}`, root), "utf8"));
@@ -56,9 +57,10 @@ test("PR checks is an always-reporting merge-ref Linux gate during migration", a
 });
 
 test("candidate validation requires signed tag provenance and calls every deferred suite", async () => {
-  const [candidate, full] = await Promise.all([
+  const [candidate, full, web] = await Promise.all([
     workflow("release-candidate.yml"),
     workflow("full-validation.yml"),
+    workflow("validate-web.yml"),
   ]);
 
   assert.equal(candidate.name, "Release candidate");
@@ -94,7 +96,10 @@ test("candidate validation requires signed tag provenance and calls every deferr
     "rust",
     "windows-native",
   ]);
-  assert.deepEqual(pnpmCommands(full.jobs.frontend), [
+  assert.equal(full.jobs.frontend.uses, webValidationPath);
+  assert.deepEqual(full.jobs.frontend.with, { ref: "${{ inputs.ref }}", candidate: true });
+  const webChecks = web.jobs.web;
+  assert.deepEqual(pnpmCommands(webChecks), [
     "pnpm install --frozen-lockfile",
     "pnpm lint",
     "pnpm typecheck",
@@ -103,11 +108,12 @@ test("candidate validation requires signed tag provenance and calls every deferr
     "pnpm test:api",
     "pnpm test:mobile",
   ]);
-  assert.deepEqual(full.jobs.frontend.env, {
-    NEXT_PUBLIC_CAVE_CRAFTS: "1",
+  assert.deepEqual(webChecks.env, {
+    NEXT_PUBLIC_CAVE_CRAFTS: "${{ inputs.candidate && '1' || '' }}",
   });
+  assert.equal(webChecks["timeout-minutes"], "${{ inputs.candidate && 75 || 90 }}");
   assert.ok(
-    full.jobs.frontend.steps.some((step) => step.run === "node scripts/build-with-retry.mjs"),
+    webChecks.steps.some((step) => step.run === "node scripts/build-with-retry.mjs"),
     "candidate frontend validation retains the Turbopack retry (scripts/build-with-retry.mjs, #6087)",
   );
   assert.match(
@@ -220,6 +226,10 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
   const authorization = release.jobs["authorize-release-promotion"];
   const releaseWeb = release.jobs["release-web-validation"];
   const releaseWebCore = release.jobs["release-web-core"];
+  const { jobs: { web } } = await workflow("validate-web.yml");
+  assert.equal(releaseWebCore.uses, webValidationPath);
+  assert.deepEqual(releaseWebCore.with, { ref: "${{ needs.source-version.outputs.release-commit }}" });
+  assert.deepEqual(releaseWebCore.needs, ["daemon-package", "source-version"]);
 
   assert.deepEqual(release.on.push.tags, ["v*.*.*", "!v*.*.*-*"]);
   assert.ok(releaseWeb, "release workflow keeps the web validation gate");
@@ -272,7 +282,7 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
     /test "\$WEB_RESULT" = "success"[\s\S]*test "\$E2E_RESULT" = "success"[\s\S]*test "\$E2E_AGENTIC_RESULT" = "success"/,
   );
   assert.equal(
-    release.jobs["release-web-core"].steps.some((step) =>
+    web.steps.some((step) =>
       String(step.run ?? "").includes("playwright test"),
     ),
     false,
@@ -282,7 +292,7 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
   assert.ok(release.jobs.build.needs.includes("release-web-validation"));
   assert.equal(release.jobs["daemon-package"].needs, "authorize-release-promotion");
   assert.equal(release.jobs["source-version"].needs, "authorize-release-promotion");
-  assert.equal(releaseWebCore["timeout-minutes"], 90);
+  assert.equal(web["timeout-minutes"], "${{ inputs.candidate && 75 || 90 }}");
   assert.equal(
     release.jobs["source-version"].outputs["release-commit"],
     "${{ steps.release.outputs.commit }}",
@@ -304,37 +314,44 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
 });
 
 test("release and candidate validation run the Client v1 gates after the web build and before any installer", async () => {
-  const [release, full] = await Promise.all([
+  const [release, full, shared] = await Promise.all([
     workflow("release.yml"),
     workflow("full-validation.yml"),
+    workflow("validate-web.yml"),
   ]);
-  const jobs = [
-    ["release.yml release-web-core", release.jobs["release-web-core"]],
-    ["full-validation.yml frontend", full.jobs.frontend],
-  ];
-  for (const [label, job] of jobs) {
-    const runs = job.steps.map((step) => step.run ?? "");
-    // The web build runs through the shared flake retry (#6087).
-    const build = runs.findIndex((run) => /\bpnpm build\b/.test(run) || run === "node scripts/build-with-retry.mjs");
-    const fixture = runs.findIndex((run) =>
-      run.includes("node scripts/export-client-v1-contract.mjs --check"),
-    );
-    const smoke = runs.findIndex((run) =>
-      run.includes("node scripts/client-v1-release-smoke.mjs --origin"),
-    );
-    assert.ok(build >= 0, `${label}: builds the web bundle`);
-    assert.ok(fixture > build, `${label}: verifies the Client v1 contract fixture after the build`);
-    assert.ok(smoke > fixture, `${label}: runs the Client v1 release smoke after the fixture check`);
-    assert.match(
-      runs[smoke],
-      /node server\.mjs[\s\S]*\/api\/client\/v1\/health[\s\S]*client-v1-release-smoke\.mjs --origin/,
-      `${label}: the smoke probes the built server, not a dev server or a mock`,
-    );
-    assert.equal(job.steps[smoke].env?.COVEN_CAVE_E2E, "1", `${label}: the smoke server runs daemon-less`);
-    for (const step of [job.steps[fixture], job.steps[smoke]]) {
-      assert.equal(step.if, undefined, `${label}: a Client v1 gate cannot be conditioned off`);
-      assert.equal(step["continue-on-error"], undefined, `${label}: a Client v1 gate cannot be advisory`);
-    }
+  const job = shared.jobs.web;
+  const label = "shared web validation";
+  assert.deepEqual(shared.permissions, { contents: "read" });
+  assert.equal(shared.on.workflow_call.inputs.candidate.default, false);
+  assert.equal(shared.on.workflow_call.inputs.ref.required, true);
+  assert.deepEqual(job.steps[0].with, { ref: "${{ inputs.ref }}", "persist-credentials": false });
+  for (const caller of [release.jobs["release-web-core"], full.jobs.frontend]) {
+    assert.equal(caller.uses, webValidationPath, "both callers resolve tooling at the workflow revision");
+    assert.equal(caller.if, undefined, "the web validation job cannot be conditioned off");
+    assert.equal(caller["continue-on-error"], undefined, "the web validation job cannot be advisory");
+    assert.equal(caller.secrets, undefined, "the web validation job receives no inherited secrets");
+  }
+  const runs = job.steps.map((step) => step.run ?? "");
+  // The web build runs through the shared flake retry (#6087).
+  const build = runs.findIndex((run) => /\bpnpm build\b/.test(run) || run === "node scripts/build-with-retry.mjs");
+  const fixture = runs.findIndex((run) =>
+    run.includes("node scripts/export-client-v1-contract.mjs --check"),
+  );
+  const smoke = runs.findIndex((run) =>
+    run.includes("node scripts/client-v1-release-smoke.mjs --origin"),
+  );
+  assert.ok(build >= 0, `${label}: builds the web bundle`);
+  assert.ok(fixture > build, `${label}: verifies the Client v1 contract fixture after the build`);
+  assert.ok(smoke > fixture, `${label}: runs the Client v1 release smoke after the fixture check`);
+  assert.match(
+    runs[smoke],
+    /node server\.mjs[\s\S]*\/api\/client\/v1\/health[\s\S]*client-v1-release-smoke\.mjs --origin/,
+    `${label}: the smoke probes the built server, not a dev server or a mock`,
+  );
+  assert.equal(job.steps[smoke].env?.COVEN_CAVE_E2E, "1", `${label}: the smoke server runs daemon-less`);
+  for (const step of [job.steps[fixture], job.steps[smoke]]) {
+    assert.equal(step.if, undefined, `${label}: a Client v1 gate cannot be conditioned off`);
+    assert.equal(step["continue-on-error"], undefined, `${label}: a Client v1 gate cannot be advisory`);
   }
   assert.ok(
     dependsOn(release.jobs, "build", "release-web-core"),

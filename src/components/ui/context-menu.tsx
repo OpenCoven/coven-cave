@@ -73,14 +73,3 @@ export function ContextMenu({
     </>
   );
 }
-
-/**
- * Build an `onContextMenu` handler that opens the menu at the cursor. Returns a
- * handler that preventDefaults the native menu and reports the click position.
- */
-export function openContextMenuAt(set: (state: ContextMenuState) => void) {
-  return (e: { preventDefault: () => void; clientX: number; clientY: number }) => {
-    e.preventDefault();
-    set({ x: e.clientX, y: e.clientY });
-  };
-}

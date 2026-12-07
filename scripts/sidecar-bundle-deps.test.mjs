@@ -63,6 +63,9 @@ function sourceSection(source, startMarker, endMarker, label) {
   return source.slice(startIndex, endIndex);
 }
 
+assert.match(src, /cp -R "\$ROOT\/vendor" "\$PNPM_STAGE\/vendor"[\s\S]*?pnpm install --prod --frozen-lockfile/,
+  "stage all locked vendor tarballs before installing production dependencies");
+
 // Must use locked pnpm install (frozen lockfile prevents supply chain attacks)
 assert.match(src, /pnpm install --prod --frozen-lockfile/, "sidecar must install from locked pnpm lockfile");
 

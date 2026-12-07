@@ -1234,8 +1234,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
 }
-.code-tabs__tab:hover { color: var(--text-primary); }
-.code-tabs__item[data-selected="true"] .code-tabs__tab { color: var(--text-primary); }
+.code-tabs__tab:hover, .code-tabs__item[data-selected="true"] .code-tabs__tab { color: var(--text-primary); }
 .code-tabs__label {
   min-width: 0;
   overflow: hidden;

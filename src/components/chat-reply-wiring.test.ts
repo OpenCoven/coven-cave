@@ -66,12 +66,12 @@ assert.match(view, /cave-composer-reply/, "a reply chip renders above the compos
 assert.match(view, /Replying to \{replyTarget\.author\}/, "the chip names the quoted author");
 assert.match(view, /aria-label="Cancel reply"/, "the chip has a dismiss control");
 
-// ── both TurnRow call sites pass the Reply action ─────────────────────────
-// (via the transcript's latest-ref so the memoized rows never hold a stale
-// replyFor — see chat-view-transcript-memo.test.ts)
-{
-  const wired = view.match(/onReply=\{readOnly \? undefined : handlers\(\)\.replyFor\(t\)\}/g) ?? [];
-  assert.equal(wired.length, 2, "onReply is wired at both TurnRow render sites (linear + voice group)");
-}
+// The shared row reads the latest reply callback for both transcript layouts.
+const rowStart = view.indexOf("const renderTurn = (");
+const rowEnd = view.indexOf("const rows = renderGroups.map", rowStart);
+assert.ok(rowStart >= 0 && rowEnd > rowStart);
+assert.match(view.slice(rowStart, rowEnd), /onReply=\{readOnly \? undefined : handlers\(\)\.replyFor\(t\)\}/);
+assert.match(view, /const row = renderTurn\(t, groupIndex, prev\)/);
+assert.match(view, /g\.turns\.map\(\(turn\) => renderTurn\(turn, groupIndex, previousTurn\(turn\)\)\)/);
 
 console.log("chat-reply-wiring.test.ts passed");

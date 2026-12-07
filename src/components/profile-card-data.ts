@@ -11,20 +11,15 @@ import {
   type ProfileKind,
 } from "@/lib/profile-card";
 import type { UserProfile } from "@/lib/user-profile-shared";
-import type { FamiliarFileMemoryStat, MemoryAvailability } from "@/components/familiars-view-stats";
+import type { MemoryAvailability } from "@/components/familiars-view-stats";
 import type { Familiar, SessionRow } from "@/lib/types";
-
-type FamiliarsResponse =
-  | { ok: true; familiars: Familiar[] }
-  | { ok: false; familiars?: Familiar[]; error?: string };
-
-type SessionsResponse =
-  | { ok: true; sessions: SessionRow[] }
-  | { ok: false; sessions?: SessionRow[]; error?: string };
-
-type MemoryResponse =
-  | { ok: true; entries: FamiliarFileMemoryStat[] }
-  | { ok: false; entries?: FamiliarFileMemoryStat[]; error?: string };
+import {
+  fetchResource,
+  responseError,
+  type FamiliarsResponse,
+  type FileMemoryResponse,
+  type SessionsResponse,
+} from "./familiar-report-data.ts";
 
 type ProfileResponse =
   | { ok: true; profile: UserProfile }
@@ -42,24 +37,6 @@ export type ProfileCardData = {
   errors: string[];
 };
 
-type ApiEnvelope = { ok: boolean; error?: string };
-
-async function fetchResource<T extends ApiEnvelope>(url: string, fallback: T): Promise<T> {
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) {
-      return { ...fallback, error: `HTTP ${res.status}` } as T;
-    }
-    return ((await res.json()) ?? { ...fallback, error: "empty response" }) as T;
-  } catch (err) {
-    return { ...fallback, error: err instanceof Error ? err.message : "request failed" } as T;
-  }
-}
-
-function responseError(response: ApiEnvelope, fallback: string): string | null {
-  return response.ok ? null : response.error ?? fallback;
-}
-
 export async function loadProfileCardData(
   kind: ProfileKind,
   familiarId?: string,
@@ -74,8 +51,8 @@ export async function loadProfileCardData(
       : Promise.resolve<ProfileResponse>({ ok: true, profile: {} }),
     // The same workspace-memory source the roster counts.
     kind === "familiar" && familiarId
-      ? fetchResource<MemoryResponse>(`/api/memory?familiarId=${encodeURIComponent(familiarId)}`, { ok: false, entries: [] })
-      : Promise.resolve<MemoryResponse>({ ok: false, entries: [] }),
+      ? fetchResource<FileMemoryResponse>(`/api/memory?familiarId=${encodeURIComponent(familiarId)}`, { ok: false, entries: [] })
+      : Promise.resolve<FileMemoryResponse>({ ok: false, entries: [] }),
   ]);
   const memoryReady = memoryJson.ok && Array.isArray(memoryJson.entries);
 
