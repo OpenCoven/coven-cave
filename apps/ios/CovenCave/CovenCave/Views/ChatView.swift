@@ -73,6 +73,7 @@ struct ChatView: View {
     @State private var permissionsFamiliar: Familiar?
     @State private var showPermissionFamiliarPicker = false
     @State private var showSessionDetails = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppStorage("cave.chat.showReasoningSummaries") private var showReasoningSummaries = true
     @State private var showSessionPicker = false
     @State private var voiceCall: LiveVoiceCallModel?
@@ -204,15 +205,6 @@ struct ChatView: View {
     }
     private var suggestionIds: [String] { suggestionList?.items.map(\.id) ?? [] }
 
-    /// The composer placeholder says how to reach the menus, and mentions
-    /// `@` only where it opens one.
-    private var composerPlaceholder: String {
-        if thread.isGroup { return "Write a message… / for commands, @ to mention" }
-        return fileMentionRoot == nil
-            ? "Write a message… / for commands"
-            : "Write a message… / for commands, @ for files"
-    }
-
     // A voice call targets a single familiar, so the call button only appears
     // on one-to-one threads whose familiar is known. Group threads have no
     // single callee.
@@ -267,10 +259,7 @@ struct ChatView: View {
     /// root has nothing to go back to. Reported by `groupedBackNavigation`.
     @State private var canGoBack = false
 
-    /// On iOS 26 the header draws its own back button so it can share one
-    /// Liquid Glass capsule with Open navigation, as native toolbars group
-    /// related leading controls (#5695). The system back button cannot join a
-    /// toolbar group, so it is hidden and the edge-swipe gesture is restored.
+    /// Use a single leading control on compact layouts and leave space for the title.
     private var drawsGroupedBackButton: Bool {
         NativeToolbar.usesLiquidGlass && canGoBack
     }
@@ -439,76 +428,60 @@ struct ChatView: View {
                     .accessibilityIdentifier("Shrink transcript fixture")
                 }
             }
-            // One group, so iOS 26 draws Back and Open navigation in a single
-            // shared glass capsule instead of two loose circles (#5695).
-            ToolbarItemGroup(placement: .topBarLeading) {
+            ToolbarItem(placement: .topBarLeading) {
                 if drawsGroupedBackButton {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.backward")
-                    }
-                    .accessibilityLabel("Back")
+                    Button { dismiss() } label: { Image(systemName: "chevron.backward") }
+                        .accessibilityLabel("Back")
+                } else if horizontalSizeClass == .compact, !canGoBack {
+                    Button { app.navigationDrawerOpen = true } label: { Image(systemName: "line.3.horizontal") }
+                        .accessibilityLabel("Open navigation")
                 }
-                Button { app.navigationDrawerOpen = true } label: {
-                    Image(systemName: "line.3.horizontal")
-                }
-                .accessibilityLabel("Open navigation")
             }
             ToolbarItem(placement: .principal) {
-                HStack(spacing: 9) {
-                    Circle()
-                        .fill(chatPresence.color)
-                        .frame(width: 7, height: 7)
-                    Text(thread.title)
-                        .font(.headline.weight(.semibold))
-                        .lineLimit(1)
-                        .nativeToolbarTitleScaling()
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(thread.title), \(chatPresence.label)")
-            }
-            // iOS 18–25 keep the original order: Call, then Session controls.
-            if !NativeToolbar.usesLiquidGlass, let voiceCallLaunch, app.client != nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    voiceCallButton(voiceCallLaunch)
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Haptics.tap()
                     showSessionDetails.toggle()
                 } label: {
-                    Image(systemName: "slider.horizontal.3")
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(chatPresence.color)
+                            .frame(width: 6, height: 6)
+                        Text(thread.title)
+                            .font(.headline)
+                            .lineLimit(1)
+                            .nativeToolbarTitleScaling()
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: ChatChrome.touchTarget)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Session controls")
-                .accessibilityValue(showSessionDetails ? "Expanded" : "Collapsed")
+                .accessibilityValue("\(thread.title), \(chatPresence.label)")
+                .popover(isPresented: $showSessionDetails, arrowEdge: .top) {
+                    NavigationStack {
+                        ScrollView { sessionDetailsCard.padding(.horizontal, 16) }
+                            .navigationTitle("Conversation settings")
+                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("Done") { showSessionDetails = false }
+                                }
+                            }
+                    }
+                    .presentationCompactAdaptation(.sheet)
+                    .themedSheetBackground()
+                }
             }
-            // On iOS 26, calling the familiar is the screen's primary action:
-            // native toolbars put it last, filled and tinted, in its own
-            // capsule apart from the secondary controls (#5695).
-            // Compiled only with the iOS 26 SDK; an Xcode 16 build keeps Call in
-            // the iOS 18–25 slot above (NativeToolbar.usesLiquidGlass is false).
-#if compiler(>=6.2)
-            if #available(iOS 26, *), let voiceCallLaunch, app.client != nil {
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            if let voiceCallLaunch, app.client != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     voiceCallButton(voiceCallLaunch)
-                        .prominentToolbarAction(tint: chrome.accent)
                 }
             }
-#endif
-            // The header stays lean (sim review, cave feedback): Commands lives
-            // in the composer's + menu (same sheet), and Markdown export stays
-            // on the thread list's flows — neither earns a toolbar slot here.
         }
-        .overlay(alignment: .top) {
-            if showSessionDetails {
-                sessionDetailsCard
-                    .padding(.horizontal, 24)
-                    .padding(.top, 6)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-                    .zIndex(20)
-            }
-        }
+        .preference(key: CaveCurrentThreadKey.self, value: thread.id)
         .caveSheet(isPresented: $showCommands) {
             CommandsSheet { command in prefill(command) }
         }
@@ -687,18 +660,6 @@ struct ChatView: View {
                 ))
             }
             Divider()
-            sessionDetailRow(
-                "Harness",
-                value: sessionHarnessLabel,
-                systemImage: "terminal"
-            )
-            Divider()
-            sessionDetailRow(
-                "Runtime",
-                value: sessionRuntimeLabel,
-                systemImage: "desktopcomputer"
-            )
-            Divider()
             Button {
                 showSessionDetails = false
                 Task { await switchModel("") }
@@ -746,6 +707,13 @@ struct ChatView: View {
                 }
             }
             Divider()
+            DisclosureGroup("Runtime details") {
+                sessionDetailRow("Harness", value: sessionHarnessLabel, systemImage: "terminal")
+                sessionDetailRow("Runtime", value: sessionRuntimeLabel, systemImage: "desktopcomputer")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            Divider()
             Button {
                 Haptics.tap()
                 showSessionDetails = false
@@ -763,8 +731,7 @@ struct ChatView: View {
         .disabled(thread.isFlowRun)
         .padding(.vertical, 4)
         .frame(maxWidth: 420)
-        .glass(.raised, cornerRadius: 16)
-        .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
+        .background(chrome.bgRaised, in: RoundedRectangle(cornerRadius: ChatChrome.menuRadius))
     }
 
     @ViewBuilder
@@ -1139,10 +1106,13 @@ struct ChatView: View {
                                   systemImage: "exclamationmark.triangle.fill", style: .error)
                 }
             }
-            // A fresh thread with no messages shouldn't read as a blank void.
+            // Center starters when they fit. At large Dynamic Type or with the
+            // keyboard up, let them scroll independently of the empty transcript.
             .overlay {
                 if thread.messages.isEmpty {
-                    emptyState
+                    ScrollView { emptyState.fixedSize(horizontal: false, vertical: true) }
+                        .defaultScrollAnchor(.center, for: .alignment)
+                        .scrollDismissesKeyboard(.interactively)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -1160,7 +1130,7 @@ struct ChatView: View {
                             .overlay(Circle().strokeBorder(Color(.separator).opacity(0.4), lineWidth: 1))
                             .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
                     }
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: ChatChrome.touchTarget, minHeight: ChatChrome.touchTarget)
                     .contentShape(Rectangle())
                     .buttonStyle(.glassPress)
                     .padding(.trailing, 14)
@@ -1702,7 +1672,7 @@ struct ChatView: View {
 
     private var composerBar: some View {
         let isEmptyThread = thread.messages.isEmpty
-        let controlSize: CGFloat = isEmptyThread ? 40 : 36
+        let controlSize = ChatChrome.composerControl
         return HStack(alignment: .center, spacing: 8) {
             // The authored composer keeps every control inside one elevated
             // panel. The plus well remains accent-tinted so attachment/tools
@@ -1720,14 +1690,14 @@ struct ChatView: View {
                         in: RoundedRectangle(cornerRadius: 10, style: .continuous)
                     )
             }
-            .frame(minWidth: 44, minHeight: 44)
+            .frame(minWidth: ChatChrome.touchTarget, minHeight: ChatChrome.touchTarget)
             .contentShape(Rectangle())
             .buttonStyle(.glassPress)
             .accessibilityLabel(showActionMenu ? "Close attach menu" : "Attach or run a tool")
 
-            TextField(composerPlaceholder, text: $draft, axis: .vertical)
+            TextField("Write a message…", text: $draft, axis: .vertical)
                 .accessibilityLabel("Message")
-                .font(isEmptyThread ? .body : .callout)
+                .font(.body)
                 .lineLimit(1...6)
                 .padding(.vertical, isEmptyThread ? 8 : 6)
                 .focused($composerFocused)
@@ -1778,7 +1748,7 @@ struct ChatView: View {
                             .background(Color.red, in: Circle())
                             .symbolEffect(.pulse, isActive: true)
                     }
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: ChatChrome.touchTarget, minHeight: ChatChrome.touchTarget)
                     .contentShape(Rectangle())
                     .buttonStyle(.glassPress)
                     .transition(.scale.combined(with: .opacity))
@@ -1800,7 +1770,7 @@ struct ChatView: View {
                                 in: Circle()
                             )
                     }
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: ChatChrome.touchTarget, minHeight: ChatChrome.touchTarget)
                     .contentShape(Rectangle())
                     .buttonStyle(.glassPress)
                     .disabled(!canSend)

@@ -203,8 +203,8 @@ assert.match(
 );
 assert.match(
   chat,
-  /sessionDetailRow\(\s*"Harness"[\s\S]*?sessionDetailRow\(\s*"Runtime"[\s\S]*?sessionDetailRow\("Model"[\s\S]*?sessionDetailRow\(\s*"Project"[\s\S]*?sessionDetailRow\(\s*"Conversation"/,
-  "chat configuration leads with runtime identity, then model, project, and conversation",
+  /sessionDetailRow\("Model"[\s\S]*?sessionDetailRow\(\s*"Project"[\s\S]*?sessionDetailRow\(\s*"Conversation"[\s\S]*?DisclosureGroup\("Runtime details"\)[\s\S]*?sessionDetailRow\("Harness"[\s\S]*?sessionDetailRow\("Runtime"/,
+  "chat settings lead with actions and group runtime details separately",
 );
 assert.doesNotMatch(
   chat,
@@ -818,7 +818,7 @@ const composerBar = chat.slice(
   chat.indexOf("\n    private var composerBorderColor"),
 );
 assert.ok(
-  (composerBar.match(/\.frame\(minWidth: 44, minHeight: 44\)/g) ?? []).length >= 3,
+  (composerBar.match(/\.frame\(minWidth: ChatChrome\.touchTarget, minHeight: ChatChrome\.touchTarget\)/g) ?? []).length >= 3,
   "composer attach, stop, and send controls keep 44-point minimum hit targets",
 );
 

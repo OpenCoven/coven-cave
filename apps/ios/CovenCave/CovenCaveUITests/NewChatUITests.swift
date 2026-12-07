@@ -22,7 +22,13 @@ final class NewChatUITests: XCTestCase {
         XCTAssertTrue(picker.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Start chat"].isEnabled)
         picker.tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Coven Cave")).firstMatch.tap()
+        let search = app.textFields["Search projects"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Coven Cave")
+        let project = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Coven Cave")).firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 5))
+        project.tap()
         XCTAssertTrue(app.buttons["Start chat"].isEnabled)
     }
 

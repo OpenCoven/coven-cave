@@ -11,6 +11,7 @@ struct NewChatView: View {
 
     @State private var selected: Set<String>
     @State private var groupName = ""
+    @State private var familiarQuery = ""
     @State private var selectedProject: ProjectInfo?
     @State private var selectedRoot: String?
     @State private var projectResolved = false
@@ -46,20 +47,13 @@ struct NewChatView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Button { beginImport() } label: {
-                        Label("Import from Markdown…", systemImage: "square.and.arrow.down")
-                            .frame(minHeight: 44)
-                    }
-                    .disabled(!canLaunchChat)
-                }
+                familiarSection
                 if isGroup {
                     Section("Group name (Optional)") {
                         TextField("e.g., Research crew", text: $groupName)
                             .accessibilityLabel("Group name")
                     }
                 }
-                familiarSection
                 Section("Chat access") {
                     ChatProjectPicker(
                         familiarIds: selectedFamiliarIds,
@@ -73,7 +67,7 @@ struct NewChatView: View {
                             launchError = nil
                         }
                     )
-                    Text("Choose a registered project for this chat. This does not change other chats. Manage familiar access on your desktop, then refresh.")
+                    Text("Choose a project all selected familiars can access. Manage grants on your desktop, then refresh here.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Button("Refresh access") {
@@ -95,11 +89,32 @@ struct NewChatView: View {
                     Section { ProgressView("Checking chat access…") }
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !selectedFamiliarIds.isEmpty, fixedFamiliarId == nil {
+                    let names = availableFamiliars.filter { selected.contains($0.id) }
+                        .map(\.displayName).formatted(.list(type: .and))
+                    Label(names.isEmpty ? "\(selectedFamiliarIds.count) selected" : names,
+                          systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(chrome.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: ChatChrome.touchTarget, alignment: .leading)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 4)
+                        .background(chrome.bgRaised)
+                        .accessibilityIdentifier("Selected familiars")
+                }
+            }
             .disabled(isLaunching)
             .themedListBackground()
             .navigationTitle("New chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button { beginImport() } label: {
+                        Label("Import from Markdown…", systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(!canLaunchChat)
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                         .disabled(isLaunching)
@@ -138,7 +153,21 @@ struct NewChatView: View {
                 Text("No familiars available. Connect to your Cave in Settings, then refresh access.")
                     .foregroundStyle(.secondary)
             }
-            ForEach(availableFamiliars.filter { fixedFamiliarId == nil || $0.id == fixedFamiliarId }) { familiar in
+            if fixedFamiliarId == nil, !availableFamiliars.isEmpty {
+                TextField("Search familiars", text: $familiarQuery)
+                    .accessibilityLabel("Search familiars")
+                    .frame(minHeight: ChatChrome.touchTarget)
+            }
+            let matching = availableFamiliars.filter { familiar in
+                if let fixedFamiliarId { return familiar.id == fixedFamiliarId }
+                let query = familiarQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                return query.isEmpty || familiar.displayName.localizedStandardContains(query)
+                    || (familiar.role?.localizedStandardContains(query) ?? false)
+            }
+            if matching.isEmpty, !familiarQuery.isEmpty {
+                Text("No matching familiars").foregroundStyle(.secondary)
+            }
+            ForEach(matching) { familiar in
                 Button { toggle(familiar.id) } label: {
                     HStack(spacing: 12) {
                         AvatarView(

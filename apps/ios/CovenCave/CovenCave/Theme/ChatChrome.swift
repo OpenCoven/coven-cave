@@ -13,6 +13,8 @@ import SwiftUI
 // `accentGlow(active:)` — never as ambient decoration.
 
 enum ChatChrome {
+    static let touchTarget: CGFloat = 44
+    static let composerControl: CGFloat = 36
     /// Standard circular control diameter (composer attach, header actions).
     static let control: CGFloat = 34
     /// Compact circular control (nav-bar trailing actions).

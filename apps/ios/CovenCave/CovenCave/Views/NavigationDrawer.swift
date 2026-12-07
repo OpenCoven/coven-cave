@@ -3,6 +3,14 @@ import SwiftUI
 /// Global navigation from the Claude Design handoff. The current surface stays
 /// visible under a dimming scrim while this panel provides the primary
 /// destinations, contextual resources, and recent conversations.
+struct CaveCurrentThreadKey: PreferenceKey {
+    static let defaultValue: String? = nil
+
+    static func reduce(value: inout String?, nextValue: () -> String?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct CaveNavigationDrawer: View {
     @Environment(AppModel.self) private var app
     @Environment(\.chrome) private var chrome
@@ -15,6 +23,7 @@ struct CaveNavigationDrawer: View {
     var openSearch: () -> Void
     var navigate: (@escaping () -> Void) -> Void = { $0() }
     var presentationActive = false
+    var currentThreadId: String?
 
     private var recentThreads: [ChatThread] {
         // Keep only the five winners instead of sorting the entire history.
@@ -87,25 +96,35 @@ struct CaveNavigationDrawer: View {
 
                         if recentsExpanded {
                             ForEach(recentThreads) { thread in
+                                let selected = thread.id == currentThreadId
                                 Button {
                                     close()
-                                    openThread(thread)
+                                    if !selected { openThread(thread) }
                                 } label: {
                                     HStack(spacing: 10) {
-                                        Circle()
-                                            .fill(chrome.textMuted.opacity(0.58))
-                                            .frame(width: 4, height: 4)
+                                        Image(systemName: selected ? "bubble.left.fill" : "bubble.left")
+                                            .font(.caption)
+                                            .foregroundStyle(selected ? chrome.accent : chrome.textSecondary)
                                             .accessibilityHidden(true)
                                         Text(thread.title)
-                                            .foregroundStyle(chrome.textSecondary)
-                                            .lineLimit(1)
+                                            .foregroundStyle(selected ? chrome.textPrimary : chrome.textSecondary)
+                                            .lineLimit(2)
                                         Spacer(minLength: 0)
+                                        if selected {
+                                            Image(systemName: "checkmark")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(chrome.accent)
+                                                .accessibilityHidden(true)
+                                        }
                                     }
-                                    .padding(.horizontal, 14)
-                                    .frame(minHeight: 44)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: ChatChrome.touchTarget)
+                                    .background(selected ? chrome.bgRaised : .clear,
+                                                in: RoundedRectangle(cornerRadius: 10))
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.glassPress)
+                                .accessibilityAddTraits(selected ? [.isSelected] : [])
                             }
                         }
                     }
@@ -248,6 +267,7 @@ struct CaveNavigationHost<Content: View>: View {
     @State private var exitBlocked = false
     @State private var presentedChild = false
     @State private var recentsExpanded = true
+    @State private var currentThreadId: String?
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -259,6 +279,7 @@ struct CaveNavigationHost<Content: View>: View {
             let showsRail = availableWidth >= 600
             ZStack(alignment: .leading) {
                 content()
+                    .onPreferenceChange(CaveCurrentThreadKey.self) { currentThreadId = $0 }
                     .environment(\.caveNavigationAllowed, canNavigate)
                     .environment(\.caveNavigationRoute, performNavigation)
                     .padding(.leading, showsRail ? 64 : 0)
@@ -298,7 +319,8 @@ struct CaveNavigationHost<Content: View>: View {
                                 }
                             },
                             navigate: performNavigation,
-                            presentationActive: presentedChild
+                            presentationActive: presentedChild,
+                            currentThreadId: currentThreadId
                         )
                         .disabled(!canNavigate)
                         .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))

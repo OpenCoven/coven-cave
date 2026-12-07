@@ -7,8 +7,9 @@ import SwiftUI
 ///
 /// The rows come from `ChatRunDetails.build`, the same rules as the web's
 /// `src/lib/chat-run-details.ts`, so both platforms read the same trail.
-struct ResponseRunDetailsView: View {
+struct ResponseRunDetailsView<Content: View>: View {
     let message: DisplayMessage
+    @ViewBuilder var content: () -> Content
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -42,8 +43,11 @@ struct ResponseRunDetailsView: View {
         VStack(alignment: .leading, spacing: 4) {
             summaryButton(details)
             if expanded {
-                rows(details)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                Group {
+                    rows(details)
+                    content()
+                }
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
     }
@@ -72,7 +76,7 @@ struct ResponseRunDetailsView: View {
                     .multilineTextAlignment(.leading)
             }
             .padding(.vertical, 4)
-            .frame(minHeight: 28)
+            .frame(minHeight: ChatChrome.touchTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

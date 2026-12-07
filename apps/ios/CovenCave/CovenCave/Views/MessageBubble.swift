@@ -42,6 +42,7 @@ struct MessageBubble: View {
 
     /// Brief "copied" confirmation on the action row (design: copy → check).
     @State private var justCopied = false
+    @State private var previewID: Int?
     private var isUser: Bool { message.role == .user }
 
     /// Compact send time under the bubble — time only for today, with an
@@ -236,6 +237,10 @@ struct MessageBubble: View {
 
     private var chatBubble: some View {
         let projection = parsed
+        let artifacts = message.role == .assistant
+            ? ChatHTMLArtifact.extract(from: projection.visible, streaming: message.streaming)
+            : []
+
         let timeline = isUser ? nil : ChatActivityTimeline.entries(text: message.text,
             steps: message.activitySteps, reasoning: message.reasoningBlocks ?? [])
         return HStack(alignment: .bottom, spacing: 8) {
@@ -285,19 +290,10 @@ struct MessageBubble: View {
                 // "Tools this run" sums the whole run up in one place (#5881;
                 // "Run details" is the runtime and model disclosure, #6045).
                 let timelineTools = timeline == nil ? [] : message.activitySteps.filter { $0.kind == .tool }
-                if !isUser, !message.streaming, timelineTools.count >= 2 {
-                    AgentActivityView(steps: timelineTools, streaming: false,
-                                      messageId: "\(message.id):run-details",
-                                      onShowToolOutput: onShowToolOutput,
-                                      summaryTitle: "Tools this run")
-                        .padding(.leading, 2)
-                }
                 let remainingActivity = timeline == nil ? message.activitySteps : message.activitySteps.filter { $0.kind == .progress }
-                if !isUser, !remainingActivity.isEmpty {
-                    AgentActivityView(steps: remainingActivity,
-                                      streaming: message.streaming,
-                                      messageId: message.id,
-                                      onShowToolOutput: onShowToolOutput)
+                if !isUser, message.streaming, !remainingActivity.isEmpty {
+                    AgentActivityView(steps: remainingActivity, streaming: true,
+                                      messageId: message.id, onShowToolOutput: onShowToolOutput)
                         .padding(.leading, 2)
                 }
                 // Hide empty settled bubbles, including image-only and
@@ -309,8 +305,28 @@ struct MessageBubble: View {
                 // The runtime, model, control and activity trail, folded into
                 // one Run details disclosure like the web (#6045).
                 if !isUser {
-                    ResponseRunDetailsView(message: message)
-                        .padding(.leading, 2)
+                    ResponseRunDetailsView(message: message) {
+                        if !message.streaming {
+                            let settledActivity = timelineTools + remainingActivity
+                            if !settledActivity.isEmpty {
+                                AgentActivityView(steps: settledActivity, streaming: false,
+                                                  messageId: "\(message.id):run-details",
+                                                  onShowToolOutput: onShowToolOutput)
+                            }
+                            if !message.isError, !projection.visible.isEmpty { actionRow }
+                        }
+                    }
+                    .padding(.leading, 2)
+                }
+
+                ForEach(artifacts) { artifact in
+                    Button { previewID = artifact.id } label: {
+                        Label(artifacts.count == 1 ? "Open web preview" : "Open web preview \(artifact.id + 1)",
+                              systemImage: "safari")
+                            .font(.subheadline.weight(.medium))
+                            .frame(minHeight: ChatChrome.touchTarget)
+                    }
+                    .buttonStyle(.bordered)
                 }
 
                 // Protocol cards and explicit bare-line links can unfurl. Inline
@@ -364,13 +380,6 @@ struct MessageBubble: View {
                         .padding(isUser ? .trailing : .leading, 6)
                 }
 
-                // Design's persistent action row under the latest settled
-                // reply — copy (flips to a check) and regenerate — so the two
-                // most common actions don't hide behind a long-press.
-                if !isUser, isLast, !message.streaming, !message.isError, !projection.visible.isEmpty {
-                    actionRow
-                }
-
                 if !isUser, isLast, !message.streaming, !projection.suggestions.isEmpty, let onSuggestion {
                     SuggestionPills(suggestions: projection.suggestions, onTap: onSuggestion)
                 }
@@ -388,6 +397,16 @@ struct MessageBubble: View {
         // than inheriting it onto a preloading one-point WebView.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("Message bubble \(message.id)")
+        .caveSheet(isPresented: Binding(
+            get: { previewID != nil },
+            set: { if !$0 { previewID = nil } }
+        )) {
+            if let artifact = artifacts.first(where: { $0.id == previewID }) {
+                ChatHTMLPreview(artifact: artifact)
+            } else {
+                ContentUnavailableView("Preview unavailable", systemImage: "safari")
+            }
+        }
     }
 
     /// Quiet icon row under the last settled assistant reply.
@@ -405,7 +424,7 @@ struct MessageBubble: View {
                 Image(systemName: justCopied ? "checkmark" : "doc.on.doc")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(justCopied ? AnyShapeStyle(Color.green) : AnyShapeStyle(.secondary))
-                    .frame(width: 30, height: 30)
+                    .frame(width: ChatChrome.touchTarget, height: ChatChrome.touchTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -419,7 +438,7 @@ struct MessageBubble: View {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(.secondary)
-                        .frame(width: 30, height: 30)
+                        .frame(width: ChatChrome.touchTarget, height: ChatChrome.touchTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -647,14 +666,11 @@ struct StreamingDot: View {
 struct SuggestionPills: View {
     let suggestions: [String]
     var onTap: (String) -> Void
+    @State private var expanded = false
 
     var body: some View {
-        // Full-width, rounded-rect chips (vs. the old left-aligned FlowRow of
-        // content-hugging capsules). Each suggestion is a sentence, so it gets
-        // its own full-width row with centered text; the recommended one keeps
-        // the accent + ✦ sparkle.
         VStack(spacing: 6) {
-            ForEach(Array(suggestions.enumerated()), id: \.offset) { index, suggestion in
+            ForEach(Array((expanded ? suggestions : Array(suggestions.prefix(1))).enumerated()), id: \.offset) { index, suggestion in
                 Button { onTap(suggestion) } label: {
                     HStack(spacing: 5) {
                         if index == 0 {
@@ -663,11 +679,11 @@ struct SuggestionPills: View {
                         }
                         Text(suggestion)
                             .font(.caption.weight(.medium))
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: ChatChrome.touchTarget, alignment: .leading)
                     .foregroundStyle(index == 0 ? Color.accentColor : Color.primary)
                     .background(
                         index == 0 ? Color.accentColor.opacity(0.16) : Color(.secondarySystemBackground),
@@ -681,6 +697,12 @@ struct SuggestionPills: View {
                     )
                 }
                 .buttonStyle(GlassPressStyle(scale: 0.98))
+            }
+            if suggestions.count > 1 {
+                Button(expanded ? "Fewer suggestions" : "More suggestions") { expanded.toggle() }
+                    .font(.footnote.weight(.medium))
+                    .frame(minHeight: ChatChrome.touchTarget)
+                    .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             }
         }
         .frame(maxWidth: .infinity)

@@ -247,7 +247,7 @@ assert.match(
 );
 assert.match(
   newChat,
-  /fixedFamiliarId == nil \|\| \$0\.id == fixedFamiliarId[\s\S]*\.disabled\(fixedFamiliarId != nil\)/,
+  /if let fixedFamiliarId \{ return familiar\.id == fixedFamiliarId \}[\s\S]*\.disabled\(fixedFamiliarId != nil\)/,
   "fixed familiar mode must preserve its immutable familiar roster",
 );
 assert.doesNotMatch(

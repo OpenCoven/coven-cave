@@ -20,6 +20,8 @@ struct ChatProjectPicker: View {
     var onSelection: ((ProjectInfo?) -> Void)?
 
     @State private var projects: [ProjectInfo] = []
+    @State private var choosingProject = false
+    @State private var projectQuery = ""
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var resolvedLoadKey: LoadKey?
@@ -115,43 +117,98 @@ struct ChatProjectPicker: View {
     }
 
     private var projectPicker: some View {
-        Picker(
-            "Project",
-            selection: Binding(
-                get: { selectedRoot },
-                set: { root in
-                    selectedRoot = root
-                    let project = projects.first { $0.root == root }
-                    isResolved = project != nil
-                    onSelection?(project)
-                    if isResolved { onResolved?() }
+        let current = projects.first { $0.root == selectedRoot }
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                projectQuery = ""
+                choosingProject.toggle()
+            } label: {
+                HStack {
+                    Label(current?.name ?? "Choose a project", systemImage: "folder")
+                    Spacer()
+                    if let access = current?.access {
+                        Text(projectAccessLabel(access)).foregroundStyle(.secondary)
+                    }
+                    Image(systemName: choosingProject ? "chevron.up" : "chevron.down")
+                        .foregroundStyle(.secondary)
                 }
-            )
-        ) {
-            Text("Choose a project").tag(String?.none)
-            if let selectedRoot, !projects.contains(where: { $0.root == selectedRoot }) {
-                Text("Selected project unavailable").tag(Optional(selectedRoot))
+                .frame(minHeight: ChatChrome.touchTarget)
+                .contentShape(Rectangle())
             }
-            ForEach(projects) { project in
-                Text(projectOptionLabel(project))
-                    .tag(Optional(project.root))
-                    .accessibilityLabel(projectAccessibilityLabel(project))
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("New chat project")
+            .accessibilityHint("Chooses where this chat can work")
+            .accessibilityValue(choosingProject ? "Expanded" : "Collapsed")
+
+            if choosingProject {
+                projectChoices
             }
         }
-        .pickerStyle(.menu)
-        .frame(minHeight: 44)
-        .accessibilityIdentifier("New chat project")
-        .accessibilityHint("Chooses where this chat can work")
     }
 
-    private func projectOptionLabel(_ project: ProjectInfo) -> String {
-        guard let access = project.access else { return project.name }
-        return "\(project.name) · \(projectAccessLabel(access))"
-    }
+    private var projectChoices: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Divider()
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                TextField("Search projects", text: $projectQuery)
+                    .accessibilityLabel("Search projects")
+                if !projectQuery.isEmpty {
+                    Button {
+                        projectQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .frame(width: ChatChrome.touchTarget, height: ChatChrome.touchTarget)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear project search")
+                }
+            }
+            .frame(minHeight: ChatChrome.touchTarget)
 
-    private func projectAccessibilityLabel(_ project: ProjectInfo) -> String {
-        guard let access = project.access else { return project.name }
-        return "\(project.name), \(projectAccessLabel(access).lowercased()) access"
+            let matching = projects.filter {
+                projectQuery.isEmpty || $0.name.localizedStandardContains(projectQuery)
+            }
+            if matching.isEmpty {
+                Text("No matching projects")
+                    .foregroundStyle(.secondary)
+                    .frame(minHeight: ChatChrome.touchTarget)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(matching) { project in
+                            Button {
+                                selectedRoot = project.root
+                                isResolved = true
+                                onSelection?(project)
+                                choosingProject = false
+                                onResolved?()
+                            } label: {
+                                HStack {
+                                    Text(project.name)
+                                    Spacer()
+                                    if let access = project.access {
+                                        Text(projectAccessLabel(access)).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                    if selectedRoot == project.root {
+                                        Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                                    }
+                                }
+                                .frame(minHeight: ChatChrome.touchTarget)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(selectedRoot == project.root ? [.isSelected] : [])
+                        }
+                    }
+                }
+                .frame(idealHeight: CGFloat(min(matching.count, 5)) * ChatChrome.touchTarget,
+                       maxHeight: 5 * ChatChrome.touchTarget)
+            }
+        }
     }
 
     private func projectAccessLabel(_ access: ProjectAccessLevel) -> String {
@@ -228,10 +285,10 @@ struct ChatProjectPicker: View {
                     recent: recentRoots,
                     projects: loaded
                 )
-                onSelection?(loaded.first { $0.root == selectedRoot })
             }
             isResolved = loaded.contains { $0.root == selectedRoot }
             resolvedLoadKey = identity.key
+            onSelection?(loaded.first { $0.root == selectedRoot })
             if isResolved { onResolved?() }
         } catch is CancellationError {
             return

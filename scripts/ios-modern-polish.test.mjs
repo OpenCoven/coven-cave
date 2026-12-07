@@ -127,7 +127,7 @@ assert.match(
 );
 assert.match(
   prose,
-  /return AnyShapeStyle\(chrome\.bgRaised\)/,
+  /return AnyShapeStyle\(chrome\.bgRaised\.opacity\(0\.72\)\)/,
   "the assistant bubble should sit on the theme's raised surface",
 );
 assert.match(

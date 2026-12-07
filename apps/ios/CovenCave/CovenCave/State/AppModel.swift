@@ -2600,6 +2600,25 @@ final class AppModel {
                     )
                 )
             }
+            if ProcessInfo.processInfo.arguments.contains("--ui-preview-chat-html"),
+               let thread = threads.first {
+                let live = ProcessInfo.processInfo.arguments.contains("--ui-preview-chat-html-live")
+                let opening = "```html\n<h1>Coven preview</h1>"
+                let closing = "\n<p>Rendered in Chat</p>\n```"
+                thread.messages.append(DisplayMessage(
+                    role: .assistant,
+                    text: live ? opening : opening + closing,
+                    streaming: live
+                ))
+                if live {
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(10))
+                        guard let index = thread.messages.indices.last else { return }
+                        thread.messages[index].text = opening + closing
+                        thread.messages[index].streaming = false
+                    }
+                }
+            }
             _ = resolvePendingProjectNavigationIntent()
             ChatTurnNotifier.shared.app = self
             return

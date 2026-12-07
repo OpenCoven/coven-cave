@@ -90,7 +90,8 @@ struct MessageProseView: View {
             }
         } else if let paragraph = nativeParagraph(projection) {
             Text(verbatim: paragraph)
-                .font(.subheadline)
+                .font(.body)
+                .lineSpacing(3)
                 .textSelection(.enabled)
                 .foregroundStyle(Color.primary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -205,6 +206,6 @@ struct MessageProseView: View {
     private var bubbleBackground: AnyShapeStyle {
         if message.isError { return AnyShapeStyle(Color.red.opacity(0.85)) }
         if isUser { return AnyShapeStyle(chrome.accentGradient) }
-        return AnyShapeStyle(chrome.bgRaised)
+        return AnyShapeStyle(chrome.bgRaised.opacity(0.72))
     }
 }
