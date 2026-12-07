@@ -644,6 +644,20 @@
   transform: rotateY(90deg);
 }
 
+@container role-surface-room (max-width: 900px) {
+  .cr-panel,
+  .cr-panel[data-open="true"] {
+    flex: none;
+    max-width: none;
+  }
+
+  .cr-panel__inner,
+  .cr-panel__face {
+    height: auto;
+    min-height: 0;
+  }
+}
+
 /* Folded panels lean on the panel's own glyph, blown up and bled off the
    corner — the icon becomes the target, not a small caret. */
 .cr-panel__mark {
