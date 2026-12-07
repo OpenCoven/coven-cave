@@ -35,12 +35,12 @@
      whole color-mix and silently deletes the shadow (cave-8ppoa). */
   --shadow-color: oklch(0 0 0);
   /* Elevation shadow for popovers, dropdowns and floating menus. Three
-     palettes (claymorphism, pastel-dreams, snow) tune their own inside their
-     [data-theme] blocks and always pair it with --shadow-color; everywhere
-     else the five no-fallback references shipped with box-shadow dropped
+     palettes tuned their own inside their [data-theme] blocks (claymorphism
+     still does) and always paired it with --shadow-color; everywhere else
+     the five no-fallback references shipped with box-shadow dropped
      entirely, so those popovers floated with no shadow at all on 9 of 12
      palettes (cave-4x1ag). Geometry follows the shipped palette values (8px
-     drop, mid blur — snow's dark 40% ink is the closest anchor); the ink is
+     drop, mid blur, 40% ink); the ink is
      --shadow-color so it tracks every palette and the light-mode retune, the
      same way every other color-mix consumer of it does. Elevation here is
      carried primarily by the lightness ladder (--bg-elevated); this only
@@ -242,8 +242,8 @@
   /* shadcn-compatibility name for the same danger role. Every other name in
      that vocabulary (--background, --card, --popover, --primary, --ring…) has
      a :root value and only gets retuned per palette; --destructive was the one
-     hole, so on the default Coven palette and on tide/ember/slate/contrast/
-     solstice its 19 no-fallback references across the four Research surfaces
+     hole, so on the default Coven palette and on ember and slate (and the
+     palettes since retired) its 19 no-fallback references across the four Research surfaces
      resolved to nothing, the declarations were dropped, and every failed/error
      colour inherited body text instead (cave-4x1ag).
      Aliased rather than given its own red: the design language names
@@ -251,8 +251,7 @@
      colour, and the alias inherits the light-mode retune below for free — the
      same shape as --danger-text above and --brand/--bg-base further up.
      themes.css keeps its per-palette overrides, which are deliberate identity
-     choices, not accidents: ghosty and claude take destructive to grayscale,
-     pastel-dreams to a pale rose. */
+     choices, not accidents: ghosty and claude take destructive to grayscale. */
   --destructive: var(--color-danger);
   --destructive-foreground: var(--color-danger-foreground);
   /* Session lifecycle — the six states src/lib/session-lifecycle.ts names, one

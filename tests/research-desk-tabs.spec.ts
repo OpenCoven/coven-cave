@@ -898,7 +898,7 @@ test.describe("research desk tabs", () => {
     for (const appearance of [
       { theme: "coven", mode: "dark", width: 1280, height: 900 },
       { theme: "coven", mode: "light", width: 390, height: 844 },
-      { theme: "tide", mode: "dark", width: 768, height: 1024 },
+      { theme: "claymorphism", mode: "dark", width: 768, height: 1024 },
     ]) {
       await page.setViewportSize(appearance);
       await page.evaluate(({ theme, mode }) => {
@@ -967,7 +967,7 @@ test.describe("research desk tabs", () => {
       await page.evaluate(({ theme, mode }) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
-      }, { theme: viewport.width === 768 ? "tide" : "coven", mode: viewport.width === 390 || viewport.width === 1920 ? "light" : "dark" });
+      }, { theme: viewport.width === 768 ? "claymorphism" : "coven", mode: viewport.width === 390 || viewport.width === 1920 ? "light" : "dark" });
       for (const name of ["Prompt", "Desk", "Library", "Studio", "Resources"]) {
         await deskTab(page, new RegExp(`^${name}`)).click();
         const panel = page.getByRole("tabpanel", { name: new RegExp(`^${name}`) }).first();

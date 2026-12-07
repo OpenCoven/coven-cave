@@ -1212,7 +1212,7 @@ test("final report stays readable and prints the complete document", async ({ pa
     ] }],
   });
   await expect(page.locator(".rr-codeblock .cm-mermaid-diagram")).toBeVisible();
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;

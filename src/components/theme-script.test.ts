@@ -99,11 +99,16 @@ assert.match(bootScript, /appearance\.backdrop[\s\S]*data-backdrop/, "bootstrap 
 for (const legacy of ["mood-c", "sky", "orchid", "midnight", "openai"]) {
   assert.ok(bootScript.includes(`"${legacy}"`), `legacy theme migration contains ${legacy}`);
 }
-for (const id of [
-  "coven", "tide", "ember", "slate", "ghosty", "claymorphism", "claude",
-  "codex", "pastel-dreams", "snow", "contrast", "solstice", "custom",
-]) {
-  assert.ok(bootScript.includes(`"${id}"`), `pre-paint theme allowlist contains ${id}`);
+// The allowlist itself, not just a mention anywhere: the retired ids still
+// appear in the rename map, so an includes() check could not tell them apart.
+assert.deepEqual(
+  JSON.parse(bootScript.match(/var valid = (\[[^\]]*\]);/)?.[1] ?? "null"),
+  ["coven", "ember", "slate", "ghosty", "claymorphism", "claude", "codex", "custom"],
+  "pre-paint theme allowlist is exactly the current roster",
+);
+// Retired themes (#6724) and Tide's legacy sky alias paint as Coven.
+for (const retired of ["sky", "tide", "pastel-dreams", "snow", "contrast", "solstice"]) {
+  assert.match(bootScript, new RegExp(`"${retired}": "coven"`), `pre-paint maps retired ${retired} to Coven`);
 }
 for (const removed of ["grove", "bloom", "dusk", "mist", "hex", "bane", "beacon", "trucker", "meatseeks"]) {
   assert.doesNotMatch(bootScript, new RegExp(`"${removed}"`), `pre-paint theme allowlist omits ${removed}`);

@@ -83,7 +83,7 @@ assert.equal(
 
 const selectedAgain = applyPreferencesPatch(
   tokensPublished,
-  validatePreferencesPatch({ appearance: { theme: { id: "tide", modePreference: "dark" } } }),
+  validatePreferencesPatch({ appearance: { theme: { id: "claymorphism", modePreference: "dark" } } }),
   new Date("2026-07-11T12:02:00.000Z"),
 );
 assert.equal(selectedAgain.appearance.theme.selectionRevision, 3);
@@ -217,8 +217,23 @@ assert.equal(Object.hasOwn(legacyPatch, "authToken"), false);
 const codexRenamePatch = legacyStorageToPreferencesPatch({ "coven-theme": "openai" });
 assert.equal(codexRenamePatch.appearance?.theme?.id, "codex");
 
+// Retired themes (#6724): a saved pick, a stale client's patch and the legacy
+// sky alias of Tide all land on the default instead of failing validation.
+for (const retired of ["tide", "sky", "pastel-dreams", "snow", "contrast", "solstice"]) {
+  assert.equal(
+    legacyStorageToPreferencesPatch({ "coven-theme": retired }).appearance?.theme?.id,
+    "coven",
+    `stored ${retired} falls back to Coven`,
+  );
+  assert.equal(
+    validatePreferencesPatch({ appearance: { theme: { id: retired } } }).appearance?.theme?.id,
+    "coven",
+    `a ${retired} patch falls back to Coven`,
+  );
+}
+
 const compatibilityCache = preferencesToLegacyStorage(selectedAgain);
-assert.equal(compatibilityCache["coven-theme"], "tide");
+assert.equal(compatibilityCache["coven-theme"], "claymorphism");
 assert.equal(compatibilityCache["cave:font:sans"], "source-sans-3");
 assert.equal(compatibilityCache["cave:datetime-clock"], "24h");
 assert.equal(Object.keys(compatibilityCache).some((key) => /token|secret|credential/i.test(key)), false);

@@ -206,7 +206,7 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(section).toBeVisible();
   await settings.locator(".familiar-tab__settings-body").evaluate(element => { element.scrollTop = 0; });
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;

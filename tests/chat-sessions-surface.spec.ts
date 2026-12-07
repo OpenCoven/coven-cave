@@ -160,7 +160,7 @@ test.describe("sessions list", () => {
     const grouping = page.getByRole("group", { name: "Group sessions by" });
     for (const width of [1280, 900]) {
       await page.setViewportSize({ width, height: 850 });
-      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
         for (const scale of [100, 125]) {
           await page.evaluate(({ theme, mode, scale }) => {
             const root = document.documentElement;
