@@ -4,7 +4,7 @@ import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { Textarea } from "@opencoven/ui/components/ui/textarea";
-import { Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
@@ -342,15 +342,6 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
             {project ? <FirstUseProjectPreview key={project.id} name={project.name} root={project.root} /> : <div className="first-use-project-preview"><Icon name="ph:folder-open" aria-hidden /><h2>Choose your starting point</h2><p>Bring a project you already have, or create a dedicated local starter folder.</p><p className="first-use-fine">The starter folder is created at {payload.starterRoot ?? "your configured workspace’s cave-starter folder"}.</p></div>}<div className="first-use-preview-note"><Icon name="ph:seal-check" aria-hidden /><p>{accessChoice === "full" ? `Review Full access for ${actor?.display_name ?? "your familiar"} to this folder before continuing.` : accessChoice === "read" ? "Read mode lets you explore and get suggestions without file modifications." : "You choose how your familiar can work in this folder."}</p></div>
           </aside> : null}
         </div>
-        <Disclosure className="first-use-method" summary="Working with familiars">
-          <DisclosureSection>
-            <DisclosureList className="first-use-help">
-              <li><strong>Before sending</strong><span>Describe the result you want and review the project access.</span></li>
-              <li><strong>While it runs</strong><span>Review approval requests. Stop ends further work and keeps changes already made.</span></li>
-              <li><strong>When it finishes</strong><span>Check the result before accepting it.</span></li>
-            </DisclosureList>
-          </DisclosureSection>
-        </Disclosure>
       </>}
       </div>
       {payload && <footer className="first-use-footer">

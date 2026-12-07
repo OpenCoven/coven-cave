@@ -118,13 +118,7 @@ test("conversation setup keeps the draft and footer available during timeout rec
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   const heading = guide.getByRole("heading", { name: "Your first message" });
   await expect(heading).toBeVisible();
-  const help = guide.locator("summary").filter({ hasText: "Working with familiars" });
-  await help.click();
-  await expect(guide.getByText("Before sending", { exact: true })).toBeVisible();
-  await expect(guide.getByText("While it runs", { exact: true })).toBeVisible();
-  await expect(guide.getByText("When it finishes", { exact: true })).toBeVisible();
-  await guide.screenshot({ path: info.outputPath("setup-guidance.png"), animations: "disabled" });
-  await help.click();
+  await expect(guide.getByText("Working with familiars", { exact: true })).toHaveCount(0);
   const improve = guide.getByRole("button", { name: "Find an improvement" });
   await improve.click();
   await expect(improve).toHaveAttribute("aria-pressed", "true");
@@ -792,9 +786,9 @@ test("a completed bound chat keeps its transcript space and opens guidance from 
   await expect(page.locator(".first-use-nudge")).toHaveCount(0);
   const guidanceMenu = chat.getByRole("button", { name: (page.viewportSize()?.width ?? 0) < 768 ? "Tools" : "Session options", exact: true });
   await guidanceMenu.click();
-  await expect(page.getByRole("menuitem", { name: "Working with familiars", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Workspace setup", exact: true })).toBeVisible();
   await page.screenshot({ animations: "disabled", path: `artifacts/issue-6458/approval-guidance-menu-${test.info().project.name}.png` });
-  await page.getByRole("menuitem", { name: "Working with familiars", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Workspace setup", exact: true }).click();
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await expect(guide).toBeVisible();
   await expect(guide).toHaveCSS("opacity", "1");

@@ -1053,6 +1053,7 @@
 
 /* The detail wrapper provides the shell floor around the inset content. */
 .shell-detail-panel {
+  position: relative;
   background: var(--shell-floor);
 }
 

@@ -472,10 +472,12 @@ button:active > .edge-rail-chip {
    ──────────────────────────────────────────────── */
 
 .shell-banner-strip {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 135;
   container: banner-strip / inline-size;
   padding: var(--space-2) var(--space-3);
-  min-inline-size: 0;
-  flex: none;
+  pointer-events: none;
 }
 .shell-banner-stack {
   inline-size: fit-content;
@@ -484,6 +486,7 @@ button:active > .edge-rail-chip {
   overflow: auto;
   overscroll-behavior: contain;
   margin-inline: auto;
+  pointer-events: auto;
 }
 .shell-banner { --notice-tone: var(--accent-presence); }
 .shell-banner + .shell-banner { border-block-start: 1px solid var(--border-hairline); }

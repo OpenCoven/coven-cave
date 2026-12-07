@@ -67,8 +67,8 @@
 .first-use-project-options .ui-btn { min-height: calc(var(--touch-target) + var(--space-4)); justify-content: flex-start; }
 .first-use-access { border: 0; padding: 0; margin: var(--space-2) 0 0; min-width: 0; }
 .first-use-access legend { font-size: var(--text-sm); margin-bottom: var(--space-3); }
-.first-use-disclosure summary, .first-use-method summary { cursor: pointer; font-size: var(--text-xs); color: var(--text-muted); min-height: var(--space-6); }
-.first-use-disclosure p, .first-use-method p { font-size: var(--text-sm); margin-top: var(--space-2); }
+.first-use-disclosure summary { cursor: pointer; font-size: var(--text-xs); color: var(--text-muted); min-height: var(--space-6); }
+.first-use-disclosure p { font-size: var(--text-sm); margin-top: var(--space-2); }
 .first-use-scope { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); font-size: var(--text-sm); }
 .first-use-project-preview { padding: var(--space-6); border: 1px solid var(--border-hairline); background: var(--bg-raised); border-radius: var(--radius-card); display: grid; gap: var(--space-4); }
 .first-use-project-preview > svg { width: var(--space-8); height: var(--space-8); }
@@ -125,8 +125,6 @@
 .first-use-starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .first-use-starter { min-width: 0; min-height: var(--touch-target); justify-content: flex-start; white-space: normal; text-align: left; }
 .first-use-starter .first-use-starter-check { margin-inline-start: auto; color: var(--accent-presence); }
-.first-use-guide .first-use-method { border: 0; background: transparent; }
-.first-use-method > summary.ui-disclosure__trigger { width: fit-content; min-height: var(--space-8); padding-inline: 0; background: transparent; }
 .first-use-error { padding: var(--space-3); border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-raised); color: var(--text-primary); overflow-wrap: anywhere; }
 .first-use-error--retry { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); align-items: start; }
 .first-use-error--retry > svg { margin-top: var(--space-1); color: var(--color-warning); }
@@ -178,17 +176,10 @@
   .first-use-next { flex-wrap: wrap; }
 }
 @media (pointer: coarse) {
-  .first-use-header-actions button, .first-use-context-summary button, .first-use-method > summary.ui-disclosure__trigger { min-height: var(--touch-target); min-width: var(--touch-target); }
+  .first-use-header-actions button, .first-use-context-summary button { min-height: var(--touch-target); min-width: var(--touch-target); }
 }
 @media (prefers-reduced-motion: reduce) {
   .first-use-guide *, .first-use-guide *::before, .first-use-guide *::after { transition: none; animation: none; }
 }
 
 .first-use-context-summary > .ui-btn { color: var(--text-secondary); }
-.first-use-help { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
-.first-use-help li { display: grid; grid-template-columns: minmax(7rem, 1fr) 3fr; gap: var(--space-3); font-size: var(--text-sm); }
-.first-use-help strong { font-weight: 500; }
-@container first-use (max-width: 32rem) {
-  .first-use-help li { grid-template-columns: 1fr; gap: var(--space-1); }
-}
-.first-use-method .ui-disclosure__body, .first-use-method .ui-disclosure__section { background: transparent; border: 0; padding-inline: 0; }

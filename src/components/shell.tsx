@@ -1438,7 +1438,6 @@ function ShellInner({
           <OpenCovenToolsBannerTrigger />
           <CaveHomeMigrationBannerTrigger />
           <SetupProgressBannerTrigger />
-          <ShellBannerStrip />
           <DetailSplitHost
             primary={detail}
             secondaryTiles={splitTiles}
@@ -1450,6 +1449,7 @@ function ShellInner({
             enableDrop={!isMobile}
           />
         </main>
+        <ShellBannerStrip />
       </Panel>
       {desktopRightChat ? (
         <>
@@ -1674,7 +1674,7 @@ function ShellBannerStrip() {
   if (banners.length === 0) return null;
   return (
     <section className="shell-banner-strip" aria-label="Notifications">
-      <div className="shell-banner-stack workspace-notice-surface">
+      <div className="shell-banner-stack workspace-notice-surface" data-native-webview-cover="true">
         {banners.map((banner) => (
           <ShellBannerRow key={banner.releaseNotes ? `${banner.id}:${banner.title}` : banner.id} banner={banner} onDismiss={() => { banner.onDismiss?.(); dismissBanner(banner.id); }} />
         ))}

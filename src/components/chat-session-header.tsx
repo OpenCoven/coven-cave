@@ -32,7 +32,7 @@ export function SessionOverflowMenu({
   hasTurns,
   onOpenDebug,
   onOpenGuidance,
-  guidanceLabel = "Working with familiars",
+  guidanceLabel = "Workspace setup",
   promotableFamiliars,
   onPromoteToCoven,
   reflecting,
