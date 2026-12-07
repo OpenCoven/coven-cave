@@ -82,7 +82,8 @@ export type CaveBackdropImageMetadata = {
  *  "off" is the explicit no-backdrop choice (cave-kbh1): it always pairs with
  *  enabled:false (normalize coerces), while keeping the stored image and
  *  accent seed intact so switching back restores the previous look. */
-export const BACKDROP_STYLES = ["off", "image", "blaze"] as const;
+export const BACKDROP_STYLES = ["off", "image", "waves", "letter-glitch"] as const;
+const retiredBackdropStyles = new Set<unknown>(["blaze", "galaxy", "ripple"]);
 export type CaveBackdropStyle = (typeof BACKDROP_STYLES)[number];
 
 export type CaveBackdropPreferences = {
@@ -110,6 +111,7 @@ export type CavePreferences = {
     reading: CaveReadingPreferences;
     datetime: CaveDateTimePreferences;
     recentColors: string[];
+    splashCursor: boolean;
     cornerRadius: "sharp" | "default" | "round";
     backdrop: CaveBackdropPreferences;
   };
@@ -183,6 +185,7 @@ export type CavePreferencesPatch = {
     reading?: Partial<CaveReadingPreferences>;
     datetime?: Partial<CaveDateTimePreferences>;
     recentColors?: string[];
+    splashCursor?: boolean;
     cornerRadius?: CavePreferences["appearance"]["cornerRadius"];
     backdrop?: Partial<Omit<CaveBackdropPreferences, "image">> & {
       image?: Partial<CaveBackdropImageMetadata>;
@@ -284,13 +287,14 @@ export function createDefaultPreferences(initialized = false): CavePreferences {
       },
       datetime: { clock: "12h", date: "mmdd", density: "compact" },
       recentColors: [],
+      splashCursor: false,
       cornerRadius: "default",
       backdrop: {
         enabled: false,
         intensity: 50,
         matchAccent: true,
         accentSeed: null,
-        style: "image",
+        style: "off",
         familiars: {},
         image: { present: false, mime: null, updatedAt: "" },
       },
@@ -497,6 +501,9 @@ export function normalizeCavePreferences(input: unknown): CavePreferences {
   const datetime = record(appearance.datetime);
   const backdrop = record(appearance.backdrop);
   const image = record(backdrop.image);
+  const backdropStyle = retiredBackdropStyles.has(backdrop.style) ? "off" : oneOf(
+    backdrop.style, BACKDROP_STYLES, backdrop.style === undefined && !backdrop.enabled && !image.present ? "off" : "image",
+  );
   const general = record(source.general);
   const phone = record(source.phone);
   const github = record(source.github);
@@ -559,17 +566,18 @@ export function normalizeCavePreferences(input: unknown): CavePreferences {
           .filter((value, index, values) => values.indexOf(value) === index)
           .slice(0, 6)
         : [],
+      splashCursor: appearance.splashCursor === true,
       cornerRadius: oneOf(appearance.cornerRadius, CORNER_RADII, "default"),
       backdrop: {
         // The explicit "off" style always reads back disabled — a stale or
         // hand-edited {style:"off", enabled:true} would otherwise paint an
         // empty scrim (no image fetch, no Blaze) over every surface.
-        enabled: backdrop.enabled === true && oneOf(backdrop.style, BACKDROP_STYLES, "image") !== "off",
+        enabled: backdrop.enabled === true && backdropStyle !== "off",
         intensity: typeof backdrop.intensity === "number" && Number.isFinite(backdrop.intensity)
           ? Math.min(100, Math.max(0, backdrop.intensity)) : 50,
         matchAccent: backdrop.matchAccent !== false,
         accentSeed: normalizeAccentSeed(backdrop.accentSeed),
-        style: oneOf(backdrop.style, BACKDROP_STYLES, "image"),
+        style: backdropStyle,
         familiars: normalizeFamiliarBackdrops(backdrop.familiars),
         image: {
           present: image.present === true,
@@ -703,7 +711,7 @@ export function validatePreferencesPatch(value: unknown): CavePreferencesPatch {
     const appearance = strictRecord(input.appearance, "appearance");
     assertAllowedKeys(
       appearance,
-      ["theme", "fonts", "screenScale", "reading", "datetime", "recentColors", "cornerRadius", "backdrop"],
+      ["theme", "fonts", "screenScale", "reading", "datetime", "recentColors", "cornerRadius", "backdrop", "splashCursor"],
       "appearance",
     );
     const next: NonNullable<CavePreferencesPatch["appearance"]> = {};
@@ -779,6 +787,9 @@ export function validatePreferencesPatch(value: unknown): CavePreferencesPatch {
       });
       if (new Set(colors).size !== colors.length) fail("appearance.recentColors", "must not contain duplicates");
       next.recentColors = colors;
+    }
+    if (Object.hasOwn(appearance, "splashCursor")) {
+      next.splashCursor = strictBoolean(appearance.splashCursor, "appearance.splashCursor");
     }
     if (Object.hasOwn(appearance, "cornerRadius")) {
       next.cornerRadius = strictChoice(appearance.cornerRadius, CORNER_RADII, "appearance.cornerRadius");
@@ -982,6 +993,8 @@ export function applyPreferencesPatch(
       datetime: { ...current.appearance.datetime, ...(appearancePatch?.datetime ?? {}) },
       backdrop: {
         ...current.appearance.backdrop,
+        // Older clients enabled an uploaded image without specifying a style.
+        ...(current.appearance.backdrop.style === "off" && appearancePatch?.backdrop?.enabled && !appearancePatch.backdrop.style ? { style: "image" as const } : {}),
         ...(appearancePatch?.backdrop ?? {}),
         image: {
           ...current.appearance.backdrop.image,
@@ -1169,7 +1182,10 @@ export function legacyStorageToPreferencesPatch(values: Record<string, unknown>)
     if (typeof backdropRaw.matchAccent === "boolean") backdrop.matchAccent = backdropRaw.matchAccent;
     const accentSeed = normalizeAccentSeed(backdropRaw.accentSeed);
     if (accentSeed) backdrop.accentSeed = accentSeed;
-    if (typeof backdropRaw.style === "string" && BACKDROP_STYLES.includes(backdropRaw.style as never)) {
+    if (retiredBackdropStyles.has(backdropRaw.style)) {
+      backdrop.style = "off";
+      backdrop.enabled = false;
+    } else if (typeof backdropRaw.style === "string" && BACKDROP_STYLES.includes(backdropRaw.style as never)) {
       backdrop.style = backdropRaw.style as CaveBackdropStyle;
     }
     if (Object.keys(backdrop).length > 0) appearance.backdrop = backdrop;

@@ -24,6 +24,10 @@
   var backdrop = appearance.backdrop && typeof appearance.backdrop === "object" ? appearance.backdrop : {};
   var phone = bootstrap && bootstrap.phone && typeof bootstrap.phone === "object" ? bootstrap.phone : {};
 
+  function storedBackdropStyle(value) {
+    if (["off", "blaze", "galaxy", "ripple"].includes(value)) return "off";
+    return ["waves", "letter-glitch"].includes(value) ? value : "image";
+  }
   function safeGet(key) {
     try { return localStorage.getItem(key); } catch (e) { return null; }
   }
@@ -187,12 +191,13 @@
     safeSet("cave:datetime-date", String(datetime.date || "mmdd"));
     safeSet("cave:datetime-density", String(datetime.density || "compact"));
     safeSet("cave:corner-radius", String(appearance.cornerRadius || "default"));
+    var style = storedBackdropStyle(backdrop.style);
     safeSet("cave:backdrop:v1", JSON.stringify({
-      enabled: backdrop.enabled === true,
+      enabled: backdrop.enabled === true && style !== "off",
       intensity: typeof backdrop.intensity === "number" ? backdrop.intensity : 50,
       matchAccent: backdrop.matchAccent !== false,
       accentSeed: backdrop.accentSeed || null,
-      style: backdrop.style === "blaze" ? "blaze" : backdrop.style === "off" ? "off" : "image"
+      style: style
     }));
     safeSet("cave:mobile-mode-enabled", phone.mobileMode === false ? "false" : "true");
   }
@@ -314,7 +319,8 @@
     var backdropRaw = initialized ? backdrop : stored("cave:backdrop:v1", backdrop);
     var backdropPrefs = parseJson(backdropRaw, backdrop);
     if (!backdropPrefs || typeof backdropPrefs !== "object") backdropPrefs = {};
-    var backdropEnabled = backdropPrefs.enabled === true;
+    var backdropStyle = storedBackdropStyle(backdropPrefs.style);
+    var backdropEnabled = backdropPrefs.enabled === true && backdropStyle !== "off";
     if (backdropEnabled) html.setAttribute("data-backdrop", "1");
     else html.removeAttribute("data-backdrop");
     var intensity = Number(backdropPrefs.intensity);
@@ -325,7 +331,7 @@
     // Blaze derives its tint live from the theme accent; a leftover image
     // accentSeed must not repaint the app pre-paint (mirrors the runtime
     // guard in applyBackdropToDocument, cave-99s9).
-    var backdropStyle = backdropPrefs.style === "blaze" ? "blaze" : "image";
+
     if (backdropEnabled && backdropStyle === "image" && backdropPrefs.matchAccent !== false && seed &&
         isFinite(seed.L) && isFinite(seed.a) && isFinite(seed.b)) {
       var tokenBackground = themePrefs.tokens && themePrefs.tokens["--bg-base"];
