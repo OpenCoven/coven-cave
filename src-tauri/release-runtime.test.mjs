@@ -573,7 +573,7 @@ test("Windows native Rust regression filters are isolated and cannot pass with z
   for (const [name, job] of [["windows-native", windowsNativeJob], ["release-windows-native", releaseNativeJob]]) {
     assertWindowsOnlyJob(job, name);
     assert.equal(
-      job.match(/^ {6}- uses: \.\/\.github\/actions\/validate-windows-native$/gm)?.length,
+      job.match(/^ {6}- uses: \.\/\.workflow-tooling\/\.github\/actions\/validate-windows-native$/gm)?.length,
       1,
       `${name} must run the shared native validation action exactly once`,
     );

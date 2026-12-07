@@ -313,31 +313,6 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
   }
 });
 
-test("Windows release validation loads shared tooling from the workflow revision", async () => {
-  const [release, full] = await Promise.all([
-    workflow("release.yml"),
-    workflow("full-validation.yml"),
-  ]);
-  const actionPath = ".github/actions/validate-windows-native";
-  for (const [job, sourceRef] of [
-    [release.jobs["release-windows-native"], "${{ needs.source-version.outputs.release-commit }}"],
-    [full.jobs["windows-native"], "${{ inputs.ref }}"],
-  ]) {
-    const [source, tooling, validate] = job.steps;
-    assert.ok(source.uses.startsWith("actions/checkout@"));
-    assert.equal(source.with.ref, sourceRef);
-    assert.equal(source.with.path, undefined, "the release source stays in the workspace root");
-    assert.ok(tooling.uses.startsWith("actions/checkout@"));
-    assert.deepEqual(tooling.with, {
-      ref: "${{ github.workflow_sha }}",
-      path: ".workflow-tooling",
-      "sparse-checkout": actionPath,
-      "persist-credentials": false,
-    });
-    assert.equal(validate.uses, `./.workflow-tooling/${actionPath}`);
-  }
-});
-
 test("release and candidate validation run the Client v1 gates after the web build and before any installer", async () => {
   const [release, full, shared] = await Promise.all([
     workflow("release.yml"),

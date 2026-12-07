@@ -423,7 +423,7 @@ assert.deepEqual(
   "artifact builds wait for release validation without depending on TestFlight publication",
 );
 
-const sharedWindowsActionPath = "./.github/actions/validate-windows-native";
+const sharedWindowsActionPath = ".github/actions/validate-windows-native";
 const sharedWindowsAction = parse(await readFile(
   new URL("../.github/actions/validate-windows-native/action.yml", import.meta.url), "utf8",
 ));
@@ -440,12 +440,26 @@ for (const step of nativeChecks) {
 }
 const releaseWindows = releaseWorkflow.jobs["release-windows-native"];
 const candidateWindows = fullValidationWorkflow.jobs["windows-native"];
-for (const job of [releaseWindows, candidateWindows]) {
+for (const [job, sourceRef] of [
+  [releaseWindows, "${{ needs.source-version.outputs.release-commit }}"],
+  [candidateWindows, "${{ inputs.ref }}"],
+]) {
   assert.equal(job["runs-on"], "windows-latest");
-  assert.equal(job.steps[1].uses, sharedWindowsActionPath);
+  const [source, tooling, validate] = job.steps;
+  assert.ok(source.uses.startsWith("actions/checkout@"));
+  assert.equal(source.with.ref, sourceRef);
+  assert.equal(source.with.path, undefined, "the release source stays in the workspace root");
+  assert.ok(tooling.uses.startsWith("actions/checkout@"));
+  assert.deepEqual(tooling.with, {
+    ref: "${{ github.workflow_sha }}",
+    path: ".workflow-tooling",
+    "sparse-checkout": sharedWindowsActionPath,
+    "persist-credentials": false,
+  });
+  assert.equal(validate.uses, `./.workflow-tooling/${sharedWindowsActionPath}`);
   assert.match(job.steps.at(-1).run, /windows-upgrade-diagnostics\.test\.ps1/);
 }
-assert.equal(releaseWindows.steps.length, 3);
-assert.equal(candidateWindows.steps.length, 5, "candidate-only startup checks still run before upgrade diagnostics");
+assert.equal(releaseWindows.steps.length, 4);
+assert.equal(candidateWindows.steps.length, 6, "candidate-only startup checks still run before upgrade diagnostics");
 
 console.log("ci-recovery-workflow.test.mjs: ok");
