@@ -102,7 +102,7 @@ export function leadingFinding(
   if (winner) {
     winner.affected = steps.filter(step => winnerIds.has(step.id));
     const peers = eligible.filter(candidate => candidate.step.id !== winner.step.id);
-    let decision = "";
+    let decision = " Only finding in this tier.";
     if (peers.length) {
       const sameImpact = peers.filter(candidate => candidate.downstream === winner.downstream);
       if (!sameImpact.length) decision = " It leads this tier because more open tasks depend on it.";
@@ -114,7 +114,7 @@ export function leadingFinding(
           : " Impact tied. This task has the earliest ranking time.";
       }
     }
-    winner.reason = `Tier: ${tierNames[winner.tier]}. ${winner.reason}${decision}`;
+    winner.reason = `Tier: ${tierNames[winner.tier] ?? "Other planning finding"}. ${winner.reason}${decision}`;
   }
   return winner;
 }
