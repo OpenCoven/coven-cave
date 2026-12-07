@@ -28,11 +28,11 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--border-strong);
-  color: var(--room-accent, var(--accent));
+  color: var(--room-accent, var(--accent-presence));
 }
 .cr-replay-scrubber progress::-webkit-progress-bar { background: var(--border-strong); }
-.cr-replay-scrubber progress::-webkit-progress-value { background: var(--room-accent, var(--accent)); }
-.cr-replay-scrubber progress::-moz-progress-bar { background: var(--room-accent, var(--accent)); }
+.cr-replay-scrubber progress::-webkit-progress-value { background: var(--room-accent, var(--accent-presence)); }
+.cr-replay-scrubber progress::-moz-progress-bar { background: var(--room-accent, var(--accent-presence)); }
 .cr-replay-scrubber input {
   appearance: none;
   position: absolute;
@@ -52,7 +52,7 @@
   height: var(--space-4);
   border: 2px solid var(--bg-base);
   border-radius: var(--radius-pill);
-  background: var(--room-accent, var(--accent));
+  background: var(--room-accent, var(--accent-presence));
 }
 .cr-replay-scrubber input::-moz-range-thumb {
   box-sizing: border-box;
@@ -60,7 +60,7 @@
   height: var(--space-4);
   border: 2px solid var(--bg-base);
   border-radius: var(--radius-pill);
-  background: var(--room-accent, var(--accent));
+  background: var(--room-accent, var(--accent-presence));
 }
 @media (forced-colors: active) {
   .cr-replay-scrubber progress { visibility: hidden; }
