@@ -18,6 +18,11 @@ test("approval follows the resolved Board gate and its audit independently of at
   assert.equal(outcome(), "Approval record incomplete");
   audit.actor = "Reviewer";
   assert.equal(outcome(), `Approved — recorded by Reviewer, ${at}`);
+  for (const changed of [{ automated: true }, { actor: "Another recorder" }]) {
+    card.orchestrationAudit = [audit, { ...audit, ...changed }];
+    assert.equal(outcome(), "Approval record incomplete");
+  }
+  card.orchestrationAudit = [audit];
   card.dependencies[0].kind = "credential";
   assert.equal(outcome(), `Approved — recorded by Reviewer, ${at}`);
   for (const different of [{ taskId: "another" }, { resolvedDependencyId: "another" }]) {

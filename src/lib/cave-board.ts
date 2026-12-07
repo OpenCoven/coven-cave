@@ -1287,8 +1287,10 @@ function appendPromotionAudit(
   nextStep: TaskNextStep | null,
   now: string,
   actor: string,
+  automated = false,
 ): void {
   const entry: TaskOrchestrationAuditEntry = {
+    ...(automated ? { automated: true } : {}),
     taskId: card.id,
     resolvedDependencyId,
     previousNextStep,
@@ -1364,6 +1366,7 @@ function promoteResolvedPrimary(
     next.nextStep ?? null,
     now,
     resolutionActor(options, resolved),
+    options.automated,
   );
   return { promoted: true, readyBlocked: promoted == null };
 }

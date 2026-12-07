@@ -91,6 +91,7 @@ export type TaskNextStep = {
 };
 
 export type TaskOrchestrationAuditEntry = {
+  automated?: boolean;
   taskId: string;
   resolvedDependencyId: string;
   previousNextStep: TaskNextStep | null;
