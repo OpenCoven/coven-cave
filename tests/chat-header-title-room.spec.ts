@@ -116,7 +116,7 @@ test.describe("Chat header title room", () => {
         expect(geometry.avatarRadius).toBe("8px");
         await page.locator(".cave-chat-linear-header").screenshot({ path: test.info().outputPath("header.png"), animations: "disabled" });
         if (width === 1440) {
-          for (const [theme, mode] of [["coven", "light"], ["tide", "dark"]]) {
+          for (const [theme, mode] of [["coven", "light"], ["claymorphism", "dark"]]) {
             await page.evaluate(([theme, mode]) => {
               document.documentElement.dataset.theme = theme;
               document.documentElement.dataset.mode = mode;

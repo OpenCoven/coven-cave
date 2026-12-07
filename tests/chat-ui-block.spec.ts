@@ -183,7 +183,7 @@ test("three coven:ui fixtures render natively in light and dark", async ({ page 
     await capture(status, testInfo, `status-table-${mode}`);
     await capture(dashboard, testInfo, `mini-dashboard-${mode}`);
   }
-  await setTheme(page, "dark", "tide");
+  await setTheme(page, "dark", "claymorphism");
   await capture(pricing, testInfo, "pricing-calculator-tide-dark");
   await capture(status, testInfo, "status-table-tide-dark");
   await capture(dashboard, testInfo, "mini-dashboard-tide-dark");
@@ -299,7 +299,7 @@ test("the layout catalog renders with native semantics and stacks in a narrow pa
     await setTheme(page, mode);
     await capture(block, testInfo, `release-brief-${mode}`);
   }
-  await setTheme(page, "dark", "tide");
+  await setTheme(page, "dark", "claymorphism");
   await capture(block, testInfo, "release-brief-tide-dark");
   // A pane narrower than 18rem stacks the grid's cells instead of clipping them.
   await block.evaluate((element) => { element.style.width = "16rem"; });
@@ -328,7 +328,7 @@ test("the data catalog renders trends, a sparkline, a donut and badge cells", as
     await setTheme(page, mode);
     await capture(block, testInfo, `delivery-pulse-${mode}`);
   }
-  await setTheme(page, "dark", "tide");
+  await setTheme(page, "dark", "claymorphism");
   await capture(block, testInfo, "delivery-pulse-tide-dark");
 });
 
@@ -350,7 +350,7 @@ test("tabs and a text input drive local State, and the draft only prefills", asy
     await setTheme(page, mode);
     await capture(block, testInfo, `release-draft-${mode}`);
   }
-  await setTheme(page, "dark", "tide");
+  await setTheme(page, "dark", "claymorphism");
   await capture(block, testInfo, "release-draft-tide-dark");
 
   // Arrow keys move between tabs, and Enter selects one.

@@ -72,7 +72,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;
-    }, { theme: viewport.width === 768 ? "tide" : "coven", mode: viewport.width === 390 ? "light" : "dark" });
+    }, { theme: viewport.width === 768 ? "claymorphism" : "coven", mode: viewport.width === 390 ? "light" : "dark" });
     const confirm = page.getByRole("dialog", { name: "Confirm X post", exact: true });
     await expect(confirm.getByText("Connect X to publish", { exact: true })).toBeVisible();
     expect(fixture.settingsReads()).toBe(0);

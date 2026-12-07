@@ -73,7 +73,7 @@ test("Flow runs stay separate until an explicit discussion is created", async ({
   await expect(dialog).toContainText("A retained execution finding.");
   expect(discussionsCreated).toBe(0);
   await page.screenshot({ path: testInfo.outputPath("flow-execution-transcript.png"), fullPage: true, animations: "disabled" });
-  for (const [theme, mode] of [["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;

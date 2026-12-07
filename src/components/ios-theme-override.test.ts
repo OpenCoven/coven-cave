@@ -26,7 +26,7 @@ assert.deepEqual(
   [...THEME_IDS],
   "ThemeRoster.all must list the same theme ids, in the same order, as the desktop THEME_IDS",
 );
-for (const removed of ["grove", "bloom", "dusk", "mist", "hex", "bane", "beacon", "trucker", "meatseeks"]) {
+for (const removed of ["grove", "bloom", "dusk", "mist", "hex", "bane", "beacon", "trucker", "meatseeks", "tide", "pastel-dreams", "snow", "contrast", "solstice"]) {
   assert.doesNotMatch(roster, new RegExp(`\\.init\\("${removed}"`), `iOS roster omits ${removed}`);
 }
 assert.match(

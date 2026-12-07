@@ -566,7 +566,7 @@ test("daily notes generate and backfill only missing active days", async ({ page
   expect(saved.has("2026-10-03")).toBe(false);
   await expect(page.getByRole("status").filter({ hasText: "1 note generated." }).first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("daily-notes-dark.png") });
-  await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "tide"; });
+  await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "claymorphism"; });
   await page.setViewportSize({ width: 740, height: 900 });
   await expect(generate).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("daily-notes-light-tide.png") });

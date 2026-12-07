@@ -60,7 +60,7 @@ test("activity diagnostics fit narrow panes and retain keyboard disclosure acros
   await path.focus();
   await page.keyboard.press("Space");
   await expect(group.getByText(PATH, { exact: true })).toBeVisible();
-  for (const [theme, mode, width] of [["coven", "dark", 640], ["coven", "light", 320], ["tide", "dark", 280]] as const) {
+  for (const [theme, mode, width] of [["coven", "dark", 640], ["coven", "light", 320], ["claymorphism", "dark", 280]] as const) {
     await page.evaluate(({ theme, mode }) => { document.documentElement.dataset.theme = theme; document.documentElement.dataset.mode = mode; }, { theme, mode });
     await group.evaluate((el, width) => { el.style.width = `${width}px`; }, width);
     const overflow = await group.evaluate((el) => [...el.querySelectorAll<HTMLElement>(".cave-progress-row, .cave-progress-detail")].filter((row) => row.scrollWidth > row.clientWidth + 1).map((row) => ({ text: row.textContent, scroll: row.scrollWidth, client: row.clientWidth })));

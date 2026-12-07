@@ -377,7 +377,7 @@ test("reading and corner radius preferences replay after another tab saves them"
 
 test("Backdrop saves slider edits and profile axes wait for Save changes", async ({ page }) => {
   const preferences = createDefaultPreferences(true);
-  Object.assign(preferences.appearance.theme, { id: "tide", modePreference: "light", resolvedMode: "light" });
+  Object.assign(preferences.appearance.theme, { id: "claymorphism", modePreference: "light", resolvedMode: "light" });
   Object.assign(preferences.appearance.backdrop, { enabled: true, style: "waves", intensity: 40 });
   await page.route("**/api/preferences", async route => {
     if (route.request().method() === "PATCH") {
@@ -407,7 +407,7 @@ test("Backdrop saves slider edits and profile axes wait for Save changes", async
   await expect.poll(() => preferences.appearance.backdrop.intensity).toBe(41);
   await page.reload();
   await expect(intensity).toHaveValue("41");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "tide");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "claymorphism");
   await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
   const accent = await intensity.evaluate(el => {
     const reference = document.createElement("span");

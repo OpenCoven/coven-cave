@@ -501,7 +501,7 @@ test(`${surface}: Run activity keeps the execution record compact and keyboard r
   })).toBe(true);
 
   await dialog.screenshot({ path: testInfo.outputPath(`${surface}-run-skills-320.png`) });
-  for (const appearance of [{ mode: "light", theme: "" }, { mode: "dark", theme: "tide" }]) {
+  for (const appearance of [{ mode: "light", theme: "" }, { mode: "dark", theme: "claymorphism" }]) {
     await page.locator("html").evaluate((element, { mode, theme }) => {
       element.dataset.mode = mode;
       if (theme) element.dataset.theme = theme;

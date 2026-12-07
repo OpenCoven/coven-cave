@@ -317,7 +317,7 @@ test.describe("chat threads rail", () => {
     const rail = page.locator(RAIL);
     for (const width of [220, 280, 400]) {
       await narrowChatRail(page, width);
-      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
         await page.evaluate(([theme, mode]) => {
           document.documentElement.dataset.theme = theme;
           document.documentElement.dataset.mode = mode;
@@ -443,7 +443,7 @@ test.describe("chat threads rail", () => {
       expect(bounds.unobscured).toBe(true);
     };
 
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -459,7 +459,7 @@ test.describe("chat threads rail", () => {
     await assertTailVisible(list, pinnedTitle);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(async () => (await list.boundingBox())?.width ?? Infinity).toBeLessThanOrEqual(390);
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -523,7 +523,7 @@ test.describe("chat threads rail", () => {
     await row.locator(".cnav__thread-main").focus();
     await page.keyboard.press("Tab");
     await expect(actions.first()).toBeFocused();
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;

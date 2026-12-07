@@ -881,7 +881,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await setTheme(page, "coven", "light");
   await capture(page, testInfo, "02-wide-light-chat");
 
-  await setTheme(page, "tide", "dark");
+  await setTheme(page, "claymorphism", "dark");
   await capture(page, testInfo, "03-wide-tide-chat");
 
   await setTheme(page, "coven", "dark");
