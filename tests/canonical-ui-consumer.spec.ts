@@ -547,7 +547,6 @@ for (const [label, style] of [["Gradient Waves", "waves"], ["Letter Glitch", "le
     });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/settings#appearance", { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
     await page.getByRole("button", { name: `Backdrop style: ${label}` }).click();
     await expect.poll(() => prefs.appearance.backdrop.style).toBe(style);
     await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
@@ -583,7 +582,6 @@ test("fresh appearance starts still and previews each backdrop at full width", a
   });
   await page.route("**/api/preferences/backdrop", route => route.fulfill({ status: 204 }));
   await page.goto("/settings#appearance", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
   const preview = page.locator(".cave-backdrop-preview");
   await expect(preview).toHaveAccessibleName("Default backdrop preview", { timeout: 30000 });
   await expect(preview.locator("canvas")).toHaveCount(0);
