@@ -1250,7 +1250,7 @@ packages:
     engines: {node: '>=24.18.0 <25'}
 
   '@opencoven/research@https://github.com/OpenCoven/research/releases/download/v0.2.1/opencoven-research-0.2.1.tgz':
-    resolution: {tarball: https://github.com/OpenCoven/research/releases/download/v0.2.1/opencoven-research-0.2.1.tgz}
+    resolution: {integrity: sha512-InR1RYHYDcQ1Hf2Vh3S9mORWz3218mLWvNxI3sFv/33Ti8KNj3Wko6MXSnS7pEq7g5Oz4vByj8lCAEEeOmr5kg==, tarball: https://github.com/OpenCoven/research/releases/download/v0.2.1/opencoven-research-0.2.1.tgz}
     version: 0.2.1
     engines: {node: '>=24.18.0 <25'}
     peerDependencies:
