@@ -218,14 +218,11 @@ describe("aggregateThreadSignals", () => {
     assert.match(source, /fa-thread-table__row--added/, "promoted rows read as settled");
   });
 
-  it("gets the whole stage in the analytics workbench, and scrolls under a max height", () => {
-    // The workbench opens Thread signals as a full-stage overlay rather than a
-    // grid cell — the section is dense enough that a column would truncate it,
-    // and the overlay deliberately leaves the familiar dock on screen.
+  it("opens the scoped signals in focused evidence and bounds its lists", () => {
     assert.match(
       analyticsSource,
-      /<StageOverlay\s+label="Thread signals"[\s\S]*?<ThreadSignalsSection familiarId=\{model\.familiarId\} reports=\{windowReports\} \/>/,
-      "the Thread signals section is hosted by the stage overlay",
+      /<Modal open wide breadcrumb=\{\[OVERLAY_TITLES\[overlay\]\]\}[\s\S]*?<ThreadSignalsSection familiarId=\{model\.familiarId\} reports=\{windowReports\} \/>/,
+      "the focused evidence dialog receives window-scoped signals",
     );
     assert.match(
       faCss,

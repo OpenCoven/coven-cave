@@ -1,7 +1,7 @@
 "use client";
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FamiliarAnalyticsModel } from "@/components/familiar-analytics-data";
 import type {
   FamiliarExecutionAnalytics,
@@ -11,20 +11,19 @@ import type {
 import type { FeedbackSliceStat, MessageFeedbackRollup } from "@/lib/message-feedback-rollup";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Disclosure, DisclosureFacts, DisclosureSection } from "@/components/ui/disclosure";
 import { COUNT_DEFINITIONS, COUNT_LABELS } from "@/lib/familiar-counts";
 import { RENOWN_TIERS } from "@/lib/familiar-renown";
 import { Modal } from "@/components/ui/modal";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Sparkline, type SparkPoint } from "@/components/ui/sparkline";
 import { useAnnouncer } from "@/components/ui/live-region";
-import { useFocusTrap } from "@/lib/use-focus-trap";
 import { ThreadSignalsSection } from "@/components/thread-signals-section";
 import {
-  FamiliarAnalyticsDock,
+  FamiliarAnalyticsOverview,
   TrustRing,
   confidenceTier,
   type ContractPropertyDetail,
-  type DockAction,
 } from "@/components/familiar-analytics-dock";
 import {
   ANALYTICS_WINDOWS,
@@ -195,8 +194,11 @@ function ThreadTrendBlock({ trends }: { trends: SignalTrends }) {
     label: `${bucket.label}${bucket.count > 0 ? ` · ${bucket.count} report${bucket.count === 1 ? "" : "s"}` : ""}`,
     value: bucket.score,
   }));
-  const granularityNoun = trends.granularity === "week" ? "weeks" : "days";
+  const unit = trends.granularity;
   const windowPhrase = trends.scopeLabel;
+  if (dataBuckets.length < 2) {
+    return <p className="fa-trend__empty">Trends appear once reports land in two different {unit}s.</p>;
+  }
 
   return (
     <div className="fa-trend" role="group" aria-label="Thread metric changes over time">
@@ -214,29 +216,14 @@ function ThreadTrendBlock({ trends }: { trends: SignalTrends }) {
           {overall.delta !== null ? <b>{formatDelta(overall.delta)}</b> : null}
         </span>
         {overall.latest !== null ? (
-          <b className="fa-trend__score">{overall.latest}</b>
+          <span className="fa-trend__meta">Latest {unit}: <b>{overall.latest}/100</b></span>
         ) : null}
-        <span className="fa-trend__meta">
-          <Icon name="ph:calendar-blank" width={11} aria-hidden />
-          {windowPhrase} · {trends.snapshotCount} report{trends.snapshotCount === 1 ? "" : "s"}
-        </span>
       </div>
-      {dataBuckets.length >= 2 ? (
-        <figure
-          className="fa-trend__spark"
-          role="img"
-          aria-label={`Weighted thread score per ${trends.granularity} over the ${windowPhrase}: ${TREND_VERDICT_COPY[overall.direction].toLowerCase()}`}
-        >
-          <Sparkline points={points} color={trendTokenFor(overall.direction)} height={72} />
-          <figcaption aria-hidden>
-            Weighted score per {trends.granularity}, oldest to newest · hover for values
-          </figcaption>
-        </figure>
-      ) : (
-        <p className="fa-trend__empty">
-          Trends appear once reports land on two different {granularityNoun.slice(0, -1)}s.
-        </p>
-      )}
+      <figure className="fa-trend__spark" role="img"
+        aria-label={`Weighted thread score per ${unit} over ${windowPhrase}: ${TREND_VERDICT_COPY[overall.direction].toLowerCase()}`}
+      >
+        <Sparkline points={points} color={trendTokenFor(overall.direction)} height={56} />
+      </figure>
     </div>
   );
 }
@@ -248,26 +235,22 @@ function trendTokenFor(direction: TrendDirection): string {
   return "var(--text-muted)";
 }
 
-/**
- * Confidence from thread analysis — the real self-reported metric averages
- * behind the headline score, plus the changes-over-time read. With no reports
- * yet it teaches the fix: enable response self-reporting.
- */
+/** The window score leads. Trends and raw reports keep their own scope labels. */
 const ThreadAnalysisBody = memo(function ThreadAnalysisBody({
   confidence,
   trends,
   familiar,
   calibration,
   onSelfReportEnabled,
+  onOpenTrust,
 }: {
   confidence: ThreadConfidence;
   trends: SignalTrends;
   familiar: Familiar | null;
-  /** Self-reported confidence against what actually happened (familiar-outcomes). */
   calibration: FamiliarCalibration | null;
   onSelfReportEnabled?: () => void;
+  onOpenTrust: () => void;
 }) {
-  const trendByKey = new Map(trends.metrics.map((metric) => [metric.key, metric]));
   if (!confidence.hasData) {
     return (
       <SelfReportEmptyState
@@ -278,87 +261,59 @@ const ThreadAnalysisBody = memo(function ThreadAnalysisBody({
       />
     );
   }
-  const priorities = [...confidence.metrics]
-    .map((metric) => ({
-      ...metric,
-      gap: Math.max(0, 80 - metric.value),
-      trend: trendByKey.get(metric.key),
-    }))
-    .sort((a, b) => b.gap - a.gap || b.weight - a.weight)
-    .slice(0, 3);
+  const priority = confidence.metrics
+    .filter((metric) => metric.value < 80)
+    .sort((a, b) => a.value - b.value || b.weight - a.weight)[0];
   const pressuredReports =
-    confidence.contextCounts.tight +
-    confidence.contextCounts.excess +
-    confidence.contextCounts.critical;
-  const pressurePercent =
-    confidence.reportCount > 0 ? Math.round((pressuredReports / confidence.reportCount) * 100) : 0;
+    confidence.contextCounts.tight + confidence.contextCounts.excess + confidence.contextCounts.critical;
   const calibrationCopy = describeCalibration(calibration);
   return (
     <div className="fa-thread-analysis">
-      <div className="fa-thread-analysis__top">
-        <ThreadTrendBlock trends={trends} />
-        <aside className="fa-thread-priorities" aria-label="Prioritized areas for improvement">
-          <div className="fa-thread-priorities__head">
-            <span>Improve next</span>
-            <b>{priorities.filter((item) => item.gap > 0).length}</b>
-          </div>
-          <ol>
-            {priorities.map((metric, index) => (
-              <li key={metric.key}>
-                <span className="fa-thread-priorities__rank" aria-hidden>{index + 1}</span>
-                <div>
-                  <b>{metric.label}</b>
-                  <span>
-                    {metric.gap > 0 ? `${metric.gap} points to Trusted` : "Trusted threshold reached"}
-                    {metric.trend?.delta != null ? ` · ${formatDelta(metric.trend.delta)} trend` : ""}
-                  </span>
-                  <p>{THREAD_METRIC_IMPROVEMENT_COPY[metric.key]}</p>
-                </div>
-              </li>
+      <div className="fa-confidence-score">
+        <b>{confidence.score}<small> / 100</small></b>
+        <div>
+          <strong>Self-reported confidence</strong>
+          <span>{confidence.reportCount} {confidence.reportCount === 1 ? "report" : "reports"} · {trends.scopeLabel}</span>
+        </div>
+      </div>
+      <ThreadTrendBlock trends={trends} />
+      {priority ? (
+        <div className="fa-confidence-priority">
+          <h3>Improve next · {priority.label}</h3>
+          <p>{THREAD_METRIC_IMPROVEMENT_COPY[priority.key]}</p>
+        </div>
+      ) : null}
+      <Disclosure summary="See breakdown" className="fa-analysis-disclosure">
+        <DisclosureSection title="Weighted metrics">
+          <div className="fa-thread-score-grid">
+            {confidence.metrics.map((metric) => (
+              <ThreadMetricBar key={metric.key} label={metric.label} value={metric.value}
+                weight={metric.weight} desc={THREAD_METRIC_COPY[metric.key]}
+                trend={trends.metrics.find((trend) => trend.key === metric.key)}
+              />
             ))}
-          </ol>
-        </aside>
-      </div>
-      <div className="fa-thread-score-grid">
-        {confidence.metrics.map((metric) => (
-          <ThreadMetricBar
-            key={metric.key}
-            label={metric.label}
-            value={metric.value}
-            weight={metric.weight}
-            desc={THREAD_METRIC_COPY[metric.key]}
-            trend={trendByKey.get(metric.key)}
-          />
-        ))}
-      </div>
-      <div className="fa-thread-context-card">
-        <div>
-          <span className="fa-thread-context-card__eyebrow">Context pressure</span>
-          <b>{pressurePercent}% constrained</b>
-          <p>
-            {pressuredReports} of {confidence.reportCount} thread report
-            {confidence.reportCount === 1 ? "" : "s"} ran tight, excess, or critical.
-          </p>
-        </div>
-        <div className="fa-thread-contexts" aria-label="Context pressure distribution">
-          {CONTEXT_PRESSURES.map((pressure) => (
-            <span
-              key={pressure}
-              className={`fa-thread-pill fa-thread-pill--${pressure}`}
-              title={`${pressure} — ${CONTEXT_PRESSURE_HINT[pressure]}`}
-            >
-              {pressure} <b>{confidence.contextCounts[pressure]}</b>
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="fa-thread-context-card">
-        <div>
-          <span className="fa-thread-context-card__eyebrow">Confidence vs outcomes</span>
-          <b>{calibrationCopy.headline}</b>
+          </div>
+        </DisclosureSection>
+        <DisclosureSection title="Context pressure">
+          <p>{pressuredReports} of {confidence.reportCount} reports were constrained.</p>
+          <div className="fa-thread-contexts" aria-label="Context pressure distribution">
+            {CONTEXT_PRESSURES.map((pressure) => (
+              <span key={pressure} className={`fa-thread-pill fa-thread-pill--${pressure}`}
+                title={`${pressure} — ${CONTEXT_PRESSURE_HINT[pressure]}`}
+              >
+                {pressure} <b>{confidence.contextCounts[pressure]}</b>
+              </span>
+            ))}
+          </div>
+        </DisclosureSection>
+        <DisclosureSection title="Confidence vs outcomes">
+          <strong>{calibrationCopy.headline}</strong>
           <p>{calibrationCopy.detail}</p>
-        </div>
-      </div>
+          <CovenButton type="button" variant="ghost" density="compact" className="focus-ring" onClick={onOpenTrust}>
+            How trust is scored
+          </CovenButton>
+        </DisclosureSection>
+      </Disclosure>
     </div>
   );
 });
@@ -537,7 +492,7 @@ const ReportLedger = memo(function ReportLedger({ reports }: { reports: ThreadSe
           ))}
         </div>
       </div>
-      <div className="fa-ledger">
+      <div className="fa-ledger focus-ring" role="region" aria-label="Scrollable thread reports" tabIndex={0}>
         <div className="fa-ledger__head" role="row">
           <span>Date</span>
           <span>Thread topic</span>
@@ -605,265 +560,128 @@ function sessionStatusTone(status: string): "run" | "bad" | "done" {
 }
 
 /** Session rows per page in the drill-through list — a pager walks the rest. */
-const SESSIONS_PAGE_SIZE = 6;
+const RECENT_SESSION_LIMIT = 6;
+const HISTORY_BATCH_SIZE = 40;
 
-/**
- * Recent sessions — the tracing spine of the page. Every row is one click
- * from the conversation (`/#chat-<id>`) and one click from the daemon event
- * timeline (trace overlay). A clicked pulse day narrows the list to that day;
- * a pager walks history a page at a time instead of truncating it silently.
- */
-const RecentSessionsBody = memo(function RecentSessionsBody({
-  sessions,
-  selectedDay,
-  onClearDay,
-  onTrace,
-}: {
+type SessionTraceAction = (target: TraceTarget, trigger: HTMLButtonElement) => void;
+
+function sessionDateLabel(key: string | null, now: number): string {
+  if (!key) return "Date unavailable";
+  if (key === sessionDayKey(new Date(now).toISOString())) return "Today";
+  if (key === sessionDayKey(new Date(now - 86_400_000).toISOString())) return "Yesterday";
+  return new Date(key).toLocaleDateString(undefined, {
+    month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+  });
+}
+
+/** Both the summary and history read the same date-scoped chronological feed. */
+function SessionFeed({ sessions, now, onTrace }: {
   sessions: SessionRow[];
-  selectedDay: PulseDay | null;
-  onClearDay: () => void;
-  onTrace: (target: TraceTarget) => void;
+  now: number;
+  onTrace: SessionTraceAction;
 }) {
-  const [page, setPage] = useState(0);
-  const filtered = selectedDay
-    ? sessions.filter((session) => sessionDayKey(session.updated_at) === selectedDay.key)
-    : sessions;
-  const pageCount = Math.max(1, Math.ceil(filtered.length / SESSIONS_PAGE_SIZE));
-  // A day filter or a shrinking list can strand the page past the end.
-  const safePage = Math.min(page, pageCount - 1);
-  useEffect(() => {
-    if (page !== safePage) setPage(safePage);
-  }, [page, safePage]);
-  const shown = filtered.slice(safePage * SESSIONS_PAGE_SIZE, safePage * SESSIONS_PAGE_SIZE + SESSIONS_PAGE_SIZE);
-
-  if (sessions.length === 0) {
-    return (
-      <EmptyState
-        compact
-        icon="ph:terminal-window"
-        headline="No sessions in this window."
-        subtitle="Widen the window, or let this familiar run."
-      />
-    );
+  const groups = new Map<string | null, SessionRow[]>();
+  for (const session of sessions) {
+    const day = sessionDayKey(session.updated_at);
+    const group = groups.get(day);
+    if (group) group.push(session);
+    else groups.set(day, [session]);
   }
-
   return (
-    <div className="fa-sessions">
-      {selectedDay ? (
-        <button
-          type="button"
-          className="fa-day-chip focus-ring"
-          onClick={() => {
-            setPage(0);
-            onClearDay();
-          }}
-          title="Clear the day filter"
-        >
-          {selectedDay.label} · {filtered.length} session{filtered.length === 1 ? "" : "s"}
-          <Icon name="ph:x" width={11} aria-hidden />
-        </button>
-      ) : null}
-      {filtered.length === 0 ? (
-        <EmptyState
-          compact
-          icon="ph:terminal-window"
-          headline={`No sessions on ${selectedDay?.label ?? "that day"}.`}
-          subtitle="Pick another pulse day, or clear the filter."
-        />
-      ) : (
-        <ul className="fa-session-list">
-          {shown.map((session) => {
-            const tone = sessionStatusTone(session.status);
-            return (
-              <li key={session.id} className={`fa-session fa-session--${tone}`}>
-                <span className="fa-session__rail" aria-hidden />
-                <span className="fa-session__main">
-                  <a
-                    className="fa-session__title focus-ring"
-                    href={`/#chat-${encodeURIComponent(session.id)}`}
-                    title="Open this thread in chat"
-                  >
-                    {session.title || session.id}
-                  </a>
-                  <small className="fa-session__meta">
-                    <span className="fa-session__status">{session.status}</span>
-                    <span className="fa-session__harness">{session.harness}</span>
-                    {session.diff ? (
-                      <span className="fa-session__diff">
-                        +{session.diff.additions} −{session.diff.deletions}
+    <div className="fa-session-feed">
+      {[...groups].map(([day, group]) => (
+        <section key={day ?? "undated"} className="fa-session-feed__day">
+          <h3>{sessionDateLabel(day, now)}</h3>
+          <ul className="fa-session-list">
+            {group.map((session) => {
+              const title = session.title?.trim() || session.id;
+              const tone = sessionStatusTone(session.status);
+              return (
+                <li className={`fa-session-item fa-session-item--${tone}`} key={session.id}>
+                  <div className="fa-session-item__head">
+                    <div className="fa-session-item__copy">
+                      <a className="focus-ring" href={`/#chat-${encodeURIComponent(session.id)}`}>{title}</a>
+                      <span className="fa-session-item__meta">
+                        <span>{session.status.replaceAll("_", " ")}</span>
+                        <RelativeTime iso={session.updated_at} />
+                        {session.archived_at ? <span>Archived</span> : null}
                       </span>
-                    ) : (
-                      <span className="fa-session__diff">no diff</span>
-                    )}
-                  </small>
-                </span>
-                <RelativeTime iso={session.updated_at} className="fa-session__time" />
-                <button
-                  type="button"
-                  className="fa-trace-btn focus-ring"
-                  title="Trace this session's daemon events"
-                  aria-label={`Trace ${session.title || session.id}`}
-                  onClick={() => onTrace({ id: session.id, title: session.title })}
-                >
-                  <Icon name="ph:tree-structure" width={12} aria-hidden />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {filtered.length > SESSIONS_PAGE_SIZE ? (
-        <div className="fa-pager">
-          <button
-            type="button"
-            className="fa-pager__btn focus-ring"
-            disabled={safePage === 0}
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
-            aria-label="Previous page of sessions"
-          >
-            <Icon name="ph:caret-left" width={11} aria-hidden />
-            Prev
-          </button>
-          <span className="fa-pager__label">
-            {safePage + 1} / {pageCount}
-          </span>
-          <button
-            type="button"
-            className="fa-pager__btn focus-ring"
-            disabled={safePage >= pageCount - 1}
-            onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-            aria-label="Next page of sessions"
-          >
-            Next
-            <Icon name="ph:caret-right" width={11} aria-hidden />
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-});
-
-/** The full session log — every session in the window, denser than the list
- *  and sorted newest first, with the same trace shortcut on every row. */
-const SessionLog = memo(function SessionLog({
-  sessions,
-  onTrace,
-}: {
-  sessions: SessionRow[];
-  onTrace: (target: TraceTarget) => void;
-}) {
-  if (sessions.length === 0) {
-    return (
-      <EmptyState
-        compact
-        icon="ph:terminal-window"
-        headline="No sessions in this window."
-        subtitle="Widen the window to see more history."
-      />
-    );
-  }
-  const failed = sessions.filter((session) => sessionStatusTone(session.status) === "bad").length;
-  return (
-    <>
-      <div className="fa-ledger">
-        <div className="fa-ledger__head fa-ledger__head--sessions" role="row">
-          <span>#</span>
-          <span>Thread</span>
-          <span>Status</span>
-          <span className="is-num">Diff</span>
-          <span />
-        </div>
-        <div className="fa-ledger__body">
-          {sessions.map((session, index) => {
-            const tone = sessionStatusTone(session.status);
-            return (
-              <div key={session.id} className="fa-ledger__row fa-ledger__row--sessions" role="row">
-                <span className="fa-ledger__n">{index + 1}</span>
-                <span className="fa-ledger__thread">
-                  <a
-                    className="fa-ledger__topic focus-ring"
-                    href={`/#chat-${encodeURIComponent(session.id)}`}
-                    title="Open this thread in chat"
-                  >
-                    {session.title || session.id}
-                  </a>
-                  <RelativeTime iso={session.updated_at} className="fa-ledger__when" />
-                </span>
-                <span className={`fa-ledger__status fa-ledger__status--${tone}`}>{session.status}</span>
-                <span className="is-num fa-ledger__diff">
-                  {session.diff ? `+${session.diff.additions} −${session.diff.deletions}` : "—"}
-                </span>
-                <button
-                  type="button"
-                  className="fa-trace-btn fa-trace-btn--sm focus-ring"
-                  title="Trace this session"
-                  aria-label={`Trace ${session.title || session.id}`}
-                  onClick={() => onTrace({ id: session.id, title: session.title })}
-                >
-                  <Icon name="ph:tree-structure" width={10} aria-hidden />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      <p className="fa-panel__foot">
-        {sessions.length} session{sessions.length === 1 ? "" : "s"} in the window · {sessions.length - failed} completed,{" "}
-        {failed} failed · Trace opens the daemon timeline.
-      </p>
-    </>
-  );
-});
-
-// ─── Stage panels ───────────────────────────────────────────────────────────
-
-/**
- * A two-faced stage panel. Both faces are always mounted so the panel's height
- * is stable across a flip, and `backface-visibility` keeps the hidden one from
- * bleeding through. The head is duplicated per face because the two faces
- * describe different things — a shared head would have to lie about one.
- */
-function FlipPanel({
-  id,
-  flipped,
-  front,
-  back,
-}: {
-  id: string;
-  flipped: boolean;
-  front: ReactNode;
-  back: ReactNode;
-}) {
-  return (
-    <div className="fa-panel-slot" id={id}>
-      <div className={`fa-panel-pivot${flipped ? " is-flipped" : ""}`}>
-        <section className="fa-panel" aria-hidden={flipped}>{front}</section>
-        <section className="fa-panel fa-panel--back" aria-hidden={!flipped}>{back}</section>
-      </div>
+                    </div>
+                    <CovenButton type="button" variant="ghost" density="compact" size="icon"
+                      className="fa-session-item__trace focus-ring" title="View trace" aria-label={`View trace for ${title}`}
+                      onClick={(event) => onTrace({ id: session.id, title: session.title }, event.currentTarget)}
+                    >
+                      <Icon name="ph:tree-structure" width={16} aria-hidden />
+                    </CovenButton>
+                  </div>
+                  <Disclosure summary={<span className="sr-only">Session details</span>} className="fa-session-item__details">
+                    <DisclosureFacts title="Execution" rows={[
+                      { label: "Harness", value: session.harness || "Unreported" },
+                      { label: "Diff", value: session.diff ? `+${session.diff.additions} −${session.diff.deletions}` : "Unreported" },
+                    ]} />
+                  </Disclosure>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
 
-function PanelHead({
-  icon,
-  title,
-  count,
-  children,
-}: {
-  icon: Parameters<typeof Icon>[0]["name"];
-  title: string;
-  count?: ReactNode;
-  children?: ReactNode;
+function RecentSessionsBody({ sessions, selectedDay, now, onClearDay, onTrace }: {
+  sessions: SessionRow[];
+  selectedDay: PulseDay | null;
+  now: number;
+  onClearDay: () => void;
+  onTrace: SessionTraceAction;
 }) {
+  const count = `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}`;
   return (
-    <div className="fa-panel__head">
-      <span className="fa-band-crest" aria-hidden>
-        <Icon name={icon} width={13} />
-      </span>
-      <h2 className="fa-panel__title">{title}</h2>
-      {count !== undefined ? <span className="fa-band-count">{count}</span> : null}
-      {children}
-    </div>
+    <>
+      {selectedDay ? (
+        <button type="button" className="fa-day-chip focus-ring" onClick={onClearDay}
+          aria-label={`Clear activity day filter for ${selectedDay.label}, ${count}`}
+        >
+          {selectedDay.label} · {count}
+          <Icon name="ph:x" width={12} aria-hidden />
+        </button>
+      ) : null}
+      {sessions.length ? (
+        <SessionFeed sessions={sessions.slice(0, RECENT_SESSION_LIMIT)} now={now} onTrace={onTrace} />
+      ) : (
+        <EmptyState compact icon="ph:terminal-window"
+          headline={selectedDay ? `No sessions on ${selectedDay.label}.` : "No sessions in this window."}
+          subtitle={selectedDay ? "Pick another activity day or clear the filter." : "Choose a wider time range to see more history."}
+        />
+      )}
+    </>
+  );
+}
+
+function SessionHistory({ sessions, selectedDay, windowTitle, now, onTrace }: {
+  sessions: SessionRow[];
+  selectedDay: PulseDay | null;
+  windowTitle: string;
+  now: number;
+  onTrace: SessionTraceAction;
+}) {
+  const [limit, setLimit] = useState(HISTORY_BATCH_SIZE);
+  return (
+    <>
+      <p className="fa-evidence-scope">
+        {windowTitle}{selectedDay ? ` · ${selectedDay.label}` : ""} · {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
+      </p>
+      {sessions.length ? <SessionFeed sessions={sessions.slice(0, limit)} now={now} onTrace={onTrace} /> : (
+        <EmptyState compact icon="ph:terminal-window" headline="No sessions in this selection." />
+      )}
+      {sessions.length > limit ? (
+        <CovenButton type="button" variant="ghost" className="focus-ring" onClick={() => setLimit((current) => current + HISTORY_BATCH_SIZE)}>
+          Show more sessions
+        </CovenButton>
+      ) : null}
+    </>
   );
 }
 
@@ -1176,40 +994,6 @@ function RuntimePerformanceSection({
         <h3 className="fa-feedback-group__label">Thumbs feedback</h3>
         <ModelFeedbackSection rollup={rollup} />
       </div>
-    </div>
-  );
-}
-
-// ─── Full-stage overlays ────────────────────────────────────────────────────
-
-/**
- * An overlay that covers the stage but not the dock — the familiar's identity
- * stays on screen while you read its evidence. Focus is trapped and returned;
- * Esc closes.
- */
-function StageOverlay({
-  label,
-  onClose,
-  head,
-  children,
-}: {
-  label: string;
-  onClose: () => void;
-  head: ReactNode;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(true, ref, { onEscape: onClose });
-  return (
-    <div ref={ref} className="fa-overlay" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
-      <div className="fa-overlay__head">
-        {head}
-        <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onClose}>
-          <Icon name="ph:x" width={12} aria-hidden />
-          Close · Esc
-        </CovenButton>
-      </div>
-      <div className="fa-overlay__body">{children}</div>
     </div>
   );
 }
@@ -1992,44 +1776,15 @@ function RenownModal({
   );
 }
 
-// ─── Needs-attention actions ────────────────────────────────────────────────
+type Overlay = "signals" | "model" | "reports" | "sessions";
 
-const ACTION_SEV_RANK: Record<SelfHealRequest["severity"], number> = { crit: 0, warn: 1, info: 2 };
+const OVERLAY_TITLES: Record<Overlay, string> = {
+  signals: "Thread signals",
+  model: "Runtime performance",
+  reports: "Thread reports",
+  sessions: "Session history",
+};
 
-/**
- * Prioritized "do this next" list, derived from the same real heal requests
- * the strip shows (severity-first). Each action re-opens the request's action
- * modal, so the dock and the strip stay one behavior.
- */
-function deriveNextActions(healRequests: SelfHealRequest[]): DockAction[] {
-  return [...healRequests]
-    .sort((a, b) => ACTION_SEV_RANK[a.severity] - ACTION_SEV_RANK[b.severity])
-    .slice(0, 4)
-    .map((request) => ({
-      key: request.id,
-      label: request.suggestedAction || HEAL_ACTION_LABEL[request.actionKind],
-      why: request.detail,
-      sev: request.severity,
-      request,
-    }));
-}
-
-// ─── The workbench ──────────────────────────────────────────────────────────
-
-type DeepDive = "signals" | "model" | null;
-type Overlay = "signals" | "model" | null;
-
-/**
- * Familiar analytics, as a workbench rather than a scroll.
- *
- * The left dock is the claim — who this familiar is, its renown, its trust
- * score, what needs attention, and whether its contract holds. The stage to its
- * right is the evidence: a lens + window that scope everything below them, the
- * headline stats, the open self-heal queue, and the two panels that flip
- * between a summary and the raw ledger behind it. Deep dives (thread signals,
- * model performance) open over the stage so the dock — the identity you are
- * reading about — never leaves the screen.
- */
 export function FamiliarAnalyticsContent({
   model,
   onRefresh,
@@ -2052,12 +1807,12 @@ export function FamiliarAnalyticsContent({
   const now = useMemo(() => Date.now(), [windowId, model]);
 
   // ── Panels + overlays ────────────────────────────────────────────────────
-  const [dockCollapsed, setDockCollapsed] = useState(false);
-  const [confidenceFlipped, setConfidenceFlipped] = useState(false);
-  const [sessionsFlipped, setSessionsFlipped] = useState(false);
   const [pulseOpen, setPulseOpen] = useState(false);
-  const [deepDive, setDeepDive] = useState<DeepDive>(null);
-  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const overlayTrigger = useRef<HTMLElement | null>(null);
+  const traceTrigger = useRef<HTMLButtonElement | null>(null);
+  const sessionHeading = useRef<HTMLHeadingElement | null>(null);
+  const activityTrigger = useRef<HTMLButtonElement | null>(null);
   const [trustOpen, setTrustOpen] = useState(false);
   const [renownOpen, setRenownOpen] = useState(false);
   const [contractOpen, setContractOpen] = useState(false);
@@ -2074,20 +1829,6 @@ export function FamiliarAnalyticsContent({
   useEffect(() => {
     const ms = timeToFirstReplyMs();
     setTimeToFirstReply(ms === null ? null : formatTimeToFirstReply(ms));
-  }, []);
-
-  // The tablet band folds the dock through real state, because the rail is a
-  // different tree — CSS alone can't hide a branch that isn't rendered. It is a
-  // BAND, not a ceiling: below 900px the frame stacks into a page and the rail
-  // has nothing to save, so the full dock comes back rather than stretching a
-  // column of icon buttons across the width.
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(min-width: 901px) and (max-width: 1180px)");
-    const apply = () => setDockCollapsed(query.matches);
-    apply();
-    query.addEventListener("change", apply);
-    return () => query.removeEventListener("change", apply);
   }, []);
 
   // ── Derived data ─────────────────────────────────────────────────────────
@@ -2145,7 +1886,9 @@ export function FamiliarAnalyticsContent({
     () => allHealRequests.filter((request) => matchesLens(request, lens)),
     [allHealRequests, lens],
   );
-  const nextActions = useMemo(() => deriveNextActions(healRequests), [healRequests]);
+  const scopedSessions = useMemo(() => selectedDay
+    ? windowSessions.filter((session) => sessionDayKey(session.updated_at) === selectedDay.key)
+    : windowSessions, [selectedDay, windowSessions]);
 
   const reviewQueue = useMemo(
     () => threadSignalsAggregate ? buildThreadSignalReviewQueue(threadSignalsAggregate) : [],
@@ -2165,6 +1908,7 @@ export function FamiliarAnalyticsContent({
       announce("No source thread is available for this request.");
       return;
     }
+    traceTrigger.current = null;
     setTraceTarget({
       id: request.traceSessionId,
       title: request.traceThreadTitle ?? request.title,
@@ -2209,461 +1953,236 @@ export function FamiliarAnalyticsContent({
     );
   }, [announce, familiarName, model.contractReport, model.familiarId]);
 
-  const handleSelectDay = useCallback((day: PulseDay) => {
-    setSelectedDay((prev) => (prev?.key === day.key ? null : day));
-    setSessionsFlipped(false);
+  const focusSessions = useCallback(() => {
+    requestAnimationFrame(() => {
+      sessionHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+      sessionHeading.current?.focus({ preventScroll: true });
+    });
   }, []);
 
-  const resetScope = useCallback(() => {
-    setLens(DEFAULT_LENS);
-    setWindowId(DEFAULT_WINDOW);
+  const handleSelectDay = useCallback((day: PulseDay) => {
+    setSelectedDay((prev) => (prev?.key === day.key ? null : day));
+    setPulseOpen(false);
+    focusSessions();
+  }, [focusSessions]);
+
+  const closeActivity = useCallback(() => {
+    setPulseOpen(false);
+    activityTrigger.current?.focus({ preventScroll: true });
   }, []);
+
+  const toggleActivity = useCallback(() => setPulseOpen((previous) => !previous), []);
 
   const pickProperty = useCallback((property: FamiliarProperty) => {
     setActiveProperty((prev) => (prev === property ? null : property));
   }, []);
-  // From the dock, a property opens the one contract dialog at that property.
-  const openContractAt = useCallback((property: FamiliarProperty) => {
-    setActiveProperty(property);
-    setPulseOpen(false);
-    setContractOpen(true);
-  }, []);
 
-  // A full-stage overlay is the top layer: it retires the anchored contract
-  // panel and the pulse first, so two focus traps can never be live at once.
-  const openOverlay = useCallback((next: Exclude<Overlay, null>) => {
-    setContractOpen(false);
-    setPulseOpen(false);
-    setDeepDive(null);
+  const openOverlay = useCallback((next: Overlay, trigger?: HTMLElement) => {
+    overlayTrigger.current = trigger ?? (document.activeElement as HTMLElement | null);
     setOverlay(next);
   }, []);
 
-  // Esc unwinds the stack one layer at a time: the innermost open thing first.
-  // Modal/StageOverlay own their own Esc; this covers the lighter panels.
+  const openSessionTrace = useCallback((target: TraceTarget, trigger?: HTMLButtonElement) => {
+    traceTrigger.current = trigger ?? null;
+    setTraceTarget(target);
+  }, []);
+
   useEffect(() => {
+    if (!pulseOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (deepDive) setDeepDive(null);
-      else if (pulseOpen) setPulseOpen(false);
+      if (event.key === "Escape" && !document.querySelector('[aria-modal="true"]')) closeActivity();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [deepDive, pulseOpen]);
+  }, [closeActivity, pulseOpen]);
 
   const windowTitle = ANALYTICS_WINDOWS.find((entry) => entry.id === windowId)?.title ?? "";
   const errors = model.errors;
 
   return (
-    <div className="fa-frame">
-      {chatLaunchError ? (
-        <div className="fa-error-band" role="alert">{chatLaunchError}</div>
-      ) : null}
-      <FamiliarAnalyticsDock
+    <div className="fa-dashboard">
+      <FamiliarAnalyticsOverview
         model={model}
         confidence={windowConfidence}
         healRequestCount={allHealRequests.length}
-        actions={nextActions}
-        contractReport={model.contractReport}
-        activeProperty={contractOpen ? activeProperty : null}
-        onPickProperty={openContractAt}
-        collapsed={dockCollapsed}
-        onToggleCollapsed={() => setDockCollapsed((prev) => !prev)}
+        sessionCount={windowSessions.length}
         onRefresh={onRefresh}
         refreshing={refreshing}
-        onOpenTrust={() => setTrustOpen(true)}
-        onOpenRenown={() => setRenownOpen(true)}
-        onOpenSignals={() => openOverlay("signals")}
-        onOpenModel={() => openOverlay("model")}
-        onAction={openAction}
-        onReviewContract={reviewContract}
-        onExpandContract={() => { setPulseOpen(false); setContractOpen((prev) => !prev); }}
-        contractExpanded={contractOpen}
-      />
+      >
+        <ScopeBar window={windowId} onWindow={setWindowId} />
+        <CovenButton ref={activityTrigger} type="button" variant="ghost" className="focus-ring"
+          aria-expanded={pulseOpen} aria-label={pulseOpen ? "Collapse the activity detail" : "Expand the activity detail"}
+          onClick={toggleActivity}
+        >
+          <Icon name="ph:chart-line-up" width={16} aria-hidden /> Activity
+        </CovenButton>
+        {criticalCount > 0 ? (
+          <a className="fa-urgent-link focus-ring" href="#fa-self-heal">
+            {criticalCount} critical {criticalCount === 1 ? "request" : "requests"}
+          </a>
+        ) : null}
+      </FamiliarAnalyticsOverview>
 
-      <div className="fa-stage">
-        <ScopeBar
-          lens={lens}
-          window={windowId}
-          onLens={setLens}
-          onWindow={setWindowId}
-          onReset={resetScope}
-          healRequests={allHealRequests}
-          sessionCount={windowSessions.length}
-          reportCount={windowReports.length}
-        />
+      {chatLaunchError ? <div className="fa-error-band" role="alert">{chatLaunchError}</div> : null}
+      {errors.length > 0 && !errorDismissed ? (
+        <div className="fa-error-band" role="alert">
+          <Icon name="ph:warning-circle" width={15} aria-hidden />
+          <span className="fa-error-band__body">
+            <b>Analytics partially unavailable</b>
+            <span>{errors.join(" · ")}</span>
+          </span>
+          {onRefresh ? (
+            <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onRefresh} disabled={refreshing}>
+              Retry
+            </CovenButton>
+          ) : null}
+          <CovenButton variant="ghost" density="compact" size="icon" type="button" className="fa-icon-btn focus-ring"
+            aria-label="Dismiss" onClick={() => setErrorDismissed(true)}
+          >
+            <Icon name="ph:x" width={12} aria-hidden />
+          </CovenButton>
+        </div>
+      ) : null}
 
-        <StatBand
-          model={model}
-          sessions={windowSessions}
-          now={now}
-          windowDays={windowSpec.days}
-          healRequests={healRequests}
-          reportCount={windowReports.length}
-          outcomes={outcomeCounts}
-          queueCount={reviewQueue.length}
-          pulseOpen={pulseOpen}
-          onTogglePulse={() => setPulseOpen((prev) => !prev)}
-          onOpenSignals={() => openOverlay("signals")}
+      {pulseOpen ? (
+        <PulseOverlay
+          pulse={model.sessionPulse}
+          lattice={model.activityLattice}
+          lastActive={model.growthReport?.lastActiveAt ?? model.recentSessions[0]?.updated_at ?? null}
+          streakDays={model.progression?.streakDays ?? 0}
+          onClose={closeActivity}
           onSelectDay={handleSelectDay}
           selectedDayKey={selectedDay?.key ?? null}
         />
+      ) : null}
 
-        <SelfHealStrip
-          requests={healRequests}
-          totalRequests={allHealRequests.length}
-          onInspect={openAction}
-          onTrace={traceRequest}
-          onViewAll={() => setBoardOpen(true)}
-        />
-
-        <div className="fa-stage-grid">
-          <FlipPanel
-            id="fa-confidence"
-            flipped={confidenceFlipped}
-            front={
-              <>
-                <PanelHead
-                  icon="ph:chart-line-up"
-                  title="Confidence from thread analysis"
-                  count={
-                    windowConfidence.hasData
-                      ? `${windowConfidence.reportCount} report${windowConfidence.reportCount === 1 ? "" : "s"}`
-                      : "no reports"
-                  }
-                >
-                  <CovenButton
-                    variant="ghost"
-                    density="compact"
-                    type="button"
-                    className="fa-ghost-btn focus-ring"
-                    onClick={() => setConfidenceFlipped(true)}
-                    title="Flip to every report"
-                  >
-                    Ledger
-                    <Icon name="ph:table" width={11} aria-hidden />
-                  </CovenButton>
-                </PanelHead>
-                <div className="fa-panel__body">
-                  <ThreadAnalysisBody
-                    confidence={windowConfidence}
-                    trends={windowSignalTrends}
-                    familiar={model.familiar}
-                    calibration={outcomeCalibration}
-                    onSelfReportEnabled={onRefresh}
-                  />
-                </div>
-              </>
-            }
-            back={
-              <>
-                <PanelHead
-                  icon="ph:table"
-                  title="All thread reports"
-                  count={`${windowReports.length} · ${windowTitle.toLowerCase()}`}
-                >
-                  <CovenButton
-                    variant="ghost"
-                    density="compact"
-                    type="button"
-                    className="fa-ghost-btn focus-ring"
-                    onClick={() => setConfidenceFlipped(false)}
-                    title="Back to the summary"
-                  >
-                    <Icon name="ph:arrow-u-up-left" width={11} aria-hidden />
-                    Summary
-                  </CovenButton>
-                </PanelHead>
-                <div className="fa-panel__body">
-                  <ReportLedger reports={windowReports} />
-                </div>
-              </>
-            }
+      <div className="fa-dashboard__grid">
+        <section className="fa-dashboard-card" id="fa-confidence" aria-labelledby="fa-confidence-heading">
+          <h2 id="fa-confidence-heading">Confidence from thread analysis</h2>
+          <ThreadAnalysisBody
+            confidence={windowConfidence}
+            trends={windowSignalTrends}
+            familiar={model.familiar}
+            calibration={outcomeCalibration}
+            onSelfReportEnabled={onRefresh}
+            onOpenTrust={() => setTrustOpen(true)}
           />
-
-          <FlipPanel
-            id="fa-sessions"
-            flipped={sessionsFlipped}
-            front={
-              <>
-                <PanelHead
-                  icon="ph:terminal-window"
-                  title="Recent sessions"
-                  count={`${windowSessions.length} in window`}
-                >
-                  <CovenButton
-                    variant="ghost"
-                    density="compact"
-                    type="button"
-                    className="fa-ghost-btn focus-ring"
-                    onClick={() => setSessionsFlipped(true)}
-                    title="Flip to the full session log"
-                  >
-                    Log
-                    <Icon name="ph:table" width={11} aria-hidden />
-                  </CovenButton>
-                </PanelHead>
-                <div className="fa-panel__body">
-                  <RecentSessionsBody
-                    sessions={windowSessions}
-                    selectedDay={selectedDay}
-                    onClearDay={() => setSelectedDay(null)}
-                    onTrace={setTraceTarget}
-                  />
-                </div>
-              </>
-            }
-            back={
-              <>
-                <PanelHead
-                  icon="ph:table"
-                  title="Session log"
-                  count={`${windowSessions.length} · ${windowTitle.toLowerCase()}`}
-                >
-                  <CovenButton
-                    variant="ghost"
-                    density="compact"
-                    type="button"
-                    className="fa-ghost-btn focus-ring"
-                    onClick={() => setSessionsFlipped(false)}
-                    title="Back to the recent list"
-                  >
-                    <Icon name="ph:arrow-u-up-left" width={11} aria-hidden />
-                    Recent
-                  </CovenButton>
-                </PanelHead>
-                <div className="fa-panel__body">
-                  <SessionLog sessions={windowSessions} onTrace={setTraceTarget} />
-                </div>
-              </>
-            }
+          <CovenButton type="button" variant="ghost" className="fa-card-action focus-ring" aria-haspopup="dialog"
+            onClick={(event) => openOverlay("reports", event.currentTarget)}
+          >
+            View thread reports <Icon name="ph:arrow-up-right" width={14} aria-hidden />
+          </CovenButton>
+        </section>
+        <section className="fa-dashboard-card" id="fa-sessions" aria-labelledby="fa-sessions-heading">
+          <h2 id="fa-sessions-heading" tabIndex={-1} ref={sessionHeading}>Recent sessions</h2>
+          <RecentSessionsBody
+            sessions={scopedSessions}
+            selectedDay={selectedDay}
+            now={now}
+            onClearDay={() => { setSelectedDay(null); focusSessions(); }}
+            onTrace={openSessionTrace}
           />
-        </div>
-
-        {errors.length > 0 && !errorDismissed ? (
-          <div className="fa-error-band" role="alert">
-            <Icon name="ph:warning-circle" width={15} aria-hidden />
-            <span className="fa-error-band__body">
-              <b>Analytics partially unavailable</b>
-              <span>{errors.join(" · ")} — everything else is from the last good read.</span>
-            </span>
-            {onRefresh ? (
-              <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onRefresh} disabled={refreshing}>
-                <Icon name="ph:arrows-clockwise-bold" width={12} aria-hidden />
-                Retry
-              </CovenButton>
-            ) : null}
-            <CovenButton
-              variant="ghost"
-              density="compact"
-              size="icon"
-              type="button"
-              className="fa-icon-btn focus-ring"
-              aria-label="Dismiss"
-              onClick={() => setErrorDismissed(true)}
-            >
-              <Icon name="ph:x" width={12} aria-hidden />
-            </CovenButton>
-          </div>
-        ) : null}
-
-        <div className="fa-foot">
-          <span className="fa-foot__legend">
-            <span className="fa-scope__crest fa-scope__crest--plain" aria-hidden>
-              <Icon name="ph:magnifying-glass" width={13} />
-            </span>
-            Deep dives
-          </span>
-          <button
-            type="button"
-            className={`fa-foot__btn${deepDive === "signals" ? " is-open" : ""} focus-ring`}
-            aria-expanded={deepDive === "signals"}
-            onClick={() => setDeepDive((prev) => (prev === "signals" ? null : "signals"))}
+          <CovenButton type="button" variant="ghost" className="fa-card-action focus-ring" aria-haspopup="dialog"
+            onClick={(event) => openOverlay("sessions", event.currentTarget)}
           >
-            <Icon name="ph:waveform-bold" width={13} aria-hidden />
-            <b>Thread signals</b>
-            <span className="fa-band-count">
-              {windowReports.length} · {reviewQueue.length} queued
-            </span>
-            <Icon name="ph:caret-up" className="fa-foot__caret" width={11} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={`fa-foot__btn${deepDive === "model" ? " is-open" : ""} focus-ring`}
-            aria-expanded={deepDive === "model"}
-            onClick={() => setDeepDive((prev) => (prev === "model" ? null : "model"))}
-          >
-            <Icon name="ph:chart-bar" width={13} aria-hidden />
-            <b>Runtime performance</b>
-            <span className="fa-band-count">
-              {model.executionAnalytics?.windows[windowId].attempts ?? 0} {COUNT_LABELS.runtimeAttempts.toLowerCase()}
-            </span>
-            <Icon name="ph:caret-up" className="fa-foot__caret" width={11} aria-hidden />
-          </button>
-          <span className="fa-foot__meta">
-            {updatedAt ? <>Updated <RelativeTime iso={updatedAt} /></> : "Not loaded yet"}
-            {timeToFirstReply ? <> · first reply {timeToFirstReply} after first open</> : null}
-          </span>
-        </div>
+            View all sessions <Icon name="ph:arrow-up-right" width={14} aria-hidden />
+          </CovenButton>
+        </section>
+      </div>
 
-        {pulseOpen ? (
-          <PulseOverlay
-            pulse={model.sessionPulse}
-            lattice={model.activityLattice}
-            lastActive={model.growthReport?.lastActiveAt ?? model.recentSessions[0]?.updated_at ?? null}
-            streakDays={model.progression?.streakDays ?? 0}
-            onClose={() => setPulseOpen(false)}
+      <div className="fa-dashboard-destinations" role="group" aria-label="More analytics">
+        <CovenButton type="button" variant="ghost" className="focus-ring" aria-haspopup="dialog"
+          onClick={() => { setActiveProperty(null); setContractOpen(true); }}
+        >
+          <Icon name="ph:file-text" width={16} aria-hidden /> Contract
+        </CovenButton>
+        <CovenButton type="button" variant="ghost" className="focus-ring" aria-haspopup="dialog" onClick={() => setRenownOpen(true)}>
+          <Icon name="ph:trophy-fill" width={16} aria-hidden /> Renown
+        </CovenButton>
+        <CovenButton type="button" variant="ghost" className="focus-ring" aria-haspopup="dialog"
+          onClick={(event) => openOverlay("signals", event.currentTarget)}
+        >
+          <Icon name="ph:waveform-bold" width={16} aria-hidden /> Thread signals
+        </CovenButton>
+        <CovenButton type="button" variant="ghost" className="focus-ring" aria-haspopup="dialog"
+          onClick={(event) => openOverlay("model", event.currentTarget)}
+        >
+          <Icon name="ph:chart-bar" width={16} aria-hidden /> Runtime performance
+        </CovenButton>
+      </div>
+
+
+      <SelfHealStrip
+        requests={healRequests}
+        totalRequests={allHealRequests.length}
+        lens={lens}
+        onLens={setLens}
+        onInspect={openAction}
+        onTrace={traceRequest}
+        onViewAll={() => setBoardOpen(true)}
+      />
+
+      <Disclosure summary="More metrics">
+        <DisclosureSection>
+          <StatBand
+            model={model}
+            sessions={windowSessions}
+            now={now}
+            windowDays={windowSpec.days}
+            healRequests={allHealRequests}
+            reportCount={windowReports.length}
+            outcomes={outcomeCounts}
+            queueCount={reviewQueue.length}
+            pulseOpen={pulseOpen}
+            onTogglePulse={toggleActivity}
+            onOpenSignals={() => openOverlay("signals")}
             onSelectDay={handleSelectDay}
             selectedDayKey={selectedDay?.key ?? null}
           />
-        ) : null}
+        </DisclosureSection>
+      </Disclosure>
 
-        {deepDive === "signals" ? (
-          <div className="fa-foot-panel">
-            <div className="fa-foot-panel__head">
-              <Icon name="ph:waveform-bold" width={14} aria-hidden />
-              <b>Thread signals — summary</b>
-              <span className="fa-band-count">
-                {reviewQueue.length} queued · {windowReports.length} report
-                {windowReports.length === 1 ? "" : "s"}
-              </span>
-              <CovenButton variant="primary" density="compact" type="button" className="fa-primary-btn focus-ring" onClick={() => openOverlay("signals")}>
-                Open full view
-                <Icon name="ph:arrow-up-right" width={11} aria-hidden />
-              </CovenButton>
-              <CovenButton
-                variant="ghost"
-                density="compact"
-                size="icon"
-                type="button"
-                className="fa-icon-btn focus-ring"
-                aria-label="Collapse summary"
-                onClick={() => setDeepDive(null)}
-              >
-                <Icon name="ph:caret-down" width={12} aria-hidden />
-              </CovenButton>
+      <p className="fa-dashboard__freshness">
+        {updatedAt ? <>Updated <RelativeTime iso={updatedAt} /></> : "Not loaded yet"}
+        {timeToFirstReply ? <> · first reply {timeToFirstReply} after first open</> : null}
+      </p>
+
+      {overlay ? (
+        <Modal open wide breadcrumb={[OVERLAY_TITLES[overlay]]} onClose={() => setOverlay(null)} returnFocusTo={overlayTrigger}>
+          {overlay === "reports" ? (
+            <div className="fa-report-evidence">
+              <p className="fa-evidence-scope">{windowTitle}</p>
+              <ReportLedger reports={windowReports} />
             </div>
-            {threadSignalsAggregate ? (
-              <div className="fa-foot-panel__stats">
-                <span className={`fa-pulse-stat fa-pulse-stat--${threadSignalsAggregate.persistentBlockers.length > 0 ? "bad" : "zero"}`}>
-                  <b>{threadSignalsAggregate.persistentBlockers.length}</b>
-                  <span>Persistent blockers</span>
-                  <small>repeat walls to clear</small>
-                </span>
-                <span className={`fa-pulse-stat fa-pulse-stat--${threadSignalsAggregate.skillsNeedingAccess.length > 0 ? "warn" : "zero"}`}>
-                  <b>{threadSignalsAggregate.skillsNeedingAccess.length}</b>
-                  <span>Skill access</span>
-                  <small>install or map</small>
-                </span>
-                <span className={`fa-pulse-stat fa-pulse-stat--${threadSignalsAggregate.skillsNeedingClarity.length > 0 ? "warn" : "zero"}`}>
-                  <b>{threadSignalsAggregate.skillsNeedingClarity.length}</b>
-                  <span>Skill clarity</span>
-                  <small>definitions to write</small>
-                </span>
-                <span className={`fa-pulse-stat fa-pulse-stat--${threadSignalsAggregate.capabilitiesLacking.length > 0 ? "warn" : "zero"}`}>
-                  <b>{threadSignalsAggregate.capabilitiesLacking.length}</b>
-                  <span>Capability gaps</span>
-                  <small>missing tools</small>
-                </span>
-              </div>
-            ) : (
-              <p className="fa-panel__foot">No thread self-reports yet — nothing to summarize.</p>
-            )}
-          </div>
-        ) : null}
-
-        {deepDive === "model" ? (
-          <div className="fa-foot-panel">
-            <div className="fa-foot-panel__head">
-              <Icon name="ph:chart-bar" width={14} aria-hidden />
-              <b>Runtime performance — summary</b>
-              <span className="fa-band-hint">
-                measured execution metadata with explicit coverage
-              </span>
-              <CovenButton variant="primary" density="compact" type="button" className="fa-primary-btn focus-ring" onClick={() => openOverlay("model")}>
-                Open full view
-                <Icon name="ph:arrow-up-right" width={11} aria-hidden />
-              </CovenButton>
-              <CovenButton
-                variant="ghost"
-                density="compact"
-                size="icon"
-                type="button"
-                className="fa-icon-btn focus-ring"
-                aria-label="Collapse summary"
-                onClick={() => setDeepDive(null)}
-              >
-                <Icon name="ph:caret-down" width={12} aria-hidden />
-              </CovenButton>
-            </div>
-            <RuntimePerformanceSection
-              analytics={model.executionAnalytics}
-              rollup={model.modelFeedback}
-              windowId={windowId}
-              now={now}
-              onTrace={setTraceTarget}
+          ) : null}
+          {overlay === "sessions" ? (
+            <SessionHistory sessions={scopedSessions} selectedDay={selectedDay} windowTitle={windowTitle} now={now} onTrace={openSessionTrace} />
+          ) : null}
+          {overlay === "signals" ? <ThreadSignalsSection familiarId={model.familiarId} reports={windowReports} /> : null}
+          {overlay === "model" ? (
+            <RuntimePerformanceSection analytics={model.executionAnalytics} rollup={model.modelFeedback}
+              windowId={windowId} now={now} onTrace={openSessionTrace}
             />
-          </div>
-        ) : null}
+          ) : null}
+        </Modal>
+      ) : null}
 
-        {overlay === "signals" ? (
-          <StageOverlay
-            label="Thread signals"
-            onClose={() => setOverlay(null)}
-            head={
-              <>
-                <h2 className="fa-overlay__title">Thread signals</h2>
-                <span className="fa-band-count">
-                  {windowReports.length} report{windowReports.length === 1 ? "" : "s"} ·{" "}
-                  {reviewQueue.length} queued
-                </span>
-                <span className="fa-band-hint">covers the stage — the dock stays put</span>
-              </>
-            }
-          >
-            <ThreadSignalsSection familiarId={model.familiarId} reports={windowReports} />
-          </StageOverlay>
-        ) : null}
+      {contractOpen ? model.contractReport ? (
+        <ContractPanel report={model.contractReport} activeProperty={activeProperty} onPickProperty={pickProperty}
+          onReview={reviewContract} onClose={() => setContractOpen(false)} criticalCount={criticalCount}
+        />
+      ) : (
+        <Modal open breadcrumb={["Contract"]} onClose={() => setContractOpen(false)}>
+          <EmptyState compact icon="ph:file-text" headline="Contract unavailable." subtitle="Refresh analytics to check again." />
+        </Modal>
+      ) : null}
 
-        {overlay === "model" ? (
-          <StageOverlay
-            label="Runtime performance"
-            onClose={() => setOverlay(null)}
-            head={
-              <>
-                <h2 className="fa-overlay__title">Runtime performance</h2>
-                <span className="fa-band-count">
-                  {model.executionAnalytics?.windows[windowId].attempts ?? 0} {COUNT_LABELS.runtimeAttempts.toLowerCase()}
-                </span>
-                <span className="fa-band-hint">
-                  local metadata only — unreported fields stay absent
-                </span>
-              </>
-            }
-          >
-            <RuntimePerformanceSection
-              analytics={model.executionAnalytics}
-              rollup={model.modelFeedback}
-              windowId={windowId}
-              now={now}
-              onTrace={setTraceTarget}
-            />
-          </StageOverlay>
-        ) : null}
-
-        {contractOpen && model.contractReport ? (
-          <ContractPanel
-            report={model.contractReport}
-            activeProperty={activeProperty}
-            onPickProperty={pickProperty}
-            onReview={reviewContract}
-            onClose={() => setContractOpen(false)}
-            criticalCount={criticalCount}
-          />
-        ) : null}
-      </div>
-
-      {renownOpen && model.progression ? (
+      {renownOpen ? model.progression ? (
         <RenownModal progression={model.progression} onClose={() => setRenownOpen(false)} />
+      ) : (
+        <Modal open breadcrumb={["Renown"]} onClose={() => setRenownOpen(false)}>
+          <EmptyState compact icon="ph:trophy-fill" headline="Renown unavailable." subtitle="Refresh analytics to check again." />
+        </Modal>
       ) : null}
 
       {trustOpen ? (
@@ -2694,7 +2213,7 @@ export function FamiliarAnalyticsContent({
       ) : null}
 
       {traceTarget ? (
-        <SessionTraceOverlay target={traceTarget} onClose={() => setTraceTarget(null)} />
+        <SessionTraceOverlay target={traceTarget} returnFocusTo={traceTrigger} onClose={() => setTraceTarget(null)} />
       ) : null}
     </div>
   );

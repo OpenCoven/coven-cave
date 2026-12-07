@@ -4,7 +4,6 @@ import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ANALYTICS_WINDOWS,
-  DEFAULT_WINDOW,
   deriveScopedActivityCadence,
   type WindowId,
 } from "@/lib/analytics-window";
@@ -37,108 +36,53 @@ export function matchesLens(request: SelfHealRequest, lens: LensId): boolean {
   }
 }
 
-const LENS_DEFS: { id: LensId; label: string; icon: Parameters<typeof Icon>[0]["name"]; title: string }[] = [
-  { id: "all", label: "Everything", icon: "ph:squares-four", title: "No filter — the whole picture" },
-  { id: "crit", label: "Critical", icon: "ph:warning-circle", title: "Only critical requests" },
-  { id: "contract", label: "Contract", icon: "ph:file-text", title: "Contract and ward.toml work only" },
-  { id: "skills", label: "Skills", icon: "ph:sparkle", title: "Skill access gaps only" },
+const LENS_DEFS: { id: LensId; label: string }[] = [
+  { id: "all", label: "All requests" },
+  { id: "crit", label: "Critical" },
+  { id: "contract", label: "Contract" },
+  { id: "skills", label: "Skills" },
 ];
 
-/**
- * The stage's scope bar: one lens and one time window applied to everything
- * below it. Both chips carry live counts so the reader can see what a lens
- * would narrow to before spending a click on it, and Reset only appears once
- * the scope is actually off its default.
- */
+/** The page range is independent of the local self-heal and activity filters. */
 export const ScopeBar = memo(function ScopeBar({
-  lens,
   window: windowId,
-  onLens,
   onWindow,
-  onReset,
-  healRequests,
-  sessionCount,
-  reportCount,
 }: {
-  lens: LensId;
   window: WindowId;
-  onLens: (lens: LensId) => void;
   onWindow: (window: WindowId) => void;
-  onReset: () => void;
-  healRequests: SelfHealRequest[];
-  sessionCount: number;
-  reportCount: number;
 }) {
-  const active = lens !== DEFAULT_LENS || windowId !== DEFAULT_WINDOW;
-  const windowTitle = ANALYTICS_WINDOWS.find((entry) => entry.id === windowId)?.title ?? "";
-  const scoped = healRequests.filter((request) => matchesLens(request, lens)).length;
-  const summary = lens === DEFAULT_LENS
-    ? `${sessionCount} session${sessionCount === 1 ? "" : "s"} · ${reportCount} report${reportCount === 1 ? "" : "s"} · ${windowTitle.toLowerCase()}`
-    : `${scoped} of ${healRequests.length} requests · ${sessionCount} session${sessionCount === 1 ? "" : "s"} · ${windowTitle.toLowerCase()}`;
+  const title = ANALYTICS_WINDOWS.find((entry) => entry.id === windowId)?.title;
   return (
-    <div className="fa-scope" role="group" aria-label="Analytics scope">
-      <span className="fa-scope__legend">
-        <span className="fa-scope__crest" aria-hidden>
-          <Icon name="ph:funnel" width={13} />
-        </span>
-        Lens
-      </span>
-      <div className="fa-scope__chips">
-        {LENS_DEFS.map((def) => (
-          <button
-            key={def.id}
-            type="button"
-            className={`fa-chip fa-chip--${def.id}${lens === def.id ? " is-active" : ""} focus-ring`}
-            aria-pressed={lens === def.id}
-            title={def.title}
-            onClick={() => onLens(def.id)}
-          >
-            <span className="fa-chip__rail" aria-hidden />
-            <Icon name={def.icon} width={13} aria-hidden />
-            {def.label}
-            <b className="fa-chip__n">
-              {def.id === "all"
-                ? healRequests.length
-                : healRequests.filter((request) => matchesLens(request, def.id)).length}
-            </b>
-          </button>
-        ))}
-      </div>
-      <span className="fa-scope__rule" aria-hidden />
-      <span className="fa-scope__legend">
-        <span className="fa-scope__crest fa-scope__crest--plain" aria-hidden>
-          <Icon name="ph:clock-counter-clockwise" width={13} />
-        </span>
-        Window
-      </span>
+    <div className="fa-overview-range">
+      <span>{title}</span>
       <div className="fa-segmented" role="group" aria-label="Time window">
         {ANALYTICS_WINDOWS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
+          <button key={entry.id} type="button"
             className={`fa-segmented__btn${windowId === entry.id ? " is-active" : ""} focus-ring`}
-            aria-pressed={windowId === entry.id}
-            title={entry.title}
+            aria-pressed={windowId === entry.id} aria-label={entry.title}
             onClick={() => onWindow(entry.id)}
           >
             {entry.label}
           </button>
         ))}
       </div>
-      <span className="fa-scope__rule" aria-hidden />
-      <span className={`fa-scope__summary fa-scope__summary--${lens}`}>
-        <i aria-hidden />
-        {summary}
-      </span>
-      {active ? (
-        <button type="button" className="fa-scope__reset focus-ring" onClick={onReset} title="Reset lens and window">
-          <Icon name="ph:arrow-counter-clockwise" width={12} aria-hidden />
-          Reset
-        </button>
-      ) : null}
     </div>
   );
 });
+
+function HealFilters({ lens, onLens }: { lens: LensId; onLens: (lens: LensId) => void }) {
+  return (
+    <div className="fa-scope__chips" role="group" aria-label="Filter self-heal requests">
+      {LENS_DEFS.map(({ id, label }) => (
+        <button key={id} type="button" className={`fa-chip focus-ring${lens === id ? " is-active" : ""}`}
+          aria-pressed={lens === id} onClick={() => onLens(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 // ─── Stat band: three flip cards, a signals entry, and the pulse ─────────────
 
@@ -538,6 +482,8 @@ const HEAL_PAGE_SIZE = 5;
 export const SelfHealStrip = memo(function SelfHealStrip({
   requests,
   totalRequests,
+  lens,
+  onLens,
   onInspect,
   onTrace,
   onViewAll,
@@ -545,6 +491,8 @@ export const SelfHealStrip = memo(function SelfHealStrip({
   requests: SelfHealRequest[];
   /** Unscoped total, so the header can say "6 of 11" under a lens. */
   totalRequests: number;
+  lens: LensId;
+  onLens: (lens: LensId) => void;
   onInspect: (request: SelfHealRequest) => void;
   onTrace: (request: SelfHealRequest) => void;
   onViewAll: () => void;
@@ -613,7 +561,7 @@ export const SelfHealStrip = memo(function SelfHealStrip({
 
   if (requests.length === 0) {
     return (
-      <section className="fa-heal-band" aria-label="Self-heal requests">
+      <section id="fa-self-heal" className="fa-heal-band" aria-label="Self-heal requests">
         <div className="fa-band-head">
           <span className="fa-band-crest fa-band-crest--warn" aria-hidden>
             <Icon name="ph:wrench-bold" width={13} />
@@ -621,10 +569,11 @@ export const SelfHealStrip = memo(function SelfHealStrip({
           <b className="fa-band-title">Self-heal requests</b>
           <span className="fa-band-count">0 open</span>
         </div>
+        {totalRequests > 0 ? <HealFilters lens={lens} onLens={onLens} /> : null}
         <p className="fa-heal-band__empty">
           <Icon name="ph:check-circle-bold" width={15} aria-hidden />
           {totalRequests > 0
-            ? "Nothing matches this lens — widen it to see the rest."
+            ? "No requests match this filter."
             : "Nothing needs attention right now."}
         </p>
       </section>
@@ -632,7 +581,7 @@ export const SelfHealStrip = memo(function SelfHealStrip({
   }
 
   return (
-    <section className="fa-heal-band" aria-label="Self-heal requests">
+    <section id="fa-self-heal" className="fa-heal-band" aria-label="Self-heal requests">
       <div className="fa-band-head">
         <span className="fa-band-crest fa-band-crest--warn" aria-hidden>
           <Icon name="ph:wrench-bold" width={13} />
@@ -691,6 +640,7 @@ export const SelfHealStrip = memo(function SelfHealStrip({
           </>
         ) : null}
       </div>
+      <HealFilters lens={lens} onLens={onLens} />
       <div
         ref={trackRef}
         className="fa-heal-track"

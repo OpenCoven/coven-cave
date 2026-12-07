@@ -41,10 +41,12 @@ export function SessionTraceOverlay({
   target,
   focusSeq = null,
   onClose,
+  returnFocusTo,
 }: {
   target: TraceTarget;
   focusSeq?: number | null;
   onClose: () => void;
+  returnFocusTo?: Parameters<typeof Modal>[0]["returnFocusTo"];
 }) {
   const [events, setEvents] = useState<SessionTraceEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -162,6 +164,7 @@ export function SessionTraceOverlay({
       onClose={onClose}
       wide
       breadcrumb={["Sessions", target.title?.trim() || target.id, "Trace"]}
+      returnFocusTo={returnFocusTo}
       footerActions={
         <Button size="sm" variant="ghost" onClick={onClose}>
           Close

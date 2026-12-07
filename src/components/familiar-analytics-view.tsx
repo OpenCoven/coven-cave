@@ -72,18 +72,14 @@ export function FamiliarAnalyticsView({ familiarId }: { familiarId: string }) {
 
   const model = useMemo(() => data ? buildFamiliarAnalyticsModel(data) : null, [data]);
 
-  // The workbench is a fixed-height two-pane frame, so the first-load skeleton
-  // has to claim the same frame — a centred spinner would collapse the layout
-  // and then snap it back open when the data lands.
   if (loading && !model) {
     return (
       <div className="fa-page" aria-busy="true">
-        <div className="fa-frame fa-frame--loading">
-          <div className="fa-dock">
-            <SkeletonRows count={6} />
-          </div>
-          <div className="fa-stage">
-            <SkeletonRows count={8} />
+        <div className="fa-dashboard">
+          <div className="fa-overview"><SkeletonRows count={3} /></div>
+          <div className="fa-dashboard__grid">
+            <div className="fa-dashboard-card"><SkeletonRows count={5} /></div>
+            <div className="fa-dashboard-card"><SkeletonRows count={6} /></div>
           </div>
         </div>
       </div>

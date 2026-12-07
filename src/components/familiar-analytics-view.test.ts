@@ -586,45 +586,23 @@ describe("FamiliarAnalyticsView", () => {
     assert.doesNotMatch(source, /fa-eval/);
   });
 
-  it("renders a trust ring in the dock and a scannable stat band on the stage", () => {
-    // The trust ring (radial progress) is the dock's headline read.
-    assert.match(dockSource, /<TrustRing confidence=\{confidence\}/, "the dock renders the trust ring");
-    assert.match(dockSource, /className="fa-ring__value"/, "ring draws a progress arc");
+  it("retains the trust calculation and supplementary stat band", () => {
+    assert.match(contentSource, /<TrustRing confidence=\{confidence\}/, "trust details retain the weighted score");
     assert.match(dockSource, /strokeDasharray/, "ring arc length tracks the score");
-
-    // The stat band replaces the KPI row: activity / contract / self-heal flip
-    // cards, plus the signals entry and the pulse.
-    assert.match(contentSource, /<StatBand[\s\S]*model=\{model\}/, "the stat band is wired to the model");
-    assert.match(stageSource, /export const StatBand/, "the band is its own component");
-    assert.match(stageSource, /contract\.properties\.filter\(\(property\) => property\.pass\)/, "the contract stat shows the pass rate");
-    assert.match(stageSource, /className=\{`fa-stat__value\$\{/, "stat values tint by tone");
-    assert.match(stageSource, /aria-pressed=\{flipped\}/, "a flipped card exposes its state to AT");
+    assert.match(contentSource, /<Disclosure summary="More metrics">[\s\S]*?<StatBand[\s\S]*?model=\{model\}/);
+    assert.match(stageSource, /contract\.properties\.filter\(\(property\) => property\.pass\)/);
   });
 
-  it("synthesizes a plain-language needs-attention card in the dock", () => {
-    assert.match(dockSource, /import \{ deriveAnalyticsInsight \} from "@\/lib\/familiar-analytics-insight"/, "the dock uses the insight helper");
-    assert.match(
-      dockSource,
-      /deriveAnalyticsInsight\(model, healRequestCount, \{/,
-      "the card derives its lede from the model plus the visible trust scope",
-    );
-    assert.match(dockSource, /fa-insight--\$\{insight\.tone\}/, "the card is tinted by tone");
-    assert.match(dockSource, /className="fa-attention__lede">\{insight\.text\}/, "the plain-language line is the insight's own text");
-    // Prioritized actions come from the same heal requests the strip shows.
-    assert.match(contentSource, /function deriveNextActions/, "the dock's actions are derived from the heal requests");
-    assert.match(contentSource, /actions=\{nextActions\}/, "the dock receives them");
-    assert.match(dockSource, /className="fa-attention__list"/, "the card renders the prioritized list");
+  it("shows a scoped finding and surfaces urgent self-heal requests", () => {
+    assert.match(dockSource, /deriveAnalyticsInsight\(model, healRequestCount, \{/);
+    assert.match(dockSource, /fa-overview__finding--\$\{insight\.tone\}[^\n]*\{insight\.text\}/);
+    assert.match(contentSource, /criticalCount > 0[\s\S]*?href="#fa-self-heal"/);
   });
 
-  it("gives progression its own dock card, under the identity and above trust", () => {
-    assert.match(
-      dockSource,
-      /<RenownCard progression=\{model\.progression\} onOpen=\{onOpenRenown\} \/>[\s\S]*className="fa-trust-card focus-ring"/,
-      "renown sits between the identity card and the trust ring",
-    );
-    assert.match(dockSource, /Top of the ladder/, "top-tier accessible copy remains explicit");
-    assert.match(dockSource, /A session today starts a streak/, "zero streaks use invitational copy");
-    assert.match(dockSource, /Renown unavailable/, "an unreadable canonical memory says so rather than showing a fake zero");
+  it("keeps renown reachable through its named destination", () => {
+    assert.match(contentSource, /setRenownOpen\(true\)[\s\S]*?Renown/);
+    assert.match(contentSource, /<RenownModal progression=\{model\.progression\}/);
+    assert.match(contentSource, /Renown unavailable/);
   });
 
   it("derives a 14-day session pulse and renders it in the hero", async () => {
@@ -650,8 +628,8 @@ describe("FamiliarAnalyticsView", () => {
     assert.equal(model.modelFeedback.total, 3, "the rollup rides the model");
     assert.equal(model.modelFeedback.models[0].key, "claude-sonnet-4");
     assert.equal(model.modelFeedback.runtimes[0].up, 2);
-    assert.match(contentSource, /<b>Runtime performance<\/b>/, "the footer carries a Runtime performance deep dive");
-    assert.match(contentSource, /openOverlay\("model"\)/, "the deep dive opens the full-stage view");
+    assert.match(contentSource, /model: "Runtime performance"/, "runtime performance retains a labelled dialog");
+    assert.match(contentSource, /openOverlay\("model", event\.currentTarget\)/, "the deep dive opens the full-stage view");
     assert.match(source, /<RuntimePerformanceSection/, "the panel is wired to execution telemetry");
     assert.match(source, /Telemetry coverage/, "missing-field coverage is explicit");
     assert.match(source, /Recent execution evidence/, "recent attempts remain drillable");
@@ -667,7 +645,6 @@ describe("FamiliarAnalyticsView", () => {
     assert.match(stageSource, /onTogglePulse\}/, "the pulse tile expands the activity detail");
     assert.match(contentSource, /id="fa-confidence"/, "the confidence panel keeps its stable anchor");
     assert.match(contentSource, /id="fa-sessions"/, "the sessions panel keeps its stable anchor");
-    assert.match(contentSource, /<div className="fa-panel-slot" id=\{id\}>/, "panels carry the ids the drills target");
     assert.match(dockSource, /href="\/dashboard\/familiars\/growth"/, "the dock breadcrumb still reaches the roster");
   });
 
@@ -676,72 +653,27 @@ describe("FamiliarAnalyticsView", () => {
     assert.match(source, /announce\("Analytics refreshed\."\)/, "manual refresh is announced");
   });
 
-  it("collapses the two-pane workbench in tiers rather than letting it clip", () => {
-    // The .fa-* surface CSS is component-imported (not in the global bundle) per
-    // #3264, so these rules live in src/styles/familiar-analytics.css.
-    const faCss = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
-    assert.match(contentSource, /className="fa-stage-grid"/, "the two panels share the stage grid");
-    assert.match(faCss, /\.fa-stage-grid \{/, ".fa-stage-grid rule exists");
-    assert.match(faCss, /@media \(max-width: 1180px\)/, "tablet tier folds the stage grid to one column");
-    assert.match(faCss, /@media \(max-width: 900px\)/, "narrow tier stacks the whole frame");
-    // The rail is a different tree than the expanded dock, so the fold has to
-    // be real state — CSS cannot hide a branch that was never rendered.
-    assert.match(
-      contentSource,
-      /window\.matchMedia\("\(min-width: 901px\) and \(max-width: 1180px\)"\)[\s\S]*setDockCollapsed\(query\.matches\)/,
-      "the dock collapse is driven by matchMedia, not by CSS alone",
-    );
-    const tablet = faCss.slice(
-      faCss.indexOf("@media (max-width: 1180px)"),
-      faCss.indexOf("@media (max-width: 900px)"),
-    );
-    assert.match(
-      tablet,
-      /\.fa-stage \{[^}]*overflow-y: auto/,
-      "the fixed-height tablet stage provides a scroll path for both stacked evidence panels",
-    );
-    assert.match(
-      tablet,
-      /\.fa-stage-grid \{[^}]*flex: 0 0 auto/,
-      "the stacked tablet grid keeps its content height instead of shrinking two 320px panels into the viewport",
-    );
-    // It is a BAND, not a ceiling. Below 900px the frame stacks into a page, so
-    // the rail saves nothing — and a rail stretched across the width turns the
-    // avatar into a smear. The full dock has to come back.
-    assert.match(faCss, /\.fa-dock--rail > \* \{ flex: none; \}/, "rail marks never stretch, whatever tier they land in");
+  it("uses a container-responsive grid with natural card height", () => {
+    const css = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
+    assert.match(css, /\.fa-dashboard__grid \{[^}]*repeat\(2, minmax\(0, 1fr\)\)/);
+    assert.match(css, /@container fa \(max-width: 760px\)\s*\{\s*\.fa-dashboard__grid \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+    assert.doesNotMatch(css.match(/\.fa-dashboard-card \{[^}]*\}/)?.[0] ?? "", /height|overflow-y/);
   });
 
-  it("orders the stage scope → stats → open queue → evidence panels", () => {
-    const stage = contentSource.slice(
-      contentSource.indexOf('<div className="fa-stage">'),
-      contentSource.indexOf("{pulseOpen ?"),
-    );
-    const scope = stage.indexOf("<ScopeBar");
-    const stats = stage.indexOf("<StatBand");
-    const heal = stage.indexOf("<SelfHealStrip");
-    const panels = stage.indexOf('className="fa-stage-grid"');
-    assert.ok(scope >= 0 && scope < stats, "the lens/window scope leads — it governs everything under it");
-    assert.ok(stats < heal, "the headline stats read before the queue they summarize");
-    assert.ok(heal >= 0 && heal < panels, "the actionable self-heal queue precedes the evidence panels");
-    // The contract lives in the dock now (the claim), not the stage (the proof).
-    assert.match(dockSource, /aria-label="Contract compliance"/, "the contract check rides the identity dock");
-    assert.match(contentSource, /<ContractPanel/, "expanding it opens the anchored detail panel");
+  it("puts the overview and evidence ahead of the supplementary metrics", () => {
+    const overview = contentSource.indexOf("<FamiliarAnalyticsOverview");
+    const confidence = contentSource.indexOf('id="fa-confidence"');
+    const recent = contentSource.indexOf('id="fa-sessions"');
+    const additional = contentSource.indexOf('<Disclosure summary="More metrics">');
+    assert.ok(overview > -1 && overview < confidence && confidence < recent && recent < additional);
+    assert.match(contentSource, /<ScopeBar window=\{windowId\} onWindow=\{setWindowId\}/);
+    assert.match(stageSource, /aria-label="Filter self-heal requests"/);
+    assert.match(contentSource, /<ContractPanel/, "contract evidence retains its focused view");
   });
 
-  it("stretches panels and centers empty states so a short empty panel leaves no hole", () => {
-    const faCss = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
-    const grid = faCss.match(/\.fa-stage-grid \{[^}]*\}/);
-    assert.ok(grid, ".fa-stage-grid rule should exist");
-    assert.doesNotMatch(
-      grid![0],
-      /align-items:/,
-      "grid rows stretch (the default), so a panel fills its row instead of floating over a blank gap",
-    );
-    assert.match(
-      faCss,
-      /\.fa-panel__body > \.ui-empty-state,\s*\.fa-panel__body > \.fa-thread-empty \{ margin-block: auto; \}/,
-      "empty states center vertically inside a stretched panel",
-    );
+  it("uses compact empty states inside natural-height cards", () => {
+    assert.match(contentSource, /headline=\{selectedDay \? `No sessions on \$\{selectedDay\.label\}\.\` : "No sessions in this window\."\}/);
+    assert.match(contentSource, /enabledHeadline="No thread reports yet\."/);
   });
 
   it("offers a direct review launch when the contract fails", () => {
@@ -779,22 +711,11 @@ describe("FamiliarAnalyticsView", () => {
     );
   });
 
-  it("keeps the workbench inside the viewport and scrolls the panes, not the page", () => {
-    const faCss = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
-    const page = faCss.match(/\.fa-page \{[^}]*\}/);
-    assert.ok(page, ".fa-page rule should exist");
-    assert.match(page![0], /height: 100%/, ".fa-page fills its definite-height parent (html/body are overflow:hidden)");
-    const frame = faCss.match(/\.fa-frame \{[^}]*\}/);
-    assert.ok(frame, ".fa-frame rule should exist");
-    assert.match(frame![0], /overflow: hidden/, "the frame never scrolls as a whole — its panes do");
-    assert.match(faCss, /\.fa-dock \{[^}]*overflow-y: auto/, "the dock scrolls its own column");
-    assert.match(faCss, /\.fa-panel__body \{[^}]*overflow-y: auto/, "each panel scrolls its own body");
-    // Below the narrow breakpoint the workbench gives up and becomes a page.
-    assert.match(
-      faCss,
-      /@media \(max-width: 900px\) \{[\s\S]*\.fa-page \{[^}]*overflow-y: auto/,
-      "the narrow tier hands scrolling back to the page",
-    );
+  it("makes the analytics page the single overview scroll owner", () => {
+    const css = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
+    assert.match(css, /\.fa-page \{[^}]*height: 100%[^}]*overflow-y: auto/);
+    assert.doesNotMatch(contentSource, /<FlipPanel|className="fa-panel__body"/);
+    assert.match(contentSource, /returnFocusTo=\{overlayTrigger\}/);
   });
 
   it("workbench chrome: truthful freshness, refresh progress, degradation band (cave UX audit)", () => {
@@ -811,20 +732,9 @@ describe("FamiliarAnalyticsView", () => {
 
     // A partial load degrades into a dismissible band, never a blank surface.
     assert.match(contentSource, /className="fa-error-band" role="alert"/, "partial failures announce themselves");
-    assert.match(contentSource, /everything else is from the last good read/, "the band says what is still trustworthy");
+    assert.match(contentSource, /errors.join/, "the band names unavailable sources");
     assert.match(contentSource, /setErrorDismissed\(true\)/, "the band is dismissible");
-
-    // Deep dives cover the stage, never the dock — the identity stays put.
-    assert.match(contentSource, /covers the stage — the dock stays put/, "the overlay states its own scope");
-    assert.match(faCss, /\.fa-overlay \{[^}]*position: absolute/, "the overlay is scoped to the stage, not the viewport");
-    assert.match(contentSource, /useFocusTrap\(true, ref, \{ onEscape: onClose \}\)/, "stage overlays trap focus and close on Esc");
-    // Two live focus traps would fight over the tab ring, so opening the top
-    // layer retires the anchored panels underneath it first.
-    assert.match(
-      contentSource,
-      /const openOverlay = useCallback\(\(next: Exclude<Overlay, null>\) => \{\s*setContractOpen\(false\);\s*setPulseOpen\(false\);/,
-      "opening a stage overlay retires the contract panel and the pulse",
-    );
+    assert.match(contentSource, /<Modal open wide breadcrumb=\{\[OVERLAY_TITLES\[overlay\]\]\}/, "focused evidence uses the shared dialog");
     assert.match(
       contentSource,
       /const openAction = useCallback\(\(request: SelfHealRequest\) => \{\s*setChatLaunchError\(null\);\s*setBoardOpen\(false\);\s*setActionModal\(buildActionModal\(request\)\);/,
@@ -841,30 +751,7 @@ describe("FamiliarAnalyticsView", () => {
       "traceable requests open the newest real source thread",
     );
 
-    // A face turned away is hidden to the eye by backface-visibility, but that
-    // alone leaves its buttons in the tab order.
-    assert.match(
-      faCss,
-      /\.fa-panel-pivot:not\(\.is-flipped\) > \.fa-panel--back,\s*\.fa-panel-pivot\.is-flipped > \.fa-panel:not\(\.fa-panel--back\) \{ visibility: hidden; \}/,
-      "the away-facing panel leaves the tab order, not just the screen",
-    );
-    assert.match(
-      faCss,
-      /\.fa-panel \{ transition: visibility 0s linear var\(--duration-slow\); \}/,
-      "the retirement waits for the flip so the face never vanishes mid-turn",
-    );
-
-    // All decorative motion holds still under prefers-reduced-motion.
-    assert.match(
-      faCss,
-      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.fa-panel-pivot \{ transition: none/,
-      "panel flips are instant under reduced motion",
-    );
-    assert.match(
-      faCss,
-      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.fa-renown__shine \{ animation: none/,
-      "the renown sheen stops under reduced motion",
-    );
+    assert.match(contentSource, /returnFocusTo=\{overlayTrigger\}/, "the focused view restores its opener");
   });
 });
 
@@ -924,25 +811,23 @@ describe("session tracking + tracing (recent sessions, pulse drill, trace overla
   it("renders a Recent sessions section with open-thread and trace actions", () => {
     assert.match(contentSource, /id="fa-sessions"/, "the panel carries its drill anchor");
     assert.match(contentSource, /<RecentSessionsBody/, "the panel front renders the sessions list");
-    assert.match(contentSource, /<SessionLog sessions=\{windowSessions\}/, "its other face is the full session log");
+    assert.match(contentSource, /<SessionHistory sessions=\{scopedSessions\}/, "history inherits the same sessions");
     assert.match(
       source,
       /href=\{`\/#chat-\$\{encodeURIComponent\(session\.id\)\}`\}/,
       "each row opens its thread via the chat hash deep link",
     );
-    assert.match(source, /onTrace\(\{ id: session\.id, title: session\.title \}\)/, "each row can open the trace overlay");
+    assert.match(source, /onTrace\(\{ id: session\.id, title: session\.title \}, event\.currentTarget\)/, "each row can open the trace overlay");
     assert.match(source, /<SessionTraceOverlay target=\{traceTarget\}/, "the overlay is rendered from page state");
-    assert.match(source, /className="fa-pager"/, "history is walked with a pager rather than silently truncated");
-    assert.match(source, /aria-label="Next page of sessions"/, "the pager exposes an accessible next-page control");
+    assert.match(source, /View all sessions/);
+    assert.match(source, /Show more sessions/);
   });
 
   it("makes the pulse interactive — a clicked day filters the sessions list", () => {
     assert.match(contentSource, /onSelectDay=\{handleSelectDay\}/, "the stat band's pulse takes the day-select handler");
     assert.match(contentSource, /selectedDayKey=\{selectedDay\?\.key \?\? null\}/, "selection state rides back into the bars");
     assert.match(contentSource, /sessionDayKey\(session\.updated_at\) === selectedDay\.key/, "the list filters by the pulse's own day bucketing");
-    // The panel is always on screen in the workbench, so a day filter has
-    // nothing to scroll to — it must instead un-flip the panel showing the log.
-    assert.match(contentSource, /setSessionsFlipped\(false\)/, "selecting a day turns the sessions panel to the filtered list");
+    assert.match(contentSource, /sessionHeading\.current\?\.scrollIntoView/, "selecting a day brings Recent sessions into view");
     assert.match(contentSource, /className="fa-day-chip focus-ring"/, "an active day filter shows a clearable chip");
     // The interactive bars are real buttons with pressed state (not color alone).
     const pulseBars = readFileSync(new URL("./ui/pulse-bars.tsx", import.meta.url), "utf8");
@@ -1070,7 +955,7 @@ describe("confidence from thread analysis + metric labeling", () => {
     );
     assert.match(
       contentSource,
-      /<FamiliarAnalyticsDock\s+model=\{model\}\s+confidence=\{windowConfidence\}/,
+      /<FamiliarAnalyticsOverview\s+model=\{model\}\s+confidence=\{windowConfidence\}/,
       "the dock trust ring uses the same scoped confidence as the stage",
     );
     assert.match(
@@ -1107,7 +992,7 @@ describe("confidence from thread analysis + metric labeling", () => {
     assert.doesNotMatch(source, /familiar-confidence/, "the view no longer imports the heuristic lib");
     assert.match(source, /ThreadAnalysisBody/, "the thread-analysis panel replaces the factor list");
     assert.match(contentSource, /id="fa-confidence"/, "the panel keeps the stable fa-confidence anchor");
-    assert.match(contentSource, /title="Confidence from thread analysis"/, "the panel is named for its real source");
+    assert.match(contentSource, />Confidence from thread analysis<\/h2>/, "the panel is named for its real source");
     assert.match(contentSource, /<ReportLedger reports=\{windowReports\}/, "its other face is the report-by-report ledger");
     assert.match(source, /THREAD_METRIC_COPY/, "each metric carries plain-language meaning");
     assert.match(source, /className="fa-factor-info"/, "an info affordance explains each metric");
@@ -1115,7 +1000,7 @@ describe("confidence from thread analysis + metric labeling", () => {
     assert.match(source, /confidence\.metrics\.map/, "bars render from the derived metric list");
     assert.match(source, /aria-label="Context pressure distribution"/, "the context-pressure mix rides along");
     assert.match(source, /CONTEXT_PRESSURE_HINT/, "context pills carry a plain-language legend tooltip");
-    assert.match(source, /className="fa-thread-priorities"/, "the panel calls out prioritized areas for improvement");
+    assert.match(source, /className="fa-confidence-priority"/, "the panel calls out one improvement priority");
     assert.match(source, /THREAD_METRIC_IMPROVEMENT_COPY/, "improvement cards carry concrete next steps");
     assert.match(source, /contributes \{contribution\.toFixed\(1\)\} points/, "metric cards expose weighted contribution");
     const css = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
@@ -1124,11 +1009,7 @@ describe("confidence from thread analysis + metric labeling", () => {
       /justify-content: space-between/,
       "the confidence panel no longer creates a large empty vertical gulf",
     );
-    assert.match(
-      css,
-      /\.fa-thread-analysis__top \{[\s\S]{0,180}?grid-template-columns: minmax\(0, 2fr\) minmax\(240px, 1fr\);/,
-      "trend and improvement priorities share a balanced top row",
-    );
+    assert.match(source, /<Disclosure summary="See breakdown"/, "details start collapsed");
   });
 
   it("enlarges the trust computation modal and shows the actual weighted arithmetic", () => {
@@ -1195,7 +1076,7 @@ describe("confidence from thread analysis + metric labeling", () => {
     // Sparkline reuses the shared primitive (no new chart deps), with gaps kept.
     assert.match(source, /<Sparkline points=\{points\} color=\{trendTokenFor\(overall\.direction\)\}/, "the trend sparkline reuses ui/sparkline");
     assert.match(source, /value: bucket\.score/, "sparkline points come from bucket scores (nulls = honest gaps)");
-    assert.match(source, /Trends appear once reports land on two different/, "sparse data explains itself");
+    assert.match(source, /Trends appear once reports land in two different/, "sparse data explains itself");
     const faCss = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
     assert.match(faCss, /\.fa-trend-verdict--improving \{ color: var\(--accent-presence\); \}/, "verdict improving tint is tokenized");
     assert.match(faCss, /\.fa-trend-verdict--regressing \{ color: var\(--color-warning\); \}/, "verdict regressing tint is tokenized");
@@ -1206,7 +1087,7 @@ describe("confidence from thread analysis + metric labeling", () => {
   it("annotates each metric bar with a delta chip against the previous period", () => {
     assert.match(source, /function TrendDeltaChip/, "delta chips are a dedicated affordance");
     assert.match(source, /if \(trend\.delta === null \|\| trend\.direction === "insufficient"\) return null;/, "no chip without two data buckets");
-    assert.match(source, /trend=\{trendByKey\.get\(metric\.key\)\}/, "each metric bar receives its own trend");
+    assert.match(source, /trend=\{trends\.metrics\.find\(\(trend\) => trend\.key === metric\.key\)\}/, "each metric bar receives its own trend");
     assert.match(source, /vs the previous period/, "chip aria/tooltip names the comparison window");
     assert.match(source, /formatDelta/, "deltas render signed (+8 / -6)");
   });
@@ -1227,7 +1108,7 @@ describe("confidence from thread analysis + metric labeling", () => {
       /const score = confidence\.hasData \? Math\.max\(0, Math\.min\(100, confidence\.score\)\) : null/,
       "one clamped number feeds both the arc and the printed score",
     );
-    assert.match(dockSource, /from \$\{confidence\.reportCount\} report/, "the measured ring cites its report count");
+    assert.match(dockSource, /from \$\{confidence\.reportCount\} thread report/, "the measured ring cites its report count");
     const faCss = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
     assert.match(faCss, /\.fa-ring--none\s*\{[^}]*--fa-ring-color:\s*var\(--border-strong\)/, "the unmeasured tier stays neutral (tokens only)");
   });
@@ -1302,8 +1183,8 @@ describe("outcome numbers on the analytics page (#5697)", () => {
     assert.match(stageSource, /flipped\.outcomes\s*\? `Outcomes by source — \$\{outcomesBySourceLabel\}\. Flip back\.`/, "the accessible name follows the flip and reads the split");
   });
 
-  it("reads calibration as a context card in the confidence panel, beside the confidence it scores", () => {
+  it("keeps outcome calibration in the confidence breakdown", () => {
     assert.match(contentSource, /const calibrationCopy = describeCalibration\(calibration\);/);
-    assert.match(contentSource, /<span className="fa-thread-context-card__eyebrow">Confidence vs outcomes<\/span>\s*<b>\{calibrationCopy\.headline\}<\/b>\s*<p>\{calibrationCopy\.detail\}<\/p>/);
+    assert.match(contentSource, /<DisclosureSection title="Confidence vs outcomes">\s*<strong>\{calibrationCopy\.headline\}<\/strong>\s*<p>\{calibrationCopy\.detail\}<\/p>/);
   });
 });
