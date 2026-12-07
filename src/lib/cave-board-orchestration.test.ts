@@ -322,6 +322,7 @@ assert.equal(promoted.primaryBlockerId, secondaryDependency.id, "array order cho
 assert.equal(promoted.nextStep?.summary, secondaryDependency.label, "the derived next step follows the promoted blocker");
 assert.equal(promoted.nextStep?.origin, "system");
 assert.deepEqual(promoted.orchestrationAudit?.[0], {
+  automated: true,
   taskId: promotable.id,
   resolvedDependencyId: primaryDependency.id,
   previousNextStep: systemNextStep,
