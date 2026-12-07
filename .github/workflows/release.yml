@@ -600,7 +600,15 @@ jobs:
           ref: ${{ needs.source-version.outputs.release-commit }}
           persist-credentials: false
 
-      - uses: ./.github/actions/validate-windows-native
+      - name: Load Windows tooling from the workflow revision
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .workflow-tooling
+          sparse-checkout: .github/actions/validate-windows-native
+          persist-credentials: false
+
+      - uses: ./.workflow-tooling/.github/actions/validate-windows-native
 
       - name: Test Windows upgrade diagnostics fixture
         shell: powershell
