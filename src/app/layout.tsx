@@ -16,6 +16,7 @@ import { ReadingAlignController } from "@/components/reading-align-controller";
 import { ReadingWidthController } from "@/components/reading-width-controller";
 import { ReadingWeightController } from "@/components/reading-weight-controller";
 import { ReadingHyphensController } from "@/components/reading-hyphens-controller";
+import { SplashCursorController } from "@/components/splash-cursor-controller";
 import { CornerRadiusController } from "@/components/corner-radius-controller";
 import { RemoteThemeController } from "@/components/remote-theme-controller";
 import { TauriTitlebarMarker } from "@/components/tauri-titlebar-marker";
@@ -118,6 +119,7 @@ export default function RootLayout({
             <ReadingWeightController />
             <ReadingHyphensController />
             <CornerRadiusController />
+            <SplashCursorController />
             <RemoteThemeController />
             <TauriTitlebarMarker />
             <TauriWindowsTheme />
