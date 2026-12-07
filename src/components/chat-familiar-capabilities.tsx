@@ -615,10 +615,15 @@ function FamiliarCapabilityPanel({
       const current = band.querySelector<HTMLElement>('[role="tab"]:focus')
         ?? band.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
       if (!current || band.clientWidth === 0) return;
-      const viewport = band.getBoundingClientRect();
-      const target = current.getBoundingClientRect();
-      if (target.left < viewport.left) band.scrollLeft += target.left - viewport.left;
-      else if (target.right > viewport.right) band.scrollLeft += target.right - viewport.right;
+      // The tablist scrolls inside the band once its tabs outgrow the pane, so
+      // move whichever of the two is clipping the tab.
+      for (const scroller of [current.closest<HTMLElement>('[role="tablist"]'), band]) {
+        if (!scroller) continue;
+        const viewport = scroller.getBoundingClientRect();
+        const target = current.getBoundingClientRect();
+        if (target.left < viewport.left) scroller.scrollLeft += target.left - viewport.left;
+        else if (target.right > viewport.right) scroller.scrollLeft += target.right - viewport.right;
+      }
     };
     revealCurrent();
     if (typeof ResizeObserver === "undefined") return;
