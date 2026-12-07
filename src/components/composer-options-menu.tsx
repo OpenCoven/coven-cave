@@ -10,7 +10,7 @@ import "@/styles/cave-composer.css";
 // (the shared Popover treats a portaled child popover's clicks as "outside" and
 // would close — see ui/popover.tsx).
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { Icon } from "@/lib/icon";
 import { Popover, PopoverBody, usePopoverInitialFocus } from "@/components/ui/popover";
@@ -21,7 +21,12 @@ import {
 } from "@/components/composer-host-chip";
 import { LOCAL_HOST_ID, type ChatHostOption } from "@/lib/chat-hosts";
 
-export type ComposerOptionChoice = { value: string; label: string };
+export type ComposerOptionChoice = {
+  value: string;
+  label: string;
+  /** Shown but not choosable (aria-disabled); the section's `note` says why. */
+  disabled?: boolean;
+};
 
 export type ComposerOptionSection = {
   /** Stable id (React key) — accessible name comes from `label`. */
@@ -31,6 +36,8 @@ export type ComposerOptionSection = {
   options: ComposerOptionChoice[];
   /** Keep a persisted model visible while scoped discovery is loading/degraded. */
   showUnlistedValue?: boolean;
+  /** One line under the choices, such as why a choice is unavailable. */
+  note?: string;
   onChange: (value: string) => void;
 };
 
@@ -42,8 +49,10 @@ export function ComposerOptionRadioGroup({
   value,
   options,
   showUnlistedValue = false,
+  note,
   onChange,
 }: ComposerOptionSection) {
+  const noteId = useId();
   const visibleOptions =
     showUnlistedValue && value && !options.some((option) => option.value === value)
       ? [{ value, label: `Current selection · ${value} (not in current inventory)` }, ...options]
@@ -57,8 +66,14 @@ export function ComposerOptionRadioGroup({
         value={value}
         options={visibleOptions}
         onValueChange={onChange}
+        aria-describedby={note ? noteId : undefined}
         density="compact"
       />
+      {note ? (
+        <p id={noteId} className="mt-1.5 text-[length:var(--text-2xs)] leading-snug text-[var(--text-secondary)]">
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 }

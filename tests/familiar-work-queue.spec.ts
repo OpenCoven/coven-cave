@@ -132,6 +132,9 @@ test.describe("familiar work queue (PR control tower)", () => {
     await expect(fwq.getByText("An epic container")).toHaveCount(0);
 
     // Familiar rollup chips (label-derived) act as filters.
+    const filters = fwq.getByRole("button", { name: /^Filters/ });
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await filters.press("Enter");
     const kittyChip = fwq.getByRole("button", { name: /Kitty/ });
     await expect(kittyChip).toBeVisible();
     await expect(fwq.getByRole("button", { name: /Nova/ })).toBeVisible();
@@ -146,6 +149,36 @@ test.describe("familiar work queue (PR control tower)", () => {
     await fwq.getByRole("button", { name: /Nova/ }).click();
     await expect(fwq.getByRole("region", { name: "Checks failing" })).toHaveCount(0);
     await expect(fwq.getByRole("region", { name: "No open PR" })).toBeVisible(); // cave-bb2 is Nova's
+    await expect(filters).toContainText("1 active");
+    await fwq.getByRole("button", { name: "Clear filters" }).click();
+    await expect(fwq.getByRole("region", { name: "Checks failing" })).toBeVisible();
+    await expect(filters).toContainText("All work");
+  });
+
+  test("queue search and lane controls fit narrow screens and recover focus", async ({ page }, info) => {
+    await gotoWorkQueue(page);
+    const queue = page.locator(".fwq");
+    const lane = queue.getByRole("region", { name: "Checks failing" });
+    await expect(lane).toBeVisible();
+    await queue.screenshot({ path: info.outputPath("queue-desktop.png"), animations: "disabled" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const laneToggle = lane.getByRole("button", { name: /^Checks failing/ });
+    await laneToggle.press("Enter");
+    await expect(laneToggle).toHaveAttribute("aria-expanded", "false");
+    await laneToggle.press("Enter");
+    const filters = queue.getByRole("button", { name: /^Filters/ });
+    await filters.press("Enter");
+    await filters.press("Escape");
+    await expect(filters).toBeFocused();
+    const search = queue.getByRole("searchbox").or(queue.getByRole("textbox", { name: "Search the queue" })).first();
+    await search.fill("no-such-queue-item");
+    await expect(queue.getByText("Nothing matches the current filters")).toBeVisible();
+    await expect(queue.getByRole("status").filter({ hasText: /^0 of/ })).toBeVisible();
+    await queue.getByRole("button", { name: "Clear filters" }).click();
+    await expect(lane).toBeVisible();
+    await expect(search).toBeFocused();
+    expect(await queue.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await queue.screenshot({ path: info.outputPath("queue-phone.png"), animations: "disabled" });
   });
 
   test("claiming a no-open-PR issue posts to the issues adapter", async ({ page }) => {
@@ -372,7 +405,9 @@ test.describe("familiar work queue (PR control tower)", () => {
     let startBody: unknown;
     await page.route("**/api/board/from-queue/chat", route => {
       startBody = route.request().postDataJSON();
-      return route.fulfill({ json: { ok: true, sessionId: "queue-task-session", familiarId: "kitty" } });
+      const card = cards.find(item => item.id === "from-queue")!;
+      card.sessionId = "queue-task-session";
+      return route.fulfill({ json: { ok: true, sessionId: card.sessionId, familiarId: "kitty", card } });
     });
     await gotoWorkQueue(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -398,7 +433,7 @@ test.describe("familiar work queue (PR control tower)", () => {
     expect(cards[0].projectId).toBeNull();
     await page.getByRole("button", { name: "Start work for Review task initiation", exact: true }).click();
     await expect.poll(() => startBody).toMatchObject({ familiarId: "kitty", projectRoot: QUEUE_PROJECT.root });
-    await expect.poll(() => new URL(page.url()).hash).toBe("#chat-queue-task-session");
+    await expect(page.locator('.task-work-cockpit[data-task-id="from-queue"]')).toHaveAttribute("data-session-id", "queue-task-session");
   });
 
   test("claiming for a familiar posts the selected assignee", async ({ page }) => {

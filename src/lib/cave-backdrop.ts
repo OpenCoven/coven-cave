@@ -67,7 +67,7 @@ const DEFAULT_PREFS: BackdropPrefs = {
   intensity: 50,
   matchAccent: true,
   accentSeed: null,
-  style: "image",
+  style: "off",
   familiars: {},
 };
 

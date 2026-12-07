@@ -27,7 +27,7 @@ assert.match(
 );
 assert.match(
   view,
-  /id: "new-task",[\s\S]*placement: "primary"[\s\S]*id: "select-tasks",[\s\S]*placement: "visible"[\s\S]*id: "clear-or-delete-tasks",[\s\S]*placement: "overflow"/,
+  /id: "new-task",[\s\S]*placement: "primary"[\s\S]*id: "select-tasks",[\s\S]*placement: "visible"[\s\S]*iconOnly: true/,
   "Tasks should keep creation primary and move secondary/destructive verbs into the shared action budget",
 );
 

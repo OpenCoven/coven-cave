@@ -783,3 +783,15 @@ test("coven bubbles strip attention markers before next-paths/delegations/Messag
     "MessageBubble renders only after attention/next-paths/delegations have all been stripped",
   );
 });
+
+test("a reader denied a shared room stops its streams so late events can't refill it (#6700)", () => {
+  const drop = view.match(/function dropDeniedRoom\(roomId: string\) \{[\s\S]*?\n    \}/)?.[0] ?? "";
+  assert.ok(drop, "the refresh loop has one denial path");
+  assert.match(drop, /run\.groupId !== roomId/, "only this room's runs are stopped");
+  assert.match(drop, /run\.controller\.abort\(\)/, "each of the room's reply streams is aborted");
+  assert.match(drop, /runScopeRef\.current \+= 1/, "late events from the old scope become no-ops");
+  assert.match(drop, /setTranscript\(\[\]\)/, "the transcript is cleared");
+  assert.equal((view.match(/dropDeniedRoom\(activeId\)/g) ?? []).length, 2, "both access-denied paths use it");
+  assert.match(view, /if \(scopeId !== runScopeRef\.current\) return;\s*updateReply\(reply\.id, fn\);/,
+    "stream updates check the run scope before touching the transcript");
+});

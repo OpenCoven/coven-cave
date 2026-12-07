@@ -18,7 +18,12 @@ assert.match(
 );
 assert.match(
   board,
-  /const folderProjectId = refusedUnconfirmedProjectId\(json\);[\s\S]{0,200}const message = folderProjectId\s*\? confirmFolderInPlaceMessage\(chatProjectById\(folderProjectId, projects\)\?\.name\)\s*: json\.error \?\? "failed to open task work";\s*setChatLinkFolderConfirm\(folderProjectId \? \{ message, projectId: folderProjectId \} : null\);[\s\S]{0,400}throw new Error\(message\);/,
+  /const folderProjectId = refusedUnconfirmedProjectId\(json\);[\s\S]*?const message = folderProjectId\s*\? confirmFolderInPlaceMessage\(chatProjectById\(folderProjectId, projects\)\?\.name\)\s*:/,
+  "only the server-named project gets the in-place folder confirmation message",
+);
+assert.match(
+  board,
+  /setChatLinkFolderConfirm\(folderProjectId \? \{ message, projectId: folderProjectId \} : null\);[\s\S]*?throw new Error\(message\);/,
   "only a server-named unconfirmed project becomes a confirm target, tied to in-place copy that matches its button",
 );
 

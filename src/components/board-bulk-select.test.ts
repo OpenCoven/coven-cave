@@ -45,22 +45,13 @@ assert.match(view, /<StandardSelect<CardPriority \| "">[\s\S]*?onChange=\{\(next
 assert.match(view, /list="board-bulk-label-options"/, "label input is backed by a datalist of existing labels");
 assert.match(view, /void bulkAddLabel\(labelDraft\)/, "label form submits bulkAddLabel");
 
-// The shared surface-toolbar budget keeps selection visible while routing the
-// lower-frequency destructive verb through its explicit overflow placement.
+// Selection stays in the header. Its destructive action belongs to the selection toolbar.
 assert.match(
   view,
   /id: "select-tasks",[\s\S]*?placement: "visible"[\s\S]*?onSelect: \(\) => cardSelect\.setSelectMode\(!cardSelect\.selectMode\)/,
   "Select multiple remains a visible shared-toolbar action",
 );
-assert.match(
-  view,
-  /id: "clear-or-delete-tasks",[\s\S]*?placement: "overflow"/,
-  "delete-selected and clear-done share the bounded toolbar overflow action",
-);
-assert.match(
-  view,
-  /if \(cardSelect\.selectMode\) \{\s*if \(hasSelection\) setToolbarDeleteConfirm\(true\);\s*\} else if \(doneCards\.length > 0\) \{\s*setClearConfirm\(true\);\s*\}/,
-  "the trash button routes to delete-selected in select mode and clear-done otherwise",
-);
+assert.match(view, /onClick=\{\(\) => setToolbarDeleteConfirm\(true\)\}/, "the selection toolbar requests delete confirmation");
+assert.doesNotMatch(view, /id: "clear-or-delete-tasks"/, "column deletion is independent from selection");
 
 console.log("board-bulk-select.test.ts: ok");
