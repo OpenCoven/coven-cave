@@ -4,6 +4,7 @@
 // IIFE via esbuild — @shikijs/vscode-textmate's Resolver breaks). Bundled to a
 // local resources by scripts/build-ios-markdown.mjs.
 
+import { bashBlockSources } from "../../../src/lib/chat-bash-blocks.mjs";
 import { parse } from "@create-markdown/core";
 import { renderAsync } from "@create-markdown/preview";
 import { renderTableReplacements } from "../../../src/lib/markdown-table-cells.ts";
@@ -86,7 +87,7 @@ function mermaidPlaceholder(code) {
     + `<pre style="margin:0;background:transparent;border:0;padding:0;white-space:pre-wrap;text-align:left;font-size:12px;color:var(--txt-muted)">${preview}</pre></div>`;
 }
 
-async function renderMarkdown(md, { streaming = false } = {}) {
+async function renderMarkdown(md, { streaming = false, reviewScripts } = {}) {
   const blocks = parse(md || "");
   const codeBlocks = blocks.filter((b) => b.type === "codeBlock");
   const hasMermaid = !streaming && codeBlocks.some(isMermaid);
@@ -96,6 +97,7 @@ async function renderMarkdown(md, { streaming = false } = {}) {
     hasCode ? initHighlighter() : null,
   ]);
 
+  const sources = reviewScripts && !streaming ? bashBlockSources(md) : [];
   const replacements = new Array(codeBlocks.length);
   codeBlocks.forEach((block, i) => {
     if (isMermaid(block)) {
@@ -105,6 +107,13 @@ async function renderMarkdown(md, { streaming = false } = {}) {
       return;
     }
     replacements[i] = highlightCode(codeText(block), block.props?.language ?? block.props?.info ?? "", highlighter);
+    const script = sources[i];
+    // Confirm the source span belongs to the block the user can see.
+    if (script && script.replace(/\r\n/g, "\n").slice(0, -1) === codeText(block)) {
+      const index = reviewScripts.push(script) - 1;
+      replacements[i] = replacements[i].replace('<span class="code-actions">',
+        `<span class="code-actions"><button class="code-btn code-run" type="button" aria-label="Review Bash command" data-run-index="${index}">Run</button>`);
+    }
   });
 
   // Re-render table cells through the inline path so **bold**/`code`/[links]
@@ -227,12 +236,21 @@ function reportLayout() {
   });
 }
 
+const reviewedSources = new WeakMap();
+
 window.caveRender = async (md, opts = {}) => {
   const root = document.getElementById("root");
   if (!root) return;
   applyStyle(opts);
   try {
-    root.innerHTML = await renderMessage(md, { streaming: !!opts.streaming });
+    const reviewScripts = opts.reviewBash && !opts.streaming ? [] : undefined;
+    root.innerHTML = await renderMessage(md, { streaming: !!opts.streaming, reviewScripts });
+    if (reviewScripts) {
+      for (const button of root.querySelectorAll("button.code-run[data-run-index]")) {
+        const script = reviewScripts[Number(button.dataset.runIndex)];
+        if (script) reviewedSources.set(button, script);
+      }
+    }
     classifyInlineTokens(root);
   } catch (err) {
     root.textContent = String(md || "");
@@ -260,6 +278,14 @@ document.addEventListener("click", (e) => {
   if (!a) return;
   e.preventDefault();
   window.webkit?.messageHandlers?.cave?.postMessage({ type: "link", href: a.getAttribute("href") });
+});
+
+// A gesture opens a native review. The bridge has no launch action.
+document.addEventListener("click", (event) => {
+  if (!event.isTrusted) return;
+  const button = event.target?.closest?.("button.code-run");
+  const script = button && reviewedSources.get(button);
+  if (script) window.webkit?.messageHandlers?.cave?.postMessage({ type: "reviewBash", script });
 });
 
 // Copy a code block: native owns the clipboard (UIPasteboard), so post the raw

@@ -422,6 +422,7 @@ final class AppModel {
     /// LRU, and it drops everything when the endpoint changes — it reads that
     /// endpoint from `connection.host`, which is why it needs no teardown wired
     /// into `disconnect()`.
+    let chatCommandReferences = ChatCommandReferences()
     let familiarDashboards = FamiliarDashboardStore()
     /// Skills and prompt templates for the composer's argument pickers (#5876).
     let composerSuggestions = ComposerSuggestionStore()

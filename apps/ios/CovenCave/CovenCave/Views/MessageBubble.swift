@@ -34,6 +34,7 @@ struct MessageBubble: View {
     /// Rich markdown rows report height settlement so ChatView can preserve
     /// bottom-follow without treating WebKit measurement as a reader gesture.
     var onContentHeightChange: (() -> Void)? = nil
+    var onReviewBash: ((String) -> Void)? = nil
     var toolOutputScope: ToolOutputScope? = nil
     var onShowToolOutput: ((ActivityStep) -> Void)? = nil
 
@@ -441,7 +442,7 @@ struct MessageBubble: View {
     private func bubble(_ projection: AssistantResponseProjection) -> some View {
         MessageProseView(message: message, projection: projection, isLast: isLast,
                          deferOffscreenMessage: !isLast,
-                         onOpenReader: onOpenReader, onContentHeightChange: onContentHeightChange)
+                         onReviewBash: onReviewBash, onOpenReader: onOpenReader, onContentHeightChange: onContentHeightChange)
     }
 
     @ViewBuilder private func timelineEntry(_ entry: ChatTimelineDisplayEntry, isTail: Bool) -> some View {
@@ -471,6 +472,7 @@ struct MessageBubble: View {
                                 preferNativePlainText: true,
                                 deferOffscreenMarkdown: deferOffscreenMarkdown,
                                 deferOffscreenMessage: !isLast,
+                                onReviewBash: message.streaming ? nil : onReviewBash,
                                 onOpenReader: message.streaming ? nil : onOpenReader.map { open in { _ in open(parsed.visible) } },
                                 onContentHeightChange: onContentHeightChange)
     }
@@ -708,6 +710,7 @@ extension MessageBubble: Equatable {
             && lhs.familiarAvatarSource == rhs.familiarAvatarSource
             && lhs.colorScheme == rhs.colorScheme
             && lhs.chrome == rhs.chrome
+            && (lhs.onReviewBash == nil) == (rhs.onReviewBash == nil)
             && lhs.toolOutputScope == rhs.toolOutputScope
             && (lhs.onShowToolOutput == nil) == (rhs.onShowToolOutput == nil)
             && (lhs.onDelete == nil) == (rhs.onDelete == nil)

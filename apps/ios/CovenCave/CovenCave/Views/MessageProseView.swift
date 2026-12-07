@@ -12,6 +12,7 @@ struct MessageProseView: View {
     /// Historical messages retain lightweight geometry, including for
     /// VoiceOver; their WebKit content mounts when the message approaches.
     var deferOffscreenMessage = false
+    var onReviewBash: ((String) -> Void)? = nil
     var onOpenReader: ((String) -> Void)? = nil
     var onContentHeightChange: (() -> Void)? = nil
     @Environment(\.colorScheme) private var colorScheme
@@ -111,6 +112,7 @@ struct MessageProseView: View {
                                 theme: colorScheme == .light ? .light : .dark,
                                 accentHex: chrome.accentHex,
                                 onFailure: { markdownFailed = true },
+                                onReviewBash: onReviewBash,
                                 measureFirstRichRender: message.role == .assistant)
                     .frame(height: max(mdHeight, 1))
                     .opacity(ready ? 1 : 0)
