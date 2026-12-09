@@ -230,6 +230,36 @@
   --color-danger-foreground: #111111;
   --color-danger-soft: oklch(0.82 0.08 24);
   --color-info: var(--accent-presence);
+
+  /* ---- Chart series colors ----
+     Five categorical slots for series identity: violet, pink, orange, blue,
+     green. Assign them in this order and never cycle past the fifth; fold a
+     longer tail into "Other".
+
+     Each is mixed from the state colors above, so light mode and every
+     palette that keeps those tokens retunes all five with no second table.
+     `longer hue` takes the long way round the wheel from danger to success,
+     which is where violet, pink and blue live; the two short mixes sit between
+     neighbouring state hues. The final mix with black sets each slot's
+     lightness so neighbours differ in more than hue.
+
+     Validated with the dataviz palette check in both modes against the
+     default palette's base, raised and elevated surfaces, and against the
+     base and raised surfaces of every palette that takes these defaults:
+     every slot is at least 3:1 on the surface,
+     and neighbouring slots (the fifth beside the first included, for rings)
+     stay at least 12 apart in OKLab under protanopia and deuteranopia, where
+     8 is the target. The first three pass that check for any pairing. Past
+     three series in a form where any two marks can touch, print labels.
+     src/lib/chart-palette.test.ts recomputes these numbers.
+
+     A state color still means a state. Use --color-success and friends when
+     a series is pass or fail, and these when it is only "series 4". */
+  --chart-1: color-mix(in oklch, color-mix(in oklch longer hue, var(--color-danger) 55%, var(--color-success)) 92%, black);
+  --chart-2: color-mix(in oklch, color-mix(in oklch longer hue, var(--color-danger) 80%, var(--color-success)) 84%, black);
+  --chart-3: color-mix(in oklch, color-mix(in oklch, var(--color-warning) 65%, var(--color-danger)) 84%, black);
+  --chart-4: color-mix(in oklch, color-mix(in oklch longer hue, var(--color-danger) 30%, var(--color-success)) 84%, black);
+  --chart-5: color-mix(in oklch, color-mix(in oklch, var(--color-success) 65%, var(--color-warning)) 84%, black);
   /* Inline danger-alert vocabulary (craft dossier, marketplace, skill
      builder) — the design-language tint recipe applied to one solid token:
      14% fill, 38% border, solid text. Referenced while undefined

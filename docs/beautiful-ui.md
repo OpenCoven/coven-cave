@@ -94,7 +94,7 @@ all four are replaced with something Cave already has:
 
 | Upstream dependency | Replaced with |
 | --- | --- |
-| `liveline` (charts, in `InsightCards`) | `TrendChart`, Cave's visx primitive. Both upstream call sites use it `paused`, with their own hover cursor drawn on top, so the only thing it contributed was the polyline. |
+| `liveline` (charts, in `InsightCards`) | `TrendChart`, Cave's chart primitive (shadcn/ui charts on Recharts). Both upstream call sites use `liveline` `paused`, with their own hover cursor and tooltip drawn on top; `TrendChart` draws the line, the cursor and the tooltip, so that overlay is gone. |
 | `glimm` (WebGL sweep, in `PromptBar`) | A one-shot accent pulse on the composer shell. The sweep was decorative; the trigger point is kept. |
 | `iconoir-react` (10 glyphs, in `SelectionActions`) | Cave's Phosphor registry (`src/lib/icon.tsx`). A second icon package would fork the one registry. |
 | `@/components/atoms/*` (site-internal, not published) | `beautiful/atoms.tsx` — `Shimmer` and `StreamText`, ~90 lines. |

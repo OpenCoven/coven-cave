@@ -1,5 +1,6 @@
 "use client";
 
+import { useHeatTip } from "@/components/ui/heat-tip";
 import type { PulseDay } from "@/lib/session-pulse";
 import "@/styles/pulse-bars.css";
 
@@ -14,6 +15,11 @@ import "@/styles/pulse-bars.css";
  * that day's sessions instead of being decoration. Interactive bars swap the
  * role="img" wrapper for role="group" — the buttons themselves carry the
  * per-day labels.
+ *
+ * A day's count shows in the shared data tip (the same one the heatmaps use,
+ * styled like the chart tooltip), instantly and on a themed surface, instead
+ * of the browser's delayed `title` box. The tip is a pointer convenience: the
+ * count is also in the wrapper's label, or in each day button's own label.
  */
 export function PulseBars({
   pulse,
@@ -32,6 +38,8 @@ export function PulseBars({
 }) {
   const max = Math.max(1, ...pulse.map((day) => day.count));
   const interactive = Boolean(onSelectDay);
+  const { tip: dayTip, gridProps } = useHeatTip();
+  const tips = showTips || interactive;
   const rootAria = interactive
     ? { role: "group" as const, "aria-label": label ?? "Daily session counts" }
     : label
@@ -41,6 +49,7 @@ export function PulseBars({
     <div
       className={`pulse-bars pulse-bars--${size}${showTips ? " pulse-bars--tips" : ""}${interactive ? " pulse-bars--interactive" : ""}`}
       {...rootAria}
+      {...(tips ? gridProps : null)}
     >
       {pulse.map((day) => {
         const tip = `${day.label}: ${day.count} session${day.count === 1 ? "" : "s"}`;
@@ -52,7 +61,7 @@ export function PulseBars({
             <span
               key={day.key}
               className={`pulse-bars__day${day.count === 0 ? " is-empty" : ""}`}
-              title={showTips ? tip : undefined}
+              data-tip={showTips ? tip : undefined}
             >
               {fill}
             </span>
@@ -64,7 +73,7 @@ export function PulseBars({
             key={day.key}
             type="button"
             className={`pulse-bars__day${day.count === 0 ? " is-empty" : ""}${selected ? " is-selected" : ""}`}
-            title={tip}
+            data-tip={tip}
             aria-label={`${tip}. ${selected ? "Clear day filter" : "Show this day's sessions"}`}
             aria-pressed={selected}
             onClick={() => onSelectDay?.(day)}
@@ -73,6 +82,7 @@ export function PulseBars({
           </button>
         );
       })}
+      {dayTip}
     </div>
   );
 }
