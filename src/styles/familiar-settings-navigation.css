@@ -38,7 +38,8 @@
   .familiar-settings-nav { padding: 0; border: 0; background: transparent; flex-direction: row; align-items: center; justify-content: space-between; }
   .familiar-settings-nav__wide { display: none; }
   .familiar-settings-nav__compact { position: relative; display: block; min-width: 0; }
-  .familiar-settings-nav__compact select { appearance: none; min-height: var(--touch-target); max-width: 100%; padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); color: var(--text-primary); font-size: var(--text-sm); }
+  /* 16px: a smaller select makes iOS zoom the page on focus. */
+  .familiar-settings-nav__compact select { appearance: none; min-height: var(--touch-target); max-width: 100%; padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); color: var(--text-primary); font-size: var(--text-lg); }
   .familiar-settings-nav__compact > svg { position: absolute; top: 50%; right: var(--space-3); transform: translateY(-50%); pointer-events: none; color: var(--text-muted); }
   .familiar-settings-content__heading { padding-bottom: var(--space-3); }
 }
