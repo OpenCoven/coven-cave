@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const view = read("./projects-view.tsx");
+const setupGrants = read("../lib/projects/setup-grants.ts");
 const css = read("../styles/projects.css");
 const familiarPage = read("./chat-familiar-capabilities.tsx");
 
@@ -57,7 +58,12 @@ test("the toolbar carries picker, search, tally, and reset", () => {
 
 test("rows cycle a direct grant against /api/project-grants", () => {
   assert.match(view, /const \{ projects, loading: projectsLoading, error: projectsError, reload, createProject, createProjectOrThrow, updateRepoUrl, renameProject, confirmRoot, deleteProject \} = useProjects\(\)/, "projects load unscoped — access is managed over every project");
-  assert.match(view, /fetch\("\/api\/project-grants", \{ cache: "no-store" \}\)/, "grants snapshot comes from the console API");
+  // The view reads through the shared reader, which rejects a failed or
+  // malformed response instead of treating it as "no grants" (#6710).
+  assert.match(view, /const data = await readProjectGrantSnapshot\(\);/, "grants snapshot comes from the validated console reader");
+  assert.match(setupGrants, /fetch\("\/api\/project-grants", \{ cache: "no-store" \}\)/, "the reader takes its snapshot from the console API");
+  assert.match(setupGrants, /if \(!response\.ok\) throw new Error\("Project access is unavailable\."\);/, "a failed read is an error, not an empty snapshot");
+  assert.match(view, /expectedAccess, targetFamiliarId: familiarId/, "mutations send the level the view observed");
   assert.match(view, /method: op\.op === "grant" \? "POST" : "DELETE"/, "grant/revoke map to POST/DELETE");
   assert.match(view, /targetFamiliarId: familiarId/, "mutations target the picked familiar");
   assert.match(
@@ -117,7 +123,7 @@ test("the supreme familiar shows and edits its real grants (#6473)", () => {
   assert.doesNotMatch(view, /full access to everything/, "no all-access note");
   assert.match(view, /disabled=\{pending\}/, "every row's pill cycles its real grant");
   assert.match(view, /disabled=\{pendingIds\.has\(row\.id\)\}/, "and so does every tree chip");
-  assert.match(view, /const controlsDisabled = !familiar \|\| busyAll;/, "bulk controls stay available");
+  assert.match(view, /const controlsDisabled = !grantsData \|\| !familiar \|\| busyAll;/, "bulk controls stay available once access has been read, and are off while it is unreadable");
 });
 
 test("command-palette focus scrolls and flashes the row", () => {
@@ -356,7 +362,7 @@ test("the pane preference survives a reload and rejects junk", () => {
 test("one-familiar controls stay on the panes that have a familiar to act on", () => {
   // The ledger measures ONE familiar's grants. Beside a cross-familiar group
   // list it would read as a tally of the thing on screen, which it is not.
-  assert.match(view, /\{pane === "access" \? \(\s*<div\s*className="projects-access-ledger"/, "the ledger belongs to Access alone");
+  assert.match(view, /\{pane === "access" && grantsData \? \(\s*<div\s*className="projects-access-ledger"/, "the ledger belongs to Access alone, and only when access was read");
   assert.match(view, /\{pane === "access" && bulk \? \(/, "bulk editing is an Access-pane affordance");
   assert.match(
     view,
