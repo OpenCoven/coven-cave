@@ -42,9 +42,11 @@ Chat is the default entry point for conversations, setup, and recovery. For othe
 
 | Canonical mode | Current UI and dependent domain | Boundary target and outstanding proof |
 | --- | --- | --- |
+| `familiar` | The active familiar's page (`ChatFamiliarView`): identity, scope and setup entry points | Added by #6678, after this inventory; no boundary target or proof is recorded yet. |
 | `chat` | Lazy Chat surface/router/view; conversation, runtime, project, attachment and voice APIs | Core text/execution journey. Alternate tabs, code rail and voice are separate candidates; preserve histories, send authority and resume/interrupt without them. |
 | `agents` | Lazy Familiars view; identity, roster, roles, configuration and project grants | Minimal identity/configuration access stays core. Rich Studio editing and analytics are candidates; no inaccessible identity or grant records after removal. |
 | `board` | Lazy Board and work queue; [cave-board.ts](../src/lib/cave-board.ts), queue/task APIs | Optional task presentation; task integrity, dependencies, approval admission and durable execution references stay core. Verify task observation and recovery without the Board UI. |
+| `calendar` | `CalendarView` over inbox items and routines; canonical since #6678 and still shown as the `inbox` Calendar tab | Same presentation boundary as `inbox`, added after this inventory; no separate proof is recorded yet. |
 | `inbox` | Lazy Routines/inbox/escalations view, Calendar and Automations; inbox and automation APIs | Optional planning/calendar presentation. Outstanding approvals, attention and already-admitted scheduled work need a retained owner and accessible actions. Hiding this view must not silently cancel work. |
 | `browser` | Lazy BrowserPane and native browser host | Optional browsing interface; preserve supported link-opening and native permission contracts. Verify close/unmount ownership for browser resources and an explicit unavailable state. |
 | `canvas` | Lazy ChatCanvasView; [canvas store](../src/lib/cave-canvas.ts), canvas API and sandbox assets | Optional artifact editor/preview. Keep saved artifacts exportable; prove iframe, observer and editor teardown, then recovery after reinstall. |
@@ -61,7 +63,6 @@ All compatibility aliases remain accounted for:
 | `groupchat` | `chat`, Group tab |
 | `journal` | `grimoire`, Journal view |
 | `flow` | `inbox`; the retired standalone Flow view does not imply the Flow engine is removed |
-| `calendar` | `inbox`, Calendar tab |
 | `familiar-work-queue` | `board`, Queue tab |
 | `roles` | `marketplace`, Browse; the former Roles section was removed, while role APIs remain live |
 | `capabilities` | `marketplace`, Browse; the former Capabilities section was removed, while capability APIs remain live |
