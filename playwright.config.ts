@@ -141,7 +141,8 @@ writeFileSync(E2E_QUEUE_PROJECT_PATH, JSON.stringify({ version: 1, projectId: "e
 // dedicated journey spec overrides this API with fresh/interrupted state.
 // Seed real durable progress rather than adding a production test bypass.
 mkdirSync(E2E_CAVE_HOME, { recursive: true });
-writeFileSync(join(E2E_CAVE_HOME, "first-use.json"), JSON.stringify({
+const firstFamiliarGate = process.env.CAVE_FIRST_FAMILIAR_E2E === "1";
+if (!firstFamiliarGate) writeFileSync(join(E2E_CAVE_HOME, "first-use.json"), JSON.stringify({
   version: 1, revision: 8, step: "complete", outcome: "plan",
   defaults: { projectId: "e2e-project", familiarIds: ["nova"], actingFamiliarId: "nova" },
   practice: { approvalHeld: true, stopped: true, retried: true, verified: true },
@@ -234,7 +235,7 @@ export default defineConfig({
     {
       name: "desktop",
       dependencies: ["preferences-iphone-13"],
-      testMatch: /.*\.spec\.ts/,
+      testMatch: firstFamiliarGate ? /first-familiar\.gate\.ts/ : /.*\.spec\.ts/,
       // tests/mobile/** belongs to the pixel-5 and iphone-13 projects below.
       // Without this, `/.*\.spec\.ts/` also matches them and every mobile spec
       // runs a THIRD time under Desktop Chrome. That was survivable only while

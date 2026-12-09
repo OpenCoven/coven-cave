@@ -5,8 +5,9 @@
 > motion, and keyboard-first interaction — while staying inside Cave's tokenized
 > theme system and the existing data model.
 
-Status: **proposal / awaiting approval.** Implementation is gated behind the
-PR-only-to-`main` rule (see `CLAUDE.md`).
+Status: **historical.** Phases 2 to 4 and the component split merged on
+2026-06-24 (#1696, #1700, #1706, #1712, #1734), and the Projects surface was
+later rebuilt (#2513, #3604, #3689). The text below is the original proposal.
 
 ---
 
