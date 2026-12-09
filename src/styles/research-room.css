@@ -15,12 +15,6 @@
   background: var(--bg-base, var(--background));
 }
 
-.research-desk__intake {
-  padding: var(--space-3) 18px;
-  border-bottom: 1px solid var(--border);
-}
-
-
 .research-mission-detail__eyebrow,
 .research-mission-nav__head,
 .research-output-shelf h3 {
@@ -405,7 +399,6 @@
 }
 
 @container research-desk (max-width: 560px) {
-  .research-desk__intake { padding: 12px; }
   .research-bounds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .research-mission-detail { padding-inline: 10px; }
   .research-mission-detail__header { flex-direction: column; }

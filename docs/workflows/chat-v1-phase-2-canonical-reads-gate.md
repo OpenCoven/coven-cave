@@ -354,29 +354,9 @@ exists.
 The Cache API is explicitly out (`public/sw.js` returns early for any `/api/` path and
 its header names chat sessions as not cached), and IndexedDB holds only images.
 
-**Group chat is the exception, and it is narrower than it first looks.** Every settled
-coven reply — and the user's prompt — is POSTed to `/api/chat/send` with the coven's
-per-familiar `sessionId` (`group-chat-view.tsx:810-819`), and that route writes an
-ordinary conversation file per familiar into `<caveHome>/conversations/`. So the *text* is
-on disk and is served by the canonical reads like any other conversation.
+**Group Chat has two storage paths.** New shared desktop rooms save room metadata and per-recipient run and conversation IDs in `group-chat-rooms.json`. The room checks current project access for every member and again for each historical turn’s recipient snapshot before it returns transcript data. Reopening reads the existing run and canonical saved reply. Only an explicit retry reserves a new attempt. Group Chat does not expose shared rooms through Client v1.
 
-What is browser-only, in `cave:group-chat:groups:v1` and
-`cave:group-chat:transcript:<groupId>` (`group-chat.ts:16`), is the **structure**: the
-coven's identity and membership, speaking order, response mode, the map linking a coven to
-its per-familiar conversation ids, and the transcript's assembly — which reply answers
-which turn, delegation lineage, per-reply status and cost — plus the user's text as typed
-rather than as wrapped in the roster framing, and anything past `TRANSCRIPT_CAP = 200`.
-There is no `/api/coven` route to persist any of it.
-
-Clearing that key does not lose the replies; it loses the ability to read them *as a
-group*, leaving N orphaned 1:1 conversations. That is an index loss rather than a content
-loss — but it is not covered by backup either, and `backup-manifest.ts:110-112` describes
-what browser state it omits as *"localStorage preferences"*, which is not what a coven
-definition is.
-
-So: criterion 2 holds for the canonical read surface this gate is about. Whether group
-chat's structure counts as "browser canonical storage" for Chat v1 is a program question,
-and it is recorded here rather than decided.
+Existing group conversations with browser-only history stay in their original browser. Clearing that browser’s group registry loses the room assembly. The per-familiar replies remain in the Cave conversation store. Browser-only room history remains outside backups. The backup manifest includes the shared room store and the canonical conversation files.
 
 ---
 

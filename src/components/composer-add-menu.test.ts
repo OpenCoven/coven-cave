@@ -14,7 +14,6 @@ const read = (relativePath: string) => {
 };
 
 const menu = read("./composer-add-menu.tsx");
-const plusMenu = read("./composer-plus-menu.tsx");
 const events = read("../lib/chat-tab-events.ts");
 const styles = read("../styles/cave-composer.css");
 
@@ -66,7 +65,7 @@ assert.match(
 assert.match(
   menu,
   /label="Manage skills"[\s\S]*?openSkillsTab\(\)/,
-  "Manage skills routes to Chat's Skills tab",
+  "Manage skills routes to the Familiar Skills tab",
 );
 assert.match(
   menu,
@@ -75,7 +74,7 @@ assert.match(
 );
 assert.match(
   menu,
-  /markSkillsTabPending\(\);[\s\S]*?cave:navigate-mode[\s\S]*?mode: "chat"[\s\S]*?CHAT_OPEN_SKILLS_EVENT/,
+  /markSkillsTabPending\(\);[\s\S]*?cave:navigate-mode[\s\S]*?mode: "familiar"[\s\S]*?CHAT_OPEN_SKILLS_EVENT/,
   "the Skills-tab handoff latches before navigating, then fires the open event (mount-race safe)",
 );
 assert.match(
@@ -114,14 +113,6 @@ assert.match(
 );
 assert.doesNotMatch(menu, /setView|"root" \| "enhance"/, "no in-place view swap remains");
 
-// ── Shared plus wrapper ────────────────────────
-assert.match(plusMenu, /<ComposerAddMenu/, "ComposerPlusMenu delegates to the shared cascade");
-assert.doesNotMatch(plusMenu, /ENHANCE_INTENTS/, "the wrapper carries no menu content of its own");
-assert.match(
-  plusMenu,
-  /triggerRef\?: RefObject<HTMLButtonElement \| null>/,
-  "the wrapper keeps the shared anchor ref for the chained options popover",
-);
 // ── Styles ──────────────────────────────────────────────────────────────────
 assert.match(styles, /\.composer-add__note/, "flyout note styling exists");
 

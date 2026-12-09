@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openPrimaryDestination } from "./fixtures/primary-navigation";
 
 // Production's service worker can bypass route fixtures after a document handoff.
 test.use({ serviceWorkers: "block" });
@@ -19,6 +20,9 @@ const CONTRACT = {
 };
 
 async function installFixtures(page: Page) {
+  await page.context().addCookies([
+    { name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" },
+  ]);
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["nova"]));
@@ -56,20 +60,13 @@ function waitForChatDocumentHandoff(page: Page) {
     (request) => {
       if (request.resourceType() !== "document") return false;
       const url = new URL(request.url());
-      return url.pathname === "/" && url.searchParams.get("mode") === "chat";
+      return url.pathname === "/" && url.searchParams.get("mode") === "familiar";
     },
     { timeout: 30_000 },
   );
 }
 
 async function expectFamiliarSettings(page: Page) {
-  const chatSections = page.getByRole("tablist", { name: "Chat sections" });
-  await expect(chatSections).toBeVisible({ timeout: 60_000 });
-  await expect(chatSections.getByRole("tab", { name: "Familiar", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
   await expect(familiarSections.getByRole("tab", { name: "Settings", exact: true })).toHaveAttribute(
@@ -99,7 +96,7 @@ test("Familiar profile Edit in Studio reaches Chat Familiar Settings Identity", 
   await options.getByRole("menuitem", { name: "Edit in Studio", exact: true }).click();
   const request = await handoff;
   expect(new URL(request.url()).pathname).toBe("/");
-  expect(new URL(request.url()).searchParams.get("mode")).toBe("chat");
+  expect(new URL(request.url()).searchParams.get("mode")).toBe("familiar");
 
   await expectFamiliarSettings(page);
 });
@@ -111,7 +108,7 @@ test("Familiar Identity Open Contract reaches the focused Grimoire section", asy
 
   const chatSections = page.getByRole("tablist", { name: "Chat sections" });
   await expect(chatSections).toBeVisible({ timeout: 60_000 });
-  await chatSections.getByRole("tab", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
   await familiarSections.getByRole("tab", { name: "Identity", exact: true }).click();
@@ -124,7 +121,7 @@ test("Familiar Identity Open Contract reaches the focused Grimoire section", asy
   await contract.getByRole("button", { name: "Open contract →", exact: true }).click();
   const request = await handoff;
   expect(new URL(request.url()).pathname).toBe("/");
-  expect(new URL(request.url()).searchParams.get("mode")).toBe("chat");
+  expect(new URL(request.url()).searchParams.get("mode")).toBe("familiar");
 
   const settings = await expectFamiliarSettings(page);
   const grimoire = settings.locator(".familiar-studio-grimoire");
@@ -144,7 +141,7 @@ test("settings defers identity details and retains a draft through section histo
     if (new URL(request.url()).pathname === "/api/familiars/nova/contract") completedContracts += 1;
   });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
-  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
   const settings = await expectFamiliarSettings(page);
   const name = settings.getByRole("textbox", { name: /^Display name/i });
@@ -181,7 +178,7 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await page.addInitScript(() => window.localStorage.setItem("cave:glyph-overrides:v1", JSON.stringify({ nova: "ph:moon" })));
   await page.setViewportSize({ width: 760, height: 940 });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
-  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("region", { name: "Settings for Nova" });
   const section = settings.getByRole("combobox", { name: "Settings section" });
@@ -209,7 +206,7 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(section).toBeVisible();
   await settings.locator(".familiar-tab__settings-body").evaluate(element => { element.scrollTop = 0; });
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;
@@ -223,6 +220,10 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
     expect(narrow!.x + narrow!.width).toBeLessThanOrEqual(391);
     await page.screenshot({ path: test.info().outputPath(`settings-phone-${theme}-${mode}.png`), animations: "disabled" });
   }
+  // Five tabs can be wider than the pane (#6731): the strip scrolls and keeps
+  // the selected tab in view rather than clipping it.
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect(page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true })).toBeInViewport({ ratio: 0.99 });
   // Tabs use manual activation: resizing must not hide keyboard focus while
   // the user explores a destination that has not been selected yet.
   const familiarTabs = page.getByRole("tablist", { name: "Familiar sections" });
@@ -240,7 +241,7 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
 test("Appearance opens the portrait and backdrop choosers from the keyboard", { tag: "@canonical-file-picker" }, async ({ page }) => {
   await installFixtures(page);
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
-  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("region", { name: "Settings for Nova" });
   const appearance = settings.getByRole("button", { name: "Appearance", exact: true });
@@ -271,7 +272,7 @@ test("Vault stages the required flag and preserves it on a failed save", { tag: 
     await route.fulfill({ json: { ok: true, mappings: [] } });
   });
   await page.goto("/?mode=chat");
-  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("region", { name: "Settings for Nova" });
   const compact = settings.getByRole("combobox", { name: "Settings section" });
@@ -316,7 +317,7 @@ test("familiar memory preserves the selected file through pagination, display ch
   await page.route("**/api/memory", route => route.fulfill({ json: { ok: true, entries } }));
   await page.route("**/api/memory/file?*", route => route.fulfill({ json: { ok: true, text, mtimeMs: 1 } }));
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
-  await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("region", { name: "Settings for Nova" });
   const section = settings.getByRole("combobox", { name: "Settings section" });

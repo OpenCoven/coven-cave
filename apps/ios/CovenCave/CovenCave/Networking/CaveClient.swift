@@ -387,6 +387,26 @@ struct CaveClient {
         }
     }
 
+    // MARK: - Connectors
+
+    /// `GET /api/connectors`: whether the desktop can lend GitHub and Asana
+    /// to a chat (#5845). Read-only. The answer never carries a credential.
+    func connectors() async throws -> [ConnectorStatus] {
+        let req = try request("api/connectors")
+        let (data, resp) = try await data(for: req)
+        try Self.check(resp)
+        let decoded: ConnectorsResponse
+        do {
+            decoded = try JSONDecoder().decode(ConnectorsResponse.self, from: data)
+        } catch {
+            throw CaveError.decoding(String(describing: error))
+        }
+        guard decoded.ok, let connectors = decoded.connectors else {
+            throw CaveError.transport(decoded.error ?? "Couldn’t load connectors.")
+        }
+        return connectors
+    }
+
     func avatarURL(for familiar: Familiar) -> URL? {
         guard let path = familiar.avatarUrl, let base = connection.baseURL else { return nil }
         if path.hasPrefix("http") { return URL(string: path) }
@@ -1066,6 +1086,11 @@ struct CaveClient {
         /// files inside the chat's validated root.
         var mentionedFiles: [String]? = nil
         var mentionedFilesRoot: String? = nil
+        /// Connectors turned on for this chat when the turn was written
+        /// (#5845), such as `github` or `asana`. The desktop allowlists them
+        /// and checks what the familiar's own environment really holds; no
+        /// credential travels with the turn. Omitted when none is on.
+        var connectors: [String]? = nil
     }
 
     /// One decoded SSE frame: the event plus the server's `id:` (the run

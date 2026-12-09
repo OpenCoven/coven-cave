@@ -112,7 +112,7 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
     expect(retried.requestId).not.toBe(original.requestId); expect(retried.initialPrompt).toBe(original.initialPrompt);
     await retryPopup.close();
     await page.screenshot({ path: testInfo.outputPath("signal-retry-restored.png"), animations: "disabled" });
-    await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "tide"; });
+    await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "claymorphism"; });
     await page.screenshot({ path: testInfo.outputPath("signal-retry-light-tide.png"), animations: "disabled" });
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The Chat → Projects surface is the "Project access" page: one familiar's
+// The Familiar → Projects section is the "Project access" page: one familiar's
 // access map over every registered project, grouped by derived organization,
 // where clicking a row cycles its direct grant none → read → full → none
 // against /api/project-grants. Runs daemonless: all data arrives via page.route
@@ -80,8 +80,8 @@ async function openProjectAccess(page: Page, seed: GrantRow[]): Promise<GrantRow
     });
   });
 
-  await page.goto("/?mode=chat");
-  await page.getByTestId("detail").getByRole("tab", { name: "Projects" }).click();
+  await page.goto("/?mode=familiar");
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Projects", exact: true }).click();
   // The Projects surface is a lazy chunk; its FIRST dev compile can run well
   // past the 5s default on a loaded machine.
   await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
@@ -140,7 +140,7 @@ test("the ledger, the views, and the bulk band all drive the same map", { tag: "
   await expect(key.nth(2)).toHaveText(/1 No access/);
 
   // Rows view floats granted projects to the top of one dense list.
-  await page.getByRole("button", { name: "Rows" }).click();
+  await page.getByRole("button", { name: "Rows", exact: true }).click();
   await expect(page.locator(".projects-access-tr").first()).toContainText("nova");
   await expect(page.locator(".projects-access-card")).toHaveCount(0);
 
@@ -219,4 +219,38 @@ test("a collapsed section keeps reporting what is granted inside it", async ({ p
   // Folding must not hide that something in there is granted.
   await expect(opencoven.locator(".projects-access-mix-chip.is-write")).toHaveText("1");
   await expect(opencoven.locator(".projects-access-peek")).toContainText("Coven Cave");
+});
+
+test("the top-bar familiar switcher is this console's familiar picker (#6731)", async ({ page }) => {
+  await openProjectAccess(page, [
+    { familiarId: "nova", projectId: "repo-docs", access: "read" },
+    { familiarId: "echo", projectId: "repo-cave", access: "write" },
+  ]);
+  const sections = page.getByRole("tablist", { name: "Familiar sections" });
+  const access = page.locator(".projects-access");
+
+  // Under one familiar the console has no picker of its own, and its title is
+  // a level below the familiar's name.
+  await expect(access).toHaveAttribute("data-familiar-locked", "true");
+  await expect(access.locator(".projects-access-familiar")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Project access", level: 3 })).toBeVisible();
+  await expect(page.locator(".projects-access-card", { hasText: "Coven Docs" }).locator(".projects-access-pill")).toHaveText(/Read/);
+
+  // Switching familiar keeps Projects open and shows the next familiar's map.
+  await page.locator("[aria-haspopup='dialog']").filter({ hasText: "Nova" }).first().click();
+  await page.getByRole("listbox", { name: "Switch familiar" }).getByRole("option", { name: /Echo/ }).click();
+  await expect(page.getByRole("heading", { name: "Echo", exact: true })).toBeVisible();
+  await expect(sections.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".projects-access-card", { hasText: "Coven Cave" }).locator(".projects-access-pill")).toHaveText(/Full/);
+  await expect(page.locator(".projects-access-card", { hasText: "Coven Docs" }).locator(".projects-access-pill")).toHaveText(/No access/);
+
+  // With every familiar in scope the console brings its own picker back.
+  await page.keyboard.press("Escape");
+  await page.locator("[aria-haspopup='dialog']").filter({ hasText: "Echo" }).first().click();
+  await page.getByRole("listbox", { name: "Switch familiar" }).getByRole("option", { name: /All familiars/ }).click();
+  await expect(sections.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(sections.getByRole("tab", { name: "Familiars", exact: true })).toBeVisible();
+  await expect(access).not.toHaveAttribute("data-familiar-locked", "true");
+  await expect(access.locator(".projects-access-familiar").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Project access", level: 2 })).toBeVisible();
 });

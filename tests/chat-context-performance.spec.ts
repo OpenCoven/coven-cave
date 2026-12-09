@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { now, setup, openThread, switchFamiliar, switchComposeProject } from "./chat-context-fixture";
-import { openChatFilter } from "./fixtures/chat-filter";
+import { now, setup, openThread, filterByFamiliar, switchComposeProject } from "./chat-context-fixture";
 
 test("composer project drafts stay isolated across familiar filtering", async ({ page }) => {
   await setup(page);
@@ -19,7 +18,7 @@ test("composer project drafts stay isolated across familiar filtering", async ({
   await main.getByRole("button", { name: /^Project:/ }).click();
   await page.locator(".cave-project-picker__row").filter({ hasText: "Context alpha" }).first().locator(".ui-popover-item").click();
   await expect(composer).toHaveValue("Alpha draft remains Alpha");
-  await switchFamiliar(page, "All familiars");
+  await filterByFamiliar(page, "All familiars");
   await expect(composer).toHaveValue("Alpha draft remains Alpha");
   await switchComposeProject(page, "beta");
   await expect(composer).toHaveValue("Beta stays separate");
@@ -68,18 +67,16 @@ test("familiar filtering preserves the open conversation and draft", async ({ pa
   const main = page.getByTestId("chat-main");
   const composer = main.getByRole("textbox", { name: "Message", exact: true });
   await composer.fill("Cody draft survives filtering");
-  const filter = await openChatFilter(page);
-  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
-  await page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: "Sage" }).click();
-  await filter.close();
+  await filterByFamiliar(page, "Sage");
   await expect(main.locator('[data-turn-id="context-a-999"]')).toBeAttached();
   await expect(composer).toHaveValue("Cody draft survives filtering");
   await expect(composer).toHaveAttribute("placeholder", "Message Cody…");
 });
 
-test("palette familiar selection opens a composer from the Projects tab", async ({ page }) => {
+test("palette familiar selection opens a composer from Familiar → Projects", async ({ page }) => {
   await setup(page);
-  await page.locator(".chat-surface").getByRole("tab", { name: "Projects", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+9");
+  await expect(page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
   await expect(page.getByTestId("chat-main")).not.toBeVisible();
   await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
   await page.getByPlaceholder("Search Cave…").fill("Cody");
@@ -91,7 +88,7 @@ test("palette familiar selection opens a composer from the Projects tab", async 
 
 test("familiar browsing filters the rail without rebinding the open conversation or its draft", async ({ page }) => {
   await setup(page, "sage");
-  await switchFamiliar(page, "All familiars");
+  await filterByFamiliar(page, "All familiars");
   await openThread(page, "B");
   const composer = page.getByTestId("chat-main").locator("textarea").first();
   await composer.fill("Draft only for B");
@@ -101,7 +98,7 @@ test("familiar browsing filters the rail without rebinding the open conversation
   await openThread(page, "B");
   await expect(composer).toHaveValue("Draft only for B");
 
-  await switchFamiliar(page, "Cody");
+  await filterByFamiliar(page, "Cody");
   const outside = page.locator('.chat-inner-rail section[aria-label="Open chat outside these filters"]');
   const filteredTitles = page.locator('.chat-inner-rail section:not([aria-label="Open chat outside these filters"]) .cnav__thread-title');
   await expect(filteredTitles).toHaveCount(1);
@@ -249,7 +246,7 @@ test("blank project drafts stay isolated and first-send context freezes before s
     await expect.poll(() => roots.length).toBe(1);
     expect(roots).toEqual(["/context/alpha"]);
     await composer.fill("Follow-up for Alpha");
-    await switchFamiliar(page, "Sage");
+    await filterByFamiliar(page, "Sage");
     await expect(composer).toHaveValue("Follow-up for Alpha");
     expect(roots).toEqual(["/context/alpha"]);
   } finally {
@@ -267,7 +264,7 @@ test("late session recency cannot assign a project to an untagged send or its pr
   await expect(page.locator(".workspace-titlebar-context").getByRole("button", { name: /Switch familiar.*Cody/ })).toBeVisible();
   await page.route("**/api/chat/send", async (route) => {
     const body = route.request().postDataJSON();
-    sent.push(body.noProject === true && body.projectRoot === undefined);
+    sent.push(!body.noProject && body.projectRoot === "/context/cody");
     await pendingSend;
     await route.fulfill({
       contentType: "text/event-stream",
@@ -280,7 +277,7 @@ test("late session recency cannot assign a project to an untagged send or its pr
   try {
     const main = page.getByTestId("chat-main");
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
-    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Familiar workspace");
+    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Cody workspace");
     await composer.fill("Send from an untagged draft");
     await composer.press("Enter");
     await expect.poll(() => sent).toEqual([true]);
@@ -288,7 +285,7 @@ test("late session recency cannot assign a project to an untagged send or its pr
     releaseSessions();
     await expect(page.locator(".cnav__thread-main").filter({ hasText: "Context thread B" }).first()).toBeVisible();
     await expect(composer).toHaveValue("Untagged follow-up");
-    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Familiar workspace");
+    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Cody workspace");
     releaseSend();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe("#chat-untagged");
     await expect(composer).toHaveValue("Untagged follow-up");
@@ -307,7 +304,7 @@ test("first send can choose an authorized project after the familiar workspace i
   await page.route("**/api/chat/send", (route) => {
     const request = route.request().postDataJSON();
     sends.push(request);
-    if (request.noProject === true) {
+    if (request.projectRoot === "/context/cody") {
       return route.fulfill({ status: 403, json: { ok: false, code: "project_access_denied", error: message } });
     }
     return route.fulfill({
@@ -318,7 +315,7 @@ test("first send can choose an authorized project after the familiar workspace i
 
   try {
     const chat = page.getByTestId("chat-main");
-    await expect(chat.getByRole("button", { name: /^Project:/ })).toContainText("Familiar workspace");
+    await expect(chat.getByRole("button", { name: /^Project:/ })).toContainText("Cody workspace");
     const composer = chat.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Keep my first message");
     await composer.press("Enter");
@@ -328,7 +325,7 @@ test("first send can choose an authorized project after the familiar workspace i
     await expect(picker).toBeEnabled();
     await expect(chat.getByText("Couldn't load chat history", { exact: true })).toHaveCount(0);
     expect(sends).toHaveLength(1);
-    expect(sends[0]).toMatchObject({ sessionId: null, noProject: true });
+    expect(sends[0]).toMatchObject({ sessionId: null, projectRoot: "/context/cody" });
 
     await picker.selectOption("alpha");
     await expect(chat.getByText("The project answer arrived.", { exact: true })).toBeVisible();
@@ -570,29 +567,28 @@ test("daily notes generate and backfill only missing active days", async ({ page
   expect(saved.has("2026-10-03")).toBe(false);
   await expect(page.getByRole("status").filter({ hasText: "1 note generated." }).first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("daily-notes-dark.png") });
-  await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "tide"; });
+  await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "claymorphism"; });
   await page.setViewportSize({ width: 740, height: 900 });
   await expect(generate).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("daily-notes-light-tide.png") });
 });
 
-test("the new chat rail selects recipients without exposing thread mutations", async ({ page }, info) => {
+test("the chat rail groups threads by project and exposes direct actions", async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await setup(page);
   const rail = page.locator(".workspace-sidebar:visible").first();
   const expand = page.getByRole("button", { name: "Expand chat list", exact: true });
   if (await expand.isVisible()) await expand.click();
-  await rail.getByRole("button", { name: "Select", exact: true }).click();
-  const row = rail.getByRole("checkbox").first();
-  await row.click();
-  await expect(row).toBeChecked();
-  await expect(rail.getByRole("button", { name: /^Delete thread/ })).toHaveCount(0);
-  await expect(rail.getByRole("button", { name: "Broadcast" })).toBeEnabled();
-  await page.screenshot({ path: info.outputPath("chat-selection.png"), animations: "disabled" });
-  await row.press("Escape");
-  await expect(rail.getByRole("button", { name: "Select", exact: true })).toBeFocused();
+  await expect(rail.getByRole("button", { name: "Select", exact: true })).toHaveCount(0);
+  await expect(rail.getByRole("checkbox")).toHaveCount(0);
+  const group = rail.locator(".cnav__project-group").filter({ hasText: "Context thread A" });
+  await expect(group.getByRole("heading")).toBeVisible();
+  await expect(group.getByRole("button", { name: /Context thread A/ }).first()).toBeVisible();
+  await group.hover();
+  await expect(group.getByRole("button", { name: "Pin Context thread A", exact: true })).toBeEnabled();
+  await page.screenshot({ path: info.outputPath("chat-project-groups.png"), animations: "disabled" });
   await page.keyboard.press("Alt+2");
   const dashboard = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
-  await expect(dashboard.getByRole("heading", { name: "Chat with Cody" })).toBeVisible();
+  await expect(dashboard.getByRole("heading", { name: "Chat with Sage" })).toBeVisible();
   await dashboard.screenshot({ path: info.outputPath("chat-launcher.png"), animations: "disabled" });
 });

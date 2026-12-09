@@ -1,5 +1,7 @@
 # Global intelligent search — implementation plan
 
+> **Disposition, 2026-12-09:** Shipped. Seven units merged; remaining scope was restated by successor plan 2026-08-28-global-intelligent-search-structured-filtering.md (#5150). Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 Status: plan for review
 Bead: `cave-ychtl`
 Spec: [`docs/superpowers/specs/2026-08-03-global-intelligent-search-design.md`](../specs/2026-08-03-global-intelligent-search-design.md)

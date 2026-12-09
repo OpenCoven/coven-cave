@@ -1,3 +1,4 @@
+import { installOfflineDaemon } from "./fixtures/daemon-connection";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
@@ -316,7 +317,7 @@ test.describe("chat threads rail", () => {
     const rail = page.locator(RAIL);
     for (const width of [220, 280, 400]) {
       await narrowChatRail(page, width);
-      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
         await page.evaluate(([theme, mode]) => {
           document.documentElement.dataset.theme = theme;
           document.documentElement.dataset.mode = mode;
@@ -381,6 +382,7 @@ test.describe("chat threads rail", () => {
   });
 
   test("rail titles retain their start while session-list titles retain their tail", async ({ page }) => {
+    await installOfflineDaemon(page);
     const title = "Investigate a shared deployment prefix and keep the distinguishing release suffix";
     const pinnedTitle = "Review a second shared deployment prefix and preserve the production suffix";
     await page.addInitScript(() => {
@@ -441,7 +443,7 @@ test.describe("chat threads rail", () => {
       expect(bounds.unobscured).toBe(true);
     };
 
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -450,14 +452,14 @@ test.describe("chat threads rail", () => {
       const pinnedLeft = await assertRailTitle(pinnedTitle);
       expect(ordinaryLeft).toBe(pinnedLeft);
     }
-    await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Projects", exact: true }).click();
+    await page.locator(".chat-scope-tabs .chat-scope-group-btn").click();
     await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Chats", exact: true }).click();
     const list = page.getByTestId("chat-main").locator(".chat-list-surface");
     await assertTailVisible(list, title);
     await assertTailVisible(list, pinnedTitle);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(async () => (await list.boundingBox())?.width ?? Infinity).toBeLessThanOrEqual(390);
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -472,7 +474,7 @@ test.describe("chat threads rail", () => {
 
   test("desktop session-list actions have 32px targets and keyboard focus rings", async ({ page }, testInfo) => {
     await gotoChat(page);
-    await page.getByRole("tab", { name: "Projects", exact: true }).click();
+    await page.locator(".chat-scope-tabs .chat-scope-group-btn").click();
     await page.getByRole("tab", { name: "Chats", exact: true }).click();
     const row = page.locator(".chat-list-row").filter({ hasText: "Refactor auth flow" });
     await row.hover();
@@ -521,7 +523,7 @@ test.describe("chat threads rail", () => {
     await row.locator(".cnav__thread-main").focus();
     await page.keyboard.press("Tab");
     await expect(actions.first()).toBeFocused();
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -637,10 +639,11 @@ test.describe("chat threads rail", () => {
       if (narrow) await narrowChatRail(page);
       await expect(rail.locator('section[aria-label="Awaiting you"]')).toBeVisible();
       await expect(railTitle(row, "Approve release checklist")).toBeVisible();
-      await expect(row.locator(".cnav__thread-project")).toBeVisible();
+      const project = rail.getByRole("list", { name: "alpha", exact: true }).filter({ has: page.getByRole("button", { name: /^Approve release checklist/ }) });
+      await expect(project).toBeVisible();
       await expect(row.locator(".cnav__attention")).toBeVisible();
       await expect(row.locator(".cnav__attention")).toHaveText("Blocked");
-      await expect(button).toHaveAccessibleName(/^Approve release checklist.*alpha.*Runtime: Codex.*Blocked$/);
+      await expect(button).toHaveAccessibleName(/^Approve release checklist.*Runtime: Codex.*Blocked$/);
       await expect(button).toHaveAttribute("aria-describedby", /.+/);
       await expect(button).toHaveAccessibleDescription(/.+/);
     }
@@ -786,39 +789,15 @@ test.describe("chat threads on mobile", () => {
     await expect(sheet).toHaveCount(0);
   });
 
-  test("a pending broadcast holds its backdrop until the request settles", async ({ page }) => {
+  test("the sheet distinguishes projects from conversations and opens chats directly", async ({ page }) => {
     await gotoChat(page, { expectRail: false });
     await page.getByRole("button", { name: "Show chat list" }).click();
     const sheet = page.getByRole("dialog", { name: "Chat threads" });
-    await sheet.getByRole("button", { name: "Select", exact: true }).click();
-    await sheet.getByRole("checkbox", { name: /Refactor auth flow/ }).click();
-    await sheet.getByRole("button", { name: "Broadcast", exact: true }).click();
-    const composer = page.getByRole("dialog", { name: "Broadcast to 1 chat" });
-    const backdrop = page.getByRole("button", { name: "Cancel broadcast" });
-    await expect(backdrop).toHaveAttribute("data-slot", "dialog-backdrop");
-    await composer.getByRole("textbox").fill("Review the notes");
-    let settle!: () => void;
-    const release = new Promise<void>(resolve => { settle = resolve; });
-    const requests: unknown[] = [];
-    await page.route("**/api/chat/broadcast", async route => {
-      requests.push(route.request().postDataJSON());
-      await release;
-      await route.fulfill({ status: 503, json: { ok: false, error: "Sample delivery unavailable" } });
-    });
-    try {
-      await composer.getByRole("button", { name: "Send to 1", exact: true }).click();
-      await expect(backdrop).toBeDisabled();
-      await page.keyboard.press("Escape");
-      await expect(composer).toBeVisible();
-    } finally {
-      settle();
-    }
-    await expect(composer.getByRole("alert")).toContainText("Sample delivery unavailable");
-    await expect(backdrop).toBeEnabled();
-    await backdrop.click({ position: { x: 4, y: 8 } });
-    await expect(composer).toHaveCount(0);
-    await expect(sheet).toBeVisible();
-    expect(requests).toEqual([{ text: "Review the notes", targets: [{ sessionId: "s1" }] }]);
+    await expect(sheet.getByRole("button", { name: "Select", exact: true })).toHaveCount(0);
+    await expect(sheet.getByRole("checkbox")).toHaveCount(0);
+    const project = sheet.getByRole("list", { name: "alpha", exact: true }).filter({ hasText: "Refactor auth flow" });
+    await project.locator(".cnav__thread-main").filter({ hasText: "Refactor auth flow" }).click();
+    await expect(sheet).toHaveCount(0);
   });
 
   test("the sheet closes from its own header and from the backdrop", async ({ page }) => {
@@ -875,3 +854,36 @@ test.describe("chat threads on mobile", () => {
     await expect(page.locator(".mobile-drawer-backdrop")).toHaveCount(0);
   });
 });
+
+for (const [name, width, height, touch] of [
+  ["desktop", 1440, 900, false],
+  ["landscape tablet", 1024, 768, true],
+  ["split window", 740, 820, false],
+] as const) {
+  test.describe(name, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch });
+
+    test("Chats rail keeps the selected thread and keyboard focus", async ({ page }, info) => {
+      await gotoChat(page, { expectRail: width >= 1024 });
+      const rail = width >= 1024 ? page.locator(RAIL) : page.getByRole("dialog", { name: "Chat threads" });
+      const toggle = page.getByRole("button", { name: width >= 1024 ? "Expand chat list" : "Show chat list", exact: true });
+      if (width < 1024) await toggle.click();
+      const thread = rail.locator(".cnav__thread-main").filter({ hasText: "Refactor auth flow" }).first();
+      await thread.click();
+      if (width < 1024) await toggle.click();
+      await expect(thread).toHaveAttribute("aria-current", "page");
+      if (width >= 1024) {
+        const bottom = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().bottom);
+        expect(await bottom(rail.locator(".cnav__header"))).toBe(await bottom(page.locator(".chat-scope-tabs:visible")));
+      }
+      const heading = rail.locator(".cnav__title-row");
+      await heading.press("Enter");
+      await expect(toggle).toBeVisible();
+      await page.screenshot({ path: info.outputPath("closed-chats.png") });
+      await expect(toggle).toBeFocused();
+      await toggle.press("Enter");
+      await expect(thread).toHaveAttribute("aria-current", "page");
+      if (width >= 1024) await expect(heading).toBeFocused();
+    });
+  });
+}

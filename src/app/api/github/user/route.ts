@@ -12,13 +12,11 @@
 
 import { NextResponse } from "next/server";
 import { resolveGitHubToken } from "@/lib/github-token";
-import { upstreamFetch } from "@/lib/server/upstream-fetch";
+import { readGitHubRest } from "@/lib/server/github-rest-read";
 import { login as loginField, upstreamDrift, upstreamFailureResponse } from "@/lib/server/upstream-answer";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const GH = "https://api.github.com";
 
 // A GitHub login: 1–39 chars, alphanumerics with single internal hyphens. This
 // is the barrier that keeps the value safe to interpolate into the API path.
@@ -44,17 +42,6 @@ type Profile = {
   createdAt: string | null;
 };
 
-async function ghFetch(path: string, token: string | null) {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await upstreamFetch("github", `${GH}${path}`, { headers, cache: "no-store" });
-  const data = await res.json().catch(() => null);
-  return { res, data };
-}
-
 function str(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value : null;
 }
@@ -75,7 +62,7 @@ export async function GET(req: Request) {
 
   try {
     // login passed LOGIN_RE — safe to interpolate into the API path.
-    const { res, data } = await ghFetch(`/users/${login}`, token);
+    const { res, data } = await readGitHubRest(`/users/${login}`, token);
     if (res.status === 404) {
       return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     }

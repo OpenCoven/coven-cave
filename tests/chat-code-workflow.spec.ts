@@ -5,6 +5,7 @@ import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { catalogForRuntime, runtimeModelInventoryScope } from "../src/lib/runtime-models";
 import { chatComposerDraftKey } from "../src/lib/use-composer-draft";
 import { installCompletedFirstUse } from "./fixtures/first-use";
+import { waitForChangesListResponse } from "./fixtures/coding-workbench";
 
 const ISO = "2026-08-11T05:00:00.000Z";
 const PROJECT_ROOT = "/repo/alpha";
@@ -731,17 +732,6 @@ function expectBoundsNear(actual: Bounds, expected: Bounds, tolerance = 1) {
   }
 }
 
-function waitForChangesListResponse(page: Page, projectRoot: string) {
-  return page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return url.pathname === "/api/changes" &&
-      url.searchParams.get("projectRoot") === projectRoot &&
-      !url.searchParams.has("path") &&
-      !url.searchParams.has("checkpoints") &&
-      !url.searchParams.has("branches");
-  });
-}
-
 async function finishAnimations(page: Page, selector: string) {
   await page.locator(selector).first().evaluate(async (element) => {
     await Promise.all(
@@ -891,7 +881,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await setTheme(page, "coven", "light");
   await capture(page, testInfo, "02-wide-light-chat");
 
-  await setTheme(page, "tide", "dark");
+  await setTheme(page, "claymorphism", "dark");
   await capture(page, testInfo, "03-wide-tide-chat");
 
   await setTheme(page, "coven", "dark");
@@ -908,13 +898,13 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   const constrainedChat = await requiredBounds(page, ".chat-surface");
   const constrainedRail = await requiredBounds(page, ".workspace-rail");
   const shellDetail = await requiredBounds(page, ".shell-detail");
-  expectBoundsNear(constrainedChat, { x: 9, y: 43, width: 1102, height: 680 });
+  expectBoundsNear(constrainedChat, await requiredBounds(page, ".workspace-detail-content"));
   // Desktop familiar selection belongs to the shell titlebar, so the code rail
   // begins immediately below the Chat tabs instead of reserving a duplicate row.
   const tabs = await requiredBounds(page, ".chat-scope-tabs");
   const railTop = tabs.y + tabs.height;
   expectBoundsNear(constrainedRail, {
-    x: 831, y: railTop, width: 280, height: constrainedChat.y + constrainedChat.height - railTop,
+    x: constrainedChat.x + constrainedChat.width - 280, y: railTop, width: 280, height: constrainedChat.y + constrainedChat.height - railTop,
   });
   const shellContract = await page.locator(".shell-detail").evaluate((element) => {
     const style = getComputedStyle(element);
@@ -946,7 +936,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await finishAnimations(page, '[role="dialog"][aria-label="Code rail"]');
   const tabletChat = await requiredBounds(page, ".chat-surface");
   const tabletSheet = await requiredBounds(page, '[role="dialog"][aria-label="Code rail"]');
-  expectBoundsNear(tabletChat, { x: 0, y: 52, width: 820, height: 787 });
+  expectBoundsNear(tabletChat, await requiredBounds(page, ".workspace-detail-content"));
   expectBoundsNear(tabletSheet, { x: 400, y: 0, width: 420, height: 900 });
   measurements.tablet = {
     viewport: page.viewportSize(),
@@ -959,7 +949,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await expect(sheet).toBeVisible();
   const narrowChat = await requiredBounds(page, ".chat-surface");
   const narrowSheet = await requiredBounds(page, '[role="dialog"][aria-label="Code rail"]');
-  expectBoundsNear(narrowChat, { x: 0, y: 52, width: 390, height: 731 });
+  expectBoundsNear(narrowChat, await requiredBounds(page, ".workspace-detail-content"));
   expectBoundsNear(narrowSheet, { x: 31, y: 0, width: 359, height: 844 });
   measurements.narrow = {
     viewport: page.viewportSize(),

@@ -20,7 +20,7 @@ enum ChatProjectSelection {
             }
         }
 
-        return sorted(shared)
+        return shared.sorted(by: ProjectInfo.precedesInNameOrder)
     }
 
     static func resolvedRoot(
@@ -35,7 +35,7 @@ enum ChatProjectSelection {
         if let recent = recent.first(where: roots.contains) {
             return recent
         }
-        return sorted(projects).first?.root
+        return projects.sorted(by: ProjectInfo.precedesInNameOrder).first?.root
     }
 
     static func loadProjectsWithRecovery(
@@ -66,15 +66,5 @@ enum ChatProjectSelection {
     private static func orderedDistinct(_ values: [String]) -> [String] {
         var seen = Set<String>()
         return values.filter { !$0.isEmpty && seen.insert($0).inserted }
-    }
-
-    private static func sorted(_ projects: [ProjectInfo]) -> [ProjectInfo] {
-        projects.sorted {
-            let order = $0.name.localizedCaseInsensitiveCompare($1.name)
-            if order == .orderedSame {
-                return $0.id < $1.id
-            }
-            return order == .orderedAscending
-        }
     }
 }

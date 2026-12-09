@@ -21,7 +21,7 @@ letting it drift.**
 
 ## 1. Brand foundations
 
-- **Coven uses neutral surfaces and lavender accents.** The default background follows the Coven presentation on ui.opencoven.ai in both modes. All shared components consume the surface and type roles below. Light mode has its own contrast adjustments and every one of the 12 theme palettes ships both modes.
+- **Coven uses neutral surfaces and lavender accents.** The default background follows the Coven presentation on ui.opencoven.ai in both modes. All shared components consume the surface and type roles below. Light mode has its own contrast adjustments and every one of the 7 theme palettes ships both modes.
 - **One palette, two vocabularies.** Tokens exist under shadcn-style names
   (`--background`, `--card`, `--muted`) *and* semantic aliases (`--bg-base`,
   `--bg-raised`, `--border-hairline`, `--text-*`). They resolve to the same
@@ -65,7 +65,7 @@ Compose each disclosure body from shared parts. Use `DisclosureStatusCards` for 
 | Setup and recovery | First-use guidance, familiar creation, setup diagnostics, installation output, shell alerts, phone pairing, and release notes |
 | Work and decisions | Board proposals and verification, task creation options, recommendation checks, composer rationale, revision conflicts, and marketplace diagnostics |
 | Content and configuration | Journal automation and entry errors, familiar note backfill, familiar capabilities, vault storage options, chat document metadata, and filesystem tool parameters |
-| Parent-controlled sections | The dashboard heatmap and familiar roster, and the Gantt unscheduled tray use `DisclosureButton` to keep existing state and adjacent controls. |
+| Parent-controlled sections | The dashboard heatmap and familiar roster use `DisclosureButton` to keep existing state and adjacent controls. |
 
 Specialized Home observation rows and chat transcript, progress, and tool rows keep their own summary layouts for identity, live status, and lazy loading. The compact chat context trigger opens an action panel. Selection menus use the existing menu, listbox, or select primitives.
 
@@ -119,13 +119,13 @@ color.
   `:focus-visible` via the `.focus-ring` / `.focus-ring-inset` utilities.
 
 ### Theming
-`data-theme` (12 palettes: coven, tide, ember, slate, ghosty, claymorphism,
-claude, codex, pastel-dreams, snow, contrast, solstice)
+`data-theme` (7 palettes: coven, ember, slate, ghosty, claymorphism, claude,
+codex)
 × `data-mode` (dark/light) are orthogonal attributes on `:root`, hydrated by
 `theme-script.tsx`. External shadcn themes import via tweakcn and are enriched
 with the Cave's derived semantic tokens (`settings-shell.tsx` →
 `enrichTweakcnTheme`). **Consequence: never hardcode a color; every surface
-must survive all 24 palette×mode combinations.**
+must survive all 14 palette×mode combinations.**
 
 ## 3. Signature idioms
 
@@ -189,6 +189,42 @@ Every one of these states *what to do next*, not just what's missing.
 reduced motion); `EmptyState` for nothing-here; `ErrorState` (`role="alert"`,
 danger accent) for failure — with a retry action wherever retrying makes
 sense.
+
+### Charts
+One chart system: shadcn/ui charts on Recharts, ported to Cave tokens in
+`src/components/ui/chart.tsx` and `src/styles/charts.css`. The gallery at
+`/aesthetic/charts` shows every variant with data and empty; copy from it.
+
+- **Use the ready-made charts first**: `TrendChart`, `BarChart` and
+  `DonutChart` in `src/components/ui/charts/`. Keep `Sparkline`, `PulseBars`
+  and the heatmap tip for marks too small for a plot; their tips match the
+  chart tooltip.
+- **A new chart is two files**: a light facade and a `*.recharts.tsx` body
+  loaded with `next/dynamic` (`ssr: false`). Only a body may import `recharts`
+  or the chart base, so no route pays for Recharts before a chart renders
+  (`chart-import-boundary.test.ts`).
+- **Colour**: series take `--chart-1` … `--chart-5` in order, through a
+  `ChartConfig`. Stop at five; fold the rest into "Other". They are mixed from
+  the state colours, and every palette takes the same five: a palette does not
+  define its own. They are checked for contrast and colour-blind separation on
+  the page, card and tooltip surfaces of every palette in both modes
+  (`src/lib/chart-palette.test.ts`). A state colour means a state, never
+  "series 4". Text stays in text tokens.
+- **Never colour alone**: two or more series get a legend; the tooltip names
+  every series; the value leads. The legend follows the `ChartConfig` order.
+  Radar and radial charts take `ChartKey` below the plot instead, because a
+  legend inside a polar plot sits on top of its rings.
+- **Every chart** passes `chartA11yProps(summary)` (one image with a sentence
+  that carries the data, plus arrow-key access to each point) and
+  `useChartMotion()` (no animation under reduced motion), keeps the focus
+  ring, uses tabular figures, and works at 390px.
+- **Marks**: 2px lines, a 10% area wash, bars at most 24px thick with a 4px
+  rounded data end, a gap in the surface between parts of a ring, solid
+  hairline grids. A dashed line means a threshold and nothing else.
+- **States**: `ChartEmpty`, `ChartLoading` and `ChartError` hold the chart's
+  height. Empty says what is missing and what to do next; an error offers
+  Retry.
+- **Chart real data.** Never invent, smooth or pad a series to fill a plot.
 
 ## 4. Voice
 

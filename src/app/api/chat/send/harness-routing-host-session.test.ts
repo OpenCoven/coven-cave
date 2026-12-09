@@ -162,7 +162,7 @@ assert.match(
 );
 assert.match(
   capabilityProbes,
-  /export function covenRunSupportsSpeed\(\): Promise<boolean> \{[\s\S]*?covenRunSupportsSpeedFlag/,
+  /export const covenRunSupportsSpeed = cachedCovenRunHelpProbe\(covenRunSupportsSpeedFlag\)/,
   "the Speed probe is a cached coven run --help probe",
 );
 assert.match(

@@ -12,24 +12,25 @@ import { readFileSync } from "node:fs";
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const view = read("./projects-view.tsx");
 const css = read("../styles/projects.css");
-const chatSurface = read("./chat-surface.tsx");
+const familiarPage = read("./chat-familiar-capabilities.tsx");
 
-test("the surface keeps its mount contract with ChatSurface", () => {
-  // Direct CSS import: the surface is reachable straight from the Chat →
-  // Projects tab, before any other surface has ever mounted.
+test("the surface keeps its mount contract with the Familiar page", () => {
+  // Direct CSS import: the surface is reachable straight from Familiar →
+  // Projects, before any other surface has ever mounted.
   assert.match(view, /import "@\/styles\/projects\.css"/, "styles are imported by the component itself");
-  assert.match(view, /export function ProjectsView\(/, "keeps the ProjectsView export ChatSurface lazy-loads");
-  // Props stay the full historical contract so ChatSurface compiles untouched.
-  assert.match(view, /sessions\?: SessionRow\[\]/);
+  assert.match(view, /export function ProjectsView\(/, "keeps the ProjectsView export the Familiar page lazy-loads");
+  // The console reads the roster and one familiar. It never touched sessions,
+  // so the chat props it carried for ChatSurface left with that host (#6731).
   assert.match(view, /familiars\?: Familiar\[\]/);
-  assert.match(view, /onSessionsDeleted: \(sessionIds: readonly string\[\]\) => void/);
   assert.match(view, /activeFamiliarId\?: string \| null/);
-  assert.match(chatSurface, /scope === "projects" \? \(/, "ChatSurface still branches to the Projects surface");
+  assert.match(view, /lockFamiliar\?: boolean/);
+  assert.match(familiarPage, /section === "projects" \? \(/, "the Familiar page branches to the Projects surface");
 });
 
 test("the header is the compact cave-typography access header", () => {
   assert.match(view, /className="projects-access-eyebrow">Familiars</, "eyebrow reads Familiars");
-  assert.match(view, /className="projects-access-title">Project access</, "serif title");
+  assert.match(view, /\{lockFamiliar \? null : <p className="projects-access-eyebrow">/, "under one familiar's name the eyebrow would repeat the page");
+  assert.match(view, /<ProjectsTitle className="projects-access-title">Project access</, "serif title");
   // The subtitle is now pane-aware: it explains the grant cycle on Access, the
   // union-max rule on Groups, and the provenance readout on Activity.
   assert.match(view, /may read and write\. Click a project’s pill to cycle — none, read, full\./, "the Access subtitle names the familiar and explains the cycle");
@@ -120,7 +121,7 @@ test("the supreme familiar shows and edits its real grants (#6473)", () => {
 });
 
 test("command-palette focus scrolls and flashes the row", () => {
-  assert.match(view, /CHAT_FOCUS_PROJECT_EVENT/, "keeps the palette Open-project listener");
+  assert.match(view, /PROJECTS_FOCUS_PROJECT_EVENT/, "keeps the palette Open-project listener");
   assert.match(view, /setFlashId\(match\.id\)/, "flashes the focused row");
   assert.match(view, /scrollIntoView\(\{ block: "center", behavior: smoothScrollBehavior\(\) \}\)/, "respects reduced motion");
 });
@@ -128,7 +129,7 @@ test("command-palette focus scrolls and flashes the row", () => {
 test("a persisted three-view switcher replaces the old grouped/flat boolean", () => {
   assert.match(view, /const VIEW_STORAGE_KEY = "cave:projects:view"/, "preference key follows the cave:<surface>:<pref> convention");
   assert.match(view, /isViewMode\(stored\) \? stored : "grid"/, "grid stays the default, and an unknown stored value can't break the page");
-  assert.match(view, /window\.localStorage\.setItem\(VIEW_STORAGE_KEY, next\)/, "picking a view persists it");
+  assert.match(view, /setView\(next\);\s*writeStoredValue\(VIEW_STORAGE_KEY, next\);/, "picking a view persists it");
   assert.match(view, /icon: "ph:squares-four", label: "Grid"/, "Grid is the card view");
   assert.match(view, /icon: "ph:rows", label: "Rows"/, "Rows is the dense list — the old flat mode");
   assert.match(view, /icon: "ph:stack", label: "Tree"/, "Tree is the by-access-level audit");
@@ -333,7 +334,7 @@ test("the settings modal also renames and removes from the registry (issue #3710
 // familiars at once) were buried two levels inside that settings tab.
 test("Access, Groups, and Activity are three peer panes", () => {
   assert.match(view, /type ProjectsPane = "access" \| "groups" \| "activity"/, "the surface names its three panes");
-  assert.match(view, /<Tabs<ProjectsPane>/, "the panes use the shared tabs primitive");
+  assert.match(view, /<PageTabs<ProjectsPane>/, "the panes use the shared tabs primitive");
   assert.match(view, /id: "access", label: "Access"/, "Access is a named tab");
   assert.match(view, /id: "groups",\s*label: "Groups",/, "Groups is a named tab, not a section scrolled past");
   assert.match(view, /id: "activity",\s*label: "Activity",/, "Activity is a named tab");
@@ -349,8 +350,7 @@ test("Access, Groups, and Activity are three peer panes", () => {
 test("the pane preference survives a reload and rejects junk", () => {
   assert.match(view, /const PANE_STORAGE_KEY = "cave:projects:pane"/, "the pane is a persisted preference");
   assert.match(view, /isPane\(stored\) \? stored : "access"/, "an unrecognised stored value falls back to Access");
-  // Storage failures (private mode) must lose the preference, never the pane.
-  assert.match(view, /window\.localStorage\.setItem\(PANE_STORAGE_KEY, next\);\s*\} catch \{/, "a storage failure is swallowed");
+  assert.match(view, /setPane\(next\);\s*writeStoredValue\(PANE_STORAGE_KEY, next\);/, "the pane changes before best-effort persistence");
 });
 
 test("one-familiar controls stay on the panes that have a familiar to act on", () => {
@@ -360,8 +360,8 @@ test("one-familiar controls stay on the panes that have a familiar to act on", (
   assert.match(view, /\{pane === "access" && bulk \? \(/, "bulk editing is an Access-pane affordance");
   assert.match(
     view,
-    /pane === "activity" && familiars\.length > 0 && familiar \? \(/,
-    "Activity keeps the familiar picker — it is per-familiar too",
+    /pane === "activity" && !lockFamiliar && familiars\.length > 0 && familiar \? \(/,
+    "Activity keeps the familiar picker — it is per-familiar too — unless the host page names the familiar",
   );
   assert.match(view, /orphanPermissionRecords > 0 && pane !== "groups"/, "the stale-permission repair hides on the cross-familiar pane");
 });

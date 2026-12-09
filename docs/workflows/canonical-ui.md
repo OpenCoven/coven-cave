@@ -98,7 +98,7 @@ The inventory distinguishes direct public imports, verified adapter imports, fea
 
 The upstream specimen library exposes the shared button at `/#button` and the interactive switch at `/#switch`. The switch uses a native button with Base UI semantics, reports its checked value while rendering on the server, and enables user changes once hydrated. Cave owns each preference or permission mutation. The UI consistency check reports a new hand-built element with the switch role.
 
-The GitHub subscription preferences in the Rituals inbox and the Settings fleet control apply changes immediately with the shared Switch. The GitHub repository field uses the package Input. The fleet’s “Expose Omnigent hosts in composer” checkbox stages a choice until Save. The release browser suite exercises a failed subscription write and retry, dependent event preferences, and the distinction between immediate and staged fleet changes.
+The GitHub subscription preferences in the Routines inbox and the Settings fleet control apply changes immediately with the shared Switch. The GitHub repository field uses the package Input. The fleet’s “Expose Omnigent hosts in composer” checkbox stages a choice until Save. The release browser suite exercises a failed subscription write and retry, dependent event preferences, and the distinction between immediate and staged fleet changes.
 
 The Chart Room and Settings use the shared segmented control for mutually exclusive choices. Arrow keys move focus and Enter or Space selects a value. Decisions can be open with every chart lens unpressed. All six X communications groups use the upstream SegmentedRadioGroup. The radio group selects immediately on arrow movement and supports Home and End. On narrow panes, the Work queue control reveals the same queue used on desktop and returns focus after a draft is selected. Quick Chat uses the content-sized package textarea. Server-rendered controlled drafts become editable after hydration. Uncontrolled native forms remain editable during startup. The delayed-script Quick Chat test exercises that boundary and stages a file after the first edit.
 
@@ -136,7 +136,6 @@ Use the public `FilePickerButton` for a labeled file chooser. The input owns nat
 | --- | --- | --- |
 | Chat composer | `src/components/chat-view.tsx` | The attachment action takes files from the menu and dispatches them into the current draft. |
 | Tasks | `src/components/board-inspector.tsx` | The shared attachment button and drag target use the same batch handler and attachment limit. |
-| Familiar Studio | `src/components/familiar-studio-inline.tsx` | The portrait itself is a keyboard-operable replace button and image drop target. |
 
 The shared Popover and its cascading submenus inherit their fill, ink, border, radius and elevation from the public MenuSurface. Cave positions the portal and handles dismissal and focus return. The Memories test compares the rendered graph settings panel with the active theme’s popover token.
 

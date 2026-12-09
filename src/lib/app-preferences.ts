@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { createStoreBroadcast } from "./store-broadcast.ts";
 
 import {
   isCanonicalPreferencesPayload,
@@ -107,7 +108,6 @@ const listeners = new Set<() => void>();
 let pendingPatch: CavePreferencesPatch = {};
 let drainPromise: Promise<boolean> | null = null;
 let initializedPromise: Promise<CavePreferences> | null = null;
-let channel: BroadcastChannel | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let retryAttempt = 0;
 let retryBlocked: "terminal" | "exhausted" | null = null;
@@ -157,17 +157,7 @@ function mirrorLegacy(preferences: CavePreferences) {
   }
 }
 
-function ensureChannel() {
-  if (channel || typeof BroadcastChannel === "undefined") return;
-  channel = new BroadcastChannel(CHANNEL_NAME);
-  channel.onmessage = () => void refreshAppPreferences();
-  (channel as { unref?: () => void }).unref?.();
-}
-
-function broadcast() {
-  ensureChannel();
-  channel?.postMessage("changed");
-}
+const updates = createStoreBroadcast<"changed">(CHANNEL_NAME, () => void refreshAppPreferences());
 
 function commitCanonical(preferences: unknown) {
   if (!isCanonicalPreferencesPayload(preferences)) return false;
@@ -212,7 +202,7 @@ async function sendPatch(
     commitCanonical(data.preferences);
     retryAttempt = 0;
     retryBlocked = null;
-    broadcast();
+    updates.send("changed");
     return { ok: true };
   } catch {
     return { ok: false, retryable: true };
@@ -288,6 +278,22 @@ export function readAppPreferences(): CavePreferences {
   return snapshot;
 }
 
+export function readAppPreferenceWithLegacyFallback<Value>(
+  select: (preferences: CavePreferences) => unknown,
+  storageKey: string,
+  fallback: Value,
+  normalize: (value: unknown) => Value,
+): Value {
+  const preferences = readAppPreferences();
+  const saved = normalize(select(preferences));
+  if (saved !== fallback || preferences.initialized || typeof window === "undefined") return saved;
+  try {
+    return normalize(window.localStorage.getItem(storageKey));
+  } catch {
+    return fallback;
+  }
+}
+
 export function subscribeAppPreferences(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -355,7 +361,7 @@ export async function refreshAppPreferences(): Promise<CavePreferences> {
 export function initializeAppPreferences(): Promise<CavePreferences> {
   if (initializedPromise) return initializedPromise;
   initializedPromise = (async () => {
-    ensureChannel();
+    updates.listen();
     if (!authoritativeBootstrap) await refreshAppPreferences();
     // A paint-only snapshot is never permission to initialize or write. If the
     // canonical read failed or returned malformed data, preserve every queued

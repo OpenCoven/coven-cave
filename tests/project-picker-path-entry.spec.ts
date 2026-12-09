@@ -119,7 +119,7 @@ test("the project folder picker accepts pasted paths and preserves invalid draft
 
   await page.goto("/?mode=chat");
   await page
-    .getByRole("button", { name: "Project: Familiar workspace — change project" })
+    .getByRole("button", { name: /^Project: .*change project$/ })
     .click();
   await page.getByText("Add project…", { exact: true }).click();
 

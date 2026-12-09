@@ -1,29 +1,15 @@
-import path from "node:path";
 import fs from "node:fs";
 
 import type { CaveProject } from "../cave-projects-types.ts";
 import type { ProjectPermissionSurface } from "../project-access-levels.ts";
 import type { SessionOrigin } from "../types.ts";
-import { realpathNativeOrResolve } from "./canonical-path.ts";
+import { isPathWithinRoot, realpathNativeOrResolve } from "./canonical-path.ts";
 
 import {
   isProjectlessGenerationOrigin,
   PROJECTLESS_GENERATION_ORIGINS,
 } from "../chat-origins.ts";
 export { isProjectlessGenerationOrigin, PROJECTLESS_GENERATION_ORIGINS };
-
-function isInsideRoot(root: string, candidate: string): boolean {
-  const rel = path.relative(root, candidate);
-  return (
-    rel === "" ||
-    (
-      rel !== ".." &&
-      !rel.startsWith(".." + path.sep) &&
-      !path.isAbsolute(rel) &&
-      !rel.split(path.sep).includes("..")
-    )
-  );
-}
 
 export type ProjectlessGenerationLaunchInput = {
   origin: SessionOrigin | null | undefined;
@@ -119,7 +105,7 @@ export function projectlessGenerationLaunch(
   // workspace directory; a registered project that happens to sit inside the
   // workspace has a grant to check, so it is gated like any other project
   // root (cave-g8fqc).
-  if (workspace && isInsideRoot(workspace, resolved) && !input.resumeCwdIsRegisteredProject) {
+  if (workspace && isPathWithinRoot(workspace, resolved) && !input.resumeCwdIsRegisteredProject) {
     return { kind: "workspace", root: resolved };
   }
   return { kind: "gated" };
@@ -134,6 +120,10 @@ export type ChatProjectLaunchErrorCode =
   | "project_access_denied"
   | "project_root_unconfirmed"
   | "project_root_moved";
+
+/** Shown when a familiar's grant on the chat's project is gone. */
+export const PROJECT_ACCESS_REVOKED_MESSAGE =
+  "This familiar no longer has access to that project. Choose another project.";
 
 export class ChatProjectLaunchError extends Error {
   readonly code: ChatProjectLaunchErrorCode;
@@ -176,16 +166,31 @@ export function chatProjectLaunchRefusalBody(error: ChatProjectLaunchError): {
   };
 }
 
+/** A unique registration for the actor's exact directory uses normal project authorization. */
+export function exactFamiliarWorkspaceProject<T extends { root: string }>(
+  workspace: string,
+  projects: readonly T[],
+): T | undefined {
+  const matches = projects.filter(project => realpathNativeOrResolve(project.root) === workspace);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 /** An untagged chat runs only in its actor's workspace. A project that
  * overlaps that directory must go through the ordinary project grant checks. */
 export function assertUntaggedWorkspace(
   workspace: string,
-  projects: readonly { root: string; rootRealpath?: string | null }[],
+  projects: readonly { id?: string; root: string; rootRealpath?: string | null }[],
+  authorizedExactId?: string,
 ): void {
   const root = realpathNativeOrResolve(workspace);
-  if (root !== workspace || projects.some(project =>
-    [realpathNativeOrResolve(project.root), project.rootRealpath].some(folder =>
-      folder && (isInsideRoot(root, folder) || isInsideRoot(folder, root))))) {
+  const conflicts = projects.some(project => {
+    if (authorizedExactId && project.id === authorizedExactId) return false;
+    // A grant on this exact directory already bounds the turn inside a larger
+    // registered parent. Other registrations inside the directory still overlap.
+    return [realpathNativeOrResolve(project.root), project.rootRealpath].some(folder =>
+      folder && (isPathWithinRoot(root, folder) || (!authorizedExactId && isPathWithinRoot(folder, root))));
+  });
+  if (root !== workspace || conflicts) {
     throw new ChatProjectLaunchError("project_access_denied", 403, "The familiar workspace overlaps a registered project. Select the project to continue.");
   }
 }
@@ -298,11 +303,7 @@ export async function authorizeChatProjectLaunch(
 
   const allowed = await deps.hasProjectAccess(input.familiarId, projectId, input.surface);
   if (!allowed) {
-    throw new ChatProjectLaunchError(
-      "project_access_denied",
-      403,
-      "This familiar no longer has access to that project. Choose another project.",
-    );
+    throw new ChatProjectLaunchError("project_access_denied", 403, PROJECT_ACCESS_REVOKED_MESSAGE);
   }
 
   const { name, pin, root: registeredRoot } = deps.projectRootPin(projectId);
@@ -325,7 +326,7 @@ export async function authorizeChatProjectLaunch(
     }
   }
   const launchRoot = realpathNativeOrResolve(validated.root);
-  if (!registeredMatches || !isInsideRoot(pin, launchRoot)) {
+  if (!registeredMatches || !isPathWithinRoot(pin, launchRoot)) {
     throw new ChatProjectLaunchError(
       "project_root_moved",
       409,

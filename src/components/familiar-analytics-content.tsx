@@ -7,7 +7,6 @@ import type { FamiliarAnalyticsModel } from "@/components/familiar-analytics-dat
 import type {
   FamiliarExecutionAnalytics,
   FamiliarExecutionAnalyticsWindow,
-  FamiliarExecutionSlice,
 } from "@/lib/familiar-execution-analytics";
 import type { FeedbackSliceStat, MessageFeedbackRollup } from "@/lib/message-feedback-rollup";
 import { Button } from "@/components/ui/button";
@@ -27,6 +26,8 @@ import {
   type ContractPropertyDetail,
   type DockAction,
 } from "@/components/familiar-analytics-dock";
+import { RunsPerDayChart, RuntimeSlicesChart } from "@/components/familiar-runtime-charts";
+import { formatRuntimeDuration, formatRuntimePercent } from "@/lib/familiar-runtime-chart-data";
 import {
   ANALYTICS_WINDOWS,
   DEFAULT_LENS,
@@ -957,69 +958,12 @@ const COVERAGE_GAP_REASONS: Record<string, string> = {
   quality: "no quality signal was recorded",
 };
 
-/** Below this many attempts a success rate is too thin to compare rows on. */
-const LOW_SAMPLE_ATTEMPTS = 5;
-
 /** Green only when healthy, yellow for caution, red for a real problem. */
 function successTone(rate: number | null | undefined): "good" | "warn" | "bad" | "neutral" {
   if (typeof rate !== "number") return "neutral";
   if (rate >= 0.9) return "good";
   if (rate >= 0.7) return "warn";
   return "bad";
-}
-
-function formatRuntimePercent(value: number | null | undefined): string {
-  return typeof value === "number" ? `${Math.round(value * 100)}%` : "Unreported";
-}
-
-function formatRuntimeDuration(value: number | null | undefined): string {
-  if (typeof value !== "number") return "Unreported";
-  if (value < 1_000) return `${Math.round(value)} ms`;
-  if (value < 60_000) return `${(value / 1_000).toFixed(value < 10_000 ? 1 : 0)} s`;
-  return `${(value / 60_000).toFixed(1)} min`;
-}
-
-function RuntimeSliceList({ label, slices }: { label: string; slices: FamiliarExecutionSlice[] }) {
-  if (slices.length === 0) return null;
-  return (
-    <div className="fa-feedback-group">
-      <h3 className="fa-feedback-group__label">{label}</h3>
-      <ul className="fa-feedback-list">
-        {slices.map((slice) => {
-          const pct = typeof slice.successRate === "number" ? Math.round(slice.successRate * 100) : 0;
-          const name = slice.label ?? slice.key;
-          const lowSample = slice.attempts < LOW_SAMPLE_ATTEMPTS;
-          const provider = slice.providers?.length ? slice.providers.join(", ") : null;
-          const spellings = slice.rawIds && slice.rawIds.length > 0
-            ? `Reported as: ${slice.rawIds.join(", ")}`
-            : slice.key;
-          return (
-            <li
-              key={slice.key}
-              className={`fa-feedback-row fa-runtime-row${lowSample ? " fa-runtime-row--thin" : ""}`}
-            >
-              <span className="fa-feedback-row__name" title={spellings}>
-                {name}
-                {provider ? <small className="fa-runtime-row__provider">{provider}</small> : null}
-              </span>
-              <span className="fa-feedback-row__bar fa-runtime-row__bar" aria-hidden>
-                <i style={{ width: `${pct}%` }} />
-              </span>
-              <span className="fa-runtime-row__detail">
-                {slice.attempts} attempt{slice.attempts === 1 ? "" : "s"} ·{" "}
-                {formatRuntimePercent(slice.successRate)} success ·{" "}
-                {formatRuntimeDuration(slice.medianDurationMs)}
-                {lowSample ? " · small sample" : ""}
-              </span>
-              <span className="sr-only">
-                {`${name}${provider ? ` via ${provider}` : ""}: ${slice.attempts} attempts, ${formatRuntimePercent(slice.successRate)} success, median duration ${formatRuntimeDuration(slice.medianDurationMs)}${lowSample ? ", small sample" : ""}`}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
 }
 
 function RuntimeCoverage({ window }: { window: FamiliarExecutionAnalyticsWindow }) {
@@ -1109,12 +1053,20 @@ function RuntimePerformanceSection({
   windowId,
   now,
   onTrace,
+  onWindow,
+  onRetry,
+  retrying = false,
 }: {
   analytics: FamiliarExecutionAnalytics | null;
   rollup: MessageFeedbackRollup;
   windowId: WindowId;
   now: number;
   onTrace: (target: TraceTarget) => void;
+  /** Changes the page's window, so the daily chart can offer one that has a day series. */
+  onWindow: (windowId: WindowId) => void;
+  /** Reads the page's data again. The page's own Retry sits under this panel, so the panel carries one. */
+  onRetry?: () => void;
+  retrying?: boolean;
 }) {
   if (!analytics) {
     return (
@@ -1124,6 +1076,12 @@ function RuntimePerformanceSection({
           icon="ph:chart-bar"
           headline="Execution telemetry unavailable."
           subtitle="Runtime evidence could not be loaded. Existing thumbs feedback is still shown below."
+          actions={onRetry ? (
+            <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onRetry} disabled={retrying}>
+              <Icon name="ph:arrows-clockwise-bold" width={12} aria-hidden />
+              Retry
+            </CovenButton>
+          ) : undefined}
         />
         <ModelFeedbackSection rollup={rollup} />
       </div>
@@ -1169,9 +1127,20 @@ function RuntimePerformanceSection({
         </span>
       </div>
 
+      {window.attempts > 0 ? (
+        <div className="fa-feedback-group">
+          <h3 className="fa-feedback-group__label">Runs per day</h3>
+          <RunsPerDayChart
+            days={window.days}
+            windowTitle={ANALYTICS_WINDOWS.find((entry) => entry.id === windowId)?.title ?? "This window"}
+            onShowDaily={() => onWindow("14d")}
+          />
+        </div>
+      ) : null}
+
       <div className="fa-runtime-grid">
-        <RuntimeSliceList label="Models" slices={window.models} />
-        <RuntimeSliceList label="Harnesses and versions" slices={window.harnesses} />
+        <RuntimeSlicesChart label="Models" subject="model" slices={window.models} />
+        <RuntimeSlicesChart label="Harnesses and versions" subject="harness" slices={window.harnesses} />
       </div>
       <RuntimeCoverage window={window} />
       <RuntimeAttempts attempts={recentAttempts} onTrace={onTrace} />
@@ -1424,7 +1393,7 @@ function HealBoardModal({
   const [severityFilter, setSeverityFilter] = useState<"all" | SelfHealRequest["severity"]>("all");
 
   const groups = useMemo(() => {
-    let rows = severityFilter === "all"
+    let rows = requests.length <= 1 || severityFilter === "all"
       ? [...requests]
       : requests.filter((request) => request.severity === severityFilter);
     rows = rows.sort((a, b) => {
@@ -1476,9 +1445,9 @@ function HealBoardModal({
     <Modal open wide onClose={onClose} breadcrumb={["Self-heal", "Board"]}>
       <div className="fa-board__summary">
         <div className="fa-board__summary-copy">
-          <span>Intervention queue</span>
+
           <b>{requests.length === 0 ? "No repairs waiting" : `${requests.length} open repair${requests.length === 1 ? "" : "s"}`}</b>
-          <p>Resolve the highest-impact issue first. Thread evidence appears only when the request came from a real session report.</p>
+          <p>Review the evidence and next step for each request.</p>
         </div>
         <div className="fa-board__summary-stats">
           <span className="fa-board__summary-stat fa-board__summary-stat--crit"><b>{criticalCount}</b> critical</span>
@@ -1486,7 +1455,7 @@ function HealBoardModal({
           <span className="fa-board__summary-stat"><b>{traceableCount}</b> traceable</span>
         </div>
       </div>
-      <div className="fa-board__toolbar">
+      {requests.length > 1 && <div className="fa-board__toolbar">
         <div className="fa-board-tools">
           <span className="fa-board-tools__count">
             <b>{shown}</b>
@@ -1542,7 +1511,7 @@ function HealBoardModal({
             );
           })}
         </div>
-      </div>
+      </div>}
       <div className="fa-board">
         {groups.map((group) => (
           <div key={group.key} className="fa-board__group">
@@ -1864,44 +1833,19 @@ function RenownModal({
 }) {
   const { renown, renownInputs, memoryAvailability } = progression;
   const rows = [
-    { key: "sessions", label: "Unarchived runs, all time (automatic runs included)", value: renownInputs.sessions, weight: 1 },
+    { key: "sessions", label: "Unarchived runs", value: renownInputs.sessions, weight: 1 },
     { key: "memories", label: "Workspace memory files", value: renownInputs.memories, weight: 3 },
   ];
   return (
     <Modal open onClose={onClose} wide breadcrumb={["Renown", `How ${memoryAvailability === "ready" ? renown.score : "renown"} is computed`]}>
       {memoryAvailability === "ready" ? (
         <>
-          <div className="fa-trust-modal__rows">
-            <div className="fa-trust-row fa-trust-row--head" aria-hidden>
-              <span>Earns points</span>
-              <span />
-              <span>Count × weight</span>
-              <span>Points</span>
-              <span />
-            </div>
-            {rows.map((row) => (
-              <div key={row.key} className="fa-trust-row">
-                <span className="fa-trust-row__label">{row.label}</span>
-                <span className="fa-trust-row__bar" aria-hidden>
-                  <i style={{ width: `${renown.score > 0 ? Math.round((row.value * row.weight * 100) / renown.score) : 0}%` }} />
-                </span>
-                <span className="fa-trust-row__value">{row.value} × {row.weight}</span>
-                <span className="fa-trust-row__contribution">{row.value * row.weight} pts</span>
-                <span />
-              </div>
-            ))}
-            <div className="fa-trust-modal__equation">
-              <span>Sum</span>
-              <b>
-                {rows.map((row) => `${row.value} × ${row.weight}`).join(" + ")}
-                {" = "}{renown.score}
-              </b>
-              <p>
-                A memory weighs three sessions: curating what a familiar keeps is rarer than running it.
-                Renown only accumulates; a quiet week never lowers it.
-              </p>
-            </div>
-          </div>
+          <table className="fa-renown-table">
+            <caption>All-time contributions, including automatic runs</caption>
+            <thead><tr><th scope="col">Source</th><th scope="col">Count</th><th scope="col">Weight</th><th scope="col">Points</th></tr></thead>
+            <tbody>{rows.map((row) => <tr key={row.key}><th scope="row">{row.label}</th><td>{row.value}</td><td>× {row.weight}</td><td>{row.value * row.weight}</td></tr>)}</tbody>
+            <tfoot><tr><th scope="row" colSpan={3}>Total renown</th><td>{renown.score}</td></tr></tfoot>
+          </table>
           <div className="fa-trust-bands fa-trust-bands--ladder">
             {RENOWN_TIERS.map((tier, index) => {
               const nextMin = RENOWN_TIERS[index + 1]?.min;
@@ -1920,7 +1864,7 @@ function RenownModal({
           <p className="fa-renown-modal__position">
             {renown.next
               ? `${renown.score} renown: ${renown.next.remaining} more to reach ${renown.next.tier.label} at ${renown.next.tier.min}.`
-              : `${renown.score} renown: past ${renown.tier.min}, the top rung. The score keeps counting, but there is no higher tier.`}
+              : `${renown.tier.label} is the highest tier. Your score continues to grow.`}
           </p>
         </>
       ) : (
@@ -2259,7 +2203,7 @@ export function FamiliarAnalyticsContent({
           onViewAll={() => setBoardOpen(true)}
         />
 
-        <div className="fa-stage-grid">
+        <div className="fa-stage-grid" data-empty={!windowConfidence.hasData && windowSessions.length === 0}>
           <FlipPanel
             id="fa-confidence"
             flipped={confidenceFlipped}
@@ -2544,6 +2488,9 @@ export function FamiliarAnalyticsContent({
               windowId={windowId}
               now={now}
               onTrace={setTraceTarget}
+              onWindow={setWindowId}
+              onRetry={onRefresh}
+              retrying={refreshing}
             />
           </div>
         ) : null}
@@ -2589,6 +2536,9 @@ export function FamiliarAnalyticsContent({
               windowId={windowId}
               now={now}
               onTrace={setTraceTarget}
+              onWindow={setWindowId}
+              onRetry={onRefresh}
+              retrying={refreshing}
             />
           </StageOverlay>
         ) : null}

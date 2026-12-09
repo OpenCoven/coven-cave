@@ -1,5 +1,7 @@
 # Global intelligent search and structured filtering — implementation plan
 
+> **Disposition, 2026-12-09:** Shipped. Units 4, 6 and 7 merged 2026-08-28/29 and the palette calls /api/search; the status line still says plan for review. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 Status: plan for review (re-scope of the 2026-08-09 plan against shipped code)
 Bead: `cave-ychtl`
 Spec: [`docs/superpowers/specs/2026-08-03-global-intelligent-search-design.md`](../specs/2026-08-03-global-intelligent-search-design.md)

@@ -3,17 +3,19 @@
  *
  * Canonical modes are the surfaces the Workspace detail pane actually renders
  * standalone. Alias modes are compatibility vocabulary: they stay accepted
- * everywhere a mode string travels (`?mode=` deep links, persisted
- * last-surface restore, `cave:navigate-mode` events, the ⌘K palette,
+ * everywhere a mode string travels (`?mode=` deep links,
+ * `cave:navigate-mode` events, the ⌘K palette,
  * drag-to-split payloads) but always land on a canonical surface — usually a
  * specific tab or section of it. Aliases must never appear as peer
  * destinations in nav UI.
  */
 
 export type CanonicalWorkspaceMode =
+  | "familiar"
   | "agents"
   | "chat"
   | "board"
+  | "calendar"
   | "inbox"
   | "browser"
   | "canvas"
@@ -27,7 +29,6 @@ export type AliasWorkspaceMode =
   | "groupchat"
   | "journal"
   | "flow"
-  | "calendar"
   | "familiar-work-queue"
   | "roles"
   | "capabilities"
@@ -41,9 +42,11 @@ export type WorkspaceMode = CanonicalWorkspaceMode | AliasWorkspaceMode;
 type RoleSurfaceModeString = `surface:${string}`;
 
 export const CANONICAL_WORKSPACE_MODES: readonly CanonicalWorkspaceMode[] = [
+  "familiar",
   "agents",
   "chat",
   "board",
+  "calendar",
   "inbox",
   "browser",
   "canvas",
@@ -60,14 +63,14 @@ export const CANONICAL_WORKSPACE_MODES: readonly CanonicalWorkspaceMode[] = [
  *
  * - Rewritten in Workspace.setMode, so `mode` state never holds them:
  *   `groupchat` opens Chat's Group tab, `journal` opens Memories' Journal
- *   tab, `flow` (retired surface) lands on Rituals, and `code` / `github`
+ *   tab, `flow` (retired surface) lands on Routines, and `code` / `github`
  *   open the Coding familiar's Coding Desk room (cave-cc5r) — old
- *   `?mode=code` deep links and persisted last-surface strings keep landing on
+ *   `?mode=code` deep links keep landing on
  *   the workbench, now behind the room's role gate; `github` additionally
  *   requests the Activity tab from Workspace.setMode.
  * - Kept in `mode` state as tab/section selectors: the render branch mounts
  *   the canonical surface on the matching tab, keyed by the alias so deep
- *   links remount onto it — `calendar` (Rituals' Calendar tab),
+ *   links remount onto it —
  *   `familiar-work-queue` (Tasks' Queue tab), `roles` / `capabilities`
  *   (Marketplace hub sections).
  *
@@ -79,7 +82,6 @@ export const MODE_ALIASES = {
   groupchat: "chat",
   journal: "grimoire",
   flow: "inbox",
-  calendar: "inbox",
   "familiar-work-queue": "board",
   roles: "marketplace",
   capabilities: "marketplace",

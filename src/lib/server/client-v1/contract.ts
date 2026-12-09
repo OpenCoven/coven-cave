@@ -38,6 +38,7 @@ export const CLIENT_V1_SCOPES = freezeReadonlyArray([
   "attachments:write",
   "tasks:write",
   "github:write",
+  "watch:read",
 ] as const);
 
 /**
@@ -66,6 +67,7 @@ export const CLIENT_V1_CAPABILITIES = freezeReadonlyArray([
   "conversations",
   "conversation-messages",
   "cursors",
+  "watch-access",
 ] as const);
 
 /**
@@ -110,6 +112,7 @@ export const CLIENT_V1_OPERATIONS = freezeReadonlyArray([
   "conversations.list",
   "conversations.read",
   "messages.list",
+  "watch.access.read",
 ] as const);
 
 export const CLIENT_V1_ERROR_CODES = freezeReadonlyArray([
@@ -522,7 +525,11 @@ export function parseClientV1IdempotencyKey(value: unknown): ClientV1Idempotency
 }
 
 export function parseClientV1PairingScopes(value: unknown): ClientV1Scope[] {
-  return parseUniqueStringEnumList<ClientV1Scope>(value, "pairing scopes", CLIENT_V1_SCOPE_SET);
+  const scopes = parseUniqueStringEnumList<ClientV1Scope>(value, "pairing scopes", CLIENT_V1_SCOPE_SET);
+  if (scopes.includes("watch:read") && scopes.length !== 1) {
+    throw new Error("The watch:read pairing scope must be requested on its own.");
+  }
+  return scopes;
 }
 
 export function parseClientV1PairingCreateRequest(

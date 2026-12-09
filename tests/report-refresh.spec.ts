@@ -4,12 +4,6 @@ test.use({ serviceWorkers: "block" });
 
 const familiar = { id: "sage", display_name: "Sage", role: "General", status: "active" };
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => { resolve = done; });
-  return { promise, resolve };
-}
-
 async function seedReports(page: Page) {
   const time = new Date().toISOString();
   const session = {
@@ -50,7 +44,7 @@ test("Growth refresh keeps the last successful timestamp through a failed refres
   const previous = await updated.getAttribute("datetime");
   expect(previous).toBeTruthy();
 
-  const pending = deferred();
+  const pending = Promise.withResolvers<void>();
   await page.route("**/api/memory", async (route) => {
     await pending.promise;
     await route.fulfill({ status: 503, json: { ok: false } });
@@ -73,7 +67,7 @@ test("Growth refresh keeps the last successful timestamp through a failed refres
 
 test("session trace refresh resumes after the last event and suppresses repeat requests", async ({ page }) => {
   await seedReports(page);
-  const pending = deferred();
+  const pending = Promise.withResolvers<void>();
   const cursors: string[] = [];
   await page.route("**/api/sessions/sample-review/events?**", async (route) => {
     const cursor = new URL(route.request().url()).searchParams.get("afterSeq")!;

@@ -97,7 +97,7 @@ test("archive guidance stays visible above the composer, including while reading
     element.dispatchEvent(new Event("scroll"));
   });
   await expect(nudge).toBeInViewport({ ratio: 1 });
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;

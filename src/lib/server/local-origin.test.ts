@@ -1,3 +1,4 @@
+import { captureTestEnv } from "../testing/capture-test-env.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -11,12 +12,7 @@ assert.match(
   "packaged sidecar token check must be timing-safe",
 );
 
-const ORIGINAL_SIDECAR_TOKEN = process.env.COVEN_CAVE_AUTH_TOKEN;
-
-function restoreEnv() {
-  if (ORIGINAL_SIDECAR_TOKEN === undefined) delete process.env.COVEN_CAVE_AUTH_TOKEN;
-  else process.env.COVEN_CAVE_AUTH_TOKEN = ORIGINAL_SIDECAR_TOKEN;
-}
+const restoreEnv = captureTestEnv("COVEN_CAVE_AUTH_TOKEN");
 
 const withHeaders = (headers: HeadersInit = {}) => new Request("http://x/", { headers });
 const withHost = (host?: string) => withHeaders(host === undefined ? {} : { host });

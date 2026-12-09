@@ -163,7 +163,7 @@ for (const summaries of [true, false]) {
   });
 }
 
-for (const [width, theme, mode, reducedMotion] of [[1440, "coven", "dark", "no-preference"], [1100, "tide", "dark", "reduce"], [390, "coven", "light", "reduce"]] as const) {
+for (const [width, theme, mode, reducedMotion] of [[1440, "coven", "dark", "no-preference"], [1100, "claymorphism", "dark", "reduce"], [390, "coven", "light", "reduce"]] as const) {
   test(`D0 inline Activity preserves older reading, Run Details focus and the next draft: ${width}px ${theme} ${mode}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ reducedMotion });
@@ -322,10 +322,12 @@ for (const refusal of [401, 403, 404, 409, "oversized"] as const) {
     await expect(card).toBeVisible();
     expect(requests).toEqual([]);
     await toggle.click();
+    const composer = main.getByRole("textbox", { name: "Message", exact: true });
     if (refusal === 401 || refusal === 403) {
-      // Authorization refusal is request-time revocation (#5764): the whole
-      // transcript is withdrawn rather than offering a per-card retry.
-      await expect(main.getByText("Chat access changed. Reload history to check current access.", { exact: true })).toBeVisible();
+      // Authorization refusal withdraws the transcript and composer (#5764).
+      await expect(main.getByText("Chat access changed", { exact: true })).toBeVisible();
+      await expect(main.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+      await expect(composer).toHaveCount(0);
       await expect(main.getByText(ANSWER, { exact: true })).toHaveCount(0);
       await expect(main).not.toContainText(privateMarker);
       expect(requests).toHaveLength(1);
@@ -344,10 +346,9 @@ for (const refusal of [401, 403, 404, 409, "oversized"] as const) {
       await expect(card).not.toContainText(authorizedMarker);
       await expect(main).not.toContainText(privateMarker);
       expect(requests).toHaveLength(3);
+      await composer.fill("Keep this draft after refused output");
+      await expect(composer).toHaveValue("Keep this draft after refused output");
     }
-    const composer = main.getByRole("textbox", { name: "Message", exact: true });
-    await composer.fill("Keep this draft after refused output");
-    await expect(composer).toHaveValue("Keep this draft after refused output");
     await info.attach("lazy-output-refusal", { body: JSON.stringify({ refusal, inputDepth: 80, requests }), contentType: "application/json" });
   });
 }
@@ -550,7 +551,7 @@ test("output access revocation clears history and a live owner without replaying
   await expect(main.getByText("Visible before revocation", { exact: true })).toBeVisible();
   denyOutputs();
   await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
-  await expect(main.getByText("Chat access changed. Reload history to check current access.", { exact: true })).toBeVisible();
+  await expect(main.getByText("Chat access changed", { exact: true })).toBeVisible();
   await expect(main.getByText(ANSWER, { exact: true })).toHaveCount(0);
   await expect(main.getByText("Authorized lazy output", { exact: true })).toHaveCount(0);
   await expect(main.getByText("Visible before revocation", { exact: true })).toHaveCount(0);
@@ -610,7 +611,7 @@ test("tool payload sentinels stay inside the authorized card and leave on revoca
   denyOutputs();
   await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
-  await expect(main.getByText("Chat access changed. Reload history to check current access.", { exact: true })).toBeVisible();
+  await expect(main.getByText("Chat access changed", { exact: true })).toBeVisible();
   expect(toolSentinelsIn(await surfaces())).toEqual([]);
 });
 

@@ -9,11 +9,11 @@ import { readFileSync } from "node:fs";
 // The chat surface's Familiar tab is a first-class identity surface: it opens
 // on WHO the familiar is (avatar, serif display name, role line, presence)
 // before WHAT it can do, the hero's Runtime/Model/Voice selects edit the live
-// binding in place, and everything below the hero hangs off one five-tab band
-// (Identity · Skills · MCP · Analytics · Memory).
+// binding in place, and everything below the hero hangs off one tab band
+// (Identity · Skills · MCP · Settings).
 
 const src = readFileSync(new URL("./chat-familiar-capabilities.tsx", import.meta.url), "utf8");
-const chatSurface = readFileSync(new URL("./chat-surface.tsx", import.meta.url), "utf8");
+const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles/familiar-tab.css", import.meta.url), "utf8");
 
 test("identity hero leads the Familiar tab and never waits on the capability fetches", () => {
@@ -83,21 +83,19 @@ test("hero selects edit the live binding through the canonical /api/config write
   assert.match(src, /\{saveError \? \(\s*<p role="status"/, "failed saves report inline");
 });
 
-test("the five-tab band hangs every section off one Tabs control", () => {
-  for (const id of ["identity", "skills", "mcp", "analytics", "memory"]) {
+test("the workspace presents four sections through the shared tab control", () => {
+  for (const id of ["identity", "skills", "mcp", "settings"]) {
     assert.match(src, new RegExp(`\\{ id: "${id}", label: "`), `${id} tab declared`);
   }
-  assert.match(src, /idPrefix="familiar-section"/, "stable tab ids");
+  assert.match(src, /idPrefix=\{sectionTabPrefix\}/, "tab ids are scoped to the workspace instance");
   assert.match(src, /\{ id: "skills", label: "Skills", count: snapshot\.loading \? undefined : data\.skillCount \}/, "skills tab counts real unique skills");
-  assert.match(src, /useSurfaceHistory<FamiliarSectionId>\(\{[\s\S]{0,120}initial:\s*"skills"/, "the handoff's namesake section opens first");
+  assert.match(src, /useSurfaceHistory<FamiliarSectionId>\(\{[\s\S]{0,120}initial:\s*startOnProjects \? "projects" : "identity"/, "the Familiar workspace opens on Identity, unless Projects was open when the familiar changed (#6731)");
   // One derivation feeds every section — provenance math can't drift per tab.
   assert.match(src, /deriveFamiliarSectionData\(\{/, "sections share one derived model");
   for (const mount of [
     "<FamiliarIdentitySection data={data} />",
     "<FamiliarSkillsSection data={data} />",
     "<FamiliarMcpSection data={data} />",
-    "<FamiliarAnalyticsSection familiar={familiar} />",
-    "<FamiliarMemorySection familiar={familiar} />",
   ]) {
     assert.ok(src.includes(mount), `${mount} mounted`);
   }
@@ -117,11 +115,11 @@ test("header stays put; the section owns the scrolling", () => {
 
 test("the chat surface gives the tab the full pane and threads presence", () => {
   assert.match(
-    chatSurface,
-    /scope === "familiar"[\s\S]*?<div className="h-full w-full min-w-0">\s*<ChatFamiliarView[\s\S]*?familiar=\{activeFamiliar\}[\s\S]*?daemonRunning=\{daemonRunning\}[\s\S]*?onStartChat=\{startFamiliarHeroChat\}/,
+    workspace,
+    /mode === "familiar"[\s\S]*?<ChatFamiliarView familiar=\{active\}[\s\S]*?daemonRunning=\{daemonRunning\}[\s\S]*?onStartChat=\{familiarId => startWorkspaceChat\(\{ familiarId \}\)\}/,
     "Familiar tab hosts the scope-aware view across the full pane with daemonRunning threaded",
   );
-  const familiarBranch = chatSurface.slice(chatSurface.indexOf('scope === "familiar"'), chatSurface.indexOf("<ChatFamiliarView"));
+  const familiarBranch = workspace.slice(workspace.indexOf('mode === "familiar" ? ('), workspace.indexOf("<ChatFamiliarView"));
   assert.doesNotMatch(familiarBranch, /max-w-|justify-center/, "the Familiar tab is not a centered, width-capped column");
 });
 

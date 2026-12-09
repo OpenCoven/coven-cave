@@ -6,27 +6,22 @@ import { expect, test, type Page } from "@playwright/test";
 // the weak spot for roving-focus work. Daemon-less (COVEN_CAVE_E2E=1): the
 // grid's semantics don't need data, so the API stubs return empty sets.
 
-async function gotoMonthGrid(page: Page) {
-  await page.route("**/api/familiars**", (r) => r.fulfill({ json: { ok: true, familiars: [] } }));
+async function gotoMonthGrid(page: Page, items: {id:string; title:string; fireAt:string}[] = [], canWrite = true) {
+  await page.route("**/api/familiars**", (r) => r.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Assistant", status: "active" }] } }));
   await page.route("**/api/sessions/list**", (r) => r.fulfill({ json: { ok: true, sessions: [] } }));
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
   });
-  await page.goto("/");
-  // The shell must be mounted before the mode-switch listener exists. Wait for
-  // real hydration (the top-bar searchbox is interactive on every boot
-  // surface), then re-fire the mode switch until the surface appears — the
-  // calendar chunk compiles on demand under `next dev`, and the first open
-  // per worker pays that cost.
-  await page.getByRole("searchbox").first().waitFor({ state: "visible", timeout: 30_000 });
-  await expect(async () => {
-    await page.evaluate(() =>
-      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "calendar" } })),
-    );
-    await expect(page.getByRole("tablist", { name: "Calendar view" })).toBeVisible({ timeout: 3_000 });
-  }).toPass({ timeout: 60_000 });
+  await page.route("**/api/inbox/stream", route => route.fulfill({status:503, body:"Unavailable"}));
+  await page.route(/\/api\/inbox(?:\?.*)?$/, route => route.fulfill({json:{ok:true,items,canWrite}}));
+  await page.route("**/api/board", route => route.fulfill({json:{ok:true,cards:[]}}));
+  await page.route("**/api/codex-automations", route => route.fulfill({ json: { ok: true, automations: [] } }));
+  await page.goto("/?mode=calendar&familiar=nova");
+  await expect(page.getByRole("region", { name: "Calendar", exact: true })).toBeVisible();
   await page.getByRole("tablist", { name: "Calendar view" }).getByRole("tab", { name: "Month" }).click();
   await page.getByRole("grid").waitFor({ timeout: 10_000 });
+  await page.locator(".calendar-read-status").filter({hasText:"Reminders unavailable."}).getByRole("button", {name:"Retry",exact:true}).click();
+  await expect(page.getByText("Reminders unavailable.")).toHaveCount(0);
 }
 
 const cells = (page: Page) => page.locator('[data-month-cell="true"]');
@@ -122,4 +117,131 @@ test.describe("calendar month grid keyboard model", () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("grid")).not.toHaveAttribute("aria-label", monthLabel!);
   });
+});
+
+test("a populated month exposes hidden items and restores focus to the day", async ({ page }) => {
+  const items = ["First meeting", "Second meeting", "Third meeting", "Fourth meeting"].map((title, index) => {
+    const date = new Date();
+    date.setHours(9 + index, 0, 0, 0);
+    return { id: String(index), title, kind: "reminder", status: "pending", familiarId: "nova", fireAt: date.toISOString(), createdAt: date.toISOString(), recurrence: { type: "none" }, source: "user" };
+  });
+  await gotoMonthGrid(page, items, false);
+  const origin = page.getByRole("gridcell").filter({ has: page.getByRole("button", { name: "First meeting" }) });
+  await origin.getByRole("button", { name: "+2 more" }).click();
+  const menu = page.getByRole("menu", { name: "Items for this day" });
+  await expect(menu.getByRole("menuitem")).toHaveCount(2);
+  await expect(menu).toContainText("Third meeting");
+  await page.keyboard.press("Escape");
+  await expect(origin).toBeFocused();
+  await page.keyboard.press("F2");
+  await expect(menu.getByRole("menuitem")).toHaveCount(4);
+  await menu.getByRole("menuitem", { name: /Fourth meeting/ }).click();
+  const detail = page.getByRole("dialog").filter({ hasText: "Fourth meeting" });
+  await expect(detail).toBeVisible();
+  await expect(detail.getByRole("button", {name:"Done", exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button", {name:"Add event", exact:true})).toHaveCount(0);
+});
+
+test("Agenda reveals a reminder on its calendar day and keeps Today keyboard accessible", async ({ page }) => {
+  const at = new Date();
+  at.setDate(at.getDate() + 1);
+  at.setHours(19, 45, 0, 0);
+  const item = { id: "agenda-evening", title: "Evening review", kind: "reminder", status: "pending", familiarId: "nova", fireAt: at.toISOString(), createdAt: at.toISOString() };
+  await gotoMonthGrid(page, [item]);
+  const calendar = page.locator(".calendar-page");
+  const rail = calendar.getByRole("complementary", { name: "Planning agenda" });
+  await rail.getByRole("button", { name: /Evening review/ }).click();
+  await expect(calendar.getByRole("tab", { name: "Day", exact: true })).toHaveAttribute("aria-selected", "true");
+  const event = calendar.locator('button[data-calendar-event]').filter({ hasText: item.title });
+  await expect(event).toBeFocused();
+  await expect(event).toBeInViewport();
+  const today = calendar.getByRole("button", { name: "Today", exact: true });
+  await expect(today).toHaveText("");
+  await today.focus();
+  await today.press("Enter");
+  await expect(event).toHaveCount(0);
+  await expect(calendar.locator(".calendar-heading-button")).toContainText("Today");
+  await expect(calendar.getByRole("button", { name: "Calendar options" })).toHaveCount(0);
+  const agenda = calendar.getByRole("tab", { name: "Agenda", exact: true });
+  await agenda.click();
+  await expect(agenda).toHaveAttribute("aria-selected", "true");
+});
+
+test("Agenda day groups follow the active theme and distinguish the selected date from its events", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const items = ["Selected day reminder", "Tomorrow reminder"].map((title, offset) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    date.setHours(12, 0, 0, 0);
+    const fireAt = date.toISOString();
+    return { id: title, title, kind: "reminder", status: "pending", familiarId: "nova", fireAt, createdAt: fireAt, recurrence: { type: "none" }, source: "user" };
+  });
+  await gotoMonthGrid(page, items);
+  const agenda = page.getByRole("complementary", { name: "Planning agenda" });
+  const selected = agenda.locator(".calendar-planner-day").filter({ hasText: items[0].title });
+  const other = agenda.locator(".calendar-planner-day").filter({ hasText: items[1].title });
+  await expect(selected.getByRole("heading")).toContainText("Selected day");
+  await expect(other.getByRole("button")).toBeVisible();
+  const surface = (element: Element) => getComputedStyle(element).backgroundColor;
+  const darkAndLight = [];
+  for (const mode of ["dark", "light"]) {
+    await page.evaluate(mode => { document.documentElement.dataset.mode = mode; }, mode);
+    const selectedColor = await selected.evaluate(surface);
+    expect(await other.evaluate(surface)).not.toBe(selectedColor);
+    expect(await selected.getByRole("button").evaluate(surface)).not.toBe(selectedColor);
+    darkAndLight.push(selectedColor);
+  }
+  expect(darkAndLight[0]).not.toBe(darkAndLight[1]);
+});
+
+test("Agenda paginates all dated entries within its available height and returns header focus", async ({ page }) => {
+  const date = new Date();
+  date.setHours(9, 0, 0, 0);
+  const items = Array.from({ length: 25 }, (_, index) => {
+    const fireAt = new Date(date.getTime() + index * 60_000).toISOString();
+    return { id: String(index), title: `Agenda entry ${index + 1}`, kind: "reminder", status: "pending", familiarId: "nova", fireAt, createdAt: fireAt, recurrence: { type: "none" }, source: "user" };
+  });
+  await gotoMonthGrid(page, items);
+  const rail = page.getByRole("complementary", { name: "Planning agenda" });
+  const rows = rail.locator(".calendar-agenda-entry__title");
+  await expect(rows.first()).toHaveText(items[0].title);
+  const seen: string[] = [];
+  for (let i = 0; i < items.length; i++) {
+    seen.push(...await rows.allTextContents());
+    const fits = await rail.locator(".calendar-agenda-groups").evaluate(node => node.scrollHeight <= node.clientHeight + 1);
+    expect(fits).toBe(true);
+    const next = rail.getByRole("button", { name: "Next agenda page" });
+    if (await next.isDisabled()) break;
+    await next.click();
+  }
+  expect(seen).toEqual(items.map(item => item.title));
+  const header = rail.getByRole("button", { name: "Collapse agenda" });
+  await header.click({ position: { x: 12, y: 12 } });
+  const expand = page.getByRole("button", { name: "Expand agenda" });
+  await expect(expand).toBeFocused();
+  await expand.press("Enter");
+  await expect(header).toBeFocused();
+  const pin = rail.getByRole("button", { name: "Pin agenda open" });
+  await pin.click();
+  await expect(pin).toHaveAttribute("aria-pressed", "true");
+  await rows.first().click();
+  await expect(rail).toBeVisible();
+});
+
+test("compact workspace navigation keeps destinations accessible and supports a persistent pin", async ({ page }) => {
+  await gotoMonthGrid(page);
+  const toggle = page.locator(".shell-top-toggle--nav");
+  if (await toggle.getAttribute("aria-expanded") === "true") await toggle.click();
+  const icons = page.getByRole("complementary", { name: "Compact sidebar" });
+  await expect(icons.getByRole("button", { name: /Calendar/ }).first()).toBeVisible();
+  await toggle.click();
+  const pin = page.getByRole("button", { name: "Pin navigation open" });
+  await pin.click();
+  await page.reload();
+  await expect(pin).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(icons).toBeVisible();
+  await toggle.click();
+  await expect(pin).toHaveAttribute("aria-pressed", "false");
 });

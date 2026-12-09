@@ -32,7 +32,7 @@ async function openVoiceCall(page: Page, failFirst = false) {
   await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [
     { id: "voice-acceptance", display_name: "Voice acceptance", role: "Builder", status: "active", icon: "ph:sparkle-fill", voiceProvider: "elevenlabs" },
   ] } }));
-  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Queue", root: "/repo/queue", access: "write" }] } }));
+  await page.route("**/api/projects**", route => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Queue", root: "/repo/queue", access: "write", workspaceFamiliarIds: ["voice-acceptance"] }] } }));
   await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/board**", route => route.fulfill({ json: { ok: true, cards: [] } }));
   await page.route("**/api/inbox**", route => route.fulfill({ json: { ok: true, items: [] } }));
@@ -115,7 +115,7 @@ test("voice controls stay reachable in a narrow viewport with keyboard focus con
   await page.keyboard.press("Tab");
   await expect.poll(() => dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;
@@ -195,7 +195,7 @@ test("long game captions follow new words in a narrow viewport", async ({ page }
   const userCaption = captions.locator("p").first();
   await expect(userCaption).toContainText("These are the latest words.");
   await expect.poll(() => userCaption.evaluate(p => p.scrollTop > 0 && p.scrollHeight - p.clientHeight - p.scrollTop <= 1)).toBe(true);
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => { document.documentElement.dataset.theme = theme; document.documentElement.dataset.mode = mode; }, { theme, mode });
     await page.screenshot({ path: test.info().outputPath(`voice-game-${theme}-${mode}.png`), animations: "disabled" });
   }

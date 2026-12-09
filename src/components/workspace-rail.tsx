@@ -27,6 +27,7 @@ export function WorkspaceRail({
   sessionId,
   focus,
   hidePin = false,
+  terminalInFooter = false,
   onSelectTab,
   onTogglePin,
   onCollapse,
@@ -42,6 +43,7 @@ export function WorkspaceRail({
    *  transient overlay open is meaningless). Defaults to false — desktop keeps
    *  the pin control. */
   hidePin?: boolean;
+  terminalInFooter?: boolean;
   onSelectTab: (tab: CodeRailTab) => void;
   onTogglePin: () => void;
   onCollapse: () => void;
@@ -52,9 +54,9 @@ export function WorkspaceRail({
   // when another tab is active.
   const [terminalEverOpened, setTerminalEverOpened] = useState(false);
   useEffect(() => {
-    if (activeTab === "terminal") setTerminalEverOpened(true);
-  }, [activeTab]);
-  const terminalVisible = activeTab === "terminal";
+    if (!terminalInFooter && activeTab === "terminal") setTerminalEverOpened(true);
+  }, [activeTab, terminalInFooter]);
+  const terminalVisible = !terminalInFooter && activeTab === "terminal";
   // Picking the Terminal tab is the user asking for the shell. A shell that
   // starts takes focus only from nothing or from its host (#5781), so the
   // first click left focus on the tab (#5795). Focus goes into the host, and
@@ -68,7 +70,8 @@ export function WorkspaceRail({
     focusTerminalHostRef.current = false;
     host.focus();
   }, [terminalEverOpened, terminalVisible]);
-  const title = TAB_TITLE[activeTab];
+  const selectedTab = terminalInFooter && activeTab === "terminal" ? "files" : activeTab;
+  const title = TAB_TITLE[selectedTab];
 
   return (
     <section
@@ -93,13 +96,13 @@ export function WorkspaceRail({
           variant="ghost"
           size="icon"
           aria-label="Files"
-          aria-pressed={activeTab === "files"}
+          aria-pressed={selectedTab === "files"}
           className="workspace-rail__tab"
           onClick={() => onSelectTab("files")}
         >
           <Icon name="ph:folder" width={16} aria-hidden />
         </Button>
-        <Button
+        {!terminalInFooter && <Button
           variant="ghost"
           size="icon"
           aria-label="Terminal"
@@ -111,7 +114,7 @@ export function WorkspaceRail({
           }}
         >
           <Icon name="ph:terminal-window" width={16} aria-hidden />
-        </Button>
+        </Button>}
       </nav>
       <div className="workspace-rail__body">
         <header className="workspace-rail__head">
@@ -129,7 +132,7 @@ export function WorkspaceRail({
               />
             )}
             <IconButton
-              icon={isFullscreen ? "ph:arrows-in-simple" : "ph:arrows-out-simple"}
+              icon={isFullscreen ? "ph:arrows-in" : "ph:arrows-out"}
               size="sm"
               aria-label={isFullscreen ? "Exit code rail fullscreen" : "Expand code rail fullscreen"}
               title={isFullscreen ? "Exit code rail fullscreen" : "Expand code rail fullscreen"}
@@ -151,7 +154,7 @@ export function WorkspaceRail({
               a Changes<->Files switch and the CSS entrance animation replays
               (short crossfade). The terminal host below is deliberately OUTSIDE
               this keyed wrapper so its pty keepalive is never remounted. */}
-          {activeTab !== "terminal" ? (
+          {selectedTab !== "terminal" ? (
             <div className="workspace-rail__panel" key={activeTab}>
               {activeTab === "changes" ? (
                 <SessionChangesPanel

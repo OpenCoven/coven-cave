@@ -36,6 +36,23 @@ fn browser_identity(
     })
 }
 
+fn apply_browser_intent(
+    app: AppHandle,
+    lifecycle: BrowserLifecycleState,
+    identity: BrowserIdentity,
+    record: impl FnOnce(&mut BrowserLifecycleInner, &str) -> bool,
+) -> Result<(), String> {
+    let updated = {
+        let mut inner = lifecycle.lock()?;
+        identity.revalidate(&mut inner)?;
+        record(&mut inner, &identity.native_label)
+    };
+    if updated {
+        schedule_browser_reconcile(app, lifecycle, identity.native_label);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn browser_navigate(
     app: AppHandle,
@@ -56,32 +73,10 @@ pub fn browser_navigate(
     if let Some(read_only_url) = read_only_url.as_deref() {
         Url::parse(read_only_url).map_err(|e| e.to_string())?;
     }
-    if !x.is_finite() || !y.is_finite() || !w.is_finite() || !h.is_finite() {
-        return Err("browser bounds must be finite".to_string());
-    }
-    let bounds = BrowserBoundsIntent {
-        sequence,
-        x,
-        y,
-        w,
-        h,
-    };
-    {
-        let mut inner = lifecycle.lock()?;
-        identity.revalidate(&mut inner)?;
-        if !record_navigation_intent(
-            &mut inner,
-            &identity.native_label,
-            sequence,
-            url,
-            read_only_url,
-            bounds,
-        ) {
-            return Ok(());
-        }
-    }
-    schedule_browser_reconcile(app, lifecycle, identity.native_label);
-    Ok(())
+    let bounds = BrowserBoundsIntent::checked(sequence, x, y, w, h)?;
+    apply_browser_intent(app, lifecycle, identity, |inner, native_label| {
+        record_navigation_intent(inner, native_label, sequence, url, read_only_url, bounds)
+    })
 }
 
 #[tauri::command]
@@ -98,25 +93,10 @@ pub fn browser_set_bounds(
 ) -> Result<(), String> {
     let lifecycle = lifecycle.inner().clone();
     let identity = browser_identity(&lifecycle, &caller, label)?;
-    if !x.is_finite() || !y.is_finite() || !w.is_finite() || !h.is_finite() {
-        return Err("browser bounds must be finite".to_string());
-    }
-    let bounds = BrowserBoundsIntent {
-        sequence,
-        x,
-        y,
-        w,
-        h,
-    };
-    {
-        let mut inner = lifecycle.lock()?;
-        identity.revalidate(&mut inner)?;
-        if !record_bounds_intent(&mut inner, &identity.native_label, bounds) {
-            return Ok(());
-        }
-    }
-    schedule_browser_reconcile(app, lifecycle, identity.native_label);
-    Ok(())
+    let bounds = BrowserBoundsIntent::checked(sequence, x, y, w, h)?;
+    apply_browser_intent(app, lifecycle, identity, |inner, native_label| {
+        record_bounds_intent(inner, native_label, bounds)
+    })
 }
 
 #[tauri::command]
@@ -129,20 +109,9 @@ pub fn browser_hide(
 ) -> Result<(), String> {
     let lifecycle = lifecycle.inner().clone();
     let identity = browser_identity(&lifecycle, &caller, label)?;
-    {
-        let mut inner = lifecycle.lock()?;
-        identity.revalidate(&mut inner)?;
-        if !record_visibility_intent(
-            &mut inner,
-            &identity.native_label,
-            sequence,
-            BrowserVisibility::Hidden,
-        ) {
-            return Ok(());
-        }
-    }
-    schedule_browser_reconcile(app, lifecycle, identity.native_label);
-    Ok(())
+    apply_browser_intent(app, lifecycle, identity, |inner, native_label| {
+        record_visibility_intent(inner, native_label, sequence, BrowserVisibility::Hidden)
+    })
 }
 
 #[tauri::command]
@@ -180,20 +149,9 @@ pub fn browser_close(
 ) -> Result<(), String> {
     let lifecycle = lifecycle.inner().clone();
     let identity = browser_identity(&lifecycle, &caller, label)?;
-    {
-        let mut inner = lifecycle.lock()?;
-        identity.revalidate(&mut inner)?;
-        if !record_visibility_intent(
-            &mut inner,
-            &identity.native_label,
-            sequence,
-            BrowserVisibility::Closed,
-        ) {
-            return Ok(());
-        }
-    }
-    schedule_browser_reconcile(app, lifecycle, identity.native_label);
-    Ok(())
+    apply_browser_intent(app, lifecycle, identity, |inner, native_label| {
+        record_visibility_intent(inner, native_label, sequence, BrowserVisibility::Closed)
+    })
 }
 
 fn pane_prefix(window_label: &str, label: Option<String>) -> String {
@@ -264,15 +222,9 @@ pub fn browser_reload(
 ) -> Result<(), String> {
     let lifecycle = lifecycle.inner().clone();
     let identity = browser_identity(&lifecycle, &caller, label)?;
-    {
-        let mut inner = lifecycle.lock()?;
-        identity.revalidate(&mut inner)?;
-        if !record_reload_intent(&mut inner, &identity.native_label, sequence) {
-            return Ok(());
-        }
-    }
-    schedule_browser_reconcile(app, lifecycle, identity.native_label);
-    Ok(())
+    apply_browser_intent(app, lifecycle, identity, |inner, native_label| {
+        record_reload_intent(inner, native_label, sequence)
+    })
 }
 
 /// Marks the next child-initiated navigation with a generation newer than the

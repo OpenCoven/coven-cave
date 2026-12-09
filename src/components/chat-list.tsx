@@ -1,5 +1,6 @@
 "use client";
 
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import "@/styles/chat-list.css";
 
 import { Fragment, Suspense, lazy, useMemo, useState, useEffect, useRef, useCallback } from "react";
@@ -229,12 +230,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   const [search, setSearch] = useState("");
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => new Set());
   const toggleSection = useCallback((key: string) => {
-    setCollapsedSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    setCollapsedSections((prev) => toggleSetMember(prev, key));
   }, []);
   // Status filter — the counted chip row above the list (cave-n3jg2). Replaces
   // the old All/Active segmented control: "Active" was one of five states the
@@ -776,12 +772,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
 
   // ── Bulk-select actions (reuse the per-row delete/archive endpoints) ───────
   const toggleSelect = (id: string) =>
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    setSelectedIds((prev) => toggleSetMember(prev, id));
   const exitSelect = () => { setSelectMode(false); setSelectedIds(new Set()); };
   // Visible-aware select-all: acts on the rows currently shown (visibleIds,
   // which excludes rows in a collapsed section).
@@ -915,7 +906,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
         {/* Compact session toolbar — search, counted status filters, and sort
             stay on one line. Work-kind and view controls live in the overflow
             menu so adding a filter cannot wrap the primary reading path. */}
-        <div className="chat-sessions-toolbar mt-3 flex flex-wrap items-center gap-2 px-4 pb-3">
+        <div className={`chat-sessions-toolbar mt-3 flex items-center gap-2 px-4 pb-3 ${compact ? "flex-wrap" : "flex-nowrap"}`}>
           <div
             role="search"
             aria-label="Sessions"
@@ -962,7 +953,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
 
           {!compact && (
             <>
-              <span role="group" aria-label="Filter sessions by status" className="flex flex-wrap items-center gap-0.5">
+              <span role="group" aria-label="Filter sessions by status" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
                 <Button
                   variant="ghost"
                   size="sm"

@@ -648,7 +648,7 @@ test("client fetchers hit /api/research/generations with the expected shapes", a
     globalThis.fetch = originalFetch;
   });
 
-  const { listResearchGenerations, createResearchGeneration, removeResearchGeneration } =
+  const { listResearchGenerations, createResearchGeneration, removeResearchGeneration, renderResearchGeneration, cancelResearchGeneration } =
     await import("./research-generations.ts");
 
   await listResearchGenerations("nova/../etc");
@@ -671,11 +671,18 @@ test("client fetchers hit /api/research/generations with the expected shapes", a
   });
 
   await removeResearchGeneration("gen-1", "nova");
-  assert.equal(calls[2].init?.method, "DELETE");
-  assert.deepEqual(JSON.parse(String(calls[2].init?.body)), {
-    id: "gen-1",
-    familiarId: "nova",
-  });
+  await renderResearchGeneration("gen-1", "nova");
+  await cancelResearchGeneration("gen-1", "nova");
+  assert.deepEqual(calls.slice(2).map(({ input, init }) => ({
+    input,
+    method: init?.method,
+    contentType: new Headers(init?.headers).get("content-type"),
+    body: JSON.parse(String(init?.body)),
+  })), [
+    { input: "/api/research/generations", method: "DELETE", contentType: "application/json", body: { id: "gen-1", familiarId: "nova" } },
+    { input: "/api/research/generations/render", method: "POST", contentType: "application/json", body: { id: "gen-1", familiarId: "nova" } },
+    { input: "/api/research/generations/cancel", method: "POST", contentType: "application/json", body: { id: "gen-1", familiarId: "nova" } },
+  ]);
 });
 
 // ── ElevenLabs podcast delivery direction (cave-sl7je) ───────────────────────

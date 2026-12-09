@@ -102,6 +102,8 @@ mod speech;
 mod tauri_setup;
 #[cfg(desktop)]
 mod window_geometry;
+#[cfg(desktop)]
+mod wall_clock;
 #[cfg(all(desktop, any(target_os = "windows", test)))]
 mod window_placement;
 #[cfg(all(desktop, any(target_os = "windows", test)))]

@@ -48,9 +48,9 @@ test("each row names its own current state, and a row with nothing in flight sho
 });
 
 test("the list says when rows cannot show what is running", async () => {
-  const renderer = await render({}, { inFlightNote: "Couldn't read what is running from Coven, so rows don't show it." });
+  const renderer = await render({}, { inFlightNote: "Live run status is unavailable." });
   try {
     const note = renderer.root.findAll((node) => node.type === "p" && node.props.role === "note");
-    assert.equal(text(note[0]), "Couldn't read what is running from Coven, so rows don't show it.");
+    assert.equal(text(note[0]), "Live run status is unavailable.");
   } finally { await act(async () => renderer.unmount()); }
 });

@@ -76,11 +76,10 @@ async function openSessionsList(page: Page, seededSessions = sessions) {
   await page.goto("/?mode=chat");
   await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
   // The surface lands on the new-chat launcher with Chats already selected,
-  // so clicking that tab fires no onChange. Bounce off Projects to make the
+  // so clicking that tab fires no onChange. Bounce off Group chat to make the
   // router hand back the list.
-  const tab = (re: RegExp) => page.locator('.chat-scope-tabs [role="tab"]', { hasText: re }).first();
-  await tab(/projects/i).click();
-  await tab(/chats/i).click();
+  await page.locator(".chat-scope-tabs .chat-scope-group-btn").click();
+  await page.locator('.chat-scope-tabs [role="tab"]', { hasText: /chats/i }).first().click();
   await expect(rows(page).first()).toBeVisible({ timeout: 30_000 });
 }
 
@@ -111,7 +110,7 @@ test.describe("sessions list", () => {
     await openSessionsList(page);
   });
 
-  test("list and rail selections keep checked state and return keyboard focus", async ({ page }) => {
+  test("list selection keeps checked state and rail buttons open a single thread", async ({ page }) => {
     await page.getByRole("button", { name: "Select multiple chats", exact: true }).click();
     const first = rows(page).first();
     await first.press("Space");
@@ -121,15 +120,12 @@ test.describe("sessions list", () => {
     const expand = page.getByRole("button", { name: "Expand chat list", exact: true });
     if (await expand.isVisible()) await expand.click();
     const rail = page.locator(".workspace-sidebar:visible").first();
-    const select = rail.getByRole("button", { name: "Select", exact: true });
-    await select.click();
-    const chats = rail.getByRole("checkbox");
-    await chats.first().press("Space");
-    await chats.nth(1).press("Space");
-    await expect(chats.first()).toBeChecked();
-    await expect(rail.getByRole("button", { name: "Broadcast", exact: true })).toBeEnabled();
-    await chats.nth(1).press("Escape");
-    await expect(select).toBeFocused();
+    await expect(rail.getByRole("button", { name: "Select", exact: true })).toHaveCount(0);
+    await expect(rail.getByRole("checkbox")).toHaveCount(0);
+    const openThread = rail.locator(".cnav__thread-main").first();
+    await openThread.focus();
+    await openThread.press("Enter");
+    await expect(openThread).toHaveAttribute("aria-current", "page");
   });
 
   test("status chips filter the list and count what the search found", async ({ page }) => {
@@ -163,7 +159,7 @@ test.describe("sessions list", () => {
     const grouping = page.getByRole("group", { name: "Group sessions by" });
     for (const width of [1280, 900]) {
       await page.setViewportSize({ width, height: 850 });
-      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
         for (const scale of [100, 125]) {
           await page.evaluate(({ theme, mode, scale }) => {
             const root = document.documentElement;
@@ -349,6 +345,11 @@ test("200 sessions skip off-screen rendering while retaining focus, search and g
     title: `Session ${String(index + 1).padStart(3, "0")}`,
     project_root: index % 2 ? "/other" : "/repo",
     updated_at: iso(index + 1),
+  }));
+  // The synthetic history crosses the hundred-session milestone. Keep its
+  // toast from covering the list controls this test exercises.
+  await page.route("**/api/milestones", (route) => route.fulfill({
+    json: { ok: true, awarded: ["summon:first", "sessions:100"] },
   }));
   await openSessionsList(page, largeList);
   await expect(rows(page)).toHaveCount(200);

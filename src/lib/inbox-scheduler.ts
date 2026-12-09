@@ -10,7 +10,7 @@ import { isStartupWorkerShutdownRequested } from "@/lib/server/startup-worker-sh
 const TICK_MS = 15_000;
 
 export type InboxEvent =
-  | { type: "snapshot"; items: InboxItem[] }
+  | { type: "snapshot"; items: InboxItem[]; canWrite?: boolean }
   | { type: "fired"; items: InboxItem[] }
   | { type: "created"; item: InboxItem }
   | { type: "updated"; item: InboxItem }
@@ -210,10 +210,11 @@ export function broadcastDeleted(id: string): void {
 
 export async function broadcastSnapshot(
   controller: ReadableStreamDefaultController<Uint8Array>,
+  canWrite = false,
 ): Promise<void> {
   const items = await snapshot();
   const enc = new TextEncoder();
   controller.enqueue(
-    enc.encode(`data: ${JSON.stringify({ type: "snapshot", items })}\n\n`),
+    enc.encode(`data: ${JSON.stringify({ type: "snapshot", items, canWrite })}\n\n`),
   );
 }

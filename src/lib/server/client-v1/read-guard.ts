@@ -30,12 +30,12 @@ import type { ClientV1Runtime } from "./runtime.ts";
 /**
  * The single grant every canonical read requires.
  *
- * `chat:read` is the only read scope the contract publishes; the other five are
- * writes. Familiars, projects, conversations and their messages are all the
+ * Familiars, projects, conversations and their messages are all the
  * same read, so they are gated on the same grant rather than on five scopes
  * that do not exist.
  */
 export const CLIENT_V1_READ_SCOPE: ClientV1Scope = "chat:read";
+export const CLIENT_V1_WATCH_SCOPE: ClientV1Scope = "watch:read";
 
 /** Query parameters the read routes serve. Anything else is a client bug. */
 const SUPPORTED_READ_PARAMETERS = new Set(["cursor", "limit"]);

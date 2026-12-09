@@ -404,9 +404,7 @@ assert.match(docReader, /readerScrollMemory\.set\(docKey, progress\)/, "reading 
 assert.match(docReader, /LIVE_FOLLOW_INTERVAL_MS/, "an open memory file follows agent writes while it is read");
 assert.match(readerMarkdown, /export const ReaderWikiLinkContext = createContext<ReaderWikiLinks \| null>\(null\)/, "wiki-link handling is opt-in for other readers");
 assert.match(grimoireCss, /--document-reader-prose-measure: var\(--cave-reading-width, 66ch\)/, "the Library reader uses the shared reading measure unless the user customizes it");
-assert.match(grimoireCss, /--document-reader-wide-measure: min\(max\(88ch, var\(--document-reader-prose-measure\)\), 100cqw\);/, "tables and code in the Library never render narrower than its prose, nor wider than the pane");
-assert.match(grimoireCss, /\.grimoire-reader \.document-reader__scroll \{\s*container-type: inline-size;/, "100cqw measures the scrolling pane, so the Contents rail is not counted as room for tables and code");
-assert.match(grimoireCss, /\.grimoire-reader \.document-reader__wide-block \{\s*max-width: 100cqw;/, "wide blocks are capped at the pane's content box, which already excludes its gutters");
+assert.doesNotMatch(grimoireCss, /--document-reader-wide-measure|\.document-reader__wide-block/, "tables and code in the Library follow the shared reader column and its resize (#6726)");
 assert.match(docReader, /resizeKey="library"/, "every Library document shares one directly resizable width");
 assert.match(grimoireCss, /\.grimoire-reader \.document-reader__list--ordered \{\s*list-style: decimal;/, "numbered lists keep their numbers in the reader");
 assert.match(grimoireCss, /--document-reader-accent: var\(--accent-presence\)/, "the reader's active contents entry and links use the presence accent");
@@ -484,11 +482,11 @@ assert.match(view, /const localGraph = useMemo\([\s\S]{0,200}buildDocGraph\(/, "
 assert.match(view, /markdown: k\.body/, "the fallback graph reads each knowledge body (already loaded)");
 assert.match(view, /const graph = scan\?\.graph \?\? localGraph/, "the server scan wins, the local graph stands in — never blank");
 assert.match(view, /if \(firstLoadDoneRef\.current\) refreshGraph\(\)/, "saves/deletes rescan the graph (mount already fetched)");
-assert.match(view, /aria-label="Memories view"/, "the Docs|Journal|Graph switch is a labelled control group");
+assert.match(view, /ariaLabel="Memories view"/, "the Library, Journal and Relations tab list is labelled");
 assert.match(
   view,
-  /<SegmentedControl<GrimoireViewKind>[\s\S]*?value=\{view\}[\s\S]*?onValueChange=\{setView\}/,
-  "the three-way segmented control exposes pressed state for docs, journal, and graph",
+  /<PageTabs<GrimoireViewKind>[\s\S]*?value=\{view\}[\s\S]*?onChange=\{setView\}/,
+  "the shared page tabs control the selected Memories view",
 );
 assert.match(
   view,

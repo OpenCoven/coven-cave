@@ -1,6 +1,7 @@
 import type { ModelControlFamily, ModelControlValues } from "./model-control-capabilities.ts";
 import type { SessionOrigin } from "./types.ts";
 import { canonicalModelId } from "./canonical-model-id.ts";
+import { isActiveSessionOrigin } from "./session-origin.ts";
 
 export const EXECUTION_ATTEMPT_SCHEMA_VERSION = 1 as const;
 export const EXECUTION_ATTEMPT_LEDGER_VERSION = 1 as const;
@@ -233,17 +234,6 @@ export type FamiliarExecutionAnalyticsErrorResponse = {
   error: string;
 };
 
-const SESSION_ORIGINS = new Set<SessionOrigin>([
-  "chat",
-  "mention",
-  "board",
-  "cron",
-  "heartbeat",
-  "call",
-  "canvas",
-  "journal",
-  "enhance",
-]);
 const OUTCOMES = new Set<ExecutionOutcomeStatus>(["succeeded", "error", "cancelled"]);
 const TOOL_STATUSES = new Set<ExecutionToolStatus>(["running", "ok", "error"]);
 const CONTROL_FAMILIES = new Set<ModelControlFamily>([
@@ -403,10 +393,7 @@ export function normalizeExecutionAttemptSnapshot(
     return null;
   }
 
-  const origin = typeof executionRaw.origin === "string" &&
-    SESSION_ORIGINS.has(executionRaw.origin as SessionOrigin)
-    ? executionRaw.origin as SessionOrigin
-    : undefined;
+  const origin = isActiveSessionOrigin(executionRaw.origin) ? executionRaw.origin : undefined;
   const harnessRaw = record(raw.harness);
   const harnessId = safeText(harnessRaw?.id, 128);
   const harnessVersion = safeText(harnessRaw?.version, 128);

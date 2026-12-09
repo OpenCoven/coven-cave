@@ -202,9 +202,10 @@ export function usePopoverInitialFocus(open: boolean, panelSelector: string) {
   useEffect(() => {
     if (!open) return;
     const focusFrame = requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLElement>(panelSelector)
-        ?.querySelector<HTMLElement>(
+      const panel = document.querySelector<HTMLElement>(panelSelector);
+      if (!panel || (document.activeElement && panel.contains(document.activeElement))) return;
+      panel
+        .querySelector<HTMLElement>(
           'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
         )
         ?.focus();
@@ -345,7 +346,7 @@ export function Popover({
 
     const next: CSSProperties = {
       position: "absolute",
-      minWidth: minWidth ?? r.width,
+      minWidth: Math.min(minWidth ?? r.width, Math.max(0, viewW - 2 * MARGIN)),
       // Never exceed the chosen side's visible space; scroll inside if it must. Floor
       // low (120px) rather than 160 so a keyboard-shrunk viewport still clamps inside
       // the visible band instead of disappearing under the keyboard.
@@ -358,11 +359,8 @@ export function Popover({
       next.top = r.bottom + offset;
     }
     // Horizontal clamp: keep both edges within the visible viewport.
-    if (isEnd) {
-      next.right = Math.max(MARGIN, window.innerWidth - r.right);
-    } else {
-      next.left = Math.max(MARGIN, Math.min(r.left, viewLeft + viewW - popW - MARGIN));
-    }
+    const anchorLeft = isEnd ? r.right - popW : r.left;
+    next.left = Math.max(viewLeft + MARGIN, Math.min(anchorLeft, viewLeft + viewW - popW - MARGIN));
     setStyle(next);
   }, [anchorRef, placement, offset, minWidth, scrollStrategy, compactAtHeight]);
 

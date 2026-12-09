@@ -4,6 +4,7 @@ import {
   claimTailscaleServeRoute,
   findServeUrl,
   parseTailscaleServeStatus,
+  probeLoopbackBackend,
   resetTailscaleServeRoute,
   runTailscaleCommand,
   serveRouteOwnedByBackend,
@@ -24,23 +25,6 @@ const EXIT_MUTATION_FAILED = 14;
 function argumentValue(args: string[], name: string): string | null {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] ?? null : null;
-}
-
-async function probeLoopbackBackend(target: string): Promise<boolean> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 1200);
-  try {
-    await fetch(new URL("/api/familiars", target), {
-      headers: { accept: "application/json" },
-      redirect: "manual",
-      signal: controller.signal,
-    });
-    return true;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function exitCode(kind: string): number {

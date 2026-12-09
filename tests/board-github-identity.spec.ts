@@ -22,7 +22,9 @@ test("GitHub URL aliases render once and detach together", async ({ page }, info
   page.on("console", (message) => {
     if (message.text().includes("same key")) duplicateWarnings.push(message.text());
   });
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [] } }));
+  const familiar = { id: "sage", display_name: "Sage", status: "active", harness: "codex" };
+  await installCompletedFirstUse(page, { project: { id: "board-project", name: "Board project", root: "/workspace/board" }, familiarIds: [familiar.id], actingFamiliarId: familiar.id });
+  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [familiar] } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/escalations**", (route) => route.fulfill({ json: { ok: true, count: 0 } }));
   await page.route("**/api/github/assigned**", (route) => route.fulfill({ json: { ok: true, configured: true, items: [] } }));
@@ -50,6 +52,15 @@ test("GitHub URL aliases render once and detach together", async ({ page }, info
   await expect(page.locator(".board-github-attachment-open")).toContainText("Repair startup");
   expect(duplicateWarnings).toEqual([]);
   await page.screenshot({ path: info.outputPath("task-inspector.png"), animations: "disabled" });
+  const references = drawer.getByRole("button", { name: /Links and files.*2 link/ });
+  const linkDraft = drawer.getByRole("textbox", { name: "Link URL" });
+  await expect(references).toHaveAttribute("aria-expanded", "true");
+  await linkDraft.fill("https://example.com/draft");
+  await linkDraft.press("Escape");
+  await expect(references).toBeFocused();
+  await expect(references).toHaveAttribute("aria-expanded", "false");
+  await references.press("Enter");
+  await expect(linkDraft).toHaveValue("https://example.com/draft");
   const start = drawer.getByLabel("Start date", { exact: true });
   await expect(start).toHaveAttribute("type", "date");
   await expect(start).toHaveAttribute("data-slot", "input");
@@ -164,7 +175,7 @@ test("Compact Board actions respect the selected project's access @canonical-lab
     cwd: project.root, notes: "", labels: [], links: [], github: [], steps: [], dependencies: [],
     createdAt: stamp, updatedAt: stamp,
   };
-  const fresh = { ...linked, id: "fresh-card", title: "Start the review", sessionId: null };
+  const fresh = { ...linked, id: "fresh-card", title: "Start the review", sessionId: null as string | null };
   await installCompletedFirstUse(page, { project, familiarIds: [familiar.id], actingFamiliarId: familiar.id });
   await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: [familiar] } }));
   await page.route("**/api/projects", route => route.fulfill({ json: { ok: true, projects: [project] } }));
@@ -182,7 +193,8 @@ test("Compact Board actions respect the selected project's access @canonical-lab
       await held;
       return route.fulfill({ status: 403, json: { ok: false, error: "Project access was declined." } });
     }
-    return route.fulfill({ json: { ok: true, sessionId: session.id, familiarId: familiar.id } });
+    fresh.sessionId = session.id;
+    return route.fulfill({ json: { ok: true, sessionId: session.id, familiarId: familiar.id, card: fresh } });
   });
   await page.goto("/?mode=board");
   const open = page.getByRole("button", { name: "Open linked session for Review the project", exact: true });
@@ -202,6 +214,8 @@ test("Compact Board actions respect the selected project's access @canonical-lab
   await expect(open).toBeEnabled();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await start.click();
-  await expect.poll(() => new URL(page.url()).hash).toBe(`#chat-${session.id}`);
+  const cockpit = page.locator(".task-work-cockpit");
+  await expect(cockpit).toHaveAttribute("data-task-id", fresh.id);
+  await expect(cockpit).toHaveAttribute("data-session-id", session.id);
   expect(requests).toEqual(["/api/board/linked-card/chat", "/api/board/fresh-card/chat"]);
 });

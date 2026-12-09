@@ -293,10 +293,10 @@ test("unavailable attention sources never claim all clear and recover on the nex
   await expect(board.getByRole("status")).toContainText("Attention updates unavailable");
   await expect(board.getByText("all clear", { exact: true })).toHaveCount(0);
   await expect(board.getByRole("link", { name: "Tasks", exact: true })).toHaveAttribute("href", "/?mode=board");
-  await expect(board.getByRole("link", { name: "Rituals", exact: true })).toHaveAttribute("href", "/?mode=inbox");
+  await expect(board.getByRole("link", { name: "Routines", exact: true })).toHaveAttribute("href", "/?mode=inbox");
   for (const width of [1280, 600]) {
     await page.setViewportSize({ width, height: 850 });
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(({ theme, mode }) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;

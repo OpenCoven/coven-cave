@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
-// Quick Chat tray UX (#6421): projects are optional, a project pick
+// Quick Chat tray UX (#6421): each familiar has a workspace project, a project pick
 // hands focus back to the waiting message, the composer controls share one
 // height in the narrow desktop tray, the empty thread shows keycap hints, and
 // the footer only shows controls that can act.
@@ -22,7 +22,7 @@ async function seed(page: Page): Promise<Seed> {
     localStorage.setItem("cave:active-familiar", "nova");
   });
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [FAMILIAR] } }));
-  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT] } }));
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT, { id: "nova", name: "Nova", root: "/tmp/nova", access: "write", workspaceFamiliarIds: ["nova"] }] } }));
   await page.route("**/api/queue/project", (route) => route.fulfill({ json: { ok: true, projectId: PROJECT.id, project: PROJECT } }));
   await page.route("**/api/daemon/connection**", (route) => route.fulfill({ json: { ok: true, running: true, connected: true, target: { mode: "local" } } }));
   await page.route("**/api/chat/model-state**", (route) => route.fulfill({
@@ -62,24 +62,25 @@ async function openQuickChat(page: Page) {
   return { pane, message };
 }
 
-test("a fresh tray draft can select and clear a project before sending", async ({ page }) => {
+test("a fresh tray draft can switch projects and return to its workspace before sending", async ({ page }) => {
   const { sends } = await seed(page);
   const { pane, message } = await openQuickChat(page);
   const picker = pane.getByRole("button", { name: "Project", exact: true });
   const menu = page.getByRole("menu", { name: "Project options" });
   await pane.getByRole("button", { name: "Summarize what needs my attention", exact: true }).click();
-  await expect(picker).toContainText("Familiar workspace");
+  await expect(picker).toContainText("Nova");
   await picker.click();
   await menu.getByText("Cave · Full", { exact: true }).click();
   await expect(message).toHaveValue("Summarize what needs my attention");
   await picker.click();
-  await menu.getByText("Familiar workspace", { exact: true }).click();
+  await expect(menu.getByText("Familiar workspace", { exact: true })).toHaveCount(0);
+  await menu.getByText("Nova · Full", { exact: true }).click();
   await expect(message).toBeFocused();
   await message.press("Enter");
   await expect.poll(() => sends.length).toBe(1);
   const body = JSON.parse(sends[0]);
-  expect(body).toMatchObject({ familiarId: "nova", noProject: true });
-  expect(body.projectRoot).toBeUndefined();
+  expect(body).toMatchObject({ familiarId: "nova", projectRoot: "/tmp/nova" });
+  expect(body.noProject).toBeUndefined();
   await expect(pane.locator(".quick-chat-turn--familiar").last()).toContainText("Two reviews are waiting on you.");
 });
 
@@ -136,7 +137,7 @@ test("an attachment-only message can send with Familiar workspace once reading f
 const PALETTES: ReadonlyArray<{ theme: string; mode: "dark" | "light" }> = [
   { theme: "coven", mode: "dark" },
   { theme: "coven", mode: "light" },
-  { theme: "tide", mode: "dark" },
+  { theme: "claymorphism", mode: "dark" },
   { theme: "ember", mode: "light" },
 ];
 
@@ -145,7 +146,7 @@ test("the composer project control and chips stay legible across palettes", asyn
   await page.setViewportSize({ width: 580, height: 640 });
   const { pane } = await openQuickChat(page);
   await pane.getByRole("button", { name: "Summarize what needs my attention", exact: true }).click();
-  await expect(pane.getByRole("button", { name: "Project", exact: true })).toContainText("Familiar workspace");
+  await expect(pane.getByRole("button", { name: "Project", exact: true })).toContainText("Nova");
 
   for (const { theme, mode } of PALETTES) {
     await page.evaluate(({ theme, mode }) => {

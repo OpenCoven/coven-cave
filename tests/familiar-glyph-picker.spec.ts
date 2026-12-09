@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 test.use({ serviceWorkers: "block" });
 
@@ -22,7 +23,7 @@ async function installPickerRoutes(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     // openFamiliarStudioSettingsTab("identity", "nova") handoff, replayed:
-    // lands the fresh chat surface on Familiar → Settings → Identity.
+    // lands the Familiar page on Settings → Identity.
     window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["nova"]));
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem(
@@ -77,20 +78,10 @@ test("identity icon picker renders distinct glyphs once the catalog loads", asyn
   test.setTimeout(240_000);
   await installPickerRoutes(page);
 
+  await installCompletedFirstUse(page, { project: { id: "nova", root: "/workspace/nova", name: "Nova workspace" }, familiarIds: ["nova"], actingFamiliarId: "nova" });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded", timeout: 120_000 });
-
-  // Wait for hydration before driving the surface.
-  await page
-    .locator("[role='tablist'][aria-label='Chat sections']")
-    .waitFor({ state: "visible", timeout: 120_000 });
-  await page.waitForTimeout(2_000);
-
-  // The app's own "Manage skills" handoff: switches the chat surface to the
-  // Familiar scope, whose mount consumes the pending settings target and
-  // renders Settings → Identity. Appearance reveals the deferred Icon picker.
-  await page.evaluate(() => {
-    window.dispatchEvent(new CustomEvent("cave:chat-open-skills"));
-  });
+  await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Familiar", exact: true }).click();
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings" }).click();
   await page.getByRole("region", { name: "Settings for Nova" })
     .getByRole("button", { name: "Appearance", exact: true }).click();
 

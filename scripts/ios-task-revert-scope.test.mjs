@@ -7,26 +7,12 @@
 // to pass.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { blockAfter } from "./ios-source-block.mjs";
 
 const model = await readFile(
   new URL("../apps/ios/CovenCave/CovenCave/State/AppModel.swift", import.meta.url),
   "utf8",
 );
-
-/** Extract a brace-balanced block starting at `marker` (which ends at its `{`). */
-function blockAfter(src, marker) {
-  const start = src.indexOf(marker);
-  if (start < 0) return null;
-  let depth = 0;
-  for (let i = start + marker.length - 1; i < src.length; i += 1) {
-    if (src[i] === "{") depth += 1;
-    else if (src[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return src.slice(start, i + 1);
-    }
-  }
-  return null;
-}
 
 // No optimistic task path may restore the whole array. This is the whole point
 // of the change, and a single reintroduced site is a silent data-loss bug: the

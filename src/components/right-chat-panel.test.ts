@@ -54,7 +54,7 @@ assert.match(source, /aria-label="New Chat panel chat"/, "the compact header exp
 assert.match(source, /aria-label="Close Chat panel"/, "the compact header exposes Close");
 assert.match(
   shellCss,
-  /\.right-chat \.home-dash__board-head,[\s\S]*?\.right-chat \.cave-sf,[\s\S]*?display: none;/,
+  /\.right-chat \.home-dash__board-head,[^{}]*?\.right-chat \.cave-sf\s*\{[^}]*display: none;/,
   "the narrow new-chat panel keeps the composer and removes the full-width dashboard chrome",
 );
 assert.match(
@@ -729,7 +729,7 @@ assert.match(
 );
 assert.match(
   workspaceSource,
-  /const isMobile = useIsMobile\(\);\s*const canPopOutChat =\s*!isMobile && \(tauriPlatform === "desktop" \|\| tauriPlatform === "browser"\);[\s\S]*onPopOut=\{canPopOutChat \? popOutRightChat : undefined\}/,
+  /const isMobile = useIsMobile\(\);[\s\S]*?const canPopOutChat =\s*!isMobile && \(tauriPlatform === "desktop" \|\| tauriPlatform === "browser"\);[\s\S]*onPopOut=\{canPopOutChat \? popOutRightChat : undefined\}/,
   "Workspace offers pop-out only where a second window exists: not a phone's Chat drawer, not the Tauri mobile shells",
 );
 assert.match(

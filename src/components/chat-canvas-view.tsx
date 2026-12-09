@@ -1,5 +1,7 @@
 "use client";
 
+import { SurfaceFocusButton } from "@/components/ui/surface-focus";
+
 import "@/styles/chat-canvas.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -199,6 +201,7 @@ export function ChatCanvasView({ familiarId }: { familiarId: string | null }) {
   if (state === "error") {
     return (
       <div className="chat-canvas-view flex min-h-0 min-w-0 flex-1 items-center justify-center">
+        <SurfaceFocusButton corner />
         <ErrorState
           headline="Couldn't load the Canvas"
           subtitle="The canvas store didn't respond."
@@ -211,6 +214,7 @@ export function ChatCanvasView({ familiarId }: { familiarId: string | null }) {
   if (artifacts.length === 0 && state === "loading") {
     return (
       <div className="chat-canvas-view flex min-h-0 min-w-0 flex-1 items-center justify-center">
+        <SurfaceFocusButton corner />
         <EmptyState
           icon="ph:hourglass"
           headline="Loading saved sketches…"
@@ -272,8 +276,9 @@ export function ChatCanvasView({ familiarId }: { familiarId: string | null }) {
           >
             <Icon name="ph:plus-bold" width={14} aria-hidden /> New sketch
           </button>
+          <SurfaceFocusButton />
         </div>
-      ) : null}
+      ) : <SurfaceFocusButton corner />}
       <div className="chat-canvas-scroll">
         <div className="chat-canvas-grid" role="list" aria-label="Saved sketches" aria-busy={state === "loading"}>
           {/* One stable tree position across empty<->populated so crossing zero
@@ -324,7 +329,7 @@ export function ChatCanvasView({ familiarId }: { familiarId: string | null }) {
                         sketch's own chrome. This says what clicking does. */}
                     <span className="chat-canvas-card__reveal">
                       <span className="chat-canvas-card__reveal-pill">
-                        <Icon name="ph:arrows-out-simple" width={11} aria-hidden /> Preview
+                        <Icon name="ph:arrows-out" width={11} aria-hidden /> Preview
                       </span>
                     </span>
                   </span>
@@ -435,7 +440,7 @@ export function ChatCanvasView({ familiarId }: { familiarId: string | null }) {
                 aria-pressed={previewExpanded}
                 onClick={() => setPreviewExpanded((current) => !current)}
               >
-                <Icon name={previewExpanded ? "ph:arrows-in-simple" : "ph:arrows-out-simple"} width={15} aria-hidden />
+                <Icon name={previewExpanded ? "ph:arrows-in" : "ph:arrows-out"} width={15} aria-hidden />
               </button>
               <button
                 type="button"

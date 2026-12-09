@@ -41,7 +41,7 @@ assert.match(canvasAddTile, /platformizeHint\("Refine preview \(⌘↵\)", keys\
 
 const browserPane = await read("./browser-pane.tsx");
 assert.doesNotMatch(browserPane, /title="Address bar \(⌘L\)"|^\s*⌘L address · ⌘K tabs/m, "BrowserPane no longer hard-codes its shortcut strip");
-assert.match(browserPane, /platformizeHint\("Address bar \(⌘L\)", keys\)[\s\S]*platformizeHint\("⌘L address · ⌘K tabs · ⌘\[ back · ⌘\] forward · ⌘R reload", keys\)/, "BrowserPane platformizes the address bar hint and footer strip");
+assert.match(browserPane, /platformizeHint\("Address bar \(⌘L\)", keys\)/, "the address field exposes its platform shortcut");
 
 const sidebarMinimal = await read("./sidebar-minimal.tsx");
 assert.doesNotMatch(sidebarMinimal, /newChatTitle="New chat \(⌘N\)"|rail-header__new-kbd">⌘N<|\(\$\{kbd\}\)/, "SidebarMinimal no longer hard-codes ⌘N or the raw destination kbd");
@@ -67,13 +67,9 @@ const navigator = await read("./role-surfaces/navigator-surface.tsx");
 assert.doesNotMatch(navigator, /cr-help__body">\{body\}<|in this session\) — ⌘Z`\s*:/, "NavigatorSurface no longer renders help copy or the undo title verbatim");
 assert.match(navigator, /platformizeHint\(body, keys\)[\s\S]*platformizeHint\(`Undo the last chart edit \(\$\{history\.length\} in this session\) — ⌘Z`, keys\)/, "NavigatorSurface platformizes help copy and the undo title");
 
-const familiarMultiSelect = await read("./automation-familiar-select.tsx");
-assert.doesNotMatch(familiarMultiSelect, /⌘-click/, "FamiliarMultiSelect no longer hard-codes ⌘-click");
-assert.match(familiarMultiSelect, /\$\{keys\.mod\}-click to multi-select[\s\S]*\{keys\.mod\}-click to combine/, "FamiliarMultiSelect reads the modifier from useKeySymbols");
-
 const familiarCarousel = await read("./automations/familiar-carousel.tsx");
 assert.doesNotMatch(familiarCarousel, /(aria-label|__role">)[^\n]*⌘-click/, "FamiliarCarousel no longer hard-codes ⌘-click in rendered copy");
-assert.match(familiarCarousel, /\$\{keys\.mod\}-click to combine\.[\s\S]*\{keys\.mod\}-click cards/, "FamiliarCarousel reads the modifier from useKeySymbols");
+assert.match(familiarCarousel, /\$\{keys\.mod\}-click to combine\.[\s\S]*\{keys\.mod\}-click filters/, "FamiliarCarousel reads the modifier from useKeySymbols");
 
 const familiarSwitcher = await read("./familiar-switcher.tsx");
 assert.doesNotMatch(familiarSwitcher, /checkbox or ⌘-click multi-selects/, "FamiliarSwitcher no longer hard-codes ⌘-click");

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { captureTestEnv } from "../../../../lib/testing/capture-test-env.ts";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, verify } from "node:crypto";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
@@ -17,12 +18,12 @@ const home = await mkdtemp(path.join(tmpdir(), "cave-openclaw-gateway-route-"));
 const workspace = path.join(home, "workspace");
 await mkdir(workspace, { recursive: true });
 
-const previous = {
-  COVEN_HOME: process.env.COVEN_HOME,
-  COVEN_CAVE_HOME: process.env.COVEN_CAVE_HOME,
-  OPENCLAW_GATEWAY_DISPATCH: process.env.OPENCLAW_GATEWAY_DISPATCH,
-  OPENCLAW_GATEWAY_URL: process.env.OPENCLAW_GATEWAY_URL,
-};
+const restoreEnv = captureTestEnv(
+  "COVEN_HOME",
+  "COVEN_CAVE_HOME",
+  "OPENCLAW_GATEWAY_DISPATCH",
+  "OPENCLAW_GATEWAY_URL",
+);
 
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");
 const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
@@ -244,13 +245,6 @@ gateway.on("connection", (socket) => {
     });
   });
 });
-
-function restoreEnv() {
-  for (const [key, value] of Object.entries(previous)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-}
 
 async function closeGateway() {
   for (const socket of sockets) socket.terminate();

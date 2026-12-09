@@ -2,11 +2,12 @@
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 
-import { useCallback, useContext, useId, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
 import { createPortal } from "react-dom";
 import { Icon } from "@/lib/icon";
 import {
+  createFocusTrapPortalLayers,
   FocusTrapPortalLayersContext,
   PortalLayerDepthContext,
   PortalLayerRootContext,
@@ -39,6 +40,8 @@ type ModalProps = {
   ariaDescribedBy?: string;
   /** Explicit keyboard cycle for dialogs made entirely of standard controls. */
   cycleTabFocus?: boolean;
+  /** Preferred first control for keyboard entry when the dialog opens. */
+  initialFocusRef?: RefObject<HTMLElement | null>;
   returnFocusTo?: RefObject<HTMLElement | null>;
   /** Called with the complete backdrop layer once mounted, and null on
    *  unmount. This lets a caller register the whole Modal — including backdrop
@@ -60,11 +63,11 @@ export function Modal({
   ariaLabel,
   ariaDescribedBy,
   cycleTabFocus = false,
+  initialFocusRef,
   returnFocusTo,
   onLayerElement,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const portalLayerElementsRef = useRef<Map<HTMLElement, number>>(new Map());
   const ownerLayerDepth = useContext(PortalLayerDepthContext);
   const portalLayerRootId = usePortalLayerRootId();
   const headingId = useId();
@@ -75,28 +78,7 @@ export function Modal({
     },
     [onLayerElement],
   );
-  const portalLayers = useMemo(
-    () => ({
-      register: (el: HTMLElement) => {
-        portalLayerElementsRef.current.set(
-          el,
-          (portalLayerElementsRef.current.get(el) ?? 0) + 1,
-        );
-        return () => {
-          const next = (portalLayerElementsRef.current.get(el) ?? 1) - 1;
-          if (next === 0) portalLayerElementsRef.current.delete(el);
-          else portalLayerElementsRef.current.set(el, next);
-        };
-      },
-      contains: (node: Node | null) => {
-        if (!node) return false;
-        for (const el of portalLayerElementsRef.current.keys()) if (el.contains(node)) return true;
-        return false;
-      },
-      elements: () => Array.from(portalLayerElementsRef.current.keys()),
-    }),
-    [],
-  );
+  const [portalLayers] = useState(createFocusTrapPortalLayers);
 
   // Keep the trap active regardless of dismissability — an undefined onEscape
   // makes Esc a no-op without releasing Tab cycling or focus return.
@@ -106,6 +88,7 @@ export function Modal({
     portalLayers,
     portalRootId: portalLayerRootId,
     cycleTabFocus,
+    initialFocusRef,
   });
 
   if (!open || typeof document === "undefined") return null;

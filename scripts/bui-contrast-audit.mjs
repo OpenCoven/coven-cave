@@ -31,17 +31,12 @@ const AS_JSON = process.argv.includes("--json");
 // while labelling them light.
 const THEMES = [
   "coven",
-  "tide",
   "ember",
   "ghosty",
   "claymorphism",
   "claude",
   "codex",
-  "pastel-dreams",
-  "snow",
   "slate",
-  "contrast",
-  "solstice",
 ];
 const MODES = ["dark", "light"];
 

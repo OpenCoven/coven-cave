@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { act, create } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { expect, test, vi } from "vitest";
 
 vi.mock("@/lib/icon", () => ({
@@ -29,15 +30,6 @@ import { ChatPreviewCard } from "./chat-preview-card";
 import { ResearchRunInlineCard, ResearchRunSurface } from "./research-run-surface";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-function textContent(node: unknown): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textContent).join("");
-  if (node && typeof node === "object" && "children" in node) {
-    return textContent((node as { children: unknown }).children);
-  }
-  return "";
-}
 
 test("local preview card opens the Browser split callback", async () => {
   const onOpenPreview = vi.fn();

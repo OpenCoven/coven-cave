@@ -18,14 +18,13 @@ const formatPercent = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}%`;
 const formatMoney = (v: number) => `$${Math.round(v).toLocaleString("en-US")}`;
 const SNAPSHOT_END = Math.floor(Date.now() / 1000);
 
-/* CAVE PORT: upstream renders these with the `liveline` package. Both call
- * sites use it in its static mode (`paused`, no scrub, no pulse) and draw
- * their own hover cursor and tooltip on top, so the only thing it contributes
- * is the polyline itself — which Cave's own visx chart primitive already
- * draws. Swapping to TrendChart keeps the charts on one charting stack and
- * drops a dependency, and it is why there is no dark-mode hook here any more:
- * TrendChart takes its colours as CSS custom properties, so it repaints with
- * the theme instead of being told which theme is active. */
+/* CAVE PORT: upstream renders these with the `liveline` package in its static
+ * mode (`paused`, no scrub, no pulse) and draws its own hover cursor and
+ * tooltip on top. Cave's TrendChart draws the line, the cursor and the tooltip,
+ * so both cards use it and the hand-drawn overlay is gone: one charting stack,
+ * one tooltip, and keyboard access to every point. There is no dark-mode hook
+ * here because TrendChart takes its colours as CSS custom properties and
+ * repaints with the theme instead of being told which theme is active. */
 function makePoints(values: number[], gap = 6): TrendPoint[] {
   return values.map((value, index) => ({
     x: SNAPSHOT_END - (values.length - 1 - index) * gap,
@@ -51,29 +50,8 @@ function Mono({ children, tone }: { children: React.ReactNode; tone: "red" | "gr
   );
 }
 
-function chartIndexFromPointer(event: React.PointerEvent<HTMLDivElement>, pointCount: number) {
-  const rect = event.currentTarget.getBoundingClientRect();
-  const progress = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-  return Math.round(progress * (pointCount - 1));
-}
-
-function ChartTooltip({ rows }: { rows: { label: string; value: string; color: string }[] }) {
-  return (
-    <div className="insight-chart-tooltip">
-      <span className="insight-chart-tooltip-time">Today, 12:00</span>
-      {rows.map((row) => (
-        <div key={row.label} className="insight-chart-tooltip-row">
-          <span className="insight-chart-tooltip-label"><span className="insight-chart-tooltip-dot" style={{ background: row.color }} />{row.label}</span>
-          <strong>{row.value}</strong>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /* 1 — return comparison: 2 series, legend + big deltas + line chart */
 function CompareCard() {
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const data = useMemo(
     () => ({
       mint: makePoints([-2.9, -3.4, -3.05, -3.86, -3.52, -4.1, -3.82, -4.41]),
@@ -142,26 +120,16 @@ function CompareCard() {
             Snapshot
           </span>
         </div>
-        <div
-          className="insight-chart-stage relative h-[166px]"
-          onPointerDown={(event) => setHoverIndex(chartIndexFromPointer(event, data.mint.length))}
-          onPointerMove={(event) => setHoverIndex(chartIndexFromPointer(event, data.mint.length))}
-          onPointerLeave={() => setHoverIndex(null)}
-          onPointerCancel={() => setHoverIndex(null)}
-          onPointerUp={() => setHoverIndex(null)}
-        >
+        <div className="insight-chart-stage relative h-[166px]">
+          {/* The legend above the chart names both series, so the chart's own is off. */}
           <TrendChart
             series={series}
             height={166}
             fill={false}
+            legend={false}
+            formatY={formatPercent}
             ariaLabel={`Return comparison. Mint Chip ${formatPercent(latestMint)}, Pistachio ${formatPercent(latestPistachio)}.`}
           />
-          {hoverIndex !== null && <>
-            <span className="insight-chart-cursor" style={{ left: `${(hoverIndex / (data.mint.length - 1)) * 100}%` }} />
-            <span className="insight-chart-tooltip-anchor" style={{ left: `${Math.min(Math.max((hoverIndex / (data.mint.length - 1)) * 100, 28), 72)}%` }}>
-              <ChartTooltip rows={[{ label: "Mint Chip", value: formatPercent(data.mint[hoverIndex].y), color: "var(--bui-orange)" }, { label: "Pistachio", value: formatPercent(data.pistachio[hoverIndex].y), color: "var(--bui-accent)" }]} />
-            </span>
-          </>}
         </div>
       </div>
     </div>
@@ -182,6 +150,11 @@ function AnomalyCard() {
   );
 
   const data = metric === "spend" ? spend : usage;
+  const formatValue = metric === "spend" ? formatMoney : (v: number) => `${Math.round(v)} kWh`;
+  const series: TrendSeries[] = useMemo(
+    () => [{ id: metric, label: metric === "spend" ? "Spend" : "Usage", points: data, color: "var(--bui-red)" }],
+    [metric, data],
+  );
   const value = data.at(-1)?.y ?? (metric === "spend" ? 2112 : 96);
   const threshold = metric === "spend" ? "$2,112" : "82 kWh";
   const moneyLabel = formatMoney(spend.at(-1)?.y ?? 2112);
@@ -200,11 +173,7 @@ function AnomalyCard() {
       <div className="mt-2 overflow-hidden rounded-bui-control bg-bui-inset shadow-bui-hairline">
         <div className="flex items-center justify-between border-b border-bui-line px-2.5 py-1.5">
           <span className="text-[length:var(--text-xs)] text-bui-ink-3 tabular-nums">
-            {hoverIndex !== null
-              ? metric === "spend"
-                ? formatMoney(data[hoverIndex].y)
-                : `${Math.round(data[hoverIndex].y)} kWh`
-              : `${threshold} threshold`}
+            {hoverIndex !== null && data[hoverIndex] ? formatValue(data[hoverIndex].y) : `${threshold} threshold`}
           </span>
           <span className="flex rounded-full bg-bui-field p-0.5">
             {(["spend", "usage"] as const).map((item) => (
@@ -222,28 +191,15 @@ function AnomalyCard() {
             ))}
           </span>
         </div>
-        <div
-          className="insight-chart-stage relative h-[166px]"
-          onPointerDown={(event) => setHoverIndex(chartIndexFromPointer(event, data.length))}
-          onPointerMove={(event) => setHoverIndex(chartIndexFromPointer(event, data.length))}
-          onPointerLeave={() => setHoverIndex(null)}
-          onPointerCancel={() => setHoverIndex(null)}
-          onPointerUp={() => setHoverIndex(null)}
-        >
+        <div className="insight-chart-stage relative h-[166px]">
           <TrendChart
-            series={[{ id: metric, label: metric === "spend" ? "Spend" : "Usage", points: data, color: "var(--bui-red)" }]}
+            series={series}
             height={166}
             fill={false}
-            ariaLabel={`${metric === "spend" ? "Spend" : "Usage"} trend, currently ${
-              metric === "spend" ? formatMoney(value) : `${Math.round(value)} kWh`
-            } against a ${threshold} threshold.`}
+            formatY={formatValue}
+            onActiveIndexChange={setHoverIndex}
+            ariaLabel={`${metric === "spend" ? "Spend" : "Usage"} trend, currently ${formatValue(value)} against a ${threshold} threshold.`}
           />
-          {hoverIndex !== null && <>
-            <span className="insight-chart-cursor" style={{ left: `${(hoverIndex / (data.length - 1)) * 100}%` }} />
-            <span className="insight-chart-tooltip-anchor" style={{ left: `${Math.min(Math.max((hoverIndex / (data.length - 1)) * 100, 28), 72)}%` }}>
-              <ChartTooltip rows={[{ label: metric === "spend" ? "Spend" : "Usage", value: metric === "spend" ? formatMoney(data[hoverIndex].y) : `${Math.round(data[hoverIndex].y)} kWh`, color: "var(--bui-red)" }]} />
-            </span>
-          </>}
         </div>
       </div>
       <div className="mt-1.5 flex items-baseline gap-2">

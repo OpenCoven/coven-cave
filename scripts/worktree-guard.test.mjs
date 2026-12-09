@@ -248,11 +248,27 @@ const GH_AGENT_HINT =
 function ghWrapper(payload, { status = 0, stderr = "", agentHint = false, tailPath = process.env.PATH } = {}) {
   const bin = mkdtempSync(path.join(tmpdir(), "wt-guard-gh-"));
   const executable = path.join(bin, "gh");
-  const stateFile = path.join(bin, "state");
-  const payloads = Array.isArray(payload) ? payload : [payload];
+  writeFileSync(path.join(bin, "fixture.json"), JSON.stringify({
+    payloads: Array.isArray(payload) ? payload : [payload],
+    status,
+    stderr,
+    agentHint,
+    agentMarkers: GH_AGENT_MARKERS,
+    hint: GH_AGENT_HINT,
+  }));
   writeFileSync(
     executable,
-    `#!/usr/bin/env node\nconst { existsSync, readFileSync, writeFileSync } = require("node:fs");\nconst payloads = ${JSON.stringify(payloads)};\nconst stateFile = ${JSON.stringify(stateFile)};\nconst count = existsSync(stateFile) ? Number(readFileSync(stateFile, "utf8")) : 0;\nwriteFileSync(stateFile, String(count + 1));\nprocess.stdout.write(payloads[Math.min(count, payloads.length - 1)]);\nprocess.stderr.write(${JSON.stringify(stderr)});\nif (${JSON.stringify(agentHint)} && ${JSON.stringify(GH_AGENT_MARKERS)}.some((key) => process.env[key])) process.stderr.write(${JSON.stringify(GH_AGENT_HINT)});\nprocess.exit(${status});\n`,
+    `#!/usr/bin/env node\nconst { existsSync, readFileSync, writeFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { payloads, status, stderr, agentHint, agentMarkers, hint } = JSON.parse(readFileSync(join(__dirname, "fixture.json"), "utf8"));
+const stateFile = join(__dirname, "state");
+const count = existsSync(stateFile) ? Number(readFileSync(stateFile, "utf8")) : 0;
+writeFileSync(stateFile, String(count + 1));
+process.stdout.write(payloads[Math.min(count, payloads.length - 1)]);
+process.stderr.write(stderr);
+if (agentHint && agentMarkers.some((key) => process.env[key])) process.stderr.write(hint);
+process.exit(status);
+`,
   );
   chmodSync(executable, 0o755);
   return `${bin}${path.delimiter}${tailPath}`;

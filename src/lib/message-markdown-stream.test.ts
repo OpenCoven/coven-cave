@@ -47,7 +47,17 @@ test("streaming markdown does not carry incomplete emphasis across paragraphs", 
 
 test("rendered markdown cache refreshes recency before eviction", () => {
   cacheRenderedMarkdown("first", "one");
+  cacheRenderedMarkdown("second", "two");
+  for (let index = 0; index < 198; index += 1) {
+    cacheRenderedMarkdown(`filler-${index}`, "filler");
+  }
+
   assert.equal(getRenderedMarkdown("first"), "one");
+  cacheRenderedMarkdown("latest", "three");
+
+  assert.equal(getRenderedMarkdown("second"), undefined);
+  assert.equal(getRenderedMarkdown("first"), "one");
+  assert.equal(getRenderedMarkdown("latest"), "three");
 });
 
 test("settling synchronously rejects a deferred transient render", async () => {

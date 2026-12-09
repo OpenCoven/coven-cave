@@ -99,7 +99,7 @@ registerRoleSurface({
       state?.lastLiveRunCount ?? null,
     );
     return {
-      notifications: daemonNotices(context),
+      notifications: [],
       statusIndicators: [
         {
           id: "researcher.engine",
@@ -120,9 +120,8 @@ registerRoleSurface({
 //
 // The id stays `code` while the title reads "Coding Desk" (cave-smaji), and
 // that gap is deliberate: the id is a PERSISTED workspace mode (`surface:code`)
-// that the `?mode=code` and `?mode=github` aliases resolve into, so renaming it
-// would strand every stored last-surface and every saved link for a change no
-// one can see.
+// that the `?mode=code` and `?mode=github` aliases resolve into. Saved links
+// depend on it.
 registerRoleSurface({
   id: CODE_SURFACE_ID,
   role: "coder",
@@ -135,7 +134,7 @@ registerRoleSurface({
   shouldDisplay: () => true,
   getContributions(context) {
     return {
-      notifications: daemonNotices(context),
+
       statusIndicators: [
         {
           id: "code.engine",
@@ -145,7 +144,7 @@ registerRoleSurface({
             ? "workbench status unknown"
             : context.runtimeState.daemonRunning ? "workbench live" : "workbench offline",
           tone: context.runtimeState.daemonRunning && !context.runtimeState.daemonStatusUnknown ? "ok" : "warn",
-          detail: "Sessions, diffs, and terminals ride the familiar's live daemon",
+          detail: context.runtimeState.daemonRunning && !context.runtimeState.daemonStatusUnknown ? "Connected to the familiar’s daemon." : "Showing last-known sessions. Live changes and terminals require a connected daemon.",
         },
       ],
     };

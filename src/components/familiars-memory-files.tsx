@@ -133,9 +133,9 @@ export function ExpandMemoryButton({
   return (
     <>
       {variant === "compact" ? (
-        <IconButton {...triggerProps} icon="ph:arrows-out-simple" size="md" variant="secondary" />
+        <IconButton {...triggerProps} icon="ph:arrows-out" size="md" variant="secondary" />
       ) : (
-        <Button {...triggerProps} leadingIcon="ph:arrows-out-simple" size="sm">Expand</Button>
+        <Button {...triggerProps} leadingIcon="ph:arrows-out" size="sm">Expand</Button>
       )}
       {open ? <MemoryReaderModal path={path} title={title} onClose={() => setOpen(false)} /> : null}
     </>

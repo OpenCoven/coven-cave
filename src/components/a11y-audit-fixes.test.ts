@@ -6,7 +6,7 @@ const read = (name: string) => readFile(new URL(name, import.meta.url), "utf8");
 
 test("browser tabs are a tablist exposing name + selected state", async () => {
   const src = await read("./browser-pane.tsx");
-  assert.match(src, /aria-label=\{tabTitles\[tab\.id\] \?\? tab\.title \?\? tab\.url\}/);
+  assert.match(src, /aria-label=\{title\}/);
   assert.match(src, /role="tablist" aria-orientation="vertical"/);
   assert.match(src, /role="tab"/);
   assert.match(src, /aria-selected=\{isActive\}/);

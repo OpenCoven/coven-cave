@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   applyGroupEvent,
+  closeGroupReplyStream,
   replaceGroupReplyText,
   parseSseBuffer,
   defaultGroupName,
@@ -13,12 +14,13 @@ import {
   setGroupParticipants,
   setGroupParticipantIncluded,
   includedGroupParticipants,
+  defaultGroupRecipients,
   moveGroupParticipant,
   setGroupResponseMode,
-  setGroupDetails,
-  setGroupTopicGoal,
+  setGroupText,
   orderRoundRobinFamiliarIds,
   parseMentions,
+  draftMentionRecipients,
   extractCovenDelegations,
   isCovenDelegationTaskVisible,
   resolveGroupMessageTargets,
@@ -317,19 +319,21 @@ test("loadGroups: legacy groups default to broadcast without losing session pins
 
 // --- details drawer (subject / summary) ------------------------------------
 
-test("setGroupDetails: sets subject/summary and bumps updatedAt; no-op returns the same object", () => {
+test("setGroupText: sets subject/summary and bumps updatedAt; no-op returns the same object", () => {
   const g = makeGroup("X", ["a"], "2026-06-24T00:00:00.000Z", "g1");
-  const withSubject = setGroupDetails(g, { subject: "Memory system" }, "2026-06-24T01:00:00.000Z");
+  const withSubject = setGroupText(g, { subject: "Memory system" }, "2026-06-24T01:00:00.000Z");
   assert.equal(withSubject.subject, "Memory system");
   assert.equal(withSubject.summary, undefined);
   assert.equal(withSubject.updatedAt, "2026-06-24T01:00:00.000Z");
-  const withBoth = setGroupDetails(withSubject, { summary: "Short recap" }, "2026-06-24T02:00:00.000Z");
+  const withBoth = setGroupText(withSubject, { summary: "Short recap" }, "2026-06-24T02:00:00.000Z");
   assert.equal(withBoth.subject, "Memory system");
   assert.equal(withBoth.summary, "Short recap");
   // A no-change commit (blur without edits) returns the identical object so
   // callers can skip the persist/reorder entirely.
-  assert.equal(setGroupDetails(withBoth, { subject: "Memory system" }, "2026-06-24T03:00:00.000Z"), withBoth);
-  assert.equal(setGroupDetails(withBoth, {}, "2026-06-24T03:00:00.000Z"), withBoth);
+  assert.equal(setGroupText(withBoth, { subject: "Memory system" }, "2026-06-24T03:00:00.000Z"), withBoth);
+  assert.equal(setGroupText(withBoth, {}, "2026-06-24T03:00:00.000Z"), withBoth);
+  assert.equal(setGroupText(withBoth, { subject: undefined }, "t3"), withBoth);
+  assert.equal(setGroupText(withBoth, { subject: "" }, "t3").subject, "");
 });
 
 test("group details round-trip through save/load; legacy groups without them still load", () => {
@@ -343,7 +347,7 @@ test("group details round-trip through save/load; legacy groups without them sti
     },
   });
   try {
-    const detailed = setGroupDetails(
+    const detailed = setGroupText(
       makeGroup("Echo & Sage", ["echo", "sage"], "2026-06-24T00:00:00.000Z", "g1"),
       { subject: "New memory system", summary: "Consolidation gaps; decay-weighted pruning favored." },
       "2026-06-24T01:00:00.000Z",
@@ -385,19 +389,19 @@ test("group details round-trip through save/load; legacy groups without them sti
 
 // --- shared brief (topic / goal) -------------------------------------------
 
-test("setGroupTopicGoal: sets topic/goal and bumps updatedAt; no-op returns the same object", () => {
+test("setGroupText: sets topic/goal and bumps updatedAt; no-op returns the same object", () => {
   const g = makeGroup("X", ["a"], "2026-06-24T00:00:00.000Z", "g1");
-  const withTopic = setGroupTopicGoal(g, { topic: "Q3 roadmap" }, "2026-06-24T01:00:00.000Z");
+  const withTopic = setGroupText(g, { topic: "Q3 roadmap" }, "2026-06-24T01:00:00.000Z");
   assert.equal(withTopic.topic, "Q3 roadmap");
   assert.equal(withTopic.goal, undefined);
   assert.equal(withTopic.updatedAt, "2026-06-24T01:00:00.000Z");
-  const withBoth = setGroupTopicGoal(withTopic, { goal: "Ship two features" }, "2026-06-24T02:00:00.000Z");
+  const withBoth = setGroupText(withTopic, { goal: "Ship two features" }, "2026-06-24T02:00:00.000Z");
   assert.equal(withBoth.topic, "Q3 roadmap");
   assert.equal(withBoth.goal, "Ship two features");
   // A no-change commit (blur without edits) returns the identical object so
   // callers can skip the persist/reorder entirely.
-  assert.equal(setGroupTopicGoal(withBoth, { topic: "Q3 roadmap" }, "2026-06-24T03:00:00.000Z"), withBoth);
-  assert.equal(setGroupTopicGoal(withBoth, {}, "2026-06-24T03:00:00.000Z"), withBoth);
+  assert.equal(setGroupText(withBoth, { topic: "Q3 roadmap" }, "2026-06-24T03:00:00.000Z"), withBoth);
+  assert.equal(setGroupText(withBoth, {}, "2026-06-24T03:00:00.000Z"), withBoth);
 });
 
 test("topic/goal round-trip through save/load; legacy groups without them still load", () => {
@@ -411,7 +415,7 @@ test("topic/goal round-trip through save/load; legacy groups without them still 
     },
   });
   try {
-    const briefed = setGroupTopicGoal(
+    const briefed = setGroupText(
       makeGroup("Echo & Sage", ["echo", "sage"], "2026-06-24T00:00:00.000Z", "g1"),
       { topic: "Q3 roadmap", goal: "Pick the two features to ship" },
       "2026-06-24T01:00:00.000Z",
@@ -969,17 +973,11 @@ test("renderCovenRoundRobinPrompt: relays the shared brief to later recipients",
   assert.match(out, /Goal: Ship two features/);
 });
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
-  return { promise, resolve };
-}
-
 test("runCovenReplySchedule: broadcast starts every familiar concurrently", async () => {
   const controller = new AbortController();
   const a = baseReply({ id: "a", familiarId: "a" });
   const b = baseReply({ id: "b", familiarId: "b" });
-  const waits = new Map([["a", deferred<GroupReply>()], ["b", deferred<GroupReply>()]]);
+  const waits = new Map([["a", Promise.withResolvers<GroupReply>()], ["b", Promise.withResolvers<GroupReply>()]]);
   const started: string[] = [];
   const running = runCovenReplySchedule({
     mode: "broadcast",
@@ -1001,7 +999,7 @@ test("runCovenReplySchedule: round robin waits and passes settled replies forwar
   const controller = new AbortController();
   const a = baseReply({ id: "a", familiarId: "a" });
   const b = baseReply({ id: "b", familiarId: "b" });
-  const first = deferred<GroupReply>();
+  const first = Promise.withResolvers<GroupReply>();
   const started: string[] = [];
   const settledSeen: string[][] = [];
   const running = runCovenReplySchedule({
@@ -1209,7 +1207,7 @@ test("applyGroupEvent: prose clears the activity label and its kind", () => {
 test("runCovenReplySchedule: the gate can hold the queue, then release it", async () => {
   const controller = new AbortController();
   const replies = ["a", "b"].map((id) => baseReply({ id, familiarId: id }));
-  const hold = deferred<"run">();
+  const hold = Promise.withResolvers<"run">();
   const started: string[] = [];
   const running = runCovenReplySchedule({
     mode: "round-robin",
@@ -1232,7 +1230,7 @@ test("runCovenReplySchedule: the gate can hold the queue, then release it", asyn
 test("runCovenReplySchedule: Stop during a pause never starts the held turn", async () => {
   const controller = new AbortController();
   const replies = ["a", "b"].map((id) => baseReply({ id, familiarId: id }));
-  const hold = deferred<"run">();
+  const hold = Promise.withResolvers<"run">();
   const started: string[] = [];
   const running = runCovenReplySchedule({
     mode: "round-robin",
@@ -1327,4 +1325,47 @@ test("moveGroupParticipant: reorders the reply sequence, and no-ops at the ends"
   assert.equal(moveGroupParticipant(g, "a", -1, "2026-08-09T00:01:00.000Z"), g);
   assert.equal(moveGroupParticipant(g, "c", 1, "2026-08-09T00:01:00.000Z"), g);
   assert.equal(moveGroupParticipant(g, "ghost", 1, "2026-08-09T00:01:00.000Z"), g);
+});
+
+test("EOF preserves partial output and requires terminal evidence for completion", () => {
+  for (const status of ["queued", "streaming"] as const) {
+    const partial = baseReply({ status, text: "Partial", sessionId: "session", activity: "Reading" });
+    const closed = closeGroupReplyStream(partial);
+    assert.equal(closed.outcome, "unknown");
+    assert.equal(closed.status, "error");
+    assert.equal(closed.text, partial.text);
+    assert.equal(closed.sessionId, partial.sessionId);
+    assert.equal(closed.activity, undefined);
+  }
+  for (const status of ["done", "error"] as const) {
+    const terminal = baseReply({ status });
+    assert.equal(closeGroupReplyStream(terminal), terminal);
+  }
+});
+
+test("first responder defaults stay narrow across roster changes and legacy rooms keep fan-out", () => {
+  const empty = makeGroup("Room", [], "now", "group");
+  const room = setGroupParticipants(empty, ["iris", "rowan"], "later");
+  assert.deepEqual(defaultGroupRecipients(room), ["iris"]);
+  assert.deepEqual(defaultGroupRecipients({ ...room, firstResponderId: "rowan" }), ["rowan"]);
+  assert.deepEqual(defaultGroupRecipients(setGroupParticipants(room, ["rowan"], "later")), []);
+  assert.deepEqual(defaultGroupRecipients({ ...room, excludedFamiliarIds: ["iris"] }), []);
+  assert.deepEqual(defaultGroupRecipients({ ...room, firstResponderId: undefined }), ["iris", "rowan"]);
+});
+
+test("draft mentions preserve identities through removal and display-name reuse", () => {
+  const iris = { id: "iris", name: "Iris" };
+  const rowan = { id: "rowan", name: "Rowan" };
+  const replacement = { id: "new-rowan", name: "Rowan" };
+  const draft = "@Iris @Rowan review this";
+  const initial = draftMentionRecipients(draft, [iris, rowan], []);
+  assert.deepEqual(draftMentionRecipients(draft, [iris, replacement], initial), [iris, rowan]);
+  assert.deepEqual(draftMentionRecipients("@Iris review this", [iris], initial), [iris]);
+  assert.deepEqual(draftMentionRecipients("@Rowan review this", [iris], initial), [rowan]);
+});
+
+test("terminal cancellation distinguishes a stopped run from a completed sibling", () => {
+  const requested = baseReply({ status: "streaming", text: "partial", stopRequested: true });
+  assert.equal(applyGroupEvent(requested, { kind: "done" }).status, "done");
+  assert.equal(closeGroupReplyStream(requested).outcome, "unknown");
 });

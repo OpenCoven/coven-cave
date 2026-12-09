@@ -48,6 +48,7 @@ assert.match(
 );
 assert.match(source, /\{\s*familiarId\s*\}/, "session executor passes the familiar to the daemon natively (camelCase familiarId, as the daemon keys on)");
 assert.match(source, /isAllowedHarness\(binding\.harness\)/, "session executor guards the harness allow-list");
+assert.match(source, /addDirs: await copilotFamiliarWorkspaceAddDirs\(familiarId, projectRoot\)/);
 assert.match(source, /executor:\s*"session"/, "a session run is tagged executor: session");
 assert.match(source, /sessionId,/, "a session run returns the live session id");
 

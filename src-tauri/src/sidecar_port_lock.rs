@@ -64,11 +64,8 @@ fn held_claims() -> &'static Mutex<HashMap<u16, File>> {
     HELD.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// `fs2` reports contention as a platform errno rather than a portable kind,
-/// so compare against its own sentinel. Same test as
-/// `sidecar_archive_cache::lock_is_contended`, duplicated because that module
-/// is Windows-only and this one runs on every desktop target.
-fn lock_is_contended(error: &io::Error) -> bool {
+/// Compare against the platform contention error reported by `fs2`.
+pub(super) fn lock_is_contended(error: &io::Error) -> bool {
     let expected = fs2::lock_contended_error();
     match (error.raw_os_error(), expected.raw_os_error()) {
         (Some(actual), Some(expected)) => actual == expected,

@@ -1,3 +1,5 @@
+import { insertCanvasPreviewPreamble } from "./canvas-preview-document.ts";
+
 // The offline Content-Security-Policy stamped into every Canvas artifact
 // preview (HTML and React alike).
 //
@@ -115,23 +117,6 @@ export function previewCspMetaTag(assetOrigin?: string): string {
   return `<meta http-equiv="Content-Security-Policy" content="${policy}" data-${PREVIEW_CSP_MARKER}="1" />`;
 }
 
-/** Offset just past a leading `<!doctype …>` (comments allowed before it), or
- *  null when the document doesn't start with one. Mirrors the inspector's own
- *  placement rule so the two injections agree on where a document begins. */
-function leadingDoctypeEnd(source: string): number | null {
-  let offset = 0;
-  while (offset < source.length) {
-    while (offset < source.length && source[offset].trim() === "") offset += 1;
-    if (!source.startsWith("<!--", offset)) break;
-    const commentEnd = source.indexOf("-->", offset + 4);
-    if (commentEnd === -1) return null;
-    offset = commentEnd + 3;
-  }
-  if (source.slice(offset, offset + 9).toLowerCase() !== "<!doctype") return null;
-  const doctypeEnd = source.indexOf(">", offset + 9);
-  return doctypeEnd === -1 ? null : doctypeEnd + 1;
-}
-
 /**
  * Stamp the policy into `html`, immediately after any leading doctype.
  *
@@ -141,10 +126,5 @@ function leadingDoctypeEnd(source: string): number | null {
  * `<head>` by the parser, which is exactly where the meta needs to land.
  */
 export function injectPreviewCsp(html: string, assetOrigin?: string): string {
-  const source = typeof html === "string" ? html : "";
-  const meta = previewCspMetaTag(assetOrigin);
-  if (!meta) return source;
-  const splitAt = leadingDoctypeEnd(source);
-  if (splitAt === null) return `${meta}${source}`;
-  return `${source.slice(0, splitAt)}${meta}${source.slice(splitAt)}`;
+  return insertCanvasPreviewPreamble(html, previewCspMetaTag(assetOrigin));
 }

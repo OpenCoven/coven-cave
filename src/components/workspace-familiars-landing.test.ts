@@ -199,7 +199,7 @@ assert.match(
 
 assert.match(
   workspace,
-  /onSelectFamiliar: \(id, opts\) => selectFamiliarScope\(id, \{ \.\.\.opts, preserveSurface: modeRef\.current === "chat" \}\)/,
+  /onSelectFamiliar: selectFamiliarScope/,
   "Workspace wires the top-bar familiar switcher into nullable familiar scope state",
 );
 
@@ -369,8 +369,8 @@ assert.match(
 
 assert.match(
   navigation,
-  /\{ id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘4", description: "Built-in web browser", group: "work", navHidden: true \}/,
-  "Browser is kept for ⌘4/palette but navHidden from rendered navigation rows",
+  /\{ id: "browser", label: "Browser", iconName: "ph:globe", kbd: "⌘4", description: "Built-in web browser", group: "work" \}/,
+  "Browser is reachable from navigation and ⌘4",
 );
 
 assert.doesNotMatch(navigation, /id:\s*"terminal"/, "Navigation does not expose Terminal as a standalone destination");

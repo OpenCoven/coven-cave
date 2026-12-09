@@ -56,20 +56,17 @@ export function BoardFilterMenu({
   hiddenCount,
 }: Props) {
   const hasFilters = hiddenCount > 0;
+  const filterLabel = hasFilters ? `Filter tasks · ${hiddenCount} ${hiddenCount === 1 ? "section" : "sections"} hidden` : "Filter tasks";
   const listProjects = showProjects && projectOptions.length > 0;
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={buttonVariants({ variant: hasFilters ? "secondary" : "outline" })}>
+      <DropdownMenuTrigger
+        aria-label={filterLabel}
+        title={filterLabel}
+        className={buttonVariants({ variant: hasFilters ? "secondary" : "outline", size: "icon", density: "compact" })}
+      >
         <Icon name="ph:funnel" width={14} aria-hidden />
-        Filter
-        {hasFilters && (
-          <span className="font-mono">
-            {hiddenCount}
-            <span className="sr-only">{hiddenCount === 1 ? " section hidden" : " sections hidden"}</span>
-          </span>
-        )}
-        <Icon name="ph:caret-down" width={11} aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label="Filter sections" className="w-64 max-w-[calc(100vw-1rem)]">
         <div role="group" aria-label="Filter by status">

@@ -2,7 +2,9 @@
 
 import { Icon } from "@/lib/icon";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+
+import { useTimedStages } from "./use-timed-stages";
 
 /* ─────────────────────────────────────────────────────────
  * TASK ROWS
@@ -15,17 +17,7 @@ import { useEffect, useState } from "react";
  * The status run completes once; task details stay clickable.
  * ───────────────────────────────────────────────────────── */
 
-const TICKS = [600, 900, 2400, 1400, 2400, 600];
-
-function useTick(intervals: number[]) {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (tick >= intervals.length - 1) return;
-    const t = setTimeout(() => setTick((x) => x + 1), intervals[tick]);
-    return () => clearTimeout(t);
-  }, [tick, intervals]);
-  return tick;
-}
+const TICKS = [600, 900, 2400, 1400, 2400];
 
 function SpinnerRing({ active, children }: { active?: boolean; children?: React.ReactNode }) {
   const size = 24, stroke = 2;
@@ -75,7 +67,7 @@ const RetryIcon = (
 );
 
 export function TaskRows({ variant = "Capsules" }: { variant?: string }) {
-  const tick = useTick(TICKS);
+  const tick = useTimedStages(TICKS);
   const [manualOpen, setManualOpen] = useState<Record<string, boolean>>({});
   const row2: "pending" | "failed" | "done" = tick < 3 ? "pending" : tick === 3 ? "failed" : "done";
 

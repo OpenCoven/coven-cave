@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const listRoute = await readFile(new URL("./route.ts", import.meta.url), "utf8");
 const itemRoute = await readFile(new URL("./[id]/route.ts", import.meta.url), "utf8");
 const shared = await readFile(new URL("./access-groups-route-shared.ts", import.meta.url), "utf8");
+const trustedGrant = await readFile(new URL("../../../lib/server/trusted-grant-mutation.ts", import.meta.url), "utf8");
 const permissions = await readFile(
   new URL("../../../lib/project-permissions.ts", import.meta.url),
   "utf8",
@@ -34,13 +35,8 @@ assert.match(itemRoute, /export async function DELETE\(/, "access group item rou
 for (const [name, source] of [["list", listRoute], ["item", itemRoute]]) {
   assert.match(
     source,
-    /rejectRelayedApproval\(payload\)/,
+    /rejectRelayedApproval\(payload, "access group changes must be confirmed directly by the human"\)/,
     `${name} route mutations should reject actor/relayed-human fields — a group grant is a real grant to every member`,
-  );
-  assert.match(
-    source,
-    /payload\.familiarId != null[\s\S]*payload\.proposedBy != null[\s\S]*payload\.claimedHumanApproval === true/,
-    `${name} route relayed-approval guard should reject familiar identity and relayed approval claims`,
   );
   assert.match(
     source,
@@ -53,6 +49,13 @@ assert.match(
   /export function requireLocalHumanGrantMutation\(req: Request\)[\s\S]*isLocalOrigin\(req\)/,
   "the shared local-origin gate should delegate to the centralized isLocalOrigin guard",
 );
+assert.match(
+  trustedGrant,
+  /export function rejectRelayedApproval\([\s\S]*payload\.familiarId != null[\s\S]*payload\.proposedBy != null[\s\S]*payload\.claimedHumanApproval === true/,
+  "the shared relayed-approval guard should reject familiar identity and relayed approval claims",
+);
+assert.match(listRoute, /readGrantMutationPayload\(req\)/);
+assert.match(itemRoute, /readGrantMutationPayload\(req\)/);
 const listMutations = listRoute.match(/export async function POST\(/g) ?? [];
 const itemMutations = itemRoute.match(/export async function (PATCH|DELETE)\(/g) ?? [];
 const listGates = listRoute.match(/requireLocalHumanGrantMutation\(req\)/g) ?? [];

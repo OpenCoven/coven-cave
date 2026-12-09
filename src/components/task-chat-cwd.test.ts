@@ -22,7 +22,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /const projectSelection = resolveChatProjectSelection\(\{\s*draftId: projectIdDraft,\s*hasSession: Boolean\(sessionId\),\s*sessionProjectRoot: session\?\.project_root,\s*fallbackProjectRoot: projectRoot,\s*taskProjectId: linkedContext\?\.task\?\.projectId,\s*taskCwd: linkedContext\?\.task\?\.cwd,\s*defaultProjectId: initialControls\?\.noProject \? null : defaultId,\s*projects,\s*\}\);[\s\S]*const resolvedProjectId = projectSelection\.projectId;[\s\S]*const selectedProject = projectSelection\.project;/,
+  /const projectSelection = resolveChatProjectSelection\(\{\s*draftId: projectIdDraft,\s*hasSession: Boolean\(sessionId\),\s*sessionUsesWorkspace: session\?\.noProject,\s*sessionProjectRoot: session\?\.project_root,\s*fallbackProjectRoot: projectRoot,\s*taskProjectId: linkedContext\?\.task\?\.projectId,\s*taskCwd: linkedContext\?\.task\?\.cwd,\s*defaultProjectId: defaultId,\s*familiarId: familiar\.id,\s*projects,\s*\}\);[\s\S]*const resolvedProjectId = projectSelection\.projectId;[\s\S]*const selectedProject = projectSelection\.project;/,
   "ChatView resolves the selected project through resolveChatProjectSelection, feeding the linked task's project and the familiar’s saved default (sessions in unregistered cwds are No project — behaviorally pinned in chat-projects.test.ts)",
 );
 // A brand-new chat keeps a NULL draft so the default (opener root → linked
@@ -158,23 +158,18 @@ assert.doesNotMatch(
 );
 assert.match(
   boardView,
-  /Choose a project for this task before starting work, or open Projects to create one\./,
-  "Projectless task work starts should direct the user to the task Project field and the project creation surface",
+  /if \(!card\?\.projectId && !card\?\.cwd && !projectRoot\)[\s\S]{0,400}defaults\?\.resolution\.kind !== "ready"[\s\S]{0,320}projectRoot = defaults\.project\.root;/,
+  "Unscoped tasks use a ready saved project and keep existing setup recovery",
 );
 assert.match(
   boardInspector,
-  /CHAT_OPEN_PROJECTS_EVENT/,
-  "The task inspector should expose a path to the Projects surface",
+  /function openProjectsSurface\(\) \{[\s\S]{0,240}?openFamiliarProjects\(\);\s*\}/,
+  "The task inspector should expose a path to the Projects surface, on the Familiar page (#6731)",
 );
-assert.match(
+assert.doesNotMatch(
   boardInspector,
   /new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "chat" \} \}\)/,
-  "The task inspector's project action should navigate to Chat before opening the Projects tab",
-);
-assert.match(
-  boardInspector,
-  /window\.dispatchEvent\(new CustomEvent\(CHAT_OPEN_PROJECTS_EVENT\)\)/,
-  "The task inspector's project action should open the Projects tab",
+  "The task inspector's project action no longer routes through Chat",
 );
 assert.match(
   boardView,

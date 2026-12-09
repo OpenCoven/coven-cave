@@ -1,3 +1,4 @@
+import { setNewestMapEntry, trimOldestMapEntries } from "./ordered-map-cache.ts";
 import type { ToolStatus } from "./chat-tool-state.ts";
 import type { SessionRow } from "./types.ts";
 import { stripAnsi } from "./ansi.ts";
@@ -175,19 +176,13 @@ export function readDebugEventsCache(paneKey: string): DebugEventsSnapshot | nul
   const hit = debugEventsCache.get(paneKey);
   if (!hit) return null;
   // Refresh recency so an actively viewed pane isn't the one evicted.
-  debugEventsCache.delete(paneKey);
-  debugEventsCache.set(paneKey, hit);
+  setNewestMapEntry(debugEventsCache, paneKey, hit);
   return hit;
 }
 
 export function writeDebugEventsCache(paneKey: string, snapshot: DebugEventsSnapshot): void {
-  debugEventsCache.delete(paneKey);
-  debugEventsCache.set(paneKey, snapshot);
-  while (debugEventsCache.size > DEBUG_EVENTS_CACHE_LIMIT) {
-    const oldest = debugEventsCache.keys().next().value;
-    if (oldest === undefined) break;
-    debugEventsCache.delete(oldest);
-  }
+  setNewestMapEntry(debugEventsCache, paneKey, snapshot);
+  trimOldestMapEntries(debugEventsCache, DEBUG_EVENTS_CACHE_LIMIT);
 }
 
 /** Test hook: reset the module-level cache between assertions. */

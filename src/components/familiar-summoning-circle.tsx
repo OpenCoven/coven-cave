@@ -41,7 +41,7 @@ import {
 
 /**
  * The Familiar Summoning Circle — the app's one creation (and enhancement)
- * ritual for familiars. Replaces the plain "New familiar" form dialog with a
+ * routine for familiars. Replaces the plain "New familiar" form dialog with a
  * staged rite: choose a vessel (this machine, a remote host over SSH, an
  * existing OpenClaw agent, or an existing Hermes profile), name the familiar,
  * give it form, then summon.

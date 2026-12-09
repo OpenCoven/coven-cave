@@ -6,6 +6,7 @@ import {
 } from "@/lib/cave-board";
 import {
   LIFECYCLES,
+  lifecycleForStatus,
   PRIORITIES,
   STATUSES,
   type BoardAgenticProposalRecord,
@@ -91,14 +92,6 @@ function statusForLifecycle(lifecycle: CardLifecycle, currentStatus: CardStatus)
   if (lifecycle === "failed" || lifecycle === "cancelled") return "blocked";
   if (currentStatus === "inbox") return "inbox";
   return "backlog";
-}
-
-function lifecycleForStatus(status: CardStatus): CardLifecycle {
-  if (status === "running") return "running";
-  if (status === "review") return "review";
-  if (status === "blocked") return "failed";
-  if (status === "done") return "completed";
-  return "queued";
 }
 
 function statusMatchesLifecycle(lifecycle: CardLifecycle, status: CardStatus): boolean {

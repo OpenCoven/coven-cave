@@ -135,7 +135,7 @@ test("release notes stay readable and blocked browser handoff is actionable", as
     await page.setViewportSize({ width, height: 800 });
     expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     expect(await content.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(({ theme, mode }) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;

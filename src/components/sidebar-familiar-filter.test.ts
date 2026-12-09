@@ -6,21 +6,10 @@ const sidebar = readFileSync(new URL("./sidebar-minimal.tsx", import.meta.url), 
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const chatSurface = readFileSync(new URL("./chat-surface.tsx", import.meta.url), "utf8");
 const chatRouter = readFileSync(new URL("./chat-router.tsx", import.meta.url), "utf8");
-// sidebar-minimal.css is only an import facade — the rules live in the modules
-// it imports, so without them these assertions run against a file of @import
-// lines and the styling hooks below can never be found. The module list is
-// derived from the facade itself (as css-module-order.test.ts does) rather than
-// hardcoded: a hardcoded list goes stale the next time a module is added, which
-// is exactly how this test started passing over nothing.
-const sidebarStylesRoot = new URL("../styles/", import.meta.url);
-const sidebarFacade = readFileSync(new URL("sidebar-minimal.css", sidebarStylesRoot), "utf8");
-const styles = [
-  sidebarFacade,
-  ...[...sidebarFacade.matchAll(/^@import\s+"([^"]+)";/gm)]
-    .map((match) => match[1])
-    .filter((specifier) => specifier.startsWith("."))
-    .map((specifier) => readFileSync(new URL(specifier, sidebarStylesRoot), "utf8")),
-].join("\n");
+const contextStyles = readFileSync(
+  new URL("../styles/globals/workspace-context-switcher.css", import.meta.url),
+  "utf8",
+);
 const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
 for (const [name, source] of [
@@ -90,7 +79,7 @@ assert.match(
 
 assert.match(
   workspace,
-  /onSelectFamiliar: \(id, opts\) => selectFamiliarScope\(id, \{ \.\.\.opts, preserveSurface: modeRef\.current === "chat" \}\)/,
+  /onSelectFamiliar: selectFamiliarScope/,
   "Workspace wires the top-bar familiar switcher into nullable familiar scope state",
 );
 
@@ -110,9 +99,9 @@ assert.doesNotMatch(
 );
 
 assert.match(
-  styles,
-  /\.sidebar-familiar-filter/,
-  "Sidebar familiar selector should have dedicated stable styling hooks",
+  contextStyles,
+  /\.workspace-context-switcher__crew \.familiar-switcher__trigger--labeled\s*\{[^}]*min-height:\s*var\(--touch-target\)/,
+  "The shared familiar switcher meets the mobile touch target",
 );
 
 console.log("sidebar-familiar-filter.test.ts: ok");

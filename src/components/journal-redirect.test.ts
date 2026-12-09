@@ -31,12 +31,12 @@ assert.match(
   "the redirecting provider reuses the helper unless a host (the detached Chat window) hands off elsewhere",
 );
 
-const inline = read("./familiar-studio-inline.tsx");
+const settings = read("./familiar-tab-settings.tsx");
 const sections = read("./settings-sections.ts");
 
-// ── Inline panel + settings search: no journal tab wiring remains ────────────
-assert.doesNotMatch(inline, /"journal"/, "the studio tab bar no longer includes Journal");
-assert.doesNotMatch(inline, /FamiliarStudioJournalTab/, "the journal tab wrapper is gone");
+// ── Familiar Settings and search: no journal tab wiring remains ────────────
+assert.doesNotMatch(settings, /"journal"/, "the studio tab bar no longer includes Journal");
+assert.doesNotMatch(settings, /FamiliarStudioJournalTab/, "the journal tab wrapper is gone");
 assert.doesNotMatch(sections, /familiarTab: "journal"/, "settings search no longer indexes a journal studio tab");
 
 const entriesSrc = read("./journal/journal-entries.tsx");

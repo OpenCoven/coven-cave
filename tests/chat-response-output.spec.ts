@@ -262,8 +262,18 @@ test("dismissing a reflection error leaves the active conversation and draft int
   await expect(main.getByText("Show response output", { exact: true })).toBeVisible({ timeout: 30_000 });
   const composer = main.getByRole("textbox", { name: "Message", exact: true });
   await composer.fill("Keep this draft");
-  await main.getByRole("button", { name: "Session options" }).click();
-  await page.getByRole("menuitem", { name: "Reflect on this thread" }).click();
+  const options = main.getByRole("button", { name: "Session options", exact: true });
+  await options.press("ArrowDown");
+  const menu = page.getByRole("menu", { name: "Chat options", exact: true });
+  const items = menu.getByRole("menuitem").or(menu.getByRole("menuitemcheckbox"));
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(items.last()).toBeFocused();
+  await menu.getByRole("menuitem", { name: "Reflect on this thread" }).click();
   const alert = main.getByRole("alert").filter({ hasText: "chat bridge 503" });
   await expect(alert).toBeVisible();
   if (isMobile && originalViewport) await page.setViewportSize(originalViewport);
@@ -491,7 +501,7 @@ test(`${surface}: Run activity keeps the execution record compact and keyboard r
   })).toBe(true);
 
   await dialog.screenshot({ path: testInfo.outputPath(`${surface}-run-skills-320.png`) });
-  for (const appearance of [{ mode: "light", theme: "" }, { mode: "dark", theme: "tide" }]) {
+  for (const appearance of [{ mode: "light", theme: "" }, { mode: "dark", theme: "claymorphism" }]) {
     await page.locator("html").evaluate((element, { mode, theme }) => {
       element.dataset.mode = mode;
       if (theme) element.dataset.theme = theme;
@@ -596,7 +606,14 @@ test("response table and diagram actions follow shared sizing and restore focus"
   const reply = page.locator('.cave-bubble-assistant[data-state="complete"]').last();
   const expandTable = reply.getByRole("button", { name: "Expand table" });
   await expandTable.focus();
-  await expandTable.press("Enter");
+  // Highlighting can replace the focused opener between Tab and Enter.
+  // Use the keyboard itself so Playwright cannot re-focus the replacement.
+  await expandTable.evaluate(button => {
+    const block = button.closest(".cave-table-block")!;
+    block.replaceWith(block.querySelector(".cave-table-scroll")!.cloneNode(true));
+  });
+  await expect(expandTable).toBeFocused();
+  await page.keyboard.press("Enter");
   const table = page.getByRole("dialog", { name: "Expanded table" });
   const closeTable = table.getByRole("button", { name: "Close" });
   await expect(closeTable).toBeFocused();
@@ -615,6 +632,7 @@ test("response table and diagram actions follow shared sizing and restore focus"
   const expandDiagram = reply.getByRole("button", { name: "Expand diagram" });
   // Reproduce the padded viewBox observed in a live iPhone WebKit transcript.
   // Swap the rendered block the same way a completed Markdown render does.
+  await expandDiagram.focus();
   await expandDiagram.evaluate(button => {
     const previous = button.closest(".cm-mermaid-diagram")!;
     const rendered = previous.cloneNode(true) as HTMLElement;
@@ -622,7 +640,8 @@ test("response table and diagram actions follow shared sizing and restore focus"
     rendered.querySelector("svg")!.setAttribute("viewBox", "-8 -8 2211 2039");
     previous.replaceWith(rendered);
   });
-  await expandDiagram.click();
+  await expect(expandDiagram).toBeFocused();
+  await page.keyboard.press("Enter");
   const viewer = page.getByRole("dialog", { name: "Diagram viewer" });
   const close = viewer.getByRole("button", { name: "Close diagram viewer" });
   await expect(close).toBeFocused();
@@ -665,4 +684,16 @@ test("response table and diagram actions follow shared sizing and restore focus"
   }
   await page.keyboard.press("Escape");
   await expect(expandDiagram).toBeFocused();
+
+  // Repainting a reply after the user leaves it must keep focus in the composer.
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  await composer.focus();
+  await expandDiagram.evaluate(button => {
+    const block = button.closest(".cm-mermaid-diagram")!;
+    const replacement = block.cloneNode(true) as HTMLElement;
+    replacement.querySelector(".cm-mermaid-expand")!.remove();
+    block.replaceWith(replacement);
+  });
+  await expect(expandDiagram).toBeVisible();
+  await expect(composer).toBeFocused();
 });

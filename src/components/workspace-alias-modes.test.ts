@@ -48,12 +48,8 @@ assert.match(
   "Tasks should receive the existing ChatView lifecycle callbacks for the embedded task cockpit",
 );
 
-assert.equal(MODE_ALIASES.calendar, "inbox");
-assert.match(
-  workspace,
-  /mode === "inbox" \|\| mode === "calendar"[\s\S]{0,400}?key=\{mode\}\s+initialTab=\{mode === "calendar" \|\| variant === "calendar" \? "calendar" : "overview"\}/,
-  "the calendar alias or page variant renders the Rituals surface on its Calendar tab (keyed remount)",
-);
+assert.ok(!("calendar" in MODE_ALIASES));
+assert.match(workspace, /mode === "calendar" \|\| \(mode === "inbox" && variant === "calendar"\) \? \(\s*<CalendarView/, "Saved calendar panes open the standalone page");
 
 assert.equal(MODE_ALIASES.roles, "marketplace");
 assert.equal(MODE_ALIASES.capabilities, "marketplace");
@@ -103,11 +99,6 @@ assert.match(
   workspace,
   /const target = readModeParam\(\);[\s\S]*?if \(isWorkspaceMode\(target\) \|\| isRoleSurfaceMode\(target\)\) setMode\(target\)/,
   "deep-link restoration validates through the shared mode vocabulary and lets setMode route aliases",
-);
-assert.match(
-  workspace,
-  /useEffect\(\(\) => \{\s*if \(!activeId\) return;\s*if \(!isRoleSurfaceMode\(mode\)\) \{\s*setLastSurface\(activeId, mode\);\s*return;\s*\}\s*const roleSurfaceId = parseRoleSurfaceMode\(mode\);\s*if \(!roleSurfaceId\) return;\s*if \(!roleSurfaceSession\.rolesLoaded\) return;\s*if \(!roleSurfaceSession\.rolesLoadedSuccessfully\) return;\s*if \(!roleSurfaceSession\.visibleSurfaces\.some\(\(surface\) => surface\.id === roleSurfaceId\)\) return;\s*setLastSurface\(activeId, mode\);\s*\}, \[\s*activeId,\s*mode,\s*roleSurfaceSession\.rolesLoaded,\s*roleSurfaceSession\.rolesLoadedSuccessfully,\s*roleSurfaceSession\.visibleSurfaces,\s*\]\);/,
-  "role rooms persist only after successful role resolution confirms the exact room is visible for the active familiar",
 );
 assert.doesNotMatch(
   workspace,

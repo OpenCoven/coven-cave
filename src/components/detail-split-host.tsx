@@ -20,8 +20,7 @@ import { SeparatorHandle } from "@/components/ui/separator-handle";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import {
-  PAGE_DRAG_START,
-  PAGE_DRAG_END,
+  listenForPageDrag,
   type PageDragDetail,
 } from "@/lib/page-drag";
 import {
@@ -125,20 +124,12 @@ export function DetailSplitHost({
 
   React.useEffect(() => {
     if (!enableDrop) return;
-    const onStart = (e: Event) => {
-      const detail = (e as CustomEvent<PageDragDetail>).detail;
+    return listenForPageDrag((detail) => {
       if (detail?.mode) setPageDrag(detail);
-    };
-    const onEnd = () => {
+    }, () => {
       setPageDrag(null);
       setHoverSide(null);
-    };
-    window.addEventListener(PAGE_DRAG_START, onStart);
-    window.addEventListener(PAGE_DRAG_END, onEnd);
-    return () => {
-      window.removeEventListener(PAGE_DRAG_START, onStart);
-      window.removeEventListener(PAGE_DRAG_END, onEnd);
-    };
+    });
   }, [enableDrop]);
 
   const handleDrop = (side: "left" | "right") => (e: React.DragEvent) => {
@@ -342,7 +333,7 @@ export function DetailSplitHost({
         <span className="split-host__pane-actions">
           <IconButton
             size="lg"
-            icon={pinnedTileId ? "ph:arrows-in-simple" : "ph:corners-out"}
+            icon={pinnedTileId ? "ph:arrows-in" : "ph:arrows-out"}
             aria-label={focusLabel}
             title={focusLabel}
             aria-pressed={pinnedTileId === tile.id}

@@ -57,7 +57,7 @@ async function dispatchTouchSwipe(
   );
 }
 
-test("closing navigation removes the rail and opening pushes the main panel", async ({ page }) => {
+test("compact navigation keeps icons and expanding pushes the main panel", async ({ page }) => {
   await seedClosedSidebar(page);
   await page.goto("/?demo=1");
 
@@ -70,6 +70,10 @@ test("closing navigation removes the rail and opening pushes the main panel", as
   await expect(page.locator(".shell-nav--rail, .shell-nav--peek")).toHaveCount(0);
   await expect(page.locator(".shell-nav")).toHaveAttribute("aria-hidden", "true");
 
+  const compact = page.getByRole("complementary", { name: "Compact sidebar" });
+  const compactWidth = (await compact.boundingBox())?.width ?? 0;
+  expect(compactWidth).toBe(48);
+  await expect(compact.getByRole("button", { name: "Chat", exact: true })).toBeVisible();
   const closedNav = await navPanel.boundingBox();
   const closedDetail = await detail.boundingBox();
   expect(closedNav?.width ?? 1).toBeLessThanOrEqual(1);
@@ -81,8 +85,9 @@ test("closing navigation removes the rail and opening pushes the main panel", as
   const openNav = await navPanel.boundingBox();
   const openDetail = await detail.boundingBox();
   expect(openNav?.width ?? 0).toBeGreaterThanOrEqual(SHELL_NAV_MIN_PX);
-  // The detail moves by about the nav's width; 20px absorbs separator chrome.
-  expect((openDetail?.x ?? 0) - (closedDetail?.x ?? 0)).toBeGreaterThanOrEqual(SHELL_NAV_MIN_PX - 20);
+  // Expanding replaces the icon rail. Only the extra width and separator move the content.
+  const movement = openDetail!.x - closedDetail!.x;
+  expect(Math.abs(movement - (openNav!.width - compactWidth))).toBeLessThan(8);
 
   await toggle.click();
   await expectNavSettled(toggle, navPanel, "closed");

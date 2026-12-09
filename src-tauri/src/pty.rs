@@ -20,12 +20,11 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::sync::mpsc;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use log::{debug, info, warn};
-use once_cell::sync::Lazy;
 use parking_lot::Mutex;
 use portable_pty::{native_pty_system, Child, CommandBuilder, ExitStatus, MasterPty, PtySize};
 use serde::{Deserialize, Serialize};
@@ -74,13 +73,14 @@ const PTY_DIAGNOSE_TIMEOUT: Duration = Duration::from_secs(5);
 const PTY_DIAGNOSE_KILL_GRACE: Duration = Duration::from_millis(500);
 const PTY_DIAGNOSE_POLL_INTERVAL: Duration = Duration::from_millis(20);
 
-static SESSIONS: Lazy<Mutex<HashMap<PtySessionKey, PtySession>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
-static STARTING_SESSIONS: Lazy<Mutex<HashSet<PtySessionKey>>> =
-    Lazy::new(|| Mutex::new(HashSet::new()));
-static TRUSTED_MAIN_ORIGINS: Lazy<Mutex<HashSet<String>>> =
-    Lazy::new(|| Mutex::new(HashSet::new()));
-static PTY_WINDOW_LIFECYCLE: Lazy<PtyWindowLifecycle> = Lazy::new(PtyWindowLifecycle::default);
+static SESSIONS: LazyLock<Mutex<HashMap<PtySessionKey, PtySession>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static STARTING_SESSIONS: LazyLock<Mutex<HashSet<PtySessionKey>>> =
+    LazyLock::new(|| Mutex::new(HashSet::new()));
+static TRUSTED_MAIN_ORIGINS: LazyLock<Mutex<HashSet<String>>> =
+    LazyLock::new(|| Mutex::new(HashSet::new()));
+static PTY_WINDOW_LIFECYCLE: LazyLock<PtyWindowLifecycle> =
+    LazyLock::new(PtyWindowLifecycle::default);
 
 #[derive(Default)]
 struct PtyWindowLifecycle(Mutex<()>);

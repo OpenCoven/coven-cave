@@ -139,42 +139,6 @@
   line-height: 1.45;
 }
 
-.settings-overview-strip {
-  display: flex;
-  flex: 1 1 360px;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  min-width: 0;
-  margin-top: 0;
-}
-
-.settings-overview-strip__item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  max-width: 190px;
-  padding: var(--space-2) 10px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-base) 68%, transparent);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  line-height: 1.25;
-}
-
-.settings-overview-strip__item span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.settings-overview-strip__icon {
-  flex-shrink: 0;
-  color: var(--accent-presence);
-}
-
 .settings-general {
   container-name: settings-general;
   container-type: inline-size;
@@ -926,15 +890,6 @@
 
   .settings-overview__title {
     font-size: 19px;
-  }
-
-  .settings-overview-strip {
-    flex-direction: column;
-    margin-top: var(--space-4);
-  }
-
-  .settings-overview-strip__item span {
-    white-space: normal;
   }
 }
 

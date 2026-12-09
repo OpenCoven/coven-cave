@@ -26,6 +26,7 @@
 
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+import { isPathWithinRoot } from "./server/canonical-path.ts";
 
 export type BoundaryViolation = {
   tool: string;
@@ -72,17 +73,6 @@ function normalizeRoot(p: string): string {
   return stripped || resolved;
 }
 
-function isInside(root: string, candidate: string): boolean {
-  const rel = path.relative(root, candidate);
-  return (
-    rel === "" ||
-    (rel !== ".." &&
-      !rel.startsWith(".." + path.sep) &&
-      !path.isAbsolute(rel) &&
-      !rel.split(path.sep).includes(".."))
-  );
-}
-
 /** Trim trailing punctuation that regularly rides along in prose or JSON
  *  fragments ("… /Users/x/file." / "/Users/x/file",). */
 function trimPathToken(token: string): string {
@@ -108,14 +98,14 @@ export function createBoundarySentinel(options: SentinelOptions): BoundarySentin
     // Bare "/" and single-segment roots ("/usr") are never user data.
     if (candidate.split(path.sep).filter(Boolean).length < 2) return;
     // Only user-space paths count — system paths are routine shell traffic.
-    if (!isInside(home, candidate)) return;
+    if (!isPathWithinRoot(home, candidate)) return;
     // Temp scratch is always fine (image attachments ride through tmpdir).
-    if (isInside(tmp, candidate)) return;
+    if (isPathWithinRoot(tmp, candidate)) return;
     for (const root of allowed) {
-      if (isInside(root, candidate)) return;
+      if (isPathWithinRoot(root, candidate)) return;
       // A granted root's own parent chain (e.g. `ls` of the containing
       // directory) is navigation, not an excursion into foreign data.
-      if (isInside(candidate, root)) return;
+      if (isPathWithinRoot(candidate, root)) return;
     }
     if (seen.has(candidate)) return;
     seen.add(candidate);

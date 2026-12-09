@@ -57,8 +57,14 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /const ownsFirstExchangeTitle =\s*body\.sessionId == null \|\|\s*\(\s*body\.startNewConversation === true &&\s*existingConversation == null &&\s*taskCard != null\s*\);/,
-  "the route must derive title ownership from submitted-session provenance while preserving Board reservations",
+  /const ownsFirstExchangeTitle =\s*body\.sessionId == null \|\|\s*\(\s*body\.startNewConversation === true &&\s*existingConversation == null &&\s*\(taskCard != null \|\| groupAdmission\)\s*\);/,
+  "the route must derive title ownership from submitted-session provenance while preserving Board and Group Chat reservations",
+);
+
+assert.match(
+  chatRoute,
+  /await claimGroupReply\(body\.groupRoomId, body\.runId, body\.familiarId, \{[\s\S]{0,640}groupAdmission = true;/,
+  "only a server-claimed Group Chat reservation can own the first exchange",
 );
 
 assert.match(

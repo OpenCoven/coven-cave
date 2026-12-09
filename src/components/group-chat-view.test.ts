@@ -110,8 +110,8 @@ test("Group Chat requires one project every participant can access", () => {
   );
   assert.match(
     view,
-    /projectRoot,[\s\S]{0,80}runId: replyRunId[\s\S]{0,80}\}\),/,
-    "every participant chat request carries the shared authorized project root",
+    /projectRoot: project\.root,\s*\.\.\.\(project\.access === "read" \? \{ permissionMode: "read" \} : \{\}\),\s*runId: replyRunId/,
+    "every participant chat request carries the authorized root and honors the shared Read grant",
   );
   assert.match(
     view,
@@ -139,7 +139,7 @@ test("@mentions target a subset of the coven", () => {
     /text,\s*\n\s*group\.familiarIds,\s*\n\s*mentionable,\s*\n\s*explicitTargetFamiliarIds/,
     "passes visible text, the current roster, and any authoritative target to routing",
   );
-  assert.match(view, /targetFamiliarIds: targeted \? targetIds : undefined/, "records targeted ids on the user turn");
+  assert.match(view, /targetFamiliarIds: targeted \|\| group\.firstResponderId !== undefined \? targetIds : undefined/, "records targeted ids on the user turn");
   assert.match(view, /replies: GroupReply\[\] = orderedTargetIds\.map/, "only the targets reply, in the selected mode's order");
   // Composer autocomplete reuses the tested pure helpers.
   assert.match(view, /findActiveMention\(\s*el\.value/, "detects the active mention token");
@@ -282,12 +282,12 @@ test("completed familiar delegation trailers require approval before bounded, at
   assert.match(view, /targetId === source\.familiarId/, "rejects self-delegation");
   assert.match(view, /lineage\.has\(targetId\)/, "rejects delegation cycles");
   assert.match(view, /delivered\.has\(dedupeKey\)/, "deduplicates source-to-target deliveries");
-  assert.match(view, /const approved = await Promise\.race\(\[\s*\n\s*confirm\(\{/, "requires an operator decision before accepting assistant-proposed work");
+  assert.match(view, /const approved = await confirm\(\{\s*signal: decision\.signal/, "requires an operator decision before accepting assistant-proposed work");
   assert.match(view, /title: `Approve handoff to \$\{target\.display_name\}\?`/, "the approval names the receiving familiar");
   assert.match(view, /proposed this task/, "shows the exact proposed task during approval");
-  assert.match(view, /if \(!approved \|\| controller\.signal\.aborted\) return;/, "never sends a declined or stopped handoff");
+  assert.match(view, /if \(!approved \|\| stopAllRef\.current \|\| controller\.signal\.aborted\) \{\s*handoffsDeclined = true;\s*return;/, "never sends a declined or stopped handoff");
   assert.ok(
-    view.indexOf("const approved = await Promise.race([") < view.indexOf("const child = await streamOne("),
+    view.indexOf("const approved = await confirm({") < view.indexOf("const child = await streamOne("),
     "approval happens before the delegated request is streamed",
   );
   assert.match(view, /MAX_COVEN_DELEGATION_DEPTH/, "bounds delegation depth");
@@ -476,7 +476,7 @@ test("Group surface follows the design handoff: SurfaceRail covens + details dra
   // commit on blur through the same saveGroups path — they moved out of a
   // strip above the transcript and into the toggled inspector, so the
   // transcript no longer pays vertical space for fields read rarely.
-  assert.match(view, /setGroupDetails\(group, patch, nowIso\(\)\)/, "details commits go through the pure helper");
+  assert.match(view, /onCommitDetails=\{\(patch\) => commitGroupText\(patch, "Coven details saved\."\)\}/, "the inspector uses the shared commit path and details announcement");
   assert.match(view, /if \(next === group\) return;/, "an untouched blur neither persists nor reorders the rail");
   assert.match(inspector, /placeholder="What is this coven about\?"/, "subject field uses the handoff placeholder");
   assert.match(
@@ -511,8 +511,8 @@ test("Group chat shows a shared, editable topic and goal (cave-o1za)", () => {
   // The brief lives on the local group model and commits on blur through the
   // same saveGroups path as every other group mutation, with the same no-op
   // guard so an untouched blur neither persists nor reorders the rail.
-  assert.match(view, /setGroupTopicGoal\(group, patch, nowIso\(\)\)/, "topic/goal commits route through the pure helper");
-  assert.match(view, /announce\("Conversation brief saved\."\)/, "a topic/goal commit is announced");
+  assert.match(view, /setGroupText\(group, patch, nowIso\(\)\)/, "text commits route through the pure helper");
+  assert.match(view, /commitGroupText\(\{ topic: event\.target\.value \}, "Conversation brief saved\."\)/, "the brief retains its announcement");
   // Two always-visible, labelled fields in the surface (not the inspector).
   assert.match(view, /className="coven-tab__brief"/, "the shared brief strip renders in the group surface");
   assert.match(view, /placeholder="Add a shared topic…"/, "topic field uses an intent-forward placeholder");
@@ -566,7 +566,7 @@ test("Group chat is a world-class chat surface (a11y + resilience)", () => {
   // concurrent session events dropped each other's session ids (last write wins).
   assert.match(
     view,
-    /const recordSession = useCallback\([\s\S]*?setGroups\(\(prev\) => \{[\s\S]*?const next = upsertGroup\(prev, setGroupSession\([\s\S]*?saveGroups\(next\);[\s\S]*?return next;[\s\S]*?\}\);[\s\S]*?onSessionStarted\?\.\(sessionId\);\s*\n\s*\},\s*\n?\s*\[onSessionStarted\]/,
+    /const recordSession = useCallback\([\s\S]*?setGroups\(\(prev\) => \{[\s\S]*?const next = upsertGroup\(prev, setGroupSession\([\s\S]*?saveGroups\(next\.filter\(group => !sharedGroupIds\.current\.has\(group\.id\)\)\);[\s\S]*?return next;[\s\S]*?\}\);[\s\S]*?onSessionStarted\?\.\(sessionId\);\s*\n\s*\},\s*\n?\s*\[onSessionStarted\]/,
     "recordSession updates groups functionally + persists inside the updater and no longer reads the stale groupsRef (race-safe)",
   );
 
@@ -602,7 +602,7 @@ test("Group chat is a world-class chat surface (a11y + resilience)", () => {
   // flushed on switch/unmount so no settled tail is lost.
   assert.match(
     view,
-    /if \(!activeId \|\| transcriptOwnerRef\.current !== activeId\) return;/,
+    /if \(!activeId \|\| transcriptOwnerRef\.current !== activeId \|\| sharedGroupIds\.current\.has\(activeId\)\) return;/,
     "the persist effect skips saves until the swap effect has loaded the active coven's transcript",
   );
   assert.match(
@@ -760,7 +760,7 @@ test("coven bubbles strip attention markers before next-paths/delegations/Messag
   );
   assert.match(
     view,
-    /catch \(err\)[\s\S]{0,220}replaceGroupReplyText\(r, attentionText\.terminal\(\)\)[\s\S]{0,260}status: "error"/,
+    /catch \(err\)[\s\S]{0,220}replaceGroupReplyText\(r, attentionText\.terminal\(\)\)[\s\S]{0,260}closeGroupReplyStream\(r\)/,
     "error sanitization preserves the terminal error path and its Retry state",
   );
   // The transcript is already attention-safe before render; next-paths then
@@ -782,4 +782,16 @@ test("coven bubbles strip attention markers before next-paths/delegations/Messag
     /visibleText\.trim\(\) \? \([\s\S]{0,400}<MessageBubble[\s\S]{0,200}content=\{visibleText\}/,
     "MessageBubble renders only after attention/next-paths/delegations have all been stripped",
   );
+});
+
+test("a reader denied a shared room stops its streams so late events can't refill it (#6700)", () => {
+  const drop = view.match(/function dropDeniedRoom\(roomId: string\) \{[\s\S]*?\n    \}/)?.[0] ?? "";
+  assert.ok(drop, "the refresh loop has one denial path");
+  assert.match(drop, /run\.groupId !== roomId/, "only this room's runs are stopped");
+  assert.match(drop, /run\.controller\.abort\(\)/, "each of the room's reply streams is aborted");
+  assert.match(drop, /runScopeRef\.current \+= 1/, "late events from the old scope become no-ops");
+  assert.match(drop, /setTranscript\(\[\]\)/, "the transcript is cleared");
+  assert.equal((view.match(/dropDeniedRoom\(activeId\)/g) ?? []).length, 2, "both access-denied paths use it");
+  assert.match(view, /if \(scopeId !== runScopeRef\.current\) return;\s*updateReply\(reply\.id, fn\);/,
+    "stream updates check the run scope before touching the transcript");
 });

@@ -1,7 +1,7 @@
 // @ts-nocheck
-import { test, beforeEach } from "node:test";
+import { after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getVoiceProviderDefinition } from "../../../../lib/voice/provider-catalog.ts";
@@ -11,7 +11,11 @@ import { syncBuiltinESMExports } from "node:module";
 const routeSource = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
 
 const TMP = mkdtempSync(join(tmpdir(), "voice-session-route-"));
-process.env.HOME = TMP;
+const covenHome = join(TMP, ".coven");
+const caveHome = join(covenHome, "cave");
+process.env.COVEN_HOME = covenHome;
+process.env.COVEN_CAVE_HOME = caveHome;
+after(() => rmSync(TMP, { recursive: true, force: true }));
 // Hermetic vault: without these, resolveSecret's fallbacks read <cwd>/vault.yaml
 // (repo root maps OPENAI_API_KEY to a 1Password ref → shells out to `op`) and
 // <cwd>/.env.local — slow, and resolves REAL keys on a lived-in machine.
@@ -22,16 +26,15 @@ const FAMILIAR_ID = "milo";
 const SESSION_ID = "sess-route";
 
 function writeFamiliar(record: Record<string, unknown>) {
-  const dir = join(TMP, ".coven", "cave");
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(caveHome, { recursive: true });
   writeFileSync(
-    join(dir, "config.json"),
+    join(caveHome, "config.json"),
     JSON.stringify({ familiars: { [FAMILIAR_ID]: record } }),
   );
 }
 
 function writeSession(turns: any[] = []) {
-  const dir = join(TMP, ".coven", "cave", "conversations");
+  const dir = join(caveHome, "conversations");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${SESSION_ID}.json`), JSON.stringify({
     sessionId: SESSION_ID, familiarId: FAMILIAR_ID, harness: "claude",
@@ -270,7 +273,7 @@ for (const voiceProvider of ["familiar", "elevenlabs"]) {
     assert.equal(response.status, 200);
     assert.equal(grant.connection.familiarId, FAMILIAR_ID);
     assert.equal(grant.connection.sessionId, SESSION_ID);
-    const configPath = join(TMP, ".coven", "cave", "config.json");
+    const configPath = join(caveHome, "config.json");
     assert.equal(reads.filter(file => file === configPath).length, 1,
       "mint only loads provider settings; the chat runtime owns persona assembly");
     assert.equal(reads.some(file => file.endsWith(`${SESSION_ID}.json`)), false,

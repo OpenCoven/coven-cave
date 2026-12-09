@@ -2,13 +2,12 @@
 
 import "@/styles/cave-composer.css";
 
-// ComposerAddMenu — the shared hierarchical "+" menu body (chat + home
-// composers). Mirrors the reference design's cascade: attach on top, then
+// ComposerAddMenu — the shared hierarchical "+" menu body for
+// Chat. Mirrors the reference design's cascade: attach on top, then
 // "Add to project ›", "Add from GitHub", and Skills/Connectors flyouts, with
 // the relocated legacy utilities (dictation, call, snippets, Model & tuning,
-// enhance) grouped below. Hosts own the trigger button and Popover shell —
-// this renders only the menu content, so chat keeps its indicator/summary
-// trigger and chained pickers while home keeps its options-panel anchor.
+// enhance) grouped below. The host owns the trigger, Popover shell,
+// and chained picker anchors. This component renders the menu content.
 //
 // Skills/connectors data loads lazily on first open (useComposerSkills /
 // useComposerConnectors); picking a skill inserts `/skill <id> ` into the
@@ -34,17 +33,14 @@ function openMarketplace() {
   window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "marketplace" } }));
 }
 
-/** Route "Manage skills" to Chat's Skills tab (familiar scope). Latch-then-
- *  event, same shape as the Workspace's coven-tab handoff, so a fresh-mounting
- *  ChatSurface still lands on the right tab. */
+/** Keep the destination pending while the Familiar page mounts. */
 function openSkillsTab() {
   markSkillsTabPending();
-  window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
+  window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "familiar" } }));
   window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_SKILLS_EVENT)), 0);
 }
 
-/** Menu row: icon · label · trailing hint. Same classes as the original
- *  ComposerPlusMenu rows so the existing cave-composer.css styling carries. */
+/** Menu row with an icon, label, and optional shortcut or hint. */
 export function AddMenuRow({
   icon,
   label,

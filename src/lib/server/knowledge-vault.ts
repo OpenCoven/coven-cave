@@ -27,6 +27,7 @@
  *     Body markdown…
  */
 
+import { asciiSlug } from "../ascii-slug.ts";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -55,15 +56,7 @@ export function isValidCollectionId(id: unknown): id is string {
 
 /** Derive a safe id from a free-form title (best-effort; may be empty). */
 export function slugifyKnowledgeId(title: string): string {
-  // Cap length first, then collapse non-slug runs. The leading/trailing dashes
-  // are trimmed with index walks rather than an anchored `/-+$/` regex, which
-  // backtracks quadratically on long dash runs (ReDoS).
-  const collapsed = title.slice(0, 200).toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  let start = 0;
-  let end = collapsed.length;
-  while (start < end && collapsed[start] === "-") start += 1;
-  while (end > start && collapsed[end - 1] === "-") end -= 1;
-  return collapsed.slice(start, end).slice(0, 64);
+  return asciiSlug(title.slice(0, 200)).slice(0, 64);
 }
 
 // ── Types ───────────────────────────────────────────────────────────────────

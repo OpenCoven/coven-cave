@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import test from "node:test";
 
 import { inspectDaemonAddress } from "./daemon-socket-occupancy.ts";
+import { closeEndpoint, daemonEndpointFixture } from "./testing/daemon-endpoint-fixture.ts";
 
 /**
  * Repeated startup/shutdown churn against a real endpoint (cave-58eoq.4).
@@ -28,64 +25,21 @@ import { inspectDaemonAddress } from "./daemon-socket-occupancy.ts";
 const BOUND_MS = 1_000;
 const CYCLES = 12;
 
-const cleanups: Array<() => void> = [];
-test.after(() => {
-  for (const cleanup of cleanups.reverse()) {
-    try {
-      cleanup();
-    } catch {
-      // Teardown must never convert a passing assertion into a failing suite.
-    }
-  }
-});
-
-function tempDir(): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "cave-endpoint-churn-"));
-  cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
-  return dir;
-}
-
-/** Windows has no UNIX domain sockets; the daemon uses a named pipe there. */
-function addressFor(dir: string, name: string): string {
-  if (process.platform === "win32") {
-    return path.join("\\\\.\\pipe", `cave-endpoint-churn-${name}-${process.pid}`);
-  }
-  return path.join(dir, `${name}.sock`);
-}
-
-async function bind(socketPath: string): Promise<Server> {
-  const server = createServer(() => {});
-  // Registered before listen resolves, not after the caller unbinds it. These
-  // tests assert mid-cycle, so an assertion that throws would otherwise skip
-  // its unbind() and leave a listener holding the address — the suite then
-  // hangs on the failure path, which is the exact behaviour this whole fault
-  // harness exists to prevent. Closing twice is harmless; the cleanup runner
-  // swallows it.
-  cleanups.push(() => server.close());
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(socketPath, () => resolve());
-  });
-  return server;
-}
-
-async function unbind(server: Server): Promise<void> {
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-}
+const { tempDir, addressFor, listenOn } = daemonEndpointFixture("cave-endpoint-churn");
 
 test("an endpoint survives repeated bind/release cycles without drifting", async () => {
   const dir = tempDir();
   const address = addressFor(dir, "churn");
 
   for (let cycle = 1; cycle <= CYCLES; cycle += 1) {
-    const server = await bind(address);
+    const server = await listenOn(address);
     assert.equal(
       await inspectDaemonAddress({ socketPath: address, timeoutMs: BOUND_MS }),
       "occupied",
       `cycle ${cycle}: a live listener must read occupied`,
     );
 
-    await unbind(server);
+    await closeEndpoint(server);
     assert.equal(
       await inspectDaemonAddress({ socketPath: address, timeoutMs: BOUND_MS }),
       "free",
@@ -102,17 +56,17 @@ test("a released address never blocks the next daemon from binding it", async ()
   const address = addressFor(dir, "rebind");
 
   for (let cycle = 1; cycle <= CYCLES; cycle += 1) {
-    const server = await bind(address);
-    await unbind(server);
+    const server = await listenOn(address);
+    await closeEndpoint(server);
   }
 
-  const finalServer = await bind(address);
+  const finalServer = await listenOn(address);
   assert.equal(
     await inspectDaemonAddress({ socketPath: address, timeoutMs: BOUND_MS }),
     "occupied",
     "the address is still usable after repeated churn",
   );
-  await unbind(finalServer);
+  await closeEndpoint(finalServer);
 });
 
 test("concurrent probes during churn never disagree with the endpoint's real state", async () => {
@@ -123,7 +77,7 @@ test("concurrent probes during churn never disagree with the endpoint's real sta
   const address = addressFor(dir, "concurrent");
 
   for (let cycle = 1; cycle <= 6; cycle += 1) {
-    const server = await bind(address);
+    const server = await listenOn(address);
     const whileUp = await Promise.all(
       Array.from({ length: 4 }, () =>
         inspectDaemonAddress({ socketPath: address, timeoutMs: BOUND_MS })),
@@ -134,7 +88,7 @@ test("concurrent probes during churn never disagree with the endpoint's real sta
       `cycle ${cycle}: concurrent probes disagreed while the listener was up`,
     );
 
-    await unbind(server);
+    await closeEndpoint(server);
     const whileDown = await Promise.all(
       Array.from({ length: 4 }, () =>
         inspectDaemonAddress({ socketPath: address, timeoutMs: BOUND_MS })),
@@ -156,25 +110,16 @@ test("churn leaves no connection behind on any listener it probed", async () => 
   let stillOpen = 0;
 
   for (let cycle = 1; cycle <= CYCLES; cycle += 1) {
-    const server = createServer(() => {});
-    // Same registration discipline as bind() above: this test counts
-    // connections, so it cannot use the helper, but an assertion throwing
-    // mid-cycle must still not strand a listener.
-    cleanups.push(() => server.close());
-    server.on("connection", (socket) => {
+    const server = await listenOn(address, (socket) => {
       everOpened += 1;
       stillOpen += 1;
       socket.on("close", () => {
         stillOpen -= 1;
       });
     });
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(address, () => resolve());
-    });
 
     await inspectDaemonAddress({ socketPath: address, timeoutMs: BOUND_MS });
-    await unbind(server);
+    await closeEndpoint(server);
   }
 
   // Bounded drain: close events are asynchronous, but they are not slow.

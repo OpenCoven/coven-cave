@@ -1,28 +1,11 @@
 import { constants } from "node:fs";
 import { access, realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import { loadConversation } from "@/lib/cave-conversations";
 import { callDaemon } from "@/lib/coven-daemon";
 import {
   familiarWorkspacesRoot,
   readFamiliarWorkspaces,
 } from "@/lib/coven-paths";
-
-/** Resolve the local cwd recorded when a conversation was first created. */
-export async function conversationCwd(sessionId?: string): Promise<string | undefined> {
-  if (!sessionId) return undefined;
-  try {
-    const conv = await loadConversation(sessionId);
-    const runtime = conv?.runtime;
-    if (runtime?.startsWith("local:")) {
-      const cwd = runtime.slice("local:".length).trim();
-      return cwd || undefined;
-    }
-  } catch {
-    /* fall back to the caller's default */
-  }
-  return undefined;
-}
 
 type DaemonSessionRow = { id?: string; project_root?: string };
 
@@ -113,8 +96,9 @@ export async function resolveFamiliarWorkspace(
       const s = await stat(resolvedDeclared);
       if (s.isDirectory()) return resolvedDeclared;
     } catch {
-      /* fall through to the derived workspace path */
+      /* An unavailable declared directory cannot be replaced by another folder. */
     }
+    return undefined;
   }
   const familiarsRoot = familiarWorkspacesRoot();
   const candidate = path.resolve(/* turbopackIgnore: true */ familiarsRoot, familiarId);
@@ -129,7 +113,7 @@ export async function resolveFamiliarWorkspace(
   try {
     const root = await realpath(familiarsRoot);
     const resolvedCandidate = await realpath(candidate);
-    if (resolvedCandidate !== root && !resolvedCandidate.startsWith(root + path.sep)) {
+    if (!resolvedCandidate.startsWith(root + path.sep)) {
       return undefined;
     }
     const s = await stat(resolvedCandidate);

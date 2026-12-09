@@ -68,7 +68,7 @@ assert.match(source, /aria-live="polite"/, "result summaries are announced witho
 assert.match(source, /recentSearches\.map/, "empty-query browse mode exposes recent searches");
 assert.match(source, /Clear recent searches/, "recent search history is explicitly clearable");
 assert.match(source, /aria-label="Clear search query"/, "the palette offers a visible clear-query action");
-assert.match(source, /placeholder="Search Cave…"/, "the palette uses concise search-first placeholder copy");
+assert.match(source, /placeholder="Search Cave or assign a task…"/, "the palette uses concise search-first placeholder copy");
 assert.match(
   source,
   /ph:magnifying-glass[\s\S]*?<Input/,
@@ -129,7 +129,7 @@ assert.match(
 );
 assert.match(
   source,
-  /kind:\s*"create-task"[\s\S]{0,200}title:\s*trimmedTitle/,
+  /kind:\s*"create-task"[\s\S]{0,200}title:\s*assignmentTitle/,
   "a create-task row is appended when the query has a non-empty trimmed title",
 );
 assert.match(
@@ -230,22 +230,24 @@ assert.match(
   /intent:\s*\{ kind: "open-project", root: p\.root \}/,
   "an open-project row carries the project root",
 );
-// Consumer: workspace latches the Projects tab (fresh-mount race, cave-c2zf)
-// AND the project to focus within it, opens the tab, then asks for the project.
-// Both latches are set before the mode flips; the events still serve the
-// already-mounted case.
+// Consumer: the workspace opens Familiar → Projects on the chosen project
+// through the one helper every Projects entry point shares (#6731). The helper
+// latches the section (fresh-mount race, cave-c2zf) AND the project to focus
+// within it before the mode flips; the events still serve the already-mounted
+// case.
 assert.match(
   workspace,
-  /intent\.kind === "open-project"[\s\S]{0,400}?markProjectsTabPending\(\)[\s\S]{0,400}?markProjectFocusPending\(root\)[\s\S]{0,400}?CHAT_OPEN_PROJECTS_EVENT[\s\S]{0,240}?CHAT_FOCUS_PROJECT_EVENT, \{ detail: \{ root \} \}/,
-  "workspace latches the Projects tab and the chosen project, then opens and focuses",
+  /intent\.kind === "open-project"[\s\S]{0,520}?openFamiliarProjects\(\{ root: intent\.root \}\);/,
+  "workspace opens Familiar → Projects on the chosen project",
 );
 // The focus latch must be set synchronously, not inside the timeout that
 // dispatches the event — a latch set on the same tick as the event it backs up
 // would inherit the race it exists to lose gracefully.
+const projectsEvents = readFileSync(new URL("../lib/familiar-projects-events.ts", import.meta.url), "utf8");
 assert.match(
-  workspace,
-  /markProjectFocusPending\(root\);[\s\S]{0,200}?setMode\("chat"\)/,
-  "the project-focus latch is set before the mode flip, not alongside the event",
+  projectsEvents,
+  /markFamiliarProjectsPending\(familiarId\);\s*if \(root\) markProjectFocusPending\(root, familiarId\);\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "familiar" \} \}\)\);\s*window\.setTimeout\(/,
+  "both latches are set before the mode flip, not alongside the events",
 );
 
 // Tasks view-switch: the palette offers "Tasks: Kanban/Table/Gantt" rows that

@@ -31,9 +31,9 @@ assert.match(
 
 // ── Header: Library / Journal / Relations with a bounded action budget ──────
 
-assert.match(view, /<SegmentedControl<GrimoireViewKind>[\s\S]*?value=\{view\}[\s\S]*?onValueChange=\{setView\}/, "the shared control selects the current Memories view");
+assert.match(view, /<PageTabs<GrimoireViewKind>[\s\S]*?value=\{view\}[\s\S]*?onChange=\{setView\}/, "the shared control selects the current Memories view");
 for (const [value, label] of [["docs", "Library"], ["journal", "Journal"], ["graph", "Relations"]]) {
-  assert.ok(view.includes(`{ value: "${value}", label: "${label}" }`), `the ${value} view is labeled ${label}`);
+  assert.ok(view.includes(`{ id: "${value}", label: "${label}" }`), `the ${value} view is labeled ${label}`);
 }
 assert.match(
   view,

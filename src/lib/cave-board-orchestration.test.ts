@@ -210,6 +210,22 @@ assert.deepEqual(readyBlocked.orchestrationAudit, [{
   actor: "cody",
 }]);
 
+const recordedReview = await board.loadProjectReplay(readyBlocked.projectId ?? null);
+assert.ok(recordedReview);
+const reviewFrames = [recordedReview.baseline, ...recordedReview.changes]
+  .flatMap(revision => revision.steps.filter(step => step.id === blocked.id));
+const pendingReview = reviewFrames.find(step => step.dependencies.some(dep => dep.id === blocker.id && dep.state === "unresolved"));
+const recordedResolution = reviewFrames.at(-1);
+assert.ok(pendingReview);
+assert.ok(recordedResolution);
+const recordedBlocker = recordedResolution.dependencies.find(dep => dep.id === blocker.id);
+assert.equal(recordedBlocker?.state, "resolved");
+assert.equal(recordedBlocker.resolvedBy, resolvedHumanBlocker.resolvedBy);
+assert.equal(recordedBlocker.resolvedAt, resolvedHumanBlocker.resolvedAt);
+assert.equal(recordedBlocker.evidence, resolvedHumanBlocker.evidence);
+assert.equal(recordedResolution.requiresApproval, humanNextStep.requiresApproval);
+assert.equal(pendingReview.dependencies.find(dep => dep.id === blocker.id)?.resolvedBy, undefined);
+
 const settledUpdatedAt = readyBlocked.updatedAt;
 const repeatedResolution = await board.updateCard(
   blocked.id,
@@ -306,6 +322,7 @@ assert.equal(promoted.primaryBlockerId, secondaryDependency.id, "array order cho
 assert.equal(promoted.nextStep?.summary, secondaryDependency.label, "the derived next step follows the promoted blocker");
 assert.equal(promoted.nextStep?.origin, "system");
 assert.deepEqual(promoted.orchestrationAudit?.[0], {
+  automated: true,
   taskId: promotable.id,
   resolvedDependencyId: primaryDependency.id,
   previousNextStep: systemNextStep,

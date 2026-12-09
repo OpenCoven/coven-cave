@@ -25,8 +25,8 @@ test("chat-router zero-roster empty state leads with the Summoning Circle", () =
 test("chat-surface tab strip uses the shared Vercel-style Tabs component", () => {
   const src = read("./chat-surface.tsx");
   // Tab visuals + ARIA now come from the shared component.
-  assert.match(src, /import \{ Tabs \} from "@\/components\/ui\/tabs"/, "imports shared Tabs");
-  assert.match(src, /<Tabs<FamiliarsScope>/, "renders shared Tabs for the scope strip");
+  assert.match(src, /import \{ PageTabs \} from "@\/components\/ui\/tabs"/, "imports shared Tabs");
+  assert.match(src, /<PageTabs<FamiliarsScope>/, "renders shared Tabs for the scope strip");
 });
 
 test("shared Tabs component renders ARIA roles and the rounded 2px underline", () => {

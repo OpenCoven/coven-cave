@@ -1,5 +1,7 @@
 // @ts-nocheck
 import { createElement } from "react";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
+import { mockProjects, rowContainerFor, sidebarPrefs } from "./chat-sidebar-render-fixture";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { PINNED_SESSIONS_KEY } from "@/lib/chat-session-prefs";
@@ -20,69 +22,12 @@ vi.mock("@/lib/conversation-cache", () => ({
   prefetchConversation: prefetchSignals.prefetch,
 }));
 
-const mockProjects = vi.hoisted(() => ({
-  state: {
-    projects: [],
-    loading: false,
-    error: null,
-    loadedSuccessfully: true,
-    reload: () => undefined,
-    createProject: async () => null,
-    createProjectOrThrow: async () => {
-      throw new Error("unexpected createProjectOrThrow call");
-    },
-    renameProject: async () => false,
-    updateRoot: async () => false,
-    updateColor: async () => false,
-    updateRepoUrl: async () => false,
-    deleteProject: async () => false,
-  },
-}));
-
-vi.mock("@/lib/use-focus-trap", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/use-focus-trap")>()),
-  useFocusTrap: () => undefined,
-}));
-vi.mock("@/lib/use-projects", () => ({ useProjects: () => mockProjects.state }));
-vi.mock("@/lib/use-project-overrides", () => ({ useProjectOverrides: () => ({}) }));
-const pinnedState = vi.hoisted(() => ({ ids: [] as string[] }));
-vi.mock("@/lib/use-pinned-sessions", () => ({ usePinnedSessions: () => pinnedState.ids }));
-vi.mock("@/components/familiar-switcher", async () => {
-  const { createElement } = await import("react");
-  return { FamiliarSwitcher: () => createElement("div", { "data-testid": "familiar-switcher" }) };
-});
-vi.mock("@/components/sidebar-footer", async () => {
-  const { createElement } = await import("react");
-  return { SidebarFooter: () => createElement("div", { "data-testid": "sidebar-footer" }) };
-});
-vi.mock("@/components/project-avatar", async () => {
-  const { createElement } = await import("react");
-  return {
-    ProjectAvatar: ({ name }) => createElement("span", { "data-project-avatar": name }),
-  };
-});
 vi.mock("@/lib/icon", async (importOriginal) => {
   const { createElement } = await import("react");
   const actual = await importOriginal<typeof import("@/lib/icon")>();
   return {
     ...actual,
     Icon: () => createElement("span", { "aria-hidden": "true" }),
-  };
-});
-vi.mock("@/components/ui/popover", async () => {
-  const { Fragment, createElement } = await import("react");
-  return {
-    Popover: ({ children }) => createElement(Fragment, null, children),
-    PopoverBody: ({ children, ...props }) => createElement("div", props, children),
-    PopoverItem: ({ children, ...props }) => createElement("div", props, children),
-    PopoverLabel: ({ children }) => createElement("div", null, children),
-    PopoverSeparator: () => createElement("hr"),
-  };
-});
-vi.mock("@/components/ui/tabs", async () => {
-  const { createElement } = await import("react");
-  return {
-    Tabs: () => createElement("div", { "data-testid": "tabs" }),
   };
 });
 vi.mock("@/lib/chat-split", () => ({
@@ -116,33 +61,10 @@ function makeSession() {
   };
 }
 
-function textContent(node: unknown): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textContent).join("");
-  if (node && typeof node === "object" && "children" in node) {
-    return textContent((node as { children: unknown }).children);
-  }
-  return "";
-}
-
 function sectionByLabel(renderer: ReactTestRenderer, label: string) {
   return renderer.root.find(
     (node) => node.type === "section" && node.props["aria-label"] === label,
   );
-}
-
-function rowContainerFor(scope: ReturnType<typeof sectionByLabel>, title: string) {
-  const titleNode = scope.find(
-    (node) => typeof node.type === "string" && node.props.className?.split(" ").includes("cnav__thread-title") && node.props.title === title,
-  );
-  let node = titleNode;
-  while (
-    node &&
-    !(typeof node.type === "string" && typeof node.props.className === "string" && node.props.className.split(" ").includes("cnav__thread"))
-  ) {
-    node = node.parent;
-  }
-  return node;
 }
 
 function timeNode(renderer: ReactTestRenderer) {
@@ -158,7 +80,7 @@ function bucketLabels(renderer: ReactTestRenderer) {
 }
 
 beforeEach(() => {
-  pinnedState.ids = [];
+  sidebarPrefs.pinnedIds = [];
   mockProjects.state.projects = [];
   mockProjects.state.loading = false;
   mockProjects.state.loadedSuccessfully = true;
@@ -225,7 +147,7 @@ test("running rail chats retain runtime, work state and PR actions beneath a sin
     && node.props.className.split(" ").includes(name));
   expect(row.props["data-status"]).toBe("running");
   expect(textContent(findClass("cnav__working").children)).toBe("Working");
-  expect(textContent(findClass("cnav__thread-project").children)).toBe("repo");
+  expect(renderer.root.findByProps({ "aria-label": "repo" }).findAllByProps({ "data-status": "running" })).toHaveLength(1);
   expect(findClass("cnav__thread-title").props.title).toContain("PR #5790");
   expect(
     textContent(findClass("chat-row-title__head").children),
@@ -326,10 +248,10 @@ test("reflection runs sit in their own collapsed section, never among live chats
   await act(async () => renderer.unmount());
 });
 
-test.each([false, true])("thread prefetch and split navigation respect select mode (pinned=%s)", async (pinned) => {
+test.each([false, true])("thread prefetch, direct open and split navigation (pinned=%s)", async (pinned) => {
   let renderer!: ReactTestRenderer;
   const session = makeSession();
-  pinnedState.ids = pinned ? [session.id] : [];
+  sidebarPrefs.pinnedIds = pinned ? [session.id] : [];
   const props = {
     sessions: [session, { ...session, id: "second", title: "Second chat" }],
     onOpenSession: vi.fn(),
@@ -356,24 +278,15 @@ test.each([false, true])("thread prefetch and split navigation respect select mo
   await act(async () => { target().props.onKeyDown({ key: "Enter", altKey: true, preventDefault }); });
   expect(preventDefault).toHaveBeenCalled();
   expect(props.onOpenSessionInSplit).toHaveBeenCalledTimes(1);
-  await act(async () => { renderer.root.findByProps({ className: "cnav__select-enter focus-ring" }).props.onClick(); });
-  prefetchSignals.hover.mockClear();
-  prefetchSignals.prefetch.mockClear();
-  await act(async () => {
-    target().props.onPointerEnter();
-    target().props.onPointerDown();
-    target().props.onFocus();
-    target().props.onKeyDown({ key: "Enter", altKey: true, preventDefault });
-  });
-  expect(prefetchSignals.hover).not.toHaveBeenCalled();
-  expect(prefetchSignals.prefetch).not.toHaveBeenCalled();
-  expect(props.onOpenSessionInSplit).toHaveBeenCalledTimes(1);
+  expect(renderer.root.findAllByProps({ role: "checkbox" })).toHaveLength(0);
+  await act(async () => target().props.onClick({}));
+  expect(props.onOpenSession).toHaveBeenCalledTimes(1);
   await act(async () => renderer.unmount());
 });
 
 test("a pinned chat moves between Pinned and Awaiting you without duplicating or losing its row", async () => {
   const session = makeSession();
-  pinnedState.ids = [session.id];
+  sidebarPrefs.pinnedIds = [session.id];
   const props = { onOpenSession: vi.fn(), onDeleteSession: async () => undefined };
   let renderer!: ReactTestRenderer;
   const renderSession = async (value: ReturnType<typeof makeSession>) => {
@@ -392,7 +305,7 @@ test("a pinned chat moves between Pinned and Awaiting you without duplicating or
   await renderSession(session);
   expect(bucketLabels(renderer)).toContain("Pinned threads");
   expect(bucketLabels(renderer)).not.toContain("Awaiting you");
-  pinnedState.ids = [];
+  sidebarPrefs.pinnedIds = [];
   await renderSession({ ...session });
   expect(bucketLabels(renderer)).not.toContain("Pinned threads");
   expect(textContent(sectionByLabel(renderer, "Today"))).toContain("Fresh chat");

@@ -56,12 +56,12 @@ assert.match(
   "Daily summary popup notifications should carry their report link and generated media",
 );
 
-// The bell folds every daily report into one row that reuses the Rituals
+// The bell folds every daily report into one row that reuses the Routines
 // inbox's report row (#6483): the same date chip and stats in both places.
 assert.match(
   bell,
   /isReports \? \([\s\S]{0,200}<InboxDailyReportRow item=\{latest\} showRead=\{false\} \/>/,
-  "Notification bell should render daily reports with the Rituals report row",
+  "Notification bell should render daily reports with the Routines report row",
 );
 assert.match(
   bell,
@@ -114,8 +114,11 @@ assert.match(bell, /aria-pressed=\{active\}/, "sound chips announce the selected
 assert.match(bell, /aria-pressed=\{muted\}/, "mute chips are real toggles");
 assert.match(bell, /function BellItemTime\(\{ iso, waiting \}[\s\S]{0,120}useMinuteTick\(\)/, "item timestamps tick while mounted");
 assert.match(bell, /<RelativeTime iso=\{iso\} fallback="—" \/>/, "timestamps render through the shared RelativeTime");
-assert.match(bell, /addEventListener\("pointerdown", onDown\)/, "outside-close listens to pointerdown (mouse + pen + touch)");
-assert.doesNotMatch(bell, /addEventListener\("mousedown", onDown\)/, "the mouse-only closer stays gone");
+assert.match(
+  bell,
+  /useOutsidePress\(wrapRef, close, \{[^}]*\bevent: "pointerdown"/,
+  "the bell uses the shared outside press listener for mouse, pen, and touch",
+);
 
 // ── Toast urgency + pausable auto-hide + single dismiss (cave-bj68) ─────────
 assert.match(toast, /const urgent = t\.kind === "response-needed"/, "reply requests announce assertively, everything else politely");
@@ -167,10 +170,10 @@ assert.match(
 
 // ── Bell "Open" lands on the Inbox surface (cave-ipze) ──────────────────────
 // The popover is a triage list, not a chat launcher: opening a row marks it
-// read, scopes to its familiar, and opens Rituals with that item's detail
+// read, scopes to its familiar, and opens Routines with that item's detail
 // showing (#6483). Both bell mounts share one path. Two kinds have a truer
-// home: a daily report opens its report page (what its Rituals row does),
-// and a waiting reply, which never exists in Rituals, opens its chat.
+// home: a daily report opens its report page (what its Routines row does),
+// and a waiting reply, which never exists in Routines, opens its chat.
 const openBellItem = workspace.match(/const openBellItem = useCallback\(\(item: InboxItem\) => \{[\s\S]*?\n  \}, \[/)?.[0] ?? "";
 assert.ok(openBellItem, "workspace defines one openBellItem path for the bell");
 assert.match(
@@ -181,7 +184,7 @@ assert.match(
 assert.match(
   openBellItem,
   /if \(item\.kind === "daily-summary" && item\.link\) \{\s*openReminderLink\(item\.link\);\s*return;\s*\}/,
-  "a daily report opens its report page, like its Rituals row",
+  "a daily report opens its report page, like its Routines row",
 );
 // openFamiliarSession is reachable only inside the waiting-reply branch.
 const chatBranch = openBellItem.match(/if \(item\.kind === "response-needed"\) \{[\s\S]*?\n    \}/)?.[0] ?? "";
@@ -196,10 +199,10 @@ assert.match(workspace, /<NotificationBell[\s\S]{0,400}?onOpenItem=\{openBellIte
 assert.match(
   workspace,
   /<InboxEscalationsView[\s\S]{0,800}?focusItem=\{inboxFocus\}\s*onFocusItemConsumed=\{clearInboxFocus\}/,
-  "Rituals receives the bell's focus request",
+  "Routines receives the bell's focus request",
 );
 
-// Rituals applies the bell's focus request once: the detail opens on the
+// Routines applies the bell's focus request once: the detail opens on the
 // Overview tab (without overwriting the stored tab preference), the row
 // scrolls into view, and an item gone by load time is dropped, not waited for.
 assert.match(

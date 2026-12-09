@@ -75,8 +75,8 @@ assert.doesNotMatch(sidebar, /export type FolderMode/, "the obsolete component-l
 
 assert.match(
   standalone,
-  /import \{ VISIBLE_WORKSPACE_NAV_ITEMS \} from "@\/lib\/workspace-navigation"/,
-  "standalone pages consume the shared nav registry without importing SidebarMinimal",
+  /import \{ sidebarSectionFor \} from "@\/lib\/workspace-navigation";\s*import \{ sidebarDestinations \} from "@\/lib\/workspace-destination-policy";/,
+  "standalone pages read the workspace rail's own destination list without importing SidebarMinimal (#6724)",
 );
 assert.doesNotMatch(
   standalone,

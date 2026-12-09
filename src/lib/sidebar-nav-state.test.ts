@@ -37,7 +37,9 @@ test("no split modes provided behaves like an empty list", () => {
 });
 
 test("deep-linkable modes hosted by another surface light the host row (cave-s9p6)", () => {
-  assert.equal(sidebarRowState("inbox", "calendar"), "active", "calendar renders on Schedules");
+  assert.equal(sidebarRowState("inbox", "calendar"), "idle");
+  assert.equal(sidebarRowState("calendar", "calendar"), "active");
+  assert.equal(sidebarRowState("calendar", "inbox", ["calendar"]), "split");
   assert.equal(sidebarRowState("board", "familiar-work-queue"), "active", "the Queue is a Tasks-hub tab");
   assert.equal(sidebarRowState("inbox", "flow"), "active", "retired flow remaps to Schedules");
   assert.equal(

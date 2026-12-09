@@ -14,12 +14,13 @@
  * offers it on request has not.
  */
 
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import type { CSSProperties, ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 import { relativeTime } from "@/lib/relative-time";
-import { ChartDot } from "./chart-room-parts";
-import type { ChartDecision, ChartProposal } from "./chart-room-model";
+import { ChartDot, DecisionEvidence } from "./chart-room-parts";
+import type { ChartDecision, ChartProposal, ChartStep } from "./chart-room-model";
 
 export type BandPanelId = "owed" | "stats" | "proposes";
 
@@ -41,7 +42,7 @@ const EXPLAINERS: Record<BandPanelId, { icon: IconName; title: string; lines: st
     title: "The owed decision",
     lines: [
       "The card the room thinks is most worth your attention — the one with the most work stacked behind it.",
-      "**Mark answered** clears `needs a human` on the real card, for every surface.",
+      "**Review in Board** opens the current task and its approval requirements.",
       "The second button jumps to that work in whichever lens you are in.",
       "Only one shows here — the rest queue in the ledger.",
     ],
@@ -77,22 +78,25 @@ export function ChartRoomBand({
   open,
   openPanel,
   briefLine,
+  briefReason,
+  findingStep,
+  affectedSteps,
+  inspectAction,
   proposals,
   decisions,
   owedIndex,
-  overdueCount,
   changes,
   progress,
   flipped,
-  answering,
   projectColor,
   projectName,
+  ownerName,
   onToggleOpen,
   onOpenPanel,
   onFlip,
   onOwedPrev,
   onOwedNext,
-  onAnswer,
+  onReview,
   onReveal,
   onCompare,
   onOpenStats,
@@ -103,22 +107,25 @@ export function ChartRoomBand({
   open: boolean;
   openPanel: BandPanelId | null;
   briefLine: string;
+  briefReason: string;
+  findingStep?: ChartStep;
+  affectedSteps: readonly { id: string; title: string }[];
+  inspectAction?: { label: string; open: () => void };
   proposals: readonly ChartProposal[];
   decisions: readonly ChartDecision[];
   owedIndex: number;
-  overdueCount: number;
   changes: ReadonlyArray<{ n: string; label: string; tone: "up" | "warn" | "accent" | "plain" }>;
   progress: readonly ProjectProgress[];
   flipped: BandPanelId | null;
-  answering: boolean;
   projectColor: (id: string | null) => string | null;
+  ownerName: (id: string | null) => string;
   projectName: (id: string | null) => string;
   onToggleOpen: () => void;
   onOpenPanel: (panel: BandPanelId) => void;
   onFlip: (panel: BandPanelId | null) => void;
   onOwedPrev: () => void;
   onOwedNext: () => void;
-  onAnswer: (id: string) => void;
+  onReview: (id: string) => void;
   onReveal: (id: string) => void;
   onCompare: () => void;
   onOpenStats: () => void;
@@ -160,33 +167,29 @@ export function ChartRoomBand({
           <span className="cr-brief__line">{briefLine}</span>
         </button>
         <span className="cr-brief__counts">
-          <span className="cr-count" data-tone={proposals.length > 0 ? "accent" : undefined}>
-            <Icon name="ph:sparkle" width={10} height={10} aria-hidden /> {proposals.length} proposed
-          </span>
-          <span className="cr-count" data-tone={decisions.length > 0 ? "accent" : undefined}>
-            <Icon name="ph:scales" width={10} height={10} aria-hidden /> {decisions.length} owed
-          </span>
-          <span className="cr-count" data-tone={overdueCount > 0 ? "warn" : undefined}>
-            <Icon name="ph:warning-diamond" width={10} height={10} aria-hidden /> {overdueCount} overdue
-          </span>
-          {owed ? (
-            <CovenButton
-              variant="primary"
-              density="compact"
-              type="button"
-              className="cr-btn--primary focus-ring"
-              disabled={answering}
-              title={`Mark "${owed.question}" answered`}
-              onClick={() => onAnswer(owed.stepId)}
-            >
-              <Icon name="ph:check" width={11} height={11} aria-hidden /> Answered
-            </CovenButton>
+          {inspectAction ? (
+            <CovenButton variant="primary" density="compact" type="button" onClick={inspectAction.open}>{inspectAction.label}</CovenButton>
           ) : null}
         </span>
       </div>
 
       {open ? (
         <section data-disclosure-content="" className="cr-overlay" aria-label="Current position">
+          {briefReason && (
+            <DisclosurePanel key={briefLine} summary="Why this?">
+              <p>{briefReason}</p>
+              <p>Task owner: {ownerName(findingStep?.owner ?? null)}</p>
+              {findingStep?.nextInstruction && (
+                <div aria-label="Recorded next step" role="group">
+                  <p>{findingStep.nextInstruction}</p>
+                  <p>Assigned to: {ownerName(findingStep.nextActor ?? null)}</p>
+                </div>
+              )}
+              {affectedSteps.length > 0 && <DisclosurePanel summary={<>Affected tasks ({affectedSteps.length})</>}>
+                <ul>{affectedSteps.map(step => <li key={step.id}>{step.title}</li>)}</ul>
+              </DisclosurePanel>}
+            </DisclosurePanel>
+          )}
           <div className="cr-band">
             {/* ── Decision owed ─────────────────────────────────────────── */}
             <Panel
@@ -232,11 +235,10 @@ export function ChartRoomBand({
                       density="compact"
                       type="button"
                       className="cr-btn--primary focus-ring"
-                      disabled={answering}
-                      onClick={() => onAnswer(owed.stepId)}
+                      onClick={() => onReview(owed.stepId)}
                     >
                       <Icon name="ph:check" width={11} height={11} aria-hidden />
-                      {answering ? "Answering…" : "Mark answered"}
+                      Review in Board
                     </CovenButton>
                     <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onCompare}>
                       Open the ledger
@@ -249,7 +251,7 @@ export function ChartRoomBand({
                       className="focus-ring"
                       onClick={() => onReveal(owed.stepId)}
                     >
-                      Show it in the flow <Icon name="ph:arrow-up-right" width={9} height={9} aria-hidden />
+                      Show in graph <Icon name="ph:arrow-up-right" width={9} height={9} aria-hidden />
                     </CovenButton>
                   </>
                 ) : null
@@ -260,13 +262,14 @@ export function ChartRoomBand({
                   <p className="cr-owed__question">{owed.question}</p>
                   <p className="cr-owed__framing">
                     {owed.framing ??
-                      "The card carries no notes. Open it and write down what the call actually is — a question nobody wrote down is a question nobody answers."}
+                      "No decision notes recorded."}
                   </p>
+                  <DecisionEvidence decision={owed} ownerName={ownerName} />
                   <div className="cr-owed__impact">
                     <span className="cr-eyebrow">
                       {owed.blocking.length === 0
-                        ? "Nothing waits on this"
-                        : `${owed.blocking.length} step${owed.blocking.length > 1 ? "s" : ""} wait on this`}
+                        ? "No open tasks waiting directly on this step"
+                        : `${owed.blocking.length} open task${owed.blocking.length > 1 ? "s" : ""} waiting directly on this step`}
                     </span>
                     {owed.blocking.slice(0, 3).map((step) => (
                       <span key={step.id} className="cr-node__top">
@@ -275,7 +278,7 @@ export function ChartRoomBand({
                       </span>
                     ))}
                     <span className="cr-mono">
-                      {projectName(owed.project)} · waiting {relativeTime(owed.updatedAt)}
+                      {projectName(owed.project)} · updated {relativeTime(owed.updatedAt)}
                     </span>
                   </div>
                 </>
@@ -310,7 +313,7 @@ export function ChartRoomBand({
                     title="Show every project at full size"
                     onClick={onOpenStats}
                   >
-                    <Icon name="ph:arrows-out-simple" width={11} height={11} aria-hidden />
+                    <Icon name="ph:arrows-out" width={11} height={11} aria-hidden />
                   </CovenButton>
                 ) : null
               }

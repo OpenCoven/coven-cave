@@ -238,7 +238,7 @@ assert.match(
 );
 assert.match(
   source,
-  /<QuickChatSelect[\s\S]*label="Project"[\s\S]*onChange=\{\(next\) => \{[\s\S]*onPickProjectRoot\(next === "__none__" \? null : next\)/,
+  /<QuickChatSelect[\s\S]*label="Project"[\s\S]*onChange=\{\(next\) => \{[\s\S]*onPickProjectRoot\(next\)/,
   "the shared controls row includes project selection for quick chat",
 );
 // Once a project is picked the thread is locked to it — the menu collapses
@@ -263,10 +263,10 @@ assert.match(
   /projectsLoading \|\| projectsError[\s\S]*?"Loading projects…"/,
   "project select shows a loading placeholder while scoped projects are fetching",
 );
-assert.match(
+assert.doesNotMatch(
   source,
   /label: "Familiar workspace"/,
-  "quick chat offers a project-free launch",
+  "quick chat offers registered projects",
 );
 assert.match(
   source,
@@ -376,7 +376,8 @@ assert.match(
 );
 {
   const hook = readFileSync(new URL("../lib/use-stick-to-bottom.ts", import.meta.url), "utf8");
-  assert.match(hook, /e\.deltaY < 0 && stuckRef\.current && scrollable\(\)/, "wheel-up releases the stick");
+  assert.match(hook, /observeScrollRelease\(el, stuckRef, \(\) => setStuck\(false\),/, "Quick Chat connects to the shared scroll observer");
+  assert.match(hook, /e\.deltaY < 0 && followingRef\.current && scrollable\(\)\) release\(\)/, "wheel-up releases the pin while following");
   assert.match(hook, /clientHeight <= 4\) setStuck\(true\)/, "only the true bottom re-sticks");
   assert.match(hook, /cancelAnimationFrame\(pinFrameRef\.current\);[\s\S]{0,400}pinFrameRef\.current = null;/, "the rAF guard nulls on cancel (StrictMode wedge)");
 }
@@ -565,7 +566,7 @@ assert.match(
   );
   assert.match(
     hook,
-    /selectedProjectRoot \? \{ projectRoot: selectedProjectRoot \} : \{ noProject: true \}/,
+    /projectRoot: selectedProjectRoot,/,
     "quick chat forwards the selected project root to the chat bridge",
   );
   assert.match(
@@ -672,10 +673,10 @@ assert.match(
     /ariaDescribedBy=\{projectAttention \? projectHintId : undefined\}\s*\n\s*triggerIcon="ph:folder"/,
     "the closed project trigger carries the folder glyph so it reads as the project field",
   );
-  assert.match(
+  assert.doesNotMatch(
     source,
     /\{ value: "__none__", label: "Familiar workspace" \}/,
-    "the untagged choice has an explicit Familiar workspace label",
+    "the picker has no synthetic workspace choice",
   );
   assert.match(
     primitives,

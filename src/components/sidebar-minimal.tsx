@@ -3,16 +3,8 @@
 /**
  * SidebarMinimal -- the one Cave sidebar.
  *
- * Layout (top to bottom):
- *   1. Familiar scope selector and New chat CTA
- *   2. Navigation  — the daily destinations, Chat directly under Home
- *   3. Explore     — the registry's `quiet` destinations (Canvas, Memories)
- *   4. Rooms       — registry-driven role surfaces
- *   5. Footer: Dashboard, Settings
- *
- * Sections 2-4 are titled groups, not collapsible — the spacing above each
- * heading is what separates them. The one collapsible thing on the chat screen
- * is the threads rail, which is a whole column rather than a short list.
+ * The familiar selector and New chat action lead into Workspace, Planning,
+ * Explore, and role-specific Rooms. Dashboard and Settings sit in the footer.
  *
  * There is deliberately NO chat list here. The full thread list is docked in
  * the chat surface beside the conversation; carrying even a recent rollup here
@@ -39,6 +31,7 @@ import {
 import { sidebarRowState, type SidebarRowState } from "@/lib/sidebar-nav-state";
 import { SidebarFooter } from "@/components/sidebar-footer";
 import { SidebarSection } from "@/components/sidebar-section";
+import { sidebarSectionFor } from "@/lib/workspace-navigation";
 import { sidebarDestinations } from "@/lib/workspace-destination-policy";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { SessionRow } from "@/lib/types";
@@ -231,8 +224,9 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
   // here: whatever the policy marks quiet belongs in Explore, so adding one
   // later needs no change in this component.
   const allDestinations = sidebarDestinations();
-  const primaryDestinations = allDestinations.filter((entry) => entry.nav !== "quiet");
-  const exploreDestinations = allDestinations.filter((entry) => entry.nav === "quiet");
+  const primaryDestinations = allDestinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "workspace");
+  const planningDestinations = allDestinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "planning");
+  const exploreDestinations = allDestinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "explore");
 
   // One row shape for both sections. `quiet`/`quietLead` are gone: the heading
   // now does what the visual step used to, and keeping both would indent the
@@ -257,16 +251,6 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
 
   return (
     <nav className="sidebar-minimal" aria-label="Primary">
-      {/* No rail-only brand mark here any more (it was chat-revamp phase D
-          chrome, decorative and aria-hidden). The expanded panel never had a
-          counterpart for it, so in the 56px rail it pushed every control below
-          it ~32px out of line with its own hover-peek position — see #4351 and
-          the retirement note in styles/sidebar-minimal/activity-rail.css. */}
-      {/* Static wordmark. Collapsing the sidebar is now owned by the shell's
-          floating top-left toggle (and ⌘B), so the header is no longer a
-          button — it just leaves room for the float. */}
-      {/* New chat and the compact scope selector remain in the desktop rail;
-          mobile drawers keep the full stacked project/familiar controls. */}
       <SidebarRailHeader
         familiars={familiars}
         activeFamiliarId={activeFamiliarId ?? null}
@@ -291,8 +275,11 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
       />
 
       <div className="sidebar-nav-scroll" ref={navScrollRef}>
-          <SidebarSection id="navigation" label="Navigation" labelHidden>
+          <SidebarSection id="navigation" label="Workspace">
             {primaryDestinations.map((destination) => renderDestination(destination))}
+          </SidebarSection>
+          <SidebarSection id="planning" label="Planning">
+            {planningDestinations.map(renderDestination)}
           </SidebarSection>
 
           {/* Canvas and Memories are their own category rather than a

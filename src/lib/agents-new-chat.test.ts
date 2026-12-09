@@ -67,6 +67,14 @@ describe("pending request typed controls (#5902)", () => {
     store.set(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify({ familiarId: "nova", initialControls: { permissionMode: "invalid" } }));
     assert.equal(withWindow(win, () => readPendingAgentsNewChat()), null);
   });
+  it("accepts active origins and rejects the legacy Flow origin", () => {
+    const { win, store } = makeWindow("/");
+    store.set(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify({ origin: "journal" }));
+    assert.equal(withWindow(win, readPendingAgentsNewChat)?.origin, "journal");
+    store.set(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify({ origin: "flow" }));
+    assert.equal(withWindow(win, readPendingAgentsNewChat), null);
+  });
+
   it("round-trips Home Thinking · Speed picks through the persisted request", () => {
     const { win, store } = makeWindow("/");
     store.set(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify({

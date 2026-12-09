@@ -3,19 +3,16 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import test from "node:test";
 
-import {
-  buildFamiliarExecutionAnalytics,
-  EXECUTION_ATTEMPT_SCHEMA_VERSION,
-  normalizeExecutionAttemptSnapshot,
-  type ExecutionAttemptSnapshotV1,
-} from "@/lib/familiar-execution-analytics.ts";
+import { buildFamiliarExecutionAnalytics } from "@/lib/familiar-execution-analytics.ts";
 import {
   CLIENT_V1_HPKE_RESPONSE_MEDIA_TYPE,
 } from "@/lib/server/client-v1/authority-contract.ts";
 import type { ClientV1ReadSources } from "@/lib/server/client-v1/read-sources.ts";
 import { createClientV1Runtime, type ClientV1Runtime } from "@/lib/server/client-v1/runtime.ts";
+import { snapshot } from "@/lib/server/client-v1/testing/familiar-analytics-fixture.ts";
 import { createClientV1HpkeTestClient } from "@/lib/server/client-v1/testing/hpke-client.ts";
 import { withClientV1HpkeRouteTestAuthority } from "@/lib/server/client-v1/testing/route-authority.ts";
+import { clientV1ReadSourcesFixture } from "@/lib/server/client-v1/testing/read-sources.ts";
 import type { VisibleFamiliarRosterEntry } from "@/lib/server/familiar-roster.ts";
 import { LOCAL_PEER_HEADER } from "@/proxy-helpers.ts";
 
@@ -26,29 +23,6 @@ const STAMP = "loopback-secret";
 const INSTANCE_ID = "client-v1-familiar-analytics-route-test";
 const BOUND_NOW = 60_000;
 const NOW = new Date("2026-08-18T10:00:00.000Z");
-
-function snapshot(overrides: Record<string, unknown> = {}): ExecutionAttemptSnapshotV1 {
-  const value = normalizeExecutionAttemptSnapshot({
-    schemaVersion: EXECUTION_ATTEMPT_SCHEMA_VERSION,
-    attemptId: "ea1_test",
-    familiarId: "scribe",
-    sessionId: "session-test",
-    turnId: "turn-test",
-    attemptNumber: 1,
-    execution: { kind: "assistant-response", origin: "chat" },
-    timing: { completedAt: "2026-08-18T09:00:00.000Z" },
-    outcome: { status: "succeeded" },
-    provenance: {
-      source: "live",
-      sourceSchema: "execution-attempt-v1",
-      capturedAt: "2026-08-18T09:00:00.000Z",
-    },
-    coverage: { knownFields: [] },
-    ...overrides,
-  });
-  assert.ok(value);
-  return value;
-}
 
 const ATTEMPTS = [
   snapshot({ attemptId: "ea1_a", timing: { completedAt: "2026-08-18T09:30:00.000Z" }, outcome: { status: "error" } }),
@@ -70,23 +44,16 @@ function roster(...ids: string[]): VisibleFamiliarRosterEntry[] {
 }
 
 function sources(overrides: Partial<ClientV1ReadSources> = {}): ClientV1ReadSources {
-  const unsupported = async (): Promise<never> => {
-    throw new Error("unsupported read source for this route");
-  };
-  return {
+  return clientV1ReadSourcesFixture({
     listFamiliars: async () => ({
       ok: true,
       config: {} as never,
       target: {} as never,
       roster: roster("mote", "scribe"),
     }),
-    listProjects: unsupported,
-    listConversations: unsupported,
-    loadConversation: unsupported,
-    loadFamiliarContract: unsupported,
     readFamiliarAnalytics: async (args) => analyticsFor(args),
     ...overrides,
-  };
+  });
 }
 
 function request(id: string, headers: Record<string, string> = {}, query = ""): Request {

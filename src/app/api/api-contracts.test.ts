@@ -22,7 +22,7 @@ import {
 } from "../../proxy-helpers.ts";
 import { CLIENT_V1_CAPABILITIES } from "../../lib/server/client-v1/contract.ts";
 import { CLIENT_V1_OPERATION_DEFINITIONS } from "../../lib/server/client-v1/operations.ts";
-import { CLIENT_V1_READ_SCOPE } from "../../lib/server/client-v1/read-guard.ts";
+import { CLIENT_V1_READ_SCOPE, CLIENT_V1_WATCH_SCOPE } from "../../lib/server/client-v1/read-guard.ts";
 
 const root = process.cwd();
 const apiRoot = path.join(root, "src", "app", "api");
@@ -59,6 +59,9 @@ const contracts: RouteContract[] = [
   { route: "/backup/sync", methods: ["GET", "PUT"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/backup/sync/run", methods: ["POST"], kind: "json", localOriginGuard: true },
   { route: "/board/[id]/chat", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
+  { route: "/board/[id]/claims", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
+  { route: "/board/[id]/handoff", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
+  { route: "/board/replay", methods: ["GET"], kind: "json" },
   { route: "/board/[id]/enhance", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/board/[id]/lifecycle", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/board/[id]", methods: ["GET", "PATCH", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded" },
@@ -81,6 +84,7 @@ const contracts: RouteContract[] = [
   { route: "/chat/rewrite", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/chat/search", methods: ["GET"], kind: "json" },
   { route: "/chat/generate/[origin]", methods: ["POST"], kind: "stream", readsJson: true },
+  { route: "/chat/groups", methods: ["GET", "POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/chat/send", methods: ["POST"], kind: "stream", readsJson: true },
   { route: "/chat/scheduled", methods: ["GET", "POST", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/chat/signal-sweeps", methods: ["GET", "POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
@@ -146,6 +150,7 @@ const contracts: RouteContract[] = [
   { route: "/client/v1/pairing/requests", methods: ["POST"], kind: "json", readsJson: true },
   { route: "/client/v1/pairing/requests/[id]", methods: ["GET"], kind: "json" },
   { route: "/client/v1/pairing/requests/[id]/exchange", methods: ["POST"], kind: "json" },
+  { route: "/client/v1/watch/access", methods: ["GET"], kind: "json" },
   { route: "/client/v1/projects", methods: ["GET"], kind: "json" },
   { route: "/codex-automation-last-runs", methods: ["GET"], kind: "json" },
   { route: "/codex-automations/[id]", methods: ["GET", "PATCH", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
@@ -204,6 +209,7 @@ const contracts: RouteContract[] = [
   { route: "/github/activity", methods: ["GET"], kind: "json" },
   { route: "/github/assigned", methods: ["GET"], kind: "json" },
   { route: "/github/checks", methods: ["GET"], kind: "json" },
+  { route: "/github/oauth", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/github/repos", methods: ["GET"], kind: "json" },
   { route: "/github/subscriptions", methods: ["GET", "PATCH"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/github/user", methods: ["GET"], kind: "json" },
@@ -504,8 +510,10 @@ function effectiveRouteSource(file: string, source: string): string {
   if (source.includes('from "@/lib/server/opencoven-submissions-host"')) {
     parts.push(readFileSync(path.join(apiRoot, "..", "..", "lib", "server", "opencoven-submissions-host.ts"), "utf8"));
   }
-  if (source.includes('from "@/lib/proposal-decision-body"')) {
-    parts.push(readFileSync(path.join(apiRoot, "..", "..", "lib", "proposal-decision-body.ts"), "utf8"));
+  if (/import \{ forwardProposalDecision \} from "\.\.\/proposal-decision-route";/.test(source)
+    && /return forwardProposalDecision\(req, params,/.test(executableSource(source))) {
+    parts.push(readFileSync(path.join(path.dirname(file), "..", "proposal-decision-route.ts"), "utf8"));
+    parts.push(readFileSync(path.join(root, "src", "lib", "proposal-decision-body.ts"), "utf8"));
   }
   // cave-lsj8u: /x/oauth/start is only wiring — its handlers are built by
   // createXOAuthStartRouteHandlers so they can be tested without a server.
@@ -530,12 +538,40 @@ function effectiveRouteSource(file: string, source: string): string {
   if (source.includes('from "@/lib/server/covenwiki-response"')) {
     parts.push(readFileSync(path.join(apiRoot, "..", "..", "lib", "server", "covenwiki-response.ts"), "utf8"));
   }
+  if (source.includes('import { createInboxItemPost } from "../item-update-response"')) {
+    const mutation = path.basename(path.dirname(file)) === "done" ? "markDone" : "dismissItem";
+    assert.ok(executableSource(source).includes(`export const POST = createInboxItemPost(${mutation});`));
+    parts.push(readFileSync(path.join(path.dirname(file), "..", "item-update-response.ts"), "utf8"));
+  }
   if (source.includes('from "./install-service"')) {
     parts.push(readFileSync(path.join(path.dirname(file), "install-service.ts"), "utf8"));
+  }
+  if (/import \{ applyCraftTransaction \} from "\.\.\/craft-transaction-route";/.test(source)
+    && /return applyCraftTransaction\(req,/.test(executableSource(source))) {
+    parts.push(readFileSync(path.join(path.dirname(file), "..", "craft-transaction-route.ts"), "utf8"));
   }
   // Core and Research link endpoints delegate to the same guarded handler.
   if (source.includes('from "@/lib/server/saved-links-route"')) {
     parts.push(readFileSync(path.join(root, "src", "lib", "server", "saved-links-route.ts"), "utf8"));
+  }
+  if (source.includes('from "@/lib/server/trusted-grant-mutation"') && /\breadGrantMutationPayload\b/.test(source)) {
+    assert.match(executableSource(source), /await readGrantMutationPayload\(req\);\s*if \(payload instanceof Response\) return payload;/);
+    parts.push(readFileSync(path.join(root, "src", "lib", "server", "trusted-grant-mutation.ts"), "utf8"));
+  }
+  const accessGroupReader = source.match(/from\s+"(\.\.?\/access-groups-route-shared)";/);
+  if (accessGroupReader) {
+    parts.push(readFileSync(path.resolve(path.dirname(file), `${accessGroupReader[1]}.ts`), "utf8"));
+  }
+  const automationReader = source.match(/import \{ (automationReadRoute|automationReadResponse) \} from "(\.\.\/(?:\.\.\/)?read-response\.ts)";/);
+  if (automationReader) {
+    const call = automationReader[1] === "automationReadRoute"
+      ? /export const GET = automationReadRoute\(readAutomation\w+\);/
+      : /return automationReadResponse\(result\);/;
+    assert.match(executableSource(source), call);
+    parts.push(readFileSync(path.resolve(path.dirname(file), automationReader[2]), "utf8"));
+  }
+  if (source.includes('from "@/lib/omnigent/read-fleet"')) {
+    parts.push(readFileSync(path.join(root, "src", "lib", "omnigent", "read-fleet.ts"), "utf8"));
   }
   return parts.join("\n");
 }
@@ -706,6 +742,7 @@ assert.deepEqual(
     "/client/v1/pairing/requests/[id]",
     "/client/v1/pairing/requests/[id]/exchange",
     "/client/v1/projects",
+    "/client/v1/watch/access",
   ],
   "client-v1 must expose exactly the reviewed bootstrap, admin, and canonical-read routes",
 );
@@ -957,15 +994,14 @@ for (const { file, route } of clientV1Routes) {
       // reader of the inventory to a 403. Checked in two hops, because the
       // route names a constant rather than the literal — the source has to
       // name that constant, and the constant has to hold the declared value.
-      assert.equal(
-        operation.scope,
-        CLIENT_V1_READ_SCOPE,
-        `client-v1 operation ${operation.id} declares ${operation.scope}, but the canonical reads are guarded by ${CLIENT_V1_READ_SCOPE}`,
-      );
+      const watchAccess = operation.id === "watch.access.read";
+      const requiredScope = watchAccess ? CLIENT_V1_WATCH_SCOPE : CLIENT_V1_READ_SCOPE;
+      const constant = watchAccess ? "CLIENT_V1_WATCH_SCOPE" : "CLIENT_V1_READ_SCOPE";
+      assert.equal(operation.scope, requiredScope, `incorrect scope for ${operation.id}`);
       assert.match(
         routeSource,
-        /scope:\s*CLIENT_V1_READ_SCOPE\b/,
-        `client-v1 operation ${operation.id} declares scope ${operation.scope} but its route does not pass CLIENT_V1_READ_SCOPE to requireScope`,
+        new RegExp(`scope:\\s*${constant}\\b`),
+        `client-v1 operation ${operation.id} must pass ${constant} to requireScope`,
       );
     }
   }

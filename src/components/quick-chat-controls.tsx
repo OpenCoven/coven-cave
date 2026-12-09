@@ -1,5 +1,6 @@
 "use client";
 
+import { focusTextareaAfterEdit } from "@/lib/prompt-placeholders";
 import "@/styles/cave-composer.css";
 import { Textarea } from "@opencoven/ui/components/ui/textarea";
 import { ModelInventoryFeedback } from "@/components/model-inventory-feedback";
@@ -145,11 +146,11 @@ export function QuickChatControlsRow({
         <span
           className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-base)] px-2 py-1.5 text-xs"
           title={selectedProject?.root}
-          aria-label={selectedProjectName ? `Project: ${selectedProjectName}, ${selectedProjectAccess} access (locked for this chat)` : "Project: Familiar workspace (locked for this chat)"}
+          aria-label={selectedProjectName ? `Project: ${selectedProjectName}, ${selectedProjectAccess} access (locked for this chat)` : "Project: Unavailable (locked for this chat)"}
         >
           <Icon name="ph:folder" width={13} aria-hidden className="shrink-0 text-[var(--fg-muted)]" />
           <span className="min-w-0 truncate">
-            {selectedProjectName ? `${selectedProjectName} · ${selectedProjectAccess}` : "Familiar workspace"}
+            {selectedProjectName ? `${selectedProjectName} · ${selectedProjectAccess}` : "Project unavailable"}
           </span>
           <Icon
             name="ph:lock-simple"
@@ -161,16 +162,15 @@ export function QuickChatControlsRow({
       ) : (
         <QuickChatSelect
           label="Project"
-          value={selectedProjectRoot ?? "__none__"}
+          value={selectedProjectRoot ?? ""}
           onChange={(next) => {
-            onPickProjectRoot(next === "__none__" ? null : next);
+            onPickProjectRoot(next);
           }}
           disabled={!selectedFamiliarId}
           className={projectAttention ? "flex-1 quick-chat-select--attention" : "flex-1"}
           ariaDescribedBy={projectAttention ? projectHintId : undefined}
           triggerIcon="ph:folder"
           options={[
-            { value: "__none__", label: "Familiar workspace" },
             ...(projectsLoading || projectsError ? [{ value: "__loading__", label: projectsError ? "Projects unavailable" : "Loading projects…", disabled: true }] : []),
             ...projects.map((project) => ({
               value: project.root,
@@ -403,16 +403,7 @@ export function QuickChatComposer({
       const ins = promptInsertion(p);
       recordPromptRecent(p.id);
       onDraftChange(ins.text);
-      requestAnimationFrame(() => {
-        const el = composerRef?.current;
-        if (!el) return;
-        el.focus();
-        if (ins.selectStart !== undefined && ins.selectEnd !== undefined) {
-          el.setSelectionRange(ins.selectStart, ins.selectEnd);
-        } else {
-          el.setSelectionRange(ins.text.length, ins.text.length);
-        }
-      });
+      focusTextareaAfterEdit(composerRef, ins);
     },
     [onDraftChange, composerRef],
   );

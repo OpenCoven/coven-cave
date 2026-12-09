@@ -153,7 +153,7 @@ integration.
 │   │                        │      │  · pty terminal       │  │
 │   │  Surfaces:             │      │  · browser pane       │  │
 │   │  home · chat · tasks   │      │  · speech             │  │
-│   │  rituals · canvas      │      │  · sidecar archive    │  │
+│   │  routines · canvas      │      │  · sidecar archive    │  │
 │   │  memories · dashboard  │      └───────────┬───────────┘  │
 │   │  settings              │                  │              │
 │   └───────────┬────────────┘                  │              │

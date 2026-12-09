@@ -33,7 +33,7 @@ async function seed(page: Page, active = true) {
     }
   }, active);
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
-  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT] } }));
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT, { id: "home", name: "Nova workspace", access: "write", root: "/tmp/nova", workspaceFamiliarIds: ["nova"] }] } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: SESSIONS } }));
   await page.route("**/api/board**", (route) => route.fulfill({ json: { ok: true, cards: [] } }));
   await page.route("**/api/inbox**", (route) => route.fulfill({ json: { ok: true, items: [] } }));
@@ -177,6 +177,7 @@ test("new chat keeps the composer, project default and existing work reachable i
   if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
   const dash = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
   await expect(dash).toBeVisible();
+  await expect(page.getByTestId("chat-main").locator(".cave-chat-linear-header")).toHaveCount(0);
   await expect(dash.locator(".cave-sf")).toBeVisible();
   await page.setViewportSize({ width: 600, height: 540 });
   const input = dash.locator("textarea").first();
@@ -189,7 +190,7 @@ test("new chat keeps the composer, project default and existing work reachable i
   expect(workBox).not.toBeNull();
   expect(workBox!.y).toBeGreaterThanOrEqual(composerBox!.y + composerBox!.height);
   await dash.getByRole("button", { name: /^Project: Cave/ }).click();
-  await page.getByRole("menuitemradio", { name: "Familiar workspace", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: /Nova workspace/ }).click();
   const defaults = dash.getByRole("button", { name: "Use project by default" });
   await defaults.scrollIntoViewIfNeeded();
   await expect(defaults).toBeInViewport();
@@ -283,7 +284,7 @@ test("read-only chat carries the selected access into the unsent composer", asyn
   await expect(composer.locator("textarea")).toHaveValue("");
 });
 
-for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]] as const) {
+for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]] as const) {
   test(`chat entry surfaces fit and render in ${theme} ${mode}`, async ({ page }, testInfo) => {
     await seed(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -413,7 +414,7 @@ test("chat rail resizes with pointer and keyboard, persists, and keeps composer 
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(more).toBeFocused();
   await page.screenshot({ animations: "disabled", path: testInfo.outputPath("chat-minimal-dark.png") });
-  for (const [theme, mode] of [["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;

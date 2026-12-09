@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setupPreferenceDom } from "./testing/preference-dom.ts";
 import {
   READING_WEIGHT_KEY,
   READING_WEIGHT_VALUES,
@@ -10,27 +11,6 @@ import {
   applyReadingWeight,
 } from "./reading-weight.ts";
 
-function setupDom() {
-  const store = new Map();
-  const props = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
-      removeItem: (k) => store.delete(k),
-    },
-  };
-  globalThis.document = {
-    documentElement: {
-      style: {
-        setProperty: (k, v) => props.set(k, v),
-        removeProperty: (k) => props.delete(k),
-      },
-    },
-  };
-  return { store, props };
-}
-
 test("normalize falls back to default for junk/unknown", () => {
   assert.equal(normalizeReadingWeight("light"), "light");
   assert.equal(normalizeReadingWeight("bold"), DEFAULT_READING_WEIGHT);
@@ -38,7 +18,7 @@ test("normalize falls back to default for junk/unknown", () => {
 });
 
 test("apply(non-default) sets the var to the level's weight and persists", () => {
-  const { store, props } = setupDom();
+  const { store, props } = setupPreferenceDom();
   applyReadingWeight("light");
   assert.equal(props.get("--cave-reading-weight"), READING_WEIGHT_VALUES.light);
   assert.equal(store.get(READING_WEIGHT_KEY), "light");
@@ -46,7 +26,7 @@ test("apply(non-default) sets the var to the level's weight and persists", () =>
 });
 
 test("apply(default/normal) removes the override so the inherited 400 applies", () => {
-  const { store, props } = setupDom();
+  const { store, props } = setupPreferenceDom();
   applyReadingWeight("medium");
   applyReadingWeight("normal");
   assert.equal(props.has("--cave-reading-weight"), false);
@@ -54,7 +34,7 @@ test("apply(default/normal) removes the override so the inherited 400 applies", 
 });
 
 test("read returns default for unknown stored value", () => {
-  const { store } = setupDom();
+  const { store } = setupPreferenceDom();
   store.set(READING_WEIGHT_KEY, "garbage");
   assert.equal(readReadingWeight(), DEFAULT_READING_WEIGHT);
 });

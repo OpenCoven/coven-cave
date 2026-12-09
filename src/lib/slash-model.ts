@@ -8,6 +8,7 @@ import {
   isSafeRuntimeModelId,
   type RuntimeModelOption,
 } from "@/lib/runtime-models";
+import { resolveSlashOption } from "./slash-option-match.ts";
 
 // Composer text while in the argument position of /model (or /m): the user has
 // typed "/model " (with a space) and is now typing the model id/name. Group 1 is
@@ -55,16 +56,8 @@ export function resolveModelArg(
 ): string | null {
   const a = arg.trim();
   if (!a) return null;
-  const models = modelsFor(harness, discoveredModels);
-  const lower = a.toLowerCase();
-  const exact = models.find(
-    (m) => m.id.toLowerCase() === lower || m.label.toLowerCase() === lower,
-  );
-  if (exact) return exact.id;
-  const partial = models.find(
-    (m) => m.id.toLowerCase().includes(lower) || m.label.toLowerCase().includes(lower),
-  );
-  if (partial) return partial.id;
+  const match = resolveSlashOption(a, modelsFor(harness, discoveredModels), "label");
+  if (match) return match.id;
   return allowCustom && isSafeRuntimeModelId(a) ? a : null;
 }
 

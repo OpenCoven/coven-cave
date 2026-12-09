@@ -82,6 +82,17 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     split: "contextual",
     landmark: "Chat",
   },
+  familiar: {
+    id: "familiar",
+    title: "Familiar",
+    canonicalId: "familiar",
+    variant: "default",
+    nav: "daily",
+    palette: "primary",
+    statusContext: "contextual",
+    split: "contextual",
+    landmark: "Familiar",
+  },
   groupchat: {
     id: "groupchat",
     title: "Group chat",
@@ -107,32 +118,32 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
   calendar: {
     id: "calendar",
     title: "Calendar",
-    canonicalId: "inbox",
-    variant: "calendar",
-    nav: "hidden",
-    palette: "hidden",
+    canonicalId: "calendar",
+    variant: "default",
+    nav: "daily",
+    palette: "primary",
     statusContext: "contextual",
     split: "always",
-    landmark: "Rituals / Calendar",
+    landmark: "Calendar",
   },
   inbox: {
     id: "inbox",
-    title: "Rituals",
+    title: "Routines",
     canonicalId: "inbox",
     variant: "default",
     nav: "daily",
     palette: "primary",
     statusContext: "persistent",
     split: "always",
-    landmark: "Rituals",
+    landmark: "Routines",
   },
   browser: {
     id: "browser",
     title: "Browser",
     canonicalId: "browser",
     variant: "default",
-    nav: "companion",
-    palette: "secondary",
+    nav: "daily",
+    palette: "primary",
     statusContext: "contextual",
     split: "contextual",
     landmark: "Browser",
@@ -201,7 +212,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     palette: "hidden",
     statusContext: "contextual",
     split: "always",
-    landmark: "Rituals / Flow",
+    landmark: "Routines / Flow",
   },
   submissions: {
     id: "submissions",
@@ -395,8 +406,4 @@ export function workspacePageKey(
 
 export function isWorkspacePageId(value: string): value is WorkspacePageId {
   return workspacePageDefinition(value) !== null;
-}
-
-export function canonicalWorkspacePageId(mode: WorkspaceMode): WorkspacePageId {
-  return resolveWorkspaceModeAlias(mode);
 }

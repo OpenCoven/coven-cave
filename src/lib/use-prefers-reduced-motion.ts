@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMediaQuery } from "./use-viewport.ts";
 
 const QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -11,18 +11,7 @@ const QUERY = "(prefers-reduced-motion: reduce)";
  * toggling the OS setting takes effect without reload.
  */
 export function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mql = window.matchMedia(QUERY);
-    setReduced(mql.matches);
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
-
-  return reduced;
+  return useMediaQuery(QUERY);
 }
 
 /**

@@ -43,11 +43,11 @@ import { useQueueFollowUps } from "@/lib/use-queue-followups";
 import { reviewRequestLabel, reviewRequestSub } from "@/lib/chat-review-requests";
 import { useReviewRequests } from "@/lib/use-review-requests";
 import { useDashboardBoard } from "@/components/home/use-dashboard-board";
+import { runningTimeoutBadge } from "@/lib/board-running-timeout";
 import {
   filterFamiliarOwned,
   filterOpenWork,
   openWorkRows,
-  runningTimeoutBadge,
   type OpenWorkFilter,
 } from "@/components/home/dashboard-open-work";
 import { useRefreshOnFocus } from "@/lib/use-refresh-on-focus";
@@ -141,7 +141,6 @@ export function ChatNewDashboard({
   composer = null,
   onSaveDefaults,
   defaultsSaved = false,
-  modelId = null,
   firstUse = false,
   onPrompt,
 }: {
@@ -159,8 +158,6 @@ export function ChatNewDashboard({
   /** True when the saved default already matches the current selection — the
    *  control reports state instead of inviting a no-op click. */
   defaultsSaved?: boolean;
-  /** Effective model for the board-head meta row (quiet text, not a badge). */
-  modelId?: string | null;
   firstUse?: boolean;
   onPrompt?: (text: string) => void;
 }) {
@@ -292,7 +289,7 @@ export function ChatNewDashboard({
         };
       }),
       viewAll: {
-        label: scopedNeedsYou.length > 0 ? "All in Rituals" : "All in Tasks",
+        label: scopedNeedsYou.length > 0 ? "All in Routines" : "All in Tasks",
         onOpen: () => navigateMode(scopedNeedsYou.length > 0 ? "inbox" : "board"),
       },
     });
@@ -338,15 +335,13 @@ export function ChatNewDashboard({
           <div className="home-dash__board-head">
             <div className="home-dash__head-text">
               <h1 className="home-dash__headline">Chat with {familiar.display_name}</h1>
-              <p className="home-dash__lede">{firstUse ? "Choose a prompt or write your first message." : "Write a message to start a conversation."}</p>
-              {modelId && <p className="home-dash__meta">{modelId}</p>}
+              {firstUse && <p className="home-dash__lede">Write your first message or choose a prompt below.</p>}
             </div>
           </div>
 
           {/* Chat.dc.html 2b: the brief sits directly under the hero, above
               the launcher — you state the work first, and the bands below are
               the shortcut for when it already exists somewhere. */}
-          {firstUse && onPrompt ? <section className="first-chat-starters" aria-label="Choose a starting point">{FIRST_USE_STARTERS.map((starter) => <CovenButton variant="ghost" type="button" className="first-chat-starter focus-ring" key={starter.title} onClick={() => onPrompt(starter.prompt)}><Icon name={starter.icon} aria-hidden /><strong>{starter.title}</strong><span>{starter.description}</span><Icon name="ph:arrow-right" aria-hidden /></CovenButton>)}</section> : null}
           {composer ? (
             <div className="home-dash__composer">
               {composer}
@@ -374,6 +369,19 @@ export function ChatNewDashboard({
               </div>
             </div>
           ) : null}
+
+          {firstUse && onPrompt && (
+            <section className="first-chat-starters" aria-label="Choose a starting point">
+              {FIRST_USE_STARTERS.map(starter => (
+                <CovenButton key={starter.title} variant="ghost" type="button" className="first-chat-starter focus-ring" onClick={() => onPrompt(starter.prompt)}>
+                  <Icon name={starter.icon} aria-hidden />
+                  <strong>{starter.title}</strong>
+                  <span>{starter.description}</span>
+                  <Icon name="ph:arrow-right" aria-hidden />
+                </CovenButton>
+              ))}
+            </section>
+          )}
 
           {/* Chat.dc.html 2b: everything below is a launcher over work that
               already exists — one band per source, each a strip of tiles. */}

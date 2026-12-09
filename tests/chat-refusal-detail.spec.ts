@@ -1,8 +1,10 @@
+import { installCompletedFirstUse } from "./fixtures/first-use";
 import { expect, test, type Page } from "@playwright/test";
 
 // #6095: a send refused for a local session before anything ran shows its
 // reason once. The "Why it failed" panel says nothing ran instead of claiming
 // that detail is withheld; any other refusal keeps the withheld copy.
+const project = { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave" };
 const ISO = "2026-10-20T00:00:00.000Z";
 const WITHHELD = "A runtime step failed. Its detail is withheld to protect project data.";
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -24,7 +26,7 @@ async function sendRefused(page: Page, refusal: { code: string; error: string })
     sessions: [{ id: "refusal-detail", title: "Refusal detail", status: "idle", project_root: "/tmp/coven-cave", harness: "copilot", familiarId: "nova", model: "test", runtime: "local:/tmp/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }],
   } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
-    ok: true, projects: [{ id: "p1", name: "Coven Cave", root: "/tmp/coven-cave", access: "write" }],
+    ok: true, projects: [{ ...project, access: "write" }],
   } }));
   await page.route("**/api/chat/conversation/**", (route) => route.fulfill({ json: {
     ok: true, conversation: { activeLeafId: "a1", turns: [{ id: "a1", parentId: null, role: "assistant", text: "Ready for a message.", createdAt: ISO }] },
@@ -34,6 +36,9 @@ async function sendRefused(page: Page, refusal: { code: string; error: string })
   await page.route("**/api/chat/send", (route) => {
     sends += 1;
     return route.fulfill({ status: 409, json: { ok: false, ...refusal } });
+  });
+  await installCompletedFirstUse(page, {
+    project, familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude", permissionMode: "full", seedWorkspaceScope: true,
   });
   await page.goto("/?mode=chat#chat-refusal-detail", { waitUntil: "domcontentloaded" });
   const chat = page.getByTestId("chat-main");

@@ -16,15 +16,6 @@ import {
 // pinning source regexes. (Hook↔React wiring stays source-pinned in
 // authed-image.test.ts; there is no DOM harness in this suite.)
 
-function deferred() {
-  let resolve, reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 /**
  * Stub `fetch` + the object-URL statics for one test.
  * - `failFor`: srcs that respond 404.
@@ -211,8 +202,8 @@ test("releasing the last consumer shrinks an over-cap cache without waiting for 
 
 test("an entry resolving while the cache is over-cap with in-flight loads is not its own eviction victim", async (t) => {
   const gates = new Map();
-  gates.set("/api/avatar/first", deferred());
-  for (let i = 1; i <= MAX_CACHE_ENTRIES; i++) gates.set(`/api/avatar/inflight-${i}`, deferred());
+  gates.set("/api/avatar/first", Promise.withResolvers());
+  for (let i = 1; i <= MAX_CACHE_ENTRIES; i++) gates.set(`/api/avatar/inflight-${i}`, Promise.withResolvers());
   const { revoked } = stubEnv(t, { gates });
 
   // `first` starts, then the cache floods past the cap with in-flight entries
