@@ -1,5 +1,7 @@
 # Chat follow-up intent design
 
+> **Disposition, 2026-12-09:** Shipped. Typed intents still parse, but chat-follow-up-cards.tsx and the task-review component were deleted as unused in December 2026. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Status:** approved for implementation review  
 **Date:** 2026-07-29  
 **Surface:** chat transcript and composer

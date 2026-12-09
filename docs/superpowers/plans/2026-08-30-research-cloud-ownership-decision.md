@@ -1,5 +1,7 @@
 # Research Cloud ownership decision record (Gate C0)
 
+> **Disposition, 2026-12-09:** Not built. Decision never ratified; gate issue closed not planned and no cloud code exists, yet the banner reads as a pending blocked gate. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 > **PROPOSED — not ratified.** Bead `cave-6sles.13` is **blocked** on
 > `cave-6sles.8` (A7 — Local Research Retrieval UX) and `cave-6sles.12`
 > (Unit 3 — Mission v2 and Research Run Gateway), per the program delivery
