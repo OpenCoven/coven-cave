@@ -67,7 +67,7 @@ for (const width of [1440, 390]) {
     await expect(scopes.getByRole("button", { name: /^All familiars/ })).toHaveAttribute("aria-pressed", "true");
     await expect(row).toBeVisible();
     await page.emulateMedia({ reducedMotion: "reduce" });
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;

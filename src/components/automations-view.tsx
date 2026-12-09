@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Familiar } from "@/lib/types";
 import { arrayContentEqual } from "@/lib/array-content-equal";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { useSyncedDetailSelection } from "@/lib/use-synced-detail-selection";
 import { useAnnouncer } from "@/components/ui/live-region";
 import type { InboxItem, LinkRef } from "@/lib/cave-inbox";
 import {
@@ -342,31 +343,8 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
     );
   }, [selectedItem]);
 
-  // Keep the open reminder detail panel in sync after polls — without this it
-  // renders the snapshot captured at selection time until reselected.
-  useEffect(() => {
-    if (!selectedItem) return;
-    const fresh = items.find((it) => it.id === selectedItem.id);
-    if (fresh) {
-      if (JSON.stringify(fresh) !== JSON.stringify(selectedItem)) setSelectedItem(fresh);
-    } else {
-      setSelectedItem(null);
-    }
-  }, [items, selectedItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Keep selectedCodex in sync after reload
-  useEffect(() => {
-    if (!selectedCodex) return;
-    const fresh = codexAutos.find((a) => a.id === selectedCodex.id);
-    // Adopt the fresh object only when its content actually changed —
-    // a new-but-identical reference re-fires CodexDetailPanel's form reset
-    // and wipes whatever the user is typing.
-    if (fresh) {
-      if (JSON.stringify(fresh) !== JSON.stringify(selectedCodex)) setSelectedCodex(fresh);
-    } else {
-      setSelectedCodex(null);
-    }
-  }, [codexAutos, selectedCodex?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useSyncedDetailSelection(items, selectedItem?.id, setSelectedItem);
+  useSyncedDetailSelection(codexAutos, selectedCodex?.id, setSelectedCodex);
 
   // Refresh runs for the selected automation when it changes
   useEffect(() => {

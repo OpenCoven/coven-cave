@@ -41,6 +41,16 @@ export function sharedJsonFetch<T>(
   ) as Promise<SharedJsonResponse<T>>;
 }
 
+/** Read live JSON and give partial-data consumers a null result on failure. */
+export async function fetchUncachedJsonOrNull<T>(url: string): Promise<T | null> {
+  try {
+    const response = await fetch(url, { cache: "no-store" });
+    return response.ok ? await response.json() as T : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Test seam. */
 export function clearSharedJsonFetch(): void {
   requests.clear();

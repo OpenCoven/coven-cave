@@ -86,12 +86,6 @@ function jsonResponse(body: unknown, status = 200) {
   return Response.json(body, { status });
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
-  return { promise, resolve };
-}
-
 const credentialPayload = {
   ok: true,
   credentials: [
@@ -393,7 +387,7 @@ describe("VoiceProviderSettings", () => {
   });
 
   test("credential editors stay unavailable while ownership is loading", async () => {
-    const pending = deferred<Response>();
+    const pending = Promise.withResolvers<Response>();
     installFetch({
       "/api/voice/credential-status": async () => pending.promise,
     });
@@ -434,12 +428,12 @@ describe("VoiceProviderSettings", () => {
     );
     const replaceKey = () => elevenGroup.findAllByType("button").find((node) => node.children.join("") === "Replace key")!;
     announce.mockClear();
-    const writes: Array<{ signal: AbortSignal; response: ReturnType<typeof deferred<Response>> }> = [];
+    const writes: Array<{ signal: AbortSignal; response: PromiseWithResolvers<Response> }> = [];
     let vaultReads = 0;
     let catalogReads = 0;
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/vault" && init?.method === "POST") {
-        const response = deferred<Response>();
+        const response = Promise.withResolvers<Response>();
         writes.push({ signal: init.signal as AbortSignal, response });
         return response.promise;
       }

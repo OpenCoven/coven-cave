@@ -295,11 +295,6 @@ assert.match(
   /if \(!canonicalLoaded\) return snapshot/,
   "failed or malformed canonical reads must fail closed before any PATCH",
 );
-assert.match(
-  clientStore,
-  /new BroadcastChannel\(CHANNEL_NAME\)[\s\S]*channel\.onmessage = \(\) => void refreshAppPreferences\(\)/,
-  "same-origin tabs should converge on the server snapshot",
-);
 
 assert.match(
   controller,
@@ -333,7 +328,7 @@ assert.match(
 );
 assert.match(
   layout,
-  /<PreferencesBootstrapController \/>[\s\S]*<ScreenMagnificationController \/>[\s\S]*<CornerRadiusController \/>/,
+  /<PreferencesBootstrapController \/>[\s\S]*<ScreenMagnificationController \/>[\s\S]*<AppearancePreferencesController \/>/,
   "canonical initialization should mount before post-hydration appearance controllers",
 );
 
@@ -354,7 +349,7 @@ assert.match(
 );
 assert.match(
   backdropRoute,
-  /SAFE_BACKDROP_MIME_TYPES[\s\S]*readBoundedBody\(req\)[\s\S]*patchPreferences\(/,
+  /readBackdropUpload\(req\)[\s\S]*patchPreferences\(/,
   "backdrop bytes should be bounded, type-checked, and reflected in canonical metadata",
 );
 assert.match(

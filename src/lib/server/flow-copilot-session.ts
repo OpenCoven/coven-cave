@@ -16,6 +16,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
+import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { saveConversation, type ConversationFile } from "../cave-conversations.ts";
 import { formatToolInputValue, toPersistedTools, ToolCallTracker } from "../chat-tool-events.ts";
@@ -31,6 +32,8 @@ import {
   type CopilotStreamSpec,
 } from "../copilot-stream.ts";
 import { harnessSpawnEnv } from "../harness-spawn-env.ts";
+import { familiarWorkspace } from "../coven-paths.ts";
+import { isValidFamiliarId } from "./familiar-id.ts";
 import { hasUnpairedUtf16Surrogate } from "../utf16.ts";
 import { finalizeFlowSession } from "./flow-attention.ts";
 import { projectLegacyAssistantText, projectLegacyToolOffsets } from "./legacy-reasoning-projection.ts";
@@ -41,6 +44,27 @@ import {
   CovenProcessSupervisorUnavailableError,
   resolveCovenProcessSupervisorCommand,
 } from "./coven-process-supervisor.ts";
+
+/** Resolve the familiar's real workspace for direct Copilot launches outside the spawn directory. */
+export async function copilotFamiliarWorkspaceAddDirs(
+  familiarId: string | null,
+  projectRoot: string,
+): Promise<string[]> {
+  if (!familiarId || !isValidFamiliarId(familiarId)) return [];
+  try {
+    const workspace = await realpath(await familiarWorkspace(familiarId));
+    if (!(await stat(workspace)).isDirectory()) return [];
+    let root = projectRoot;
+    try {
+      root = await realpath(projectRoot);
+    } catch {
+      /* keep the normalized form for comparison */
+    }
+    return workspace === root ? [] : [workspace];
+  } catch {
+    return [];
+  }
+}
 
 declare global {
   // Persist ownership across Next development hot reloads. An old child must

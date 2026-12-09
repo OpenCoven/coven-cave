@@ -1,5 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -127,15 +128,6 @@ if (process.platform === "win32") {
   await writeFile(claudeShim, `#!/bin/sh\nexec "${process.execPath}" "${claudeShimScript}" "$@"\n`, { mode: 0o755 });
 }
 
-async function readSse(response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const body = await response.text();
-  const events = body
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-  return { body, events };
-}
 
 try {
   const { refreshCovenBin, refreshCovenSpawnEnv } = await import("@/lib/coven-bin");

@@ -245,7 +245,8 @@ assert.match(
 const optionsMenu = readFileSync(new URL("./composer-options-menu.tsx", import.meta.url), "utf8");
 assert.match(optionsMenu, /<SegmentedRadioGroup\s+aria-label=\{label\}\s+value=\{value\}\s+options=\{visibleOptions\}\s+onValueChange=\{onChange\}/, "each control is an inline radiogroup");
 assert.match(optionsMenu, /ComposerHostChoices/, "host renders inline via the shared choices (no nested popover)");
-assert.match(optionsMenu, /ConnectHostDialog/, "connect-host dialog is rendered as a popover sibling");
+const actionsMenu = readFileSync(new URL("./composer-actions-menu.tsx", import.meta.url), "utf8");
+assert.match(actionsMenu, /<\/Popover>[\s\S]*?<ConnectHostDialog/, "connect-host dialog is rendered as a popover sibling");
 // The chip internals moved to the shared module — pin them there.
 const hostChip = readFileSync(new URL("./composer-host-chip.tsx", import.meta.url), "utf8");
 assert.match(
@@ -297,7 +298,7 @@ assert.match(
 );
 assert.match(
   source,
-  /ref=\{active \? activeSlashOptionRef : null\}/,
+  /function renderPickerOption[\s\S]*?role="option"[\s\S]*?aria-selected=\{active\}[\s\S]*?ref=\{active \? activeRef : null\}/,
   "Only the active slash command row should receive the scroll target ref",
 );
 
@@ -907,20 +908,20 @@ assert.match(
 );
 
 // — CHAT-D10-01 + CHAT-D13-03: instant scroll pin, intent-based release —
-const pinEffect = source.match(/\/\/ Pin: while following[\s\S]*?\}, \[turns, schedulePin\]\);/)?.[0] ?? "";
+const scrollRelease = readFileSync(new URL("../lib/use-stick-to-bottom.ts", import.meta.url), "utf8");
 assert.match(
-  pinEffect,
+  scrollRelease,
   /requestAnimationFrame\(\(\) => \{[\s\S]*el\.scrollTop = el\.scrollHeight/,
   "Streaming pin must set scrollTop instantly inside a rAF (coalesced per frame)",
 );
 assert.doesNotMatch(
-  pinEffect,
+  scrollRelease,
   /scrollIntoView|behavior:/,
   "The turns-change pin path must never queue a smooth scrollIntoView per SSE chunk",
 );
 assert.match(
-  pinEffect,
-  /if \(pinFrameRef\.current !== null\) return/,
+  scrollRelease,
+  /if \(!followingRef\.current \|\| pinFrameRef\.current !== null\) return/,
   "Pin must coalesce multiple turns updates into one frame, not stack rAF callbacks",
 );
 assert.doesNotMatch(
@@ -929,17 +930,17 @@ assert.doesNotMatch(
   "No explicit smooth scrollIntoView anywhere — the reduced-motion CSS kill switch cannot override explicit options",
 );
 assert.match(
-  source,
+  scrollRelease,
   /addEventListener\("wheel", onWheel, \{ passive: true \}\)/,
   "Release must hook wheel input (passive) for intent detection",
 );
 assert.match(
-  source,
-  /if \(e\.deltaY < 0 && followingRef\.current && scrollable\(\)\) updateFollowing\(false\)/,
+  scrollRelease,
+  /if \(e\.deltaY < 0 && followingRef\.current && scrollable\(\)\) release\(\)/,
   "Wheel-up (negative deltaY) on a scrollable transcript is the user intent that detaches following",
 );
 assert.match(
-  source,
+  scrollRelease,
   /addEventListener\("touchmove", onTouchMove, \{ passive: true \}\)/,
   "Release must hook touchmove (passive) for touch intent detection",
 );
@@ -949,8 +950,8 @@ assert.match(
   "Transcript scroller must be focusable so PageUp/Home/ArrowUp keydown releases following",
 );
 assert.match(
-  source,
-  /y > lastTouchY && followingRef\.current && scrollable\(\)\) \{\s*updateFollowing\(false\)/,
+  scrollRelease,
+  /y > lastTouchY && followingRef\.current && scrollable\(\)\) \{\s*release\(\)/,
   "Touch drag toward earlier content (finger moving down) detaches following",
 );
 assert.match(

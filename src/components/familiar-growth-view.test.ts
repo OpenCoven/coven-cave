@@ -108,7 +108,7 @@ describe("Familiar growth view", () => {
       /loadCanonicalMemoryList|covenEntries/,
       "the retired vault loader and its entries are gone",
     );
-    assert.match(view, /getJson<FileMemoryResponse>\("\/api\/memory"/);
+    assert.match(view, /fetchResource<FileMemoryResponse>\("\/api\/memory"/);
     assert.match(
       view,
       /memoryAvailability:\s*fileMemoryReady \? "ready" : "unavailable"/,

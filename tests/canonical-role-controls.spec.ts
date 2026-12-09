@@ -92,16 +92,27 @@ test("the Chart Room keeps its table search when expanded and restored", async (
   await expect(search).toHaveValue("Next release");
 });
 
-test("the project stats backdrop returns to the chart briefing", async ({ page }) => {
+async function projectStatsControl(page: Page) {
   await prepareRoom(page, "navigator");
-  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [] } }));
+  const updatedAt = new Date().toISOString();
+  const card = {
+    id: "briefing-step", title: "Review the release", status: "backlog", projectId: "room", needsHuman: true,
+    notes: "", priority: "medium", familiarId: null, sessionId: null, links: [], labels: [], steps: [],
+    github: [], asana: [], dependencies: [], createdAt: updatedAt, updatedAt,
+  };
+  await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: [card] } }));
   await page.goto("/?mode=surface:navigator-chart-room");
   const briefing = page.getByRole("button", { name: /Briefing/ });
   await expect(briefing).toBeVisible();
   if (await briefing.getAttribute("aria-expanded") === "false") await briefing.click();
   const stats = page.getByRole("button", { name: "Show all project stats" });
   if (!await stats.isVisible()) await page.getByRole("button", { name: "Open project stats", exact: true }).click();
-  await stats.click();
+  return stats;
+}
+
+test("the project stats backdrop returns to the chart briefing", async ({ page }) => {
+  const stats = await projectStatsControl(page);
+  await stats.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Project stats", exact: true });
   await expect(dialog).toBeVisible();
   const backdrop = page.getByRole("button", { name: "Close project stats" });
@@ -109,6 +120,13 @@ test("the project stats backdrop returns to the chart briefing", async ({ page }
   await backdrop.click({ position: { x: 4, y: 8 } });
   await expect(dialog).toHaveCount(0);
   await expect(stats).toBeVisible();
+});
+
+test("a touch user can open project stats from the stacked briefing", async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, "Requires a touch device");
+  const stats = await projectStatsControl(page);
+  await stats.tap();
+  await expect(page.getByRole("dialog", { name: "Project stats", exact: true })).toBeVisible();
 });
 
 test("Chart Room choices retain a single selection across lenses, filters and chain views", async ({ page }, info) => {
@@ -127,7 +145,7 @@ test("Chart Room choices retain a single selection across lenses, filters and ch
   await expect(lenses).toHaveAttribute("data-slot", "segmented-control");
   const flow = lenses.getByRole("button", { name: "Flow", exact: true });
   const graph = lenses.getByRole("button", { name: "Graph", exact: true });
-  await flow.focus();
+  await flow.click();
   await flow.press("ArrowRight");
   await expect(graph).toBeFocused();
   await expect(flow).toHaveAttribute("aria-pressed", "true");

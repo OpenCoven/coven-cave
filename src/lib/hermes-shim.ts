@@ -1,6 +1,3 @@
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-
 /**
  * Legacy `hermes-coven` adapter shim retained as pinned migration/test
  * material for pre-1.0.3 manifests. Current Cave scaffolds the accepted native
@@ -73,40 +70,3 @@ else
   exec hermes \${cleaned[@]:+"\${cleaned[@]}"}
 fi
 `;
-
-export type ShimInstallResult =
-  | { ok: true; path: string }
-  | { ok: false; error: string };
-
-/**
- * Install the legacy `hermes-coven` shim next to a resolved `hermes` binary.
- * Current Cave does not call this installer; it remains available only for
- * explicit migration/testing of pre-1.0.3 manifests. POSIX only.
- *
- * @param hermesBinaryPath absolute path to the `hermes` executable (from the
- *   post-install PATH lookup). The shim is written to its parent directory.
- * @deprecated Current Cave uses the native Hermes 1.0.3 `--query` adapter and
- * does not auto-install this shim.
- */
-export async function installHermesShim(
-  hermesBinaryPath: string,
-): Promise<ShimInstallResult> {
-  if (process.platform === "win32") {
-    return { ok: false, error: "hermes-coven shim is POSIX-only" };
-  }
-  try {
-    const dir = dirname(hermesBinaryPath);
-    await mkdir(dir, { recursive: true });
-    const shimPath = join(dir, "hermes-coven");
-    await writeFile(shimPath, HERMES_COVEN_SHIM, { mode: 0o755 });
-    // writeFile honors mode only on create; enforce it explicitly so an
-    // existing non-executable file is corrected.
-    await chmod(shimPath, 0o755);
-    return { ok: true, path: shimPath };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
-}

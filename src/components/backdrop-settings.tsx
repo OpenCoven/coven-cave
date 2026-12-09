@@ -6,14 +6,14 @@ import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import "@/styles/empty-workspace.css";
 import "@/styles/backdrop-preview.css";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Segmented } from "@/components/ui/settings-controls";
 import { readAppPreferences } from "@/lib/app-preferences";
 import {
   prepareBackdropImage,
-  readBackdropImage,
+  useBackdropObjectUrl,
   useBackdropPrefs,
   useBackdropImageRevision,
   writeBackdropImage,
@@ -43,29 +43,18 @@ export function BackdropSettings() {
   const prefs = useBackdropPrefs();
   const imageRevision = useBackdropImageRevision();
   const { announce } = useAnnouncer();
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Clearing discards the stored image with no undo — two-step (cave-5lsj).
   const clearConfirm = useArmedConfirm();
   const intensityDirtyRef = useRef(false);
 
-  useEffect(() => {
-    if (prefs.style !== "image") return;
-    let cancelled = false;
-    let url: string | null = null;
-    setPreviewUrl(null);
-    void readBackdropImage().then(blob => {
-      if (cancelled || !blob) return;
-      url = URL.createObjectURL(blob);
-      setPreviewUrl(url);
-    }).catch(() => {
-      if (!cancelled) announce("Could not load the backdrop image preview.", "assertive");
-    });
-    return () => {
-      cancelled = true;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [prefs.style, imageRevision, announce]);
+  const announcePreviewError = useCallback(() => {
+    announce("Could not load the backdrop image preview.", "assertive");
+  }, [announce]);
+  const previewUrl = useBackdropObjectUrl({ scope: "app", enabled: prefs.style === "image" }, imageRevision, {
+    clearWhileLoading: true,
+    onError: announcePreviewError,
+  });
 
   async function pickImage(file: File) {
     setBusy(true);

@@ -15,7 +15,7 @@
  * and clearing the override restores the active theme untouched.
  */
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { contrastRatio, oklabToRgb, parseThemeColor, rgbToOklab } from "@/lib/theme-contrast";
 import {
   readAppPreferences,
@@ -55,7 +55,7 @@ export type BackdropPrefs = {
    *  image is effectively monochrome. Lightness is re-fit against the live
    *  background at apply time, so one seed serves dark and light modes. */
   accentSeed: BackdropAccentSeed | null;
-  /** Which visual fills the layer: the stored image or the Blaze effect. */
+  /** The selected workspace backdrop style. */
   style: CaveBackdropStyle;
   /** Explicit per-familiar enablement (cave-kf8p). Absent id ⇒ default rule:
    *  on iff that familiar has an uploaded backdrop image. */
@@ -287,6 +287,53 @@ export function readBackdropImage(): Promise<Blob | null> {
  */
 export async function migrateLegacyBackdropImage(): Promise<BackdropMigrationResult> {
   return backdropImageState.migrateLegacy();
+}
+
+type BackdropUrlSource =
+  | { scope: "app"; enabled?: boolean }
+  | { scope: "familiar"; id: string | null };
+
+/** Keep the current image visible during reload and release each owned URL. */
+export function useBackdropObjectUrl(
+  source: BackdropUrlSource,
+  revision: number | string,
+  { clearWhileLoading = false, onError }: { clearWhileLoading?: boolean; onError?: () => void } = {},
+): string | null {
+  const familiarId = source.scope === "familiar" ? source.id : null;
+  const enabled = source.scope === "app" ? source.enabled !== false : Boolean(familiarId);
+  const urlRef = useRef<string | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const replace = (blob: Blob | null) => {
+      if (cancelled) return;
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      urlRef.current = blob ? URL.createObjectURL(blob) : null;
+      setUrl(urlRef.current);
+    };
+    if (enabled) {
+      if (clearWhileLoading) replace(null);
+      const pending = familiarId
+        ? readFamiliarBackdropImage(familiarId).catch(() => null)
+        : readBackdropImage();
+      void pending.then(replace).catch(() => {
+        if (!cancelled) onError?.();
+      });
+    } else {
+      replace(null);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [clearWhileLoading, enabled, familiarId, onError, revision]);
+
+  useEffect(() => () => {
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = null;
+  }, []);
+
+  return url;
 }
 
 export function useBackdropImageRevision(): number {

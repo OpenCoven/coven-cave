@@ -20,7 +20,7 @@
  * accepting it from the model would defeat the point. See auto-mission-state.ts.
  */
 
-import { markdownCodeRanges } from "./github-blocks.ts";
+import { hasUnquotedTagClose, markdownCodeRanges } from "./github-blocks.ts";
 
 export type AutoMissionState =
   | "clarifying"
@@ -126,7 +126,7 @@ export function extractAutoStatusMarkers(text: string): { visible: string; updat
   const tail = visible.lastIndexOf("<coven:a");
   if (
     tail !== -1 &&
-    !hasUnquotedGtAfter(visible, tail) &&
+    !hasUnquotedTagClose(visible, tail) &&
     !markdownCodeRanges(visible).some(([start, end]) => tail >= start && tail < end)
   ) {
     const frag = visible.slice(tail);
@@ -136,14 +136,4 @@ export function extractAutoStatusMarkers(text: string): { visible: string; updat
   }
 
   return { visible, update };
-}
-
-function hasUnquotedGtAfter(s: string, from: number): boolean {
-  let inQuote = false;
-  for (let i = from; i < s.length; i++) {
-    const c = s[i];
-    if (c === '"') inQuote = !inQuote;
-    else if (c === ">" && !inQuote) return true;
-  }
-  return false;
 }

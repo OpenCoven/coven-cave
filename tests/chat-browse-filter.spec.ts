@@ -109,7 +109,7 @@ test("Chat's title-bar selection stays synchronized on other pages", async ({ pa
   await expect(titleBar.getByRole("button", { name: /Switch familiar — current: Sage/ })).toBeVisible();
 });
 
-for (const appearance of ["dark", "light", "tide"] as const) {
+for (const appearance of ["dark", "light", "claymorphism"] as const) {
   test(`phone filter preserves the open draft, familiar choices and keyboard dismissal (${appearance})`, async ({ page }) => {
     await fixture(page);
     await openThread(page, "B");
@@ -118,7 +118,7 @@ for (const appearance of ["dark", "light", "tide"] as const) {
     const hash = await page.evaluate(() => location.hash);
     await page.evaluate((appearance) => {
       document.documentElement.setAttribute("data-mode", appearance === "light" ? "light" : "dark");
-      document.documentElement.setAttribute("data-theme", appearance === "tide" ? "tide" : "coven");
+      document.documentElement.setAttribute("data-theme", appearance === "claymorphism" ? "claymorphism" : "coven");
     }, appearance);
     await page.setViewportSize({ width: 390, height: 844 });
     const closeNavigation = page.getByRole("button", { name: "Close navigation", exact: true });

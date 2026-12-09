@@ -1,13 +1,16 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import http from "node:http";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-const previousHome = process.env.HOME;
+const homeVariables = ["HOME", "COVEN_HOME", "COVEN_CAVE_HOME"] as const;
+const previousHomes = homeVariables.map((key) => [key, process.env[key]] as const);
 const tempHome = await mkdtemp(path.join(os.tmpdir(), "cave-travel-network-"));
 process.env.HOME = tempHome;
+process.env.COVEN_HOME = path.join(tempHome, ".coven");
+process.env.COVEN_CAVE_HOME = path.join(process.env.COVEN_HOME, "cave");
 
 const config = await import("./cave-config.ts");
 const daemon = await import("./coven-daemon.ts");
@@ -262,7 +265,13 @@ try {
 
   console.log("travel-network-drop-proof.test.ts: ok");
 } finally {
-  await closeHub();
-  if (previousHome === undefined) delete process.env.HOME;
-  else process.env.HOME = previousHome;
+  try {
+    await closeHub();
+  } finally {
+    for (const [key, value] of previousHomes) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await rm(tempHome, { recursive: true, force: true });
+  }
 }

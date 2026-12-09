@@ -89,7 +89,7 @@ test("the workspace presents four sections through the shared tab control", () =
   }
   assert.match(src, /idPrefix=\{sectionTabPrefix\}/, "tab ids are scoped to the workspace instance");
   assert.match(src, /\{ id: "skills", label: "Skills", count: snapshot\.loading \? undefined : data\.skillCount \}/, "skills tab counts real unique skills");
-  assert.match(src, /useSurfaceHistory<FamiliarSectionId>\(\{[\s\S]{0,120}initial:\s*"identity"/, "the Familiar workspace opens on Identity");
+  assert.match(src, /useSurfaceHistory<FamiliarSectionId>\(\{[\s\S]{0,120}initial:\s*startOnProjects \? "projects" : "identity"/, "the Familiar workspace opens on Identity, unless Projects was open when the familiar changed (#6731)");
   // One derivation feeds every section — provenance math can't drift per tab.
   assert.match(src, /deriveFamiliarSectionData\(\{/, "sections share one derived model");
   for (const mount of [

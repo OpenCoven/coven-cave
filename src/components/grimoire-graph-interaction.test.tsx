@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 // @ts-expect-error -- react-test-renderer has no bundled declarations.
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -61,11 +62,6 @@ function mount(data = graph, props: Partial<ComponentProps<typeof GrimoireGraphV
   frame();
 }
 function canvasProps() { return root!.root.findByType("canvas").props; }
-function textContent(node: unknown): string {
-  if (typeof node === "string") return node;
-  if (node && typeof node === "object" && "children" in node) return (node.children as unknown[]).map(textContent).join("");
-  return "";
-}
 function button(text: string) { return root!.root.findAllByType("button").find((node: ReactTestInstance) => (node.props["aria-label"] ?? textContent(node).trim()) === text)!; }
 function chooseOption(label: string, option: string) {
   act(() => root!.root.findByProps({ "aria-label": label }).props.onClick({ detail: 1 }));

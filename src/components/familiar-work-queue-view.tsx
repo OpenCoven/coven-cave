@@ -1,5 +1,6 @@
 "use client";
 
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import "@/styles/familiar-work-queue.css";
 import "@/styles/empty-workspace.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -257,9 +258,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
 
   const toggleLane = useCallback((key: WorkQueueLaneKey) => {
     setCollapsedLanes((cur) => {
-      const next = new Set(cur);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      const next = toggleSetMember(cur, key);
       writeCollapsedLanes(next);
       return next;
     });
@@ -900,12 +899,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
                         className="fwq-lane-more focus-ring-inset"
                         aria-expanded={showAll}
                         onClick={() =>
-                          setExpandedLanes((cur) => {
-                            const next = new Set(cur);
-                            if (next.has(lane.key)) next.delete(lane.key);
-                            else next.add(lane.key);
-                            return next;
-                          })
+                          setExpandedLanes((cur) => toggleSetMember(cur, lane.key))
                         }
                       >
                         {showAll

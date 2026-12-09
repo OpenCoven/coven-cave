@@ -19,7 +19,8 @@ import type {
 import { withAgenticEnhance } from "@/lib/board-list-card";
 import { STATUSES, PRIORITIES } from "@/lib/cave-board-types";
 import type { CaveProject } from "@/lib/cave-projects";
-import { LifecycleBadge, formatTimeoutBadge } from "@/components/ui/lifecycle-badge";
+import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
+import { runningTimeoutBadge } from "@/lib/board-running-timeout";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { assignedDisclosure, isPartial, type AssignedSourcesMeta } from "@/lib/github-assigned-meta";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
@@ -51,7 +52,7 @@ import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-ru
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { HarnessFixActions } from "@/components/harness-fix-actions";
 import { parseHarnessFailure } from "@/lib/harness-failure";
-import { CHAT_OPEN_PROJECTS_EVENT, markProjectsTabPending } from "@/lib/chat-tab-events";
+import { openFamiliarProjects } from "@/lib/familiar-projects-events";
 import { useDateTimePrefs, formatDate, formatClock } from "@/lib/datetime-format";
 import {
   cancelSystemBrowserUrlWindow,
@@ -68,6 +69,7 @@ import { useProjectFamiliars } from "@/lib/use-project-familiars";
 import { useProjects } from "@/lib/use-projects";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { BoardGateReview } from "./board-gate-review";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { caveAgenticRecommendations } from "@/lib/feature-flags";
 
@@ -94,13 +96,9 @@ const NEXT_MOVES: Record<CardLifecycle, LifecycleMove[]> = {
 };
 
 function openProjectsSurface() {
-  // Latch BEFORE the mode flip: a freshly-mounting ChatSurface consumes it on
-  // mount, so the Projects tab opens even when the event loses the race (cave-c2zf).
-  markProjectsTabPending();
-  window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
-  window.setTimeout(() => {
-    window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT));
-  }, 0);
+  // Familiar → Projects. The helper latches before the mode flip, so the page
+  // opens its Projects section even when the event loses the race (cave-c2zf).
+  openFamiliarProjects();
 }
 
 type Props = {
@@ -135,9 +133,11 @@ function TimeoutBadge({ runningSince, timeoutMs }: { runningSince?: string; time
   // Re-render once a minute so the relative "running for…" text advances — paused
   // while the tab is hidden, refreshed on return (see usePausablePoll).
   usePausablePoll(() => setTick((n) => n + 1), 60_000);
-  const text = formatTimeoutBadge(runningSince, timeoutMs, DEFAULT_TIMEOUT_MS);
+  const now = Date.now();
+  const timeout = timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const text = runningTimeoutBadge(runningSince, timeout, now);
   if (!text) return null;
-  const over = runningSince ? Date.now() - new Date(runningSince).getTime() > (timeoutMs ?? DEFAULT_TIMEOUT_MS) : false;
+  const over = runningSince ? now - new Date(runningSince).getTime() > timeout : false;
   return (
     <span className={`rounded border px-1.5 py-px text-[length:var(--text-2xs)] uppercase tracking-widest ${over ? "border-[color-mix(in_oklch,var(--color-danger)_40%,transparent)] bg-[color-mix(in_oklch,var(--color-danger)_10%,transparent)] text-[var(--color-danger)]" : "border-border bg-card text-muted-foreground"}`}>
       {text}
@@ -2110,6 +2110,7 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
             )}
           </div>
 
+          <BoardGateReview key={card.id + card.updatedAt} card={card} onSaved={onCardReplaced}/>
           <div className="board-drawer-meta-card">
             <h3 className="board-drawer-section-title">Properties</h3>
             <div className="board-drawer-grid-2">

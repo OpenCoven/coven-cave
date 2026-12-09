@@ -284,7 +284,7 @@ test("read-only chat carries the selected access into the unsent composer", asyn
   await expect(composer.locator("textarea")).toHaveValue("");
 });
 
-for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]] as const) {
+for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]] as const) {
   test(`chat entry surfaces fit and render in ${theme} ${mode}`, async ({ page }, testInfo) => {
     await seed(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -414,7 +414,7 @@ test("chat rail resizes with pointer and keyboard, persists, and keeps composer 
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(more).toBeFocused();
   await page.screenshot({ animations: "disabled", path: testInfo.outputPath("chat-minimal-dark.png") });
-  for (const [theme, mode] of [["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;

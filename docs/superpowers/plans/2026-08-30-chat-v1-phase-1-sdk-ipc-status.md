@@ -1,5 +1,7 @@
 # [Chat v1 P1] TypeScript Coven IPC discovery and health — verified status + implementation contract handoff
 
+> **Disposition, 2026-12-09:** Shipped. Status record for work in OpenCoven/sdk, outside this repository; its mirror issues #4818 and #4833 closed on 2026-09-09. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 > **Current refresh — 2026-09-04:** The SDK IPC implementation remains landed,
 > and `cave-p8qkk`, implementation child `cave-p8qkk.1`, Phase 0 prerequisite
 > `cave-bt9wx`, Phase 1 gate `cave-23nmv`, and Phase 1 epic `cave-fz01p` are

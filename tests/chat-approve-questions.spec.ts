@@ -281,7 +281,7 @@ test("questions remain readable in light mode, another theme, and a narrow pane"
   for (const appearance of [
     { theme: "coven", mode: "dark", width: 1280 },
     { theme: "coven", mode: "light", width: 1280 },
-    { theme: "tide", mode: "dark", width: 720 },
+    { theme: "claymorphism", mode: "dark", width: 720 },
   ]) {
     await page.setViewportSize({ width: appearance.width, height: 900 });
     await page.evaluate(({ theme, mode }) => {

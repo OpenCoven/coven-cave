@@ -1,3 +1,4 @@
+import { readRegistryResponse } from "./registry-response-deadline.ts";
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
 import * as registryFs from "node:fs/promises";
 import path from "node:path";
@@ -559,10 +560,7 @@ type CachedOpenClawSchemaBundle = {
   bundle: OpenClawSchemaBundle;
 };
 
-type OpenClawTrustAnchor = {
-  sequence: number;
-  payloadHash: string;
-};
+type OpenClawTrustAnchor = OpenClawRegistryCheckpoint;
 
 type LoadedOpenClawSchemaBundle = {
   bundle: OpenClawSchemaBundle;
@@ -798,16 +796,6 @@ function cacheLockFile(file: string): string {
   return `${file}.lock`;
 }
 
-function validTrustAnchor(value: unknown): value is OpenClawTrustAnchor {
-  return isRecord(value)
-    && Object.keys(value).length === 2
-    && typeof value.sequence === "number"
-    && Number.isSafeInteger(value.sequence)
-    && value.sequence >= BUILTIN_OPENCLAW_SCHEMA_BUNDLE.sequence
-    && typeof value.payloadHash === "string"
-    && OPENCLAW_SHA256_HEX.test(value.payloadHash);
-}
-
 async function readBoundedFile(file: string, maximumBytes: number): Promise<string | null> {
   let handle: Awaited<ReturnType<typeof registryFs.open>> | null = null;
   try {
@@ -827,7 +815,7 @@ async function readLegacyTrustAnchor(file: string): Promise<OpenClawTrustAnchor 
     const raw = await readBoundedFile(trustAnchorFile(file), 1024);
     if (raw === null) return null;
     const parsed = JSON.parse(raw) as unknown;
-    return validTrustAnchor(parsed) ? parsed : null;
+    return validRegistryCheckpoint(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -855,7 +843,7 @@ async function readJournalTrustAnchors(file: string): Promise<OpenClawTrustAncho
       }
       const raw = await readBoundedFile(path.join(/* turbopackIgnore: true */ trustAnchorJournalDir(file), entry.name), 1024);
       const parsed = raw === null ? null : JSON.parse(raw) as unknown;
-      const anchor = parsed && validTrustAnchor(parsed) ? parsed : null;
+      const anchor = parsed && validRegistryCheckpoint(parsed) ? parsed : null;
       if (
         !anchor
         || anchor.sequence !== Number(match[1])
@@ -973,7 +961,7 @@ async function writeTrustAnchor(
     const existing = raw === null ? null : JSON.parse(raw) as unknown;
     if (
       !existing
-      || !validTrustAnchor(existing)
+      || !validRegistryCheckpoint(existing)
       || existing.sequence !== anchor.sequence
       || existing.payloadHash !== anchor.payloadHash
     ) return false;
@@ -1401,44 +1389,23 @@ async function readOpenClawRegistryBody(response: Response): Promise<string> {
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
-async function fetchOpenClawSchemaBundle(
-  url: string,
-  fetchImpl: typeof fetch,
-): Promise<string> {
-  const controller = new AbortController();
-  let response: Response | undefined;
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  let timedOut = false;
-  const deadline = new Promise<never>((_, reject) => {
-    timeout = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-      void response?.body?.cancel().catch(() => undefined);
-      reject(new Error("OpenClaw registry refresh timed out"));
-    }, REFRESH_TIMEOUT_MS);
-  });
-  try {
-    return await Promise.race([
-      (async () => {
-        response = await fetchImpl(url, {
-          credentials: "omit",
-          redirect: "error",
-          headers: { accept: "application/json" },
-          signal: controller.signal,
-        });
-        if (
-          timedOut
-          || !response.ok
-          || response.redirected
-          || response.type === "opaqueredirect"
-        ) throw new Error("Untrusted OpenClaw registry response");
-        return readOpenClawRegistryBody(response);
-      })(),
-      deadline,
-    ]);
-  } finally {
-    if (timeout) clearTimeout(timeout);
-  }
+function fetchOpenClawSchemaBundle(url: string, fetchImpl: typeof fetch): Promise<string> {
+  return readRegistryResponse(
+    (signal) => fetchImpl(url, {
+      credentials: "omit",
+      redirect: "error",
+      headers: { accept: "application/json" },
+      signal,
+    }),
+    (response) => {
+      if (!response.ok || response.redirected || response.type === "opaqueredirect") {
+        throw new Error("Untrusted OpenClaw registry response");
+      }
+      return readOpenClawRegistryBody(response);
+    },
+    REFRESH_TIMEOUT_MS,
+    "OpenClaw registry refresh timed out",
+  );
 }
 
 const PACKAGED_URL = process.env.NEXT_PUBLIC_COVEN_OPENCLAW_SCHEMA_REGISTRY_URL;

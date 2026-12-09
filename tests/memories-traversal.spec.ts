@@ -31,7 +31,7 @@ test("Relations preserves reader traversal and clears it when the familiar scope
   await expect(page.locator(".grimoire-reader")).toContainText("Use the verified release checklist.");
   await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
 
-  for (const [mode, theme] of [["dark", "coven"], ["light", "coven"], ["dark", "tide"]]) {
+  for (const [mode, theme] of [["dark", "coven"], ["light", "coven"], ["dark", "claymorphism"]]) {
     await page.evaluate(({ mode, theme }) => {
       document.documentElement.dataset.mode = mode;
       document.documentElement.dataset.theme = theme;

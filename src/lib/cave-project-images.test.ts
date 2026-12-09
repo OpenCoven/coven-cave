@@ -7,15 +7,13 @@ globalThis.window = {
   removeEventListener: () => {},
 };
 
-// Map-backed fake IndexedDB driver with a write-failure toggle (simulates the
-// browser refusing a write — quota, private mode, etc.). Both active stores are
-// present because importing the project store transitively hydrates the
-// familiar store (shared size-cap constant).
-const idb = { projectAvatars: new Map(), familiarImages: new Map() };
+// Project image hydration only needs the project IndexedDB store.
+const idb = { projectAvatars: new Map() };
 let denyWrites = false;
 let denyDeletes = false;
 const fakeDriver = {
   async getAll(store) {
+    assert.equal(store, "projectAvatars");
     return Object.fromEntries(idb[store]);
   },
   async put(store, key, value) {

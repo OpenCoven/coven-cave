@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { seedChatAcrossProjects } from "./fixtures/chat-scope";
 import { measureThemeContrast } from "./fixtures/theme-contrast";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
@@ -74,17 +75,7 @@ async function boot(
   page: Page,
   opts: { mergedRef: { merged: boolean }; mergeCalls: unknown[]; viewerIsAuthor?: boolean; proposal?: string },
 ) {
-  await page.addInitScript(() => {
-    window.localStorage.setItem("cave:active-familiar", "nova");
-    // This session-list fixture browses across projects, independent of saved defaults.
-    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    window.localStorage.setItem("cave:familiar:nova:last-surface", "chat");
-    window.localStorage.setItem("cave:onboarding:dismissed", "1");
-    // Nav is minimized-by-default; keep it expanded so the sidebar thread
-    // titles are clickable (code-rail.spec idiom).
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3", "1");
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3.two-pane", "1");
-  });
+  await seedChatAcrossProjects(page, "nova");
   await page.route("**/api/familiars", (route) => route.fulfill({ json: FAMILIARS }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [SESSION] } }));
   await page.route("**/api/board**", (route) => route.fulfill({ json: { ok: true, cards: [] } }));
@@ -412,7 +403,7 @@ test.describe("github chat cards", () => {
     await expect(prCard.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
     await expect(prCard.getByRole("button", { name: "Request changes", exact: true })).toHaveCount(0);
     await expect(prCard).toContainText("GitHub doesn't let its author approve or request changes");
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "light"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "light"]]) {
       await page.evaluate(({ theme, mode }) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -459,7 +450,7 @@ test.describe("github chat cards", () => {
     await expect(instead).toBeEnabled();
     // Light, dark and a non-default theme: the reason stays readable and the
     // card keeps only the comment action in each.
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "light"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "light"]]) {
       await page.evaluate(({ theme, mode }) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;

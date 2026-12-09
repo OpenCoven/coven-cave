@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setupPreferenceDom } from "./testing/preference-dom.ts";
 import {
   READING_WIDTH_KEY,
   READING_WIDTH_VALUES,
@@ -10,27 +11,6 @@ import {
   applyReadingWidth,
 } from "./reading-width.ts";
 
-function setupDom() {
-  const store = new Map();
-  const props = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
-      removeItem: (k) => store.delete(k),
-    },
-  };
-  globalThis.document = {
-    documentElement: {
-      style: {
-        setProperty: (k, v) => props.set(k, v),
-        removeProperty: (k) => props.delete(k),
-      },
-    },
-  };
-  return { store, props };
-}
-
 test("normalize falls back to default for junk/unknown", () => {
   assert.equal(normalizeReadingWidth("narrow"), "narrow");
   assert.equal(normalizeReadingWidth("huge"), DEFAULT_READING_WIDTH);
@@ -38,7 +18,7 @@ test("normalize falls back to default for junk/unknown", () => {
 });
 
 test("apply(non-default) sets the var to the character-based measure and persists", () => {
-  const { store, props } = setupDom();
+  const { store, props } = setupPreferenceDom();
   applyReadingWidth("medium");
   assert.equal(props.get("--cave-reading-width"), READING_WIDTH_VALUES.medium);
   assert.equal(store.get(READING_WIDTH_KEY), "medium");
@@ -46,7 +26,7 @@ test("apply(non-default) sets the var to the character-based measure and persist
 });
 
 test("apply(default/full) removes the override so .cave-md fills its container", () => {
-  const { store, props } = setupDom();
+  const { store, props } = setupPreferenceDom();
   applyReadingWidth("narrow");
   applyReadingWidth("full");
   assert.equal(props.has("--cave-reading-width"), false);
@@ -54,7 +34,7 @@ test("apply(default/full) removes the override so .cave-md fills its container",
 });
 
 test("read returns default for unknown stored value", () => {
-  const { store } = setupDom();
+  const { store } = setupPreferenceDom();
   store.set(READING_WIDTH_KEY, "garbage");
   assert.equal(readReadingWidth(), DEFAULT_READING_WIDTH);
 });

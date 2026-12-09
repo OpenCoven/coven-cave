@@ -12,9 +12,7 @@ html[data-backdrop-on] .cave-chat-linear [data-empty-workspace] > .cave-chat-thr
 }
 
 @media (prefers-reduced-transparency: no-preference) {
-  html[data-backdrop-on] [data-empty-workspace],
-  html[data-backdrop-on] .chat-project-grid,
-  html[data-backdrop-on] .chat-project-pane {
+  html[data-backdrop-on] [data-empty-workspace] {
     background: transparent;
   }
 }

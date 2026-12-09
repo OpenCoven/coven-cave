@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { blockAfter } from "./ios-source-block.mjs";
 
 const read = (rel) => readFile(new URL(`../${rel}`, import.meta.url), "utf8");
 const iosRoot = "apps/ios/CovenCave/CovenCave";
@@ -22,19 +23,6 @@ assert.match(client, /if let notes \{ try c\.encode\(notes, forKey: \.notes\) \}
 // after `catch` it ran greedily into LATER functions — it passed while
 // setTaskNotes itself still reverted the whole array, because some other
 // mutation further down had the per-card call (cave-rlmot).
-function blockAfter(src, marker) {
-  const start = src.indexOf(marker);
-  if (start < 0) return null;
-  let depth = 0;
-  for (let i = start + marker.length - 1; i < src.length; i += 1) {
-    if (src[i] === "{") depth += 1;
-    else if (src[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return src.slice(start, i + 1);
-    }
-  }
-  return null;
-}
 const requestNotes = blockAfter(model, "func requestTaskNotes(_ card: BoardCard, _ notes: String) -> Task<Void, Never>? {");
 assert.ok(requestNotes, "requestTaskNotes should exist");
 assert.match(requestNotes, /applyTask\(id: card\.id\) \{ \$0\.notes = trimmed \}/, "requestTaskNotes should apply optimistically");

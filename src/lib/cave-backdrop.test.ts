@@ -304,7 +304,7 @@ assert.match(layer, /data-on=\{active \? "true" : "false"\}/, "the layer crossfa
 assert.match(layer, /useBackdropImageRevision\(\)/, "the mounted layer subscribes to image replacements");
 assert.match(
   layer,
-  /\[wantsAppImage, imageRevision\]/,
+  /useBackdropObjectUrl\(\{ scope: "app", enabled: wantsAppImage \}, imageRevision\)/,
   "the app image loads when app-enabled OR a familiar explicitly opted in (fallback), and reloads on byte replacement",
 );
 // Per-familiar switch semantics (cave-kf8p): explicit entry wins, image
@@ -368,9 +368,9 @@ assert.match(
   );
 }
 assert.match(
-  layer,
-  /URL\.revokeObjectURL\(urlRef\.current\)/,
-  "the layer revokes its previous object URL before replacing or clearing it",
+  lib,
+  /if \(urlRef\.current\) URL\.revokeObjectURL\(urlRef\.current\);\s*urlRef\.current = blob \? URL\.createObjectURL\(blob\)/,
+  "the backdrop URL owner revokes the previous object URL before replacing or clearing it",
 );
 assert.match(layer, /root\.dataset\.backdropOn = "1"/, "the frontmost-surface flag rides <html>");
 // Asserts the two scoping props, not the element's full shape. The trailing
@@ -435,6 +435,18 @@ assert.match(
   "no-blur engines get a near-opaque fill instead of see-through text",
 );
 
+assert.match(
+  layer,
+  /prefs\.style === "image" &&\n\s*\(prefs\.enabled \|\|/,
+  "the workspace image loads only with Image selected",
+);
+
+assert.match(
+  lib,
+  /if \(active && prefs\.style === "image" && prefs\.matchAccent && prefs\.accentSeed\) \{/,
+  "an image-sampled accent only drives the document for Image",
+);
+
 // Settings wiring: the Appearance section owns the controls.
 assert.match(settings, /<BackdropSettings \/>/, "Appearance renders the backdrop controls");
 assert.match(backdropSettings, /prepareBackdropImage\(file\)/, "picking an image downscales + derives the seed");
@@ -464,5 +476,61 @@ assert.match(
   assert.match(src, /style: "off",\n  familiars: \{\},/, "a fresh workspace starts with a static backdrop");
   assert.match(src, /style: central\.style,/, "readBackdropPrefs mirrors the central style");
 }
+
+assert.match(backdropSettings, /ariaLabel="Backdrop style"/, "the style picker is a labeled segmented control");
+assert.match(
+  backdropSettings,
+  /writeBackdropPrefs\(\{ style, enabled: true \}\);/,
+  "choosing an animation turns the backdrop on without needing an image",
+);
+assert.match(
+  backdropSettings,
+  /if \(prefs\.style === style && prefs\.enabled\) return;/,
+  "choosing the current animation again restores enablement after a concurrent clear",
+);
+assert.match(
+  backdropSettings,
+  /const imagePresent = readAppPreferences\(\)\.appearance\.backdrop\.image\.present;/,
+  "the Image selection uses the stored image-presence flag",
+);
+assert.match(
+  backdropSettings,
+  /writeBackdropPrefs\(\{ style, enabled: imagePresent \}\);/,
+  "switching to Image stays on only when a stored image exists",
+);
+assert.match(
+  backdropSettings,
+  /\{prefs\.style === "image" \? \(/,
+  "the image chooser and accent-match rows are image-style-only",
+);
+
+assert.match(
+  backdropSettings,
+  /if \(prefs\.style === "off" && !prefs\.enabled\) return;\n\s+writeBackdropPrefs\(\{ style, enabled: false \}\);/,
+  "choosing Off disables the backdrop without discarding the stored image or accent seed",
+);
+assert.match(
+  backdropSettings,
+  /announce\("Backdrop off\."\);/,
+  "turning the backdrop off is announced",
+);
+
+assert.match(lib, /if \(next\.style === "off"\) next\.enabled = false;/, "the backdrop write path keeps Off disabled");
+assert.match(
+  bootScript,
+  /backdropEnabled && backdropStyle === "image" && backdropPrefs\.matchAccent !== false/,
+  "the pre-paint sampled-accent branch is image-style-only, matching applyBackdropToDocument's guard",
+);
+
+// Familiar Look only promises the workspace image when Image is selected.
+const lookTab = await readFile(
+  new URL("../components/familiar-studio-look-tab.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(
+  lookTab,
+  /: prefs\.style === "image" && appImagePresent/,
+  "the 'app backdrop image is used' note requires the image style — an app set to Off shows tint-only copy",
+);
 
 console.log("cave-backdrop.test.ts: ok");

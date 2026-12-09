@@ -67,7 +67,15 @@ assert.doesNotMatch(
 // standalone shell derives its rows from the SAME registry the workspace uses
 // rather than hard-coding a second list.
 assert.doesNotMatch(shell, /NavSectionTabs/, "the retired section switcher is not resurrected here");
-assert.match(shell, /VISIBLE_WORKSPACE_NAV_ITEMS/, "standalone sidebar rows come from the shared navigation registry");
+// Same list, same order as the workspace rail: both read sidebarDestinations().
+// Reading VISIBLE_WORKSPACE_NAV_ITEMS here listed Explore as Memories, Browser,
+// Canvas while every workspace page showed Browser, Canvas, Memories (#6724).
+assert.match(
+  shell,
+  /import \{ sidebarDestinations \} from "@\/lib\/workspace-destination-policy";/,
+  "standalone sidebar rows come from the workspace rail's own destination list",
+);
+assert.doesNotMatch(shell, /VISIBLE_WORKSPACE_NAV_ITEMS/, "the standalone rail no longer keeps its own ordering");
 
 // Settings, Dashboard and Analytics render THIS rail, not the workspace's, so
 // anything the workspace rail leads with and this one lacks reads as a
@@ -83,8 +91,34 @@ assert.match(shell, /rail-header__new-label[^>]*>\s*New chat\s*</, "with the sam
 assert.match(shell, /import Link from "next\/link";/, "the standalone control uses Next Link");
 assert.match(
   shell,
-  /<Link\s+className="rail-header__new focus-ring"\s+href="\/\?mode=chat"\s+title="New chat">[\s\S]*?<span className="rail-header__new-label">New chat<\/span>[\s\S]*?<\/Link>/,
-  "the standalone control preserves its link destination, styling, title, and accessible label",
+  /<Link\s+className="rail-header__new focus-ring"\s+href="\/\?mode=chat"\s+title=\{platformizeHint\("New chat \(⌘N\)", keys\)\}>[\s\S]*?<span className="rail-header__new-label">New chat<\/span>[\s\S]*?<\/Link>/,
+  "the standalone control preserves its link destination, styling, shortcut title, and accessible label",
+);
+// The same header box as SidebarRailHeader, not a lookalike: the control sat
+// outside .rail-header, so it rode higher than the workspace's and touched the
+// Workspace heading, and it had no ⌘N hint (#6724).
+assert.match(
+  shell,
+  /<div className="rail-header">\s*<div className="rail-header__actions">\s*<Link\s+className="rail-header__new focus-ring"/,
+  "New chat sits in the same .rail-header box the workspace rail uses",
+);
+assert.match(
+  shell,
+  /<kbd className="rail-header__new-kbd">\{platformizeHint\("⌘N", keys\)\}<\/kbd>/,
+  "with the same ⌘N hint",
+);
+assert.doesNotMatch(shell, /sidebar-minimal__new/, "the lookalike padding wrapper is gone");
+assert.doesNotMatch(
+  await source("styles/sidebar-minimal/sidebar-sections.css"),
+  /\.sidebar-minimal__new/,
+  "…and so is its stylesheet rule",
+);
+// The hint has to be true here too: on a standalone route ⌘N opens a new chat
+// in the workspace, the destination the button itself links to.
+assert.match(
+  shell,
+  /event\.key\.toLowerCase\(\) === "n"[\s\S]{0,200}router\.push\("\/\?mode=chat"\)/,
+  "⌘N on a standalone route opens a new chat",
 );
 assert.doesNotMatch(shell, /<a\b[^>]*\bhref="\/\?mode=chat"/, "New chat is not a raw same-origin anchor");
 

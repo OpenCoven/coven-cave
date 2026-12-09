@@ -47,22 +47,6 @@ function pending<T>(): Promise<T> {
   return new Promise<T>(() => {});
 }
 
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve(value: T): void;
-  reject(error: unknown): void;
-};
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((onResolve, onReject) => {
-    resolve = onResolve;
-    reject = onReject;
-  });
-  return { promise, resolve, reject };
-}
-
 function context(
   familiarId: string,
   memoryEntries: SurfaceMemoryEntry[] = [],
@@ -325,7 +309,7 @@ describe("mutation revalidation keeps the selected inspector usable", () => {
   // and usable, and the failure is surfaced rather than swallowed.
   test("Navigator keeps the step sheet open and usable when lane revalidation fails", async () => {
     const initial = card("card-focus", "Hold the course");
-    const refresh = deferred<Response>();
+    const refresh = Promise.withResolvers<Response>();
     let boardReads = 0;
     globalThis.fetch = vi.fn(async (input, init) => {
       const url = String(input);

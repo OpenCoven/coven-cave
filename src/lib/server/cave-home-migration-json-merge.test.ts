@@ -318,7 +318,7 @@ try {
     const legacy = createDefaultPreferences(true);
     legacy.revision = 2;
     legacy.updatedAt = "2026-01-01T00:00:00Z";
-    legacy.appearance.theme.id = "tide";
+    legacy.appearance.theme.id = "claymorphism";
     legacy.appearance.theme.selectionRevision = 9;
     legacy.appearance.theme.updatedAt = "2026-04-01T00:00:00Z";
     const canonical = createDefaultPreferences(true);
@@ -328,7 +328,7 @@ try {
     await writeFile(path.join(cave, "preferences.json"), JSON.stringify(canonical));
     await migrateCaveHome({ createSymlink: denySymlink });
     const merged = await json(path.join(cave, "preferences.json"));
-    assert.equal(merged.appearance.theme.id, "tide", "newer independent theme selection wins");
+    assert.equal(merged.appearance.theme.id, "claymorphism", "newer independent theme selection wins");
     assert.equal(merged.revision, 9);
   }
 

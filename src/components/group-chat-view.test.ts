@@ -476,7 +476,7 @@ test("Group surface follows the design handoff: SurfaceRail covens + details dra
   // commit on blur through the same saveGroups path — they moved out of a
   // strip above the transcript and into the toggled inspector, so the
   // transcript no longer pays vertical space for fields read rarely.
-  assert.match(view, /setGroupDetails\(group, patch, nowIso\(\)\)/, "details commits go through the pure helper");
+  assert.match(view, /onCommitDetails=\{\(patch\) => commitGroupText\(patch, "Coven details saved\."\)\}/, "the inspector uses the shared commit path and details announcement");
   assert.match(view, /if \(next === group\) return;/, "an untouched blur neither persists nor reorders the rail");
   assert.match(inspector, /placeholder="What is this coven about\?"/, "subject field uses the handoff placeholder");
   assert.match(
@@ -511,8 +511,8 @@ test("Group chat shows a shared, editable topic and goal (cave-o1za)", () => {
   // The brief lives on the local group model and commits on blur through the
   // same saveGroups path as every other group mutation, with the same no-op
   // guard so an untouched blur neither persists nor reorders the rail.
-  assert.match(view, /setGroupTopicGoal\(group, patch, nowIso\(\)\)/, "topic/goal commits route through the pure helper");
-  assert.match(view, /announce\("Conversation brief saved\."\)/, "a topic/goal commit is announced");
+  assert.match(view, /setGroupText\(group, patch, nowIso\(\)\)/, "text commits route through the pure helper");
+  assert.match(view, /commitGroupText\(\{ topic: event\.target\.value \}, "Conversation brief saved\."\)/, "the brief retains its announcement");
   // Two always-visible, labelled fields in the surface (not the inspector).
   assert.match(view, /className="coven-tab__brief"/, "the shared brief strip renders in the group surface");
   assert.match(view, /placeholder="Add a shared topic…"/, "topic field uses an intent-forward placeholder");

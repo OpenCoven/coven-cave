@@ -91,7 +91,7 @@ export type CaveBackdropPreferences = {
   intensity: number;
   matchAccent: boolean;
   accentSeed: CaveBackdropAccentSeed | null;
-  /** Which visual fills the layer: the stored image or the Blaze effect. */
+  /** The selected workspace backdrop style. */
   style: CaveBackdropStyle;
   /** Explicit per-familiar enablement (cave-kf8p); absent id = image-presence default. */
   familiars: Record<string, boolean>;
@@ -318,7 +318,7 @@ type UnknownRecord = Record<string, unknown>;
 
 const LEGACY_THEME_RENAME: Record<string, CaveThemeId> = {
   "mood-c": "coven",
-  sky: "tide",
+  sky: "coven",
   orchid: "coven",
   midnight: "slate",
   openai: "codex",
@@ -331,6 +331,12 @@ const LEGACY_THEME_RENAME: Record<string, CaveThemeId> = {
   beacon: "coven",
   trucker: "coven",
   meatseeks: "coven",
+  // Retired 7 December 2026 (#6724): a saved pick falls back to the default.
+  tide: "coven",
+  "pastel-dreams": "coven",
+  snow: "coven",
+  contrast: "coven",
+  solstice: "coven",
 };
 
 const THEME_ID_SET = new Set<string>([...THEME_IDS, "custom"]);
@@ -571,7 +577,7 @@ export function normalizeCavePreferences(input: unknown): CavePreferences {
       backdrop: {
         // The explicit "off" style always reads back disabled — a stale or
         // hand-edited {style:"off", enabled:true} would otherwise paint an
-        // empty scrim (no image fetch, no Blaze) over every surface.
+        // empty scrim over every surface.
         enabled: backdrop.enabled === true && backdropStyle !== "off",
         intensity: typeof backdrop.intensity === "number" && Number.isFinite(backdrop.intensity)
           ? Math.min(100, Math.max(0, backdrop.intensity)) : 50,
@@ -640,28 +646,14 @@ function strictVoicePreferenceId(value: unknown, path: string): string {
   return normalized;
 }
 
-function strictTokens(value: unknown, path: string): Record<string, string> {
-  const input = strictRecord(value, path);
-  const entries = Object.entries(input);
-  if (entries.length > MAX_THEME_TOKENS) fail(path, `may contain at most ${MAX_THEME_TOKENS} tokens`);
-  const output: Record<string, string> = {};
-  for (const [name, token] of entries) {
-    if (!name.startsWith("--") || !CSS_VAR_RE.test(name)) fail(`${path}.${name}`, "is not a CSS variable name");
-    if (typeof token !== "string" || token.length > MAX_CSS_VALUE_LENGTH) {
-      fail(`${path}.${name}`, `must be a string of at most ${MAX_CSS_VALUE_LENGTH} characters`);
-    }
-    output[name] = token;
-  }
-  return output;
-}
-
-function strictCssGroup(value: unknown, path: string): Record<string, string> {
-  const input = strictRecord(value, path);
-  const entries = Object.entries(input);
-  if (entries.length > MAX_THEME_TOKENS) fail(path, `may contain at most ${MAX_THEME_TOKENS} variables`);
+function strictCssGroup(value: unknown, path: string, kind: "tokens" | "variables"): Record<string, string> {
+  const entries = Object.entries(strictRecord(value, path));
+  if (entries.length > MAX_THEME_TOKENS) fail(path, `may contain at most ${MAX_THEME_TOKENS} ${kind}`);
   const output: Record<string, string> = {};
   for (const [name, cssValue] of entries) {
-    if (!CSS_VAR_RE.test(name)) fail(`${path}.${name}`, "is not a CSS variable name");
+    if (!CSS_VAR_RE.test(name) || (kind === "tokens" && !name.startsWith("--"))) {
+      fail(`${path}.${name}`, "is not a CSS variable name");
+    }
     if (typeof cssValue !== "string" || cssValue.length > MAX_CSS_VALUE_LENGTH) {
       fail(`${path}.${name}`, `must be a string of at most ${MAX_CSS_VALUE_LENGTH} characters`);
     }
@@ -681,7 +673,7 @@ function strictCustomTheme(value: unknown, path: string): CustomThemeData | null
   assertAllowedKeys(cssVars, ["theme", "light", "dark"], `${path}.cssVars`);
   const result: CustomThemeData["cssVars"] = {};
   for (const group of ["theme", "light", "dark"] as const) {
-    if (Object.hasOwn(cssVars, group)) result[group] = strictCssGroup(cssVars[group], `${path}.cssVars.${group}`);
+    if (Object.hasOwn(cssVars, group)) result[group] = strictCssGroup(cssVars[group], `${path}.cssVars.${group}`, "variables");
   }
   if (Object.keys(result).length === 0) fail(`${path}.cssVars`, "must contain a theme, light, or dark group");
   return { name: input.name.trim(), cssVars: result };
@@ -732,7 +724,7 @@ export function validatePreferencesPatch(value: unknown): CavePreferencesPatch {
         themePatch.resolvedMode = strictChoice(theme.resolvedMode, MODES, "appearance.theme.resolvedMode");
       }
       if (Object.hasOwn(theme, "custom")) themePatch.custom = strictCustomTheme(theme.custom, "appearance.theme.custom");
-      if (Object.hasOwn(theme, "tokens")) themePatch.tokens = strictTokens(theme.tokens, "appearance.theme.tokens");
+      if (Object.hasOwn(theme, "tokens")) themePatch.tokens = strictCssGroup(theme.tokens, "appearance.theme.tokens", "tokens");
       next.theme = themePatch;
     }
 

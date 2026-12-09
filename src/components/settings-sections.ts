@@ -1,8 +1,4 @@
-// Settings section catalog — the navigable sections plus the metadata the
-// per-section overview header renders (accent, one-line description, and a short
-// "what's in here" highlight strip). Kept in its own module so the shell nav and
-// the SettingsOverview header share one source of truth.
-//
+// The Settings navigation, section headers, and search share this catalog.
 export type Section =
   | "profile"
   | "general"
@@ -33,18 +29,6 @@ export const SECTIONS: SectionMeta[] = [
   { id: "appearance", label: "Appearance", icon: "ph:paint-brush", description: "Theme, typography, and reading controls.", accent: "#ff9fb5" },
   { id: "about", label: "About", icon: "ph:info", description: "Version, updates, and project links.", accent: "#b8d8ff" },
 ];
-
-export const SECTION_HIGHLIGHTS: Record<Section, string[]> = {
-  profile: ["Identity & pronouns", "Context & personality", "Portrait & links"],
-  general: ["Workspace path", "Installed capabilities", "Encrypted backup"],
-  voice: ["Provider readiness", "Voices & models", "New familiar defaults"],
-  "local-models": ["Server status", "Addresses", "Tool-capable models"],
-  daemon: ["Runtime health", "Local/hub routing", "Socket & version"],
-  mobile: ["Mobile mode", "Tailscale handoff", "Native iOS guide"],
-  "client-access": ["Pending requests", "Scoped credentials", "Revocation history"],
-  appearance: ["Theme & colors", "Typography", "Reading comfort"],
-  about: ["App version", "Tool updates", "Project links"],
-};
 
 export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   // One entry per destination, never one per control: `section` + `group` is the

@@ -51,10 +51,10 @@ test("reference rail keeps named navigation and accessible compact navigation at
   await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
   await expectExpandedRail(nav);
 
-  for (const appearance of ["light", "tide", "dark"]) {
+  for (const appearance of ["light", "claymorphism", "dark"]) {
     await page.evaluate((appearance) => {
       document.documentElement.dataset.mode = appearance === "light" ? "light" : "dark";
-      document.documentElement.dataset.theme = appearance === "tide" ? "tide" : "coven";
+      document.documentElement.dataset.theme = appearance === "claymorphism" ? "claymorphism" : "coven";
     }, appearance);
     await page.setViewportSize({ width: 1024, height: 768 });
     await expectExpandedRail(nav);
@@ -176,10 +176,10 @@ test("collapsed rail sits one step below the panel floor in dark, light and a no
     };
   });
 
-  for (const appearance of ["dark", "light", "tide"]) {
+  for (const appearance of ["dark", "light", "claymorphism"]) {
     await page.evaluate((appearance) => {
       document.documentElement.dataset.mode = appearance === "light" ? "light" : "dark";
-      document.documentElement.dataset.theme = appearance === "tide" ? "tide" : "coven";
+      document.documentElement.dataset.theme = appearance === "claymorphism" ? "claymorphism" : "coven";
     }, appearance);
     await expect(page.locator(".shell-nav-panel")).toBeVisible();
     await page.screenshot({ path: test.info().outputPath(`rail-expanded-${appearance}.png`) });

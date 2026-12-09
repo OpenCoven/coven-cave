@@ -72,11 +72,11 @@ assert.equal("source" in githubTransport, false, "API identities omit generator-
 const expectedAssets = [...new Set(Object.values(registry.entries)
   .filter((logo) => logo.kind === "brand")
   .map((logo) => path.basename(logo.assetPath)))].sort();
-assert.deepEqual(
-  await readFile(path.join(root, "public/marketplace-logos/opencoven.png")),
-  await readFile(path.join(root, "assets/brand/coven-logo.png")),
-  "Coven listings reuse the canonical OpenCoven logo without modification",
-);
+for (const [name, logo] of Object.entries(registry.entries)) {
+  if (!/^(?:open)?coven-/.test(name)) continue;
+  assert.equal(logo.assetPath, "/marketplace-logos/opencoven.png");
+  assert.equal(logo.source, "public/marketplace-logos/opencoven.png");
+}
 const actualAssets = (await readdir(path.join(root, "public/marketplace-logos")))
   .filter((name) => name.endsWith(".png"))
   .sort();

@@ -18,6 +18,7 @@
 // The emitted manifest must always satisfy validateWikiManifest from
 // src/lib/covenwiki-regen.ts — the Phase 3 regen hook consumes it as-is.
 
+import { asciiSlug } from "./ascii-slug.ts";
 import type { WikiManifest, WikiNavNode, WikiPageEntry } from "./covenwiki-regen.ts";
 
 export const MANIFEST_SCHEMA_VERSION = "1.0";
@@ -52,10 +53,7 @@ export function scaleForInventory(fileCount: number): Scale {
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function slugify(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  const slug = asciiSlug(name);
   return slug || "wiki";
 }
 

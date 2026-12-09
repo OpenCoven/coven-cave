@@ -6,9 +6,10 @@ import path from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import { runInNewContext } from "node:vm";
 
-const previousHome = process.env.HOME;
+const originalHomes = { COVEN_HOME: process.env.COVEN_HOME, COVEN_CAVE_HOME: process.env.COVEN_CAVE_HOME };
 const tempHome = await mkdtemp(path.join(process.cwd(), ".cave-config-test-"));
-process.env.HOME = tempHome;
+process.env.COVEN_HOME = path.join(tempHome, ".coven");
+delete process.env.COVEN_CAVE_HOME;
 
 const config = await import("./cave-config.ts");
 const conversations = await import("./cave-conversations.ts");
@@ -1280,8 +1281,10 @@ try {
   cfg = await config.loadConfig();
   assert.equal(cfg.familiars.nova, undefined);
 } finally {
-  if (previousHome === undefined) delete process.env.HOME;
-  else process.env.HOME = previousHome;
+  for (const [key, value] of Object.entries(originalHomes)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
   await rm(tempHome, { recursive: true, force: true });
 }
 
