@@ -771,6 +771,7 @@ export const SUITES = {
     "src/components/acting-familiar-gate.test.ts",
     "src/components/shell-chrome-revamp.test.ts",
     "src/components/shell-inset-layout.test.ts",
+    "src/components/familiar-column-corners.test.ts",
     "src/components/sidebar-footer.test.ts",
     "src/components/sidepanel-badges.test.ts",
     "src/components/sidepanel-nav-peek.test.ts",

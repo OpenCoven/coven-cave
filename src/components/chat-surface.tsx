@@ -546,7 +546,7 @@ export function ChatSurface({
   };
 
   const sectionHeader = (
-    <div data-section={scope} className="chat-scope-tabs chat-scope-tabs--minimal flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4">
+    <div className="chat-scope-tabs chat-scope-tabs--minimal flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4" data-section={scope}>
       {/* Mobile route to the thread list. Rendered on every viewport and
           hidden by CSS above 1024px, where the docked rail and its spine
           take over — one breakpoint, declared in the same stylesheet as
