@@ -1035,7 +1035,7 @@ assert.doesNotMatch(
   "ChatSurface must not regrow a code-surface branch",
 );
 assert.match(chatSurface, /hideThreadRail = false/, "ChatSurface's docked thread rail is driven only by hideThreadRail");
-assert.match(chatSurface, /\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}/, "Chat keeps Projects as its second primary tab");
+assert.doesNotMatch(chatSurface, /\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}/, "Chat has no Projects tab: it is a section of the Familiar page (#6731)");
 // The Code room and its rail swap are retired (cave-fh9so): one sidebar always,
 // with the chat surface docking its own threads rail beside the conversation.
 assert.match(

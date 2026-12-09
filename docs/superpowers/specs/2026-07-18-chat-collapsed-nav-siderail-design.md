@@ -1,5 +1,7 @@
 # Chat collapsed navigation and persistent siderail design
 
+> **Disposition, 2026-12-09:** Shipped. Separate Chats siderail shipped, then was replaced two days later by the contextual sidebar design; its action-menu file is gone. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Date:** 2026-07-18
 **Status:** Approved specification; implementation planned
 **Bead:** `cave-0oqu`
