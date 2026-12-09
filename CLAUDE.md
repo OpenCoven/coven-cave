@@ -53,8 +53,10 @@ The documented policy is:
   Sign when possible; do not treat an unsigned commit as a blocker.
 - Branches do **not** need to be up to date with `main` (`strict: false`).
   Rebase your own branch only for a real conflict or needed base changes.
-- `CodeQL` can run through GitHub default setup but is advisory, not the
-  documented required context. A neutral conclusion is not a failure.
+- `CodeQL` runs from `.github/workflows/codeql.yml`: JavaScript/TypeScript and
+  Actions on pull requests, all five languages on `main` and weekly (#6808).
+  It is advisory, not the documented required context. A neutral conclusion
+  is not a failure.
 - Force-pushes and deletion of `main` are blocked. Ruleset `19123333` is
   disabled; classic branch protection is the active enforcement layer.
 
