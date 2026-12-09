@@ -383,6 +383,48 @@
   .chat-list-group-tabs > button { flex: 1; }
 }
 
+/* ── Phone toolbar (#6776) ─────────────────────────────────────────────────
+   One line is the desktop reading path. At phone width it ran 120px past the
+   viewport, so Sort could not be reached and the filter field was squeezed
+   until its placeholder was cut. The bar wraps instead, in source order so
+   focus order still matches what is on screen: search and global search, then
+   the status filters on a row that scrolls sideways, then view options,
+   Select and Sort. */
+@media (max-width: 767px) {
+  .chat-sessions-toolbar {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  .chat-sessions-toolbar > .chat-list-search-control {
+    flex: 1 1 0;
+    max-width: none;
+  }
+  .chat-sessions-toolbar > .chat-sessions-status {
+    flex: 1 1 100%;
+    gap: var(--space-1);
+    scrollbar-width: none;
+  }
+  .chat-sessions-toolbar > .chat-sessions-status::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Touch sizing for the list's own controls. Desktop density is unchanged. */
+@media (hover: none) and (pointer: coarse) {
+  .chat-list-group-tabs > button,
+  .chat-sessions-toolbar .ui-btn,
+  .chat-sessions-toolbar .ui-icon-btn {
+    min-height: var(--touch-target);
+  }
+  .chat-sessions-toolbar .ui-icon-btn {
+    min-width: var(--touch-target);
+  }
+  .chat-sessions-toolbar .chat-status-chip {
+    flex: none;
+    padding-inline: var(--space-3);
+  }
+}
+
 @media (max-width: 767px) {
   .chat-list-layout { container: phone-chat-list / size; }
 
