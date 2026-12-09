@@ -25,6 +25,10 @@ import {
   groupDegradedByCause,
   repairModel,
   statusFilterUseful,
+  withFreshness,
+  msUntilStale,
+  shouldRevalidate,
+  REVALIDATE_INTERVAL_MS,
 } from "./weave-rail.ts";
 import { makeThreadsMeta, okEnvelope, blockedEnvelope } from "./threads-read.ts";
 import type { DegradedFamiliarView, TensionView, ThreadsMeta, WeaveDetail, WeaveSummary } from "./threads-read.ts";
@@ -410,6 +414,80 @@ describe("degraded familiar repair — one cause, one fix path (#6744)", () => {
     };
     assert.equal(statusFilterUseful([coherent]), false, "all healthy: one bucket");
     assert.equal(statusFilterUseful([coherent, other]), true);
+  });
+});
+
+describe("freshness over time — the stale banner does not wait for a fetch (#6745)", () => {
+  const observedAt = new Date("2026-07-15T09:00:00Z");
+  const fresh = () =>
+    surfaceStateFromPayload<string[]>(
+      okEnvelope(["w"], makeThreadsMeta({ adapter: "daemon", sourceCursor: "c", verified: true, observedAt, ttlMs: 30_000 })),
+      observedAt,
+    );
+
+  it("R9: a ready state gains the stale banner once the clock passes staleAfter", () => {
+    const state = fresh();
+    assert.equal(state.kind, "ready");
+    assert.equal(withFreshness(state, new Date(observedAt.getTime() + 29_000)).kind, "ready");
+    assert.deepEqual(
+      (withFreshness(state, new Date(observedAt.getTime() + 29_000)) as { banners: unknown[] }).banners,
+      [],
+    );
+    const later = withFreshness(state, new Date(observedAt.getTime() + 31_000));
+    assert.equal(later.kind, "ready");
+    assert.deepEqual(
+      later.kind === "ready" ? later.banners.map((b) => b.kind) : [],
+      ["stale"],
+    );
+    assert.equal(decisionsEnabled(later), false, "decisions stay off while stale");
+  });
+
+  it("keeps the fixture banner and never removes one the payload earned", () => {
+    const fixtures = surfaceStateFromPayload<string[]>(
+      okEnvelope(["w"], makeThreadsMeta({ adapter: "fixtures", sourceCursor: "c", verified: true, observedAt, ttlMs: 30_000 })),
+      observedAt,
+    );
+    const later = withFreshness(fixtures, new Date(observedAt.getTime() + 60_000));
+    assert.deepEqual(later.kind === "ready" ? later.banners.map((b) => b.kind) : [], ["fixture-data", "stale"]);
+  });
+
+  it("leaves loading and blocked states untouched", () => {
+    assert.deepEqual(withFreshness({ kind: "loading" }, observedAt), { kind: "loading" });
+    const blocked = surfaceStateFromPayload<string[]>({ nope: true }, observedAt);
+    assert.equal(withFreshness(blocked, observedAt), blocked);
+  });
+
+  it("reports the time left before staleness, or null when there is none to wait for", () => {
+    const state = fresh();
+    assert.equal(msUntilStale(state, new Date(observedAt.getTime() + 10_000)), 20_000);
+    assert.equal(msUntilStale(state, new Date(observedAt.getTime() + 40_000)), 0);
+    assert.equal(msUntilStale({ kind: "loading" }, observedAt), null);
+  });
+
+  it("revalidates only while visible, when stale or past the interval, and never twice at once", () => {
+    const state = fresh();
+    const at = (ms: number) => new Date(observedAt.getTime() + ms);
+    const base = { state, lastAttemptAt: observedAt.getTime(), visible: true, inFlight: false };
+    assert.equal(shouldRevalidate({ ...base, now: at(10_000) }), false, "fresh and recent");
+    assert.equal(shouldRevalidate({ ...base, now: at(30_001) }), true, "stale");
+    assert.equal(shouldRevalidate({ ...base, now: at(30_001), visible: false }), false, "hidden tab");
+    assert.equal(shouldRevalidate({ ...base, now: at(30_001), inFlight: true }), false, "already reading");
+    const longLived = surfaceStateFromPayload<string[]>(
+      okEnvelope(["w"], makeThreadsMeta({ adapter: "daemon", sourceCursor: "c", verified: true, observedAt, ttlMs: 10 * 60_000 })),
+      observedAt,
+    );
+    assert.equal(shouldRevalidate({ ...base, state: longLived, now: at(REVALIDATE_INTERVAL_MS) }), true, "interval");
+    assert.equal(shouldRevalidate({ ...base, state: { kind: "loading" }, now: at(REVALIDATE_INTERVAL_MS) }), false, "a first read is not a revalidation");
+    const alreadyStale = surfaceStateFromPayload<string[]>(
+      okEnvelope(["w"], makeThreadsMeta({ adapter: "daemon", sourceCursor: "c", verified: true, observedAt, ttlMs: 0 })),
+      observedAt,
+    );
+    assert.equal(
+      shouldRevalidate({ ...base, state: alreadyStale, now: at(1_000), lastAttemptAt: observedAt.getTime() }),
+      false,
+      "a source that answers stale is not re-read in a tight loop",
+    );
+    assert.equal(shouldRevalidate({ ...base, state: alreadyStale, now: at(5_000) }), true);
   });
 });
 
