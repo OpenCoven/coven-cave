@@ -33,6 +33,8 @@ import {
   weavesQuery,
   weavesHrefFrom,
   matchesScope,
+  inFamiliarScope,
+  familiarScopeLabel,
   rankRailEntries,
   scopeForTally,
   searchMatchHint,
@@ -506,17 +508,17 @@ describe("freshness over time — the stale banner does not wait for a fetch (#6
 });
 
 describe("Weaves URL state — selection, scope and view survive a reload (#6746)", () => {
-  const empty = { selection: null, thread: null, scope: { query: "", familiar: null, status: null }, view: "map" } as const;
+  const empty = { selection: null, thread: null, scope: { query: "", status: null }, view: "map" } as const;
 
   it("round-trips a weave, its open thread, the scope and the list view", () => {
     const state = {
       selection: { kind: "weave", id: "w nova/1" },
       thread: "memory-binding",
-      scope: { query: "MEMORY", familiar: "nova", status: "attention" },
+      scope: { query: "MEMORY", status: "attention" },
       view: "list",
     } as const;
     const query = weavesQuery(state);
-    assert.equal(query, "?weave=w+nova%2F1&thread=memory-binding&q=MEMORY&familiar=nova&status=attention&view=list");
+    assert.equal(query, "?weave=w+nova%2F1&thread=memory-binding&q=MEMORY&status=attention&view=list");
     assert.deepEqual(parseWeavesQuery(query), state);
   });
 
@@ -636,9 +638,8 @@ describe("rail triage — search, one severity order, tallies that scope (#6748)
         continue;
       }
       assert.ok(next, tally.key);
-      // a tally clears search and familiar, or its count would not match the list
+      // a tally clears search, or its count would not match the list
       assert.equal(next.query, "");
-      assert.equal(next.familiar, null);
       assert.equal(entries.filter((e) => matchesScope(e, next)).length, tally.value, tally.key);
     }
     assert.equal(scopeForTally("clear")?.status, null, "all clear shows everything");
@@ -747,5 +748,40 @@ describe("batched weave audit — one read, each thread judged on its own (#6750
       assert.equal(state?.kind === "blocked" ? state.why : null, "daemon-unreachable");
     }
     assert.equal(auditStatesFromBatch({ nonsense: true }, ["a"], FRESH).get("a")?.kind, "blocked", "R8: no envelope, blocked");
+  });
+});
+
+describe("Weaves follows the global familiar selection", () => {
+  const summary = (familiarId: string, coherence: WeaveSummary["coherence"]): WeaveSummary => ({
+    id: `w-${familiarId}`,
+    familiarId,
+    threadCount: 1,
+    tensionRollup: UNKNOWN,
+    coherence,
+    degradedSurfaces: [],
+    weaveHash: "ab12cd34",
+  });
+  const ward = (familiarId: string): DegradedFamiliarView => ({
+    kind: "degraded-familiar",
+    familiarId,
+    reason: "ward-config-unparseable",
+    error: "retired [protected].invariants remnant",
+  });
+  const entries = [summary("amy", "coherent"), summary("bo", "degraded"), ward("zed")];
+
+  it("an empty selection is all familiars", () => {
+    assert.equal(entries.filter((e) => inFamiliarScope(e, [])).length, entries.length);
+    assert.equal(familiarScopeLabel([]), "All familiars");
+  });
+
+  it("a selection keeps only its familiars, unreadable ones included", () => {
+    assert.deepEqual(entries.filter((e) => inFamiliarScope(e, ["bo", "zed"])).map((e) => e.familiarId), ["bo", "zed"]);
+    assert.equal(familiarScopeLabel(["bo"]), "bo");
+    assert.equal(familiarScopeLabel(["bo", "zed"]), "bo and zed");
+    assert.equal(familiarScopeLabel(["amy", "bo", "zed"]), "3 familiars");
+  });
+
+  it("an old ?familiar= link is ignored, not applied as a hidden filter", () => {
+    assert.deepEqual(parseWeavesQuery("?familiar=nova").scope, { query: "", status: null });
   });
 });
