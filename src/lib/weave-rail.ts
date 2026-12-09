@@ -424,12 +424,32 @@ export function sortWeavesWorstFirst(weaves: WeaveSummary[]): WeaveSummary[] {
   return rankRailEntries(weaves);
 }
 
-export type WeaveScope = { query: string; familiar: string | null; status: WeaveStatus | null };
+/**
+ * The rail's own scope: search and status. Which familiars it covers is not
+ * part of it: Weaves follows the workspace's global familiar selection
+ * (`inFamiliarScope`), the same one Chat and the title bar use.
+ */
+export type WeaveScope = { query: string; status: WeaveStatus | null };
 
-export const ALL_WEAVES_SCOPE: WeaveScope = { query: "", familiar: null, status: null };
+export const ALL_WEAVES_SCOPE: WeaveScope = { query: "", status: null };
+
+/**
+ * Is this entry one of the globally selected familiars? An empty selection is
+ * "All familiars". Applied before tallies, ranking and the default selection,
+ * so every count on the page describes the rows the rail can show.
+ */
+export function inFamiliarScope(entry: WeaveListEntry, familiarIds: readonly string[]): boolean {
+  return familiarIds.length === 0 || familiarIds.includes(entry.familiarId);
+}
+
+/** Says whose weaves the rail shows: "All familiars", "nova", or "nova and sage". */
+export function familiarScopeLabel(familiarIds: readonly string[]): string {
+  if (familiarIds.length === 0) return "All familiars";
+  if (familiarIds.length <= 2) return familiarIds.join(" and ");
+  return `${familiarIds.length} familiars`;
+}
 
 export function matchesScope(entry: WeaveListEntry, scope: WeaveScope): boolean {
-  if (scope.familiar !== null && entry.familiarId !== scope.familiar) return false;
   if (scope.status !== null && weaveStatus(entry) !== scope.status) return false;
   const q = scope.query.trim().toLowerCase();
   if (q === "") return true;
@@ -476,16 +496,17 @@ export function rankRailEntries<T extends WeaveListEntry>(entries: T[]): T[] {
 }
 
 /**
- * The scope a tally applies when pressed. It clears search and familiar so
- * the list shows exactly the rows the tally counted. Pending proposals live
+ * The scope a tally applies when pressed. It clears search so the list shows
+ * exactly the rows the tally counted (the familiar selection is global, and
+ * the tallies already count only its rows). Pending proposals live
  * in the queue, not the rail, so that tally has no rail scope.
  */
 export function scopeForTally(key: WeaveTally["key"]): WeaveScope | null {
   switch (key) {
     case "attention":
-      return { query: "", familiar: null, status: "attention" };
+      return { query: "", status: "attention" };
     case "blocked":
-      return { query: "", familiar: null, status: "blocked" };
+      return { query: "", status: "blocked" };
     case "clear":
       return { ...ALL_WEAVES_SCOPE };
     case "pending":
@@ -817,7 +838,6 @@ export function parseWeavesQuery(search: string): WeavesUrlState {
     thread: selection?.kind === "weave" ? param(params, "thread") : null,
     scope: {
       query: params.get("q") ?? "",
-      familiar: param(params, "familiar"),
       status: WEAVE_STATUSES.includes(status as WeaveStatus) ? (status as WeaveStatus) : null,
     },
     view: params.get("view") === "list" ? "list" : "map",
@@ -831,7 +851,6 @@ export function weavesQuery(state: WeavesUrlState): string {
   if (state.selection?.kind === "ward") params.set("ward", state.selection.familiarId);
   if (state.selection?.kind === "weave" && state.thread) params.set("thread", state.thread);
   if (state.scope.query) params.set("q", state.scope.query);
-  if (state.scope.familiar) params.set("familiar", state.scope.familiar);
   if (state.scope.status) params.set("status", state.scope.status);
   if (state.view === "list") params.set("view", "list");
   const query = params.toString();

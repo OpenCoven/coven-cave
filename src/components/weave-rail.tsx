@@ -6,7 +6,7 @@
 // The rail is the list half of the list+detail pair. It scopes by search,
 // familiar, and operator status ("does this ask something of me?"), and it
 // orders worst-first so the default selection is the weave in most trouble.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
 import { TraceDrawer } from "@/components/threads-chrome";
 import { IconButton } from "@/components/ui/icon-button";
@@ -14,12 +14,13 @@ import { Popover, PopoverBody } from "@/components/ui/popover";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { ListRow } from "@opencoven/ui/components/ui/list-row";
 import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
-import { StandardSelect } from "@/components/ui/select";
+import { CollapsedInnerRail } from "@/components/ui/collapsed-inner-rail";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import { Icon } from "@/lib/icon";
 import { RelativeTime } from "@/components/ui/relative-time";
 import {
+  familiarScopeLabel,
   groupDegradedByCause,
   matchesScope,
   pillForCoherence,
@@ -137,7 +138,9 @@ export function StatusPill({
 export function WeaveRail({
   weaves,
   degraded,
-  familiars,
+  familiarIds,
+  collapsed,
+  onToggle,
   scope,
   onScope,
   showStatusFilter,
@@ -151,7 +154,11 @@ export function WeaveRail({
 }: {
   weaves: WeaveSummary[];
   degraded: DegradedFamiliarView[];
-  familiars: string[];
+  /** The workspace's global familiar selection; empty is "All familiars". */
+  familiarIds: readonly string[];
+  /** The rail folds to a spine, as Chat's inner rail does. */
+  collapsed: boolean;
+  onToggle: () => void;
   scope: WeaveScope;
   onScope: (next: WeaveScope) => void;
   /** Hidden when nothing needs attention — a filter with one bucket is noise. */
@@ -194,12 +201,64 @@ export function WeaveRail({
   useEffect(() => {
     if (selectedIndex >= 0) setActiveIndex(selectedIndex);
   }, [selectedIndex, setActiveIndex]);
-  const scoped = scope.query.trim().length > 0 || scope.familiar !== null || scope.status !== null;
+  const scoped = scope.query.trim().length > 0 || scope.status !== null;
   const total = weaves.length + degraded.length;
+  const contentId = useId();
+  // Folding the rail swaps its title row for the spine; focus follows to
+  // whichever is now on screen, so the keyboard isn't dropped on the body.
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const toggled = useRef(false);
+  useEffect(() => {
+    if (!toggled.current) return;
+    toggled.current = false;
+    toggleRef.current?.focus();
+  }, [collapsed]);
+  const toggle = () => {
+    toggled.current = true;
+    onToggle();
+  };
+  const scopeName = familiarScopeLabel(familiarIds);
+
+  if (collapsed) {
+    return (
+      <aside className="wv-rail" aria-label="Weave list" data-collapsed="true">
+        <CollapsedInnerRail
+          ref={toggleRef}
+          label="Weaves"
+          action="Show weave list"
+          controls={contentId}
+          onOpen={toggle}
+        />
+      </aside>
+    );
+  }
 
   return (
-    <section aria-label="Weaves" className="wv-pane-list">
+    <aside className="wv-rail" aria-label="Weave list">
+      {/* Chat's inner-rail title row: the whole row is the collapse button. */}
+      <CovenButton
+        ref={toggleRef}
+        variant="ghost"
+        className="wv-rail__title cnav__title-row focus-ring"
+        aria-expanded
+        aria-controls={contentId}
+        aria-label="Hide weave list"
+        title="Hide weave list"
+        onClick={toggle}
+      >
+        <span className="cnav__title">Weaves</span>
+        <span className="cnav__title-toggle" aria-hidden>
+          <Icon name="ph:sidebar-simple-fill" width={15} aria-hidden />
+        </span>
+      </CovenButton>
+    <section id={contentId} aria-label="Weaves" className="wv-pane-list wv-rail__content">
       <div className="wv-listhead">
+        {/* Whose weaves these are comes from the workspace's familiar
+            selection (the title bar's), not a control of this page. */}
+        <p className="wv-rail__scope">
+          <Icon name="ph:users-three" aria-hidden />
+          <span>{familiarIds.length === 0 ? "All familiars" : `Showing ${scopeName}`}</span>
+        </p>
         <SearchField
           className="min-w-0"
           value={scope.query}
@@ -207,17 +266,8 @@ export function WeaveRail({
           placeholder="Search weaves…"
           aria-label="Search weaves"
         />
+        {showStatusFilter ? (
         <div className="wv-filters">
-          <StandardSelect
-            label="Filter by familiar"
-            value={scope.familiar ?? ""}
-            onChange={(familiar) => onScope({ ...scope, familiar: familiar || null })}
-            options={[
-              { value: "", label: "All familiars" },
-              ...familiars.map((id) => ({ value: id, label: id })),
-            ]}
-          />
-          {showStatusFilter ? (
             <SegmentedControl<WeaveStatus | "all">
               aria-label="Filter by status"
               density="compact"
@@ -225,8 +275,8 @@ export function WeaveRail({
               options={STATUS_FILTERS}
               onValueChange={(status) => onScope({ ...scope, status: status === "all" ? null : status })}
             />
-          ) : null}
         </div>
+        ) : null}
       </div>
 
       {/* Roving focus (#6748): Tab enters the rows once; ↑/↓, Home and End
@@ -236,15 +286,21 @@ export function WeaveRail({
         {visible.length === 0 && visibleDegraded.length === 0 ? (
           <div role="status" className="wv-empty">
             <span className="wv-empty__title">
-              {scoped ? "No weaves match this scope" : "No weaves yet"}
+              {scoped
+                ? "No weaves match this scope"
+                : familiarIds.length === 0
+                  ? "No weaves yet"
+                  : `No weaves for ${scopeName}`}
             </span>
             <p className="wv-empty__body">
               {scoped
                 ? `${total} familiar${total === 1 ? " was" : "s were"} verified at the last observation; none match the current scope. This is a filtered empty, not a blocked read.`
-                : "No weaves under this filter — verified empty, not blocked. A familiar's enforced pattern of threads appears here once it is woven."}
+                : familiarIds.length === 0
+                  ? "No weaves under this filter — verified empty, not blocked. A familiar's enforced pattern of threads appears here once it is woven."
+                  : `Verified empty for ${scopeName}, not blocked. Weaves follows your familiar selection in the workspace.`}
             </p>
             {scoped ? (
-              <Button variant="ghost" size="sm" onClick={() => onScope({ query: "", familiar: null, status: null })}>
+              <Button variant="ghost" size="sm" onClick={() => onScope({ query: "", status: null })}>
                 Clear filters
               </Button>
             ) : null}
@@ -306,6 +362,12 @@ export function WeaveRail({
                 </ul>
               </li>
             ))}
+            {causeGroups.length > 0 && visible.length > 0 ? (
+              <li className="wv-group-label" aria-hidden>
+                <span>Weaves</span>
+                <span className="wv-group-label__count">{visible.length}</span>
+              </li>
+            ) : null}
             {visible.map((weave) => {
               const selected = weave.id === selectedWeaveId;
               return (
@@ -365,5 +427,6 @@ export function WeaveRail({
         {meta.adapter}
       </p>
     </section>
+    </aside>
   );
 }

@@ -31,7 +31,7 @@ async function mockWeaves(page: Page) {
   await page.route("**/api/weaves/*/audit", route => route.fulfill({ json: observed({ threads: { "memory-binding": observed([]) } }) }));
 }
 
-test("weave filters retain familiar scope and the detail view preserves presentation", async ({ page, isMobile }) => {
+test("weave filters clear together and the detail view preserves presentation", async ({ page, isMobile }) => {
   await mockWeaves(page);
   // Held from the start: hovering or focusing the Sage row reads it early
   // (#6750), and that read must still be pending when the row is opened.
@@ -45,14 +45,16 @@ test("weave filters retain familiar scope and the detail view preserves presenta
   const rail = page.getByRole("region", { name: "Weaves", exact: true });
   const statuses = rail.getByRole("group", { name: "Filter by status" });
   await expect(statuses.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
-  const familiar = rail.getByRole("button", { name: "Filter by familiar" });
-  await familiar.press("Enter");
-  await page.getByRole("menuitemradio", { name: "Sage", exact: true }).click();
-  await expect(familiar).toBeFocused();
+  // Which familiars Weaves covers is the workspace's global selection: the
+  // page has no familiar control of its own.
+  await expect(rail.getByRole("button", { name: "Filter by familiar" })).toHaveCount(0);
+  await expect(rail.getByText("All familiars", { exact: true })).toBeVisible();
+  const search = rail.getByRole("searchbox", { name: "Search weaves" });
+  await search.fill("sage");
   await statuses.getByRole("button", { name: "Attention" }).click();
   await expect(rail.getByText("No weaves match this scope")).toBeVisible();
   await rail.getByRole("button", { name: "Clear filters" }).click();
-  await expect(familiar).toHaveText(/All familiars/);
+  await expect(search).toHaveValue("");
   await expect(statuses.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   const detail = page.getByRole("region", { name: "Weave detail" });
   if (!isMobile) await expect(detail.getByRole("heading", { name: /Nova/ })).toBeVisible();
@@ -89,6 +91,20 @@ test("weave filters retain familiar scope and the detail view preserves presenta
   await expect(row).toHaveAttribute("aria-current", "true");
   await expect(row.locator("..")).toHaveAttribute("data-selected", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+});
+
+test("Weaves follows the workspace's familiar selection", async ({ page, isMobile }) => {
+  await mockWeaves(page);
+  await page.addInitScript(() => localStorage.setItem("cave:familiar-scope", JSON.stringify(["Sage"])));
+  await page.goto("/weaves");
+  const rail = page.getByRole("region", { name: "Weaves", exact: true });
+  await expect(rail.getByText("Showing Sage")).toBeVisible();
+  await expect(rail.getByRole("button", { name: /Sage/ })).toBeVisible();
+  await expect(rail.getByRole("button", { name: /Nova/ })).toHaveCount(0);
+  // The tallies count the same rows the rail shows (list parity).
+  await expect(page.getByRole("list", { name: "Integrity overview" })).not.toContainText("need attention");
+  // The default selection is chosen from the same rows (a phone opens on the list).
+  if (!isMobile) await expect(page.getByRole("region", { name: "Weave detail" }).getByRole("heading", { name: /Sage/ })).toBeVisible();
 });
 
 test("an unavailable weave read exposes a retry that restores the verified list", async ({ page }) => {
