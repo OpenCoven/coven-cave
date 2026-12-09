@@ -1535,9 +1535,3 @@
 
 /* Evidence one press away under a lineage (#6749). */
 .wv-source { margin-top: var(--space-2); }
-.wv-source > summary {
-  width: fit-content;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  cursor: pointer;
-}
