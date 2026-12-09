@@ -12,6 +12,8 @@ import { readFileSync } from "node:fs";
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const view = read("./projects-view.tsx");
 const css = read("../styles/projects.css");
+// The grant and revoke requests, shared with the Projects page (#6811).
+const requests = read("../lib/projects/access-requests.ts");
 const familiarPage = read("./chat-familiar-capabilities.tsx");
 
 test("the surface keeps its mount contract with the Familiar page", () => {
@@ -58,8 +60,9 @@ test("the toolbar carries picker, search, tally, and reset", () => {
 test("rows cycle a direct grant against /api/project-grants", () => {
   assert.match(view, /const \{ projects, loading: projectsLoading, error: projectsError, reload, createProject, createProjectOrThrow, updateRepoUrl, renameProject, confirmRoot, deleteProject \} = useProjects\(\)/, "projects load unscoped — access is managed over every project");
   assert.match(view, /fetch\("\/api\/project-grants", \{ cache: "no-store" \}\)/, "grants snapshot comes from the console API");
-  assert.match(view, /method: op\.op === "grant" \? "POST" : "DELETE"/, "grant/revoke map to POST/DELETE");
-  assert.match(view, /targetFamiliarId: familiarId/, "mutations target the picked familiar");
+  assert.match(view, /import \{ AccessOpRefusal, runAccessOp \} from "@\/lib\/projects\/access-requests";/, "mutations go through the shared request helper");
+  assert.match(requests, /method: op\.op === "grant" \? "POST" : "DELETE"/, "grant/revoke map to POST/DELETE");
+  assert.match(requests, /targetFamiliarId: familiarId/, "mutations target the picked familiar");
   assert.match(
     view,
 /const blocked = writeBlocked\.has\(row\.project\.id\);[\s\S]{0,200}?nextAccessState\(row\.state, blocked\)/,
