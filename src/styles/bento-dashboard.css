@@ -778,3 +778,132 @@
 .bento-dash .bd-empty a {
   text-decoration: underline;
 }
+
+/* ── Narrow widths ─────────────────────────────────────────────────────────
+   The lattice above is a desktop layout: five stat tiles over three columns,
+   1240px at its narrowest. Below 720px the page is one column that scrolls
+   down, in the same reading order, with the frame's 1px lines kept between
+   cells. Panels that scroll inside a fixed-height desktop column take their
+   natural height here, except the feed, which stays a short scrolling list
+   so it does not push everything else off the first screens (issue 6777). */
+@media (max-width: 719px) {
+  .bento-dash {
+    padding: var(--space-3);
+  }
+  .bd-frame {
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+  }
+  .bd-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bd-streak {
+    grid-column: 1 / -1;
+  }
+  .bd-mid {
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+  }
+  .bd-col {
+    min-height: auto;
+  }
+  /* The portrait fills a 280px column on desktop. In one column that would be
+     a screen-wide square, so it sits beside the title at a fixed size. */
+  .bd-human {
+    height: auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-4);
+    row-gap: var(--space-2);
+  }
+  .bd-human-avatar,
+  .bd-human-avatar-fallback {
+    grid-row: 1 / span 3;
+    width: 5rem;
+    height: 5rem;
+    flex: none;
+  }
+  .bd-feed {
+    flex: none;
+  }
+  .bd-feed-list {
+    max-height: 18rem;
+  }
+  .bd-board-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A quarter of a phone's width has no room for a name beside the mark. */
+  .bd-fam-item {
+    flex-basis: 9.5rem;
+  }
+  .bd-carousel,
+  .bd-matrix {
+    height: auto;
+  }
+  .bd-footer {
+    flex-wrap: wrap;
+  }
+}
+
+/* Touch targets (design language §9). Rows in the feed and the GitHub rail
+   are links inside lists that already scroll, so they grow at any width. */
+@media (hover: none) and (pointer: coarse) {
+  .bd-feed-row,
+  .bd-github-row {
+    min-height: var(--touch-target);
+    align-items: center;
+  }
+}
+
+/* The remaining small controls sit in cells whose desktop heights are fixed,
+   so they grow only in the one-column layout, where cells take their natural
+   height. */
+@media (max-width: 719px) and (hover: none) and (pointer: coarse) {
+  .bd-pager-btn {
+    display: inline-grid;
+    place-items: center;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+  .bd-matrix > .bd-label {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+  }
+  /* Each dot keeps its 6px mark inside a full-size button. */
+  .bd-carousel-dots {
+    gap: 0;
+    flex-wrap: wrap;
+    margin-top: 0;
+  }
+  .bd-carousel-dots button,
+  .bd-carousel-dots button[aria-current="true"] {
+    display: grid;
+    place-items: center;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    border-radius: var(--radius-sm);
+    background: transparent;
+  }
+  .bd-carousel-dots button::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--foreground) 20%, var(--background));
+  }
+  .bd-carousel-dots button[aria-current="true"]::before {
+    background: var(--bd-accent-text);
+  }
+  .bd-footer-avatars {
+    gap: 0;
+  }
+  .bd-footer-avatars a {
+    display: grid;
+    place-items: center;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}

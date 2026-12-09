@@ -58,6 +58,9 @@
   transition: color 0.14s ease;
 }
 .dr-back:hover { color: var(--text-primary); }
+@media (hover: none) and (pointer: coarse) {
+  .dr-back { min-height: var(--touch-target); }
+}
 .dr-topbar__crumbs { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .dr-crumb-sep { color: var(--text-muted); font-size: 12px; }
 .dr-crumb-current { font-size: 13px; color: var(--text-primary); font-weight: 560; }
