@@ -89,6 +89,77 @@ assert.equal(
   `docs/specs holds ${frozenSpecs.length} documents, not 58 — it is frozen: put new specs and plans in docs/superpowers/, and never move or delete a frozen file`,
 );
 
+// 6. Every spec and plan has one recorded disposition (#6752). A plan nobody
+//    has classified is the one a reader mistakes for unfinished work. The
+//    ledger carries an as-of date: a document dated after it is reported, not
+//    failed, so a pull request that adds a plan is not blocked by this pass.
+const DISPOSITIONS = ["Shipped", "Partly shipped", "Live", "Superseded", "Not built"];
+const rowPattern = (prefix) =>
+  new RegExp(
+    String.raw`^\| \[[^\]]+\]\((${prefix}[^)/]+\.md)\) \| ([^|]+?) \|`,
+    "gm",
+  );
+
+function ledgerRows(text, prefix, label) {
+  const rows = new Map();
+  for (const [, target, disposition] of text.matchAll(rowPattern(prefix))) {
+    assert.ok(
+      DISPOSITIONS.includes(disposition),
+      `${label} gives ${target} the disposition "${disposition}" — use one of: ${DISPOSITIONS.join(", ")}`,
+    );
+    assert.ok(!rows.has(target), `${label} lists ${target} twice — a document has one disposition`);
+    rows.set(target, disposition);
+  }
+  return rows;
+}
+
+const ledgerPath = path.join(docsDir, "superpowers", "DISPOSITIONS.md");
+const ledger = readFileSync(ledgerPath, "utf8");
+const asOf = ledger.match(/\*\*As of (\d{4}-\d{2}-\d{2})\*\*/)?.[1];
+assert.ok(asOf, "docs/superpowers/DISPOSITIONS.md must state its date as **As of YYYY-MM-DD**");
+
+const ledgerByFile = ledgerRows(ledger, "(?:plans|specs)/", "docs/superpowers/DISPOSITIONS.md");
+const newerThanLedger = [];
+for (const folder of ["plans", "specs"]) {
+  const files = readdirSync(path.join(docsDir, "superpowers", folder)).filter((name) => name.endsWith(".md"));
+  for (const name of files) {
+    const target = `${folder}/${name}`;
+    if (ledgerByFile.has(target)) continue;
+    const dated = name.match(/^(\d{4}-\d{2}-\d{2})-/)?.[1];
+    if (dated && dated > asOf) {
+      newerThanLedger.push(target);
+      continue;
+    }
+    assert.fail(
+      `docs/superpowers/${target} has no row in docs/superpowers/DISPOSITIONS.md — record whether it shipped, partly shipped, is live, was superseded or was not built`,
+    );
+  }
+}
+for (const target of ledgerByFile.keys()) {
+  assert.ok(
+    existsSync(path.join(docsDir, "superpowers", target)),
+    `docs/superpowers/DISPOSITIONS.md has a row for ${target}, which does not exist — fix or remove the row`,
+  );
+}
+
+// The frozen directory has no new arrivals, so every one of its files is listed.
+const frozenIndex = readFileSync(path.join(docsDir, "specs", "README.md"), "utf8");
+const frozenByFile = ledgerRows(frozenIndex, "", "docs/specs/README.md");
+const frozenUnlisted = frozenSpecs.filter((name) => !frozenByFile.has(name)).sort();
+assert.deepEqual(
+  frozenUnlisted,
+  [],
+  `docs/specs/README.md records no disposition for: ${frozenUnlisted.join(", ")}`,
+);
+for (const target of frozenByFile.keys()) {
+  assert.ok(
+    frozenSpecs.includes(target),
+    `docs/specs/README.md has a disposition row for ${target}, which is not in docs/specs`,
+  );
+}
+
 console.log(
-  `docs-index.test.mjs: index ok (${onDisk.length} documents classified, ${linkTargets.length} links resolved)`,
+  `docs-index.test.mjs: index ok (${onDisk.length} documents classified, ${linkTargets.length} links resolved, ${ledgerByFile.size + frozenByFile.size} dispositions recorded as of ${asOf}${
+    newerThanLedger.length ? `, ${newerThanLedger.length} newer than the ledger: ${newerThanLedger.join(", ")}` : ""
+  })`,
 );

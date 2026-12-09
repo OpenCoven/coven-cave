@@ -11,11 +11,12 @@
 
 ## Read this before you use one
 
-**These are showcase compositions, not drop-in primitives.** 16 of the 19 take
+**These are showcase compositions, not drop-in primitives.** 14 of the 19 take
 no props at all: they render upstream's own fixture data — an ice-cream
 business, complete with Pistachio and Mint Chip — and drive themselves with
-built-in demo loops. `LoadingState`, `PromptBar`, `TaskRows` and `ThinkingState`
-accept a `variant` string and nothing more.
+built-in demo loops. `PromptBar`, `TaskRows` and `ThinkingState` accept a
+`variant` string and nothing more; `LoadingState` also takes a `label`, and
+`ApprovalCard` is the one parameterized component.
 
 So "use Beautiful UI's ApprovalCard on the permissions surface" is not an
 import; it is a small piece of work: lift the fixture into props, type it, and
@@ -39,7 +40,9 @@ branch:
 | budget (`BUNDLE_MAX_ROOT_CSS_KB`) | 600 KB |
 | with the vendored set in the root scan | 623 KB |
 
-One kilobyte of headroom, and the vendored set costs ~24 KB. Since nothing in
+Those are the figures from when the set was vendored; the budget has since been
+raised to 640 KB (`scripts/bundle-budget.mjs`). There was one kilobyte of
+headroom, and the vendored set costs ~24 KB. Since nothing in
 the app uses these components yet, that would be 24 KB on every route to serve
 one gallery. So:
 
@@ -74,7 +77,7 @@ Upstream ships its own token vocabulary (`--ink`, `--surface`, `--line`,
 | `--red` / `--green` / `--orange` | `--color-danger` / `-success` / `-warning` |
 
 Because every alias points at a Cave token rather than a literal, the vendored
-components theme for free: all 12 palettes × 2 modes, with no per-palette entry
+components theme for free: all 7 palettes × 2 modes, with no per-palette entry
 in `themes.css`. That is what the gallery route is for — switch palette and the
 whole page repaints, and anything that hardcoded a colour shows up at once.
 
@@ -129,7 +132,7 @@ rule without recording a decision.
 
 - **`text-white` on tinted badges.** A few badges paint white on
   `--color-warning` / `--color-success`. Upstream designed that against two
-  modes; Cave has 24 palette/mode combinations, and the light ones are where
+  modes; Cave has 14 palette/mode combinations, and the light ones are where
   this is thin. Not yet audited — see `cave-qq3dt`.
 - **Copy.** Fixture strings are upstream's and do not follow the §10 copy
   contract in `docs/coven-design-language.md`. They should be replaced as part

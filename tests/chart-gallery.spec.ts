@@ -170,6 +170,25 @@ test("series colours follow the mode, and nothing scrolls sideways", async ({ pa
   expect(overflow.scroller).toBeLessThanOrEqual(0);
 });
 
+test("every palette shows the same five series colours", async ({ page }) => {
+  // No palette defines its own --chart-*: four imported themes once did, and
+  // none could tell its series apart (#6733). A palette that overrides one
+  // again changes a colour here.
+  await openGallery(page);
+  const swatches = page.locator(".chart-gallery__swatches li i");
+  const colours = () => swatches.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
+  for (const mode of ["dark", "light"] as const) {
+    await setTheme(page, mode);
+    const base = await colours();
+    expect(new Set(base).size, `five distinct series colours in ${mode}`).toBe(5);
+    for (const theme of ["ember", "slate", "ghosty", "claymorphism", "claude", "codex"]) {
+      await setTheme(page, mode, theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      expect(await colours(), `${theme} in ${mode} takes the default series colours`).toEqual(base);
+    }
+  }
+});
+
 test("reduced motion draws every chart without animation", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Record each bar's shape the first time it is drawn. An animated bar grows
