@@ -504,6 +504,10 @@ export const SUITES = {
     "src/lib/flow/flow-ops-blocks.test.ts",
     "src/lib/flow/flow-builder-state.test.ts",
     "src/lib/flow/flow-builder-context.test.ts",
+    "src/lib/flow/flow-builder-store.test.ts",
+    "src/lib/flow/flow-builder-layout.test.ts",
+    "src/components/workflow-builder/flow-ops-card.behavior.test.tsx",
+    "src/components/workflow-builder/workflow-builder-wiring.test.ts",
     "src/lib/research-mission-flow.test.ts",
     "src/lib/flow/flow-webhook.test.ts",
     "src/lib/server/flow-executor.test.ts",
@@ -2889,6 +2893,7 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/components/workflow-builder/flow-ops-card.behavior.test.tsx",
   "src/lib/server/github-device-login.test.ts",
   "src/components/ui/surface-toolbar.test.ts",
   "src/components/document-boot-scripts.test.tsx",

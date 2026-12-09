@@ -31,7 +31,7 @@ import {
   type FlowParamValue,
 } from "./flow-doc.ts";
 
-export const FLOW_OPS_FENCE = "coven:flow-ops";
+export { FLOW_OPS_FENCE } from "./flow-ops-fence.ts";
 export const MAX_FLOW_OPS = 40;
 export const MAX_FLOW_OPS_JSON_BYTES = 64_000;
 export const MAX_FLOW_PARAM_CHARS = 4_000;

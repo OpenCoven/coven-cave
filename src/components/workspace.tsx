@@ -178,6 +178,7 @@ import {
   FamiliarGlyphPicker,
   GrimoireView,
   InboxEscalationsView,
+  WorkflowBuilderStudio,
   MarketplaceView,
   ChatCanvasView,
   MobileHandoffModal,
@@ -193,6 +194,7 @@ import {
 } from "@/components/lazy-surfaces";
 import { CHAT_OPEN_CONVERSATION_EVENT, CHAT_OPEN_COVEN_EVENT, hasFamiliarSettingsPending, markCovenTabPending } from "@/lib/chat-tab-events";
 import { hasFamiliarProjectsPending, openFamiliarProjects } from "@/lib/familiar-projects-events";
+import { OPEN_WORKFLOW_BUILDER_EVENT, readWorkflowBuilderEnabled, requestOpenWorkflowBuilder } from "@/lib/workflow-builder-pref";
 import { AutoMissionSupervisor } from "@/components/auto-mission-supervisor";
 import { RightChatPanel, type RightChatLaunchRequest, type RightChatPopOutTarget } from "@/components/right-chat-panel";
 import { CHAT_WINDOW_MAIN_REQUEST_EVENT, CHAT_WINDOW_NEW_CHAT, openChatWindow } from "@/lib/chat-window";
@@ -3157,6 +3159,22 @@ export function Workspace() {
     return () => window.removeEventListener("cave:navigate-mode", onNavigate);
   }, [setMode, startWorkspaceChat]);
 
+  // Routines' New menu and ⌘K open the workflow builder studio (#6821). The
+  // preference is checked again here, so a stale event can't open it while off.
+  useEffect(() => {
+    const onOpenStudio = () => {
+      if (!readWorkflowBuilderEnabled()) return;
+      setWorkflowStudioOpen(true);
+      setMode("inbox");
+    };
+    window.addEventListener(OPEN_WORKFLOW_BUILDER_EVENT, onOpenStudio);
+    return () => window.removeEventListener(OPEN_WORKFLOW_BUILDER_EVENT, onOpenStudio);
+  }, [setMode]);
+  // Leaving Routines closes the studio; its draft stays on this device.
+  useEffect(() => {
+    if (mode !== "inbox") setWorkflowStudioOpen(false);
+  }, [mode]);
+
   // Keep the global quick-chat shortcut on the same project/actor gate as every
   // visible blank-chat action.
   useEffect(() => {
@@ -3695,6 +3713,8 @@ export function Workspace() {
   const [deadlineTaskId, setDeadlineTaskId] = useState<string | null>(null);
   const clearDeadlineTask = useCallback(() => setDeadlineTaskId(null), []);
   const [routineTarget, setRoutineTarget] = useState<{ id?: string } | null>(null);
+  // Workflow builder studio (#6821): shown in place of Routines while open.
+  const [workflowStudioOpen, setWorkflowStudioOpen] = useState(false);
   const calendarFamiliarId = activeId ?? visibleFamiliars[0]?.id ?? null;
   const {
     open: legacyFirstProjectGateOpen,
@@ -4185,8 +4205,28 @@ export function Workspace() {
             onSnooze={inboxCanWrite ? snoozeInboxItem : undefined}
             onReschedule={inboxCanWrite ? rescheduleInboxItem : undefined}
           />
+    ) : mode === "inbox" && workflowStudioOpen ? (
+      <WorkflowBuilderStudio
+        familiars={familiars}
+        activeFamiliar={active}
+        familiarsLoaded={familiarsLoaded}
+        familiarsError={familiarsError}
+        daemonRunning={daemonRunning}
+        onExit={() => setWorkflowStudioOpen(false)}
+        onRetryFamiliars={() => void loadFamiliars()}
+        onSessionsChanged={loadSessions}
+        onSessionsDeleted={handleSessionsDeleted}
+        onSlashFromChat={handleSlashIntent}
+        onOpenOnboarding={openOnboarding}
+        onOpenTask={(cardId) => onPaletteIntent({ kind: "focus-card", cardId })}
+        onOpenUrl={(url) => {
+          shellRef.current?.dismissNavMobile();
+          openUrlInApp(url);
+        }}
+      />
     ) : mode === "inbox" ? (
       <InboxEscalationsView
+        onBuildWorkflow={requestOpenWorkflowBuilder}
         key={mode}
         initialTab={routineTarget ? "crons" : "overview"}
         routineTarget={routineTarget}

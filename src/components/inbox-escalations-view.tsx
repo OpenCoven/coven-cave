@@ -8,6 +8,8 @@ import type { InboxItem, LinkRef } from "@/lib/cave-inbox";
 type Props = {
   familiars?: Familiar[];
   onNewReminder?: () => void;
+  /** Opens the workflow builder studio; shown only when the preference is on (#6821). */
+  onBuildWorkflow?: () => void;
   onEditReminder?: (item: InboxItem) => void;
   onOpenLink?: (link: LinkRef) => void;
   /** Calendar surface rendered as the leading tab (merged schedule page). */
@@ -23,6 +25,7 @@ type Props = {
 export function InboxEscalationsView({
   familiars,
   onNewReminder,
+  onBuildWorkflow,
   onEditReminder,
   onOpenLink,
   routineTarget, onRoutineTargetHandled,
@@ -35,6 +38,7 @@ export function InboxEscalationsView({
       <AutomationsView
         familiars={familiars ?? []}
         onNewReminder={onNewReminder ?? (() => {})}
+        onBuildWorkflow={onBuildWorkflow}
         onEdit={onEditReminder}
         onOpenLink={onOpenLink}
         routineTarget={routineTarget} onRoutineTargetHandled={onRoutineTargetHandled}

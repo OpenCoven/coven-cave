@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { sliceFlowOpsBlocks } from "./flow-ops-blocks.ts";
+import { parseFlowOpsPayload } from "./flow-ops.ts";
+
+const parsedOf = (raw: string) => parseFlowOpsPayload(raw);
 
 const BLOCK = [
   "```coven:flow-ops",
@@ -17,9 +21,10 @@ test("a complete block becomes a parsed piece between prose", () => {
   assert.equal(pending, false);
   assert.deepEqual(pieces.map((piece) => piece.kind), ["text", "flow-ops", "text"]);
   const block = pieces[1];
-  assert.ok(block.kind === "flow-ops" && block.parsed.ok);
-  if (block.kind === "flow-ops" && block.parsed.ok) {
-    assert.equal(block.parsed.payload.ops[0].op, "set_name");
+  assert.ok(block.kind === "flow-ops");
+  if (block.kind === "flow-ops") {
+    const parsed = parsedOf(block.raw);
+    assert.ok(parsed.ok && parsed.payload.ops[0].op === "set_name");
     assert.equal(block.ordinal, 0);
   }
   assert.equal(pieces[2].kind === "text" && pieces[2].text, "\nDone.");
@@ -49,13 +54,21 @@ test("malformed JSON is surfaced with its error rather than dropped", () => {
   const { pieces } = sliceFlowOpsBlocks("```coven:flow-ops\n{oops}\n```");
   assert.equal(pieces.length, 1);
   const block = pieces[0];
-  assert.ok(block.kind === "flow-ops" && !block.parsed.ok);
-  if (block.kind === "flow-ops" && !block.parsed.ok) assert.match(block.parsed.error, /valid JSON/);
+  assert.ok(block.kind === "flow-ops");
+  const parsed = block.kind === "flow-ops" ? parsedOf(block.raw) : null;
+  assert.ok(parsed && !parsed.ok);
+  if (parsed && !parsed.ok) assert.match(parsed.error, /valid JSON/);
 });
 
 test("longer closing fences and CRLF line endings close the block", () => {
   const crlf = "````coven:flow-ops\r\n{\"flow_id\":\"d\",\"ops\":[{\"op\":\"set_name\",\"name\":\"A\"}]}\r\n`````\r\nafter";
   const { pieces } = sliceFlowOpsBlocks(crlf);
   assert.deepEqual(pieces.map((piece) => piece.kind), ["flow-ops", "text"]);
-  assert.ok(pieces[0].kind === "flow-ops" && pieces[0].parsed.ok);
+  assert.ok(pieces[0].kind === "flow-ops" && parsedOf(pieces[0].raw).ok);
+});
+
+test("the chat-side splitter stays free of the node catalog", () => {
+  const source = readFileSync(new URL("./flow-ops-blocks.ts", import.meta.url), "utf8");
+  const imports = [...source.matchAll(/from "([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(imports, ["./flow-ops-fence.ts"]);
 });

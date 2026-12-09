@@ -6,15 +6,17 @@
 // - an unclosed flow-ops fence at the tail is hidden until its closing
 //   delimiter arrives, so half-written JSON never shows as prose and never
 //   applies;
-// - a complete block whose JSON is malformed becomes a piece carrying the
-//   parse error, so the chat can say the change could not be read instead of
-//   silently dropping it.
+// - a complete block is returned raw; the (lazy) chat card parses it, so a
+//   malformed block is shown with its error instead of silently dropped.
+//
+// This module deliberately imports nothing heavier than the fence name: it
+// runs on every assistant turn, and the node catalog stays out of Chat.
 
-import { FLOW_OPS_FENCE, parseFlowOpsPayload, type FlowOpsParseResult } from "./flow-ops.ts";
+import { FLOW_OPS_FENCE } from "./flow-ops-fence.ts";
 
 export type FlowOpsPiece =
   | { kind: "text"; text: string }
-  | { kind: "flow-ops"; raw: string; parsed: FlowOpsParseResult; ordinal: number };
+  | { kind: "flow-ops"; raw: string; ordinal: number };
 
 export type FlowOpsSlice = {
   pieces: FlowOpsPiece[];
@@ -80,7 +82,7 @@ export function sliceFlowOpsBlocks(text: string): FlowOpsSlice {
       if (line.start > cursor) pieces.push({ kind: "text", text: text.slice(cursor, line.start) });
       const close = lines[closeIndex];
       const raw = text.slice(line.end, close.start).replace(/\r?\n$/, "");
-      pieces.push({ kind: "flow-ops", raw, parsed: parseFlowOpsPayload(raw), ordinal });
+      pieces.push({ kind: "flow-ops", raw, ordinal });
       ordinal += 1;
       cursor = close.end;
       index = closeIndex + 1;
