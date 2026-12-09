@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("./command-palette.tsx", import.meta.url), "utf8");
-const css = ["calendar-agenda", "primitives"].map(name => readFileSync(new URL(`../styles/globals/${name}.css`, import.meta.url), "utf8")).join("\n");
+const css = ["command-palette", "globals/calendar-agenda", "globals/primitives"].map(name => readFileSync(new URL(`../styles/${name}.css`, import.meta.url), "utf8")).join("\n");
 
 // ── Zero-count scope tabs hide (except "all" and the active scope) ──────────
 assert.match(
