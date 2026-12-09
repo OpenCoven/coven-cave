@@ -1,6 +1,8 @@
 # Navigation history tracking — inventory and implementation prompt
 
-**Status:** proposal / implementation brief
+**Status:** historical inventory, shipped in #4407. Superseded by
+[`nav-history-full-tracking.md`](nav-history-full-tracking.md), whose nine
+phases have shipped.
 **Problem:** the shell's Back/Forward buttons (`DesktopHistoryNav`) only traverse
 two of the app's navigation levels. Every in-surface tab strip, section picker,
 and drill-down is invisible to them, so Back from a deep sub-tab throws the user
