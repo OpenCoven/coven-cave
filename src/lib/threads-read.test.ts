@@ -416,6 +416,10 @@ describe("normalizeWeaveSummary / normalizeWeaveDetail", () => {
       coherence: "coherent",
       degradedSurfaces: [],
       weaveHash: "1122",
+      // #6748: the summary indexes what its threads bind, so search covers
+      // every weave rather than only those with loaded details.
+      surfaces: [rawWeave.threads[0].surface],
+      writers: [rawWeave.threads[0].writer],
     });
   });
 

@@ -6,7 +6,8 @@
 // The rail is the list half of the list+detail pair. It scopes by search,
 // familiar, and operator status ("does this ask something of me?"), and it
 // orders worst-first so the default selection is the weave in most trouble.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
 import { TraceDrawer } from "@/components/threads-chrome";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
@@ -22,7 +23,8 @@ import {
   matchesScope,
   pillForCoherence,
   shortHash,
-  sortWeavesWorstFirst,
+  rankRailEntries,
+  searchMatchHint,
   traceForDegradedFamiliar,
   weaveStatus,
   type PillTone,
@@ -118,11 +120,31 @@ export function WeaveRail({
   onSelectWard: (familiarId: string) => void;
 }) {
   const [tracedWard, setTracedWard] = useState<DegradedFamiliarView | null>(null);
-  const visible = sortWeavesWorstFirst(weaves).filter((weave) => matchesScope(weave, scope));
+  // One severity order (#6748): unreadable familiars first (their cause
+  // groups), then weaves worst-first — the same rank the default selection uses.
+  const visible = rankRailEntries(weaves).filter((weave) => matchesScope(weave, scope));
   const visibleDegraded = degraded.filter((entry) => matchesScope(entry, scope));
   // One cause, stated once: familiars that fail for the same reason share a
   // group header instead of each repeating the daemon's sentence (#6744).
   const causeGroups = groupDegradedByCause(visibleDegraded);
+  const hintFor = (weave: WeaveSummary) => searchMatchHint(weave, scope.query);
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const rowIds = [
+    ...causeGroups.flatMap((group) => group.entries.map((entry) => `ward:${entry.familiarId}`)),
+    ...visible.map((weave) => weave.id),
+  ];
+  const { setActiveIndex } = useRovingTabIndex({
+    containerRef: rowsRef,
+    itemSelector: ".wv-row__btn",
+    orientation: "vertical",
+    itemsVersion: rowIds.join("|"),
+  });
+  // Tab returns to the open row, not the top of the list.
+  const selectedRow = selectedWard !== null ? `ward:${selectedWard}` : selectedWeaveId;
+  const selectedIndex = selectedRow === null ? -1 : rowIds.indexOf(selectedRow);
+  useEffect(() => {
+    if (selectedIndex >= 0) setActiveIndex(selectedIndex);
+  }, [selectedIndex, setActiveIndex]);
   const scoped = scope.query.trim().length > 0 || scope.familiar !== null || scope.status !== null;
   const total = weaves.length + degraded.length;
 
@@ -158,7 +180,10 @@ export function WeaveRail({
         </div>
       </div>
 
-      <div className="wv-scroll">
+      {/* Roving focus (#6748): Tab enters the rows once; ↑/↓, Home and End
+          move between them and Enter opens one. Trace buttons stay in the
+          Tab order beside their row. */}
+      <div className="wv-scroll" ref={rowsRef}>
         {visible.length === 0 && visibleDegraded.length === 0 ? (
           <div role="status" className="wv-empty">
             <span className="wv-empty__title">
@@ -262,6 +287,12 @@ export function WeaveRail({
                         weave {shortHash(weave.weaveHash)}
                       </span>
                     </span>
+                    {hintFor(weave) ? (
+                      <span className="wv-row__hint">
+                        <Icon name="ph:magnifying-glass" aria-hidden />
+                        <span>{hintFor(weave)}</span>
+                      </span>
+                    ) : null}
                     {weave.degradedSurfaces.length > 0 ? (
                       <span className="wv-row__warn">
                         <Icon name="ph:warning" aria-hidden />

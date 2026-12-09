@@ -32,6 +32,12 @@ import {
   parseWeavesQuery,
   weavesQuery,
   weavesHrefFrom,
+  matchesScope,
+  rankRailEntries,
+  scopeForTally,
+  searchMatchHint,
+  weaveTallies,
+  ALL_WEAVES_SCOPE,
 } from "./weave-rail.ts";
 import { makeThreadsMeta, okEnvelope, blockedEnvelope } from "./threads-read.ts";
 import type { DegradedFamiliarView, TensionView, ThreadsMeta, WeaveDetail, WeaveSummary } from "./threads-read.ts";
@@ -545,5 +551,91 @@ describe("client bundle boundary", () => {
       write: false,
       logLevel: "silent",
     });
+  });
+});
+
+describe("rail triage — search, one severity order, tallies that scope (#6748)", () => {
+  const summary = (familiarId: string, coherence: WeaveSummary["coherence"], extra: Partial<WeaveSummary> = {}): WeaveSummary => ({
+    id: `w-${familiarId}`,
+    familiarId,
+    threadCount: 1,
+    tensionRollup: UNKNOWN,
+    coherence,
+    degradedSurfaces: [],
+    weaveHash: "ab12cd34",
+    ...extra,
+  });
+  const ward = (familiarId: string): DegradedFamiliarView => ({
+    kind: "degraded-familiar",
+    familiarId,
+    reason: "ward-config-unparseable",
+    error: "retired [protected].invariants remnant",
+  });
+  const scope = (query: string) => ({ ...ALL_WEAVES_SCOPE, query });
+
+  it("search matches familiar, hash prefix, surfaces, degraded surfaces and writers", () => {
+    const nova = summary("nova", "degraded", {
+      degradedSurfaces: ["MEMORY.md"],
+      surfaces: ["MEMORY.md", "journal/2026-12.md"],
+      writers: ["familiar:nova", "operator:val"],
+    });
+    assert.ok(matchesScope(nova, scope("nova")));
+    assert.ok(matchesScope(nova, scope("AB12")), "hash prefix, any case");
+    assert.ok(matchesScope(nova, scope("memory.md")), "a surface");
+    assert.ok(matchesScope(nova, scope("journal/")), "part of a path");
+    assert.ok(matchesScope(nova, scope("operator")), "a writer");
+    assert.ok(!matchesScope(nova, scope("cd34")), "the hash matches from its start only");
+    assert.ok(!matchesScope(nova, scope("AGENTS.md")));
+    // a summary from an older adapter without the index still searches what it has
+    const bare = summary("sage", "degraded", { degradedSurfaces: ["SOUL.md"] });
+    assert.ok(matchesScope(bare, scope("soul")), "degraded surfaces alone are searchable");
+  });
+
+  it("a row found by what it binds says what matched", () => {
+    const nova = summary("nova", "degraded", { surfaces: ["MEMORY.md"], writers: ["operator:val"] });
+    assert.equal(searchMatchHint(nova, "memory"), "binds MEMORY.md");
+    assert.equal(searchMatchHint(nova, "operator"), "written by operator:val");
+    assert.equal(searchMatchHint(nova, "nov"), null, "a name match needs no hint");
+    assert.equal(searchMatchHint(nova, ""), null);
+    assert.equal(searchMatchHint(ward("charm"), "retired"), null);
+  });
+
+  it("search on an unreadable familiar matches its id and its cause, never invented threads", () => {
+    assert.ok(matchesScope(ward("charm"), scope("charm")));
+    assert.ok(matchesScope(ward("charm"), scope("retired format")), "the cause title");
+    assert.ok(!matchesScope(ward("charm"), scope("MEMORY.md")), "R12: no threads to match");
+  });
+
+  it("ranks unreadable familiars, then broken, unknown, degraded and coherent weaves", () => {
+    const ranked = rankRailEntries([
+      summary("amy", "coherent"),
+      summary("bo", "degraded"),
+      ward("zed"),
+      summary("cy", "unknown"),
+      summary("di", "broken"),
+      ward("abe"),
+    ]);
+    assert.deepEqual(
+      ranked.map((e) => e.familiarId),
+      ["abe", "zed", "di", "cy", "bo", "amy"],
+    );
+  });
+
+  it("each actionable tally maps to the status scope that lists exactly its rows", () => {
+    const entries = [summary("amy", "coherent"), summary("bo", "degraded"), summary("cy", "unknown"), ward("zed")];
+    const tallies = weaveTallies(entries, 3);
+    for (const tally of tallies) {
+      const next = scopeForTally(tally.key);
+      if (tally.key === "pending") {
+        assert.equal(next, null, "pending opens the proposal queue, not a rail scope");
+        continue;
+      }
+      assert.ok(next, tally.key);
+      // a tally clears search and familiar, or its count would not match the list
+      assert.equal(next.query, "");
+      assert.equal(next.familiar, null);
+      assert.equal(entries.filter((e) => matchesScope(e, next)).length, tally.value, tally.key);
+    }
+    assert.equal(scopeForTally("clear")?.status, null, "all clear shows everything");
   });
 });
