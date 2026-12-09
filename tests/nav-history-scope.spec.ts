@@ -3,9 +3,9 @@ import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // Back and Forward step in-surface navigation one level at a time.
 //
-// Chat's scope strip (Chats / Projects / CMUX) used to be plain
-// component state, so Back from CMUX left the whole surface instead of
-// returning to Projects. These specs pin the traversal, the button enabled
+// Chat's scope strip (Chats / Projects) used to be plain
+// component state, so Back from Projects left the whole surface instead of
+// returning to Chats. These specs pin the traversal, the button enabled
 // states — the shell renders both controls as `disabled={!canGo*}`, which is how
 // the Forward regression stayed invisible — and the truncation rule.
 //
@@ -54,8 +54,8 @@ test.describe("scope strip history", () => {
 
     await scopeTab(page, "Projects").click();
     await expectTab(page, "Projects");
-    await scopeTab(page, "CMUX").click();
-    await expectTab(page, "CMUX");
+    await scopeTab(page, "Chats").click();
+    await expectTab(page, "Chats");
 
     await expect(backButton(page)).toHaveAttribute("data-slot", "button");
     await expect(forwardButton(page)).toHaveAttribute("data-slot", "button");
@@ -72,7 +72,7 @@ test.describe("scope strip history", () => {
     await forwardButton(page).click();
     await expectTab(page, "Projects");
     await forwardButton(page).click();
-    await expectTab(page, "CMUX");
+    await expectTab(page, "Chats");
   });
 
   test("Forward enables after a Back", async ({ page }) => {
@@ -92,7 +92,7 @@ test.describe("scope strip history", () => {
   test("a new pick from a rewound position drops the forward trail", async ({ page }) => {
     await gotoChat(page);
     await scopeTab(page, "Projects").click();
-    await scopeTab(page, "CMUX").click();
+    await scopeTab(page, "Chats").click();
     await backButton(page).click();
     await expectTab(page, "Projects");
 

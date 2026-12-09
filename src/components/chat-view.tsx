@@ -507,8 +507,6 @@ type Props = {
   retryComposeId?: string;
   initialRetryRuntimeHost?: string | null;
   projectsRetryPassive?: boolean;
-  /** Only the focused workspace pane owns shared Chat commands and debug state. */
-  paneFocused?: boolean;
   session?: SessionRow | null;
   projectRoot?: string;
   /** Prompt handed off from the home composer. Auto-sent once on mount so the
@@ -570,7 +568,6 @@ type Props = {
    *  so no extra fetch rides on every new chat. */
   sessions?: SessionRow[];
   composerDraftKey?: string;
-  onPanePreview?: (composerKey: string, excerpt: string) => void;
   composeInstance?: number;
   /** Freeze new-chat execution context before awaiting its first session id. */
   onComposeStarted?: () => void;
@@ -2301,7 +2298,7 @@ function renderSkillOptionContent(skill: SkillOption) {
 }
 
 export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
-  { familiar, taskTitle, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, paneFocused, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, onPanePreview, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
+  { familiar, taskTitle, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
   ref,
 ) {
   const firstUse = useFirstUse();
@@ -2361,12 +2358,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // must not clear state this instance published after it.
   const debugToken = useMemo(() => Symbol("chat-debug-publisher"), []);
   useEffect(() => {
-    if (paneFocused === false) {
-      clearChatDebugState(debugToken);
-      return;
-    }
     publishChatDebugState(debugToken, { sessionId, session: session ?? null, familiar, turns });
-  }, [debugToken, paneFocused, sessionId, session, familiar, turns]);
+  }, [debugToken, sessionId, session, familiar, turns]);
   useEffect(() => () => clearChatDebugState(debugToken), [debugToken]);
 
   // The right-panel debug pane is retired — the modal is the single debug
@@ -2380,12 +2373,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // latch catches a request dispatched before this listener mounted
   // (chat-list opens the session, then asks for debug one rAF later).
   useEffect(() => {
-    if (paneFocused === false) return;
     const onDebugOpen = () => setDebugModalOpen(true);
     window.addEventListener("cave:debug-open", onDebugOpen);
     if (consumePendingDebugOpen()) setDebugModalOpen(true);
     return () => window.removeEventListener("cave:debug-open", onDebugOpen);
-  }, [paneFocused]);
+  }, []);
 
   const reflectOnThread = useCallback(async () => {
     if (!sessionId || reflecting || !reflectTranscript) return;
@@ -2788,12 +2780,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       writeComposerDraft(previousKey, "");
     }
   }, [sessionId, input, selectedProject, familiar.id, activeProjectRoot, composerDraftKey, composerHostValue, scopedDraftKey, setInput]);
-  const paneExcerpt = onPanePreview ? input.trimStart().slice(0, 96).replace(/\s+/g, " ") : "";
-  useEffect(() => {
-    if (!onPanePreview) return;
-    const timer = window.setTimeout(() => onPanePreview(composerDraftKey, paneExcerpt), 180);
-    return () => window.clearTimeout(timer);
-  }, [composerDraftKey, paneExcerpt, onPanePreview]);
   const currentDraftKeyRef = useRef(scopedDraftKey);
   currentDraftKeyRef.current = scopedDraftKey;
   const promoteDraft = useCallback((newSessionId: string) => {
@@ -4615,7 +4601,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // cannot resolve stays unclaimed and falls through to that route too.
   const [documentTarget, setDocumentTarget] = useState<ChatFileReaderTarget | null>(null);
   useEffect(() => {
-    if (paneFocused === false) return;
     const onOpenDocument = (event: Event) => {
       // A second transcript (the right-hand chat panel) listens too; the first
       // to claim it wins, so two readers never stack over one click.
@@ -4636,7 +4621,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     return () => {
       window.removeEventListener("cave:open-markdown-document", onOpenDocument as EventListener);
     };
-  }, [transcriptFileRoot, fileRefIndex, paneFocused]);
+  }, [transcriptFileRoot, fileRefIndex]);
 
   // Insert the picked path inline, replacing the `@query` token (Claude Code
   // convention: `@src/foo.ts`), and record it for the send body.
@@ -5025,11 +5010,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     return () => el.removeEventListener("scroll", onScroll);
   }, [captureReleasedScrollAnchor, updateFollowing]);
 
-  const paneCanAutofocus = useRef(paneFocused !== false);
-  paneCanAutofocus.current = paneFocused !== false;
   useEffect(() => {
     const composer = inputRef.current;
-    if (!composer || !paneCanAutofocus.current || !canAutofocusElement(composer)) return;
+    if (!composer || !canAutofocusElement(composer)) return;
     // Touch devices read first when a thread opens on the chat surface (#5546).
     // A programmatic focus pops the keyboard on Android and, on iOS, leaves the
     // composer focused with no keyboard, which also holds the phone composer
@@ -9232,8 +9215,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 onRetry={retryHistory}
                 onBack={onBack ? () => onBack(sessionId) : undefined}
               />
-            ) : sessionId === null && paneFocused !== undefined ? (
-              <div className="chat-project-pane__compose">{composerNode}</div>
             ) : sessionId === null ? (
               // Brand-new chat (no session yet): the 2b launcher — hero, the
               // brief composer inline beneath it, then a band per source of

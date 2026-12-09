@@ -9,7 +9,7 @@ assert.match(events, /CHAT_OPEN_PROJECTS_EVENT = "cave:chat-open-projects"/, "ev
 
 assert.match(surface, /import \{[\s\S]*ProjectsView[\s\S]*\} from "@\/components\/lazy-surfaces"/, "chat-surface lazy-loads ProjectsView");
 assert.match(surface, /CHAT_OPEN_PROJECTS_EVENT/, "chat-surface references the reroute event");
-assert.match(surface, /type FamiliarsScope = "split" \| "conversation" \| "projects" \| "coven"/, "scope union is conversation + projects + coven (memory retired, cave-liut)");
+assert.match(surface, /type FamiliarsScope = "conversation" \| "projects" \| "coven"/, "scope union is conversation + projects + coven (memory retired, cave-liut)");
 // Chat keeps a narrow Sessions / Projects tab pair so project creation is
 // discoverable without slash commands. The retired Code surface no longer owns
 // a special Sessions / Memory tab pair.
@@ -22,8 +22,8 @@ assert.match(
 );
 assert.match(
   surface,
-  /const CHAT_SECTION_ITEMS[^=]*= \[\s*\{\s*id:\s*"conversation",\s*label:\s*"Chats"\s*\},\s*\{ id: "split", label: "CMUX", title: "Chat Multiplexer" \},\s*\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}[\s\S]*?<PageTabs<FamiliarsScope>[\s\S]*?items=\{CHAT_SECTION_ITEMS\}/,
-  "Chat navigation contains Chats, CMUX and Projects",
+  /const CHAT_SECTION_ITEMS[^=]*= \[\s*\{\s*id:\s*"conversation",\s*label:\s*"Chats"\s*\},\s*\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}[\s\S]*?<PageTabs<FamiliarsScope>[\s\S]*?items=\{CHAT_SECTION_ITEMS\}/,
+  "Chat navigation contains Chats and Projects",
 );
 assert.match(surface, /scope === "projects" \? \(/, "projects browse still renders ProjectsView as a sub-state of Chat");
 assert.match(surface, /<ProjectsView[\s\S]*?sessions=\{sessions\}/, "projects panel renders ProjectsView with sessions");

@@ -68,7 +68,7 @@ assert.doesNotMatch(
 // sidepanel; chat settings now live inside the Familiar surface.
 assert.match(
   chatSurface,
-  /type FamiliarsScope = "split" \| "conversation" \| "projects" \| "coven" \| "familiar";/,
+  /type FamiliarsScope = "conversation" \| "projects" \| "coven" \| "familiar";/,
   "ChatSurface scopes keep Familiar while Canvas lives in Explore",
 );
 assert.doesNotMatch(
