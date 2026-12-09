@@ -165,8 +165,11 @@ Missing events, approval gates and stale snapshots produce a named maintainer
 action. See [PR CI recovery](docs/cross-environment.md#pr-ci-recovery).
 
 Use `pnpm main:health` to identify the oldest known failing commit after the
-last green commit. Cancelled runs and unavailable associations are not proof
-of blame or health. Recovery never repairs or bypasses branch protection.
+last green commit. `ci.yml` runs on pull requests only; the `Nightly
+validation` workflow judges the tip of `main` once a day, so the break lies
+between the last green and the oldest failing validated commit (#6806).
+Cancelled runs and unavailable associations are not proof of blame or health.
+Recovery never repairs or bypasses branch protection.
 Repeated cancelled runs can reflect concurrent pushes rather than a CI defect.
 
 ### Base movement versus stale evidence
