@@ -316,7 +316,7 @@ function ProposalDetail({
             {proposal.parse === "corrupt" || !payload
               ? "Corrupt staged file"
               : `${payload.writer} proposes ${payload.edits.length} edit${payload.edits.length === 1 ? "" : "s"} to ${payload.familiarId}`}
-            <StatusPill pill={proposalPill(proposal)} />
+            <StatusPill pill={proposalPill(proposal)} explain />
           </h2>
           <p className="wv-ids">
             {proposal.parse === "corrupt" || !payload
