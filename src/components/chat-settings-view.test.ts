@@ -16,7 +16,7 @@ const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8
 
 assert.match(
   surface,
-  /type FamiliarsScope = "conversation" \| "projects" \| "coven" \| "familiar";/,
+  /type FamiliarsScope = "conversation" \| "coven" \| "familiar" \| "projects";/,
   "chat surface keeps the Familiar scope while Canvas lives in Explore",
 );
 assert.doesNotMatch(

@@ -9,10 +9,10 @@ const shell = readFileSync(new URL("./settings-shell.tsx", import.meta.url), "ut
 const context = readFileSync(new URL("../lib/familiar-studio-context.tsx", import.meta.url), "utf8");
 const route = readFileSync(new URL("../app/api/project-grants/route.ts", import.meta.url), "utf8");
 
-// ── Project access lives on ONE surface: Chat → Projects (cave-2tmly) ────────
+// ── Project access lives on ONE surface: Familiar → Projects (cave-2tmly, #6731) ─
 // Two live copies of the same grant matrix — here and in the familiar's
 // settings — were editing the same /api/project-grants. The settings copy is
-// gone; this component survives as the Activity pane of Chat → Projects.
+// gone; this component survives as the Activity pane of Familiar → Projects.
 assert.match(tab, /export function FamiliarStudioProjectsTab/, "exports the per-familiar Projects tab");
 assert.match(context, /"projects"/, "studio tab union still carries projects for the redirect handoff");
 assert.doesNotMatch(settings, /id: "projects", label: "Projects"/, "familiar settings no longer lists a Projects tab");
@@ -21,10 +21,10 @@ assert.doesNotMatch(settings, /AccessGroupsSection/, "access groups no longer hi
 // land on Identity.
 assert.match(
   settings,
-  /initialTab === "projects"[\s\S]{0,200}CHAT_OPEN_PROJECTS_EVENT/,
-  "a projects target redirects to Chat → Projects",
+  /if \(initialTab === "projects"\) onOpenProjects\?\.\(\);/,
+  "a projects target switches to the Familiar page's Projects section",
 );
-// ── Chat → Projects mounts all three panes ───────────────────────────────────
+// ── Familiar → Projects mounts all three panes ───────────────────────────────
 assert.match(projectsView, /type ProjectsPane = "access" \| "groups" \| "activity"/, "the surface names three panes");
 assert.match(
   projectsView,
