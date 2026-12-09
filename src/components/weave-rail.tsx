@@ -147,6 +147,7 @@ export function WeaveRail({
   now,
   onSelect,
   onSelectWard,
+  onPrefetch,
 }: {
   weaves: WeaveSummary[];
   degraded: DegradedFamiliarView[];
@@ -164,6 +165,8 @@ export function WeaveRail({
   onSelect: (id: string) => void;
   /** Opens the Repair view for a familiar whose ward can't be read. */
   onSelectWard: (familiarId: string) => void;
+  /** A weave row was hovered or focused: its detail may be read early (#6750). */
+  onPrefetch?: (id: string) => void;
 }) {
   const [tracedWard, setTracedWard] = useState<DegradedFamiliarView | null>(null);
   // One severity order (#6748): unreadable familiars first (their cause
@@ -316,6 +319,8 @@ export function WeaveRail({
                     className="wv-row__btn focus-ring-inset"
                     aria-current={selected ? "true" : undefined}
                     onClick={() => onSelect(weave.id)}
+                    onMouseEnter={selected ? undefined : () => onPrefetch?.(weave.id)}
+                    onFocus={selected ? undefined : () => onPrefetch?.(weave.id)}
                   >
                     <span className="wv-row__line">
                       <span className="wv-row__name">{weave.familiarId || "(unattributed)"}</span>

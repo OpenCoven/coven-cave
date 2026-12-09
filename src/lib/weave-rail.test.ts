@@ -39,11 +39,12 @@ import {
   weaveVerdict,
   threadVerdict,
   WEAVES_GLOSSARY,
+  auditStatesFromBatch,
   weaveTallies,
   ALL_WEAVES_SCOPE,
 } from "./weave-rail.ts";
 import { makeThreadsMeta, okEnvelope, blockedEnvelope } from "./threads-read.ts";
-import type { DegradedFamiliarView, TensionView, ThreadsMeta, WeaveDetail, WeaveSummary } from "./threads-read.ts";
+import type { AuditEntryView, DegradedFamiliarView, TensionView, ThreadsMeta, WeaveDetail, WeaveSummary } from "./threads-read.ts";
 
 const FRESH = new Date("2026-07-15T09:00:00Z");
 
@@ -712,5 +713,39 @@ describe("plain language — short consequences, a separate next step, a glossar
       assert.ok(terms.includes(term), term);
     }
     for (const entry of WEAVES_GLOSSARY) assert.ok(words(entry.meaning) <= 28, `${entry.term}: ${entry.meaning}`);
+  });
+});
+
+describe("batched weave audit — one read, each thread judged on its own (#6750)", () => {
+  const verified = meta();
+  const rows = (ids: number[]) => ids.map((id) => ({ id }) as unknown as AuditEntryView);
+  const ok = (data: unknown) => okEnvelope(data, verified);
+
+  it("keeps a blocked lineage blocked beside a verified one", () => {
+    const batch = ok({
+      threads: {
+        a: ok(rows([2, 1])),
+        b: blockedEnvelope("no-audit-store", { ...verified, verified: false }),
+        c: ok([]),
+      },
+    });
+    const states = auditStatesFromBatch(batch, ["a", "b", "c", "d"], FRESH);
+    assert.equal(states.get("a")?.kind, "ready");
+    assert.equal(states.get("b")?.kind, "blocked");
+    const b = states.get("b");
+    assert.equal(b?.kind === "blocked" ? b.why : null, "no-audit-store");
+    const c = states.get("c");
+    assert.ok(c?.kind === "ready" && c.data.length === 0, "an empty lineage is a verified empty");
+    assert.equal(states.get("d")?.kind, "blocked", "a thread the batch omits is blocked, not empty");
+  });
+
+  it("a blocked batch blocks every thread with its reason", () => {
+    const states = auditStatesFromBatch(blockedEnvelope("daemon-unreachable", verified), ["a", "b"], FRESH);
+    for (const id of ["a", "b"]) {
+      const state = states.get(id);
+      assert.equal(state?.kind, "blocked");
+      assert.equal(state?.kind === "blocked" ? state.why : null, "daemon-unreachable");
+    }
+    assert.equal(auditStatesFromBatch({ nonsense: true }, ["a"], FRESH).get("a")?.kind, "blocked", "R8: no envelope, blocked");
   });
 });

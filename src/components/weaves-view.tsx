@@ -43,6 +43,7 @@ import type {
 } from "@/lib/threads-read";
 import {
   ALL_WEAVES_SCOPE,
+  auditStatesFromBatch,
   blockedMessage,
   degradedCause,
   groupDegradedByCause,
@@ -99,6 +100,8 @@ type Selection = WeavesSelection;
 
 /** Remembered per device: an operator who hides the list wants it hidden next time. */
 const LIST_COLLAPSED_KEY = "cave:weaves:list-collapsed";
+/** How long a hover or focus prefetch may stand in for the read on open. */
+const PREFETCH_TTL_MS = 10_000;
 
 type ResolvedSelection =
   | { kind: "weave"; weave: WeaveSummary }
@@ -236,6 +239,19 @@ export function WeavesView() {
     return weave ? { kind: "weave", weave } : null;
   }, [rail, chosen, scope]);
 
+  // Weave detail reads started on hover or focus of a rail row (#6750).
+  const prefetched = useRef(new Map<string, { at: number; payload: Promise<unknown> }>());
+  const prefetchWeave = useCallback((id: string) => {
+    const known = prefetched.current.get(id);
+    if (known && Date.now() - known.at < PREFETCH_TTL_MS) return;
+    prefetched.current.set(id, {
+      at: Date.now(),
+      payload: fetch(`/api/weaves/${encodeURIComponent(id)}`, { cache: "no-store" })
+        .then((res) => res.json() as Promise<unknown>)
+        .catch(() => null),
+    });
+  }, []);
+
   const selected = selection?.kind === "weave" ? selection.weave : null;
   const selectedWard = selection?.kind === "ward" ? selection.entry : null;
   const selectedWeaveId = selected?.id ?? null;
@@ -249,11 +265,22 @@ export function WeavesView() {
     // Abort, not just ignore: leaving a weave cancels its read on the wire.
     const controller = new AbortController();
     setPaneResult(null);
-    void fetchSurface<WeaveDetail>(
-      `/api/weaves/${encodeURIComponent(selectedWeaveId)}`,
-      controller.signal,
-    ).then((state) => {
-      if (state) setPaneResult({ weaveId: selectedWeaveId, state });
+    // A read started when the row was hovered or focused (#6750) is used
+    // once, and only while young; its envelope is judged like any other.
+    const warm = prefetched.current.get(selectedWeaveId);
+    prefetched.current.delete(selectedWeaveId);
+    const read =
+      warm && Date.now() - warm.at < PREFETCH_TTL_MS
+        ? warm.payload.then((payload) =>
+            payload === null
+              ? fetchSurface<WeaveDetail>(`/api/weaves/${encodeURIComponent(selectedWeaveId)}`, controller.signal)
+              : controller.signal.aborted
+                ? null
+                : surfaceStateFromPayload<WeaveDetail>(payload),
+          )
+        : fetchSurface<WeaveDetail>(`/api/weaves/${encodeURIComponent(selectedWeaveId)}`, controller.signal);
+    void read.then((state) => {
+      if (state && !controller.signal.aborted) setPaneResult({ weaveId: selectedWeaveId, state });
     });
     return () => controller.abort();
   }, [selectedWeaveId, paneAttempt]);
@@ -276,26 +303,26 @@ export function WeavesView() {
       setWeaveAudit(new Map());
       return;
     }
+    // One request for the whole weave (#6750); each thread is still judged
+    // on its own envelope, and a failed read blocks every lineage by name.
     const controller = new AbortController();
-    const threads = paneState.data.threads;
-    void Promise.all(
-      threads.map((thread) =>
-        fetchSurface<AuditEntryView[]>(
-          `/api/threads/${encodeURIComponent(thread.id)}/audit`,
-          controller.signal,
-        ),
-      ),
-    ).then((states) => {
-      if (controller.signal.aborted) return;
-      setWeaveAudit(
-        new Map(
-          threads.map((thread, i): [string, SurfaceState<AuditEntryView[]>] => [
-            thread.id,
-            states[i] ?? { kind: "loading" },
-          ]),
-        ),
-      );
-    });
+    const ids = paneState.data.threads.map((thread) => thread.id);
+    const weaveId = paneState.data.id;
+    fetch(`/api/weaves/${encodeURIComponent(weaveId)}/audit`, { cache: "no-store", signal: controller.signal })
+      .then((res) => res.json() as Promise<unknown>)
+      .then((payload) => {
+        if (!controller.signal.aborted) setWeaveAudit(auditStatesFromBatch(payload, ids));
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        const unreachable: SurfaceState<AuditEntryView[]> = {
+          kind: "blocked",
+          why: "daemon-unreachable",
+          message: blockedMessage("daemon-unreachable"),
+          meta: null,
+        };
+        setWeaveAudit(new Map(ids.map((id) => [id, unreachable])));
+      });
     return () => controller.abort();
   }, [paneState]);
 
@@ -647,6 +674,7 @@ export function WeavesView() {
           selectedWard={selectedWard?.familiarId ?? null}
           meta={railState.meta}
           now={now}
+          onPrefetch={prefetchWeave}
           onSelect={(id) => {
             setOpenThreadId(null);
             setTrace(null);
@@ -685,7 +713,30 @@ export function WeavesView() {
               </p>
             </div>
           ) : paneState === null || paneState.kind === "loading" ? (
-            <SurfaceSkeleton split={false} label="Opening weave…" />
+            // Steadier than a blank pane (#6750), without borrowing: the
+            // heading and pill are the new weave's own rail summary, already
+            // verified and already on screen in its row. The previous weave's
+            // threads are never kept under a new name — they could be read as
+            // this weave's — so the body stays the fail-closed skeleton.
+            <>
+              <div className="wv-detail-head">
+                {narrowPane === "detail" ? (
+                  <IconButton
+                    icon="ph:arrow-left"
+                    size="md"
+                    className="wv-only-narrow"
+                    onClick={() => setNarrowPane("list")}
+                    aria-label="Back to weaves"
+                  />
+                ) : null}
+                <div className="wv-detail-head__main">
+                  <h2 className="wv-detail-title">{selected.familiarId}</h2>
+                  <p className="wv-detail-summary">Opening this weave&apos;s threads…</p>
+                </div>
+                <StatusPill pill={pillForCoherence(selected.coherence)} />
+              </div>
+              <SurfaceSkeleton split={false} label="Opening weave…" />
+            </>
           ) : paneState.kind === "blocked" ? (
             <>
               <div className="wv-detail-head">

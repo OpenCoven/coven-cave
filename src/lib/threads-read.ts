@@ -204,6 +204,15 @@ export type StrandView = {
   | { kind: "SerializationMarker"; formatVersion: string; contractHash: string }
 );
 
+/**
+ * One weave's audit lineage in a single read (#6750): each thread keeps its
+ * own envelope, so a thread whose audit is blocked says so in its own lineage
+ * instead of borrowing a neighbour's verified-empty.
+ */
+export type WeaveAuditView = {
+  threads: Record<string, ThreadsEnvelope<AuditEntryView[]>>;
+};
+
 export type AuditEntryView = {
   id: number;
   eventType: string;
