@@ -7,7 +7,6 @@ import { Tabs } from "@/components/ui/tabs";
 import { Icon } from "@/lib/icon";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import type { FamiliarSettingsTab } from "@/lib/chat-tab-events";
-import { CHAT_OPEN_PROJECTS_EVENT, markProjectsTabPending } from "@/lib/chat-tab-events";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { Familiar } from "@/lib/types";
 import "@/styles/familiar-settings-navigation.css";
@@ -37,6 +36,8 @@ type Props = {
   familiars: Familiar[];
   allFamiliars: ResolvedFamiliar[];
   initialTab?: FamiliarSettingsTab;
+  /** `projects` is a section of the Familiar page, not a Settings tab. */
+  onOpenProjects?: () => void;
   onRosterChanged?: () => void;
   scrollWithPanel?: boolean;
 };
@@ -46,7 +47,7 @@ export function FamiliarSettingsSection(props: Props) {
   return <FamiliarSettingsBody key={props.familiar.id} {...props} />;
 }
 
-function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, onRosterChanged, scrollWithPanel = false }: Props) {
+function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, onOpenProjects, onRosterChanged, scrollWithPanel = false }: Props) {
   const { value: tab, select, show } = useSurfaceHistory<FamiliarSettingsTab>({
     id: `familiar:settings:${familiar.id}`,
     initial: initialTab && initialTab !== "projects" ? initialTab : "identity",
@@ -68,11 +69,10 @@ function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, o
     if (displayedTab === "identity") setIdentityVisited(true);
   }, [displayedTab]);
   useEffect(() => {
-    if (initialTab === "projects") {
-      markProjectsTabPending();
-      window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT));
-    } else if (initialTab) show(initialTab);
-  }, [initialTab, show]);
+    // A stored or deep-linked `projects` target switches the page section.
+    if (initialTab === "projects") onOpenProjects?.();
+    else if (initialTab) show(initialTab);
+  }, [initialTab, onOpenProjects, show]);
   const raw = useMemo(() => familiars.find(item => item.id === familiar.id), [familiars, familiar.id]);
 
   return (

@@ -68,8 +68,8 @@ assert.doesNotMatch(
 // sidepanel; chat settings now live inside the Familiar surface.
 assert.match(
   chatSurface,
-  /type FamiliarsScope = "conversation" \| "projects" \| "coven" \| "familiar";/,
-  "ChatSurface scopes keep Familiar while Canvas lives in Explore",
+  /type FamiliarsScope = "conversation" \| "coven" \| "familiar" \| "projects";/,
+  "ChatSurface scopes are Chats and Group; the Familiar and Projects scopes stay readable only to redirect (#6731)",
 );
 assert.doesNotMatch(
   chatSurface,
@@ -88,15 +88,15 @@ assert.doesNotMatch(
   "ChatSurface should not render SessionsView — the dossier ChatList from ChatRouter is the single chat list",
 );
 
-assert.match(
+assert.doesNotMatch(
   chatSurface,
   /\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}/,
-  "ChatSurface should label the secondary primary tab Projects instead of Traces",
+  "ChatSurface has no Projects tab: Projects is a section of the Familiar page (#6731)",
 );
 
 // Group Chat ("coven") is demoted from a co-equal tab (cave-xsq.5): it's a quiet
 // icon-button on the right of the scope-tab row that switches to the coven scope,
-// not a third tab — so the default surface reads as Sessions / Projects.
+// not a second tab — so the default surface reads as a conversation.
 assert.doesNotMatch(
   chatSurface,
   /\{\s*id:\s*"coven",\s*label:\s*"Group"/,
@@ -293,8 +293,8 @@ assert.match(
 
 assert.match(
   workspace,
-  /if \(hasFamiliarSettingsPending\(\)\) \{\s*commitMode\("familiar"\);\s*return;/,
-  "Workspace must not emit the generic conversation landing after a Familiar Settings handoff",
+  /if \(hasFamiliarSettingsPending\(\) \|\| hasFamiliarProjectsPending\(\)\) \{\s*commitMode\("familiar"\);\s*return;/,
+  "Workspace must not emit the generic conversation landing after a Familiar Settings or Projects handoff",
 );
 
 // The bell's open path (#6483) keeps cave-ipze: a row lands on Routines with

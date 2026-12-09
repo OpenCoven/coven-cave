@@ -73,9 +73,10 @@ test("familiar filtering preserves the open conversation and draft", async ({ pa
   await expect(composer).toHaveAttribute("placeholder", "Message Cody…");
 });
 
-test("palette familiar selection opens a composer from the Projects tab", async ({ page }) => {
+test("palette familiar selection opens a composer from Familiar → Projects", async ({ page }) => {
   await setup(page);
-  await page.locator(".chat-surface").getByRole("tab", { name: "Projects", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+9");
+  await expect(page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
   await expect(page.getByTestId("chat-main")).not.toBeVisible();
   await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
   await page.getByPlaceholder("Search Cave…").fill("Cody");
