@@ -56,5 +56,13 @@ assert.match(map, /aria-label="Map presentation"/, "the Map/List toggle is label
 assert.match(map, /The List view carries the same rows as text/, "the diagram names its text equivalent");
 assert.match(map, /no edge can be drawn as evidence/, "an unreadable weave draws no map");
 assert.match(map, /Memory reads\s*\n?\s*aren&rsquo;t audited yet/, "unaudited reads are still disclosed");
+// #6747: drawn at the container's width, labels shortened in the middle, a
+// legend in words, and every edge opens its thread.
+assert.match(map, /new ResizeObserver/, "the map follows its container instead of scaling its labels");
+assert.match(map, /middleEllipsis\(link\.surface, layout\.surfaceLabelChars\)/, "long paths keep both ends");
+assert.match(map, /aria-label="Map legend"/, "tones are explained in words");
+assert.match(map, /role="button"\s+tabIndex=\{0\}/, "each thread on the map is a keyboard target");
+assert.match(map, /onOpenThread\(link\.threadId\)/, "an edge opens its thread");
+assert.doesNotMatch(map, /role="img"/, "a map with targets inside is a group, not an image");
 
 console.log("thread-pane wiring: all assertions passed");

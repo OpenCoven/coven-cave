@@ -661,7 +661,34 @@
 /* Weave map ---------------------------------------------------------------- */
 
 .wv-map { padding: var(--space-2); }
-.wv-map svg { display: block; width: 100%; }
+.wv-map svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* Each thread is a target (#6747): hover or focus dims the others, and the
+   focus ring is drawn around the surface label, where the eye already is. */
+.wv-map__thread { cursor: pointer; outline: none; }
+.wv-map__thread[data-dim="true"] { opacity: 0.3; }
+.wv-map__focus { fill: none; stroke: var(--accent-presence); stroke-width: 1.5; opacity: 0; }
+.wv-map__thread:focus-visible .wv-map__focus,
+.wv-map__thread:hover .wv-map__focus { opacity: 1; }
+.wv-map__thread:hover .wv-map__focus { stroke: var(--border-strong); }
+.wv-map__thread:focus-visible .wv-map__focus { stroke: var(--accent-presence); }
+@media (prefers-reduced-motion: no-preference) {
+  .wv-map__thread { transition: opacity var(--duration-fast) var(--ease-standard); }
+}
+.wv-map__legend {
+  list-style: none;
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.wv-map__legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.wv-map__dash {
+  flex: none;
+  width: var(--space-4);
+  border-top: 2px dashed var(--text-muted);
+}
+.wv-card__note p { margin: 0; }
 /* SVG text on the type scale. Presentation attributes cannot carry var(), so
    the map's labels take their size and family from CSS like every other
    string on the surface — no fractional px, no second font stack. */
@@ -681,14 +708,22 @@
   color: var(--text-muted);
 }
 .wv-maplist { list-style: none; margin: 0; padding: 0; }
-.wv-maplist li {
+.wv-maplist li { border-bottom: 1px solid var(--border-hairline); }
+.wv-maplist li[data-highlight="true"] { background: var(--bg-hover); }
+.wv-maplist__row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  width: 100%;
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border-hairline);
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
   font-size: var(--text-sm);
+  cursor: pointer;
 }
+.wv-maplist__row:hover { background: var(--bg-hover); }
 .wv-maplist__dot {
   flex: none;
   width: 8px;
@@ -748,6 +783,8 @@
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
 }
+/* Lit from the map or its List view (#6747). */
+.wv-thread[data-highlight="true"] { box-shadow: inset 2px 0 0 var(--accent-presence); }
 .wv-thread { border-bottom: 1px solid var(--border-hairline); }
 .wv-thread:last-child { border-bottom: none; }
 .wv-thread--open { background: var(--bg-raised); }
