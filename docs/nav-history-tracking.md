@@ -1,6 +1,8 @@
 # Navigation history tracking — inventory and implementation prompt
 
-**Status:** proposal / implementation brief
+**Status:** historical inventory, shipped in #4407. Superseded by
+[`nav-history-full-tracking.md`](nav-history-full-tracking.md), whose nine
+phases have shipped.
 
 **Since this was written:** Familiar became its own page (#6678) and Projects
 moved into it as a section (#6731). Chat no longer has a section strip: its
@@ -10,6 +12,7 @@ Group chat with the Group button. The Familiar page's strip (Identity · Skills
 · MCP · Projects · Settings) is tracked by `familiar:capability`, and the
 strip shown when no single familiar is selected (Familiars · Projects) by
 `familiar:roster`. The Chat rows below describe the strip as it was.
+
 **Problem:** the shell's Back/Forward buttons (`DesktopHistoryNav`) only traverse
 two of the app's navigation levels. Every in-surface tab strip, section picker,
 and drill-down is invisible to them, so Back from a deep sub-tab throws the user

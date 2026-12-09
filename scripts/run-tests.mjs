@@ -1050,6 +1050,7 @@ export const SUITES = {
     "src/lib/thread-confidence.test.ts",
     "src/lib/signal-trends.test.ts",
     "src/lib/familiar-analytics-insight.test.ts",
+    "src/lib/familiar-runtime-chart-data.test.ts",
     "src/lib/familiar-heal-requests.test.ts",
     "src/lib/familiar-outcomes.test.ts",
     "src/lib/thread-self-report.test.ts",
