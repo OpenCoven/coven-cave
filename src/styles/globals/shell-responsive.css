@@ -957,6 +957,28 @@
   .top-bar__mobile-handoff {
     display: none;
   }
+
+  /* The grid gives the field what the lead and the actions leave. When a
+     status icon joins the actions that is too little for the placeholder,
+     which was then cut mid-letter. Below that width the field shows its icon
+     alone and stays one 44px control that opens search (#6778). */
+  .top-bar__search {
+    position: relative;
+    container: top-bar-search / inline-size;
+  }
+  @container top-bar-search (max-width: 5.5rem) {
+    .top-bar__search-icon {
+      margin-inline: auto;
+    }
+    .top-bar__search-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      min-height: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
 }
 
 /* Reduced-motion users get the drawer position change without the
@@ -1203,6 +1225,26 @@
   transform: scaleX(1);
   opacity: 1;
 }
+/* Six tabs share the bar, and on Chat the terminal button takes a seventh
+   slot beside it. At --text-base "Calendar" and "Routines" were cut on a 390px
+   phone. The bar is a container so a label sizes to the room the bar has, and
+   stays within the 10px label floor (#6778). */
+.mobile-bottom-tabs {
+  container: mobile-tabs / inline-size;
+}
+@container mobile-tabs (max-width: 26rem) {
+  .mobile-bottom-tab {
+    padding-inline: 2px;
+  }
+  .mobile-bottom-tab__label {
+    font-size: var(--text-xs);
+  }
+}
+@container mobile-tabs (max-width: 20rem) {
+  .mobile-bottom-tab__label {
+    font-size: var(--text-2xs);
+  }
+}
 .mobile-bottom-tab__badge {
   position: absolute;
   top: -4px;
@@ -1213,7 +1255,7 @@
   border-radius: 7px;
   background: var(--color-danger);
   color: var(--color-danger-foreground);
-  font-size: 9px;
+  font-size: var(--text-2xs);
   font-weight: 600;
   line-height: 14px;
   text-align: center;

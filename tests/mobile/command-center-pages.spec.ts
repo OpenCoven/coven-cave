@@ -96,6 +96,58 @@ test.describe("mobile command center pages", () => {
     await page.waitForSelector(".mobile-bottom-tabs");
   });
 
+  test("tab labels are readable in full and the search field is never cut mid-word (#6778)", async ({ page }) => {
+    const tabs = page.locator(".mobile-bottom-tabs");
+    const measure = () => page.evaluate(() => {
+      const labels = [...document.querySelectorAll<HTMLElement>(".mobile-bottom-tabs .mobile-bottom-tab__label")].map((label) => ({
+        text: label.textContent ?? "",
+        cut: label.scrollWidth - label.clientWidth,
+        fontPx: Number.parseFloat(getComputedStyle(label).fontSize),
+        tabHeight: Math.round(label.closest("button")!.getBoundingClientRect().height),
+      }));
+      const input = [...document.querySelectorAll<HTMLInputElement>(".top-bar__search-input")].find((el) => el.closest(".top-bar")!.getBoundingClientRect().width > 0)!;
+      const style = getComputedStyle(input);
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const form = input.closest("form")!.getBoundingClientRect();
+      return {
+        labels,
+        search: {
+          inputWidth: input.getBoundingClientRect().width,
+          placeholderWidth: context.measureText(input.placeholder).width,
+          formWidth: Math.round(form.width),
+          formHeight: Math.round(form.height),
+        },
+      };
+    });
+    const expectFits = async (where: string) => {
+      const { labels, search } = await measure();
+      expect(labels.length, where).toBeGreaterThanOrEqual(5);
+      for (const label of labels) {
+        expect(label.cut, `${where}: "${label.text}" is shown in full`).toBeLessThanOrEqual(0);
+        expect(label.fontPx, `${where}: "${label.text}" stays within the label floor`).toBeGreaterThanOrEqual(10);
+        expect(label.tabHeight, `${where}: "${label.text}" keeps its touch target`).toBeGreaterThanOrEqual(44);
+      }
+      // Either the placeholder fits, or the field has collapsed to its icon.
+      const collapsed = search.inputWidth <= 1;
+      if (!collapsed) expect(search.inputWidth, `${where}: placeholder fits`).toBeGreaterThanOrEqual(Math.ceil(search.placeholderWidth));
+      expect(search.formHeight, `${where}: search keeps its touch target`).toBeGreaterThanOrEqual(44);
+      expect(search.formWidth, `${where}: search keeps its touch target`).toBeGreaterThanOrEqual(44);
+    };
+
+    // Chat is the tight case: the terminal button takes a slot beside the tabs.
+    await tabs.getByRole("tab", { name: "Chat", exact: true }).click();
+    await expect(tabs.getByRole("tab", { name: "Chat", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expectFits("Chat");
+    await tabs.getByRole("tab", { name: "Calendar", exact: true }).click();
+    await expect(tabs.getByRole("tab", { name: "Calendar", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expectFits("Calendar");
+
+    // The collapsed field still opens search.
+    await page.locator(".top-bar__search").click();
+    await expect(page.getByRole("dialog").first()).toBeVisible();
+  });
+
   test("Chat index and new chat detail keep stable mobile geometry", async ({ page }) => {
     // Scoped to the bottom tabs: the siderail's NavSectionTabs now renders a
     // second role="tab" named "Chat" (NAV_SECTIONS id "code"), so the bare
