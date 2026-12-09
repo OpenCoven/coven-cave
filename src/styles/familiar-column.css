@@ -1,0 +1,93 @@
+/* The familiar column: the window's leftmost edge on desktop, holding the
+   sidebar toggle, search and the global familiar selection as avatars.
+   Component-imported by familiar-column.tsx, not the globals facade: the root
+   CSS budget has no headroom, and only the desktop shell mounts this. */
+
+.shell-familiar-column {
+  --familiar-column-avatar: calc(var(--space-8) + var(--space-1));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  width: calc(var(--space-12) + var(--space-2));
+  min-height: 0;
+  padding-block: var(--space-1) var(--space-3);
+  gap: var(--space-1);
+  background: var(--bg-base);
+  overflow: hidden;
+}
+
+/* Toggle and search keep the title bar's control size, stacked. */
+.shell-familiar-column__chrome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+.shell-familiar-column__chrome .shell-top-toggle { margin: 0; }
+
+.familiar-column {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding-top: var(--space-3);
+}
+.familiar-column__list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.familiar-column__list::-webkit-scrollbar { display: none; }
+
+.familiar-column__btn {
+  display: grid;
+  place-items: center;
+  width: var(--familiar-column-avatar);
+  height: var(--familiar-column-avatar);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  /* The ring sits outside the avatar with a gap of the column's own surface,
+     as in a server list: selected reads at a glance without recolouring the
+     portrait. */
+  box-shadow: 0 0 0 2px var(--bg-base), 0 0 0 4px transparent;
+  transition:
+    box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+.familiar-column__btn:hover {
+  box-shadow: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--border-strong);
+}
+.familiar-column__btn[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--accent-presence);
+}
+.familiar-column__btn:active { transform: scale(0.96); }
+
+.familiar-column__btn--all {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+}
+.familiar-column__btn--all[aria-pressed="true"] { color: var(--text-primary); }
+
+.familiar-column__avatar {
+  width: var(--familiar-column-avatar);
+  height: var(--familiar-column-avatar);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .familiar-column__btn { transition: none; }
+  .familiar-column__btn:active { transform: none; }
+}
