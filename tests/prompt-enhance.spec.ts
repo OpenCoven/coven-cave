@@ -515,7 +515,7 @@ test.describe("Chat agentic prompt enhancement", () => {
 for (const variant of [
   { name: "desktop dark", width: 1440, height: 900, mode: "dark", theme: "coven" },
   { name: "narrow light", width: 760, height: 900, mode: "light", theme: "coven" },
-  { name: "phone tide", width: 390, height: 844, mode: "dark", theme: "tide" },
+  { name: "phone claymorphism", width: 390, height: 844, mode: "dark", theme: "claymorphism" },
 ]) {
   test(`enhancement keeps status, actions and details readable: ${variant.name}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: variant.width, height: variant.height });

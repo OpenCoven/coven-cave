@@ -203,8 +203,8 @@
   }
 
   try {
-    var rename = { "mood-c": "coven", "sky": "tide", "orchid": "coven", "midnight": "slate", "openai": "codex" };
-    var valid = ["coven","tide","ember","slate","ghosty","claymorphism","claude","codex","pastel-dreams","snow","contrast","solstice","custom"];
+    var rename = { "mood-c": "coven", "sky": "coven", "orchid": "coven", "midnight": "slate", "openai": "codex", "tide": "coven", "pastel-dreams": "coven", "snow": "coven", "contrast": "coven", "solstice": "coven" };
+    var valid = ["coven","ember","slate","ghosty","claymorphism","claude","codex","custom"];
     var theme = String(stored("coven-theme", themePrefs.id || "coven"));
     if (rename[theme]) theme = rename[theme];
     if (!isChoice(theme, valid)) theme = "coven";

@@ -93,7 +93,7 @@ After removing repetitions, run `node scripts/ui-consistency.mjs --ratchet-prese
 | [grimoire-view.tsx](../../src/components/grimoire-view.tsx) · 2346, 2405 | Disclosure | Keep each memory group’s expanded state and nesting in the Library. |
 | [group-chat-view.tsx](../../src/components/group-chat-view.tsx) · 1793, 1805 | Input (adopted) | Commit the conversation topic and goal independently on blur. |
 | [group-chat-view.tsx](../../src/components/group-chat-view.tsx) · 1968, 1985 | Button | Retain the pending group run when resuming or revealing other runs. |
-| [home/home-feed.tsx](../../src/components/home/home-feed.tsx) · 193, 244 | Row action | Keep the repository and task destinations of Home feed rows distinct. |
+| `home/home-feed.tsx` · 193, 244 (removed with the Home feed in #6656) | Row action | Keep the repository and task destinations of Home feed rows distinct. |
 | [inspector-pane.tsx](../../src/components/inspector-pane.tsx) · 138, 210 | Button | Return to the preceding inspector level in each detail view. |
 | [inspector-pane.tsx](../../src/components/inspector-pane.tsx) · 145, 153, 232 | IconButton | Preserve reader fullscreen state and the Open in Memories destination. |
 | [journal/journal-entries.tsx](../../src/components/journal/journal-entries.tsx) · 694, 704, 740, 752 | IconButton | Keep previous and next journal entries separate from edit and cancel. |

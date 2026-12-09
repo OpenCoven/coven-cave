@@ -18,6 +18,8 @@ Coverage gaps this design closes (all four chosen):
 
 World-class viz needs more than the single `Sparkline`. We add **visx** (modular, tree-shakeable) — chosen over Recharts so each surface's lazy chunk ships only the chart code it uses (the build is gated by `bundle-budget.mjs`).
 
+> **Superseded (December 2026, #6733).** Cave now uses shadcn/ui charts on Recharts v3 as its single chart system, behind `src/components/ui/chart.tsx`. The cost this paragraph weighed is met a different way: every chart body is loaded with `next/dynamic`, so Recharts sits in its own chunk and no route pays for it before a chart renders. visx is removed. See "Charts" in `docs/coven-design-language.md` and the gallery at `/aesthetic/charts`.
+
 - New `src/components/ui/charts/`: `TrendChart` (multi-series line/area + threshold marker), `BarChart`, `Heatmap`, `DonutChart`. Thin wrappers themed to our CSS tokens; each independently testable.
 - **Imported only inside lazy chunks** (Evals + Dashboard are already route/lazy-split) so the main bundle stays lean. Bump the relevant per-chunk budget in `bundle-budget.mjs` if the gate trips, and `log` the change.
 - `Sparkline` stays for tiny inline tiles.

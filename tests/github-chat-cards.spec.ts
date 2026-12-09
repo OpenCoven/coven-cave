@@ -403,7 +403,7 @@ test.describe("github chat cards", () => {
     await expect(prCard.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
     await expect(prCard.getByRole("button", { name: "Request changes", exact: true })).toHaveCount(0);
     await expect(prCard).toContainText("GitHub doesn't let its author approve or request changes");
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "light"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "light"]]) {
       await page.evaluate(({ theme, mode }) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -450,7 +450,7 @@ test.describe("github chat cards", () => {
     await expect(instead).toBeEnabled();
     // Light, dark and a non-default theme: the reason stays readable and the
     // card keeps only the comment action in each.
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "light"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "light"]]) {
       await page.evaluate(({ theme, mode }) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;

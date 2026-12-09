@@ -1,5 +1,7 @@
 # Chat v1 Phase 1 Gate — Working Record Re-Verification (2026-08-30)
 
+> **Disposition, 2026-12-09:** Shipped. Status record, not a plan; #4833 closed 2026-09-09 so the open-mirror banner is stale and the body verdict still reads cannot pass. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 > **Current refresh — 2026-09-04:** Phase 1 is closed in canonical Beads:
 > `cave-23nmv` closed on 2026-08-29 with OpenCoven/chat#31,
 > OpenCoven/chat#30, and 15/15

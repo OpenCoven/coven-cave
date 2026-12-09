@@ -13,7 +13,7 @@ import { Modal } from "@/components/ui/modal";
 import { StandardSelect } from "@/components/ui/select";
 import { DirectoryPickerModal } from "@/components/directory-picker-modal";
 import { FirstUseProjectPreview } from "@/components/first-use-project-preview";
-import { FirstUseAssistantPicker } from "@/components/first-use-assistant-picker";
+import { FirstUseAssistantPicker, SetupSummoningCircle } from "@/components/first-use-assistant-picker";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { useFirstUse } from "@/components/first-use-provider";
 import { resolveEffectiveAccess, type AccessGroupShape, type DirectGrantShape } from "@/lib/project-access-levels";
@@ -53,8 +53,8 @@ export function FirstUseNudge() {
   );
 }
 
-export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, onUseDefaults, onStartChat, onFamiliarsChange, onOpenCommands }: {
-  familiars: Familiar[]; canShow?: boolean; onManageFamiliars: () => void;
+export function FirstUseGuide({ familiars: known, rosterStatus, canShow = true, onUseDefaults, onStartChat, onFamiliarsChange, onOpenCommands }: {
+  familiars: Familiar[]; rosterStatus: "loading" | "ready" | "failed"; canShow?: boolean;
   onUseDefaults: (defaults: FirstUseDefaults) => void;
   onStartChat?: (defaults: FirstUseDefaults, draft: string) => boolean | void | Promise<boolean | void>;
   onFamiliarsChange?: () => void;
@@ -65,7 +65,8 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
   const projects = useProjects({ enabled: open && canShow });
   const { announce } = useAnnouncer();
   const [view, setView] = useState<"assistant" | "project" | "chat">("assistant");
-  const [roster, setRoster] = useState<Familiar[]>([]);
+  const [summoning, setSummoning] = useState(false);
+  const [summonedId, setSummonedId] = useState("");
   const [actorId, setActorId] = useState("");
   const [scope, setScope] = useState<string[]>([]);
   const [projectId, setProjectId] = useState("");
@@ -81,7 +82,6 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
   const seeded = useRef(false);
   const operation = useRef(false);
   const currentSelection = useRef("");
-  const known = [...familiars, ...roster.filter((entry) => !familiars.some((live) => live.id === entry.id))];
   const actor = known.find((entry) => entry.id === actorId);
   const project = projects.projects.find((entry) => entry.id === projectId);
   const selectionKey = JSON.stringify([actorId, projectId]);
@@ -133,16 +133,11 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
   }, [open, canShow, view, actorId, projectId, selectionKey, epoch]);
 
   function selectActor(id: string) { setActorId(id); setScope((ids) => payload?.state.defaults ? [...new Set([...ids, id])] : [id]); setAccessChoice(null); setError(null); }
-  async function reloadFamiliars() {
-    try {
-      const response = await fetch("/api/familiars", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
-      const data = await response.json();
-      if (!response.ok || !data.ok || !Array.isArray(data.familiars)) throw new Error(data.error ?? "Couldn't refresh familiars.");
-      setRoster(data.familiars); onFamiliarsChange?.(); return data.familiars as Familiar[];
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn't refresh familiars."); return null; }
-  }
+  useEffect(() => {
+    if (!open || known.length) setSummonedId("");
+  }, [open, known.length]);
   async function chooseAssistant(id = actorId) {
-    if (!id || stale || disabled || operation.current) return;
+    if (!known.some(entry => entry.id === id) || stale || disabled || operation.current) return;
     operation.current = true;
     setWorking(true);
     try { if (await mutate({ kind: "choose-assistant", familiarId: id }, revision)) { setRevision(revision + 1); setView("project"); announce("Choose a project and review access."); } }
@@ -227,7 +222,10 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
   const message = error || firstUse.error;
   const timedOut = Boolean(message && /timed?\s*out|timeout/i.test(message));
   const actorName = known.find((entry) => entry.id === payload?.state.defaults?.actingFamiliarId)?.display_name ?? payload?.state.defaults?.actingFamiliarId;
+  const rosterNotice = rosterStatus === "failed" ? "Couldn’t load your familiars." : summonedId ? "Waiting for your summoned familiar to appear in the roster." : null;
+  const hasPicker = known.length > 0 || (rosterStatus === "ready" && !summonedId);
   const stepLabels = ["Connect an assistant", "Choose a project", "Start a conversation"];
+  if (summoning && open && canShow) return <SetupSummoningCircle open existingIds={known.map(entry => entry.id)} onCreated={setSummonedId} onClose={() => { setSummoning(false); onFamiliarsChange?.(); }} />;
   return <Modal open={open && canShow} onClose={firstUse.closeGuide} cycleTabFocus wide ariaLabel="Get started with Cave" dismissOnBackdrop={!disabled} dismissOnEscape={!disabled}>
     <div className="first-use-guide">
       <header className="first-use-header">
@@ -263,10 +261,13 @@ export function FirstUseGuide({ familiars, canShow = true, onManageFamiliars, on
         <div className="first-use-stage" data-step={view} data-has-project={Boolean(project)}>
           <div className="first-use-form">
             <div className="first-use-intro">
-              <h1 ref={headingRef} tabIndex={-1}>{view === "assistant" ? (known.length ? "Choose your familiar" : "Create your first familiar") : view === "project" ? "Choose a project" : "Your first message"}</h1>
-              <p className="first-use-lede">{view === "assistant" ? (known.length ? "Choose who to work with on your project." : "Choose an assistant and give your familiar a name.") : view === "project" ? actor ? `Choose a folder for ${actor.display_name}, then review access.` : "Choose a folder, then review access." : "Write a request or choose a starting point below."}</p>
+              <h1 ref={headingRef} tabIndex={-1}>{view === "assistant" ? "Choose a familiar" : view === "project" ? "Choose a project" : "Your first message"}</h1>
+              <p className="first-use-lede">{view === "assistant" ? (known.length ? "Choose who to work with on your project." : (hasPicker ? "Summon your first familiar, then choose it here." : "Choose an existing familiar to continue workspace setup.")) : view === "project" ? actor ? `Choose a folder for ${actor.display_name}, then review access.` : "Choose a folder, then review access." : "Write a request or choose a starting point below."}</p>
             </div>
-            {view === "assistant" ? <><FirstUseAssistantPicker familiars={known} selectedId={actorId} busy={disabled || stale} onSelect={(id) => { selectActor(id); void chooseAssistant(id); }} onCreated={(created) => { setRoster((entries) => [...entries.filter((entry) => entry.id !== created.id), created]); selectActor(created.id); onFamiliarsChange?.(); announce(`${created.display_name} created. Choose a project next.`); }} onRefresh={reloadFamiliars} onAdvanced={() => { firstUse.closeGuide(); onManageFamiliars(); }} /></> : null}
+            {view === "assistant" && (hasPicker ?
+              <FirstUseAssistantPicker familiars={known} selectedId={actorId} busy={disabled || stale} onSelect={id => { selectActor(id); void chooseAssistant(id); }} onSummon={() => setSummoning(true)} /> :
+              rosterNotice ? <div className="first-use-error"><p role="status">{rosterNotice}</p><Button onClick={onFamiliarsChange}>Retry</Button></div> :
+              <p role="status">Checking for familiars…</p>)}
             {view === "project" ? <>
               {projects.projects.length > 0 || projectId ? <div className="first-use-project-field">
                 <label className="first-use-field" htmlFor="first-use-project">Saved projects</label>

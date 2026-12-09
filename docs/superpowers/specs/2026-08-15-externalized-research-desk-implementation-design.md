@@ -1,5 +1,7 @@
 # Externalized Research Desk - Implementation Specification
 
+> **Disposition, 2026-12-09:** Shipped. Units 0-3 merged; the Research Cloud gate closed as not planned, and no device-executor or hosted-cloud implementation was found in this repository. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Date:** 2026-08-15
 
 **Status:** Approved specification; implementation planned

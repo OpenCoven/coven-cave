@@ -76,11 +76,10 @@ async function openSessionsList(page: Page, seededSessions = sessions) {
   await page.goto("/?mode=chat");
   await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
   // The surface lands on the new-chat launcher with Chats already selected,
-  // so clicking that tab fires no onChange. Bounce off Projects to make the
+  // so clicking that tab fires no onChange. Bounce off Group chat to make the
   // router hand back the list.
-  const tab = (re: RegExp) => page.locator('.chat-scope-tabs [role="tab"]', { hasText: re }).first();
-  await tab(/projects/i).click();
-  await tab(/chats/i).click();
+  await page.locator(".chat-scope-tabs .chat-scope-group-btn").click();
+  await page.locator('.chat-scope-tabs [role="tab"]', { hasText: /chats/i }).first().click();
   await expect(rows(page).first()).toBeVisible({ timeout: 30_000 });
 }
 
@@ -160,7 +159,7 @@ test.describe("sessions list", () => {
     const grouping = page.getByRole("group", { name: "Group sessions by" });
     for (const width of [1280, 900]) {
       await page.setViewportSize({ width, height: 850 });
-      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
         for (const scale of [100, 125]) {
           await page.evaluate(({ theme, mode, scale }) => {
             const root = document.documentElement;

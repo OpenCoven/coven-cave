@@ -7,7 +7,6 @@ import type { FamiliarAnalyticsModel } from "@/components/familiar-analytics-dat
 import type {
   FamiliarExecutionAnalytics,
   FamiliarExecutionAnalyticsWindow,
-  FamiliarExecutionSlice,
 } from "@/lib/familiar-execution-analytics";
 import type { FeedbackSliceStat, MessageFeedbackRollup } from "@/lib/message-feedback-rollup";
 import { Button } from "@/components/ui/button";
@@ -27,6 +26,8 @@ import {
   type ContractPropertyDetail,
   type DockAction,
 } from "@/components/familiar-analytics-dock";
+import { RunsPerDayChart, RuntimeSlicesChart } from "@/components/familiar-runtime-charts";
+import { formatRuntimeDuration, formatRuntimePercent } from "@/lib/familiar-runtime-chart-data";
 import {
   ANALYTICS_WINDOWS,
   DEFAULT_LENS,
@@ -957,69 +958,12 @@ const COVERAGE_GAP_REASONS: Record<string, string> = {
   quality: "no quality signal was recorded",
 };
 
-/** Below this many attempts a success rate is too thin to compare rows on. */
-const LOW_SAMPLE_ATTEMPTS = 5;
-
 /** Green only when healthy, yellow for caution, red for a real problem. */
 function successTone(rate: number | null | undefined): "good" | "warn" | "bad" | "neutral" {
   if (typeof rate !== "number") return "neutral";
   if (rate >= 0.9) return "good";
   if (rate >= 0.7) return "warn";
   return "bad";
-}
-
-function formatRuntimePercent(value: number | null | undefined): string {
-  return typeof value === "number" ? `${Math.round(value * 100)}%` : "Unreported";
-}
-
-function formatRuntimeDuration(value: number | null | undefined): string {
-  if (typeof value !== "number") return "Unreported";
-  if (value < 1_000) return `${Math.round(value)} ms`;
-  if (value < 60_000) return `${(value / 1_000).toFixed(value < 10_000 ? 1 : 0)} s`;
-  return `${(value / 60_000).toFixed(1)} min`;
-}
-
-function RuntimeSliceList({ label, slices }: { label: string; slices: FamiliarExecutionSlice[] }) {
-  if (slices.length === 0) return null;
-  return (
-    <div className="fa-feedback-group">
-      <h3 className="fa-feedback-group__label">{label}</h3>
-      <ul className="fa-feedback-list">
-        {slices.map((slice) => {
-          const pct = typeof slice.successRate === "number" ? Math.round(slice.successRate * 100) : 0;
-          const name = slice.label ?? slice.key;
-          const lowSample = slice.attempts < LOW_SAMPLE_ATTEMPTS;
-          const provider = slice.providers?.length ? slice.providers.join(", ") : null;
-          const spellings = slice.rawIds && slice.rawIds.length > 0
-            ? `Reported as: ${slice.rawIds.join(", ")}`
-            : slice.key;
-          return (
-            <li
-              key={slice.key}
-              className={`fa-feedback-row fa-runtime-row${lowSample ? " fa-runtime-row--thin" : ""}`}
-            >
-              <span className="fa-feedback-row__name" title={spellings}>
-                {name}
-                {provider ? <small className="fa-runtime-row__provider">{provider}</small> : null}
-              </span>
-              <span className="fa-feedback-row__bar fa-runtime-row__bar" aria-hidden>
-                <i style={{ width: `${pct}%` }} />
-              </span>
-              <span className="fa-runtime-row__detail">
-                {slice.attempts} attempt{slice.attempts === 1 ? "" : "s"} ·{" "}
-                {formatRuntimePercent(slice.successRate)} success ·{" "}
-                {formatRuntimeDuration(slice.medianDurationMs)}
-                {lowSample ? " · small sample" : ""}
-              </span>
-              <span className="sr-only">
-                {`${name}${provider ? ` via ${provider}` : ""}: ${slice.attempts} attempts, ${formatRuntimePercent(slice.successRate)} success, median duration ${formatRuntimeDuration(slice.medianDurationMs)}${lowSample ? ", small sample" : ""}`}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
 }
 
 function RuntimeCoverage({ window }: { window: FamiliarExecutionAnalyticsWindow }) {
@@ -1109,12 +1053,20 @@ function RuntimePerformanceSection({
   windowId,
   now,
   onTrace,
+  onWindow,
+  onRetry,
+  retrying = false,
 }: {
   analytics: FamiliarExecutionAnalytics | null;
   rollup: MessageFeedbackRollup;
   windowId: WindowId;
   now: number;
   onTrace: (target: TraceTarget) => void;
+  /** Changes the page's window, so the daily chart can offer one that has a day series. */
+  onWindow: (windowId: WindowId) => void;
+  /** Reads the page's data again. The page's own Retry sits under this panel, so the panel carries one. */
+  onRetry?: () => void;
+  retrying?: boolean;
 }) {
   if (!analytics) {
     return (
@@ -1124,6 +1076,12 @@ function RuntimePerformanceSection({
           icon="ph:chart-bar"
           headline="Execution telemetry unavailable."
           subtitle="Runtime evidence could not be loaded. Existing thumbs feedback is still shown below."
+          actions={onRetry ? (
+            <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onRetry} disabled={retrying}>
+              <Icon name="ph:arrows-clockwise-bold" width={12} aria-hidden />
+              Retry
+            </CovenButton>
+          ) : undefined}
         />
         <ModelFeedbackSection rollup={rollup} />
       </div>
@@ -1169,9 +1127,20 @@ function RuntimePerformanceSection({
         </span>
       </div>
 
+      {window.attempts > 0 ? (
+        <div className="fa-feedback-group">
+          <h3 className="fa-feedback-group__label">Runs per day</h3>
+          <RunsPerDayChart
+            days={window.days}
+            windowTitle={ANALYTICS_WINDOWS.find((entry) => entry.id === windowId)?.title ?? "This window"}
+            onShowDaily={() => onWindow("14d")}
+          />
+        </div>
+      ) : null}
+
       <div className="fa-runtime-grid">
-        <RuntimeSliceList label="Models" slices={window.models} />
-        <RuntimeSliceList label="Harnesses and versions" slices={window.harnesses} />
+        <RuntimeSlicesChart label="Models" subject="model" slices={window.models} />
+        <RuntimeSlicesChart label="Harnesses and versions" subject="harness" slices={window.harnesses} />
       </div>
       <RuntimeCoverage window={window} />
       <RuntimeAttempts attempts={recentAttempts} onTrace={onTrace} />
@@ -2519,6 +2488,9 @@ export function FamiliarAnalyticsContent({
               windowId={windowId}
               now={now}
               onTrace={setTraceTarget}
+              onWindow={setWindowId}
+              onRetry={onRefresh}
+              retrying={refreshing}
             />
           </div>
         ) : null}
@@ -2564,6 +2536,9 @@ export function FamiliarAnalyticsContent({
               windowId={windowId}
               now={now}
               onTrace={setTraceTarget}
+              onWindow={setWindowId}
+              onRetry={onRefresh}
+              retrying={refreshing}
             />
           </StageOverlay>
         ) : null}

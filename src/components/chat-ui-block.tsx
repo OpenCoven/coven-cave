@@ -116,6 +116,8 @@ type RenderContext = {
 const CHART_HEIGHT = { sm: 120, md: 160, lg: 220 } as const;
 const SPARK_HEIGHT = { sm: 24, md: 32, lg: 48 } as const;
 const DONUT_SIZE = { sm: 120, md: 160, lg: 200 } as const;
+/** The next step when a chart block arrives with nothing to plot. */
+const CHART_EMPTY_HINT = "Ask for this chart again when there is data to show.";
 
 /** Default slice tones, distinct hue families first (info shares accent's hue in some palettes). */
 const DONUT_TONES = ["accent", "success", "warning", "danger", "muted", "info"] as const;
@@ -542,6 +544,9 @@ function UiComponentView({ node, ctx }: { node: UiComponentNode; ctx: RenderCont
                   data={slices.map((slice) => ({ label: slice.label, value: slice.value, color: TONE_FILL[slice.tone] ?? TONE_FILL.accent }))}
                   size={DONUT_SIZE[size] ?? DONUT_SIZE.md}
                   ariaLabel={`${label}: ${slices.map((slice) => `${slice.label} ${amount(slice.value)}`).join(", ")}`}
+                  formatValue={(value) => formatUiValue(value)}
+                  subject="donut chart"
+                  emptyHint={CHART_EMPTY_HINT}
                 />
               </div>
               <ul className="chat-ui-donut__legend" role="list">
@@ -582,16 +587,16 @@ function UiComponentView({ node, ctx }: { node: UiComponentNode; ctx: RenderCont
       return (
         <figure className="chat-ui-chart" data-tone={tone}>
           <figcaption className="chat-ui-chart__label">{text(props.label)}</figcaption>
+          {/* The chart is one image to assistive technology; its label carries every value. */}
           <BarChart
             data={data}
             height={CHART_HEIGHT[text(props.height) as keyof typeof CHART_HEIGHT] ?? CHART_HEIGHT.md}
             defaultColor={TONE_FILL[tone] ?? TONE_FILL.accent}
+            ariaLabel={`${text(props.label)}: ${data.map((datum) => `${datum.label} ${formatUiValue(datum.value)}`).join(", ")}`}
+            formatValue={(value) => formatUiValue(value)}
+            subject="bar chart"
+            emptyHint={CHART_EMPTY_HINT}
           />
-          <ul className="sr-only">
-            {data.map((datum) => (
-              <li key={datum.label}>{`${datum.label}: ${formatUiValue(datum.value)}`}</li>
-            ))}
-          </ul>
         </figure>
       );
     }

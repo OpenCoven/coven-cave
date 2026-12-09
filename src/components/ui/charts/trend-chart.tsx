@@ -1,19 +1,42 @@
 "use client";
 
-import { Group } from "@visx/group";
-import { scaleLinear } from "@visx/scale";
-import { LinePath, AreaClosed } from "@visx/shape";
-import { ParentSize } from "@visx/responsive";
-import { curveMonotoneX } from "@visx/curve";
-import "@/styles/charts.css";
+import dynamic from "next/dynamic";
+
+import { ChartLoading, chartStateFor, type ChartStateProps } from "./chart-states";
+import { summarizeTrend } from "./chart-summary";
 
 export type TrendPoint = { x: number; y: number };
 export type TrendSeries = { id: string; label: string; color: string; points: TrendPoint[] };
 
+export type TrendChartProps = {
+  series: TrendSeries[];
+  height?: number;
+  threshold?: number;
+  fill?: boolean;
+  /** The chart's text summary for assistive technology. Derived from the data when omitted. */
+  ariaLabel?: string;
+  /** Formats an x value for the tooltip heading. Without it the tooltip has no heading. */
+  formatX?: (x: number) => string;
+  /** Formats a y value in the tooltip and the derived summary. */
+  formatY?: (y: number) => string;
+  /** Names the series under the plot. On by default for two or more series. */
+  legend?: boolean;
+  /** Reports the hovered point's index, or null when the pointer leaves. */
+  onActiveIndexChange?: (index: number | null) => void;
+} & ChartStateProps;
+
+// The Recharts body loads on first render, so importing this file costs a
+// route nothing until a trend is actually drawn.
+const TrendChartBody = dynamic(() => import("./trend-chart.recharts"), {
+  ssr: false,
+  loading: () => <ChartLoading subject="trend" />,
+});
+
 /**
- * Multi-series line chart (optional area fill) with an optional horizontal
- * threshold marker (e.g. an SLA pass-rate floor). Colors come from the caller
- * (pass CSS custom properties like `var(--accent-presence)`).
+ * Multi-series trend: a line per series, an optional area wash under each, and
+ * an optional horizontal threshold (an SLA floor, a spend limit). Colours come
+ * from the caller as CSS custom properties, so the chart repaints with the
+ * theme.
  */
 export function TrendChart({
   series,
@@ -21,85 +44,29 @@ export function TrendChart({
   threshold,
   fill = true,
   ariaLabel,
-}: {
-  series: TrendSeries[];
-  height?: number;
-  threshold?: number;
-  fill?: boolean;
-  /** When set, the chart SVG is exposed to AT as role="img" with this label (a
-   *  text summary of the data). Without it the SVG stays aria-hidden. */
-  ariaLabel?: string;
-}) {
+  formatX,
+  formatY,
+  legend,
+  onActiveIndexChange,
+  ...state
+}: TrendChartProps) {
+  const pointCount = series.reduce((sum, s) => sum + s.points.length, 0);
+  const stateView = chartStateFor(pointCount < 2, state, "No trend data yet");
   return (
-    <div className="cave-chart cave-chart--trend" style={{ height }}>
-      <ParentSize debounceTime={0}>
-        {({ width }) => (
-          <TrendInner width={width} height={height} series={series} threshold={threshold} fill={fill} ariaLabel={ariaLabel} />
-        )}
-      </ParentSize>
+    <div className="cave-chart-frame cave-chart-frame--trend" style={{ height }}>
+      {stateView ?? (
+        <TrendChartBody
+          series={series}
+          height={height}
+          threshold={threshold}
+          fill={fill}
+          summary={ariaLabel ?? summarizeTrend(series, { threshold, format: formatY })}
+          formatX={formatX}
+          formatY={formatY}
+          legend={legend ?? series.length >= 2}
+          onActiveIndexChange={onActiveIndexChange}
+        />
+      )}
     </div>
-  );
-}
-
-function TrendInner({
-  width,
-  height,
-  series,
-  threshold,
-  fill,
-  ariaLabel,
-}: {
-  width: number;
-  height: number;
-  series: TrendSeries[];
-  threshold?: number;
-  fill: boolean;
-  ariaLabel?: string;
-}) {
-  const margin = { top: 8, right: 8, bottom: 8, left: 8 };
-  const iw = Math.max(0, width - margin.left - margin.right);
-  const ih = Math.max(0, height - margin.top - margin.bottom);
-
-  const allX = series.flatMap((s) => s.points.map((p) => p.x));
-  const allY = series.flatMap((s) => s.points.map((p) => p.y));
-  if (allX.length < 2 || width === 0) {
-    return <div className="cave-chart__empty">No trend data yet</div>;
-  }
-
-  const xScale = scaleLinear({ domain: [Math.min(...allX), Math.max(...allX)], range: [0, iw] });
-  const yMax = Math.max(threshold ?? 0, ...allY) || 1;
-  const yScale = scaleLinear({ domain: [0, yMax], range: [ih, 0], nice: true });
-
-  return (
-    <svg width={width} height={height} {...(ariaLabel ? { role: "img", "aria-label": ariaLabel } : { "aria-hidden": true })}>
-      <Group left={margin.left} top={margin.top}>
-        {threshold != null ? (
-          <line className="cave-chart__threshold" x1={0} x2={iw} y1={yScale(threshold)} y2={yScale(threshold)} />
-        ) : null}
-        {series.map((s) => (
-          <Group key={s.id}>
-            {fill ? (
-              <AreaClosed
-                data={s.points}
-                x={(p) => xScale(p.x)}
-                y={(p) => yScale(p.y)}
-                yScale={yScale}
-                curve={curveMonotoneX}
-                fill={s.color}
-                opacity={0.12}
-              />
-            ) : null}
-            <LinePath
-              data={s.points}
-              x={(p) => xScale(p.x)}
-              y={(p) => yScale(p.y)}
-              curve={curveMonotoneX}
-              stroke={s.color}
-              strokeWidth={1.8}
-            />
-          </Group>
-        ))}
-      </Group>
-    </svg>
   );
 }
