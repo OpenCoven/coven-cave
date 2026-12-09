@@ -35,6 +35,7 @@ assert.match(chrome, /cursor \{trace\.source\.cursor\} · observed \{trace\.sour
 // freshness is judged against the clock, not only when a read lands
 assert.match(view, /withFreshness\(railRead, new Date\(now\)\)/, "the rail turns stale at staleAfter without a fetch");
 assert.match(view, /shouldRevalidate\(\{/, "background reads go through the view-model guard");
+assert.match(view, /usePausablePoll\(\(\) => setNow\(Date\.now\(\)\), 15_000\)/, "the relative-time clock pauses in hidden tabs and ticks on return");
 assert.match(view, /new AbortController\(\)/, "superseded reads are aborted, not just ignored");
 assert.match(view, /"Weaves refreshed\."/, "a manual refresh is announced");
 // referent-bound vocabulary: weave counts threads, never conversations
