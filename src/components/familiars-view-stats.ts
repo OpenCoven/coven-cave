@@ -9,7 +9,8 @@ export type MemoryAvailability = "ready" | "unavailable";
 export type FamiliarFileMemoryStat = {
   familiarId?: string;
   relPath: string;
-  fullPath: string;
+  /** Unread here. Absent from GET /api/memory?view=stats (#6774). */
+  fullPath?: string;
   modified: string;
 };
 

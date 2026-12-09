@@ -355,11 +355,47 @@ export function sparkY(value: number, max: number, height = 56): number {
   return height - 4 - (value / Math.max(max, 1)) * (height - 12);
 }
 
-/** Hover-tooltip label for a carousel point: "jul 17 · 3 sessions". */
-export function carouselDayLabel(index: number, nowMs: number, value: number, days = 14): string {
+/** The day a carousel point covers: "jul 17". Months are spelled here, not by
+ *  `Intl`, whose short names differ between engines ("Sep" and "Sept"). */
+export function carouselDay(index: number, nowMs: number, days = 14): string {
   const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   const d = new Date(nowMs - (days - 1 - index) * DAY_MS);
-  return `${months[d.getMonth()]} ${d.getDate()} · ${value} session${value === 1 ? "" : "s"}`;
+  return `${months[d.getMonth()]} ${d.getDate()}`;
+}
+
+/** A session count with its noun: "1 session", "3 sessions". */
+export function sessionCount(value: number): string {
+  return `${value} session${value === 1 ? "" : "s"}`;
+}
+
+/** Label for a carousel point: "jul 17 · 3 sessions". */
+export function carouselDayLabel(index: number, nowMs: number, value: number, days = 14): string {
+  return `${carouselDay(index, nowMs, days)} · ${sessionCount(value)}`;
+}
+
+/** Sessions across a slide's whole window. Zero means there is nothing to plot. */
+export function carouselTotal(slide: CarouselSlide): number {
+  return slide.series.reduce((sum, value) => sum + value, 0);
+}
+
+/**
+ * The carousel chart in one sentence, for assistive technology: whose activity
+ * it is, the span, the week against the week before, and the busiest day. It
+ * says what a sighted reader takes from the line.
+ */
+export function carouselSummary(slide: CarouselSlide, nowMs: number): string {
+  const days = slide.series.length;
+  const span = `${carouselDay(0, nowMs, days)} to ${carouselDay(days - 1, nowMs, days)}`;
+  const change =
+    slide.weekDelta === 0
+      ? "the same as the week before"
+      : `${Math.abs(slide.weekDelta)} ${slide.weekDelta > 0 ? "more" : "fewer"} than the week before`;
+  const peak = Math.max(0, ...slide.series);
+  const busiest =
+    peak > 0
+      ? ` Busiest day ${carouselDay(slide.series.lastIndexOf(peak), nowMs, days)} with ${sessionCount(peak)}.`
+      : "";
+  return `Sessions per day for ${slide.name}, ${span}. ${sessionCount(slide.weekTotal)} in the last 7 days, ${change}.${busiest}`;
 }
 
 // ─── Performance matrix ───────────────────────────────────────────────────────
@@ -435,6 +471,43 @@ export function ciSummary(items: GitHubItem[]): "passing" | "failing" | "pending
     else if (it.checkStatus === "passing" && seen === null) seen = "passing";
   }
   return seen;
+}
+
+/** Pull-request rows by the state of their checks. `reported` is the three
+ *  states together; `unreported` is pull requests that carry no check state. */
+export type CiCheckCounts = {
+  passing: number;
+  pending: number;
+  failing: number;
+  reported: number;
+  unreported: number;
+};
+
+/**
+ * Count pull-request rows by check state, for the split behind the CI word.
+ * A pull request with no reported state is counted apart, never as passing:
+ * the activity route looks up checks for a capped number of rows only.
+ */
+export function ciCheckCounts(items: GitHubItem[]): CiCheckCounts {
+  const counts: CiCheckCounts = { passing: 0, pending: 0, failing: 0, reported: 0, unreported: 0 };
+  for (const it of items) {
+    if (it.checkStatus === "passing" || it.checkStatus === "pending" || it.checkStatus === "failing") {
+      counts[it.checkStatus] += 1;
+      counts.reported += 1;
+    } else if (it.kind === "pr" || it.kind === "review_request") {
+      counts.unreported += 1;
+    }
+  }
+  return counts;
+}
+
+/** The CI split in one sentence, for assistive technology. */
+export function ciCheckSummary(counts: CiCheckCounts, complete: boolean): string {
+  const noun = counts.reported === 1 ? "pull request" : "pull requests";
+  const least = complete ? "" : "at least ";
+  const unreported =
+    counts.unreported > 0 ? ` ${counts.unreported} more ${counts.unreported === 1 ? "reports" : "report"} no checks.` : "";
+  return `Checks on ${least}${counts.reported} ${noun}: ${counts.passing} passing, ${counts.pending} pending, ${counts.failing} failing.${unreported}`;
 }
 
 // ─── Top collaborators ────────────────────────────────────────────────────────

@@ -14,7 +14,7 @@ assert.match(
 assert.match(
   source,
   /<div className="chat-scope-tabs /,
-  "ChatSurface tabs should expose a mobile-targetable class",
+  "ChatSurface's header row should expose a mobile-targetable class",
 );
 
 assert.match(
@@ -35,10 +35,10 @@ assert.match(
   "Mobile chat tab strip should leave room for touch-sized tabs",
 );
 
-assert.match(
+assert.doesNotMatch(
   styles,
-  /@media \(max-width: 767px\) \{[\s\S]*\.chat-scope-tabs \[role="tab"\]\s*\{[\s\S]*min-height\s*:\s*var\(--touch-target\)/,
-  "Mobile chat scope tabs should meet the shared touch target",
+  /\.chat-scope-tabs(?:--minimal)? \[role="tab"\]/,
+  "the header row has no tabs left to style (#6731)",
 );
 
 assert.match(

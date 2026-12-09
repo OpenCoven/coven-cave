@@ -27,8 +27,25 @@ assert.doesNotMatch(
 assert.match(
   chatSurface,
   /className="chat-scope-tabs chat-scope-tabs--minimal/,
-  "ChatSurface should use the compact tab strip treatment on open chat sessions",
+  "ChatSurface keeps its compact header row above the chat UI",
 );
+
+// With Projects on the Familiar page (#6731) Chats was the only section left.
+// A tablist of one tab is not navigation, so the header row has no tablist:
+// it keeps the chat-list toggle, the browse filter, Group and the code rail.
+assert.doesNotMatch(chatSurface, /PageTabs/, "Chat has no section tablist");
+assert.doesNotMatch(chatSurface, /ariaLabel="Chat sections"/, "nothing announces Chat sections");
+assert.doesNotMatch(chatSurface, /CHAT_SECTION_ITEMS/, "the single-item section list is gone");
+{
+  const header = chatSurface.match(/const sectionHeader = \([\s\S]*?\n  \);/)?.[0] ?? "";
+  assert.ok(header, "the header row is still built once");
+  for (const [part, why] of [
+    [/className="mobile-threads-toggle focus-ring"/, "the chat-list toggle"],
+    [/<div className="chat-browse-filter__inline">\{browseFilter\}<\/div>/, "the browse filter"],
+    [/className=\{`chat-scope-group-btn focus-ring/, "the Group button"],
+    [/<CodeRailToggle/, "the code-rail toggle"],
+  ] as const) assert.match(header, part, `the header row keeps ${why}`);
+}
 
 // The redundant "+ New" action was removed from the scope-tab strip — the
 // chat list rail's "New Session" button is the single new-chat launch point.
@@ -104,8 +121,24 @@ assert.doesNotMatch(
 );
 assert.match(
   chatSurface,
-  /className=\{`chat-scope-group-btn[\s\S]*onClick=\{\(\) => window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\)\}/,
-  "ChatSurface exposes Group as a demoted icon-button that routes through workspace history",
+  /const toggleGroupChat = useCallback\(\(trigger\?: HTMLElement \| null\) => \{\s*if \(scopeRef\.current === "coven"\) \{\s*selectScope\("conversation"\);\s*window\.setTimeout\(\(\) => \{\s*routerRef\.current\?\.goToList\(\);[\s\S]*?\}, 0\);\s*return;\s*\}\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\);/,
+  "Group is a toggle: it opens through workspace history, and pressed again it returns to the chat list (the Chats tab's old job)",
+);
+assert.equal(
+  chatSurface.match(/className=\{`chat-scope-group-btn focus-ring\$\{scope === "coven" \? " is-active" : ""\}`\}[\s\S]{0,260}?aria-pressed=\{scope === "coven"\}/g)?.length,
+  2,
+  "the header row and the phone chat-list sheet both expose Group as a pressed-state toggle",
+);
+assert.match(chatSurface, /onClick=\{\(event\) => toggleGroupChat\(event\.currentTarget\)\}/, "the header row's Group button toggles, and names itself for focus return");
+assert.match(
+  chatSurface,
+  /if \(trigger\.isConnected && \(!active \|\| active === document\.body\)\) trigger\.focus\(\{ preventScroll: true \}\);/,
+  "leaving Group hands focus back to the pressed button rather than the page body, without taking it from anything else",
+);
+assert.match(
+  chatSurface,
+  /onClick=\{\(\) => \{\s*setThreadsSheetOpen\(false\);\s*toggleGroupChat\(\);\s*\}\}/,
+  "the sheet's Group button closes the sheet, then toggles",
 );
 assert.match(
   chatSurface,
@@ -125,12 +158,6 @@ assert.doesNotMatch(
   /\.chat-familiar-context/,
   "the removed in-chat familiar row leaves no stylesheet rules behind",
 );
-assert.match(
-  chatSurface,
-  /\{\s*id:\s*"conversation",\s*label:\s*"Chats"\s*\}/,
-  "ChatSurface should name the primary history tab Sessions inside the Familiars page",
-);
-
 assert.doesNotMatch(
   chatSurface,
   /\{\s*id:\s*"familiar",\s*label:\s*"Familiar"\s*\}/,
@@ -157,13 +184,13 @@ assert.match(
 assert.match(
   chatSurface,
   /scopeHistoryId = "chat:scope"[\s\S]*?id:\s*scopeHistoryId/,
-  "ChatSurface should register its scope strip as a navigation level so Back steps between tabs instead of leaving Chat",
+  "ChatSurface keeps its scope as a navigation level: leaving Group with the Group button records an entry, so Back returns to Group",
 );
 
-assert.match(
-  chatSurface,
-  /onChange=\{\(s\) => \{[\s\S]*?selectScope\(s\)/,
-  "The scope tab strip is user-initiated navigation, so it must record a history entry (selectScope, not showScope)",
+assert.equal(
+  chatSurface.match(/selectScope\(/g)?.length,
+  1,
+  "leaving Group is the one user-initiated scope change that records an entry; every handoff uses showScope",
 );
 
 assert.doesNotMatch(
