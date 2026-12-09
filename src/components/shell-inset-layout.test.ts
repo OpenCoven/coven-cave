@@ -68,31 +68,24 @@ assert.match(
   /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-detail\s*\{[^}]*border:\s*1px solid var\(--border-hairline\);[^}]*border-radius:\s*var\(--radius-panel\);[^}]*box-shadow:/,
   "desktop main content should read as a rounded elevated panel",
 );
-// The sidepanel now gets the SAME inset treatment as the main content: a
-// tokenized margin pulls it off the shell floor, and the hairline border,
-// rounded corners, and elevation make it read as a sibling card around the
-// content rather than flush edge-to-edge. This inverts the older "nav stays
-// flush" contract — the two can never pass together.
+// One frame, one canvas. The sidepanel used to be a sibling card of the
+// content (cave-x1hk6): its own margin, hairline, radius and elevation. Beside
+// the familiar column that read as three separate boxes, so the owner asked
+// for a seamless shell: the sidepanel now sits ON the frame (the same
+// --shell-floor as the title bar and the familiar column) and only the
+// content is raised. This inverts the cave-x1hk6 contract.
 assert.match(
   shellCss,
-  /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-nav-panel > \.shell-nav\s*\{[^}]*margin:\s*var\(--space-2\);/,
-  "desktop sidepanel should keep its inset margin around the main content",
+  /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-frame,\s*\.shell-body,\s*\.shell-root\s*\{\s*background:\s*var\(--shell-floor\);/,
+  "desktop frame surfaces share the frame tone",
 );
-assert.match(
-  shellCss,
-  /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-nav-panel > \.shell-nav\s*\{[^}]*border:\s*1px solid var\(--border-hairline\);/,
-  "desktop sidepanel should keep its hairline border",
-);
-assert.match(
-  shellCss,
-  /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-nav-panel > \.shell-nav\s*\{[^}]*border-radius:\s*var\(--radius-panel\);/,
-  "desktop sidepanel should keep its rounded corners",
-);
-assert.match(
-  shellCss,
-  /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-nav-panel > \.shell-nav\s*\{[^}]*box-shadow:/,
-  "desktop sidepanel should keep its elevation",
-);
+for (const [property, value] of [["border", "0"], ["box-shadow", "none"], ["background", "transparent"]]) {
+  assert.match(
+    shellCss,
+    new RegExp(String.raw`@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-nav-panel > \.shell-nav\s*\{[^}]*` + property + String.raw`:\s*` + value + ";"),
+    `desktop sidepanel sits on the frame: ${property} ${value}`,
+  );
+}
 assert.match(
   responsiveCss,
   /@media \(max-width: 1023px\)\s*\{[\s\S]*?\.shell-detail-panel\s*\{[^}]*padding:\s*0;[^}]*background:\s*var\(--bg-base\);/,

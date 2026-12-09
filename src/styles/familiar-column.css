@@ -5,8 +5,8 @@
 
 .shell-familiar-column {
   --familiar-column-avatar: calc(var(--space-8) + var(--space-1));
-  /* The gap between an avatar and its ring: the frame's own colour. */
-  --familiar-column-gap: var(--bg-base);
+  /* The gap between an avatar and its ring: the column's own colour. */
+  --familiar-column-gap: var(--familiar-column-bg);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -15,8 +15,8 @@
   min-height: 0;
   padding-block: var(--space-1) var(--space-3);
   gap: var(--space-1);
-  /* The window's own chrome shows through: the column is part of the frame,
-     not a panel on it. */
+  /* The column's tone comes from the row behind it (desktop-titlebar.css),
+     so the floor's rounded inner corners have the same colour around them. */
   background: transparent;
   overflow: hidden;
 }
@@ -25,7 +25,6 @@
    window's top edge, so the column starts below them, level with the body. */
 @media (min-width: 1024px) {
   :root[data-tauri-titlebar] .shell-familiar-column {
-    --familiar-column-gap: var(--bg-raised);
     padding-block-start: var(--shell-native-titlebar-height);
   }
 }
@@ -94,6 +93,35 @@
 }
 .familiar-column__btn--all[aria-pressed="true"] { color: var(--text-primary); }
 
+/* The selection pill: a short bar at the window's edge beside each selected
+   familiar, grown from a dot on hover. It says "selected" without colour
+   alone, and reads at a glance down the whole column. */
+.familiar-column__list > li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+}
+.familiar-column__list > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  inline-size: 3px;
+  block-size: 0;
+  border-start-end-radius: var(--radius-pill);
+  border-end-end-radius: var(--radius-pill);
+  background: var(--text-primary);
+  transform: translateY(-50%);
+  transition: block-size var(--duration-base) var(--ease-standard);
+  pointer-events: none;
+}
+.familiar-column__list > li:has(> .familiar-column__btn:hover)::before { block-size: var(--space-2); }
+.familiar-column__list > li:has(> .familiar-column__btn[aria-pressed="true"])::before {
+  block-size: calc(var(--familiar-column-avatar) * 0.55);
+}
+.familiar-column__btn:hover { transform: translateY(-1px); }
+
 .familiar-column__avatar {
   width: var(--familiar-column-avatar);
   height: var(--familiar-column-avatar);
@@ -101,6 +129,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .familiar-column__btn { transition: none; }
+  .familiar-column__btn,
+  .familiar-column__list > li::before { transition: none; }
+  .familiar-column__btn:hover,
   .familiar-column__btn:active { transform: none; }
 }
