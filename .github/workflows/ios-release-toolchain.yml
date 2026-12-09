@@ -1,5 +1,8 @@
 name: iOS release toolchain
 
+# package.json and the lockfile are deliberately absent: a web dependency change
+# ran these two macOS compiles on every such pull request. ci.yml's iOS build
+# still runs on dependency changes, and this compile runs daily on main (#6807).
 on:
   pull_request:
     paths:
@@ -7,10 +10,10 @@ on:
       - 'scripts/ios-xcodegen.sh'
       - 'scripts/build-ios-markdown.mjs'
       - 'scripts/ios-build-ci.test.mjs'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
       - '.github/workflows/ios-release-toolchain.yml'
       - '.github/workflows/release.yml'
+  schedule:
+    - cron: "41 8 * * *"
 
 permissions:
   contents: read
@@ -37,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify selected compiler and device SDK
         run: |

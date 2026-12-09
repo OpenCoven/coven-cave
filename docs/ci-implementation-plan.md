@@ -152,7 +152,11 @@ full Pixel 5 and iPhone 13 browser projects to release candidate, nightly and
 `ci:full`, so pull-request E2E runs in four shards instead of six. #6806
 removed `ci.yml`'s push trigger: the `Nightly validation` workflow runs
 `full-validation.yml` on the tip of `main` once a day, and `main-health` reads
-it. The single-PR plan below remains the design for a
+it. #6807 stopped web dependency changes from starting the two macOS iOS
+workflows (`ios-transcript-regression`, `ios-release-toolchain`); both run for
+native changes and daily on `main`, while `ci.yml`'s iOS build still runs on
+dependency changes. Branch-cap enforcement stays on branch creation: a
+scheduled run would have to choose which branches to delete on its own. The single-PR plan below remains the design for a
 later protection switch.
 
 Branch: `ci/cave-7kix8-8-lean-pr-gate`. One focused PR, merged through the
