@@ -279,11 +279,8 @@ import { ThreadSignalCard } from "@/components/thread-signal-card";
 import { UserChatAvatar } from "@/components/user-chat-avatar";
 import { readUserProfileSnapshot, useUserProfile, userDisplayName } from "@/lib/user-profile";
 import { usageBreakdown, usageSummary, type TurnUsage } from "@/lib/usage-format";
-import {
-  chatUsagePlanTooltip,
-  formatChatUsagePlanSummary,
-  type ChatUsagePlanSnapshot,
-} from "@/lib/chat-usage-plan";
+import { type ChatUsagePlanSnapshot } from "@/lib/chat-usage-plan";
+import { UsagePlanChip } from "@/components/chat-usage-chip";
 import { formatChatRecency, formatTimestamp, useDateTimePrefs } from "@/lib/datetime-format";
 import { computeContextMeter } from "@/lib/context-meter";
 import {
@@ -1791,25 +1788,6 @@ function ComposerContextMeter({ usage, model }: { usage?: TurnUsage; model?: str
         {meter.percent}%
       </meter>
       <span>{`Context ${meter.known ? "" : "≈"}${meter.percent}%`}</span>
-    </span>
-  );
-}
-
-function UsagePlanChip({ usagePlan }: { usagePlan: ChatUsagePlanSnapshot | null }) {
-  // Ultra-minimal header: an "unconfigured" plan is the common, uninformative
-  // case — suppress the "No plan limits" chip entirely and only surface the
-  // plan when there's an actual limit/usage (or a degraded "unavailable").
-  if (!usagePlan || usagePlan.availability === "unconfigured") return null;
-  const summary = formatChatUsagePlanSummary(usagePlan);
-  if (!summary) return null;
-  return (
-    <span
-      className="cave-chat-meta-line__usage-plan inline-flex items-center gap-1"
-      title={chatUsagePlanTooltip(usagePlan) ?? undefined}
-    >
-      {" · "}
-      <Icon name="ph:chart-bar-bold" width={11} aria-hidden />
-      <span>{summary}</span>
     </span>
   );
 }

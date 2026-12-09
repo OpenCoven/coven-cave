@@ -1,0 +1,116 @@
+/* The chat header's usage chip and popover (chat-usage-chip.tsx). Imported by
+   that component only. */
+
+.chat-usage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.chat-usage-chip:hover {
+  color: var(--text-primary);
+}
+
+/* The chip sits in the header's hover reveal; while its popover is open it is
+   live state, so it stays visible as the popover's anchor (design language §8). */
+.reveal-on-hover:has(> .chat-usage-chip[aria-expanded="true"]) {
+  opacity: 1;
+}
+
+.chat-usage-pop__body {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  /* A definite width: the popover shrink-wraps its content, and the chart
+     measures its container once, so an intrinsic width would draw it short. */
+  width: min(22rem, calc(100vw - 2 * var(--space-4)));
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-usage-pop__head p {
+  margin: 0;
+}
+
+.chat-usage-pop__title {
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.chat-usage-pop__meta,
+.chat-usage-pop__note {
+  color: var(--text-muted);
+  font-size: var(--text-2xs);
+}
+
+.chat-usage-pop__note {
+  margin: 0;
+}
+
+.chat-usage-pop__meter {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.chat-usage-pop__meter-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.chat-usage-pop__meter-value {
+  color: var(--text-primary);
+}
+
+/* One hue on its own track: a single ratio against a limit. Drawn as SVG so
+   the used share is an attribute, not an inline style. */
+.chat-usage-pop__meter-track {
+  display: block;
+  width: 100%;
+  height: 6px;
+}
+
+.chat-usage-pop__meter-rest {
+  fill: var(--border-hairline);
+}
+
+.chat-usage-pop__meter-fill {
+  fill: var(--chart-1);
+}
+
+.chat-usage-pop__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.chat-usage-pop__table th,
+.chat-usage-pop__table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border-hairline);
+  text-align: right;
+}
+
+.chat-usage-pop__table th:first-child {
+  text-align: left;
+}
+
+.chat-usage-pop__table th {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.chat-usage-pop__table td {
+  color: var(--text-primary);
+}
