@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { classifyCiPaths } from "./ci-paths.mjs";
+import { classifyCiPaths, importClosure, laneClosures, selectionOutputs, selectValidationLanes } from "./ci-paths.mjs";
 
 test("documentation changes run the docs contract and nothing heavier", () => {
   assert.deepEqual(classifyCiPaths(["docs/ci.md", "README.md"]), {
@@ -95,10 +95,11 @@ test("protocol changes run conformance in normal Linux pull-request CI", () => {
   assert.ok(frontendValidation, "CI must retain the frontend validation job");
   assert.match(workflow, /^  pull_request:\n/m);
   assert.match(frontendValidation, /^    runs-on: ubuntu-latest$/m);
-  assert.match(
-    frontendValidation,
-    /^          - name: protocol conformance\n            command: test:conformance$/m,
-  );
+  assert.match(frontendValidation, /validation: \$\{\{ fromJSON\(needs\.paths\.outputs\.validation_lanes\) \}\}/);
+  // A protocol schema change selects the conformance lane (#6805).
+  const outputs = selectionOutputs(["schemas/research/v1/run-manifest.schema.json"]);
+  assert.equal(outputs.conformance, true);
+  assert.deepEqual(JSON.parse(outputs.validation_lanes).map((lane) => lane.command), ["test:conformance"]);
 });
 
 test("PR checks cannot silently skip suites after an earlier failure (cave-t8p1a)", () => {
@@ -261,5 +262,100 @@ test("unrelated scripts do not enter the public client v1 lane", () => {
     assert.equal(paths.frontend, true, `${file} remains an ordinary script`);
     assert.equal(paths.e2e, false, `${file} must not enter Client v1 E2E`);
     assert.equal(paths.docs, false, `${file} must not enter Client v1 docs`);
+  }
+});
+
+// #6805: protocol conformance, Windows startup controls and the Automations
+// release canary run when a file they import changes, not on every frontend
+// pull request. Agentic E2E runs at release candidate, nightly, or on request.
+test("import closure follows relative, @/ and import.meta.url references only", () => {
+  const files = {
+    "scripts/entry.test.mjs": 'import { a } from "./a.mjs";\nimport pkg from "yaml";\nconst w = new URL("./worker.mjs", import.meta.url);',
+    "scripts/a.mjs": 'export { b } from "../src/lib/b.js";\nconst lazy = () => import("@/lib/c");',
+    "scripts/worker.mjs": "",
+    "src/lib/b.ts": 'import "./side-effect";\nconst x = require("./cjs.cjs");',
+    "src/lib/side-effect.ts": "",
+    "src/lib/cjs.cjs": "",
+    "src/lib/c/index.ts": "",
+    "src/lib/unrelated.ts": "",
+  };
+  const closure = importClosure(["scripts/entry.test.mjs"], {
+    read: (file) => files[file],
+    exists: (file) => Object.hasOwn(files, file),
+  });
+  assert.deepEqual([...closure].sort(), [
+    "scripts/a.mjs",
+    "scripts/entry.test.mjs",
+    "scripts/worker.mjs",
+    "src/lib/b.ts",
+    "src/lib/c/index.ts",
+    "src/lib/cjs.cjs",
+    "src/lib/side-effect.ts",
+  ]);
+});
+
+test("validation lanes run only when a file they import changes (#6805)", () => {
+  const closures = {
+    conformance: new Set(["scripts/cross-environment.test.ts", "src/lib/coven-paths.ts"]),
+    windows: new Set(["scripts/client-v1-conformance.test.mjs", "src/lib/coven-paths.ts"]),
+    canary: new Set(["scripts/coven-automations-release-canary.ts", "src/lib/automations/history-export.ts"]),
+  };
+  const none = { conformance: false, windows: false, canary: false, agentic: false };
+  assert.deepEqual(selectValidationLanes(["src/components/chat.tsx", "docs/x.md"], { closures }), none);
+  assert.deepEqual(selectValidationLanes(["src/lib/automations/history-export.ts"], { closures }), { ...none, canary: true });
+  assert.deepEqual(selectValidationLanes(["src/lib/coven-paths.ts"], { closures }), { ...none, conformance: true, windows: true });
+  for (const shared of ["package.json", "pnpm-lock.yaml", ".github/workflows/ci.yml", ".github/actions/setup-cave-node/action.yml", "scripts/ci-paths.mjs"]) {
+    assert.deepEqual(selectValidationLanes([shared], { closures }), { ...none, conformance: true, windows: true, canary: true }, shared);
+  }
+  assert.equal(selectValidationLanes([".github/actions/validate-windows-native/action.yml"], { closures }).windows, true);
+  assert.equal(selectValidationLanes(["fixtures/coven-automations-release/package.json"], { closures }).canary, true);
+  assert.deepEqual(
+    selectValidationLanes(["src/app/api/client/v1/status/route.ts"], { closures }),
+    { ...none, conformance: true, windows: true },
+    "client-v1 changes keep running both protocol lanes",
+  );
+  assert.deepEqual(
+    selectValidationLanes(["docs/x.md"], { closures, full: true }),
+    { conformance: true, windows: true, canary: true, agentic: true },
+    "the ci:full label runs every lane, agentic E2E included",
+  );
+});
+
+test("lane closures are computed from the real entry points", () => {
+  const closures = laneClosures();
+  assert.ok(closures.conformance.has("scripts/cross-environment.test.ts"));
+  assert.ok(closures.windows.has("scripts/client-v1-conformance.mjs"));
+  assert.ok(closures.canary.has("src/lib/automations/history-export.ts"));
+  for (const [lane, closure] of Object.entries(closures)) {
+    assert.ok(closure.size < 1000, `${lane} closure should be a bounded slice of the repository, got ${closure.size}`);
+  }
+});
+
+test("Select validation publishes the lane matrix and honours ci:full", () => {
+  const closures = {
+    conformance: new Set(["src/lib/coven-paths.ts"]),
+    windows: new Set(),
+    canary: new Set(["src/lib/automations/history-export.ts"]),
+  };
+  const ui = selectionOutputs(["src/components/chat.tsx"], { closures });
+  assert.equal(ui.frontend, true);
+  assert.equal(ui.full, false);
+  assert.equal(ui.validation_lanes, "[]");
+  assert.equal(ui.windows, false);
+  assert.equal(ui.agentic, false);
+
+  const canary = selectionOutputs(["src/lib/automations/history-export.ts"], { closures });
+  assert.deepEqual(JSON.parse(canary.validation_lanes), [
+    { name: "Automations release canary", command: "canary:automations-release" },
+  ]);
+
+  for (const everything of [selectionOutputs(["docs/x.md"], { closures, full: true }), selectionOutputs(null, { closures })]) {
+    for (const key of ["frontend", "rust", "e2e", "ios", "docs", "conformance", "windows", "canary", "agentic", "full"]) {
+      assert.equal(everything[key], true, key);
+    }
+    assert.deepEqual(JSON.parse(everything.validation_lanes).map((lane) => lane.command), [
+      "test:conformance",
+      "canary:automations-release",
+    ]);
   }
 });

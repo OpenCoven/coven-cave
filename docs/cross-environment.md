@@ -16,6 +16,16 @@ that diverge. It pairs with the conformance suite that enforces them.
   of about 20 concurrent jobs, so every duplicate lane delays every pull
   request. A documentation-only change skips it. It deliberately omits builds,
   Rust, browser, conformance, and packaged-sidecar work.
+- **Slice lanes** — protocol conformance, Windows startup controls and the
+  Automations release canary each test one slice of the code. `Select
+  validation` computes each lane's static import closure from the checked-out
+  tree and runs the lane only when a file in it changes, or when dependencies,
+  `ci.yml`, the shared Node setup or the selector change (#6805). Agentic E2E
+  runs at release candidate and nightly. Candidates and releases run every
+  lane, the canary included.
+- **`ci:full`** — add this label to a pull request, then push or re-run the
+  workflow, to run every lane, agentic E2E included. `Select validation` reads
+  the label live.
 - **Release-candidate matrix** — the `Release candidate` workflow runs the
   production frontend build, Playwright, Rust, conformance, packaged sidecar,
   and Windows-native checks. Its runtime matrix covers `ubuntu-24.04`,

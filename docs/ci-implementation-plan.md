@@ -144,7 +144,10 @@ gates after this step.
 approved trimming the fanout without the protection switch, one row per PR
 (matrix and decision on #6257). Shipped so far: #6803 removed the six
 `Frontend validation` lanes that repeated `PR checks`, and `Frontend build`
-now requires `PR checks`. The single-PR plan below remains the design for a
+now requires `PR checks`. #6805 runs protocol conformance, Windows startup
+controls and the Automations canary only when a file they import changes,
+moves agentic E2E to release candidate, nightly and the `ci:full` label, and
+adds the canary to candidate and release web validation. The single-PR plan below remains the design for a
 later protection switch.
 
 Branch: `ci/cave-7kix8-8-lean-pr-gate`. One focused PR, merged through the
