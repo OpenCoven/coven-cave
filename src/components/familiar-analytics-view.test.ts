@@ -589,8 +589,12 @@ describe("FamiliarAnalyticsView", () => {
   it("renders a trust ring in the dock and a scannable stat band on the stage", () => {
     // The trust ring (radial progress) is the dock's headline read.
     assert.match(dockSource, /<TrustRing confidence=\{confidence\}/, "the dock renders the trust ring");
-    assert.match(dockSource, /className="fa-ring__value"/, "ring draws a progress arc");
-    assert.match(dockSource, /strokeDasharray/, "ring arc length tracks the score");
+    // The arc is a radial chart, loaded on demand; the dock keeps the empty track for the unmeasured state.
+    const ringBody = readFileSync(new URL("./familiar-trust-ring.recharts.tsx", import.meta.url), "utf8");
+    assert.match(dockSource, /dynamic\(\(\) => import\("\.\/familiar-trust-ring\.recharts"\)/, "ring arc loads with the chart system");
+    assert.match(ringBody, /<RadialBar dataKey="score"/, "ring draws a progress arc");
+    assert.match(ringBody, /<PolarAngleAxis type="number" domain=\{\[0, 100\]\}/, "ring arc length tracks the score out of 100");
+    assert.match(dockSource, /score === null\s*\? <RingTrack \/>/, "an unmeasured familiar gets the empty ring and no chart");
 
     // The stat band replaces the KPI row: activity / contract / self-heal flip
     // cards, plus the signals entry and the pulse.
@@ -636,8 +640,10 @@ describe("FamiliarAnalyticsView", () => {
     // All ten mock sessions land on 2026-06-25 — the newest pulse day.
     assert.equal(model.sessionPulse[13].count, 10);
     assert.equal(model.sessionPulse[13].key, "2026-06-25");
-    assert.match(stageSource, /<PulseBars/, "the stat band renders the pulse bars");
-    assert.match(stageSource, /const pulse = model\.sessionPulse/, "pulse is wired to the model");
+    // The stat band charts the pulse for the page's window, from the same
+    // day series as the activity lattice, so the two cannot disagree.
+    assert.match(stageSource, /<PulseChart series=\{pulse\}/, "the stat band renders the pulse chart");
+    assert.match(stageSource, /pulseSeriesForWindow\(model\.activityLattice, windowDays\)/, "pulse is wired to the model and the window");
   });
 
   it("surfaces execution telemetry and preserves thumbs feedback in runtime performance", async () => {
@@ -944,9 +950,15 @@ describe("session tracking + tracing (recent sessions, pulse drill, trace overla
     // nothing to scroll to — it must instead un-flip the panel showing the log.
     assert.match(contentSource, /setSessionsFlipped\(false\)/, "selecting a day turns the sessions panel to the filtered list");
     assert.match(contentSource, /className="fa-day-chip focus-ring"/, "an active day filter shows a clearable chip");
-    // The interactive bars are real buttons with pressed state (not color alone).
+    // The chart takes a pointer or Enter on the day the arrow keys are on. The
+    // real buttons with pressed state (not color alone) are the fortnight in
+    // the activity detail, which the pulse tile opens.
+    const pulseBody = readFileSync(new URL("./familiar-pulse-chart.recharts.tsx", import.meta.url), "utf8");
+    assert.match(pulseBody, /event\.key !== "Enter" && event\.key !== " "/, "a day on the chart is picked from the keyboard");
+    assert.match(pulseBody, /if \(onSelect && point\?\.day\) onSelect\(point\)/, "only a day is offered as a filter, never a week");
+    const latticeSource = readFileSync(new URL("./familiar-activity-lattice.tsx", import.meta.url), "utf8");
+    assert.match(latticeSource, /aria-pressed=\{day\.key === selectedDayKey\}/, "selected day is exposed to AT");
     const pulseBars = readFileSync(new URL("./ui/pulse-bars.tsx", import.meta.url), "utf8");
-    assert.match(pulseBars, /aria-pressed=\{selected\}/, "selected day is exposed to AT");
     assert.match(pulseBars, /onSelectDay\?: \(day: PulseDay\) => void/, "interactivity is opt-in — existing decorative uses are untouched");
   });
 
