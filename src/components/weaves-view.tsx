@@ -27,6 +27,7 @@ import { StatusPill, WeaveRail } from "@/components/weave-rail";
 import { WeaveMapCanvas } from "@/components/weave-map";
 import { WeaveRepair } from "@/components/weave-repair";
 import { useAnnouncer } from "@/components/ui/live-region";
+import { usePausablePoll } from "@/lib/use-pausable-poll";
 import { proposalListModel } from "@/lib/proposal-flow";
 import type {
   AuditEntryView,
@@ -345,18 +346,9 @@ export function WeavesView() {
   );
 
   // The clock: a slow tick for relative times, an exact wake at staleAfter so
-  // the stale banner is on time, and a wake when the page is seen again.
-  useEffect(() => {
-    const tick = window.setInterval(() => setNow(Date.now()), 15_000);
-    const wake = () => setNow(Date.now());
-    window.addEventListener("focus", wake);
-    document.addEventListener("visibilitychange", wake);
-    return () => {
-      window.clearInterval(tick);
-      window.removeEventListener("focus", wake);
-      document.removeEventListener("visibilitychange", wake);
-    };
-  }, []);
+  // the stale banner is on time, and a wake when the page is seen again. The
+  // shared poll pauses while the tab is hidden and ticks at once on return.
+  usePausablePoll(() => setNow(Date.now()), 15_000);
   useEffect(() => {
     // Wake at staleAfter for the banner; once stale, wake again when the
     // minimum gap between reads allows the background read to go out.
