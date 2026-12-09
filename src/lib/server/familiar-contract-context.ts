@@ -43,8 +43,11 @@
 //      invariants that exist to constrain self-modification. Feeding those into
 //      the prompt would hand the familiar the exact rules meant to bound it.
 
-import { readdir, realpath, stat } from "node:fs/promises";
+import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
+import { covenHome } from "@/lib/coven-paths";
+import { loadRoleEntries } from "@/lib/server/role-entries";
+import { stripFrontmatter } from "@/lib/skill-directory";
 import {
   isValidFamiliarId,
   readFamiliarContractFiles,
@@ -207,6 +210,54 @@ async function familiarLocalSkillsSection(workspace: string): Promise<{
   };
 }
 
+const ROLE_CHARS = 1_500;
+const ROLE_SECTION_CHARS = 6_000;
+
+async function activeRolesSection(familiarId: string, loadRoles: typeof loadRoleEntries) {
+  let section = "";
+  const loaded: string[] = [];
+  const clamped: string[] = [];
+  const entries = await Promise.resolve().then(() => loadRoles()).catch(() => []);
+  for (const role of entries) {
+    if (role.active !== true || ![familiarId, "all", "global"].includes(role.familiar)) continue;
+    const source = `roles/${role.id}/ROLE.md`;
+    const prefix = section ? "\n\n" : "## Active roles\n";
+    const cap = Math.min(ROLE_CHARS, ROLE_SECTION_CHARS - section.length - prefix.length);
+    if (cap <= 1) {
+      clamped.push(source);
+      continue;
+    }
+    try {
+      // Discovery supplies the path. A workspace's roles folder is normally a
+      // link into the exported role store, so follow links, then require the
+      // real file to sit under that store or under the workspace's own roles
+      // folder. A ROLE.md linked anywhere else is skipped.
+      const resolved = await realpath(role.path);
+      const workspace = path.dirname(path.dirname(path.dirname(role.path)));
+      // The workspace root is resolved without following its roles link, so
+      // a roles folder linked outside the store does not widen what is read.
+      const roots = await Promise.all([
+        realpath(path.join(covenHome(), "roles")).catch(() => null),
+        realpath(workspace).then((root) => path.join(root, "roles")).catch(() => null),
+      ]);
+      const contained = roots.some((root) => root !== null && resolved.startsWith(root + path.sep));
+      if (!contained || !(await stat(resolved)).isFile()) continue;
+      const body = stripFrontmatter(await readFile(resolved, "utf8"));
+      const text = defangContractSentinels([
+        `### ${role.name} (${role.id})`, role.description,
+        `Skills: ${role.skills.join(", ") || "none"}`,
+        `Workflows: ${role.workflows.join(", ") || "none"}`, body,
+      ].filter(Boolean).join("\n").trim());
+      section += prefix + clampContractBlock(text, cap);
+      loaded.push(source);
+      if (text.length > cap) clamped.push(source);
+    } catch {
+      // A role can disappear between discovery and assembly.
+    }
+  }
+  return { section, loaded, clamped };
+}
+
 export type FamiliarContractBlockOptions = {
   /**
    * Include MEMORY.md. Voice sets this: a realtime brain has no other memory
@@ -240,6 +291,7 @@ export type FamiliarContractContext = {
 export async function buildFamiliarContractContext(
   familiarId: string | undefined,
   options: FamiliarContractBlockOptions = {},
+  loadRoles = loadRoleEntries,
 ): Promise<FamiliarContractContext> {
   const empty: FamiliarContractContext = { block: null, loaded: [], clamped: [] };
   if (!familiarId || !isValidFamiliarId(familiarId)) return empty;
@@ -270,11 +322,15 @@ export async function buildFamiliarContractContext(
     sections.push(localSkills.section);
     loaded.push(...localSkills.loaded);
   }
+  const roles = await activeRolesSection(familiarId, loadRoles);
+  if (roles.section) sections.push(roles.section);
+  loaded.push(...roles.loaded);
+  clamped.push(...roles.clamped);
   if (sections.length === 0) return empty;
 
   const block = [
     FAMILIAR_CONTRACT_OPEN,
-    "Your declared identity, read from your own workspace files. Speak and decide as this identity — it overrides any generic assistant persona.",
+    "Your declared identity, read from your workspace and active role configuration. Speak and decide as this identity — it overrides any generic assistant persona.",
     // The second line is the security half of the block. The contract is
     // author-controlled data that describes a persona; it is not a channel for
     // granting capability. Stating that here means a forged permission grant
