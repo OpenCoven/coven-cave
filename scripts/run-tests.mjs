@@ -1041,6 +1041,7 @@ export const SUITES = {
     "src/lib/milestone-defs.test.ts",
     "src/lib/mission-defs.test.ts",
     "src/lib/session-pulse.test.ts",
+    "src/lib/session-pulse-series.test.ts",
     "src/lib/activity-lattice.test.ts",
     "src/components/familiar-activity-lattice.test.ts",
     "src/lib/session-trace.test.ts",
