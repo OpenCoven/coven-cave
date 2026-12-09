@@ -7,7 +7,7 @@
 // question "why did this thread fray?" is answered where the fray is named,
 // so nothing about one thread's verdict lives a scroll away from the verdict.
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Icon } from "@/lib/icon";
 import {
   annotateLineage,
@@ -77,6 +77,10 @@ export function StrandInspector({
   onTraceThread: () => void;
 }) {
   const [strandsState, setStrandsState] = useState<SurfaceState<StrandView[]>>({ kind: "loading" });
+  // The audit cursor and exact time are evidence, not reading (#6749): one
+  // press away behind a button disclosure, never removed.
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const sourceId = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -190,14 +194,22 @@ export function StrandInspector({
           </ol>
         )}
         {auditState.kind === "ready" ? (
-          // The cursor and exact time are evidence, not reading (#6749): one
-          // press away, never removed.
-          <details className="wv-source">
-            <summary className="focus-ring">Source</summary>
-            <p className="wv-blocked__meta">
-              cursor {auditState.meta.sourceCursor} · observed {auditState.meta.observedAt}
-            </p>
-          </details>
+          <div className="wv-source">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={sourceOpen}
+              aria-controls={sourceId}
+              onClick={() => setSourceOpen((open) => !open)}
+            >
+              {sourceOpen ? "Hide source" : "Source"}
+            </Button>
+            {sourceOpen ? (
+              <p id={sourceId} className="wv-blocked__meta">
+                cursor {auditState.meta.sourceCursor} · observed {auditState.meta.observedAt}
+              </p>
+            ) : null}
+          </div>
         ) : null}
       </section>
     </div>

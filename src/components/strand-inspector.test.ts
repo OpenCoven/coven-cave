@@ -32,7 +32,7 @@ assert.match(inspector, /Audit lineage/, "lineage section present");
 assert.match(inspector, /annotateLineage\(auditState\.data, knownProposalIds\)/, "lineage annotated against known proposals");
 assert.match(inspector, /unresolved reference/, "unresolved proposal refs are marked");
 assert.match(inspector, /verified empty, not an error/, "empty lineage is honest, not alarming");
-assert.match(inspector, /<summary className="focus-ring">Source<\/summary>[\s\S]*meta\.sourceCursor/, "lineage keeps the source cursor one press away (#6749)");
+assert.match(inspector, /aria-expanded=\{sourceOpen\}[\s\S]*"Source"[\s\S]*meta\.sourceCursor/, "lineage keeps the source cursor one press away behind a button disclosure (#6749)");
 // blocked reads render the blocked message, never an empty-healthy list
 assert.match(inspector, /strandsState\.message/, "blocked strand read shows why");
 assert.match(inspector, /auditState\.message/, "blocked audit read shows why");
