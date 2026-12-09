@@ -74,6 +74,11 @@ function threadVerdict(thread: ThreadView): { tone: string; icon: "ph:warning" |
   return null;
 }
 
+/** The DOM id of a thread's row, so the map can scroll to and focus it. */
+export function threadElementId(threadId: string): string {
+  return `wv-thread-${threadId}`;
+}
+
 export function ThreadPane({
   weave,
   openThreadId,
@@ -83,6 +88,8 @@ export function ThreadPane({
   onToggleThread,
   onTraceThread,
   onOpenProposal,
+  highlightThreadId = null,
+  onHighlightThread,
 }: {
   weave: WeaveDetail;
   openThreadId: string | null;
@@ -94,6 +101,9 @@ export function ThreadPane({
   onToggleThread: (id: string) => void;
   onTraceThread: (thread: ThreadView) => void;
   onOpenProposal: (threadId: string) => void;
+  /** Hovered or focused on the map, the map list, or here (#6747). */
+  highlightThreadId?: string | null;
+  onHighlightThread?: (threadId: string | null) => void;
 }) {
   const model = paneModel(weave);
   return (
@@ -110,7 +120,14 @@ export function ThreadPane({
           const verdict = threadVerdict(thread);
           const staged = stagedThreadIds.has(thread.id);
           return (
-            <li key={thread.id} className={`wv-thread${open ? " wv-thread--open" : ""}`}>
+            <li
+              key={thread.id}
+              id={threadElementId(thread.id)}
+              className={`wv-thread${open ? " wv-thread--open" : ""}`}
+              data-highlight={highlightThreadId === thread.id ? "true" : undefined}
+              onMouseEnter={() => onHighlightThread?.(thread.id)}
+              onMouseLeave={() => onHighlightThread?.(null)}
+            >
               <button data-disclosure-trigger="verb"
                 type="button"
                 className="wv-thread__btn focus-ring-inset"
