@@ -60,7 +60,9 @@
 .board-token-input::-webkit-search-decoration { appearance:none; }
 .board-token-chip-remove:focus-visible { outline:var(--ring-width) solid var(--ring-focus); outline-offset:var(--ring-offset); }
 @media (max-width: 767px), (pointer: coarse) {
-  .board-token-input { font-size:var(--text-lg); }
+  /* The field is 44px, but only the input takes a tap: it fills the field
+     instead of sitting 28px tall inside it (#6779). */
+  .board-token-input { font-size:var(--text-lg); height:var(--touch-target); }
   .board-token-field { min-height:var(--touch-target); }
   .board-token-chip-remove { min-width:var(--touch-target); min-height:var(--touch-target); }
   .board-token-kbd { display:none; }
