@@ -11,7 +11,8 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 // no motion a person did not ask for. Every source the dashboard polls is
 // page.route-mocked (COVEN_CAVE_E2E=1).
 //
-// Listed in MOBILE_SURFACE_SPECS so it runs on desktop, Pixel 5 and iPhone 13.
+// Runs on desktop, Pixel 5 and iPhone 13: CHART_SURFACE_SPECS in
+// playwright.config.ts adds every `*-charts` spec to the phone projects.
 // The dashboard is a fixed 1240px frame that scrolls sideways on a phone; the
 // phone projects check the charts are reachable and readable inside it.
 //
