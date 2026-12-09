@@ -901,6 +901,43 @@
   line-height: var(--leading-normal);
 }
 .wv-verdict svg { flex: none; }
+.wv-verdict__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* The next step reads as an instruction, in the body colour (#6749). */
+.wv-verdict__next { color: var(--text-secondary); }
+.wv-verdict--holds { color: var(--text-secondary); }
+.wv-chip__needs { color: var(--text-muted); font-family: var(--font-mono), ui-monospace, monospace; }
+/* A pill that opens its meaning (#6749). */
+.wv-pill--explain { cursor: pointer; font-family: inherit; }
+.wv-pill--explain:hover { filter: brightness(1.15); }
+.wv-pill__more { opacity: 0.7; }
+.wv-explain { max-width: 300px; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); }
+.wv-explain__title { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); }
+.wv-explain__body { margin: 0; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-secondary); }
+.wv-explain__more { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
+.wv-glossary { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); font-size: var(--text-sm); }
+.wv-glossary__row { display: contents; }
+.wv-glossary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-presence);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.wv-detail-next { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--text-secondary); }
+.wv-detail-next__label {
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.wv-glossary dt { font-weight: 600; color: var(--text-primary); }
+.wv-glossary dd { margin: 0; color: var(--text-secondary); line-height: var(--leading-normal); }
 .wv-verdict--frayed { color: var(--color-warning); }
 .wv-verdict--snapped { color: var(--color-danger); }
 .wv-verdict--blocked { color: var(--text-muted); }

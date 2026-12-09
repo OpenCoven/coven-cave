@@ -24,10 +24,14 @@ assert.match(pane, /paneModel\(weave\)/, "threads are ordered by paneModel (wors
 assert.match(pane, /Threads — worst first/, "the ordering is stated, not just applied");
 
 // strand + channel bindings
-assert.match(pane, /strand\{thread\.strandCount === 1 \? "" : "s"\} of commitment/, "strand count keeps the fiber referent");
+// #6749: "strand" stays (the glossary defines it); "of commitment" was jargon.
+assert.match(pane, /\{thread\.strandCount\} strand\{thread\.strandCount === 1 \? "" : "s"\}\n/, "strand count is plain");
+assert.match(pane, /threadVerdict\(thread\)/, "thread verdicts come from the view-model");
+assert.match(pane, /Next step: \{verdict\.next\}/, "the next step is its own line");
+assert.doesNotMatch(pane, /title=\{/, "no hover-only explanations in the thread list");
 assert.match(pane, /ChannelChips/, "channel bindings render as chips");
 assert.match(pane, /requiredStrands\[channel\]/, "chips surface per-channel strand floors");
-assert.match(pane, /every mutation fails closed/, "zero-channel thread states the fail-closed consequence");
+assert.match(pane, /every write fails closed/, "zero-channel thread states the fail-closed consequence");
 
 // descriptor is derived, labeled, and never the verdict
 assert.match(view, /Pattern descriptor \(derived\)/, "descriptor aside is labeled derived");
@@ -35,10 +39,13 @@ assert.match(view, /never what decided/, "descriptor copy denies enforcement aut
 assert.match(view, /verdict above comes from\s+the predicate/, "predicate named as the authority");
 
 // frayed and snapped copy: honest, calm, actionable, with the consequence
-assert.match(pane, /repairable; inspect the strand/, "frayed row points at strand inspection");
-assert.match(pane, /degrade to proposals until a predicate passes/, "frayed row names the write consequence");
-assert.match(pane, /fresh authority ceremony/, "snapped row names the repair path");
-assert.match(pane, /No write through it will be treated as authorized/, "unknown tension fails closed in copy");
+// #6749: verdict copy lives in the view-model, consequence first, then the
+// next step; weave-rail.test.ts checks it per tension state.
+const rail = await readFile(new URL("../lib/weave-rail.ts", import.meta.url), "utf8");
+assert.match(rail, /Open the strands below to see what changed/, "frayed row points at strand inspection");
+assert.match(rail, /wait for your approval until a check passes again/, "frayed row names the write consequence");
+assert.match(rail, /authority again in Coven to restore writes/, "snapped row names the repair path");
+assert.match(rail, /no write through it counts as authorized/, "unknown tension fails closed in copy");
 
 // trace affordance reaches the tension evidence
 assert.match(pane, /onTraceThread\(thread\)/, "thread exposes trace-to-source");

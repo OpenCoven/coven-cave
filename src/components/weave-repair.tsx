@@ -78,7 +78,7 @@ export function WeaveRepair({
             weave returns once Coven can read its ward config.
           </p>
         </div>
-        <StatusPill pill={DEGRADED_FAMILIAR_PILL} />
+        <StatusPill pill={DEGRADED_FAMILIAR_PILL} explain />
         <Button variant="ghost" size="sm" leadingIcon="ph:path" onClick={() => setTracing(true)}>
           Trace to source
         </Button>
