@@ -23,11 +23,11 @@ import { THEME_IDS } from "./theme-palettes.ts";
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 const foundations = read("../styles/globals/foundations.css");
-const css = `${foundations}\n${read("../styles/globals/themes.css")}`;
+const themes = read("../styles/globals/themes.css");
+const css = `${foundations}\n${themes}`;
 
 const SLOTS = ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5"] as const;
-const PLOT_SURFACES = ["--bg-base", "--bg-raised"] as const;
-const SURFACES = [...PLOT_SURFACES, "--bg-elevated"] as const;
+const SURFACES = ["--bg-base", "--bg-raised", "--bg-elevated"] as const;
 const BAND = { dark: [0.48, 0.7], light: [0.43, 0.78] } as const;
 const CHROMA_FLOOR = 0.1;
 const CVD_TARGET = 8;
@@ -82,16 +82,16 @@ for (const slot of SLOTS) {
   assert.doesNotMatch(declaration, /#[0-9a-f]{3,8}\b/i, `${slot} carries no hex literal`);
 }
 
-// ── The palettes that take the default series tokens hold the categorical checks ──
-// A palette with its own --chart-* block is not measured here: those ramps
-// came in with imported themes and their fate is an owner decision (#6733).
-// A palette joins this list the moment its own block is removed.
-const ownRamp = (id: string) => new RegExp(`\\[data-theme="${id}"\\][^{]*\\{[^}]*--chart-1:`).test(css);
-const inheriting = THEME_IDS.filter((id) => !ownRamp(id));
-assert.ok(inheriting.includes("coven"), "the default palette takes the :root series tokens");
+// ── Every palette takes the default series tokens and holds the categorical checks ──
+// No palette defines its own --chart-*. Four imported themes once did (greys,
+// one-hue ramps, a slot invisible on dark); none passed this check, so they
+// were removed by owner decision on #6733. A palette that wants its own series
+// colours has to bring a set that passes everything below, and this pin is the
+// place to say so.
+assert.doesNotMatch(themes, /--chart-\d\s*:/, "no palette overrides the series tokens: themes.css defines no --chart-*");
 
 let measured = 0;
-for (const id of inheriting) {
+for (const id of THEME_IDS) {
   for (const mode of ["dark", "light"] as const) {
     const tokens = themeTokens(css, id, mode);
     const where = `${id}/${mode}`;
@@ -109,13 +109,11 @@ for (const id of inheriting) {
       assert.ok(lab.L >= low && lab.L <= high, `${where}: ${SLOTS[index]} ${hex(color)} lightness ${lab.L.toFixed(3)} sits in ${low}-${high}`);
     });
 
-    // Every palette that takes the default series colours has to carry them
-    // on the surfaces a plot is drawn on: the page and a raised card. The
-    // default palette also holds 3:1 on the elevated surface, where the
-    // tooltip's series key sits. Ember's dark elevated surface is lighter, and
-    // --chart-2 reaches 2.65:1 there; that key is a mark beside its label, so
-    // the name still identifies the series, and the gap is recorded on #6733.
-    for (const surfaceName of id === "coven" ? SURFACES : PLOT_SURFACES) {
+    // Every palette has to carry the series colours on the surfaces a chart
+    // puts them on: the page, a raised card, and the elevated surface where
+    // the tooltip's series key sits. Ember's dark elevated surface is the
+    // lightest of these and sets the floor for --chart-2.
+    for (const surfaceName of SURFACES) {
       const surface = resolveThemeColor(tokens, surfaceName);
       assert.ok(surface, `${where}: ${surfaceName} resolves`);
       slots.forEach((color, index) => {
@@ -138,12 +136,12 @@ for (const id of inheriting) {
     measured += 1;
   }
 }
-assert.ok(measured >= 2, "measured the default palette in both modes");
+assert.equal(measured, THEME_IDS.length * 2, "measured every palette in both modes");
 
 // ── The measured values are the documented ones ──
 // These are what Chromium resolves the formulas to. If a state colour moves,
 // this fails first and says which slot moved.
-const documented = { dark: ["#9190f7", "#bf62a6", "#cd813f", "#009cc8", "#7ea355"], light: ["#5349b7", "#861f6e", "#933f00", "#005e8d", "#3c6400"] } as const;
+const documented = { dark: ["#9190f7", "#dc6ba9", "#cd813f", "#009cc8", "#7ea355"], light: ["#5349b7", "#9c1e6d", "#933f00", "#005e8d", "#3c6400"] } as const;
 for (const mode of ["dark", "light"] as const) {
   const tokens = themeTokens(css, "coven", mode);
   SLOTS.forEach((slot, index) => {
@@ -154,4 +152,4 @@ for (const mode of ["dark", "light"] as const) {
   });
 }
 
-console.log(`chart-palette.test.ts: ok (${measured} palette and mode combinations measured: ${inheriting.join(", ")})`);
+console.log(`chart-palette.test.ts: ok (${measured} palette and mode combinations measured: ${THEME_IDS.join(", ")})`);
