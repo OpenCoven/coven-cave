@@ -13,10 +13,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Icon } from "@/lib/icon";
 import { normalizeProjectRoot, type CaveProject } from "@/lib/cave-projects-types";
-import type { Familiar, SessionRow } from "@/lib/types";
+import type { Familiar } from "@/lib/types";
 import { useProjects } from "@/lib/use-projects";
 import { useRefreshOnFocus } from "@/lib/use-refresh-on-focus";
-import { CHAT_FOCUS_PROJECT_EVENT, consumeProjectFocusPending, consumeProjectFocusRequest } from "@/lib/chat-tab-events";
+import { PROJECTS_FOCUS_PROJECT_EVENT, consumeProjectFocusPending, consumeProjectFocusRequest } from "@/lib/familiar-projects-events";
 import { gitHubRepoSlug } from "@/lib/github-repo-link";
 import { type ConsoleAccessGroup, type ConsoleGrant } from "@/lib/permissions-console";
 import {
@@ -83,14 +83,16 @@ function isPane(value: unknown): value is ProjectsPane {
 }
 
 type ProjectsViewProps = {
-  sessions?: SessionRow[];
   /** Familiar roster the access matrix is edited against. */
   familiars?: Familiar[];
-  onNewChat?: (projectRoot: string) => void;
-  onSessionsChanged?: () => void;
-  onSessionsDeleted: (sessionIds: readonly string[]) => void;
   /** Pre-selects that familiar's column of the access matrix. */
   activeFamiliarId?: string | null;
+  /**
+   * The host page already names one familiar and owns switching between them,
+   * so the console shows that familiar's access and offers no picker of its
+   * own. Groups stay cross-familiar either way.
+   */
+  lockFamiliar?: boolean;
 };
 
 type GrantsSnapshot = {
@@ -154,7 +156,7 @@ const VIEW_STORAGE_KEY = "cave:projects:view";
  * (union-max). The supreme familiar shows and edits its real grants like any
  * other familiar: the server gives it no access beyond them (#6473).
  */
-export function ProjectsView({ familiars = [], activeFamiliarId = null }: ProjectsViewProps) {
+export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFamiliar = false }: ProjectsViewProps) {
   const { announce } = useAnnouncer();
   const confirm = useConfirm();
   // Unscoped: access is managed over EVERY registered project, not just the
@@ -507,7 +509,10 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
     }
     // A request about one familiar's access shows that familiar's grants.
     if (familiarId && familiars.some((candidate) => candidate.id === familiarId)) {
-      setPickedFamiliarId(familiarId);
+      // Locked to the host's familiar: the host switches the page, and the
+      // console it mounts for that familiar takes the request from the latch.
+      if (lockFamiliar && familiarId !== activeFamiliarId) return false;
+      if (!lockFamiliar) setPickedFamiliarId(familiarId);
     }
     setFlashId(match.id);
     // Two frames: the pane and section may have to render the row first.
@@ -517,7 +522,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
         ?.scrollIntoView({ block: "center", behavior: smoothScrollBehavior() });
     }));
     return true;
-  }, [projects, familiars, projectsLoading, grantsLoading, grantsError]);
+  }, [projects, familiars, projectsLoading, grantsLoading, grantsError, lockFamiliar, activeFamiliarId]);
   useEffect(() => {
     const onFocus = (e: Event) => {
       const detail = (e as CustomEvent<{ root?: string; familiarId?: string | null }>).detail;
@@ -526,11 +531,11 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       // not leave a pending root behind to fire again on the next mount.
       if (focusProjectRoot(detail.root, detail.familiarId)) consumeProjectFocusPending();
     };
-    window.addEventListener(CHAT_FOCUS_PROJECT_EVENT, onFocus);
-    return () => window.removeEventListener(CHAT_FOCUS_PROJECT_EVENT, onFocus);
+    window.addEventListener(PROJECTS_FOCUS_PROJECT_EVENT, onFocus);
+    return () => window.removeEventListener(PROJECTS_FOCUS_PROJECT_EVENT, onFocus);
   }, [focusProjectRoot]);
   // The latch, for the cold path: this surface and its parent are both lazy,
-  // so the 60ms event can land before either listener is subscribed — and even
+  // so the event can land before either listener is subscribed — and even
   // when it does not, the handler above resolves the root against `projects`,
   // which is empty until the fetch settles. Waiting for `projectsLoading` to
   // clear covers both, and consuming only on a real hit means a request that
@@ -1112,13 +1117,17 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
     );
   }
 
+  const ProjectsTitle = lockFamiliar ? "h3" : "h2";
+
   return (
-    <div className="projects-access" data-surface="projects">
+    <div className="projects-access" data-surface="projects" data-familiar-locked={lockFamiliar ? "true" : undefined}>
       <div className="projects-access-inner">
         <header className="projects-access-header">
           <div className="projects-access-headline">
-            <p className="projects-access-eyebrow">Familiars</p>
-            <h1 className="projects-access-title">Project access</h1>
+            {/* Hosted on the Familiar page: under one familiar's name the title
+                is a section heading, and the eyebrow would repeat the page. */}
+            {lockFamiliar ? null : <p className="projects-access-eyebrow">Familiars</p>}
+            <ProjectsTitle className="projects-access-title">Project access</ProjectsTitle>
             <p className="projects-access-subtitle">
               {pane === "access"
                 ? `What ${familiar ? familiarLabel(familiar) : "this familiar"} may read and write. Click a project’s pill to cycle — none, read, full.`
@@ -1186,7 +1195,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
         {/* Activity is per-familiar too, so it keeps the picker — but none of
             the matrix controls, which have nothing to act on there. Groups are
             cross-familiar and take no toolbar at all. */}
-        {pane === "activity" && familiars.length > 0 && familiar ? (
+        {pane === "activity" && !lockFamiliar && familiars.length > 0 && familiar ? (
           <div className="projects-access-toolbar">
             <StandardSelect
               label="Familiar"
@@ -1200,7 +1209,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
 
         {pane === "access" ? (
         <div className="projects-access-toolbar">
-          {familiars.length > 0 && familiar ? (
+          {!lockFamiliar && familiars.length > 0 && familiar ? (
             <StandardSelect
               label="Familiar"
               value={familiar.id}
