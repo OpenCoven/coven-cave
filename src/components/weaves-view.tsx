@@ -23,9 +23,12 @@ import {
 } from "@/components/threads-chrome";
 import { StatusPill, WeaveRail } from "@/components/weave-rail";
 import { WeaveMapCanvas } from "@/components/weave-map";
+import { WeaveRepair } from "@/components/weave-repair";
+import { useAnnouncer } from "@/components/ui/live-region";
 import { proposalListModel } from "@/lib/proposal-flow";
 import type {
   AuditEntryView,
+  DegradedFamiliarView,
   ProposalView,
   ThreadView,
   WeaveDetail,
@@ -35,17 +38,19 @@ import type {
 import {
   ALL_WEAVES_SCOPE,
   blockedMessage,
+  degradedCause,
+  groupDegradedByCause,
   matchesScope,
   pillForCoherence,
   railModel,
   shortHash,
   sortWeavesWorstFirst,
+  statusFilterUseful,
   surfaceStateFromPayload,
   traceForTension,
   traceForWeave,
   weaveSummaryLine,
   weaveTallies,
-  weaveStatus,
   type StatusTrace,
   type SurfaceState,
   type WeaveScope,
@@ -66,15 +71,28 @@ async function fetchSurface<T>(url: string): Promise<SurfaceState<T>> {
   }
 }
 
+/**
+ * What the detail pane shows. A degraded familiar is its own kind of
+ * selection: it opens a Repair view and never a weave read, so nothing about
+ * it can be mistaken for verified thread state (R12).
+ */
+type Selection = { kind: "weave"; id: string } | { kind: "ward"; familiarId: string };
+
+type ResolvedSelection =
+  | { kind: "weave"; weave: WeaveSummary }
+  | { kind: "ward"; entry: DegradedFamiliarView };
+
 export function WeavesView() {
+  const { announce } = useAnnouncer();
   const [railState, setRailState] = useState<SurfaceState<WeaveListEntry[]>>({ kind: "loading" });
   const [scope, setScope] = useState<WeaveScope>(ALL_WEAVES_SCOPE);
-  const [selectedWeaveId, setSelectedWeaveId] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<Selection | null>(null);
+  // A Check again re-read keeps the last verified rail on screen while it runs.
+  const [checking, setChecking] = useState(false);
   const [paneResult, setPaneResult] = useState<{
     weaveId: string;
     state: SurfaceState<WeaveDetail>;
   } | null>(null);
-  const paneState = paneResult && paneResult.weaveId === selectedWeaveId ? paneResult.state : null;
   // Retrying a blocked weave read re-runs the same request, so the effect needs
   // a reason to fire again beyond the (unchanged) selected id.
   const [paneAttempt, setPaneAttempt] = useState(0);
@@ -91,6 +109,30 @@ export function WeavesView() {
     setRailState({ kind: "loading" });
     setRailState(await fetchSurface<WeaveListEntry[]>("/api/weaves"));
   }, []);
+
+  // Check again: re-read the rail without blanking it, then say what changed
+  // for the familiar the operator is repairing.
+  const recheckWard = useCallback(
+    async (familiarId: string) => {
+      setChecking(true);
+      const next = await fetchSurface<WeaveListEntry[]>("/api/weaves");
+      setRailState(next);
+      setChecking(false);
+      if (next.kind !== "ready") {
+        announce("Couldn't read weave state. Nothing is shown as verified.", "assertive");
+        return;
+      }
+      const stillDegraded = next.data.some(
+        (entry) => "kind" in entry && entry.familiarId === familiarId,
+      );
+      announce(
+        stillDegraded
+          ? `${familiarId}'s ward config still can't be read.`
+          : `${familiarId}'s ward config reads again.`,
+      );
+    },
+    [announce],
+  );
 
   useEffect(() => {
     void loadRail();
@@ -122,6 +164,41 @@ export function WeavesView() {
     }
     return { stagedByThread: map, pendingCount: ok.length };
   }, [proposalsState]);
+
+  const rail = useMemo(
+    () => (railState.kind === "ready" ? railModel(railState.data) : null),
+    [railState],
+  );
+
+  // Deterministic default selection: the first row the rail actually shows.
+  // Unreadable familiars sit at the top, grouped by cause, then weaves
+  // worst-first under the current scope — so opening the surface lands on
+  // what asks something of you rather than on an alphabetical first, and a
+  // rail of nothing but blocked familiars still opens a way to repair them.
+  const selection = useMemo((): ResolvedSelection | null => {
+    if (!rail) return null;
+    if (chosen?.kind === "weave") {
+      const weave = rail.weaves.find((w) => w.id === chosen.id);
+      if (weave) return { kind: "weave", weave };
+    }
+    if (chosen?.kind === "ward") {
+      const entry = rail.degraded.find((d) => d.familiarId === chosen.familiarId);
+      if (entry) return { kind: "ward", entry };
+      // Repaired: the familiar's weave replaces its Repair view.
+      const weave = rail.weaves.find((w) => w.familiarId === chosen.familiarId);
+      if (weave) return { kind: "weave", weave };
+    }
+    const firstWard = groupDegradedByCause(rail.degraded.filter((d) => matchesScope(d, scope)))[0]
+      ?.entries[0];
+    if (firstWard) return { kind: "ward", entry: firstWard };
+    const weave = sortWeavesWorstFirst(rail.weaves).find((w) => matchesScope(w, scope));
+    return weave ? { kind: "weave", weave } : null;
+  }, [rail, chosen, scope]);
+
+  const selected = selection?.kind === "weave" ? selection.weave : null;
+  const selectedWard = selection?.kind === "ward" ? selection.entry : null;
+  const selectedWeaveId = selected?.id ?? null;
+  const paneState = paneResult && paneResult.weaveId === selectedWeaveId ? paneResult.state : null;
 
   useEffect(() => {
     if (!selectedWeaveId) {
@@ -183,20 +260,6 @@ export function WeavesView() {
   // ThreadPane a new prop identity on each parent render.
   const stagedThreadIds = useMemo(() => new Set(stagedByThread.keys()), [stagedByThread]);
 
-  const rail = railState.kind === "ready" ? railModel(railState.data) : null;
-
-  // Deterministic default selection: the first row the rail actually shows —
-  // worst-first under the current scope — so opening the surface lands on what
-  // asks something of you rather than on an alphabetical first.
-  const selected = useMemo(() => {
-    if (!rail) return null;
-    if (selectedWeaveId) return rail.weaves.find((w) => w.id === selectedWeaveId) ?? null;
-    return sortWeavesWorstFirst(rail.weaves).find((weave) => matchesScope(weave, scope)) ?? null;
-  }, [rail, selectedWeaveId, scope]);
-
-  useEffect(() => {
-    if (selectedWeaveId === null && selected) setSelectedWeaveId(selected.id);
-  }, [selected, selectedWeaveId]);
 
   const onTraceWeave = useCallback(
     (weave: WeaveSummary) => {
@@ -259,7 +322,16 @@ export function WeavesView() {
 
   const entries = railState.data;
   const tallies = weaveTallies(entries, pendingCount ?? 0);
-  const needsScopeFilter = entries.some((entry) => weaveStatus(entry) !== "healthy");
+  const wardPeers = selectedWard
+    ? (rail?.degraded ?? [])
+        .filter(
+          (entry) =>
+            entry.familiarId !== selectedWard.familiarId &&
+            degradedCause(entry).key === degradedCause(selectedWard).key,
+        )
+        .map((entry) => entry.familiarId)
+        .sort()
+    : [];
 
   return (
     <div className="wv-page">
@@ -295,15 +367,22 @@ export function WeavesView() {
           scope={scope}
           onScope={(next) => {
             setScope(next);
-            setSelectedWeaveId(null);
+            setChosen(null);
           }}
-          showStatusFilter={needsScopeFilter}
-          selectedWeaveId={selected?.id ?? null}
+          showStatusFilter={statusFilterUseful(entries)}
+          selectedWeaveId={selectedWeaveId}
+          selectedWard={selectedWard?.familiarId ?? null}
           meta={railState.meta}
           onSelect={(id) => {
             setOpenThreadId(null);
             setTrace(null);
-            setSelectedWeaveId(id);
+            setChosen({ kind: "weave", id });
+            setNarrowPane("detail");
+          }}
+          onSelectWard={(familiarId) => {
+            setOpenThreadId(null);
+            setTrace(null);
+            setChosen({ kind: "ward", familiarId });
             setNarrowPane("detail");
           }}
         />
@@ -313,7 +392,18 @@ export function WeavesView() {
           aria-busy={selected !== null && (paneState === null || paneState.kind === "loading")}
           className="wv-pane-detail"
         >
-          {selected === null ? (
+          {selectedWard !== null ? (
+            <WeaveRepair
+              key={selectedWard.familiarId}
+              entry={selectedWard}
+              peers={wardPeers}
+              meta={railState.meta}
+              checking={checking}
+              showBack={narrowPane === "detail"}
+              onBack={() => setNarrowPane("list")}
+              onCheckAgain={() => void recheckWard(selectedWard.familiarId)}
+            />
+          ) : selected === null ? (
             <div className="wv-center">
               <p className="wv-quiet">
                 Select a weave to open its threads — each thread binds one protected surface to one

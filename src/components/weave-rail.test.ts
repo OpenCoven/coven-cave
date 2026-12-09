@@ -34,19 +34,35 @@ assert.match(rail, /meta\.observedAt/, "rail shows the observation time");
 assert.match(rail, /thread\{weave\.threadCount === 1 \? "" : "s"\}/, "rail counts threads");
 assert.match(rail, /read-only until repair/, "degraded surfaces render the read-only rule");
 assert.match(rail, /ward unreadable — protection not verifiable/, "R12 degraded familiar row renders exact blocked copy");
-assert.match(rail, /visibleDegraded\.map/, "R12 degraded rows render separately from healthy weaves");
+// #6744: unreadable familiars group under one named cause at the top of the
+// rail. A row opens the Repair view through its own callback — never the weave
+// selection, never a weave read — so it can't pass for verified state.
+assert.match(rail, /groupDegradedByCause\(visibleDegraded\)/, "R12 degraded rows are grouped by cause through the view-model");
+assert.match(rail, /causeGroups\.map/, "R12 degraded rows render separately from healthy weaves");
 assert.match(
   rail,
   /key=\{`degraded:\$\{entry\.familiarId\}:\$\{entry\.reason\}`\}/,
   "R12 degraded rows have stable keys across reasons for one familiar",
 );
-const degradedRowsSource = rail.slice(rail.indexOf("{visibleDegraded.map"));
-assert.doesNotMatch(degradedRowsSource, /onSelect/, "R12 degraded rows do not expose selection/action affordances");
-assert.match(degradedRowsSource, /withheld rather than listed as an empty set/, "R12 rows say why nothing is listed");
+const degradedRowsSource = rail.slice(rail.indexOf("{causeGroups.map"), rail.indexOf("{visible.map"));
+assert.ok(degradedRowsSource.length > 0, "degraded rows render before the weave rows");
+assert.doesNotMatch(degradedRowsSource, /onSelect\(/, "R12 degraded rows never select a weave");
+assert.match(degradedRowsSource, /onSelectWard\(entry\.familiarId\)/, "R12 degraded rows open the Repair view");
+assert.match(degradedRowsSource, /traceForDegradedFamiliar\(entry, meta\)/, "R12 degraded rows keep their own trace");
+assert.match(degradedRowsSource, /DEGRADED_FAMILIAR_PILL/, "R12 degraded rows wear the blocked pill");
+const repair = await readFile(new URL("./weave-repair.tsx", import.meta.url), "utf8");
+assert.match(repair, /repairModel\(entry\)/, "Repair guidance comes from the view-model");
+assert.match(repair, /no threads are listed/, "R12 the Repair view says why nothing is listed");
+assert.doesNotMatch(repair, /ThreadPane|WeaveMapCanvas|\/api\//, "R12 the Repair view never renders or reads threads");
+assert.match(repair, /Cave never edits ward\.toml/, "Repair is guidance only; Cave does not write authority config");
+assert.match(repair, /announce\(/, "copying the example is announced");
+assert.match(view, /selectedWard !== null \? \(\s*<WeaveRepair/, "a degraded selection renders the Repair view, not a weave");
+assert.match(view, /selection\?\.kind === "weave" \? selection\.weave : null/, "only a weave selection drives the weave read");
 // scoping: search + familiar + operator status, all through the view-model
 assert.match(rail, /matchesScope\(weave, scope\)/, "rail scopes weaves through the view-model");
 assert.match(rail, /sortWeavesWorstFirst\(weaves\)/, "rail orders worst-first");
 assert.match(rail, /showStatusFilter \?/, "a one-bucket status filter is not rendered");
+assert.match(view, /showStatusFilter=\{statusFilterUseful\(entries\)\}/, "the status filter shows only when it can split the list");
 assert.match(rail, /filtered empty, not a blocked read/, "a scoped-out list distinguishes itself from blocked");
 
 // --- composing view ---------------------------------------------------------
