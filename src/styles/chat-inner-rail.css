@@ -262,11 +262,11 @@
  *     auxiliary-surfaces.css, beside its base rule): the shell top bar
  *     already carries the same familiar picker in the same header band;
  *   - while a conversation is showing (ChatRouter's data-chat-view="chat"),
- *     the section tabs strip is folded away. Its chat-list and code-rail
- *     toggles move into the chat header, and the tabs move into the chat-list
- *     sheet (.chat-threads-sheet__sections).
- * The chat list itself keeps the tabs strip: there is no transcript to make
- * room for there, and it is where a section is first chosen. */
+ *     the header row is folded away. Its chat-list and code-rail toggles
+ *     move into the chat header, and its Group button moves into the
+ *     chat-list sheet (.chat-threads-sheet__group).
+ * The chat list itself keeps the header row: there is no transcript to make
+ * room for there. */
 .cave-mobile-header-threads,
 .cave-mobile-header-code-rail {
   display: none;
@@ -302,22 +302,17 @@
   }
 }
 
-/* Section tabs at the top of the chat-list sheet: the phone's route to
-   Sessions / Projects / Familiar while a conversation is open. Tablet widths
-   keep the tabs strip, so the sheet doesn't repeat it there. */
-.chat-threads-sheet__sections {
+/* The Group button beside the chat-list sheet's filter: the phone's route to
+   Group chat while a conversation is open. Tablet widths keep the header row,
+   so the sheet doesn't repeat it there. */
+.chat-threads-sheet__group {
   display: none;
 }
 
 @media (max-width: 767px) {
-  .chat-threads-sheet__sections {
-    display: flex;
+  .chat-threads-sheet__group {
+    display: inline-flex;
     flex: none;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: var(--touch-target);
-    padding-inline: var(--space-3);
-    border-bottom: 1px solid var(--border-hairline);
   }
 }
 
