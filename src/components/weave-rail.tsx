@@ -16,6 +16,7 @@ import { StandardSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import { Icon } from "@/lib/icon";
+import { RelativeTime } from "@/components/ui/relative-time";
 import {
   groupDegradedByCause,
   matchesScope,
@@ -95,6 +96,7 @@ export function WeaveRail({
   selectedWeaveId,
   selectedWard,
   meta,
+  now,
   onSelect,
   onSelectWard,
 }: {
@@ -109,6 +111,8 @@ export function WeaveRail({
   /** The degraded familiar whose Repair view is open, if any. */
   selectedWard: string | null;
   meta: ThreadsMeta;
+  /** The view's clock, so the observation age stays current between reads. */
+  now: number;
   onSelect: (id: string) => void;
   /** Opens the Repair view for a familiar whose ward can't be read. */
   onSelectWard: (familiarId: string) => void;
@@ -272,8 +276,11 @@ export function WeaveRail({
         )}
       </div>
 
+      {/* The exact time is on hover and in every trace, with the source cursor;
+          the footer only says how old this observation is, on one line. */}
       <p className="wv-footmeta">
-        observed {meta.observedAt} · cursor {meta.sourceCursor} · adapter {meta.adapter}
+        observed <RelativeTime iso={meta.observedAt} now={now} fallback="at an unknown time" /> ·{" "}
+        {meta.adapter}
       </p>
     </section>
   );
