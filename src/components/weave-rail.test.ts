@@ -68,9 +68,13 @@ assert.match(view, /selectedWard !== null \? \(\s*<WeaveRepair/, "a degraded sel
 assert.match(view, /selection\?\.kind === "weave" \? selection\.weave : null/, "only a weave selection drives the weave read");
 // scoping: search + familiar + operator status, all through the view-model
 assert.match(rail, /matchesScope\(weave, scope\)/, "rail scopes weaves through the view-model");
-assert.match(rail, /sortWeavesWorstFirst\(weaves\)/, "rail orders worst-first");
+assert.match(rail, /rankRailEntries\(weaves\)/, "rail orders worst-first, on the one severity order (#6748)");
+assert.match(rail, /useRovingTabIndex\(\{\s*containerRef: rowsRef,\s*itemSelector: "\.wv-row__btn"/, "rows rove with arrows, Home and End");
+assert.match(rail, /searchMatchHint\(weave, scope\.query\)/, "a row found by what it binds says so");
+assert.match(view, /scopeForTally\(tally\.key\)/, "each tally scopes the list to what it counted");
+assert.match(view, /<Link href=\{proposalsHref\} className=\{`wv-tally/, "the pending tally opens the queue");
 assert.match(rail, /showStatusFilter \?/, "a one-bucket status filter is not rendered");
-assert.match(view, /showStatusFilter=\{statusFilterUseful\(entries\)\}/, "the status filter shows only when it can split the list");
+assert.match(view, /showStatusFilter=\{statusFilterUseful\(entries\) \|\| scope\.status !== null\}/, "the status filter shows only when it can split the list");
 assert.match(rail, /filtered empty, not a blocked read/, "a scoped-out list distinguishes itself from blocked");
 
 // --- composing view ---------------------------------------------------------

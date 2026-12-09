@@ -1,4 +1,5 @@
 "use client";
+
 // Weaves view: composes the weave rail and thread pane over the Phase 4 read
 // routes. Fail-closed composition rules (spec §4):
 // - blocked envelope -> full-surface blocked state, never an empty-healthy list
@@ -8,6 +9,7 @@
 // Layout is a list+detail pair that fills the route: the rail scopes and
 // selects, the detail pane answers "what is wrong with this weave and what
 // does it cost me". Below the split breakpoint exactly one pane is on screen.
+import Link from "next/link";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -61,6 +63,7 @@ import {
   traceForWeave,
   weaveSummaryLine,
   weaveTallies,
+  scopeForTally,
   type StatusTrace,
   type SurfaceState,
   type WeaveScope,
@@ -446,6 +449,7 @@ export function WeavesView() {
     [chosen, openThreadId, scope, mapAsList],
   );
   const query = weavesQuery(urlState);
+  const proposalsHref = query ? `/proposals?from=${encodeURIComponent(query)}` : "/proposals";
   useEffect(() => {
     if (!urlReady) return;
     if (query === window.location.search || (query === "" && window.location.search === "")) return;
@@ -493,7 +497,7 @@ export function WeavesView() {
   const header = (
     <ThreadsHeader
       surface="weaves"
-      proposalsHref={query ? `/proposals?from=${encodeURIComponent(query)}` : "/proposals"}
+      proposalsHref={proposalsHref}
       pendingCount={pendingCount}
       listCollapsed={collapsed}
       onToggleList={() =>
@@ -553,6 +557,19 @@ export function WeavesView() {
 
   const entries = railState.data;
   const tallies = weaveTallies(entries, pendingCount ?? 0);
+  // A tally shows its rows: scope the list, reopen it if it was hidden, and on
+  // a phone switch to the list pane where those rows are.
+  const applyTally = (target: WeaveScope) => {
+    setScope(target);
+    setChosen(null);
+    setNarrowPane("list");
+    if (collapsed) {
+      setCollapsed(false);
+      window.localStorage.setItem(LIST_COLLAPSED_KEY, "0");
+    }
+    const count = entries.filter((entry) => matchesScope(entry, target)).length;
+    announce(`${count} familiar${count === 1 ? "" : "s"} shown.`, "polite");
+  };
   const wardPeers = selectedWard
     ? (rail?.degraded ?? [])
         .filter(
@@ -572,17 +589,37 @@ export function WeavesView() {
           One familiar&apos;s enforced authority over its protected memory. Anything unverifiable
           renders blocked, never healthy.
         </p>
-        <dl className="wv-tallies" aria-label="Integrity overview">
-          {tallies.map((tally) => (
-            // dt before dd in DOM order — the term defines the value, and
-            // assistive tech reads the pair in source order. `order` on
-            // .wv-tally__value/__label puts the number first visually.
-            <div key={tally.key} className={`wv-tally wv-tally--${tally.key}`}>
-              <dt className="wv-tally__label">{tally.label}</dt>
-              <dd className="wv-tally__value">{tally.value}</dd>
-            </div>
-          ))}
-        </dl>
+        {/* Each count is the way to its rows (#6748): pressing one scopes the
+            list to exactly what it counted, and "awaiting you" opens the queue. */}
+        <ul className="wv-tallies" aria-label="Integrity overview">
+          {tallies.map((tally) => {
+            const target = scopeForTally(tally.key);
+            const body = (
+              <>
+                <span className="wv-tally__value">{tally.value}</span>
+                <span className="wv-tally__label">{tally.label}</span>
+              </>
+            );
+            return (
+              <li key={tally.key}>
+                {target === null ? (
+                  <Link href={proposalsHref} className={`wv-tally wv-tally--${tally.key} focus-ring`}>
+                    {body}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className={`wv-tally wv-tally--${tally.key} focus-ring`}
+                    aria-pressed={tally.key === "clear" ? undefined : scope.status === target.status}
+                    onClick={() => applyTally(target)}
+                  >
+                    {body}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </div>
       <SurfaceBanners banners={railState.banners} />
 
@@ -600,7 +637,9 @@ export function WeavesView() {
             setScope(next);
             setChosen(null);
           }}
-          showStatusFilter={statusFilterUseful(entries)}
+          // A tally can apply a status the filter would otherwise hide for
+          // having one bucket; keep the filter so that scope can be cleared.
+          showStatusFilter={statusFilterUseful(entries) || scope.status !== null}
           selectedWeaveId={selectedWeaveId}
           selectedWard={selectedWard?.familiarId ?? null}
           meta={railState.meta}
