@@ -1,8 +1,70 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { classifyCiPaths } from "./ci-paths.mjs";
+
+const SCRIPT = fileURLToPath(new URL("./ci-paths.mjs", import.meta.url));
+
+function git(args, cwd) {
+  const res = spawnSync("git", args, { encoding: "utf8", cwd });
+  if (res.status !== 0) {
+    throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${res.stderr || res.stdout}`);
+  }
+  return res.stdout.trim();
+}
+
+function commitFile(repo, relPath, contents, message) {
+  const target = path.join(repo, relPath);
+  mkdirSync(path.dirname(target), { recursive: true });
+  writeFileSync(target, contents);
+  git(["add", "-A"], repo);
+  git(["commit", "-q", "-m", message], repo);
+  return git(["rev-parse", "HEAD"], repo);
+}
+
+// A fixture "GitHub" and the checkout a queued Select validation job gets: a
+// full clone taken when the pull_request event fired, holding `main` as it
+// stood then. `main` then moves on the remote, as it does when another pull
+// request merges while this run waits for a runner.
+function makeMovedBaseFixture(root) {
+  const origin = path.join(root, "origin.git");
+  const seed = path.join(root, "seed");
+  const checkout = path.join(root, "checkout");
+
+  git(["init", "--bare", "-q", origin]);
+  git(["--git-dir", origin, "symbolic-ref", "HEAD", "refs/heads/main"]);
+  git(["clone", "-q", origin, seed]);
+  git(["config", "user.email", "t@t"], seed);
+  git(["config", "user.name", "T"], seed);
+  git(["config", "commit.gpgsign", "false"], seed);
+  git(["checkout", "-q", "-b", "main"], seed);
+
+  commitFile(seed, "README.md", "base\n", "base");
+  git(["push", "-q", "-u", "origin", "main"], seed);
+
+  git(["checkout", "-q", "-b", "pr"], seed);
+  const head = commitFile(seed, "docs/guide.md", "guide\n", "pull request: docs only");
+  git(["push", "-q", "origin", "pr"], seed);
+
+  // The event fires here: the job's checkout is cloned before `main` moves.
+  git(["clone", "-q", origin, checkout]);
+  git(["fetch", "-q", "origin", "pr"], checkout);
+
+  git(["checkout", "-q", "main"], seed);
+  const movedBase = commitFile(seed, "src/app/page.tsx", "export {};\n", "another pull request merges");
+  git(["push", "-q", "origin", "main"], seed);
+
+  return { checkout, head, movedBase };
+}
+
+function runSelector(cwd, base, head) {
+  return spawnSync(process.execPath, [SCRIPT, "--base", base, "--head", head], { encoding: "utf8", cwd });
+}
 
 test("documentation changes run the docs contract and nothing heavier", () => {
   assert.deepEqual(classifyCiPaths(["docs/ci.md", "README.md"]), {
@@ -261,5 +323,62 @@ test("unrelated scripts do not enter the public client v1 lane", () => {
     assert.equal(paths.frontend, true, `${file} remains an ordinary script`);
     assert.equal(paths.e2e, false, `${file} must not enter Client v1 E2E`);
     assert.equal(paths.docs, false, `${file} must not enter Client v1 docs`);
+  }
+});
+
+test("a base that moved after the event is fetched before the selector diffs against it (#6785)", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "ci-paths-moved-base-"));
+  try {
+    const { checkout, head, movedBase } = makeMovedBaseFixture(root);
+    // The checkout predates the new base: this is the state that failed with
+    // "Invalid symmetric difference expression".
+    assert.notEqual(spawnSync("git", ["cat-file", "-e", `${movedBase}^{commit}`], { cwd: checkout }).status, 0);
+
+    const result = runSelector(checkout, movedBase, head);
+
+    assert.equal(result.status, 0, result.stderr);
+    // Only the pull request's own change is classified. The commit that moved
+    // the base touched src/, and must not turn on the frontend lanes.
+    assert.equal(
+      result.stdout,
+      "frontend=false\nrust=false\ne2e=false\nios=false\ndocs=true\n",
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a base the remote cannot supply fails with its own message, not a diff error (#6785)", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "ci-paths-missing-base-"));
+  try {
+    const { checkout, head } = makeMovedBaseFixture(root);
+    const absent = "1".repeat(40);
+
+    const result = runSelector(checkout, absent, head);
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /cannot fetch the run base 1{40} from origin/);
+    assert.doesNotMatch(result.stderr, /symmetric difference/);
+    assert.equal(result.stdout, "");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a base already in the checkout is not fetched again", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "ci-paths-present-base-"));
+  try {
+    const { checkout, head } = makeMovedBaseFixture(root);
+    const eventBase = git(["rev-parse", "origin/main"], checkout);
+    // With no reachable remote, a fetch would fail; a present base needs none.
+    git(["remote", "set-url", "origin", path.join(root, "gone.git")], checkout);
+
+    const result = runSelector(checkout, eventBase, head);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /^frontend=false\n/);
+    assert.match(result.stdout, /docs=true\n$/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
