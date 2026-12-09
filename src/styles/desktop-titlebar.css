@@ -1,5 +1,21 @@
 /* Owner-provided desktop reference (#6496). Keep this with Shell rather than
    adding a second window/navigation system to the global primitive bundle. */
+
+/* The frame's row: the familiar column (desktop, when a page provides one)
+   at the window's left edge, and the title bar and body stacked beside it. */
+.shell-frame__row {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+.shell-frame__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
 @media (min-width: 1024px) {
   :root[data-tauri-titlebar] {
     --shell-native-titlebar-height: calc(var(--space-10) + var(--space-2));
