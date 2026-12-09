@@ -118,16 +118,9 @@ function compareForRoots(a: FlowNode, b: FlowNode): number {
 }
 
 /** One-line summary of a step's key settings for its card. */
-/**
- * Catalog copy written for the retired Flow canvas names its old controls
- * ("Execute"). The builder's own wording for those steps.
- */
-const BUILDER_DESCRIPTION: Record<string, string> = {
-  "trigger.manual": "Runs when you press Test.",
-};
-
+/** A step type's one-line description, or its type for an unknown step. */
 export function stepDescription(type: string): string {
-  return BUILDER_DESCRIPTION[type] ?? catalogNode(type)?.description ?? type;
+  return catalogNode(type)?.description ?? type;
 }
 
 export function nodeSummary(node: FlowNode): string {

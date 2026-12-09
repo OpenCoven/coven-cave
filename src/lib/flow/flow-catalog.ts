@@ -92,7 +92,7 @@ export const FLOW_CATALOG: FlowNodeType[] = [
     group: "Triggers",
     icon: "ph:cursor-click",
     accent: CATEGORY_ACCENT.trigger,
-    description: "Runs the flow when you press Execute.",
+    description: "Runs when you press Test.",
     isTrigger: true,
     inputs: [],
     outputs: MAIN_OUT,

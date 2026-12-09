@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { connect, emptyFlow, type FlowDoc } from "./flow-doc.ts";
 import { applyFlowOps, parseFlowOpsPayload } from "./flow-ops.ts";
+import { workflowCatalogSummary } from "./flow-builder-context.ts";
 import { builderLayout, missingRequired, nodeSummary, stepDescription } from "./flow-builder-layout.ts";
 
 const NOW = "2026-12-09T00:00:00.000Z";
@@ -55,8 +56,10 @@ test("cards summarize their first meaningful setting and flag missing ones", () 
   assert.deepEqual(missingRequired(familiar), ["familiar"]);
 });
 
-test("step descriptions use the builder's own wording", () => {
+test("step descriptions name the builder's controls, not the retired canvas's", () => {
   assert.equal(stepDescription("trigger.manual"), "Runs when you press Test.");
-  assert.doesNotMatch(stepDescription("trigger.manual"), /Execute/);
   assert.equal(stepDescription("http"), "Makes an outbound HTTP request.");
+  assert.equal(stepDescription("not.a.step"), "not.a.step");
+  // The familiar reads these descriptions in its catalog summary too.
+  assert.doesNotMatch(workflowCatalogSummary().join("\n"), /\bExecute\b/);
 });
