@@ -290,3 +290,59 @@ test("the map is legible at any width and each edge opens its thread", async ({ 
   await expect(opened).toBeFocused();
   await expect(page).toHaveURL(/[?&]thread=/);
 });
+
+test("search finds a weave by what it binds and says what matched", async ({ page }) => {
+  await mockWeaves(page);
+  const indexedSage = { ...sage, surfaces: ["SOUL.md"], writers: ["familiar:sage", "operator:val"] };
+  const indexedNova = { ...nova, surfaces: ["MEMORY.md", "AGENTS.md"], writers: ["familiar:nova"] };
+  await page.route("**/api/weaves", route => route.fulfill({ json: observed([indexedSage, indexedNova]) }));
+  await page.goto("/weaves");
+  const rail = page.getByRole("region", { name: "Weaves", exact: true });
+  const search = rail.getByRole("searchbox", { name: "Search weaves" });
+  await search.fill("soul");
+  await expect(rail.getByRole("button", { name: /Sage/ })).toContainText("binds SOUL.md");
+  await expect(rail.getByRole("button", { name: /Nova/ })).toHaveCount(0);
+  await search.fill("operator");
+  await expect(rail.getByRole("button", { name: /Sage/ })).toContainText("written by operator:val");
+  await search.fill("agents.md");
+  await expect(rail.getByRole("button", { name: /Nova/ })).toContainText("binds AGENTS.md");
+  await expect(page).toHaveURL(/[?&]q=agents\.md/);
+});
+
+test("a tally scopes the rail to exactly the rows it counted", async ({ page }) => {
+  await mockWeaves(page);
+  await page.goto("/weaves");
+  const overview = page.getByRole("list", { name: "Integrity overview" });
+  const attention = overview.getByRole("button", { name: /1\s*need attention/ });
+  await expect(attention).toHaveAttribute("aria-pressed", "false");
+  await attention.click();
+  await expect(attention).toHaveAttribute("aria-pressed", "true");
+  const rail = page.getByRole("region", { name: "Weaves", exact: true });
+  await expect(rail.getByRole("button", { name: /Nova/ })).toBeVisible();
+  await expect(rail.getByRole("button", { name: /Sage/ })).toHaveCount(0);
+  await expect(rail.getByRole("group", { name: "Filter by status" }).getByRole("button", { name: "Attention" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/[?&]status=attention/);
+});
+
+test("the rail rows rove with arrow keys, Home and End, and Enter opens one", async ({ page, isMobile }) => {
+  test.skip(isMobile, "roving focus is a keyboard pattern; phone layouts are covered by the tally and search tests");
+  await mockWeaves(page);
+  await page.goto("/weaves");
+  const rail = page.getByRole("region", { name: "Weaves", exact: true });
+  const nova = rail.getByRole("button", { name: /Nova/ });
+  const sageRow = rail.getByRole("button", { name: /Sage/ });
+  // One severity order: the degraded weave ranks above the coherent one.
+  await expect(rail.locator(".wv-row__btn").first()).toContainText("Nova");
+  await nova.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(sageRow).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(nova).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(sageRow).toBeFocused();
+  // One tab stop: only the roving row is in the Tab order.
+  await expect(nova).toHaveAttribute("tabindex", "-1");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Weave detail" }).getByRole("heading", { name: /Sage/ })).toBeVisible();
+  await expect(page).toHaveURL(/[?&]weave=w-sage/);
+});
