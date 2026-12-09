@@ -191,7 +191,8 @@ import {
   SettingsShell,
   RailTerminalPanel,
 } from "@/components/lazy-surfaces";
-import { CHAT_OPEN_PROJECTS_EVENT, CHAT_FOCUS_PROJECT_EVENT, CHAT_OPEN_CONVERSATION_EVENT, CHAT_OPEN_COVEN_EVENT, hasFamiliarSettingsPending, markCovenTabPending, markProjectFocusPending, markProjectsTabPending } from "@/lib/chat-tab-events";
+import { CHAT_OPEN_CONVERSATION_EVENT, CHAT_OPEN_COVEN_EVENT, hasFamiliarSettingsPending, markCovenTabPending } from "@/lib/chat-tab-events";
+import { hasFamiliarProjectsPending, openFamiliarProjects } from "@/lib/familiar-projects-events";
 import { AutoMissionSupervisor } from "@/components/auto-mission-supervisor";
 import { RightChatPanel, type RightChatLaunchRequest, type RightChatPopOutTarget } from "@/components/right-chat-panel";
 import { CHAT_WINDOW_MAIN_REQUEST_EVENT, CHAT_WINDOW_NEW_CHAT, openChatWindow } from "@/lib/chat-window";
@@ -819,7 +820,9 @@ export function Workspace() {
       return;
     }
     if (next === "chat") {
-      if (hasFamiliarSettingsPending()) {
+      // Settings and Projects handoffs belong to the Familiar page. A request
+      // that still names Chat lands there, where the latch is consumed.
+      if (hasFamiliarSettingsPending() || hasFamiliarProjectsPending()) {
         commitMode("familiar");
         return;
       }
@@ -3241,12 +3244,10 @@ export function Workspace() {
 
       // ⌘1..⌘9 -> sidebar surface
       if (meta && !alt && /^[1-9]$/.test(e.key)) {
-        // ⌘9 -> Projects tab inside chat surface (no surfaceOrder lookup needed)
+        // ⌘9 -> Projects section of the Familiar page (no surfaceOrder lookup needed)
         if (e.key === "9") {
           e.preventDefault();
-          markProjectsTabPending(); // latch beats the fresh-mount race (cave-c2zf)
-          setMode("chat");
-          window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT)), 0);
+          openFamiliarProjects(); // latch beats the fresh-mount race (cave-c2zf)
           return;
         }
         const target = WORKSPACE_SHORTCUT_ITEMS.find(({ kbd }) => kbd === `⌘${e.key}`)?.id;
@@ -3542,21 +3543,13 @@ export function Workspace() {
       return;
     }
     if (intent.kind === "open-project") {
-      // Open the Chat surface's Projects tab, then ask it to expand + scroll the
-      // chosen project into view once it has mounted.
-      const root = intent.root;
-      markProjectsTabPending(); // latch beats the fresh-mount race (cave-c2zf)
-      // Same discipline for the destination WITHIN the tab. Set before the mode
-      // flips, so a lazily-mounted ProjectsView can consume it once its rows
-      // exist; the event below still covers the already-mounted, already-loaded
-      // case and fires first when it wins.
-      markProjectFocusPending(root);
-      setMode("chat");
+      // Open Familiar → Projects, then ask it to expand + scroll the chosen
+      // project into view once it has mounted. Both latches are set before the
+      // mode flips, so a lazily-mounted ProjectsView can consume the focus once
+      // its rows exist; the events cover the already-mounted, already-loaded
+      // case and fire first when they win.
+      openFamiliarProjects({ root: intent.root });
       shellRef.current?.dismissNavMobile();
-      window.setTimeout(() => {
-        window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT));
-        window.dispatchEvent(new CustomEvent(CHAT_FOCUS_PROJECT_EVENT, { detail: { root } }));
-      }, 0);
       return;
     }
     if (intent.kind === "focus-card") {
@@ -3637,9 +3630,7 @@ export function Workspace() {
         openShortcuts();
         return true;
       case "/projects":
-        markProjectsTabPending(); // latch beats the fresh-mount race (cave-c2zf)
-        setMode("chat");
-        window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT)), 0);
+        openFamiliarProjects(); // latch beats the fresh-mount race (cave-c2zf)
         return true;
       case "/quit":
         showFamiliarChatList();
