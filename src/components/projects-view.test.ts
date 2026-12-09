@@ -12,24 +12,25 @@ import { readFileSync } from "node:fs";
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const view = read("./projects-view.tsx");
 const css = read("../styles/projects.css");
-const chatSurface = read("./chat-surface.tsx");
+const familiarPage = read("./chat-familiar-capabilities.tsx");
 
-test("the surface keeps its mount contract with ChatSurface", () => {
-  // Direct CSS import: the surface is reachable straight from the Chat →
-  // Projects tab, before any other surface has ever mounted.
+test("the surface keeps its mount contract with the Familiar page", () => {
+  // Direct CSS import: the surface is reachable straight from Familiar →
+  // Projects, before any other surface has ever mounted.
   assert.match(view, /import "@\/styles\/projects\.css"/, "styles are imported by the component itself");
-  assert.match(view, /export function ProjectsView\(/, "keeps the ProjectsView export ChatSurface lazy-loads");
-  // Props stay the full historical contract so ChatSurface compiles untouched.
-  assert.match(view, /sessions\?: SessionRow\[\]/);
+  assert.match(view, /export function ProjectsView\(/, "keeps the ProjectsView export the Familiar page lazy-loads");
+  // The console reads the roster and one familiar. It never touched sessions,
+  // so the chat props it carried for ChatSurface left with that host (#6731).
   assert.match(view, /familiars\?: Familiar\[\]/);
-  assert.match(view, /onSessionsDeleted: \(sessionIds: readonly string\[\]\) => void/);
   assert.match(view, /activeFamiliarId\?: string \| null/);
-  assert.match(chatSurface, /scope === "projects" \? \(/, "ChatSurface still branches to the Projects surface");
+  assert.match(view, /lockFamiliar\?: boolean/);
+  assert.match(familiarPage, /section === "projects" \? \(/, "the Familiar page branches to the Projects surface");
 });
 
 test("the header is the compact cave-typography access header", () => {
   assert.match(view, /className="projects-access-eyebrow">Familiars</, "eyebrow reads Familiars");
-  assert.match(view, /className="projects-access-title">Project access</, "serif title");
+  assert.match(view, /\{lockFamiliar \? null : <p className="projects-access-eyebrow">/, "under one familiar's name the eyebrow would repeat the page");
+  assert.match(view, /<ProjectsTitle className="projects-access-title">Project access</, "serif title");
   // The subtitle is now pane-aware: it explains the grant cycle on Access, the
   // union-max rule on Groups, and the provenance readout on Activity.
   assert.match(view, /may read and write\. Click a project’s pill to cycle — none, read, full\./, "the Access subtitle names the familiar and explains the cycle");
@@ -120,7 +121,7 @@ test("the supreme familiar shows and edits its real grants (#6473)", () => {
 });
 
 test("command-palette focus scrolls and flashes the row", () => {
-  assert.match(view, /CHAT_FOCUS_PROJECT_EVENT/, "keeps the palette Open-project listener");
+  assert.match(view, /PROJECTS_FOCUS_PROJECT_EVENT/, "keeps the palette Open-project listener");
   assert.match(view, /setFlashId\(match\.id\)/, "flashes the focused row");
   assert.match(view, /scrollIntoView\(\{ block: "center", behavior: smoothScrollBehavior\(\) \}\)/, "respects reduced motion");
 });
@@ -359,8 +360,8 @@ test("one-familiar controls stay on the panes that have a familiar to act on", (
   assert.match(view, /\{pane === "access" && bulk \? \(/, "bulk editing is an Access-pane affordance");
   assert.match(
     view,
-    /pane === "activity" && familiars\.length > 0 && familiar \? \(/,
-    "Activity keeps the familiar picker — it is per-familiar too",
+    /pane === "activity" && !lockFamiliar && familiars\.length > 0 && familiar \? \(/,
+    "Activity keeps the familiar picker — it is per-familiar too — unless the host page names the familiar",
   );
   assert.match(view, /orphanPermissionRecords > 0 && pane !== "groups"/, "the stale-permission repair hides on the cross-familiar pane");
 });

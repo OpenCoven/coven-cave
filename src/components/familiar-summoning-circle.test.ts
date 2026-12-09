@@ -432,4 +432,14 @@ assert.match(
   "the focused primary action is Begin the first conversation when chat is wired",
 );
 
+// The circle is a modal. On a phone the bottom tab bar is sticky at z-index
+// 150, so a backdrop below that leaves the tabs on top of the dialog's footer
+// and Cancel cannot be pressed (#6713). It shares the modal layer: above app
+// navigation, below portaled popovers (400).
+const globals = await readFile(new URL("../styles/globals/primitives.css", import.meta.url), "utf8");
+const backdropLayer = Number(css.match(/\.summoning-backdrop \{[^}]*?z-index:\s*(\d+);/)?.[1]);
+const modalLayer = Number(globals.match(/\.ui-modal-backdrop \{[^}]*?z-index:\s*(\d+);/)?.[1]);
+assert.ok(Number.isFinite(modalLayer) && modalLayer > 150, "the shared modal layer sits above mobile navigation");
+assert.equal(backdropLayer, modalLayer, "the Summoning circle uses the shared modal layer");
+
 console.log("familiar-summoning-circle.test.ts: ok");

@@ -79,7 +79,7 @@ Listed cheapest first.
 claims" fragility below: claims are now a *byproduct* of editing, requiring zero
 discipline.
 
-On every Edit/Write to the **shared primary checkout**, the hook:
+On every Edit/Write, from the primary checkout or a worktree, the hook:
 - records this session's claim on the target file (keyed by `session_id`);
 - prunes claims with no activity in the last ~2h;
 - if another live session already claimed that exact file, surfaces a collision
@@ -87,8 +87,9 @@ On every Edit/Write to the **shared primary checkout**, the hook:
   (`hookSpecificOutput.additionalContext`).
 
 It is **advisory only** — it never blocks or fails an edit (always exits 0, even
-on corrupt input). Edits inside `.worktrees/` are skipped: those sessions are
-already isolated, and their divergence surfaces at PR/merge time (see §2). The
+on corrupt input). Edits inside `.worktrees/` are canonicalised, not skipped: the
+`.worktrees/<unit>/` prefix is stripped, so two sessions editing the same file
+from different worktrees claim one surface (`cave-ahc91`). The
 warning fires for the *second* session to touch a file — exactly the moment a
 clobber would otherwise happen silently. Covered by
 `scripts/surface-claim-guard.test.mjs`.
@@ -300,9 +301,8 @@ Signals 1, 5 and 6 are built. Alongside them, sessions should:
    plus `lsof -p <pid> | awk '$4=="cwd"'` shows who's where. Five sessions in
    one cwd is the smell.
 
-2. **Diagnose before risky git operations.** Already in CLAUDE.md, but worth
-   re-emphasising: rebases, cherry-picks, and `reset --hard` on a shared
-   checkout race with concurrent work. The 2026-06-08 incident where another
+2. **Diagnose before risky git operations.** Rebases, cherry-picks, and
+   `reset --hard` on a shared checkout race with concurrent work. The 2026-06-08 incident where another
    session's `reset --hard` wiped uncommitted edits is the canonical example.
 
 3. **When polishing a surface, briefly check `git log -p` on its consumers.**
