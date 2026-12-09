@@ -74,6 +74,25 @@ Other cases remain visible for a maintainer:
 - **Failed tests or an exhausted retry:** inspect the failure and repair it
   through the PR. A failed verdict is not missing CI.
 
+### Base movement or a stale checkout
+
+`main` moving while a run waits for a runner is not a failure. `Select
+validation` takes the base ref's live tip, and its checkout holds `main` only
+as it stood when the event fired, so `scripts/ci-paths.mjs` fetches that
+commit before it diffs against it (#6785). GitHub does not refresh
+`refs/pull/<n>/merge` when the base moves, so the content guard keeps passing
+too. Two messages tell the remaining cases apart:
+
+- `cannot fetch the run base <sha> from origin`: the remote could not supply
+  the base commit. Rerun the whole workflow; nothing is wrong with the PR.
+- `STALE MERGE-TREE CHECKOUT`: the checkout's content differs from the current
+  `refs/pull/<n>/merge`, usually because the PR head moved or the PR was
+  reopened. A rerun reuses the old event; the PR needs a fresh event.
+
+A run created before #6785 merged still carries the old selector and fails with
+`Invalid symmetric difference expression` if `main` moves before its
+`Select validation` job starts. It needs a fresh push.
+
 GitHub excludes manual-dispatch job checks from required PR checks, even when
 they pass on the head SHA. Repository-token PR events also have approval
 requirements; recovery does not approve them or change tokens or protection.
