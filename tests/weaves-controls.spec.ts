@@ -346,3 +346,51 @@ test("the rail rows rove with arrow keys, Home and End, and Enter opens one", as
   await expect(page.getByRole("region", { name: "Weave detail" }).getByRole("heading", { name: /Sage/ })).toBeVisible();
   await expect(page).toHaveURL(/[?&]weave=w-sage/);
 });
+
+test("every pill explanation and the glossary are reachable by keyboard", async ({ page, isMobile }) => {
+  await mockWeaves(page);
+  await page.goto("/weaves?weave=w-nova&thread=memory-binding");
+  const detail = page.getByRole("region", { name: "Weave detail" });
+  // The weave's verdict: a consequence, then a separate next step.
+  await expect(detail.getByText(/MEMORY\.md is read-only until repaired/)).toBeVisible();
+  await expect(detail.getByText(/Next step/).first()).toBeVisible();
+
+  const pill = detail.getByRole("button", { name: "Degraded: what this means" });
+  await expect(pill).toHaveAttribute("aria-expanded", "false");
+  if (isMobile) await pill.tap();
+  else {
+    await pill.focus();
+    await page.keyboard.press("Enter");
+  }
+  const meaning = page.getByRole("dialog", { name: "Degraded" });
+  await expect(meaning).toContainText("read-only until repaired");
+  await page.keyboard.press("Escape");
+  await expect(meaning).toHaveCount(0);
+  if (!isMobile) await expect(pill).toBeFocused();
+
+  // An open thread states its own pill's meaning, and channel needs as text.
+  const threads = detail.getByRole("region", { name: "Threads" });
+  await expect(threads.getByText(/Writes to MEMORY\.md wait for your approval|Every required check passed/).first()).toBeVisible();
+
+  const glossary = page.getByRole("button", { name: "How to read this page" });
+  if (isMobile) await glossary.tap();
+  else {
+    await glossary.focus();
+    await page.keyboard.press("Enter");
+  }
+  const terms = page.getByRole("dialog", { name: "How to read this page" });
+  await expect(terms).toContainText("Strand");
+  await expect(terms).toContainText("One piece of evidence behind a thread");
+  await page.keyboard.press("Escape");
+  await expect(terms).toHaveCount(0);
+
+  // Nothing on the page explains itself only on hover. A title that repeats
+  // its control's accessible name, or a relative time's exact timestamp (also
+  // in every trace), adds nothing hidden.
+  const hoverOnly = await page.locator(".wv-page [title]").evaluateAll((els) =>
+    els
+      .filter((e) => e.tagName !== "TIME" && e.getAttribute("title") !== e.getAttribute("aria-label"))
+      .map((e) => e.outerHTML.slice(0, 160)),
+  );
+  expect(hoverOnly).toEqual([]);
+});
