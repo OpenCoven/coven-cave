@@ -63,10 +63,10 @@ test("weave filters retain familiar scope and the detail view preserves presenta
   }
   await expect(detail.getByRole("heading", { name: /Sage/ })).toBeVisible();
   const modes = detail.getByRole("group", { name: "Map presentation" });
-  await expect(detail.getByRole("img", { name: /^Weave map:/ })).toBeVisible();
+  await expect(detail.getByRole("group", { name: /^Weave map:/ })).toBeVisible();
   await modes.getByRole("button", { name: "List" }).press("Space");
   await expect(modes.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
-  await expect(detail.getByRole("img", { name: /^Weave map:/ })).toHaveCount(0);
+  await expect(detail.getByRole("group", { name: /^Weave map:/ })).toHaveCount(0);
   const traceAction = detail.getByRole("button", { name: "Trace to source" });
   await traceAction.press("Enter");
   const trace = detail.getByRole("complementary", { name: "Trace to source" });
@@ -244,7 +244,8 @@ test("a weave, its thread and the list view survive a reload, Back/Forward and a
 
   // Proposals carries the Weaves state, and its way back restores it.
   await page.getByRole("link", { name: /Review proposals/ }).click();
-  await expect(page).toHaveURL(/\/proposals\?from=/);
+  // The first visit compiles /proposals under next dev.
+  await expect(page).toHaveURL(/\/proposals\?from=/, { timeout: 30_000 });
   await page.getByRole("link", { name: "Back to weaves" }).click();
   await expect(page).toHaveURL(/\/weaves\?weave=w-nova/);
   await expect(detail.getByRole("heading", { name: /Nova/ })).toBeVisible();
@@ -261,4 +262,31 @@ test("the weave list toggle is named for the list and remembered", async ({ page
   await page.reload();
   await expect(page.getByRole("button", { name: "Show weave list" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Weaves", exact: true })).toBeHidden();
+});
+
+test("the map is legible at any width and each edge opens its thread", async ({ page, isMobile }) => {
+  await mockWeaves(page);
+  await page.goto("/weaves?weave=w-nova");
+  const detail = page.getByRole("region", { name: "Weave detail" });
+  const map = detail.getByRole("group", { name: /^Weave map:/ });
+  await expect(map).toBeVisible();
+  await expect(detail.getByRole("list", { name: "Map legend" })).toContainText("Can't verify");
+  // Every label ends inside the drawing, whatever the pane width.
+  const overflow = await map.evaluate((svg) => {
+    const box = svg.getBoundingClientRect();
+    return [...svg.querySelectorAll("text")].filter((t) => {
+      const r = t.getBoundingClientRect();
+      return r.left < box.left - 1 || r.right > box.right + 1;
+    }).map((t) => t.textContent);
+  });
+  expect(overflow).toEqual([]);
+  const edge = map.getByRole("button").first();
+  const name = (await edge.getAttribute("aria-label")) ?? "";
+  const surface = /Open thread (\S+) written by/.exec(name)?.[1] ?? "";
+  expect(surface).not.toBe("");
+  if (isMobile) await edge.tap(); else { await edge.focus(); await page.keyboard.press("Enter"); }
+  const opened = detail.getByRole("region", { name: "Threads" }).getByRole("button", { name: new RegExp(surface.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), expanded: true });
+  await expect(opened).toBeVisible();
+  await expect(opened).toBeFocused();
+  await expect(page).toHaveURL(/[?&]thread=/);
 });

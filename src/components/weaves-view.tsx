@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { pushHistoryUrl, replaceHistoryUrl } from "@/lib/history-url";
 import { Icon } from "@/lib/icon";
-import { ThreadPane } from "@/components/thread-pane";
+import { ThreadPane, threadElementId } from "@/components/thread-pane";
 import {
   BlockedSurface,
   SurfaceBanners,
@@ -125,6 +125,11 @@ export function WeavesView() {
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   const [trace, setTrace] = useState<StatusTrace | null>(null);
   const [mapAsList, setMapAsList] = useState(false);
+  // One thread at a time is lit across the map, its List view and the
+  // accordion, so the eye can follow an edge to its evidence (#6747).
+  const [highlightThreadId, setHighlightThreadId] = useState<string | null>(null);
+  // Set when the map opens a thread; consumed after the row has rendered open.
+  const [revealThreadId, setRevealThreadId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [narrowPane, setNarrowPane] = useState<"list" | "detail">("list");
   const [proposalsState, setProposalsState] = useState<SurfaceState<ProposalView[]>>({
@@ -472,6 +477,27 @@ export function WeavesView() {
     [stagedByThread, query, router],
   );
 
+  // The map points at a thread; the accordion below holds its evidence. Open
+  // it there, bring it into view and move focus to it, so keyboard users land
+  // where the evidence is rather than back at the top of the pane.
+  const openThreadFromMap = useCallback(
+    (threadId: string) => {
+      if (chosen === null && selected) setChosen({ kind: "weave", id: selected.id });
+      setOpenThreadId(threadId);
+      setRevealThreadId(threadId);
+    },
+    [chosen, selected],
+  );
+  useEffect(() => {
+    if (!revealThreadId) return;
+    const row = document.getElementById(threadElementId(revealThreadId));
+    if (!row) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
+    row.querySelector<HTMLButtonElement>("button[aria-expanded]")?.focus({ preventScroll: true });
+    setRevealThreadId(null);
+  }, [revealThreadId, openThreadId]);
+
   const header = (
     <ThreadsHeader
       surface="weaves"
@@ -681,6 +707,9 @@ export function WeavesView() {
                   proposals={proposalsState.kind === "ready" ? proposalsState.data : []}
                   asList={mapAsList}
                   onPresentation={setMapAsList}
+                  highlightThreadId={highlightThreadId}
+                  onHighlightThread={setHighlightThreadId}
+                  onOpenThread={openThreadFromMap}
                   blockedReason={
                     paneState.data.threads.length === 0 ? "no thread could be enumerated" : null
                   }
@@ -726,6 +755,8 @@ export function WeavesView() {
                     }}
                     onTraceThread={onTraceThread}
                     onOpenProposal={openProposal}
+                    highlightThreadId={highlightThreadId}
+                    onHighlightThread={setHighlightThreadId}
                   />
                 )}
               </div>
