@@ -127,7 +127,7 @@ test("the radar draws the latest day against the one before it, beside the metri
   expect(outlines).toEqual(["4 3", "solid"]);
   // Every axis is named on the plot.
   for (const name of METRICS) {
-    await expect(chart.locator(".fa-metric-radar__tick", { hasText: name.split(" ")[0] })).toHaveCount(1);
+    await expect(chart.locator(".fa-metric-radar__tick", { hasText: name.split(/[ -]/)[0] })).toHaveCount(1);
   }
 
   // The rows stay: every metric as text, with its change, next to the chart.
@@ -223,10 +223,14 @@ test("nothing scrolls sideways, reduced motion is still, and the captures are ta
       .filter((node) => !inside(node, box))
       .map((node) => node.className.toString());
     // SVG text does not wrap or clip itself, so every label is measured against its own plot.
+    // Each must clear the edge by 2px: the runners' fonts are wider than a developer machine's.
     const clipped = [...body.querySelectorAll(".cave-chart")].flatMap((chart) => {
       const frame = chart.getBoundingClientRect();
       return [...chart.querySelectorAll("svg text")]
-        .filter((text) => !inside(text, frame))
+        .filter((text) => {
+          const rect = text.getBoundingClientRect();
+          return rect.left < frame.left + 2 || rect.right > frame.right - 2;
+        })
         .map((text) => text.textContent);
     });
     return { page: document.documentElement.scrollWidth - window.innerWidth, panel: body.scrollWidth - body.clientWidth, wide, clipped };

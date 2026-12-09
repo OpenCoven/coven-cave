@@ -48,8 +48,15 @@ type AxisTickProps = { x?: number | string; y?: number | string; textAnchor?: st
 /** A metric's name on its axis, on two lines so the side labels fit a phone. */
 function MetricTick({ x = 0, y = 0, textAnchor, payload }: AxisTickProps) {
   const name = payload?.value ?? "";
-  const split = name.indexOf(" ");
-  const lines = split === -1 ? [name] : [name.slice(0, split), name.slice(split + 1)];
+  // Break at the first space, or after the first hyphen ("File-" / "finding").
+  const space = name.indexOf(" ");
+  const hyphen = name.indexOf("-");
+  const lines =
+    space !== -1
+      ? [name.slice(0, space), name.slice(space + 1)]
+      : hyphen !== -1
+        ? [name.slice(0, hyphen + 1), name.slice(hyphen + 1)]
+        : [name];
   const anchor = textAnchor === "start" || textAnchor === "end" ? textAnchor : "middle";
   // Top and bottom labels grow away from the plot; side labels centre on their axis.
   const above = anchor === "middle" && Number(y) < METRIC_RADAR_HEIGHT / 2;
@@ -81,7 +88,7 @@ export default function MetricRadarChartBody({ radar, summary }: { radar: Metric
   return (
     <div className="fa-metric-radar__body">
       <ChartContainer config={config} height={METRIC_RADAR_HEIGHT} className="fa-metric-radar__chart">
-        <RadarChart data={radar.rows} outerRadius="68%" margin={{ top: 8, right: 8, bottom: 8, left: 8 }} {...chartA11yProps(summary)}>
+        <RadarChart data={radar.rows} outerRadius="64%" margin={{ top: 8, right: 8, bottom: 8, left: 8 }} {...chartA11yProps(summary)}>
           <PolarGrid />
           <PolarAngleAxis dataKey="metric" tick={<MetricTick />} />
           <PolarRadiusAxis domain={[0, 100]} tickCount={5} tick={false} axisLine={false} />

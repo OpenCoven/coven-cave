@@ -57,10 +57,12 @@ export default function SignalTrendChartBody({ rows, summary }: { rows: SignalTr
   const motion = useChartMotion();
   return (
     <ChartContainer config={config} height={SIGNAL_TREND_HEIGHT} className="fa-signal-trend">
-      <LineChart data={rows} margin={{ top: 4, right: 8, bottom: 0, left: 0 }} {...chartA11yProps(summary)}>
+      {/* The right margin holds half of the last period's label, which is centred on the last point. */}
+      <LineChart data={rows} margin={{ top: 4, right: 28, bottom: 0, left: 0 }} {...chartA11yProps(summary)}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} interval="preserveStartEnd" />
-        <YAxis tickLine={false} axisLine={false} width={30} domain={[0, 100]} ticks={[0, 50, 100]} interval={0} />
+        {/* Wide enough for "100" in a broader fallback font: SVG text does not clip itself. */}
+        <YAxis tickLine={false} axisLine={false} width={38} domain={[0, 100]} ticks={[0, 50, 100]} interval={0} />
         <ChartTooltip
           cursor
           content={

@@ -16,7 +16,9 @@ import type { PressureRow } from "@/lib/familiar-signal-chart-data";
 
 export const PRESSURE_ROW_HEIGHT = 22;
 /** Room past the end of the track for a row's count. */
-const COUNT_ROOM = 30;
+const COUNT_ROOM = 34;
+/** The count stops short of the chart's edge, so a wider digit cannot cross it. */
+const COUNT_INSET = 6;
 
 /** Status colours: these readings are states, not series. */
 const config = {
@@ -42,7 +44,7 @@ function RowCounts({ rows }: { rows: PressureRow[] }) {
       {rows.map((row, index) => (
         <text
           key={row.key}
-          x={plot.x + plot.width + COUNT_ROOM}
+          x={plot.x + plot.width + COUNT_ROOM - COUNT_INSET}
           y={plot.y + band * index + band / 2}
           textAnchor="end"
           dominantBaseline="central"
@@ -92,7 +94,7 @@ export default function ContextPressureChartBody({ rows, summary }: { rows: Pres
       >
         {/* Every bar is read against the same whole: all the reports in the window. */}
         <XAxis type="number" domain={[0, Math.max(1, total)]} hide />
-        <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width={62} interval={0} />
+        <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width={80} interval={0} />
         <ChartTooltip cursor={false} content={<PressureTooltip />} />
         <Bar dataKey="count" barSize={8} radius={[0, 4, 4, 0]} background={{ radius: 4 }} shape={PressureBar} {...motion} />
         <RowCounts rows={rows} />
