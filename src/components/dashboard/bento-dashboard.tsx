@@ -193,7 +193,9 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
     ));
     // The dedicated memory application owns the vault; this is the remaining
     // MEMORY.md file count, and an unavailable scan must stay distinguishable.
-    requests.push(getJson<{ ok?: boolean; entries?: FamiliarFileMemoryStat[] }>("/api/memory", signal).then((r) => {
+    // `view=stats` is owner, path and modified time per file: what the cards
+    // read, without every excerpt (#6774).
+    requests.push(getJson<{ ok?: boolean; entries?: FamiliarFileMemoryStat[] }>("/api/memory?view=stats", signal).then((r) => {
       if (r?.ok && Array.isArray(r.entries)) {
         put("memory", r.entries);
         put("memoryAvailability", "ready");

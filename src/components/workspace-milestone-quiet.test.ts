@@ -52,8 +52,8 @@ assert.doesNotMatch(
 );
 assert.match(
   watcher,
-  /const memoryCounts = new Map<string, number>\(\);/,
-  "memory counts read as an honest zero rather than as unknown",
+  /const memoryCounts = readMemoryFileCounts\(memoryRes\);/,
+  "memory counts read as an honest zero rather than as unknown (readMemoryFileCounts returns an empty map on any failure)",
 );
 assert.match(
   watcher,
