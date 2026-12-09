@@ -47,12 +47,20 @@ assert.match(iosJob, /XCODE_PATH="\/Applications\/Xcode_27\.1\.app"/);
 assert.match(iosJob, /test "\$sdk_version" = "27\.1"/);
 const toolchain = parse(readFileSync(new URL("../.github/workflows/ios-release-toolchain.yml", import.meta.url), "utf8"));
 assert.deepEqual(toolchain.permissions, { contents: "read" });
+// A web dependency change no longer runs two macOS compiles: ci.yml's iOS build
+// still runs on package.json and the lockfile, and this compile runs daily on
+// main (#6807).
+for (const dependencyFile of ["package.json", "pnpm-lock.yaml"]) {
+  assert.ok(!toolchain.on.pull_request.paths.includes(dependencyFile), `${dependencyFile} does not trigger the toolchain compile`);
+}
+assert.ok(toolchain.on.pull_request.paths.includes("apps/ios/**"));
+assert.match(toolchain.on.schedule?.[0]?.cron ?? "", /^\d+ \d+ \* \* \*$/, "the toolchain compile runs daily");
 const unsigned = toolchain.jobs.compile;
 assert.deepEqual(unsigned.strategy.matrix.include, [
   { runner: "xcode-27", version: "27.1", sdk: "27.1" },
   { runner: "macos-15", version: "26.3", sdk: "26.2" },
 ]);
-assert.equal(unsigned.steps[0].with.ref, "${{ github.event.pull_request.head.sha }}");
+assert.equal(unsigned.steps[0].with.ref, "${{ github.event.pull_request.head.sha || github.sha }}");
 const compileCommands = unsigned.steps.map((step) => step.run ?? "").join("\n");
 assert.match(compileCommands, /CODE_SIGNING_ALLOWED=NO build/);
 assert.match(compileCommands, /test -x .*CovenCaveWidgets\.appex\/CovenCaveWidgets/);
