@@ -353,8 +353,7 @@
   .chat-surface { --chat-header-height: calc(var(--touch-target) + var(--space-1)); }
 }
 .chat-surface .chat-scope-tabs,
-.chat-inner-rail .workspace-sidebar.cnav .cnav__header,
-.chat-project-nav .chat-project-nav__heading {
+.chat-inner-rail .workspace-sidebar.cnav .cnav__header {
   box-sizing: border-box;
   height: var(--chat-header-height);
   min-height: var(--chat-header-height);

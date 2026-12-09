@@ -101,22 +101,9 @@ assert.doesNotMatch(
   /\uFFFD/,
   "UTF-8 boundary truncation never emits a replacement character",
 );
-function hasLoneSurrogate(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = value.charCodeAt(index + 1);
-      if (next < 0xdc00 || next > 0xdfff) return true;
-      index += 1;
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
-      return true;
-    }
-  }
-  return false;
-}
 assert.equal(
-  hasLoneSurrogate(cappedLargeEmojiPayload),
-  false,
+  cappedLargeEmojiPayload.isWellFormed(),
+  true,
   "UTF-8 boundary truncation never emits a lone surrogate",
 );
 
@@ -131,7 +118,7 @@ assert.equal(
   "malformed UTF-16 stops before a lone surrogate rather than encoding a replacement character",
 );
 assert.doesNotMatch(cappedMalformedPayload, /\uFFFD/);
-assert.equal(hasLoneSurrogate(cappedMalformedPayload), false);
+assert.ok(cappedMalformedPayload.isWellFormed());
 
 const emojiBoundaryCap = new TextEncoder().encode(truncationSuffix).byteLength + 5;
 assert.equal(

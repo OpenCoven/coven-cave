@@ -13,22 +13,6 @@ import {
   reconcileDaemonTravelState,
 } from "./daemon-travel-reconcile.ts";
 
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-  reject: (reason?: unknown) => void;
-};
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((onResolve, onReject) => {
-    resolve = onResolve;
-    reject = onReject;
-  });
-  return { promise, resolve, reject };
-}
-
 async function flushMicrotasks(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();
@@ -322,7 +306,7 @@ test("concurrent same-target reconciles share one wake transition", async () => 
     ...outageState,
     localSubdaemonWakeRequestedAt: "2026-08-01T00:00:30.000Z",
   };
-  const startGate = deferred<{ ok: true }>();
+  const startGate = Promise.withResolvers<{ ok: true }>();
   let startCalls = 0;
   let wakeRecords = 0;
 
@@ -383,8 +367,8 @@ test("concurrent same-target reconciles share one wake transition", async () => 
 });
 
 test("different hub targets do not share reconciliation state", async () => {
-  const startA = deferred<{ ok: true }>();
-  const startB = deferred<{ ok: true }>();
+  const startA = Promise.withResolvers<{ ok: true }>();
+  const startB = Promise.withResolvers<{ ok: true }>();
   const started: string[] = [];
 
   const first = reconcileDaemonTravelState(

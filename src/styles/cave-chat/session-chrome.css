@@ -246,12 +246,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── ⑤ Suggestions spread the full width ───────────────────────────────────
-   The design gives the follow-ups equal shares of ONE row of the composer's
-   measure. The typed follow-up cards that replaced the plain pills carry that
-   geometry in cave-chat/transcript.css (.cave-followup-cards__grid); the
-   in-turn .cave-next-paths chips keep their own count-keyed grammar. */
-
 /* ── Turn typography (④) ───────────────────────────────────────────────────
    The familiar's name is the second identity moment in the surface, so it
    takes the display serif over a 26px avatar; everything measurable in the

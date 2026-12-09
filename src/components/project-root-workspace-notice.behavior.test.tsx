@@ -1,5 +1,6 @@
 // @ts-nocheck — react-test-renderer has no declarations in this repository.
 import { act, create } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { expect, test } from "vitest";
 
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
@@ -9,15 +10,6 @@ import {
 } from "@/lib/project-root-guidance";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-function textContent(value: unknown): string {
-  if (typeof value === "string" || typeof value === "number") return String(value);
-  if (Array.isArray(value)) return value.map(textContent).join("");
-  if (value && typeof value === "object" && "children" in value) {
-    return textContent((value as { children: unknown }).children);
-  }
-  return "";
-}
 
 test("renders the canonical containment error for the server code", async () => {
   let renderer;

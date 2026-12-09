@@ -50,7 +50,7 @@ assert.match(
 );
 assert.match(
   src,
-  /markRead\(unreadIdsInRow\)/,
+  /setReadState\(unreadIdsInRow, "read"\)/,
   "Read acknowledges every unread occurrence in the series",
 );
 assert.match(

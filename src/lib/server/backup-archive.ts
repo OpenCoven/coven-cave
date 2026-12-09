@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { chmod, lstat, mkdir, open, readFile, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { writeFileAtomic as writeGenericFileAtomic } from "@/lib/server/atomic-write";
+import { parseGroupChatRoomsBackup, restoreGroupChatRooms } from "@/lib/server/group-chat-store";
 import {
   backupRoots,
   createBackupManifest,
@@ -585,6 +586,8 @@ export function validateArchivePlaintext(archive: ArchivePlaintext): void {
   }
 }
 
+const GROUP_CHAT_ROOMS_PATH = "group-chat-rooms.json";
+
 export async function restoreBackupArchive(
   archiveBytes: Uint8Array,
   passphrase: string,
@@ -597,10 +600,20 @@ export async function restoreBackupArchive(
   const hasResearchResources = archive.files.some((file) =>
     file.root === "cave" && file.path.startsWith("research-resources/"))
     || hasResearchMarker(archive.manifest);
+  // Group Chat rooms carry live reservations. They restore through the room
+  // store's lock and fencing (#6700), never as a plain file overwrite, and a
+  // bad entry fails the restore before anything is written.
+  const groupRoomsFile = archive.files.find((file) => file.root === "cave" && file.path === GROUP_CHAT_ROOMS_PATH);
+  const groupRooms = groupRoomsFile ? parseGroupChatRoomsBackup(Buffer.from(groupRoomsFile.data, "base64")) : null;
   const writeArchiveFiles = async (): Promise<void> => {
     for (const file of archive.files) {
       const target = resolveBackupEntryPath(file.root, file.path, roots);
       const data = Buffer.from(file.data, "base64");
+      if (file === groupRoomsFile && groupRooms) {
+        await restoreGroupChatRooms(groupRooms);
+        restored.push({ root: file.root, path: file.path, bytes: data.byteLength, secret: file.secret });
+        continue;
+      }
       const researchFile = file.root === "cave" && file.path.startsWith("research-resources/");
       const attachmentFile = file.root === "cave"
         && (file.path === "chat-attachments" || file.path.startsWith("chat-attachments/"));

@@ -1,3 +1,4 @@
+import { runProcessWrite } from "./server/keyed-transaction-lock.ts";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { computeNextOccurrence, type Recurrence } from "@/lib/inbox-recurrence";
@@ -181,22 +182,13 @@ export function saveInbox(file: InboxFile): Promise<void> {
 // their target, and each save N-1 — the last writer wins and the other
 // deletion is lost. Attached to globalThis so the chain survives Next.js
 // dev hot-reloads (same pattern as the scheduler singleton).
-declare global {
-  // eslint-disable-next-line no-var
-  var __inboxWriteChain: Promise<unknown> | undefined;
-}
-
 export function withInboxLock<T>(
   fn: (store: { load: typeof loadInboxUnlocked; save: typeof saveInboxUnlocked }) => Promise<T>,
 ): Promise<T> {
-  const prev = globalThis.__inboxWriteChain ?? Promise.resolve();
-  const run = () => withCaveHomeReconciledStore(
+  return runProcessWrite("__inboxWriteChain", () => withCaveHomeReconciledStore(
     "cave-inbox.json",
     () => fn({ load: loadInboxUnlocked, save: saveInboxUnlocked }),
-  );
-  const next = prev.then(run, run);
-  globalThis.__inboxWriteChain = next.catch(() => undefined);
-  return next;
+  ));
 }
 
 export type NewItemInput = {

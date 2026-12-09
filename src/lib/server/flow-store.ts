@@ -9,7 +9,7 @@ import { mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { covenHome } from "../coven-paths.ts";
 import path from "node:path";
-import { writeJsonAtomic } from "./atomic-write.ts";
+import { createTransactionQueue, writeJsonAtomic } from "./atomic-write.ts";
 import { FLOW_SCHEMA_VERSION, normalizeNodeSettings, type FlowDoc, type FlowEdge, type FlowNodeSettings } from "../flow/flow-doc.ts";
 import type { FlowRunRecord } from "../flows.ts";
 import { loadState, recordFlowSessionReferences, type CaveState } from "../cave-config.ts";
@@ -225,12 +225,7 @@ async function loadRunsFile(strict = false): Promise<RunsFile> {
   return { version: 1, runs: [] };
 }
 
-let runsWriteChain: Promise<unknown> = Promise.resolve();
-function withRunsLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = runsWriteChain.then(fn, fn);
-  runsWriteChain = next.catch(() => undefined);
-  return next;
-}
+const withRunsLock = createTransactionQueue();
 
 async function retainFlowSessions(runs: readonly FlowRunRecord[]): Promise<void> {
   const completed = Object.entries(flowSessionCompletions(runs))

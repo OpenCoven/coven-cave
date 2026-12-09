@@ -75,6 +75,14 @@ function hasCustomAnthropicBaseUrl(value: string | undefined): boolean {
   }
 }
 
+function supportsStandardOpusId(env: ClaudeModelEnvironment): boolean {
+  // Foundry and custom gateways require deployment names Cave cannot infer.
+  if (enabled(env.CLAUDE_CODE_USE_FOUNDRY) || hasCustomAnthropicBaseUrl(env.ANTHROPIC_BASE_URL)) {
+    return false;
+  }
+  return !(enabled(env.CLAUDE_CODE_USE_BEDROCK) && enabled(env.CLAUDE_CODE_USE_VERTEX));
+}
+
 /** Whether this concrete Claude Code/provider configuration can truthfully
  * offer Cave's canonical Opus 5 choice. */
 export function claudeOpus5Available(probe: ClaudeOpus5Probe): boolean {
@@ -92,32 +100,7 @@ export function claudeOpus5Available(probe: ClaudeOpus5Probe): boolean {
   // under the Opus 5 name. Opus 5.5 is its own explicit catalog entry.
   if ((compareVersion(version, CLAUDE_CODE_OPUS_ALIAS_OPUS_5_5_VERSION) ?? 1) >= 0) return false;
 
-  const providerModes = [
-    enabled(probe.env.CLAUDE_CODE_USE_BEDROCK),
-    enabled(probe.env.CLAUDE_CODE_USE_VERTEX),
-    enabled(probe.env.CLAUDE_CODE_USE_FOUNDRY),
-  ];
-  if (providerModes.filter(Boolean).length > 1) return false;
-  // Foundry and arbitrary gateways use deployment names Cave cannot infer.
-  if (
-    enabled(probe.env.CLAUDE_CODE_USE_FOUNDRY) ||
-    hasCustomAnthropicBaseUrl(probe.env.ANTHROPIC_BASE_URL)
-  ) {
-    return false;
-  }
-  return true;
-}
-
-/** Add the verified dynamic choice ahead of the fallback seed. */
-export function withClaudeOpus5(
-  seed: readonly RuntimeModelOption[],
-  probe: ClaudeOpus5Probe,
-): RuntimeModelOption[] {
-  if (!claudeOpus5Available(probe)) return [...seed];
-  return [
-    { id: CLAUDE_OPUS_5_CAVE_ID, label: "Claude Opus 5" },
-    ...seed.filter((model) => model.id !== CLAUDE_OPUS_5_CAVE_ID),
-  ];
+  return supportsStandardOpusId(probe.env);
 }
 
 /** Whether this Claude Code/provider configuration can run Opus 5.5 by its
@@ -129,24 +112,16 @@ export function claudeOpus55Available(probe: ClaudeOpus5Probe): boolean {
   if (!version || (compareVersion(version, CLAUDE_CODE_OPUS_ALIAS_OPUS_5_5_VERSION) ?? -1) < 0) {
     return false;
   }
-  const providerModes = [
-    enabled(probe.env.CLAUDE_CODE_USE_BEDROCK),
-    enabled(probe.env.CLAUDE_CODE_USE_VERTEX),
-    enabled(probe.env.CLAUDE_CODE_USE_FOUNDRY),
-  ];
-  if (providerModes.filter(Boolean).length > 1) return false;
-  return !enabled(probe.env.CLAUDE_CODE_USE_FOUNDRY) &&
-    !hasCustomAnthropicBaseUrl(probe.env.ANTHROPIC_BASE_URL);
+  return supportsStandardOpusId(probe.env);
 }
 
-/** Add Opus 5.5 ahead of the fallback seed when this install can run it. */
-export function withClaudeOpus55(
+/** Prepend verified Opus choices in picker order, superseding matching seed entries. */
+export function withClaudeOpusModels(
   seed: readonly RuntimeModelOption[],
   probe: ClaudeOpus5Probe,
 ): RuntimeModelOption[] {
-  if (!claudeOpus55Available(probe)) return [...seed];
-  return [
-    { id: CLAUDE_OPUS_5_5_CAVE_ID, label: "Claude Opus 5.5" },
-    ...seed.filter((model) => model.id !== CLAUDE_OPUS_5_5_CAVE_ID),
-  ];
+  const models: RuntimeModelOption[] = [];
+  if (claudeOpus55Available(probe)) models.push({ id: CLAUDE_OPUS_5_5_CAVE_ID, label: "Claude Opus 5.5" });
+  if (claudeOpus5Available(probe)) models.push({ id: CLAUDE_OPUS_5_CAVE_ID, label: "Claude Opus 5" });
+  return [...models, ...seed.filter(({ id }) => !models.some((model) => model.id === id))];
 }

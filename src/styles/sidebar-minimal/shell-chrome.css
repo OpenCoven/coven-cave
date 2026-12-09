@@ -30,125 +30,6 @@
   transform: translateX(0);
 }
 
-/* ── Panel toggle (Dia-style) ────────────────────────────────────────────── */
-/* The whole header row is the collapse toggle — full-width button reset. */
-.sidebar-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  width: 100%;
-  padding: 2px var(--space-1) 2px 7px;
-  flex-shrink: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
-}
-
-.sidebar-header:hover {
-  background: var(--bg-hover);
-  border-color: var(--border-hairline);
-}
-
-.sidebar-header:focus-visible {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 1px;
-}
-
-/* Static wordmark variant — the header is no longer a collapse button (the
-   shell's floating top-left toggle owns that now), so drop the pressable
-   affordances. Left clearance for the float lives in globals.css, scoped to
-   the desktop shell (.shell-body--floats). */
-.sidebar-header--static {
-  cursor: default;
-}
-
-.sidebar-header--static:hover {
-  background: transparent;
-  border-color: transparent;
-}
-
-/* The familiar switcher and New chat live in .rail-header (see
-   styles/globals/rail-header.css) — ONE declaration shared with the Chat
-   section. They used to be forked here as .sidebar-familiar-switch and the
-   .sidebar-actions CTA, which is how the two rails drifted apart. */
-
-/* Passive icon affordance; hover/colour follows the row button above. */
-
-/* ── Header CTA ──────────────────────────────────────────────────────────── */
-.sidebar-actions {
-  padding: 0 var(--rail-pad) 6px;
-  flex-shrink: 0;
-}
-
-.sidebar-action-row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  gap: 10px;
-  padding: 0 var(--space-2);
-  min-height: 34px;
-  border-radius: var(--radius-control);
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--text-base);
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.1s ease, color 0.1s ease;
-}
-
-.sidebar-action-row:hover {
-  background: var(--bg-raised);
-  color: var(--text-primary);
-}
-
-.sidebar-action-kbd {
-  font-size: var(--text-2xs);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  color: var(--text-muted);
-  flex-shrink: 0;
-  opacity: 0.7;
-  padding: 1px 5px;
-  border-radius: 4px;
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-base);
-}
-
-.sidebar-familiar-filter {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.sidebar-familiar-filter__select {
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-  appearance: none;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: inherit;
-  outline: none;
-  padding: 0 28px 0 var(--space-8);
-  font: inherit;
-  font-size: var(--text-base);
-  cursor: pointer;
-}
-
-/* Stack the top-level scope selector + New chat action tightly */
-.sidebar-action-stack {
-  display: grid;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0 6px;
-}
-
 /* Middle nav region scrolls if the user has lots of sections */
 .sidebar-nav-scroll {
   flex: 1;
@@ -190,7 +71,6 @@
   gap: 0;
 }
 
-.sidebar-foot-bell,
 .sidebar-foot-btn {
   position: relative;
   display: flex;
@@ -211,24 +91,7 @@
   min-height: var(--rail-control);
 }
 
-.sidebar-foot-icon-btn {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-width: 0;
-  min-height: 34px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-
-.sidebar-foot-bell:hover,
-.sidebar-foot-btn:hover,
-.sidebar-foot-icon-btn:hover {
+.sidebar-foot-btn:hover {
   background: var(--bg-raised);
   color: var(--text-primary);
 }
@@ -239,14 +102,15 @@
 }
 
 .sidebar-foot-icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
   flex-shrink: 0;
   opacity: 0.7;
   transition: opacity 0.12s ease;
 }
 
 .sidebar-foot-btn:hover .sidebar-foot-icon,
-.sidebar-foot-btn--active .sidebar-foot-icon,
-.sidebar-foot-icon-btn:hover .sidebar-foot-icon {
+.sidebar-foot-btn--active .sidebar-foot-icon {
   opacity: 1;
 }
 
@@ -259,34 +123,4 @@
   font-size: var(--text-base);
   min-width: 0;
   color: inherit;
-}
-
-/* Unread notification count pill. In the compact icon row it floats at the
-   top-right corner of the bell button (no label to sit beside). */
-.sidebar-foot-badge {
-  position: absolute;
-  top: 2px;
-  right: 6px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-pill);
-  background: var(--color-danger);
-  color: var(--text-primary);
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* NotificationBell renders an absolutely-positioned popover anchored at the
- * top-right of its trigger. In the sidebar foot that pushes the popover off
- * the bottom of the viewport, so flip it to open upward to the right. */
-.sidebar-foot-bell > div > div[class*="z-50"] {
-  top: auto !important;
-  bottom: calc(100% + 6px) !important;
-  right: auto !important;
-  left: 4px !important;
 }

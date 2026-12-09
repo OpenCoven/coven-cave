@@ -1,14 +1,12 @@
 // @ts-nocheck
-// Source pins for the composer git chip: chats rooted in a git repo show
-// branch · dirty count · worktree · PR context in the composer control row,
-// like a modern coding CLI's status line; git-less chats show nothing.
+// Source contracts for the live composer context controls and branch menu.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const chip = readFileSync(new URL("./composer-git-chip.tsx", import.meta.url), "utf8");
 const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
 const summary = readFileSync(new URL("../lib/use-changes-summary.ts", import.meta.url), "utf8");
-const css = readFileSync(new URL("../styles/composer-git-chip.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles/cave-composer.css", import.meta.url), "utf8");
 const pill = readFileSync(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
 
 // ── The chat composer carries git context from the chat's active root ───────
@@ -60,19 +58,12 @@ assert.doesNotMatch(
   "worktree no longer appears inside the branch chip's text content",
 );
 
-// ── Git-less chats render nothing — the chip gates on a loaded repo status ──
 assert.match(
-  chip,
-  /if \(!root \|\| !loaded \|\| notARepo \|\| !branch\) return null;/,
-  "the chip only appears for chats whose root is a git repo with a branch",
+  pill,
+  /const hasGit = Boolean\(root && loaded && !notARepo && branch\);/,
+  "live composer controls expose Git context only for a loaded repository",
 );
 
-// ── Status rides the existing /api/changes poll, not a new endpoint ─────────
-assert.match(
-  chip,
-  /useChangesSummary\(root, Boolean\(root\)\)/,
-  "branch/worktree/dirty state come from the shared changes-summary hook",
-);
 assert.match(
   summary,
   /worktree: string \| null;/,
@@ -94,37 +85,18 @@ assert.match(
   "the PR context comes from the changes route's ?pr=1 query",
 );
 
-// ── Selecting the chip opens the Git/Changes panel for this chat ─────────────
-assert.match(
-  chip,
-  /window\.dispatchEvent\(new CustomEvent\("cave:changes-open"\)\);/,
-  "selecting the git chip dispatches cave:changes-open to open the changes surface",
-);
-assert.match(
-  chip,
-  /role="button"[\s\S]*tabIndex=\{0\}[\s\S]*onClick=\{\(\) => openChanges\(\)\}[\s\S]*onKeyDown=\{onChipKeyDown\}/,
-  "the root git chip is keyboard-focusable and actionable",
-);
-
-// ── The PR segment remains interactive and does not trigger chip selection ───
-assert.match(
-  chip,
-  /onClick=\{\(event\) => \{\s*\n\s*event\.stopPropagation\(\);[\s\S]*if \(onOpenUrl\) onOpenUrl\(pr\.url\);\s*\n\s*else window\.open\(pr\.url, "_blank", "noopener,noreferrer"\);/,
-  "clicking the PR opens it via the app URL handler and does not bubble to chip-open",
-);
-
 // ── Long branch names ellipsize instead of blowing up the control row ───────
 assert.match(
   css,
-  /\.cave-composer-git-chip__label \{[\s\S]*?text-overflow: ellipsis;/,
+  /\.cave-context-chip__text \{[\s\S]*?text-overflow: ellipsis;/,
   "branch/worktree labels truncate with an ellipsis",
 );
 
 // ── The branch segment is a menu: switch branches / create a worktree ───────
 assert.match(
-  chip,
-  /aria-haspopup="menu"[\s\S]*?aria-expanded=\{menuOpen\}/,
-  "the branch segment is a real menu trigger with ARIA state",
+  pill,
+  /aria-haspopup="dialog"\s*aria-expanded=\{menu === "branch"\}\s*aria-label=\{\x60Branch:/,
+  "the live branch segment exposes its dialog state and label",
 );
 assert.match(
   chip,
@@ -145,11 +117,6 @@ assert.match(
   chip,
   /closeMenu\(\);\s*\n\s*announce\(`Switched to branch \$\{name\}\.`\);\s*\n\s*onSwitched\?\.\(\);/,
   "a successful switch announces the result and notifies the host so it can refresh immediately",
-);
-assert.match(
-  chip,
-  /<GitBranchMenuPopover[\s\S]*?onSwitched=\{reload\}/,
-  "the chip refreshes its summary on a successful switch instead of waiting out the poll",
 );
 assert.match(
   chip,
@@ -198,11 +165,6 @@ assert.match(
   chip,
   /new CustomEvent\("cave:agents-new-chat", \{\s*\n\s*detail: \{ projectRoot: json\.worktree \}/,
   "a created worktree opens as a fresh chat rooted in it (safe-merge hand-off pattern)",
-);
-assert.match(
-  chip,
-  /onClick=\{\(event\) => \{\s*\n\s*event\.stopPropagation\(\);\s*\n\s*setMenuOpen/,
-  "the branch trigger stops propagation so it never fires the chip's open-changes click",
 );
 
 // ── The branch menu carries PR + changes rows (post-hub grammar, cave-g21f) ──

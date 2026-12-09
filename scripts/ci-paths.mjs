@@ -6,12 +6,12 @@ import { pathToFileURL } from "node:url";
 // The pinned Coven release is the Automations release canary's input: bumping
 // it must run that frontend validation lane (#5217).
 const FRONTEND_PATH =
-  /^(?:src\/|public\/|schemas\/research\/|server\.(?:mjs|ts)$|scripts\/|tests\/|fixtures\/coven-automations-release\/|package\.json$|pnpm-lock\.yaml$|next\.config|playwright\.config|tsconfig|eslint\.config|postcss\.config|\.github\/workflows\/)/;
+  /^(?:src\/|public\/|schemas\/research\/|server\.(?:mjs|ts)$|scripts\/|tests\/|fixtures\/coven-automations-release\/|package\.json$|pnpm-lock\.yaml$|next\.config|playwright\.config|tsconfig|eslint\.config|postcss\.config|\.github\/(?:workflows\/|actions\/validate-windows-native\/))/;
 // Rust validation includes the doctest job and its contract test. Workflow
 // changes must exercise that job too; otherwise a broken command can merge
 // while only the frontend path-aware lanes run.
 const RUST_PATH =
-  /^(?:src-tauri\/|Cargo\.(?:toml|lock)$|rust-toolchain|scripts\/rust-doctest-ci\.test\.mjs|\.github\/workflows\/(?:ci|full-validation)\.yml$)/;
+  /^(?:src-tauri\/|Cargo\.(?:toml|lock)$|rust-toolchain|scripts\/rust-doctest-ci\.test\.mjs|\.github\/(?:workflows\/(?:ci|full-validation)\.yml$|actions\/validate-windows-native\/))/;
 const ROOT_RUNTIME_PATH = /^[^/]+\.(?:[cm]?[jt]s|tsx?)$/;
 // `playwright-ci-image.sh` (#6191) and `install-playwright-ci.sh` (#5722) are
 // E2E's own setup: editing either must run the jobs that execute it, as the
@@ -39,11 +39,12 @@ export function classifyCiPaths(paths) {
     .map((value) => value.trim())
     .filter(Boolean);
   const clientV1 = normalized.some((file) => CLIENT_V1_PATH.test(file));
+  const sharedNodeSetup = normalized.some((file) => file.startsWith(".github/actions/setup-cave-node/"));
   return {
-    frontend: clientV1 || normalized.some((file) => FRONTEND_PATH.test(file) || ROOT_RUNTIME_PATH.test(file)),
+    frontend: clientV1 || sharedNodeSetup || normalized.some((file) => FRONTEND_PATH.test(file) || ROOT_RUNTIME_PATH.test(file)),
     rust: normalized.some((file) => RUST_PATH.test(file)),
-    e2e: clientV1 || normalized.some((file) => E2E_PATH.test(file) || ROOT_RUNTIME_PATH.test(file)),
-    ios: normalized.some((file) => IOS_PATH.test(file)),
+    e2e: clientV1 || sharedNodeSetup || normalized.some((file) => E2E_PATH.test(file) || ROOT_RUNTIME_PATH.test(file)),
+    ios: sharedNodeSetup || normalized.some((file) => IOS_PATH.test(file)),
     docs: clientV1 || normalized.some((file) => DOCS_PATH.test(file)),
   };
 }

@@ -14,13 +14,6 @@ assert.match(
   "hook exports usePrefersReducedMotion() returning boolean",
 );
 
-// SSR-safe: must guard window before matchMedia.
-assert.match(
-  source,
-  /typeof window === "undefined"/,
-  "hook must guard typeof window for SSR safety",
-);
-
 // Reads the canonical media query.
 assert.match(
   source,
@@ -28,17 +21,7 @@ assert.match(
   "hook reads the prefers-reduced-motion: reduce query",
 );
 
-// Subscribes to changes (the user can toggle the OS preference live).
-assert.match(
-  source,
-  /addEventListener\(\s*"change"/,
-  "hook subscribes to MediaQueryList change events",
-);
-assert.match(
-  source,
-  /removeEventListener\(\s*"change"/,
-  "hook cleans up the listener on unmount",
-);
+assert.match(source, /return useMediaQuery\(QUERY\)/, "reduced motion follows the shared live media-query subscription");
 
 // Imperative one-shot helper for event handlers / effects (hooks can't run there).
 assert.match(

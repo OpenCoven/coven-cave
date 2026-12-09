@@ -212,6 +212,7 @@ import {
 } from "@/lib/chat-project-access";
 import {
   authorizeChatProjectLaunch,
+  PROJECT_ACCESS_REVOKED_MESSAGE,
   ChatProjectLaunchError,
   chatProjectLaunchRefusalBody,
   projectlessGenerationLaunch,
@@ -223,6 +224,7 @@ import { projectsIncludingFamiliarWorkspace } from "@/lib/server/familiar-worksp
 import { overlapsCavePrivateState } from "@/lib/cave-private-state";
 import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
+import { claudeBuildUnavailableMessage } from "@/lib/chat-access-escape";
 import { buildClaudeWriteScope, ClaudeAuthorityRootError, loadClaudeFamiliarMcpServers, prepareClaudeWriteScopeFile, countClaudeWriteDenials, claudeWriteScopeRefusal } from "@/lib/claude-write-scope";
 import { resolveBundledCopilotPluginDirs } from "@/lib/server/bundled-copilot-plugins";
 import { openClawLaunchCommand, openClawSpawnEnv } from "@/lib/openclaw-bin";
@@ -392,13 +394,13 @@ import {
   resolveFamiliarWorkspace,
   shouldRetryBlankCopilotResume,
 } from "./chat-send-runtime";
-import { claimGroupReply, GroupChatStoreError, recordGroupReplyRejection } from "@/lib/server/group-chat-store";
+import { claimGroupReply, GroupChatStoreError, recordGroupReplyRejection, revalidateGroupReplyLaunch } from "@/lib/server/group-chat-store";
 import { isLocalOrigin } from "@/lib/server/local-origin";
 import { resolveOpenClawGatewayOutcome } from "./openclaw-gateway-outcome";
 
 export const dynamic = "force-dynamic";
-// Reused from #6450 at 119a775f2: the onboarding access review must match
-// admission on every local runtime, including Codex workspace-write.
+// One copy for both refusals: the onboarding access review (#6462) must
+// match admission on every local runtime, including Codex workspace-write.
 const PROJECT_WRITE_ACCESS_REQUIRED_MESSAGE =
   "This project's access is read-only. Choose Read-only mode or request write access, then retry.";
 export const runtime = "nodejs";
@@ -2178,6 +2180,7 @@ async function postAdmittedChat(
     );
   }
   let groupAdmission = false;
+  let groupLaunch: { roomId: string; runId: string; projectRoot: string; permissionMode: "read" | "full" } | null = null;
   if (body.groupRoomId !== undefined) {
     if (!isLocalOrigin(req) || surfaceOrigin) {
       return Response.json({ ok: false, error: "Group Chat reply is unavailable." }, { status: 403 });
@@ -2186,13 +2189,20 @@ async function postAdmittedChat(
       return Response.json({ ok: false, error: "Invalid Group Chat reply." }, { status: 400 });
     }
     try {
-      const reserved = await claimGroupReply(body.groupRoomId, body.runId, body.familiarId);
+      const reserved = await claimGroupReply(body.groupRoomId, body.runId, body.familiarId, {
+        prompt: typeof body.prompt === "string" ? body.prompt : "",
+        attachmentCount: attachments.length,
+      });
       body.sessionId = reserved.sessionId;
       body.projectRoot = reserved.project.root;
       body.permissionMode = reserved.permissionMode;
       body.startNewConversation = true;
       body.noProject = false;
       groupAdmission = true;
+      groupLaunch = {
+        roomId: body.groupRoomId, runId: body.runId,
+        projectRoot: reserved.project.root, permissionMode: reserved.permissionMode,
+      };
       admission.groupReply = { roomId: body.groupRoomId, runId: body.runId };
     } catch (error) {
       if (error instanceof GroupChatStoreError) {
@@ -3308,6 +3318,15 @@ async function postAdmittedChat(
   });
   const omittedGrantCount = accessibleProjects.length - effectiveAccessibleProjects.length;
   const assertLaunchFoldersUnchanged = async () => {
+    // A Group Chat reply re-checks its room grants at the spawn boundary (#6700):
+    // access lost or narrowed to Read since the claim refuses this start.
+    if (groupLaunch) {
+      const refusal = await revalidateGroupReplyLaunch(groupLaunch.roomId, groupLaunch.runId, body.familiarId, {
+        projectRoot: groupLaunch.projectRoot,
+        permissionMode: body.permissionMode === "read" ? "read" : groupLaunch.permissionMode,
+      });
+      if (refusal) throw new ChatProjectLaunchError("project_access_denied", 403, refusal);
+    }
     if (sshRuntime) return;
     const currentProjects = await loadProjects();
     assertProjectFoldersUnchanged(currentProjects);
@@ -3324,6 +3343,12 @@ async function postAdmittedChat(
   const grantedProjectRootAccess: Record<string, ProjectAccessLevel> = Object.fromEntries(
     effectiveAccessibleProjects.map((entry) => [entry.project.root.trim(), entry.access]),
   );
+  // A read-only project grant bounds Build on every local harness, not only
+  // Claude's scoped write (#6445). Codex, OpenCode, Hermes and the others run
+  // Build inside their own sandbox, which can be writable, so the grant is
+  // admitted here before any launch. Cave narrows a harness sandbox this way
+  // but never widens one (#3297, #6096). SSH runtimes have no local grants.
+
   // Canonical pins can collapse alias registrations onto one root. Preserve
   // #6216's most-permissive merge; a later read grant cannot erase a write grant.
   for (const entry of effectiveAccessibleProjects) {
@@ -3332,6 +3357,14 @@ async function postAdmittedChat(
   const primaryProjectAccess = authorizedProjectId
     ? accessibleProjects.find((entry) => entry.project.id === authorizedProjectId)?.access
     : undefined;
+  // The project was authorized above from an earlier read of the grants.
+  // Projects can revoke it in between, so a project with no grant in this
+  // snapshot is refused the way authorization refuses it: nothing launches
+  // in a project the familiar can no longer open, in any mode.
+  if (!sshRuntime && authorizedProjectId && !primaryProjectAccess) {
+    return Response.json({ ok: false, code: "project_access_denied",
+      error: PROJECT_ACCESS_REVOKED_MESSAGE }, { status: 403 });
+  }
   if (!sshRuntime && body.permissionMode !== "read" && primaryProjectAccess === "read") {
     return Response.json({ ok: false, code: "project_write_access_required",
       error: PROJECT_WRITE_ACCESS_REQUIRED_MESSAGE }, { status: 403 });
@@ -4320,41 +4353,26 @@ async function postAdmittedChat(
       let claudeCompatibilityDiagnosticSent = Boolean(claudeDiagnostic);
       let claudeFallbackFingerprintLogged = false;
       let claudeUnsupportedFrameDiagnosticSent = false;
-      const reportMalformedClaudeStreamFrame = (frame: unknown) => {
-        // One malformed frame means the selected envelope profile no longer
-        // describes this stream. Continue showing assistant text, but do not
-        // resume profile-selected tool decoding on later frames.
+      // Quarantine profile-selected tool decoding for the rest of the stream.
+      // Text and independently observed local hook evidence still work.
+      const reportClaudeFrameIncompatibility = (frame: unknown, reason: "malformed" | "unsupported") => {
         claudeEnvelopeToolsEnabled = false;
         updateActivityAvailability({ tools: claudeHookEvidenceEnabled ? "partial" : "disabled", reasoning: "disabled" });
         if (claudeUnsupportedFrameDiagnosticSent) return;
         claudeUnsupportedFrameDiagnosticSent = true;
-        console.warn("[chat] Claude stream frame could not be decoded", {
-          fingerprint: redactedEventFingerprint(frame),
-        });
-        if (claudeCompatibilityDiagnosticSent) return;
-        claudeCompatibilityDiagnosticSent = true;
-        pushProgress(
-          "claude-runtime-compatibility",
-          "A Claude Code stream frame could not be decoded; stream-json tool bubbles are disabled, but local hook evidence will still be shown when available.",
-          "notice",
+        console.warn(
+          reason === "malformed"
+            ? "[chat] Claude stream frame could not be decoded"
+            : "[chat] Claude tool frame ignored by compatibility profile",
+          { fingerprint: redactedEventFingerprint(frame) },
         );
-      };
-      const reportUnsupportedClaudeToolFrame = (frame: unknown) => {
-        // An unrecognised tool block can change the meaning or ordering of
-        // later frames, so fail closed for the rest of this stream rather than
-        // treating subsequent familiar labels as independently trustworthy.
-        claudeEnvelopeToolsEnabled = false;
-        updateActivityAvailability({ tools: claudeHookEvidenceEnabled ? "partial" : "disabled", reasoning: "disabled" });
-        if (claudeUnsupportedFrameDiagnosticSent) return;
-        claudeUnsupportedFrameDiagnosticSent = true;
-        console.warn("[chat] Claude tool frame ignored by compatibility profile", {
-          fingerprint: redactedEventFingerprint(frame),
-        });
         if (claudeCompatibilityDiagnosticSent) return;
         claudeCompatibilityDiagnosticSent = true;
         pushProgress(
           "claude-runtime-compatibility",
-          "A Claude Code tool frame is not supported by the selected compatibility profile; stream-json tool bubbles are disabled, but local hook evidence will still be shown when available.",
+          reason === "malformed"
+            ? "A Claude Code stream frame could not be decoded; stream-json tool bubbles are disabled, but local hook evidence will still be shown when available."
+            : "A Claude Code tool frame is not supported by the selected compatibility profile; stream-json tool bubbles are disabled, but local hook evidence will still be shown when available.",
           "notice",
         );
       };
@@ -5439,7 +5457,7 @@ async function postAdmittedChat(
               // outside this route. The shared tracker continues to provide
               // stable ids, hook/envelope deduplication, and persisted state.
               if (hasUnsupportedClaudeToolFrame(ev, claudeCompatibility.profile)) {
-                reportUnsupportedClaudeToolFrame(ev);
+                reportClaudeFrameIncompatibility(ev, "unsupported");
                 // A partially known envelope is not a verified tool protocol:
                 // keep only ordinary assistant text rather than pairing its
                 // sibling tool blocks with untrusted frames.
@@ -5523,7 +5541,7 @@ async function postAdmittedChat(
             // stdout/error diagnostics, which would expose that payload when a
             // turn otherwise has no assistant text.
             if (binding.harness === "claude") {
-              reportMalformedClaudeStreamFrame(line);
+              reportClaudeFrameIncompatibility(line, "malformed");
               return;
             }
             /* fall through to filter */
@@ -5536,7 +5554,7 @@ async function postAdmittedChat(
         // other malformed stream frame instead of rendering or retaining raw
         // tool payload values in an empty-response diagnostic.
         if (binding.harness === "claude" && (trimmed.startsWith("{") || trimmed.startsWith("["))) {
-          reportMalformedClaudeStreamFrame(line);
+          reportClaudeFrameIncompatibility(line, "malformed");
           return;
         }
         // Older Hermes versions can print the durable session id to stdout.
@@ -6060,9 +6078,7 @@ async function postAdmittedChat(
                 }
                 if (claudeScopedWrite && !claudeWriteScopeSupported) {
                   launchFailure = { code: "scoped_write_unavailable",
-                    message: permissionForwardingEnabled
-                      ? "Full access is unavailable for Claude on this runtime. Choose a runtime that can enforce project write access, then retry."
-                      : "This runtime cannot safely apply project write access. Update Coven and restart Cave, then retry." };
+                    message: claudeBuildUnavailableMessage(permissionForwardingEnabled) };
                   result.is_error = true;
                   pushProgress("harness-start", "Scoped writes unavailable", "error", launchFailure.message);
                   push({ kind: "error", ...launchFailure, harness: binding.harness });

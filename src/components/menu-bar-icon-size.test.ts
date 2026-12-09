@@ -21,7 +21,7 @@ assert.match(css, /\.menu-bar__search-icon\s*\{[^}]*width:\s*var\(--icon-sm\)[^}
 // Action buttons + search input use the design-token body size, not ad-hoc px.
 assert.match(
   css,
-  /\.menu-bar__new,\s*\n\.menu-bar__task,\s*\n\.menu-bar__status,\s*\n\.menu-bar__group--status \.notification-bell__trigger \{[^}]*font-size:\s*var\(--text-base\)[^}]*\}/,
+  /\.menu-bar__task,\s*\n\.menu-bar__status,\s*\n\.menu-bar__group--status \.notification-bell__trigger \{[^}]*font-size:\s*var\(--text-base\)[^}]*\}/,
   "menu-bar buttons use var(--text-base)",
 );
 assert.match(css, /\.menu-bar__search-input\s*\{[^}]*font-size:\s*var\(--text-base\)[^}]*\}/, "search input uses var(--text-base)");
@@ -130,7 +130,7 @@ assert.deepEqual(
 );
 assert.match(
   css,
-  /\.menu-bar__new,\s*\n\.menu-bar__task,\s*\n\.menu-bar__status,\s*\n\.menu-bar__group--status \.notification-bell__trigger \{[^}]*width:\s*28px;[^}]*height:\s*28px;/,
+  /\.menu-bar__task,\s*\n\.menu-bar__status,\s*\n\.menu-bar__group--status \.notification-bell__trigger \{[^}]*width:\s*28px;[^}]*height:\s*28px;/,
   "every desktop titlebar action uses the same 28px square hit target",
 );
 console.log("menu-bar-icon-size.test.ts passed");

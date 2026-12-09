@@ -263,8 +263,10 @@ export function CodeView({
   );
   const [workbenchOpen, setWorkbenchOpen] = useState(Boolean(deepLink?.sessionId || pendingOpen));
   const [queueMode, setQueueMode] = useState<CodeQueueMode>("reviewable");
-  const reviewRailOpenBySessionRef = useRef(new Map<string, boolean>());
-  const terminalOpenBySessionRef = useRef(new Map<string, boolean>());
+  const panelOpenBySessionRef = useRef({
+    review: new Map<string, boolean>(),
+    terminal: new Map<string, boolean>(),
+  });
   const [, setPanelStateVersion] = useState(0);
   const [initialWorkbenchTab, setInitialWorkbenchTab] = useState<{
     sessionId: string;
@@ -333,14 +335,8 @@ export function CodeView({
   useEffect(() => {
     stopArchivedDeskTerminals(sessions);
   }, [sessions]);
-  const setSessionReviewRailOpen = useCallback((sessionId: string, open: boolean) => {
-    const states = reviewRailOpenBySessionRef.current;
-    if (states.get(sessionId) === open) return;
-    states.set(sessionId, open);
-    setPanelStateVersion((value) => value + 1);
-  }, []);
-  const setSessionTerminalOpen = useCallback((sessionId: string, open: boolean) => {
-    const states = terminalOpenBySessionRef.current;
+  const setSessionPanelOpen = useCallback((panel: "review" | "terminal", sessionId: string, open: boolean) => {
+    const states = panelOpenBySessionRef.current[panel];
     if (states.get(sessionId) === open) return;
     states.set(sessionId, open);
     setPanelStateVersion((value) => value + 1);
@@ -457,7 +453,7 @@ export function CodeView({
     setTopTab("sessions");
     setInitialGithubTarget(null);
     if (target) { setSelectedId(target.id); setWorkbenchOpen(true); }
-    if (target && pendingOpen.kind === "changes") setSessionReviewRailOpen(target.id, true);
+    if (target && pendingOpen.kind === "changes") setSessionPanelOpen("review", target.id, true);
     // Root browse with no matching session: there is no workbench to focus —
     // land on the surface and leave the rail/selection as-is.
     setWorkbenchTarget(root && !target ? null : { open: pendingOpen, sessionId: target?.id ?? null });
@@ -465,7 +461,7 @@ export function CodeView({
     // last one — dismissing is "I've read this", not "never show me these".
     setOriginDismissed(false);
     onPendingOpenHandled?.();
-  }, [onPendingOpenHandled, pendingOpen, pendingQueueSelectedId, queue.sessions, setSessionReviewRailOpen]);
+  }, [onPendingOpenHandled, pendingOpen, pendingQueueSelectedId, queue.sessions, setSessionPanelOpen]);
 
   // Only opens raised from a conversation carry an origin; a file picked from
   // the tree shows nothing, because there is no conversation to point back to.
@@ -606,7 +602,7 @@ export function CodeView({
                 setSelectedId(row.id);
                 setWorkbenchTarget(path ? { open: { kind: "changes", path, sessionId: row.id, nonce: Date.now() }, sessionId: row.id } : null);
                 setInitialWorkbenchTab({ sessionId: row.id, tab });
-                if (tab === "diff" || tab === "pr") setSessionReviewRailOpen(row.id, true);
+                if (tab === "diff" || tab === "pr") setSessionPanelOpen("review", row.id, true);
                 setWorkbenchOpen(true);
               }}
             />
@@ -647,10 +643,10 @@ export function CodeView({
                       setNewSessionSeed(seed);
                       setNewSessionOpen(true);
                     }}
-                    reviewOpen={reviewRailOpenBySessionRef.current.get(selected.id)}
-                    terminalOpen={terminalOpenBySessionRef.current.get(selected.id)}
-                    onReviewOpenChange={(open) => setSessionReviewRailOpen(selected.id, open)}
-                    onTerminalOpenChange={(open) => setSessionTerminalOpen(selected.id, open)}
+                    reviewOpen={panelOpenBySessionRef.current.review.get(selected.id)}
+                    terminalOpen={panelOpenBySessionRef.current.terminal.get(selected.id)}
+                    onReviewOpenChange={(open) => setSessionPanelOpen("review", selected.id, open)}
+                    onTerminalOpenChange={(open) => setSessionPanelOpen("terminal", selected.id, open)}
                     initialTab={initialWorkbenchTab?.sessionId === selected.id ? initialWorkbenchTab.tab : undefined}
                     onInitialTabHandled={() => {
                       setInitialWorkbenchTab((current) =>

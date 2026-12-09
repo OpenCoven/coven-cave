@@ -51,6 +51,7 @@ import { StandardSelect } from "@/components/ui/select";
 import { arrayContentEqual } from "@/lib/array-content-equal";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { useCopy } from "@/lib/use-copy";
+import { useOutsidePress } from "@/lib/use-outside-press";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import type { Familiar } from "@/lib/types";
 import type { Card } from "@/lib/cave-board-types";
@@ -735,15 +736,8 @@ function UserProfileCard({
     return () => ctl.abort();
   }, [login]);
 
-  // Outside-click dismissal (deferred one tick so the opening click doesn't
-  // immediately close it).
-  useEffect(() => {
-    function onDoc(e: MouseEvent) {
-      if (cardRef.current && !cardRef.current.contains(e.target as Node)) onClose();
-    }
-    const id = window.setTimeout(() => document.addEventListener("mousedown", onDoc), 30);
-    return () => { window.clearTimeout(id); document.removeEventListener("mousedown", onDoc); };
-  }, [onClose]);
+  // Delay until the opening click has passed.
+  useOutsidePress(cardRef, onClose, { target: "document", delayMs: 30 });
 
   // Clamp to the viewport: prefer opening just below the chip, flip up if it
   // would overflow the bottom, and keep a gutter from the right edge.

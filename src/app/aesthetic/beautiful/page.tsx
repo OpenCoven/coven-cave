@@ -154,7 +154,7 @@ const ENTRIES: Entry[] = [
   {
     id: "insight-cards",
     name: "Insight cards",
-    note: "Carousel of mini-visualizations. Charts are drawn by Cave's own visx TrendChart, not upstream's charting dependency.",
+    note: "Carousel of mini-visualizations. Charts are drawn by Cave's own TrendChart, not upstream's charting dependency.",
     render: () => <InsightCards />,
   },
   {

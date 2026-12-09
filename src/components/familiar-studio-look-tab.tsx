@@ -3,7 +3,7 @@
 import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
 
 import { Switch } from "@opencoven/ui/components/ui/switch";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { Modal } from "./ui/modal";
@@ -15,7 +15,7 @@ import {
   isFamiliarBackdropOn,
   prepareBackdropImage,
   readBackdropPrefs,
-  readFamiliarBackdropImage,
+  useBackdropObjectUrl,
   setFamiliarBackdropEnabled,
   useBackdropImageRevision,
   useBackdropPrefs,
@@ -321,33 +321,11 @@ function FamiliarBackdropSection({ familiarId }: { familiarId: string }) {
   const prefs = useBackdropPrefs();
   useBackdropImageRevision();
   const appImagePresent = readAppPreferences().appearance.backdrop.image.present;
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewUrl = useBackdropObjectUrl({ scope: "familiar", id: familiarId }, revision);
   const enabled = isFamiliarBackdropOn(prefs, familiarId, previewUrl !== null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const removeConfirm = useArmedConfirm();
-  const urlRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void readFamiliarBackdropImage(familiarId)
-      .catch(() => null)
-      .then((blob) => {
-        if (cancelled) return;
-        if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-        urlRef.current = blob ? URL.createObjectURL(blob) : null;
-        setPreviewUrl(urlRef.current);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [familiarId, revision]);
-  useEffect(
-    () => () => {
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    },
-    [],
-  );
 
   async function pickImage(file: File) {
     setBusy(true);
@@ -439,8 +417,8 @@ function FamiliarBackdropSection({ familiarId }: { familiarId: string }) {
         {enabled
           ? previewUrl
             ? "Shows in chat while this familiar is active — this image overrides the app backdrop."
-            : prefs.style === "blaze"
-              ? "No image uploaded — the animated Blaze backdrop shows."
+            : prefs.style === "waves" || prefs.style === "letter-glitch"
+              ? "Your workspace animation shows until you choose a familiar image."
               : prefs.style === "image" && appImagePresent
                 ? "No image uploaded — the app backdrop image is used."
                 : "No image uploaded — only the backdrop tint shows until an image is set here or in Settings → Appearance."

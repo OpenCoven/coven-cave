@@ -58,7 +58,7 @@ assert.match(task, /railSessionId: target\.session\.id/);
 assert.match(task, /railSessionId: railSession\?\.id \?\? card\.sessionId \?\? null/);
 assert.match(task, /sessionId=\{conversation\.railSessionId\}/);
 assert.match(chat, /onCollapse=\{collapseCodeRail\}/);
-assert.match(task, /onCollapse=\{railController\.collapse\}/);
+assert.match(task, /onCollapse=\{\(\) => \{\s*railController\.collapse\(\);\s*requestAnimationFrame\([\s\S]*?workspace-rail-reopen[\s\S]*?\.focus\(/, "closing the task rail returns focus to its reopen control");
 assert.match(chat, /rail\.available && !rail\.open/);
 assert.match(task, /railController\.rail\.available[\s\S]*!railController\.rail\.open/);
 

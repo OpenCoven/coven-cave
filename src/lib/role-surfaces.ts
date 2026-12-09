@@ -14,6 +14,7 @@
  * under plain `node --experimental-strip-types`.
  */
 
+import { asciiSlug } from "./ascii-slug.ts";
 import type { ReactNode } from "react";
 import type { Familiar, SessionRow } from "./types";
 import type { IconName } from "./icon";
@@ -214,11 +215,7 @@ export type FamiliarRoleManifest = {
 
 /** "Research Analyst" -> "research-analyst" */
 export function normalizeRoleId(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  return asciiSlug(value.trim());
 }
 
 /**

@@ -336,10 +336,49 @@ test("corner radius follows a saved preference that arrives after Settings opens
   await expect(group).toHaveCSS("border-top-left-radius", "2px");
 });
 
+test("reading and corner radius preferences replay after another tab saves them", async ({ page }) => {
+  const preferences = [
+    ["cave:reading-leading", "relaxed", "normal", "--cave-reading-leading", "2"],
+    ["cave:reading-tracking", "wide", "normal", "--cave-reading-tracking", "0.02em"],
+    ["cave:reading-align", "justify", "left", "--cave-reading-align", "justify"],
+    ["cave:reading-width", "narrow", "full", "--cave-reading-width", "50ch"],
+    ["cave:reading-weight", "light", "normal", "--cave-reading-weight", "300"],
+    ["cave:reading-hyphens", "on", "off", "--cave-reading-hyphens", "auto"],
+    ["cave:corner-radius", "sharp", "default", "--radius-control", "2px"],
+  ];
+  await page.route("**/api/preferences", route => route.fulfill({ status: 503, json: { ok: false } }));
+  await page.goto("/settings#appearance", { waitUntil: "domcontentloaded" });
+  await page.getByRole("tab", { name: "Interface", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Corner radius", exact: true })).toBeVisible();
+  const readOverrides = () => page.evaluate(names =>
+    names.map(name => document.documentElement.style.getPropertyValue(name)),
+    preferences.map(([, , , name]) => name),
+  );
+  await expect.poll(readOverrides).toEqual(preferences.map(() => ""));
+
+  const writer = await page.context().newPage();
+  try {
+    await writer.route("**/test-appearance-storage", route =>
+      route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Appearance storage fixture</title>" }),
+    );
+    await writer.goto(new URL("/test-appearance-storage", page.url()).href);
+    await writer.evaluate(values => {
+      for (const [key, value] of values) localStorage.setItem(key, value);
+    }, preferences);
+    await expect.poll(readOverrides).toEqual(preferences.map(([, , , , value]) => value));
+    await writer.evaluate(values => {
+      for (const [key, , fallback] of values) localStorage.setItem(key, fallback);
+    }, preferences);
+    await expect.poll(readOverrides).toEqual(preferences.map(() => ""));
+  } finally {
+    await writer.close();
+  }
+});
+
 test("Backdrop saves slider edits and profile axes wait for Save changes", async ({ page }) => {
   const preferences = createDefaultPreferences(true);
-  Object.assign(preferences.appearance.theme, { id: "tide", modePreference: "light", resolvedMode: "light" });
-  Object.assign(preferences.appearance.backdrop, { enabled: true, style: "blaze", intensity: 40 });
+  Object.assign(preferences.appearance.theme, { id: "claymorphism", modePreference: "light", resolvedMode: "light" });
+  Object.assign(preferences.appearance.backdrop, { enabled: true, style: "waves", intensity: 40 });
   await page.route("**/api/preferences", async route => {
     if (route.request().method() === "PATCH") {
       Object.assign(preferences.appearance.backdrop, route.request().postDataJSON().appearance?.backdrop);
@@ -368,7 +407,7 @@ test("Backdrop saves slider edits and profile axes wait for Save changes", async
   await expect.poll(() => preferences.appearance.backdrop.intensity).toBe(41);
   await page.reload();
   await expect(intensity).toHaveValue("41");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "tide");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "claymorphism");
   await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
   const accent = await intensity.evaluate(el => {
     const reference = document.createElement("span");
@@ -500,5 +539,115 @@ test("opening a collapsed Memories section moves keyboard focus to its heading",
     await heading.focus();
     await page.keyboard.press("ArrowDown");
     await expect(sectionRows.nth(1)).toBeFocused();
+  }
+});
+
+test("Splash cursor is opt-in, persists, and pauses for reduced motion", async ({ page }) => {
+  await installChatContext(page);
+  const preferences = createDefaultPreferences(true);
+  await page.route("**/api/preferences", async route => {
+    if (route.request().method() === "PATCH") {
+      Object.assign(preferences.appearance, route.request().postDataJSON().appearance);
+    }
+    await route.fulfill({ json: { ok: true, preferences } });
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/settings#appearance", { waitUntil: "domcontentloaded" });
+  await page.getByRole("tab", { name: "Interface" }).click();
+  const toggle = page.getByRole("switch", { name: "Splash cursor" });
+  const canvas = page.locator(".splash-cursor canvas");
+  await expect(toggle).not.toBeChecked();
+  await expect(canvas).toHaveCount(0);
+  await toggle.click();
+  await expect(canvas).toBeVisible({ timeout: 20000 });
+  await expect(canvas).toHaveCSS("pointer-events", "none");
+  await expect.poll(() => preferences.appearance.splashCursor).toBe(true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(canvas).toBeVisible({ timeout: 20000 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(canvas).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(canvas).toBeVisible({ timeout: 20000 });
+  await page.getByRole("tab", { name: "Interface" }).click();
+  await toggle.click();
+  await expect(canvas).toHaveCount(0);
+});
+
+for (const [label, style] of [["Gradient Waves", "waves"], ["Letter Glitch", "letter-glitch"]] as const) {
+  test(`${label} persists from Appearance into the chat backdrop`, async ({ page }) => {
+    await installChatContext(page);
+    await page.route("**/api/familiars/*/backdrop", route => route.fulfill({ status: 204 }));
+    const prefs = createDefaultPreferences(true);
+    await page.route("**/api/preferences", async route => {
+      if (route.request().method() === "PATCH") {
+        Object.assign(prefs.appearance.backdrop, route.request().postDataJSON().appearance?.backdrop);
+      }
+      await route.fulfill({ json: { ok: true, preferences: prefs } });
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/settings#appearance", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: `Backdrop style: ${label}` }).click();
+    await expect.poll(() => prefs.appearance.backdrop.style).toBe(style);
+    await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+    const canvas = page.locator(`.cave-backdrop-layer[data-backdrop-style="${style}"][data-on="true"] canvas`);
+    await expect(canvas).toBeVisible({ timeout: 30000 });
+    await expect(canvas).toHaveCSS("pointer-events", "none");
+    if (style === "letter-glitch") {
+      const shaderAccent = () => canvas.evaluate(element => {
+        const gl = (element as HTMLCanvasElement).getContext("webgl2");
+        const program = gl?.getParameter(gl.CURRENT_PROGRAM);
+        if (!gl || !program) return null;
+        const location = gl.getUniformLocation(program, "uColors[0]");
+        if (!location) return null;
+        const color: Float32Array = gl.getUniform(program, location);
+        return Array.from(color, channel => Math.round(channel * 255));
+      });
+      // A live theme edit must reach the shader even when motion is paused.
+      for (const [themeColor, rgb] of [["#9386d0", [147, 134, 208]], ["#5fb0ff", [95, 176, 255]]] as const) {
+        await page.evaluate(color => document.documentElement.style.setProperty("--accent-presence", color), themeColor);
+        await expect.poll(shaderAccent, { timeout: 15000 }).toEqual(rgb);
+      }
+    }
+
+  });
+}
+
+test("fresh appearance starts still and previews each backdrop at full width", async ({ page }) => {
+  await installChatContext(page);
+  const prefs = createDefaultPreferences(true);
+  await page.route("**/api/preferences", async route => {
+    if (route.request().method() === "PATCH") Object.assign(prefs.appearance.backdrop, route.request().postDataJSON().appearance?.backdrop);
+    await route.fulfill({ json: { ok: true, preferences: prefs } });
+  });
+  await page.route("**/api/preferences/backdrop", route => route.fulfill({ status: 204 }));
+  await page.goto("/settings#appearance", { waitUntil: "domcontentloaded" });
+  const preview = page.locator(".cave-backdrop-preview");
+  await expect(preview).toHaveAccessibleName("Default backdrop preview", { timeout: 30000 });
+  await expect(preview.locator("canvas")).toHaveCount(0);
+  for (const label of ["Ripple", "Galaxy", "Blaze"]) {
+    await expect(page.getByRole("button", { name: `Backdrop style: ${label}`, exact: true })).toHaveCount(0);
+  }
+  for (const label of ["Gradient Waves", "Letter Glitch", "Image", "Default"]) {
+    await page.getByRole("button", { name: `Backdrop style: ${label}`, exact: true }).click();
+    await expect(preview).toHaveAccessibleName(`${label} backdrop preview`);
+    if (["Gradient Waves", "Letter Glitch"].includes(label)) await expect(preview.locator("canvas")).toBeVisible({ timeout: 20000 });
+  }
+  await expect(preview.locator("canvas")).toHaveCount(0);
+  const saved = page.locator(".ui-save-toast");
+  await expect(saved).toContainText("Saved automatically.");
+  const toastSize = await saved.boundingBox();
+  expect(toastSize!.width).toBeLessThan(250);
+  expect(toastSize!.height).toBeLessThan(48);
+  await saved.getByRole("button", { name: "Dismiss saved notification" }).click();
+  await expect(saved).toHaveCount(0);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const size = await preview.evaluate(el => {
+      const parent = el.parentElement!;
+      const style = getComputedStyle(parent);
+      return { width: el.clientWidth + 2, available: parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), height: el.getBoundingClientRect().height };
+    });
+    expect(Math.abs(size.width - size.available)).toBeLessThanOrEqual(2);
+    expect(size.height).toBe(120);
   }
 });

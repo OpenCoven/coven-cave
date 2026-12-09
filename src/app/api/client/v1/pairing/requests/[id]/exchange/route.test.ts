@@ -4,9 +4,6 @@ import { resolve } from "node:path";
 import test from "node:test";
 
 import {
-  CLIENT_V1_HPKE_RESPONSE_MEDIA_TYPE,
-} from "@/lib/server/client-v1/authority-contract.ts";
-import {
   CLIENT_V1_CREDENTIAL_STORE_FILE,
   type CredentialStore,
 } from "@/lib/server/client-v1/credential-store.ts";
@@ -17,7 +14,7 @@ import {
 import { createClientV1Runtime } from "@/lib/server/client-v1/runtime.ts";
 import {
   createClientV1HpkeTestClient,
-  type ClientV1HpkeTestClient,
+  openBoundJson,
 } from "@/lib/server/client-v1/testing/hpke-client.ts";
 import { withClientV1HpkeRouteTestAuthority } from "@/lib/server/client-v1/testing/route-authority.ts";
 import { LOCAL_PEER_HEADER } from "@/proxy-helpers.ts";
@@ -49,23 +46,6 @@ function request(id: string, secret: string): Request {
       },
     },
   );
-}
-
-async function openBoundJson(
-  prepared: ClientV1HpkeTestClient,
-  response: Response,
-): Promise<{ status: number; body: Record<string, unknown> }> {
-  assert.equal(response.status, 200);
-  assert.equal(
-    response.headers.get("content-type"),
-    CLIENT_V1_HPKE_RESPONSE_MEDIA_TYPE,
-  );
-  const inner = await prepared.open(response);
-  return {
-    status: inner.status,
-    body: JSON.parse(new TextDecoder().decode(inner.body)) as
-      Record<string, unknown>,
-  };
 }
 
 /**

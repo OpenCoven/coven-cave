@@ -157,6 +157,26 @@ describe("conversation search visibility", () => {
     expect(JSON.stringify(renderer!.toJSON())).not.toContain("Old global result");
   });
 
+  test.each([
+    {
+      url: "/api/board",
+      payload: { cards: [{ id: "board", title: "Local fixture task", status: "backlog", priority: "normal", labels: [] }] },
+      expected: "Local fixture task",
+    },
+    {
+      url: "/api/memory",
+      payload: { entries: [{ rootLabel: "Project files", relPath: "local-fixture.md", fullPath: "/fixture/local-fixture.md" }] },
+      expected: "local-fixture.md",
+    },
+  ])("shows results from $url despite a failed sibling corpus", async ({ url, payload, expected }) => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (input !== url) throw new Error("Sibling corpus unavailable");
+      return { ok: true, json: async () => ({ ok: true, ...payload }) } as Response;
+    });
+    await render(true, "");
+    expect(JSON.stringify(renderer!.toJSON())).toContain(expected);
+  });
+
   test("closing aborts both corpus reads", async () => {
     await render(true);
     expect(corpusSignals).toHaveLength(2);

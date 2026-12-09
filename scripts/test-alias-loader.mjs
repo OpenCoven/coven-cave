@@ -83,6 +83,10 @@ function isRepoOwnedTransformUrl(url) {
 }
 
 export async function load(url, context, nextLoad) {
+  // Node rendering tests load styles for side effects. CSS contracts read the actual files.
+  if (isRepoOwnedTransformUrl(url) && url.endsWith(".css")) {
+    return { format: "module", source: "", shortCircuit: true };
+  }
   if (
     (isRepoOwnedTransformUrl(url) || url === ROOT_PACKAGE_JSON) &&
     url.endsWith(".json")

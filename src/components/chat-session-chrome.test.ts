@@ -139,11 +139,6 @@ test("2a — the title row and turn names wear the display serif", () => {
 });
 
 test("2a ⑤ — the composer omits the recommendation-card band", () => {
-  assert.match(
-    styles,
-    /\.cave-followup-cards__grid \{[\s\S]*?grid-auto-flow: column;[\s\S]*?grid-auto-columns: minmax\(0, 1fr\);/,
-    "the shared follow-up component keeps its standalone layout",
-  );
   assert.doesNotMatch(
     styles,
     /\.cave-chat-followups/,

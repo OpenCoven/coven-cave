@@ -13,12 +13,8 @@ const hook = readFileSync(new URL("../lib/use-queue-followups.ts", import.meta.u
 const emptyState = readFileSync(new URL("./chat-empty-state.tsx", import.meta.url), "utf8");
 const dashboard = readFileSync(new URL("./chat-new-dashboard.tsx", import.meta.url), "utf8");
 
-test("the snapshot is one-shot, abort-guarded, focus-refreshed — never polled", () => {
-  assert.match(hook, /new AbortController\(\)/, "the load allocates an abort controller");
-  assert.match(hook, /controller\.signal\.aborted/, "aborted responses are ignored");
-  // A refocus refreshes live, past the shared remount cache (#5663).
-  assert.match(hook, /const refresh = useCallback\(\(\) => load\(true\), \[load\]\);\s*useRefreshOnFocus\(refresh, \{ enabled \}\)/, "the snapshot refreshes on window refocus");
-  assert.doesNotMatch(hook, /setInterval/, "the starting page must not poll");
+test("the group uses the shared launcher lifecycle", () => {
+  assert.match(hook, /useChatLauncherSnapshot\(readQueueFollowUps, null, enabled\)/);
 });
 
 test("the Queue project comes from the Queue's own selection, not the chat's", () => {
@@ -34,16 +30,8 @@ test("the Queue project comes from the Queue's own selection, not the chat's", (
   );
   assert.match(
     hook,
-    /if \(!project\?\.root\) \{[\s\S]{0,120}setIssues\(\[\]\)/,
+    /if \(signal\.aborted \|\| !project\?\.root\) return \{ items: \[\], context: null \}/,
     "no selected project resolves to an empty snapshot, not an error",
-  );
-});
-
-test("a failing queue adapter degrades to absence, not to a broken group", () => {
-  assert.match(
-    hook,
-    /\} catch \{[\s\S]{0,400}setIssues\(\[\]\);/,
-    "a brand-new chat can't act on a queue failure — swallow to empty",
   );
 });
 

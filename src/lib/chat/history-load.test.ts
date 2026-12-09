@@ -8,12 +8,6 @@ import { startChatHistoryLoad, type ChatHistorySources, type ChatHistoryView } f
 
 const createdAt = "2026-10-05T00:00:00.000Z";
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-}
 function payload(text: string, revision = text): ConversationHistoryPayload {
   return { ok: true, conversation: { activeLeafId: "answer", turns: [{ id: "answer", role: "assistant", text }], ...{ updatedAt: revision } } };
 }
@@ -39,9 +33,9 @@ function fixture({ memory = null, switched = true, flow = false, waitForSettleme
   waitForSettlement?: ChatHistorySources["waitForSettlement"];
   reload?: ChatHistorySources["loadNetwork"]; queuedRunId?: string;
 } = {}) {
-  const network = deferred<ConversationHistoryPayload | null>();
-  const durable = deferred<ConversationHistoryPayload | null>();
-  const flowTranscript = deferred<string | null>();
+  const network = Promise.withResolvers<ConversationHistoryPayload | null>();
+  const durable = Promise.withResolvers<ConversationHistoryPayload | null>();
+  const flowTranscript = Promise.withResolvers<string | null>();
   let turns: Turn[] = [{ id: "previous", role: "user", createdAt, text: "Previous thread" }];
   let currentTurns = turns;
   let state = "idle";
@@ -391,7 +385,7 @@ test("missing durable history clears the ownership ref as well as display state"
 
 test("revocation while reattached aborts the wait and prevents a late transcript repaint", async () => {
   const { invalidateChatAccess } = await import("../chat-access-invalidation.ts");
-  const wake = deferred<void>();
+  const wake = Promise.withResolvers<void>();
   let watchSignal: AbortSignal | undefined;
   const f = fixture({ waitForSettlement: (_session, _runId, signal) => {
     watchSignal = signal;
@@ -416,7 +410,7 @@ test("revocation while reattached aborts the wait and prevents a late transcript
 
 test("an active read clears stale board context without repainting identical turns", async () => {
   const saved = payload("Unchanged");
-  const wait = deferred<void>();
+  const wait = Promise.withResolvers<void>();
   const f = fixture({ memory: { ...saved, context: { task: null, tasks: [], github: [] } },
     waitForSettlement: () => wait.promise });
   try {

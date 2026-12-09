@@ -355,8 +355,8 @@ export function stripPreviewOnlyAttachmentFieldsKeepingImages(
   });
 }
 
-function formatBytes(size?: number): string {
-  if (size == null) return "unknown size";
+export function formatAttachmentBytes(size?: number, missingLabel = "unknown"): string {
+  if (size == null) return missingLabel;
   if (size < 1024) return `${size} B`;
   const units = ["KB", "MB", "GB"];
   let value = size / 1024;
@@ -368,7 +368,7 @@ function formatBytes(size?: number): string {
 }
 
 function metadataFor(attachment: ChatAttachment): string {
-  return [attachment.type || "unknown type", formatBytes(attachment.size)].join(", ");
+  return [attachment.type || "unknown type", formatAttachmentBytes(attachment.size, "unknown size")].join(", ");
 }
 
 export type AttachmentPromptOptions = {

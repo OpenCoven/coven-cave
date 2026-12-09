@@ -75,8 +75,9 @@ commands to the `main` webview. `loopback-update-links` grants only
 `open_update_release_url`; `shell_open` stays off loopback (#197). The update UI
 no longer reduces Tauri's string rejections to "unknown error".
 `desktop-permissions.test.mjs` fails whenever the loopback-served UI invokes a
-command that no loopback `main` capability grants. Its short list of known
-exceptions is tracked in #6502.
+command that no loopback `main` capability grants. Its one known exception is
+`shell_open`, which #197 keeps off loopback; #6502 granted the others and is
+closed.
 
 Clients from v0.5.16 to v0.5.22 cannot install any update in-app, because their
 own arming call is denied. Each such Windows install needs one manual MSI

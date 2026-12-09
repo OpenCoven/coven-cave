@@ -7,9 +7,8 @@ import { rejectNonLocalRequest } from "../../../../../lib/server/api-security.ts
 import {
   BackdropValidationError,
   deleteFamiliarBackdropFile,
-  MAX_BACKDROP_BYTES,
+  readBackdropUpload,
   readFamiliarBackdropFile,
-  SAFE_BACKDROP_MIME_TYPES,
   writeFamiliarBackdropFile,
 } from "../../../../../lib/server/backdrop-store.ts";
 
@@ -22,35 +21,6 @@ function jsonError(error: string, status: number) {
     { ok: false, error },
     { status, headers: NO_STORE_HEADERS },
   );
-}
-
-function mediaType(req: Request): string {
-  return (req.headers.get("content-type") ?? "").split(";", 1)[0].trim().toLowerCase();
-}
-
-async function readBoundedBody(req: Request): Promise<Uint8Array> {
-  const contentLength = Number(req.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > MAX_BACKDROP_BYTES) {
-    throw new BackdropValidationError("backdrop image is too large", 413);
-  }
-
-  const reader = req.body?.getReader();
-  if (!reader) return new Uint8Array();
-
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > MAX_BACKDROP_BYTES) {
-      await reader.cancel().catch(() => {});
-      throw new BackdropValidationError("backdrop image is too large", 413);
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks, total);
 }
 
 /**
@@ -91,13 +61,8 @@ export async function PUT(req: Request, { params: rawParams }: RouteContext) {
   if (forbidden) return forbidden;
   const params = await rawParams;
 
-  const mime = mediaType(req);
-  if (!(SAFE_BACKDROP_MIME_TYPES as readonly string[]).includes(mime)) {
-    return jsonError("unsupported backdrop image type", 415);
-  }
-
   try {
-    const bytes = await readBoundedBody(req);
+    const { bytes, mime } = await readBackdropUpload(req);
     const image = await writeFamiliarBackdropFile(params.id, bytes, mime);
     return NextResponse.json(
       {

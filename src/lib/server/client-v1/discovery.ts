@@ -12,6 +12,7 @@ import {
 import { join, resolve } from "node:path";
 
 import { caveHome } from "../../coven-paths.ts";
+import { createKeyedTransactionLock } from "../keyed-transaction-lock.ts";
 import {
   CLIENT_V1_HPKE_MECHANISM,
   CLIENT_V1_HPKE_SUITE,
@@ -63,23 +64,7 @@ type DiscoveryLocation = {
   root: string;
 };
 
-const operationTails = new Map<string, Promise<void>>();
-
-async function runExclusive<T>(path: string, operation: () => Promise<T>): Promise<T> {
-  const previous = operationTails.get(path) ?? Promise.resolve();
-  let release!: () => void;
-  const current = new Promise<void>((resolveCurrent) => {
-    release = resolveCurrent;
-  });
-  operationTails.set(path, current);
-  await previous;
-  try {
-    return await operation();
-  } finally {
-    release();
-    if (operationTails.get(path) === current) operationTails.delete(path);
-  }
-}
+const runExclusive = createKeyedTransactionLock();
 
 function processIsAlive(pid: number): boolean {
   try {

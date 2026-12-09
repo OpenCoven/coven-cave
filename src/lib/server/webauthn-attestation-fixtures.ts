@@ -2,8 +2,6 @@
 // NOT production material: these keys exist only to exercise the verifiers.
 // Regenerate with /tmp/attest-fixture/gen.sh (see the cave-01v4u PR notes);
 // do not reuse these keys anywhere else.
-import { X509Certificate } from "node:crypto";
-
 export const APPLE_FIXTURE_CHALLENGE = "fixture-challenge-0123456789";
 export const APPLE_FIXTURE_ORIGIN = "http://127.0.0.1:3080";
 export const APPLE_FIXTURE_RP_ID = "127.0.0.1";
@@ -92,8 +90,3 @@ export const PACKED_FIXTURE = {
   "ikuNDu9BCUsAM81Yr2JV8hsKKCEM9Dza+w=="
 ),
 };
-
-/** A certificate chain ending in a root that is NOT pinned anywhere. */
-export function fixtureLeafCert(der: Buffer): X509Certificate {
-  return new X509Certificate(der);
-}

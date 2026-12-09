@@ -11,7 +11,7 @@ import {
   type AutomationLifecycleOverview,
   type AutomationLifecycleRecord,
 } from "../automations/lifecycle.ts";
-import { createAutomationCommandClient, createAutomationReadClient } from "./coven-automations-sdk.ts";
+import { automationErrorCode, createAutomationCommandClient, createAutomationReadClient } from "./coven-automations-sdk.ts";
 
 type ReadClient = Pick<ReturnType<typeof createAutomationReadClient>, "list" | "get" | "health">;
 type CommandClient = Pick<ReturnType<typeof createAutomationCommandClient>, "pause" | "activate">;
@@ -21,18 +21,12 @@ const READ_CONCURRENCY = 4;
 /** Recorded with each command as provenance. It grants nothing: authority comes from the transport. */
 const CAVE_PRINCIPAL = "cave";
 
-function errorCode(error: unknown): string | undefined {
-  return typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
-    ? error.code
-    : undefined;
-}
-
 type ReadFailure = "unsupported" | "unavailable" | "unreadable";
 
 /** An SDK refusal says Coven lacks the read; a decode or validation failure is
  * about one answer; anything else means Coven could not be read at all. */
 function classify(error: unknown): ReadFailure {
-  const code = errorCode(error);
+  const code = automationErrorCode(error);
   if (code === "capability_unsupported" || code === "unsupported_operation") return "unsupported";
   if (code === "invalid_response" || code === "action_rejected" || code === "invalid_options") return "unreadable";
   return "unavailable";
@@ -206,7 +200,7 @@ export async function sendAutomationLifecycleCommand(
       : await client.activate(id, parsed.expectedRevision, context, { signal });
     return commandResult(result);
   } catch (error) {
-    const code = errorCode(error);
+    const code = automationErrorCode(error);
     if (code === "outcome_unknown") return { kind: "unknown" };
     if (code === "capability_unsupported" || code === "unsupported_operation") return { kind: "unsupported" };
     if (code === "invalid_options") return { kind: "invalid" };

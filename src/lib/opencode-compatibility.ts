@@ -1,3 +1,4 @@
+import { readRegistryResponse } from "./registry-response-deadline.ts";
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
 import * as registryFs from "node:fs/promises";
 import { covenHomePath } from "./coven-home.ts";
@@ -802,35 +803,16 @@ async function readResponseTextLimited(response: Response): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-async function fetchSchemaBundle(url: string, fetcher: typeof fetch, timeoutMs = REFRESH_TIMEOUT_MS): Promise<string> {
-  const controller = new AbortController();
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  let response: Response | undefined;
-  let deadlineElapsed = false;
-  const deadline = new Promise<never>((_, reject) => {
-    timeout = setTimeout(() => {
-      deadlineElapsed = true;
-      controller.abort();
-      void response?.body?.cancel().catch(() => undefined);
-      reject(new Error("schema registry refresh timed out"));
-    }, timeoutMs);
-  });
-  try {
-    // The deadline covers response headers *and* body consumption. Test and
-    // embedding fetch shims are not required to honor AbortSignal, so race the
-    // full operation as well as aborting the platform fetch/body stream.
-    return await Promise.race([
-      (async () => {
-        response = await fetcher(url, { headers: { accept: "application/json" }, signal: controller.signal });
-        if (deadlineElapsed) throw new Error("schema registry refresh timed out");
-        if (!response.ok) throw new Error("untrusted schema bundle");
-        return readResponseTextLimited(response);
-      })(),
-      deadline,
-    ]);
-  } finally {
-    if (timeout) clearTimeout(timeout);
-  }
+function fetchSchemaBundle(url: string, fetcher: typeof fetch, timeoutMs = REFRESH_TIMEOUT_MS): Promise<string> {
+  return readRegistryResponse(
+    (signal) => fetcher(url, { headers: { accept: "application/json" }, signal }),
+    (response) => {
+      if (!response.ok) throw new Error("untrusted schema bundle");
+      return readResponseTextLimited(response);
+    },
+    timeoutMs,
+    "schema registry refresh timed out",
+  );
 }
 
 /**

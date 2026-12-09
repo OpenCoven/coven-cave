@@ -17,11 +17,13 @@ class MemoryStorage {
   setItem(key, value) { this.values.set(key, String(value)); }
 }
 
+const channels = [];
 class TestBroadcastChannel {
   onmessage = null;
-  postMessage() {}
-  close() {}
-  unref() {}
+  messages = [];
+  constructor(name) { this.name = name; channels.push(this); }
+  postMessage(message) { this.messages.push(message); }
+  unref() { this.unreferenced = true; }
 }
 
 const storage = new MemoryStorage();
@@ -103,6 +105,19 @@ assert.equal(server.appearance.fonts.sans, "source-sans-3");
 assert.equal(server.appearance.cornerRadius, "round");
 assert.equal(server.appearance.screenScale, 125);
 assert.equal(preferences.readAppPreferences().initialized, true);
+
+const [channel] = channels;
+assert.equal(channels.length, 1, "refreshes and writes reuse the same channel");
+assert.equal(channel.name, "cave:app-preferences");
+assert.equal(channel.unreferenced, true);
+assert.deepEqual(channel.messages, sent.map(() => "changed"));
+server = applyPreferencesPatch(server, validatePreferencesPatch({ appearance: { screenScale: 105 } }));
+const refreshed = new Promise((resolve) => {
+  const unsubscribe = preferences.subscribeAppPreferences(() => { unsubscribe(); resolve(); });
+});
+channel.onmessage(new MessageEvent("message", { data: "changed" }));
+await refreshed;
+assert.equal(preferences.readAppPreferences().appearance.screenScale, 105);
 
 // Same-tick independent writes coalesce, and a failed write remains retryable.
 const beforeCoalesce = sent.length;

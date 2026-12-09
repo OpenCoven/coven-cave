@@ -1,5 +1,7 @@
 # Familiar selector above Home and Chat tabs
 
+> **Disposition, 2026-12-09:** Shipped. Selector row above Home and Chat tabs merged on 2026-08-29. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Status:** approved for implementation review  
 **Date:** 2026-08-05  
 **Bead:** cave-3pnnq  

@@ -1,136 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { installFamiliarAnalyticsRoutes, novaSessionsForDay } from "./fixtures/familiar-analytics";
+
 const NOW = Date.now();
-const DAY_MS = 86_400_000;
-const NO_ATTENTION = { state: "none", since: null, reason: null } as const;
-
-const NOVA = {
-  id: "nova",
-  display_name: "Nova",
-  role: "Orchestrator",
-  status: "active",
-  icon: "ph:sparkle-fill",
-  autoSelfReport: true,
-};
-
-const CONTRACT_REPORT = {
-  specVersion: "0.1.0",
-  pass: true,
-  properties: [
-    { property: "Named Identity", pass: true },
-    { property: "Defined Purpose", pass: true },
-    { property: "Bounded Authority", pass: true },
-    { property: "Persistent Memory", pass: true },
-    { property: "Human Belonging", pass: true },
-  ],
-  violations: [],
-  warnings: [],
-};
-
-const RETRO_SNAPSHOT = {
-  generatedAt: new Date(NOW).toISOString(),
-  summary: {
-    totalRuns: 0,
-    accepted: 0,
-    reverted: 0,
-    runningFamiliars: 0,
-    familiarsWithData: 0,
-    trackCounts: { synthesis: 0, prompt: 0, memory: 0 },
-    lastRun: null,
-  },
-  familiars: [],
-  runs: [],
-};
-
-let sequence = 0;
-
-function isoDaysAgo(daysAgo: number): string {
-  return new Date(NOW - daysAgo * DAY_MS).toISOString();
-}
-
-function sessionCountForDay(daysAgo: number, count: number) {
-  return Array.from({ length: count }, (_, index) => {
-    const iso = isoDaysAgo(daysAgo);
-    const id = `nova-session-${++sequence}`;
-    return {
-      id,
-      project_root: "/repo/nova",
-      harness: "claude",
-      model: "claude-sonnet-4.6",
-      runtime: "local",
-      title: `Nova session ${id}`,
-      status: index % 5 === 0 ? "completed" : "running",
-      exit_code: 0,
-      archived_at: null,
-      created_at: iso,
-      updated_at: iso,
-      attention: NO_ATTENTION,
-      familiarId: "nova",
-      origin: "chat",
-    };
-  });
-}
 
 const SESSIONS = [
-  ...sessionCountForDay(11, 1),
-  ...sessionCountForDay(8, 4),
-  ...sessionCountForDay(5, 12),
-  ...sessionCountForDay(2, 24),
-  ...sessionCountForDay(0, 100),
+  ...novaSessionsForDay(NOW, 11, 1),
+  ...novaSessionsForDay(NOW, 8, 4),
+  ...novaSessionsForDay(NOW, 5, 12),
+  ...novaSessionsForDay(NOW, 2, 24),
+  ...novaSessionsForDay(NOW, 0, 100),
 ];
-
-async function installAnalyticsRoutes(page: Page) {
-  await page.addInitScript(() => {
-    window.localStorage.setItem("cave:onboarding:dismissed", "1");
-  });
-
-  await page.route("**/api/**", async (route) => {
-    const url = new URL(route.request().url());
-    const { pathname, searchParams } = url;
-
-    if (pathname === "/api/familiars") {
-      await route.fulfill({ json: { ok: true, familiars: [NOVA] } });
-      return;
-    }
-    if (pathname === "/api/familiars/nova/contract") {
-      await route.fulfill({ json: { ok: true, report: CONTRACT_REPORT } });
-      return;
-    }
-    if (pathname === "/api/familiars/nova/self-reports/snapshots") {
-      await route.fulfill({ json: { ok: true, snapshots: [], total: 0 } });
-      return;
-    }
-    if (pathname === "/api/familiars/nova/self-reports") {
-      await route.fulfill({ json: { ok: true, reports: [], total: 0 } });
-      return;
-    }
-    if (pathname === "/api/sessions/list") {
-      if (searchParams.get("familiarId") !== "nova" || searchParams.get("includeArchived") !== "1") {
-        await route.fulfill({ status: 503, json: { ok: false, error: `unexpected sessions query: ${url.search}` } });
-        return;
-      }
-      await route.fulfill({ json: { ok: true, sessions: SESSIONS } });
-      return;
-    }
-    if (pathname === "/api/retro-runs") {
-      await route.fulfill({ json: { ok: true, snapshot: RETRO_SNAPSHOT } });
-      return;
-    }
-    if (pathname === "/api/feedback/message") {
-      if (searchParams.get("familiarId") !== "nova") {
-        await route.fulfill({ status: 503, json: { ok: false, error: `unexpected feedback query: ${url.search}` } });
-        return;
-      }
-      await route.fulfill({ json: { ok: true, rollup: { up: 0, down: 0, total: 0, models: [], runtimes: [] } } });
-      return;
-    }
-
-    await route.fulfill({
-      status: 503,
-      json: { ok: false, error: `unmocked api request: ${pathname}${url.search}` },
-    });
-  });
-}
 
 async function uniqueNonZeroSteps(page: Page): Promise<string[]> {
   return page.locator('[data-testid="familiar-activity-lattice"]').evaluate((host) => {
@@ -200,7 +80,7 @@ async function setLatticeHostWidth(page: Page, width: string) {
 
 test("activity lattice keeps its browser geometry in wide and narrow layouts", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await installAnalyticsRoutes(page);
+  await installFamiliarAnalyticsRoutes(page, { now: NOW, sessions: SESSIONS });
 
   await page.goto("/dashboard/familiars/nova/analytics");
   await page.getByRole("button", { name: "Expand the activity detail" }).click();

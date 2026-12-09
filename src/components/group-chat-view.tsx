@@ -69,8 +69,8 @@ import {
   resolveGroupMessageTargets,
   mentionSuggestionAuthor,
   setGroupResponseMode,
-  setGroupDetails,
-  setGroupTopicGoal,
+  setGroupText,
+  type GroupTextPatch,
   setGroupParticipantIncluded,
   moveGroupParticipant,
   includedGroupParticipants,
@@ -356,6 +356,22 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;
+    // A reader whose access was removed clears the room and stops its own
+    // streams for it (#6700). Moving the run scope on makes every late stream
+    // event a no-op, so nothing can put the cleared transcript back.
+    function dropDeniedRoom(roomId: string) {
+      let streaming = false;
+      for (const run of activeRunsRef.current.values()) {
+        if (run.groupId !== roomId) continue;
+        streaming = true;
+        run.controller.abort();
+      }
+      if (streaming) {
+        runScopeRef.current += 1;
+        abortRef.current?.abort();
+      }
+      setTranscript([]);
+    }
     async function refresh() {
       try {
         const rooms = await listSharedGroups(controller.signal);
@@ -385,7 +401,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         }
         if (!sharedGroupIds.current.has(activeId) || sharedWrites.current.has(activeId)) return;
         if (!rooms.some(entry => entry.group.id === activeId)) {
-          setTranscript([]);
+          dropDeniedRoom(activeId);
           setSharedRoomError("Chat access changed. Choose another room or check project access.");
           return;
         }
@@ -401,8 +417,10 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
           sharedSupport.current = "local-only";
         }
         if (activeId && sharedGroupIds.current.has(activeId)) {
-          setTranscript([]);
-          setSharedRoomError(error instanceof SharedGroupError && (error.status === 403 || error.status === 404)
+          const denied = error instanceof SharedGroupError && (error.status === 403 || error.status === 404);
+          if (denied) dropDeniedRoom(activeId);
+          else setTranscript([]);
+          setSharedRoomError(denied
             ? "Chat access changed. Choose another room or check project access."
             : "The room could not load. It will retry automatically.");
         }
@@ -773,34 +791,14 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
     [persistGroups],
   );
 
-  // Details drawer: subject/summary commit on blur through the same
-  // saveGroups path as every other group mutation. setGroupDetails returns
-  // the identical object on a no-op commit, so an untouched blur neither
-  // persists nor reorders the rail.
-  const commitDetails = useCallback(
-    (patch: { subject?: string; summary?: string }) => {
+  const commitGroupText = useCallback(
+    (patch: GroupTextPatch, confirmation: string) => {
       const group = activeGroupRef.current;
       if (!group) return;
-      const next = setGroupDetails(group, patch, nowIso());
+      const next = setGroupText(group, patch, nowIso());
       if (next === group) return;
       persistGroups(upsertGroup(groupsRef.current, next));
-      announce("Coven details saved.");
-    },
-    [persistGroups, announce],
-  );
-
-  // Shared brief (topic / goal): always-visible in the header, committed on
-  // blur through the same saveGroups path. setGroupTopicGoal returns the
-  // identical object on a no-op commit, so an untouched blur neither persists
-  // nor reorders the rail.
-  const commitTopicGoal = useCallback(
-    (patch: { topic?: string; goal?: string }) => {
-      const group = activeGroupRef.current;
-      if (!group) return;
-      const next = setGroupTopicGoal(group, patch, nowIso());
-      if (next === group) return;
-      persistGroups(upsertGroup(groupsRef.current, next));
-      announce("Conversation brief saved.");
+      announce(confirmation);
     },
     [persistGroups, announce],
   );
@@ -2067,7 +2065,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
                   defaultValue={activeGroup.topic ?? ""}
                   placeholder="Add a shared topic…"
                   aria-label="Shared conversation topic"
-                  onBlur={(event) => commitTopicGoal({ topic: event.target.value })}
+                  onBlur={(event) => commitGroupText({ topic: event.target.value }, "Conversation brief saved.")}
                 />
               </label>
               <label className="coven-tab__brief-field">
@@ -2078,7 +2076,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
                   defaultValue={activeGroup.goal ?? ""}
                   placeholder="Add a shared goal…"
                   aria-label="Shared conversation goal"
-                  onBlur={(event) => commitTopicGoal({ goal: event.target.value })}
+                  onBlur={(event) => commitGroupText({ goal: event.target.value }, "Conversation brief saved.")}
                 />
               </label>
             </div>
@@ -2560,7 +2558,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
                   participants={participants}
                   projectName={selectedGroupProject?.name ?? null}
                   onClose={() => setInspectorOpen(false)}
-                  onCommitDetails={commitDetails}
+                  onCommitDetails={(patch) => commitGroupText(patch, "Coven details saved.")}
                   onDebugSession={onDebugSession}
                 />
               ) : null}

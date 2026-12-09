@@ -73,14 +73,6 @@ async function waitForFile(target: string, timeoutMs = 5_000): Promise<void> {
   throw new Error(`Timed out waiting for ${path.basename(target)}`);
 }
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((settle) => {
-    resolve = settle;
-  });
-  return { promise, resolve };
-}
-
 beforeEach(async () => {
   process.env.COVEN_X_SOURCES_DIR = sourcesDir;
   process.env.COVEN_X_CACHE_DIR = cacheDir;
@@ -739,9 +731,9 @@ test("X lifecycle locks validate familiar IDs before paths and reject symlink di
 });
 
 test("X lifecycle locks preserve concurrency across separate familiars", async () => {
-  const novaEntered = deferred();
-  const releaseNova = deferred();
-  const wrenEntered = deferred();
+  const novaEntered = Promise.withResolvers<void>();
+  const releaseNova = Promise.withResolvers<void>();
+  const wrenEntered = Promise.withResolvers<void>();
   const nova = withXSourceLifecycleLock("nova", async () => {
     novaEntered.resolve();
     await releaseNova.promise;
