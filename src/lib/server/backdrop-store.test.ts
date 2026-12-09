@@ -12,6 +12,7 @@ import {
   detectBackdropMime,
   MAX_BACKDROP_BYTES,
   readBackdropFile,
+  readBackdropUpload,
   readFamiliarBackdropFile,
   writeBackdropFile,
   writeFamiliarBackdropFile,
@@ -169,14 +170,29 @@ test("a failed atomic rename cleans its unique temp file", async () => {
   );
 });
 
+test("backdrop uploads enforce the accepted type and both size checks", async () => {
+  const requests: [Record<string, string>, Uint8Array, number][] = [
+    [{ "content-type": "text/plain", "content-length": String(MAX_BACKDROP_BYTES + 1) }, PNG, 415],
+    [{ "content-type": "image/png", "content-length": String(MAX_BACKDROP_BYTES + 1) }, PNG, 413],
+    [{ "content-type": "image/png" }, new Uint8Array(MAX_BACKDROP_BYTES + 1), 413],
+  ];
+  for (const [headers, body, status] of requests) {
+    const request = new Request("http://localhost", {
+      method: "PUT", headers, body: new Uint8Array(body),
+    });
+    await assert.rejects(readBackdropUpload(request), { name: "BackdropValidationError", status });
+  }
+  const request = new Request("http://localhost", {
+    method: "PUT", headers: { "content-type": "IMAGE/PNG; charset=UTF-8" }, body: new Uint8Array(PNG),
+  });
+  assert.deepEqual(await readBackdropUpload(request), { bytes: PNG, mime: "image/png" });
+});
+
 test("route keeps normal API auth plus local-only, bounded, no-store raster semantics", () => {
   for (const method of ["GET", "PUT", "DELETE"]) {
     assert.match(routeSource, new RegExp(`export async function ${method}\\(req: Request\\) \\{[\\s\\S]*?rejectNonLocalRequest\\(req\\)`));
   }
-  assert.match(routeSource, /MAX_BACKDROP_BYTES/);
-  assert.match(routeSource, /req\.body\?\.getReader\(\)/, "PUT streams instead of unbounded arrayBuffer parsing");
-  assert.match(routeSource, /total > MAX_BACKDROP_BYTES[\s\S]*BackdropValidationError\("backdrop image is too large", 413\)/);
-  assert.match(routeSource, /SAFE_BACKDROP_MIME_TYPES[\s\S]*unsupported backdrop image type[\s\S]*415/);
+  assert.match(routeSource, /readBackdropUpload\(req\)/);
   assert.match(routeSource, /writeBackdropFile\(bytes, mime\)/);
   assert.match(
     routeSource,
@@ -240,9 +256,7 @@ test("familiar route mirrors the app route's local-only, bounded, no-store seman
       new RegExp(`export async function ${method}\\(req: Request[\\s\\S]*?rejectNonLocalRequest\\(req\\)`),
     );
   }
-  assert.match(familiarRouteSource, /req\.body\?\.getReader\(\)/, "PUT streams instead of unbounded arrayBuffer parsing");
-  assert.match(familiarRouteSource, /total > MAX_BACKDROP_BYTES[\s\S]*BackdropValidationError\("backdrop image is too large", 413\)/);
-  assert.match(familiarRouteSource, /SAFE_BACKDROP_MIME_TYPES[\s\S]*unsupported backdrop image type[\s\S]*415/);
+  assert.match(familiarRouteSource, /readBackdropUpload\(req\)/);
   assert.match(familiarRouteSource, /writeFamiliarBackdropFile\(params\.id, bytes, mime\)/);
   assert.match(familiarRouteSource, /"Cache-Control": "no-store"/);
   assert.match(familiarRouteSource, /!image[\s\S]*status: 204/, "missing familiar bytes return a successful empty response");

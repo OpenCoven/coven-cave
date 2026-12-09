@@ -73,8 +73,8 @@ struct ZoomableContentView: View {
                 switch target.content {
                 case .image(let image, let description):
                     ZoomableImageView(image: image, description: description)
-                case .html(let html): ZoomableHTMLView(html: html)
-                case .code(let html, _): ZoomableCodeView(html: html)
+                case .html(let html): ZoomableWebView(html: html, isCode: false)
+                case .code(let html, _): ZoomableWebView(html: html, isCode: true)
                 }
             }
             .ignoresSafeArea(edges: .bottom)
@@ -188,19 +188,19 @@ private struct ZoomableImageView: View {
     }
 }
 
-/// Renders an HTML fragment (table / Mermaid SVG / `<img>`) full-screen in a
-/// pinch-zoomable, scrollable WebView, styled with the bundled markdown CSS.
-private struct ZoomableHTMLView: UIViewRepresentable {
+/// Full-screen rendering for rich fragments and scrollable code blocks.
+private struct ZoomableWebView: UIViewRepresentable {
     let html: String
+    let isCode: Bool
 
     func makeUIView(context: Context) -> WKWebView {
         let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
-        // Pinch-zoom comes from the user-scalable viewport in the document below.
+        if isCode { webView.scrollView.indicatorStyle = .white }
         webView.loadHTMLString(
-            Self.document(for: html),
+            Self.document(for: html, isCode: isCode),
             baseURL: ContentZoom.restrictedHTMLBaseURL
         )
         return webView
@@ -208,12 +208,9 @@ private struct ZoomableHTMLView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    /// Wrap the fragment in a zoom-friendly document. The viewport allows pinch
-    /// zoom (no maximum-scale, unlike the in-bubble renderer), and the markdown
-    /// CSS is reused so tables/diagrams match the chat. Tables get their inline
-    /// `display:block` overflow cleared so they lay out at full size.
-    private static func document(for fragment: String) -> String {
+    private static func document(for fragment: String, isCode: Bool) -> String {
         let css = (try? String(contentsOf: cssURL, encoding: .utf8)) ?? ""
+        let styles = isCode ? codeStyles : fragmentStyles
         return """
         <!doctype html><html><head>
         <meta charset="utf-8">
@@ -221,51 +218,20 @@ private struct ZoomableHTMLView: UIViewRepresentable {
         <style>
         \(css)
         html,body { margin:0; background:transparent; }
-        body { padding:18px; display:flex; min-height:100vh; align-items:center; justify-content:center; }
-        #zoom { width:100%; }
-        #zoom table { display:table; width:auto; min-width:100%; overflow:visible; font-size:1em; }
-        #zoom img, #zoom svg { max-width:100%; height:auto; }
+        \(styles)
         </style>
         </head><body><div id="zoom">\(fragment)</div></body></html>
         """
     }
 
-    private static var cssURL: URL {
-        Bundle.main.url(forResource: "markdown", withExtension: "css")
-            ?? URL(fileURLWithPath: "/dev/null")
-    }
-}
+    private static let fragmentStyles = """
+        body { padding:18px; display:flex; min-height:100vh; align-items:center; justify-content:center; }
+        #zoom { width:100%; }
+        #zoom table { display:table; width:auto; min-width:100%; overflow:visible; font-size:1em; }
+        #zoom img, #zoom svg { max-width:100%; height:auto; }
+        """
 
-/// Renders a code block (its highlighted `<pre>` HTML) full-screen: top-left
-/// aligned, scrollable in both axes (long lines don't wrap), pinch-zoomable, and
-/// styled with the bundled markdown CSS so syntax colours match the chat.
-private struct ZoomableCodeView: UIViewRepresentable {
-    let html: String
-
-    func makeUIView(context: Context) -> WKWebView {
-        let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
-        webView.isOpaque = false
-        webView.backgroundColor = .clear
-        webView.scrollView.backgroundColor = .clear
-        webView.scrollView.indicatorStyle = .white
-        webView.loadHTMLString(
-            Self.document(for: html),
-            baseURL: ContentZoom.restrictedHTMLBaseURL
-        )
-        return webView
-    }
-
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
-
-    private static func document(for fragment: String) -> String {
-        let css = (try? String(contentsOf: cssURL, encoding: .utf8)) ?? ""
-        return """
-        <!doctype html><html><head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes">
-        <style>
-        \(css)
-        html,body { margin:0; background:transparent; }
+    private static let codeStyles = """
         /* leave room for the top bar; sit flush top-left so reading starts at the
            first line, and let long lines scroll horizontally rather than wrap. */
         body { padding:56px 16px 24px; }
@@ -274,10 +240,7 @@ private struct ZoomableCodeView: UIViewRepresentable {
           white-space:pre; overflow:visible;
         }
         #zoom code { font-size:0.95em; line-height:1.55; white-space:pre; }
-        </style>
-        </head><body><div id="zoom">\(fragment)</div></body></html>
         """
-    }
 
     private static var cssURL: URL {
         Bundle.main.url(forResource: "markdown", withExtension: "css")

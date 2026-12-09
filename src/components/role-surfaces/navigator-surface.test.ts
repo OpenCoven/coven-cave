@@ -34,21 +34,22 @@ test("chartRoomStatus escalates blocked over underway over clear", () => {
 // ── The room reads and writes the real board ─────────────────────────────────
 
 test("every lens reads one real board", () => {
-  assert.match(surface, /fetch\("\/api\/board", \{ cache: "no-store" \}\)/);
+  assert.match(surface, /fetch\("\/api\/board", \{ cache: "no-store", headers: \{ "x-cave-complete-board": "1" \} \}\)/);
   assert.match(
     surface,
-    /useLatestAsyncData<Card\[\]>\(\{[\s\S]*?scopeKey: familiarId[\s\S]*?load: fetchBoard[\s\S]*?errorMessage: "Couldn't load the board\."/,
+    /useLatestAsyncData<\{ cards: Card\[\]; refreshedAt: string \}>\(\{[\s\S]*?scopeKey: familiarId[\s\S]*?load: fetchBoard[\s\S]*?errorMessage: "Couldn't load the board\."/,
   );
   assert.match(surface, /toChartSteps\(cards \?\? \[\], today\)/);
 });
 
-test("moves, renames, reassignments, answers, adds and removals are real writes", () => {
+test("moves, renames, reassignments, adds and removals are real writes", () => {
   assert.match(surface, /`\/api\/board\/\$\{encodeURIComponent\(id\)\}`/);
   assert.match(surface, /method: "PATCH"/);
   assert.match(surface, /method: "POST"/);
   assert.match(surface, /method: "DELETE"/);
   assert.match(surface, /\{ status: stage \}/, "a lane move writes the card's status");
-  assert.match(surface, /\{ needsHuman: false \}/, "answering clears the flag on the real card");
+  assert.match(surface, /onReview=\{reviewInBoard\}/, "gate decisions route to Board review");
+  assert.doesNotMatch(surface, /\{ needsHuman: false \}/, "reviewing a gate preserves the attention flag");
   assert.match(surface, /publishBoardChanged\(\)/);
 });
 
@@ -83,7 +84,7 @@ test("the room keeps no dependency store of its own", () => {
 
 test("the decisions ledger frames real cards and never invents tradeoffs", () => {
   assert.match(decisions, /decision\.framing \?/);
-  assert.match(decisions, /The card carries no notes/);
+  assert.match(decisions, /No decision notes recorded/);
   assert.doesNotMatch(decisions, /\bpro\b\s*:/i, "no fabricated upside/downside pairs");
   assert.doesNotMatch(decisions, /Astra recommends/, "the room does not put words in a familiar's mouth");
 });
@@ -99,7 +100,7 @@ test("panels with nothing behind them say so", () => {
   assert.match(band, /Nothing to repair\. The room\s*\n?\s*is quiet when the chart is sound\./);
   assert.match(surface, /Nothing charted yet\./);
   assert.match(surface, /Nothing rearranged yet\./);
-  assert.match(surface, /Nothing answered this session\./);
+  assert.match(surface, /Nothing completed yet\./);
   assert.match(decisions, /Nothing owed\. The flow is yours to run\./);
 });
 

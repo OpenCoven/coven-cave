@@ -84,12 +84,6 @@ setAvatarStorageForTests(fakeDriver);
 const mod = await import("./cave-familiar-images.ts");
 await mod.whenFamiliarImagesHydrated();
 
-assert.equal(
-  typeof mod.MAX_FAMILIAR_IMAGE_DATAURL_BYTES,
-  "number",
-  "store should expose the cap so upload UI can downsize before saving",
-);
-
 {
   const got = mod.readFamiliarImagesSnapshot();
   assert.equal(

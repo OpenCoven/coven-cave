@@ -172,14 +172,6 @@ function clientV1ErrorResponse(
   }, status);
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((nextResolve) => {
-    resolve = nextResolve;
-  });
-  return { promise, resolve };
-}
-
 function createAbortError(): DOMException {
   return new DOMException("The operation was aborted.", "AbortError");
 }
@@ -199,6 +191,19 @@ function hangingResponse(signal?: AbortSignal): Promise<Response> {
     };
     signal.addEventListener("abort", onAbort, { once: true });
   });
+}
+
+function isAccessListUrl(url: string): boolean {
+  return url === "/api/client/v1/admin/pairing-requests" || url === "/api/client/v1/admin/credentials";
+}
+
+function mockHangingAccessLists() {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (isAccessListUrl(url)) return hangingResponse(init?.signal ?? undefined);
+    throw new Error(`Unexpected fetch: ${url}`);
+  });
+  globalThis.fetch = fetchMock;
+  return fetchMock;
 }
 
 async function flush(): Promise<void> {
@@ -284,7 +289,9 @@ describe("SettingsClientAccess", () => {
     }
     expect(
       renderer.root
-        .findAll((node) => node.type === "ul" && node.props.className === "settings-client-access__scopes")
+        .findAll(
+          (node) => node.type === "ul" && / scopes$/.test(node.props["aria-label"] ?? ""),
+        )
         .map((node) => node.props["aria-label"]),
     ).toEqual([
       "Requested scopes",
@@ -434,7 +441,7 @@ describe("SettingsClientAccess", () => {
   });
 
   test("shows the access ledger before optional status completes", async () => {
-    const status = deferred<Response>();
+    const status = Promise.withResolvers<Response>();
     globalThis.fetch = vi.fn(async (url: string) => {
       if (url.endsWith("/pairing-requests")) return clientV1SuccessResponse({ pairingRequests: [pendingRequest] });
       if (url.endsWith("/credentials")) return clientV1SuccessResponse({ credentials: [activeCredential] });
@@ -489,7 +496,7 @@ describe("SettingsClientAccess", () => {
   });
 
   test("ignores status from a previous activation", async () => {
-    const oldStatus = deferred<Response>();
+    const oldStatus = Promise.withResolvers<Response>();
     const signals: AbortSignal[] = [];
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/pairing-requests")) return clientV1SuccessResponse({ pairingRequests: [] });
@@ -1109,16 +1116,7 @@ describe("SettingsClientAccess", () => {
     const documentNode = globalThis.document as TestDocument;
     documentNode.hidden = true;
     documentNode.visibilityState = "hidden";
-    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-      if (url === "/api/client/v1/admin/pairing-requests") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      if (url === "/api/client/v1/admin/credentials") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    });
-    globalThis.fetch = fetchMock;
+    const fetchMock = mockHangingAccessLists();
     const renderer = await render({ active: true });
     expect(text(renderer)).toContain("Loading client access…");
 
@@ -1140,8 +1138,8 @@ describe("SettingsClientAccess", () => {
   test("coalesces poll and focus refreshes while a slow initial ledger load stays within timeout", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(CREATED_AT);
-    const pairing = deferred<Response>();
-    const credentials = deferred<Response>();
+    const pairing = Promise.withResolvers<Response>();
+    const credentials = Promise.withResolvers<Response>();
     const signals: AbortSignal[] = [];
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url === "/api/client/v1/admin/pairing-requests") {
@@ -1207,13 +1205,8 @@ describe("SettingsClientAccess", () => {
           return Promise.resolve(clientV1SuccessResponse({ credentials: [activeCredential] }));
         }
       }
-      if (phase === "refresh-timeout") {
-        if (url === "/api/client/v1/admin/pairing-requests") {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
-        if (url === "/api/client/v1/admin/credentials") {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
+      if (phase === "refresh-timeout" && isAccessListUrl(url)) {
+        return hangingResponse(init?.signal ?? undefined);
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
@@ -1254,13 +1247,8 @@ describe("SettingsClientAccess", () => {
           return Promise.resolve(clientV1SuccessResponse({ credentials: [] }));
         }
       }
-      if (phase === "refresh-timeout") {
-        if (url === "/api/client/v1/admin/pairing-requests") {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
-        if (url === "/api/client/v1/admin/credentials") {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
+      if (phase === "refresh-timeout" && isAccessListUrl(url)) {
+        return hangingResponse(init?.signal ?? undefined);
       }
       if (phase === "retry-success") {
         if (url === "/api/client/v1/admin/pairing-requests") {
@@ -1394,16 +1382,7 @@ describe("SettingsClientAccess", () => {
 
   test("keeps a cancelled initial load quiet when the section deactivates", async () => {
     vi.useFakeTimers();
-    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-      if (url === "/api/client/v1/admin/pairing-requests") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      if (url === "/api/client/v1/admin/credentials") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    });
-    globalThis.fetch = fetchMock;
+    mockHangingAccessLists();
     const renderer = await render({ active: true });
 
     await act(async () => {
@@ -1422,16 +1401,7 @@ describe("SettingsClientAccess", () => {
 
   test("keeps a cancelled initial load quiet after unmount", async () => {
     vi.useFakeTimers();
-    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-      if (url === "/api/client/v1/admin/pairing-requests") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      if (url === "/api/client/v1/admin/credentials") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    });
-    globalThis.fetch = fetchMock;
+    mockHangingAccessLists();
     const renderer = await render({ active: true });
 
     await act(async () => {
@@ -1459,13 +1429,8 @@ describe("SettingsClientAccess", () => {
           return Promise.resolve(clientV1SuccessResponse({ credentials: [] }));
         }
       }
-      if (phase === "background-hung") {
-        if (url === "/api/client/v1/admin/pairing-requests" && !init?.method) {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
-        if (url === "/api/client/v1/admin/credentials" && !init?.method) {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
+      if (phase === "background-hung" && !init?.method && isAccessListUrl(url)) {
+        return hangingResponse(init?.signal ?? undefined);
       }
       if (phase === "authoritative") {
         if (url === "/api/client/v1/admin/pairing-requests" && !init?.method) {

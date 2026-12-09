@@ -165,3 +165,6 @@ __verify-chat-detail.mjs
 /native/confirm-project-folder
 /native/confirm-project-folder.[0-9]*
 .coven-ui-dev/
+
+# pdf.js worker staged from the pinned dependency
+/public/pdf.worker.min.mjs

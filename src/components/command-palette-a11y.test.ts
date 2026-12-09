@@ -11,35 +11,20 @@ assert.match(src, /role="combobox"/, "the search input declares the combobox rol
 assert.match(src, /aria-expanded=\{displayRows\.length > 0\}/, "the input reports whether the results popup is open");
 assert.match(src, /aria-autocomplete="list"/, "the input advertises list autocomplete");
 
-// ── Corpus loader drops post-close/unmount responses ─────────────────────────
-// Each corpus settles independently, and every publisher checks the same
-// close/unmount guard before touching state.
+// The shared loader rejects late publications and settles each corpus independently.
 assert.match(
   src,
-  /const loadBoardCorpus = async \(\)[\s\S]*?if \(cancelled\) return;[\s\S]*?setCards/,
-  "the board corpus cannot publish after the palette closes",
+  /await response\.json\(\);\s*if \(controller\.signal\.aborted\) return;\s*if \(response\.ok && payload\?\.ok && Array\.isArray\(payload\[key\]\)\) publish/,
+  "corpora publish only successful array responses while the palette is open",
 );
 assert.match(
   src,
-  /const loadFileMemoryCorpus = async \(\)[\s\S]*?\/api\/memory[\s\S]*?if \(cancelled\) return;[\s\S]*?setFsMemory/,
-  "the file-memory corpus cannot publish after the palette closes",
-);
-// The canonical corpus went with the vault. The property that mattered is
-// unchanged with two corpora instead of three: they settle INDEPENDENTLY, so
-// one failure cannot suppress the others' results.
-assert.match(
-  src,
-  /Promise\.allSettled\(\[\s*loadBoardCorpus\(\),\s*loadFileMemoryCorpus\(\),?\s*\]\)/,
-  "board and file-memory corpora settle independently",
-);
-assert.doesNotMatch(
-  src,
-  /Promise\.all\(\[[\s\S]{0,500}\/api\/board[\s\S]{0,500}\/api\/memory/,
-  "one corpus failure cannot suppress unrelated board or file-memory results",
+  /Promise\.allSettled\(\[\s*loadCorpus<Card>\("\/api\/board", "cards", setCards\),\s*loadCorpus<FsMemoryEntry>\("\/api\/memory", "entries", setFsMemory\),?\s*\]\)/,
+  "the board and file-memory corpora settle independently and publish to their own state",
 );
 assert.match(
   src,
-  /return \(\) => \{ cancelled = true; controller\.abort\(\); clearTimeout\(t\); \};/,
+  /return \(\) => \{ controller\.abort\(\); clearTimeout\(t\); \};/,
   "closing the palette cancels the in-flight corpus refresh",
 );
 assert.doesNotMatch(

@@ -553,8 +553,7 @@ COVEN_CAVE_REFRESH_WHISPER=1 bash "$ROOT/scripts/whisper-runtime-bundle.sh"
 echo "==> installing locked prod deps with pnpm in staging dir"
 cp "$ROOT/package.json" "$PNPM_STAGE/package.json"
 cp "$ROOT/pnpm-lock.yaml" "$PNPM_STAGE/pnpm-lock.yaml"
-mkdir -p "$PNPM_STAGE/vendor"
-cp -R "$ROOT/vendor/opencoven-sdk" "$PNPM_STAGE/vendor/opencoven-sdk"
+cp -R "$ROOT/vendor" "$PNPM_STAGE/vendor"
 # package.json registers these under pnpm.patchedDependencies, and pnpm reads them during install.
 if [ -d "$ROOT/patches" ]; then
   cp -R "$ROOT/patches" "$PNPM_STAGE/patches"

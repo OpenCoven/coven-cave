@@ -250,13 +250,6 @@ export const ChatFamiliarView = dynamic(
   { ssr: false, loading: SurfaceFallback },
 );
 
-export const ChatSettingsView = dynamic(
-  timed("chat-settings", () =>
-    import("@/components/chat-settings-view").then((m) => m.ChatSettingsView),
-  ),
-  { ssr: false, loading: SurfaceFallback },
-);
-
 export const GroupChatView = dynamic(
   timed("group-chat", () =>
     import("@/components/group-chat-view").then((m) => m.GroupChatView),

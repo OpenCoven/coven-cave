@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { SurfaceFocusButton } from "@/components/ui/surface-focus";
 
 import { CodeRailToggle } from "@/components/code-rail-toggle";
@@ -22,6 +23,7 @@ import type { Familiar, SessionRow } from "@/lib/types";
 
 type Props = {
   card: Card;
+  statusLabel: string;
   familiar: Familiar | null;
   sessions: SessionRow[];
   daemonRunning: boolean;
@@ -42,6 +44,7 @@ type Props = {
 
 export function TaskWorkCockpit({
   card,
+  statusLabel,
   familiar,
   sessions,
   daemonRunning,
@@ -149,7 +152,7 @@ export function TaskWorkCockpit({
           initialPrompt,
           initialModelOverride,
           autoSend: true,
-          // Stable across the Group's pane-set remount, and specific to THIS
+          // Stable across rail changes and specific to this
           // handoff: a later task, or this task started again, gets a different
           // reserved conversation id and may send again.
           handoffId: initialPromptHandoffIdRef.current,
@@ -215,17 +218,19 @@ export function TaskWorkCockpit({
     <section
       ref={rootRef}
       className="task-work-cockpit"
+      data-task-id={card.id}
+      data-session-id={conversation?.sessionId ?? card.sessionId}
       aria-labelledby="task-work-title"
       tabIndex={-1}
     >
       <header className="task-work-cockpit__header">
-        <button type="button" className="task-work-cockpit__back focus-ring" onClick={onClose}>
-          <Icon name="ph:arrow-left" width={15} aria-hidden />
-          Tasks
-        </button>
+        <Button variant="ghost" size="sm" leadingIcon="ph:arrow-left" onClick={onClose}>Tasks</Button>
         <div className="task-work-cockpit__identity">
-          <span className="task-work-cockpit__eyebrow">Task work</span>
-          <h1 id="task-work-title">{card.title}</h1>
+          <h1 id="task-work-title" title={card.title}>{card.title}</h1>
+          <div className="task-work-cockpit__context">
+            {familiar && <span>{familiar.display_name}</span>}
+            <span>{statusLabel}</span>
+          </div>
         </div>
         <span className="task-work-cockpit__header-actions">
           <SurfaceFocusButton />
@@ -237,10 +242,7 @@ export function TaskWorkCockpit({
               showLabel
             />
           ) : null}
-          <button type="button" className="task-work-cockpit__details focus-ring" onClick={onOpenDetails}>
-            <Icon name="ph:sidebar-simple" width={15} aria-hidden />
-            Task details
-          </button>
+          <Button size="sm" leadingIcon="ph:sidebar-simple" onClick={onOpenDetails}>Task details</Button>
         </span>
       </header>
       <TaskWorkGitHub links={card.github} onOpenUrl={onOpenUrl} onManage={onOpenDetails} />
@@ -250,21 +252,11 @@ export function TaskWorkCockpit({
           <Group
             className="task-work-cockpit__group"
             orientation="horizontal"
-            // The library retains an in-memory layout per panel-id set, so
-            // when the code rail collapses (its Panel unmounts) the surviving
-            // conversation panel kept its stale two-panel width — the chat sat
-            // at ~half the cockpit beside dead space. Remount the Group per
-            // pane set (the chat-split-host convention) so each set lays out
-            // fresh and a solo conversation always fills the cockpit.
-            //
-            // That remount is why ChatView carries `initialPromptHandoffId`
-            // here: without it the bridge handoff's auto-send guard — an
-            // instance ref — re-armed on every rail toggle and re-sent the
-            // task's first prompt (cave-6une3).
-            key={railController.showInline ? "conversation-rail" : "conversation"}
+            defaultLayout={railController.showInline ? { "task-conversation": 64, "task-code-rail": 36 } : { "task-conversation": 100 }}
           >
             <Panel id="task-conversation" className="flex min-h-0 min-w-0" minSize="45%">
               <ChatView
+                taskTitle={card.title}
                 familiar={familiar}
                 sessionId={conversation.sessionId}
                 session={conversation.session}
@@ -315,7 +307,10 @@ export function TaskWorkCockpit({
                     focus={railController.focus}
                     onSelectTab={railController.rail.setActiveTab}
                     onTogglePin={railController.rail.togglePin}
-                    onCollapse={railController.collapse}
+                    onCollapse={() => {
+                      railController.collapse();
+                      requestAnimationFrame(() => rootRef.current?.querySelector<HTMLButtonElement>(".workspace-rail-reopen")?.focus());
+                    }}
                   />
                 </Panel>
               </>

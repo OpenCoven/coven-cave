@@ -18,6 +18,14 @@ import { classifyHubFailure } from "./daemon-probe.ts";
 
 const CACHE_TTL_MS = 1_000;
 
+/** Log the connection error code without retaining the exception or its message. */
+export function daemonConnectionErrorCode(error: unknown, fallback: string): string {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? error.code
+    : undefined;
+  return String(code ?? fallback);
+}
+
 type DaemonConnectionTargetSummary =
   | { mode: "local"; label: "Local daemon"; socket: string }
   | { mode: "hub"; label: "Server hub"; url: string }

@@ -64,6 +64,10 @@ function isValidDependencyShape(value: unknown): value is TaskDependency {
     typeof value.origin === "string" &&
     RECORD_ORIGINS.has(value.origin) &&
     isTimestamp(value.createdAt) &&
+    (value.waitStartedAt == null || isTimestamp(value.waitStartedAt)) &&
+    (value.followUpAt == null || isTimestamp(value.followUpAt)) &&
+    (value.followUpAt == null || value.waitStartedAt == null ||
+      Date.parse(String(value.followUpAt)) >= Date.parse(String(value.waitStartedAt))) &&
     isOptionalString(value.taskId) &&
     isOptionalString(value.ref) &&
     isOptionalString(value.url) &&
@@ -128,6 +132,8 @@ function sameDependency(left: TaskDependency | undefined, right: TaskDependency)
     left.state === right.state &&
     left.origin === right.origin &&
     left.createdAt === right.createdAt &&
+    sameOptionalString(left.waitStartedAt, right.waitStartedAt) &&
+    sameOptionalString(left.followUpAt, right.followUpAt) &&
     sameOptionalString(left.resolvedAt, right.resolvedAt) &&
     sameOptionalString(left.resolvedBy, right.resolvedBy) &&
     sameOptionalString(left.evidence, right.evidence)
@@ -201,8 +207,22 @@ function oversizedComponents(edges: ReadonlyMap<string, readonly string[]>): str
  * traversal guards can never make validation silently pass.
  */
 export function detectCycles(cards: readonly Card[]): string[][] {
-  const edges = buildEdges(cards);
-  const cycles = oversizedComponents(edges);
+  return cyclesInCardGraph(buildEdges(cards));
+}
+
+function cyclesInCardGraph(edges: ReadonlyMap<string, readonly string[]>): string[][] {
+  return collectDependencyCycles(edges.keys(), (id) => edges.get(id) ?? [], oversizedComponents(edges));
+}
+
+type ReadTaskParents = (id: string) => readonly string[];
+
+/** Walk a projected task graph. A validation caller supplies oversized component faults. */
+export function collectDependencyCycles(
+  ids: Iterable<string>,
+  readParents: ReadTaskParents,
+  oversizedFaults?: string[][],
+): string[][] {
+  const cycles = oversizedFaults ?? [];
   const guardFaultIds = new Set(cycles.flat());
   const seen = new Set<string>();
   const settled = new Set<string>();
@@ -211,14 +231,13 @@ export function detectCycles(cards: readonly Card[]): string[][] {
 
   const walk = (id: string, depth: number): void => {
     if (depth >= TRAVERSAL_GUARD) {
-      // Defensive fallback: oversized components are filtered before DFS.
-      cycles.push([...stack, id]);
+      if (oversizedFaults) cycles.push([...stack, id]);
       return;
     }
     seen.add(id);
     stack.push(id);
     onStack.add(id);
-    for (const parent of edges.get(id) ?? []) {
+    for (const parent of readParents(id)) {
       if (onStack.has(parent)) {
         cycles.push(stack.slice(stack.indexOf(parent)));
       } else if (!settled.has(parent)) {
@@ -230,19 +249,15 @@ export function detectCycles(cards: readonly Card[]): string[][] {
     settled.add(id);
   };
 
-  for (const card of cards) {
-    if (!guardFaultIds.has(card.id) && !seen.has(card.id)) walk(card.id, 0);
+  for (const id of ids) {
+    if (!guardFaultIds.has(id) && !seen.has(id)) walk(id, 0);
   }
   return cycles;
 }
 
 /** Ids that sit on any cycle. What `cyclic` readiness keys on. */
 export function cyclicIds(cards: readonly Card[]): Set<string> {
-  const out = new Set<string>();
-  for (const cycle of detectCycles(cards)) {
-    for (const id of cycle) out.add(id);
-  }
-  return out;
+  return new Set(detectCycles(cards).flat());
 }
 
 /**
@@ -252,9 +267,15 @@ export function cyclicIds(cards: readonly Card[]): Set<string> {
  */
 export function dependencyDepth(cards: readonly Card[]): Record<string, number> {
   const edges = buildEdges(cards);
-  // Cycle members always get depth 0 so they never contribute misleading Gantt
-  // bars. Compute membership first, then skip cyclic nodes in the depth walk.
-  const cyclic = cyclicIds(cards);
+  const cyclic = new Set(cyclesInCardGraph(edges).flat());
+  return dependencyDepthFromGraph(edges.keys(), (id) => edges.get(id) ?? [], cyclic);
+}
+
+export function dependencyDepthFromGraph(
+  ids: Iterable<string>,
+  readParents: ReadTaskParents,
+  cyclic: ReadonlySet<string>,
+): Record<string, number> {
   const memo: Record<string, number> = {};
   const walk = (id: string, seen: Set<string>): number => {
     if (cyclic.has(id)) {
@@ -266,27 +287,31 @@ export function dependencyDepth(cards: readonly Card[]): Record<string, number> 
     if (seen.has(id) || seen.size >= TRAVERSAL_GUARD) return 0;
     seen.add(id);
     let depth = 0;
-    for (const parent of edges.get(id) ?? []) {
+    for (const parent of readParents(id)) {
       depth = Math.max(depth, walk(parent, seen) + 1);
     }
     seen.delete(id);
     memo[id] = depth;
     return depth;
   };
-  for (const card of cards) walk(card.id, new Set());
+  for (const id of ids) walk(id, new Set());
   return memo;
 }
 
 /** Every id upstream of this one, so a new edge can be checked before it closes a loop. */
 export function ancestorsOf(cards: readonly Card[], id: string): Set<string> {
   const edges = buildEdges(cards);
+  return ancestorsFromGraph(id, (parent) => edges.get(parent) ?? []);
+}
+
+export function ancestorsFromGraph(id: string, readParents: ReadTaskParents): Set<string> {
   const out = new Set<string>();
-  const queue = [...(edges.get(id) ?? [])];
+  const queue = [...(readParents(id))];
   while (queue.length > 0 && out.size < TRAVERSAL_GUARD) {
     const next = queue.shift() as string;
     if (out.has(next)) continue;
     out.add(next);
-    queue.push(...(edges.get(next) ?? []));
+    queue.push(...(readParents(next)));
   }
   return out;
 }

@@ -75,6 +75,44 @@ const LOADING_CREDENTIALS: VoiceCredentialStates = {
   OPENAI_API_KEY: { status: "loading" },
 };
 
+const LOADING_CATALOG = { status: "loading" } as const;
+
+function catalogReady(state: AsyncCatalog<ElevenLabsCatalogState | LocalVoiceCatalogState>): boolean {
+  return state.status === "ready";
+}
+
+function credentialsReady(states: VoiceCredentialStates): boolean {
+  return !Object.values(states).some((state) => state.status === "error");
+}
+
+function useVoiceSettingsResource<State>(
+  load: (request: typeof fetch, signal: AbortSignal) => Promise<State>,
+  loading: State,
+  isReady: (state: State) => boolean,
+  successMessage: string,
+  failureMessage: string,
+) {
+  const [state, setState] = useState(loading);
+  const active = useRef<AbortController | null>(null);
+  const cancel = useCallback(() => { active.current?.abort(); }, []);
+  const { announce } = useAnnouncer();
+  const refresh = useCallback(async (announceResult = false) => {
+    cancel();
+    const controller = new AbortController();
+    active.current = controller;
+    setState(loading);
+    const next = await load(fetch, controller.signal);
+    if (controller.signal.aborted) return;
+    setState(next);
+    if (announceResult) {
+      const ready = isReady(next);
+      announce(ready ? successMessage : failureMessage, ready ? "polite" : "assertive");
+    }
+  }, [announce, cancel, failureMessage, isReady, load, loading, successMessage]);
+
+  return { state, refresh, cancel };
+}
+
 function SettingsRow({
   label,
   controlId,
@@ -350,9 +388,20 @@ export function VoiceProviderSettings({
   const openAiAuditionHelpId = `${openAiAuditionId}-help`;
   const openAiPreviewErrorId = `${openAiAuditionId}-preview-error`;
 
-  const [credentials, setCredentials] = useState<VoiceCredentialStates>(LOADING_CREDENTIALS);
-  const [elevenCatalog, setElevenCatalog] = useState<AsyncCatalog<ElevenLabsCatalogState>>({ status: "loading" });
-  const [localCatalog, setLocalCatalog] = useState<AsyncCatalog<LocalVoiceCatalogState>>({ status: "loading" });
+  const { state: credentials, refresh: refreshCredentials, cancel: cancelCredentials } = useVoiceSettingsResource(
+    loadVoiceCredentialStates, LOADING_CREDENTIALS, credentialsReady,
+    "Voice credential status refreshed.", "Couldn’t refresh voice credential status.",
+  );
+  const { state: elevenCatalog, refresh: refreshElevenCatalog, cancel: cancelElevenCatalog } =
+    useVoiceSettingsResource<AsyncCatalog<ElevenLabsCatalogState>>(
+      loadElevenLabsCatalog, LOADING_CATALOG, catalogReady,
+      "ElevenLabs catalog refreshed.", "Couldn’t refresh the ElevenLabs catalog.",
+    );
+  const { state: localCatalog, refresh: refreshLocalCatalog, cancel: cancelLocalCatalog } =
+    useVoiceSettingsResource<AsyncCatalog<LocalVoiceCatalogState>>(
+      loadLocalVoiceCatalog, LOADING_CATALOG, catalogReady,
+      "Local voice catalog refreshed.", "Couldn’t refresh local voices.",
+    );
   const [auditionVoice, setAuditionVoice] = useState(OPENAI_REALTIME_VOICES[0].id);
   const {
     state: previewState,
@@ -361,68 +410,18 @@ export function VoiceProviderSettings({
     stop: stopPreview,
   } = useOpenAiVoicePreview(auditionVoice);
 
-  const credentialController = useRef<AbortController | null>(null);
-  const elevenController = useRef<AbortController | null>(null);
-  const localController = useRef<AbortController | null>(null);
-
-  const refreshCredentials = useCallback(async (announceResult = false) => {
-    credentialController.current?.abort();
-    const controller = new AbortController();
-    credentialController.current = controller;
-    setCredentials(LOADING_CREDENTIALS);
-    const next = await loadVoiceCredentialStates(fetch, controller.signal);
-    if (controller.signal.aborted) return;
-    setCredentials(next);
-    if (announceResult) {
-      const failed = Object.values(next).some((state) => state.status === "error");
-      announce(failed ? "Couldn’t refresh voice credential status." : "Voice credential status refreshed.", failed ? "assertive" : "polite");
-    }
-  }, [announce]);
-
-  const refreshElevenCatalog = useCallback(async (announceResult = false) => {
-    elevenController.current?.abort();
-    const controller = new AbortController();
-    elevenController.current = controller;
-    setElevenCatalog({ status: "loading" });
-    const next = await loadElevenLabsCatalog(fetch, controller.signal);
-    if (controller.signal.aborted) return;
-    setElevenCatalog(next);
-    if (announceResult) {
-      announce(
-        next.status === "ready" ? "ElevenLabs catalog refreshed." : "Couldn’t refresh the ElevenLabs catalog.",
-        next.status === "ready" ? "polite" : "assertive",
-      );
-    }
-  }, [announce]);
-
-  const refreshLocalCatalog = useCallback(async (announceResult = false) => {
-    localController.current?.abort();
-    const controller = new AbortController();
-    localController.current = controller;
-    setLocalCatalog({ status: "loading" });
-    const next = await loadLocalVoiceCatalog(fetch, controller.signal);
-    if (controller.signal.aborted) return;
-    setLocalCatalog(next);
-    if (announceResult) {
-      announce(
-        next.status === "ready" ? "Local voice catalog refreshed." : "Couldn’t refresh local voices.",
-        next.status === "ready" ? "polite" : "assertive",
-      );
-    }
-  }, [announce]);
-
   useEffect(() => {
     void refreshCredentials();
     void refreshElevenCatalog();
     return () => {
-      credentialController.current?.abort();
-      elevenController.current?.abort();
+      cancelCredentials();
+      cancelElevenCatalog();
     };
-  }, [refreshCredentials, refreshElevenCatalog]);
+  }, [cancelCredentials, cancelElevenCatalog, refreshCredentials, refreshElevenCatalog]);
 
   useEffect(() => {
     if (voice.defaultProvider !== "local") {
-      localController.current?.abort();
+      cancelLocalCatalog();
       return;
     }
     void refreshLocalCatalog();
@@ -430,13 +429,9 @@ export function VoiceProviderSettings({
     window.addEventListener("cave:voice-engines-refresh", refreshAfterEngineChange);
     return () => {
       window.removeEventListener("cave:voice-engines-refresh", refreshAfterEngineChange);
-      localController.current?.abort();
+      cancelLocalCatalog();
     };
-  }, [voice.defaultProvider, refreshLocalCatalog]);
-
-  useEffect(() => () => {
-    localController.current?.abort();
-  }, []);
+  }, [voice.defaultProvider, refreshLocalCatalog, cancelLocalCatalog]);
 
   const setProvider = (next: DefaultProviderValue) => {
     if (!next) {

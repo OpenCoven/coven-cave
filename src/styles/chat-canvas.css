@@ -950,9 +950,7 @@
   100% { box-shadow: 0 0 0 3px transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chat-canvas-add__skeleton { animation: none; }
-  .chat-canvas-card--new { animation: none; }
-  .chat-canvas-preview-backdrop { animation: none; }
+  .chat-canvas-add__skeleton, .chat-canvas-card--new, .chat-canvas-preview-backdrop { animation: none; }
   /* The hover reveal still appears — it carries meaning — it just stops
      travelling: no lift, no fade, no caret spin. */
   .chat-canvas-card,

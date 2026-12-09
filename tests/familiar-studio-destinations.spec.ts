@@ -206,7 +206,7 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(section).toBeVisible();
   await settings.locator(".familiar-tab__settings-body").evaluate(element => { element.scrollTop = 0; });
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;
@@ -220,6 +220,10 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
     expect(narrow!.x + narrow!.width).toBeLessThanOrEqual(391);
     await page.screenshot({ path: test.info().outputPath(`settings-phone-${theme}-${mode}.png`), animations: "disabled" });
   }
+  // Five tabs can be wider than the pane (#6731): the strip scrolls and keeps
+  // the selected tab in view rather than clipping it.
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect(page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true })).toBeInViewport({ ratio: 0.99 });
   // Tabs use manual activation: resizing must not hide keyboard focus while
   // the user explores a destination that has not been selected yet.
   const familiarTabs = page.getByRole("tablist", { name: "Familiar sections" });

@@ -937,7 +937,7 @@ test("blog directions keep keyboard focus and submit all editorial choices", asy
   await expect(config.getByRole("button", { name: /Generate Blog/ })).toBeDisabled();
   await expect(config.getByRole("alert")).toContainText("5,000");
   await config.getByLabel("Directions (optional)", { exact: true }).fill("Keep citations.");
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;

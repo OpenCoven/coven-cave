@@ -1,3 +1,4 @@
+import { asciiSlug } from "@/lib/ascii-slug";
 import { NextRequest, NextResponse } from "next/server";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -378,16 +379,7 @@ async function listBranches(repoRoot: TrustedRepoRoot) {
 /** Server-generated, shell-safe feature branch name derived from the commit
  *  message. `cave/<slug>-<base36-stamp>` — never client-controlled. */
 function featureBranchName(message: string, nowMs: number): string {
-  const slug = message
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    // Trim leading/trailing dashes with anchored single-char replaces.
-    // The collapse above already reduces any run of separators to a single
-    // "-", so a linear-time trim suffices and avoids the polynomial-ReDoS
-    // backtracking of `/^-+|-+$/g` on attacker-influenced input.
-    .replace(/^-/, "")
-    .replace(/-$/, "")
-    .slice(0, 32) || "changes";
+  const slug = asciiSlug(message).slice(0, 32) || "changes";
   return `cave/${slug}-${nowMs.toString(36)}`;
 }
 

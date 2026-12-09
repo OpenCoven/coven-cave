@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { useFocusTrap } from "@/lib/use-focus-trap";
-import { pluginBadgeState, type MarketplacePlugin } from "@/lib/marketplace-catalog";
+import { pluginBadgeState, pluginKindPresentation, type MarketplacePlugin } from "@/lib/marketplace-catalog";
 import { openExternalUrl } from "@/lib/open-external";
 import { promptIconName } from "@/components/prompt-snippets-modal";
 import type { PromptOption } from "@/lib/slash-prompt";
@@ -56,22 +56,6 @@ type Props = {
    *  editing (docs/craft-ux.md F5). */
   onAdjustRoles?: (seed: CraftDrawerSeed) => void;
 };
-
-function kindIcon(kind: MarketplacePlugin["kind"]) {
-  if (kind === "knowledge-pack") return "ph:books";
-  if (kind === "mcp") return "ph:plug-bold";
-  if (kind === "api") return "ph:cloud-bold";
-  if (kind === "prompt") return "ph:chat-centered-text";
-  return "ph:sparkle-bold";
-}
-
-function kindLabel(kind: MarketplacePlugin["kind"]) {
-  if (kind === "knowledge-pack") return "Knowledge pack";
-  if (kind === "mcp") return "MCP server";
-  if (kind === "api") return "API";
-  if (kind === "prompt") return "Prompt pack";
-  return "Skill";
-}
 
 function detailDecisionItems(plugin: MarketplacePlugin) {
   if (plugin.unlisted) {
@@ -285,23 +269,16 @@ function DraftCraftDetail({
     },
   }), [craft, plugin, prompts.length, skills.length, workflows.length]);
 
-  const refineInChat = useCallback(() => {
+  const openDraftChat = useCallback((
+    buildPrompt: (input: CraftDraftBriefInput) => string,
+    announcement: string,
+  ) => {
     window.dispatchEvent(
       new CustomEvent("cave:agents-new-chat", {
-        detail: { initialPrompt: buildCraftRefinePrompt(briefInput()) },
+        detail: { initialPrompt: buildPrompt(briefInput()) },
       }),
     );
-    announce("Opened a chat to refine this draft.", "polite");
-    onClose();
-  }, [announce, briefInput, onClose]);
-
-  const prepareForCatalog = useCallback(() => {
-    window.dispatchEvent(
-      new CustomEvent("cave:agents-new-chat", {
-        detail: { initialPrompt: buildCraftPublishPrompt(briefInput()) },
-      }),
-    );
-    announce("Opened a chat to prepare the catalog PR.", "polite");
+    announce(announcement, "polite");
     onClose();
   }, [announce, briefInput, onClose]);
 
@@ -423,7 +400,7 @@ function DraftCraftDetail({
             variant="secondary"
             size="sm"
             leadingIcon="ph:chat-circle-dots"
-            onClick={refineInChat}
+            onClick={() => openDraftChat(buildCraftRefinePrompt, "Opened a chat to refine this draft.")}
             title="Open a chat where a familiar adjusts the bundle (recreate-and-replace)"
           >
             Refine in chat
@@ -432,7 +409,7 @@ function DraftCraftDetail({
             variant="ghost"
             size="sm"
             leadingIcon="ph:git-pull-request"
-            onClick={prepareForCatalog}
+            onClick={() => openDraftChat(buildCraftPublishPrompt, "Opened a chat to prepare the catalog PR.")}
             title="Open a chat that prepares the human-reviewed catalog PR"
           >
             Prepare for catalog
@@ -493,6 +470,8 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
     [onClose],
   );
   const state = plugin.unlisted ? "added" : pluginBadgeState(plugin);
+  const kind = pluginKindPresentation(plugin.kind, "detail");
+  const kindLabel = plugin.unlisted ? "Installed item" : kind.label;
   const decisionItems = detailDecisionItems(plugin);
   return (
     <DrawerLayer onClose={onClose}>
@@ -544,8 +523,8 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
 
         <div className="flex flex-wrap gap-2 text-[length:var(--text-xs)] text-[var(--text-muted)]">
           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2 py-0.5">
-            <Icon name={kindIcon(plugin.kind)} width={11} aria-hidden />{" "}
-            {plugin.unlisted ? "Installed item" : kindLabel(plugin.kind)}
+            <Icon name={kind.icon} width={11} aria-hidden />{" "}
+            {kindLabel}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2 py-0.5">
             <Icon name={plugin.unlisted ? "ph:folder-open" : "ph:seal-check"} width={11} aria-hidden />{" "}

@@ -262,8 +262,18 @@ test("dismissing a reflection error leaves the active conversation and draft int
   await expect(main.getByText("Show response output", { exact: true })).toBeVisible({ timeout: 30_000 });
   const composer = main.getByRole("textbox", { name: "Message", exact: true });
   await composer.fill("Keep this draft");
-  await main.getByRole("button", { name: "Session options" }).click();
-  await page.getByRole("menuitem", { name: "Reflect on this thread" }).click();
+  const options = main.getByRole("button", { name: "Session options", exact: true });
+  await options.press("ArrowDown");
+  const menu = page.getByRole("menu", { name: "Chat options", exact: true });
+  const items = menu.getByRole("menuitem").or(menu.getByRole("menuitemcheckbox"));
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(items.last()).toBeFocused();
+  await menu.getByRole("menuitem", { name: "Reflect on this thread" }).click();
   const alert = main.getByRole("alert").filter({ hasText: "chat bridge 503" });
   await expect(alert).toBeVisible();
   if (isMobile && originalViewport) await page.setViewportSize(originalViewport);
@@ -491,7 +501,7 @@ test(`${surface}: Run activity keeps the execution record compact and keyboard r
   })).toBe(true);
 
   await dialog.screenshot({ path: testInfo.outputPath(`${surface}-run-skills-320.png`) });
-  for (const appearance of [{ mode: "light", theme: "" }, { mode: "dark", theme: "tide" }]) {
+  for (const appearance of [{ mode: "light", theme: "" }, { mode: "dark", theme: "claymorphism" }]) {
     await page.locator("html").evaluate((element, { mode, theme }) => {
       element.dataset.mode = mode;
       if (theme) element.dataset.theme = theme;

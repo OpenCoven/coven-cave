@@ -13,7 +13,7 @@ describe("user-profile client store", () => {
     assert.match(source, /getServerSnapshot = \(\) => null/);
   });
   it("cross-window sync uses a BroadcastChannel and re-fetches on message", () => {
-    assert.match(source, /BroadcastChannel/);
+    assert.match(source, /createStoreBroadcast/);
     assert.match(source, /cave:user-profile/);
   });
   it("saves commit to memory only after a 2xx (persist-first)", () => {

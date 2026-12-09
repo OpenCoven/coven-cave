@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { pluginKindPresentation } from "../../lib/marketplace-catalog.ts";
 
 const view = await readFile(new URL("../marketplace-view.tsx", import.meta.url), "utf8");
 const model = await readFile(new URL("./marketplace-view-model.ts", import.meta.url), "utf8");
@@ -12,8 +13,8 @@ const css = await readFile(new URL("../../styles/globals/surface-marketplace.css
 const marketplaceRoute = await readFile(new URL("../../app/api/marketplace/route.ts", import.meta.url), "utf8");
 
 assert.match(model, /\{ id: "crafts", label: "Crafts"/, "Crafts is a first-class Marketplace section");
-assert.match(model, /\{ id: "craft", label: "Crafts" \}/, "Browse can filter catalog entries by Craft kind");
-assert.match(model, /\{ id: "knowledge-pack", label: "Knowledge packs" \}/, "Browse can filter catalog entries by Knowledge pack kind");
+assert.match(view, /filterPlugins\(plugins, \{ query, kind: "craft" \}\)/, "the Crafts section filters the catalog by Craft kind");
+assert.match(view, /categories\.map\(\(cat\) => [\s\S]*?onClick=\{\(\) => selectCategory\(cat\)\}/, "Yours exposes catalog categories through the live rail");
 assert.match(view, /id="marketplace-panel-crafts"/, "Crafts section has a labelled tabpanel");
 assert.match(view, /onChange=\{selectSectionTracked\}/, "the section tabs route between Yours, Crafts, Skills, and Build, recording a history entry");
 assert.match(view, /Familiar[\s\S]*Role[\s\S]*Craft[\s\S]*Capabilities/, "Crafts section explains the loadout hierarchy");
@@ -32,8 +33,9 @@ assert.match(marketplaceRoute, /selectOwnedMarketplacePlugins/, "published Craft
 assert.match(card, /plugin\.kind === "craft"[\s\S]*onOpen\(plugin\.id\)/, "Craft card actions open preview before installation");
 assert.match(card, /state === "added" \? "Manage" : "Preview"/, "Craft cards use explicit Preview and Manage states");
 assert.match(card, /plugin\.draft[\s\S]*"Draft"/, "local draft Crafts have a distinct card state");
-assert.match(card, /kind === "craft"[\s\S]*"Craft"/, "Craft cards have a distinct kind label");
-assert.match(card, /kind === "knowledge-pack"[\s\S]*"Knowledge pack"/, "Knowledge pack cards have a distinct kind label");
+assert.match(card, /const kind = pluginKindPresentation\(plugin\.kind, "card"\);\s*const kindLabel = plugin\.unlisted \? "Installed item" : kind\.label;/, "published cards render the shared kind label");
+assert.equal(pluginKindPresentation("craft", "card").label, "Craft");
+assert.equal(pluginKindPresentation("knowledge-pack", "card").label, "Knowledge pack");
 assert.match(createDrawer, /<DrawerLayer onClose=\{onClose\}>/, "Craft authoring uses the shared modal layer");
 assert.match(createDrawer, /className="craft-create-drawer__header"/, "Craft create drawer header layout stays on semantic hooks");
 assert.match(createDrawer, /className="craft-create-drawer__actions"/, "Craft create drawer footer actions stay on semantic hooks");

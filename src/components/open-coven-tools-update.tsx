@@ -1,5 +1,6 @@
 "use client";
 
+import { readStoredValue, writeStoredValue } from "@/lib/local-json-storage";
 import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -232,21 +233,11 @@ function installResultFromCompletion(
 }
 
 function dismissedToolBanner(tools: ToolStatus[]): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(TOOL_DISMISS_KEY(tools)) === "1";
-  } catch {
-    return false;
-  }
+  return readStoredValue(TOOL_DISMISS_KEY(tools)) === "1";
 }
 
 function dismissToolBanner(tools: ToolStatus[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(TOOL_DISMISS_KEY(tools), "1");
-  } catch {
-    /* private mode */
-  }
+  writeStoredValue(TOOL_DISMISS_KEY(tools), "1");
 }
 
 function buildDiagnosticsText({

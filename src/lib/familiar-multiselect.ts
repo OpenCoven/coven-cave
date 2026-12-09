@@ -1,6 +1,8 @@
 // Pure selection logic for the automation familiar filter / picker. The empty
 // set is the canonical "All" state. No React — unit-tested in isolation.
 
+import { toggleSetMember } from "./toggle-set-member.ts";
+
 /**
  * Plain click (`multi=false`) selects only `id`. ⌘/Ctrl click (`multi=true`)
  * toggles `id` in/out of the current set; emptying the set returns the "All"
@@ -12,10 +14,7 @@ export function toggleFamiliarSelection(
   multi: boolean,
 ): Set<string> {
   if (!multi) return new Set([id]);
-  const next = new Set(current);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  return next;
+  return toggleSetMember(current, id);
 }
 
 /** The canonical "All" selection (empty set). */

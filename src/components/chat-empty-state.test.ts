@@ -185,9 +185,7 @@ test("task-aware styles use semantic tokens and respect reduced motion", () => {
     /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.cave-chat-empty-task-skeleton \{[\s\S]*?animation: none/,
     "skeleton pulse is disabled under reduced motion",
   );
-  assert.doesNotMatch(
-    styles.match(/\.cave-chat-empty-task[\s\S]*?\.cave-chat-empty-recent-time \{[\s\S]*?\}/)?.[0] ?? "",
-    /#[0-9a-fA-F]{3,8}\b/,
-    "task-aware section styles stay on semantic tokens — no hardcoded hex",
-  );
+  const taskRules = styles.match(/^[^{}\n]*\.cave-chat-empty-(?:task|work|retry)[^{}]*\{[^{}]*\}/gm) ?? [];
+  assert.ok(taskRules.length > 0, "the linked task and task tile rules are loaded");
+  assert.doesNotMatch(taskRules.join("\n"), /#[0-9a-fA-F]{3,8}\b/, "task styles use semantic colors");
 });

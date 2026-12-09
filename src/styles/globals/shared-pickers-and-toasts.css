@@ -284,5 +284,27 @@
 }
 
 .ui-save-toast {
-  bottom: calc(var(--space-5) + var(--space-12));
+  bottom: calc(var(--space-5) + var(--space-12) + env(safe-area-inset-bottom, 0px));
+  width: max-content;
+  min-width: 0;
+  max-width: min(26rem, calc(100% - var(--space-8)));
+  border-color: var(--border-hairline);
+  border-radius: var(--radius-pill);
+}
+
+.ui-save-toast .ui-undo-toast__content {
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+}
+
+.ui-save-toast .ui-undo-toast__label {
+  color: var(--text-primary);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ui-save-toast .ui-undo-toast__dismiss {
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: 0;
+  border-radius: var(--radius-pill);
 }

@@ -3,6 +3,7 @@
 import "@/styles/cave-composer.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useOutsidePress } from "@/lib/use-outside-press";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import { Icon } from "@/lib/icon";
 import type { Card } from "@/lib/cave-board-types";
@@ -60,19 +61,13 @@ export function TaskLinkPicker({
     };
   }, []);
 
+  useOutsidePress(ref, onClose, { target: "document" });
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   const results = useMemo(() => {

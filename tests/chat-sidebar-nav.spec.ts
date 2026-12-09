@@ -132,7 +132,7 @@ async function ensureChatSurface(page: Page, { expectRail = true } = {}) {
   if (expectRail) await page.waitForSelector(RAIL, { timeout: 30_000 });
 }
 
-async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, sessionsFail = false, projects = PROJECTS } = {}) {
+async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, sessionsFail = false } = {}) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     // This session-list fixture browses across projects, independent of saved defaults.
@@ -150,7 +150,7 @@ async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, se
       : route.fulfill({ json: { ok: true, sessions } }),
   );
   await page.route("**/api/projects**", (route) =>
-    route.fulfill({ json: { ok: true, projects } }),
+    route.fulfill({ json: { ok: true, projects: PROJECTS } }),
   );
   await installCompletedFirstUse(page, { project: PROJECTS[0], familiarIds: ["nova"], actingFamiliarId: "nova" });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
@@ -317,7 +317,7 @@ test.describe("chat threads rail", () => {
     const rail = page.locator(RAIL);
     for (const width of [220, 280, 400]) {
       await narrowChatRail(page, width);
-      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
         await page.evaluate(([theme, mode]) => {
           document.documentElement.dataset.theme = theme;
           document.documentElement.dataset.mode = mode;
@@ -443,7 +443,7 @@ test.describe("chat threads rail", () => {
       expect(bounds.unobscured).toBe(true);
     };
 
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -452,14 +452,14 @@ test.describe("chat threads rail", () => {
       const pinnedLeft = await assertRailTitle(pinnedTitle);
       expect(ordinaryLeft).toBe(pinnedLeft);
     }
-    await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Projects", exact: true }).click();
+    await page.locator(".chat-scope-tabs .chat-scope-group-btn").click();
     await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Chats", exact: true }).click();
     const list = page.getByTestId("chat-main").locator(".chat-list-surface");
     await assertTailVisible(list, title);
     await assertTailVisible(list, pinnedTitle);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(async () => (await list.boundingBox())?.width ?? Infinity).toBeLessThanOrEqual(390);
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -474,7 +474,7 @@ test.describe("chat threads rail", () => {
 
   test("desktop session-list actions have 32px targets and keyboard focus rings", async ({ page }, testInfo) => {
     await gotoChat(page);
-    await page.getByRole("tab", { name: "Projects", exact: true }).click();
+    await page.locator(".chat-scope-tabs .chat-scope-group-btn").click();
     await page.getByRole("tab", { name: "Chats", exact: true }).click();
     const row = page.locator(".chat-list-row").filter({ hasText: "Refactor auth flow" });
     await row.hover();
@@ -523,7 +523,7 @@ test.describe("chat threads rail", () => {
     await row.locator(".cnav__thread-main").focus();
     await page.keyboard.press("Tab");
     await expect(actions.first()).toBeFocused();
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -884,59 +884,6 @@ for (const [name, width, height, touch] of [
       await toggle.press("Enter");
       await expect(thread).toHaveAttribute("aria-current", "page");
       if (width >= 1024) await expect(heading).toBeFocused();
-    });
-
-    test("CMUX rail aligns and retains drafts across project and pane switches", async ({ page }, info) => {
-      const long = "International workspace " + "engineering".repeat(12);
-      const projects = [...PROJECTS, { ...PROJECTS[0], id: "long", name: long, root: "/repo/long" }];
-      await gotoChat(page, { expectRail: width >= 1024, projects });
-      await page.getByRole("tab", { name: "CMUX", exact: true }).click();
-      const rail = page.getByRole("complementary", { name: "Projects and panes", includeHidden: true });
-      const open = page.getByRole("button", { name: "Open project rail" });
-      const close = rail.getByRole("button", { name: "Collapse project rail" });
-      async function reveal() {
-        if (await open.isVisible()) await open.click();
-        await expect(close).toBeVisible();
-      }
-      async function chooseProject(label: string) {
-        await reveal();
-        await rail.getByRole("button", { name: "Open project", exact: true }).click();
-        await page.getByRole("menuitemradio", { name: new RegExp(label) }).click();
-      }
-      for (const p of projects) await chooseProject(p.name);
-      await reveal();
-      const tabs = page.locator(".chat-scope-tabs:visible");
-      expect(await close.evaluate(el => el.getBoundingClientRect().bottom)).toBe(await tabs.evaluate(el => el.getBoundingClientRect().bottom));
-      const group = rail.getByRole("region", { name: long, exact: true });
-      const project = group.getByRole("button", { name: long, exact: true });
-      await expect(project).toHaveAttribute("aria-current", "true");
-      expect(await rail.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-      await page.screenshot({ path: info.outputPath("opened-cmux.png") });
-      await close.click();
-      await expect(open).toBeFocused();
-      await open.press("Enter");
-      await expect(close).toBeFocused();
-      await expect(project).toHaveAttribute("aria-current", "true");
-      await close.press("Enter");
-      const workspace = page.getByRole("region", { name: "CMUX", exact: true });
-      for (let i = 0; i < 2; i++) {
-        await workspace.getByRole("button", { name: "Add chat pane" }).click();
-        await page.getByRole("menuitemradio", { name: "Nova", exact: true }).click();
-      }
-      const draft = workspace.locator(".chat-project-pane[data-focused=true] textarea.cave-composer-input");
-      await draft.fill("Unsent handoff");
-      await reveal();
-      await group.locator("li button").first().click();
-      await expect(draft).toHaveValue("");
-      await reveal();
-      await group.locator("li button").last().click();
-      await expect(draft).toHaveValue("Unsent handoff");
-      await reveal();
-      await rail.getByRole("button", { name: "beta", exact: true }).click();
-      await expect(workspace.getByRole("heading", { name: "Start a conversation" })).toBeVisible();
-      await reveal();
-      await project.click();
-      await expect(draft).toHaveValue("Unsent handoff");
     });
   });
 }

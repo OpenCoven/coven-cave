@@ -476,7 +476,7 @@ test("Group surface follows the design handoff: SurfaceRail covens + details dra
   // commit on blur through the same saveGroups path — they moved out of a
   // strip above the transcript and into the toggled inspector, so the
   // transcript no longer pays vertical space for fields read rarely.
-  assert.match(view, /setGroupDetails\(group, patch, nowIso\(\)\)/, "details commits go through the pure helper");
+  assert.match(view, /onCommitDetails=\{\(patch\) => commitGroupText\(patch, "Coven details saved\."\)\}/, "the inspector uses the shared commit path and details announcement");
   assert.match(view, /if \(next === group\) return;/, "an untouched blur neither persists nor reorders the rail");
   assert.match(inspector, /placeholder="What is this coven about\?"/, "subject field uses the handoff placeholder");
   assert.match(
@@ -511,8 +511,8 @@ test("Group chat shows a shared, editable topic and goal (cave-o1za)", () => {
   // The brief lives on the local group model and commits on blur through the
   // same saveGroups path as every other group mutation, with the same no-op
   // guard so an untouched blur neither persists nor reorders the rail.
-  assert.match(view, /setGroupTopicGoal\(group, patch, nowIso\(\)\)/, "topic/goal commits route through the pure helper");
-  assert.match(view, /announce\("Conversation brief saved\."\)/, "a topic/goal commit is announced");
+  assert.match(view, /setGroupText\(group, patch, nowIso\(\)\)/, "text commits route through the pure helper");
+  assert.match(view, /commitGroupText\(\{ topic: event\.target\.value \}, "Conversation brief saved\."\)/, "the brief retains its announcement");
   // Two always-visible, labelled fields in the surface (not the inspector).
   assert.match(view, /className="coven-tab__brief"/, "the shared brief strip renders in the group surface");
   assert.match(view, /placeholder="Add a shared topic…"/, "topic field uses an intent-forward placeholder");
@@ -782,4 +782,16 @@ test("coven bubbles strip attention markers before next-paths/delegations/Messag
     /visibleText\.trim\(\) \? \([\s\S]{0,400}<MessageBubble[\s\S]{0,200}content=\{visibleText\}/,
     "MessageBubble renders only after attention/next-paths/delegations have all been stripped",
   );
+});
+
+test("a reader denied a shared room stops its streams so late events can't refill it (#6700)", () => {
+  const drop = view.match(/function dropDeniedRoom\(roomId: string\) \{[\s\S]*?\n    \}/)?.[0] ?? "";
+  assert.ok(drop, "the refresh loop has one denial path");
+  assert.match(drop, /run\.groupId !== roomId/, "only this room's runs are stopped");
+  assert.match(drop, /run\.controller\.abort\(\)/, "each of the room's reply streams is aborted");
+  assert.match(drop, /runScopeRef\.current \+= 1/, "late events from the old scope become no-ops");
+  assert.match(drop, /setTranscript\(\[\]\)/, "the transcript is cleared");
+  assert.equal((view.match(/dropDeniedRoom\(activeId\)/g) ?? []).length, 2, "both access-denied paths use it");
+  assert.match(view, /if \(scopeId !== runScopeRef\.current\) return;\s*updateReply\(reply\.id, fn\);/,
+    "stream updates check the run scope before touching the transcript");
 });

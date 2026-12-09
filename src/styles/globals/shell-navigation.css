@@ -111,30 +111,12 @@
   background: var(--ring-focus);
 }
 
-/* The rail's THREE geometry constants. Both sections read them; neither
-   declares its own, so the header cannot sit at a different inset per
-   section (it used to: 6px in Home, 10px in Chat).
-
-   They also make the collapsed 56px rail and the expanded panel share ONE icon
-   column, which is what issue 4351 is about: hovering the rail peeks the panel
-   open, and every control used to slide 8px right because the rail centres its
-   squares while the panel left-aligns its rows. The three values are not free —
-   they solve for the same icon centre in both states:
-
-     rail  icon centre = --space-2 + (56 - 2*--space-2 - --rail-control)/2
-                         + --rail-control/2          = 8 + 4 + 16 = 28px
-     panel icon centre = --space-2 + --rail-pad + --rail-lead + --icon-md/2
-                                                     = 8 + 4 + 8 + 8  = 28px
-
-   so --rail-pad === (56 - 2*--space-2 - --rail-control)/2. Change one and the
-   column splits again; sidebar-rail-header.test.ts pins the constants and
-   tests/sidebar-rail-peek-parity.spec.ts measures the rendered result.
-   Design note: docs/superpowers/specs/2026-08-14-siderail-rail-peek-parity-design.md */
+/* Shared geometry keeps the sidebar header and destination rows aligned. */
 .shell-nav {
   --rail-pad: 4px;
   /* Leading padding inside an expanded control, before its icon. */
   --rail-lead: 8px;
-  /* The collapsed rail's square control box — one size for every control. */
+  /* Shared control height for the navigation and its header. */
   --rail-control: 32px;
   padding: var(--space-3) var(--space-2);
   display: flex;
@@ -149,20 +131,16 @@
    cards floating on the shell floor. The navigation sits INSET around the
    content — a tokenized margin, rounded corners, the same hairline border, and
    the same restrained elevation as the detail card — instead of flush
-   edge-to-edge. The collapsed rail stays flush and square (see the rail guard
-   in shell-inset-layout.test.ts). */
+   edge-to-edge. */
 @media (min-width: 1024px) {
-  .shell-nav-panel > .shell-nav:not(.shell-nav--rail) {
+  .shell-nav-panel > .shell-nav {
+    flex: 1 1 auto;
+    width: 100%;
     margin: var(--space-2);
     border: 1px solid var(--border-hairline);
     border-radius: var(--radius-panel);
     box-shadow: 0 14px 36px -28px var(--shadow-color);
     overflow-x: hidden;
-  }
-
-  .shell-nav-panel > .shell-nav:not(.shell-nav--rail, .shell-nav--peek) {
-    flex: 1 1 auto;
-    width: 100%;
   }
 
   .shell-detail-panel {
@@ -179,64 +157,6 @@
     box-shadow: 0 14px 36px -28px var(--shadow-color);
     overflow-x: hidden;
   }
-}
-/* Peel-reveal (cave-3vgd): progressive-enhancement page-curl around the
-   detail pane, revealing the sidebar when the collapsed rail is armed.
-   Plain mode (every browser without experimental HTML-in-canvas, and any
-   reduced-motion user) renders no wrapper elements at all, keeping the
-   `.shell-detail > .cave-mode-fade` direct-child contracts intact. Live mode
-   becomes the box the vendored Peel canvases fill; .shell-peel-scroll
-   reproduces .shell-detail's scroll contract because the vendor's content
-   wrapper is overflow: hidden. The under sheet is opaque (--bg-raised) and
-   232px wide to hand off seamlessly into the .shell-nav--peek overlay. */
-.shell-peel-reveal--live {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-}
-.shell-peel-reveal--live .shell-peel-fill {
-  height: 100%;
-}
-.shell-peel-reveal--live .shell-peel-scroll {
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-}
-.shell-peel-under {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 232px;
-  background: var(--bg-raised);
-  border-right: 1px solid var(--border-hairline);
-}
-
-/* Code sidebar collapsed rail — when the nav panel collapses to the 56px rail,
-   show a vertical "Sessions" label instead of a bare clipped icon (mirrors the
-   comux Details/Preview rails). The full sidebar is hidden; the rail reopens the
-   panel on click. The peek overlay drops the `--rail` class, so the full sidebar
-   still shows on hover. */
-.code-sidebar__rail {
-  display: none;
-}
-.shell-nav--rail .code-sidebar__rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  height: 100%;
-  padding: var(--space-3) 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: color 0.13s ease, background 0.13s ease;
-}
-.shell-nav--rail .code-sidebar__rail:hover {
-  color: var(--text-primary);
-  background: color-mix(in oklch, var(--bg-hover) 60%, transparent);
 }
 
 /* ══ Conversation navigator — shared world-class UI for the Chat + Code left
@@ -1197,8 +1117,7 @@
 
 .right-chat .home-dash__board-head,
 .right-chat .home-dash__composer-trail,
-.right-chat .cave-sf,
-.right-chat .home-dash__work-empty {
+.right-chat .cave-sf {
   display: none;
 }
 

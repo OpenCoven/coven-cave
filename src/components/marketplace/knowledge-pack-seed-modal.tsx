@@ -1,5 +1,6 @@
 "use client";
 
+import { setMemberPresence } from "@/lib/toggle-set-member";
 import { useEffect, useMemo, useState } from "react";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { Input } from "@opencoven/ui/components/ui/input";
@@ -99,12 +100,7 @@ export function KnowledgePackSeedModal({ open, manifest, alreadyInstalled, onClo
   const canConfirm = !busy && (target === "vault" || Boolean(selectedProject)) && !subfolderError;
 
   const toggleSkill = (skillId: string, checked: boolean) => {
-    setSelectedSkills((current) => {
-      const next = new Set(current);
-      if (checked) next.add(skillId);
-      else next.delete(skillId);
-      return next;
-    });
+    setSelectedSkills((current) => setMemberPresence(current, skillId, checked));
   };
 
   const confirm = async () => {

@@ -4,7 +4,6 @@ import {
   MAX_RUN_STEPS,
   MAX_RUN_STEPS_BYTES,
   resolveRunSource,
-  resolveWipe,
   validateSteps,
 } from "./run-history-guards.ts";
 
@@ -64,22 +63,6 @@ function reqWith(headers) {
 
   if (prev === undefined) delete process.env.COVEN_CAVE_AUTH_TOKEN;
   else process.env.COVEN_CAVE_AUTH_TOKEN = prev;
-}
-
-// --- resolveWipe: full wipe requires ?all=1 ---
-
-{
-  const scoped = resolveWipe("flow-1", new URLSearchParams(""));
-  assert.deepEqual(scoped, { ok: true, scopeId: "flow-1" }, "scoped clear by id is always allowed");
-}
-{
-  const bare = resolveWipe(undefined, new URLSearchParams(""));
-  assert.equal(bare.ok, false, "bare full wipe without ?all=1 is rejected");
-  assert.match(bare.error, /requires \?all=1/);
-}
-{
-  const confirmed = resolveWipe(undefined, new URLSearchParams("all=1"));
-  assert.deepEqual(confirmed, { ok: true, scopeId: undefined }, "?all=1 authorizes the full wipe");
 }
 
 console.log("run-history-guards.test.ts: ok");

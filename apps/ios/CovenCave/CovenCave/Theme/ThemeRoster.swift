@@ -49,12 +49,10 @@ struct ThemeOption: Identifiable, Equatable {
 }
 
 enum ThemeRoster {
-    /// All 12 desktop presets, in the desktop's roster order.
+    /// All 7 desktop presets, in the desktop's roster order.
     static let all: [ThemeOption] = [
         .init("coven", "Coven", "Lavender-inked grimoire. The house default.",
               accentDark: "#9a8ecd", accentLight: "#6F62A8", bgDark: "#08060f", bgLight: "#f7f5fe"),
-        .init("tide", "Tide", "Moontide blue. Cold, deliberate, underwater.",
-              accentDark: "#5FB0FF", accentLight: "#2E6FC9", bgDark: "#00040d", bgLight: "#eaf7ff"),
         .init("ember", "Vintage Paper", "Sun-faded folio. Warm tan ink on aged paper.",
               accentDark: "#c0a080", accentLight: "#a67c52", bgDark: "#2d2621", bgLight: "#f5f1e6"),
         .init("slate", "Slate", "Ink-and-bone monochrome. No colour. No mercy.",
@@ -67,14 +65,6 @@ enum ThemeRoster {
               accentDark: "#d97757", accentLight: "#c96442", bgDark: "#262624", bgLight: "#faf9f5"),
         .init("codex", "Codex", "Codex black. Void-dark monochrome.",
               accentDark: "#ececec", accentLight: "#0d0d0d", bgDark: "#0d0d0d", bgLight: "#ffffff"),
-        .init("pastel-dreams", "Pastel Dreams", "Soft violet pastels, lifted surfaces.",
-              accentDark: "#c0aafd", accentLight: "#9377e6", bgDark: "#1c1917", bgLight: "#f7f3f9"),
-        .init("snow", "Snow", "First-snow hush. Powder-blue over midnight ice.",
-              accentDark: "#4aade5", accentLight: "#1b6ca8", bgDark: "#03152d", bgLight: "#f8fafc"),
-        .init("contrast", "High Contrast", "Maximum-legibility ward. Nothing whispered.",
-              accentDark: "#ffd60a", accentLight: "#0f62fe", bgDark: "#000000", bgLight: "#ffffff"),
-        .init("solstice", "Solstice", "Midsummer gold leaf on long shadow.",
-              accentDark: "#e3b341", accentLight: "#7a5c00", bgDark: "#0e0903", bgLight: "#fbf7eb"),
     ]
 
     /// Look up a theme by id, for resolving the published `themeId` to a name.

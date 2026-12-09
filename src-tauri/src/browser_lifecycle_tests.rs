@@ -400,6 +400,10 @@ fn browser_bounds_are_finite_and_contained_in_the_client() {
     );
     assert!(browser_bounds_within_client(1000.0, 700.0, f64::NAN, 0.0, 100.0, 100.0,).is_err());
     assert!(browser_bounds_within_client(f64::INFINITY, 700.0, 0.0, 0.0, 100.0, 100.0,).is_err());
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert!(BrowserBoundsIntent::checked(1, 0.0, 0.0, value, 100.0).is_err());
+        assert!(offscreen_browser_position(1000.0, 700.0, 100.0, value).is_err());
+    }
 }
 
 #[test]

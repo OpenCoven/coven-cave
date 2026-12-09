@@ -1,16 +1,10 @@
 import assert from "node:assert/strict";
 import { createTerminalPtyLifetime } from "./terminal-pty-lifetime.ts";
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => { resolve = done; });
-  return { promise, resolve };
-}
-
 // The same ordering applies to native pty_start and the WS connect handshake.
 for (const transport of ["native", "websocket"]) {
   const lifetime = createTerminalPtyLifetime("auth", true);
-  const pending = deferred();
+  const pending = Promise.withResolvers<void>();
   let running = false;
   let stops = 0;
   const start = lifetime.run(async () => { await pending.promise; running = true; }, () => { running = false; stops++; });
@@ -57,7 +51,7 @@ for (const transport of ["native", "websocket"]) {
   let stops = 0;
   const stop = () => { stops++; };
   await lifetime.run(async () => {}, stop);
-  const pending = deferred();
+  const pending = Promise.withResolvers<void>();
   const reconnect = lifetime.run(() => pending.promise, stop);
   lifetime.dispose();
   assert.equal(stops, 0, "close must not detach a pending reconnect before its kill frame can be sent");

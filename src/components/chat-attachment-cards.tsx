@@ -5,11 +5,12 @@ import { ImageCarousel } from "@/components/image-carousel";
 import { MarkdownReaderBlock } from "@/components/document-reader-markdown";
 import { AuthedImage } from "@/components/ui/authed-image";
 import { useAuthedImageState } from "@/lib/authed-image";
-import { attachmentIcon, attachmentMediaKind, chatAttachmentSrc, type ChatAttachment } from "@/lib/chat-attachments";
+import { attachmentIcon, attachmentMediaKind, chatAttachmentSrc, formatAttachmentBytes, type ChatAttachment } from "@/lib/chat-attachments";
 import { parseMarkdownReaderDocument } from "@/lib/document-reader";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import {
+  createFocusTrapPortalLayers,
   FocusTrapPortalLayersContext,
   PortalLayerDepthContext,
   PortalLayerRootContext,
@@ -18,17 +19,7 @@ import {
 } from "@/lib/use-focus-trap";
 import "@/styles/chat-attachment-reader.css";
 
-export function formatAttachmentBytes(size?: number): string {
-  if (size == null) return "unknown";
-  if (size < 1024) return `${size} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = size / 1024;
-  for (const unit of units) {
-    if (value < 1024 || unit === "GB") return `${value.toFixed(value >= 10 ? 0 : 1)} ${unit}`;
-    value /= 1024;
-  }
-  return `${size} B`;
-}
+export { formatAttachmentBytes };
 
 const MARKDOWN_ATTACHMENT_EXTENSION = /\.(?:md|mdown|markdown)$/i;
 
@@ -52,31 +43,9 @@ function AttachmentLightbox({ attachment, onClose }: { attachment: ChatAttachmen
     [attachment],
   );
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const portalLayerElementsRef = useRef<Map<HTMLElement, number>>(new Map());
   const ownerLayerDepth = useContext(PortalLayerDepthContext);
   const portalLayerRootId = usePortalLayerRootId();
-  const portalLayers = useMemo(
-    () => ({
-      register: (el: HTMLElement) => {
-        portalLayerElementsRef.current.set(
-          el,
-          (portalLayerElementsRef.current.get(el) ?? 0) + 1,
-        );
-        return () => {
-          const next = (portalLayerElementsRef.current.get(el) ?? 1) - 1;
-          if (next === 0) portalLayerElementsRef.current.delete(el);
-          else portalLayerElementsRef.current.set(el, next);
-        };
-      },
-      contains: (node: Node | null) => {
-        if (!node) return false;
-        for (const el of portalLayerElementsRef.current.keys()) if (el.contains(node)) return true;
-        return false;
-      },
-      elements: () => Array.from(portalLayerElementsRef.current.keys()),
-    }),
-    [],
-  );
+  const [portalLayers] = useState(createFocusTrapPortalLayers);
   // This component only mounts while open: trap Tab/Shift+Tab and restore the
   // chip trigger on dismissal, including Escape.
   useFocusTrap(true, dialogRef, {

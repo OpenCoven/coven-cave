@@ -9,7 +9,7 @@ const playwrightConfig = await readFile(new URL("../../../playwright.config.ts",
 assert.match(flags, /export function caveCrafts\(\): boolean/, "Crafts has an explicit runtime flag");
 assert.match(flags, /NEXT_PUBLIC_CAVE_CRAFTS/, "Crafts defaults off unless explicitly enabled at runtime");
 assert.match(model, /caveCrafts\(\)[\s\S]*\? \[\{ id: "crafts", label: "Crafts"/, "the Crafts tab is flag-gated");
-assert.match(model, /caveCrafts\(\) \? \[\{ id: "craft", label: "Crafts"/, "the Browse Crafts filter is flag-gated");
+assert.match(view, /if \(!craftsEnabled && kind === "craft"\) setKind\("all"\)/, "Yours clears a restored Craft filter when the flag is off");
 assert.match(view, /const craftsEnabled = caveCrafts\(\);/, "the Marketplace surface reads the flag");
 assert.match(view, /visibleMarketplacePlugins\(plugins, craftsEnabled\)/, "Craft cards stay out of Yours while the flag is off");
 assert.match(view, /const visiblePlugins = useMemo\(\s*\(\) => visibleMarketplacePlugins\(plugins, craftsEnabled\)/, "Yours derives one craft-filtered inventory");

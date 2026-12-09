@@ -96,11 +96,8 @@ export function FamiliarCarousel({ familiars, selected, onChange, countById, tot
 
       {/* A GROUP of toggle buttons, not a listbox. The strip also carries the
           "combine" action, which is not an option — a non-option child makes a
-          listbox structurally invalid and assistive tech may drop it. The
-          toggle-group shape is what the chip picker this replaces already used
-          (`FamiliarMultiSelect`), it is what a filter actually is, and
-          `aria-pressed` describes a multi-select honestly where a radio-ish
-          `aria-selected` does not. */}
+          listbox structurally invalid and assistive tech may drop it.
+          `aria-pressed` describes each independent toggle. */}
       <div
         ref={scrollRef}
         onScroll={measure}

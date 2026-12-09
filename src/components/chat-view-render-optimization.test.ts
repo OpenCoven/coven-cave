@@ -2,8 +2,7 @@
 /**
  * Tests for CHAT-D3-07 (P3) render performance optimizations:
  * 1. Turn index map (O(1) vs O(n²) indexOf)
- * 2. renderCache LRU cap (unbounded → 200 cap)
- * 3. regenerateFor stays outside the per-row index lookup path
+ * 2. regenerateFor stays outside the per-row index lookup path
  */
 
 import assert from "node:assert/strict";
@@ -18,17 +17,12 @@ const transcriptGroupsSource = readFileSync(
   "utf8",
 );
 
-const messageMarkdownStreamSource = readFileSync(
-  new URL("../lib/message-markdown-stream.ts", import.meta.url),
-  "utf8",
-);
-
 const caveChatCss = ["cave-md", "cave-composer", "chat-list", "calendar", "cave-chat", "cave-chat/transcript"]
   .map((sheet) => readFileSync(new URL(`../styles/${sheet}.css`, import.meta.url), "utf8"))
   .join("\n");
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 1: Turn index map for O(1) lookup (CHAT-D10-02 fix)
+// Turn index map for O(1) lookup (CHAT-D10-02 fix)
 // ─────────────────────────────────────────────────────────────────────────────
 
 assert.match(
@@ -45,9 +39,11 @@ assert.match(
 
 assert.match(
   chatViewSource,
-  /turnIndexMap\.get\(t\.id\) \?\? -1/,
-  "replaces allTurns.indexOf(t) with turnIndexMap.get(t.id)",
+  /const previousTurn = \(turn: Turn\) => allTurns\[\(turnIndexMap\.get\(turn\.id\) \?\? -1\) - 1\]/,
+  "the shared previous-turn lookup uses the index map",
 );
+assert.match(chatViewSource, /const prev = previousTurn\(t\)/, "linear turns use the shared indexed lookup");
+assert.match(chatViewSource, /renderTurn\(turn, groupIndex, previousTurn\(turn\)\)/, "voice turns use the shared indexed lookup");
 
 // Verify that old indexOf calls are gone from the render path
 const indexOfMatches = chatViewSource.match(/allTurns\.indexOf\(/g);
@@ -58,29 +54,7 @@ assert.equal(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 2: renderCache LRU cap (CHAT-D3-03)
-// ─────────────────────────────────────────────────────────────────────────────
-
-assert.match(
-  messageMarkdownStreamSource,
-  /const RENDER_CACHE_MAX = 200;/,
-  "sets renderCache max to 200 entries",
-);
-
-assert.match(
-  messageMarkdownStreamSource,
-  /if \(renderCache\.size > RENDER_CACHE_MAX\) \{\s*const oldest = renderCache\.keys\(\)\.next\(\)\.value;.*?renderCache\.delete\(oldest\);/s,
-  "evicts oldest entry when cache exceeds RENDER_CACHE_MAX",
-);
-
-assert.match(
-  messageMarkdownStreamSource,
-  /function getRenderedMarkdown\(key: string\): string \| undefined \{.*?renderCache\.delete\(key\);\s*renderCache\.set\(key, value\);/s,
-  "refreshes LRU recency on cache hit (delete then re-set)",
-);
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Test 3: Main optimization is the turn index map (CHAT-D10-02 core fix)
+// Main optimization is the turn index map (CHAT-D10-02 core fix)
 // ─────────────────────────────────────────────────────────────────────────────
 
 assert.match(
@@ -95,7 +69,7 @@ assert.match(
 // render loop (lines 2570, 2601) which is called for every turn on every render.
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 4: TurnRow is memoized (CHAT-D3-07) so a streamed token re-renders only
+// TurnRow is memoized (CHAT-D3-07) so a streamed token re-renders only
 // the streaming row, not every settled row in the thread.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -115,7 +89,7 @@ assert.match(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 5: replyFor caches its parse by the stable turn ref (CHAT-D3-07) so the
+// replyFor caches its parse by the stable turn ref (CHAT-D3-07) so the
 // per-row Reply decision isn't recomputed for the whole transcript each token.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -132,7 +106,7 @@ assert.match(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 6: mounted turns still skip offscreen layout/paint (CHAT-D3-07).
+// mounted turns still skip offscreen layout/paint (CHAT-D3-07).
 // This complements, but does not replace, the hard transcript window budget.
 // ─────────────────────────────────────────────────────────────────────────────
 

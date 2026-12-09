@@ -49,16 +49,6 @@ function createClock() {
   };
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((nextResolve, nextReject) => {
-    resolve = nextResolve;
-    reject = nextReject;
-  });
-  return { promise, resolve, reject };
-}
-
 function recommendation(context: Context, id = "rec-1"): AgenticRecommendation {
   return {
     id,
@@ -173,8 +163,8 @@ async function flush() {
 // old context cannot overwrite the newer review state.
 {
   const clock = createClock();
-  const first = deferred<string>();
-  const second = deferred<string>();
+  const first = Promise.withResolvers<string>();
+  const second = Promise.withResolvers<string>();
   const cancelled: string[] = [];
   const contexts = [
     { cardId: "card-1", title: "First context" },
@@ -362,7 +352,7 @@ async function flush() {
 {
   const context = { cardId: "card-5", title: "Cancel safely" };
   const syncClock = createClock();
-  const syncGeneration = deferred<string>();
+  const syncGeneration = Promise.withResolvers<string>();
   const syncLifecycle = createAgenticRecommendationsLifecycle<Context>({
     clock: syncClock,
     createRunId: () => "run-sync-cancel",
@@ -381,8 +371,8 @@ async function flush() {
   assert.equal(syncLifecycle.getState().error?.code, "cancellation");
 
   const asyncClock = createClock();
-  const cancellation = deferred<void>();
-  const asyncGeneration = deferred<string>();
+  const cancellation = Promise.withResolvers<void>();
+  const asyncGeneration = Promise.withResolvers<string>();
   const asyncLifecycle = createAgenticRecommendationsLifecycle<Context>({
     clock: asyncClock,
     createRunId: () => "run-async-cancel",
@@ -408,7 +398,7 @@ async function flush() {
   const clock = createClock();
   const firstContext = { cardId: "card-6", title: "First context" };
   const nextContext = { cardId: "card-7", title: "Next context" };
-  const applying = deferred<{ revert: () => Promise<void> }>();
+  const applying = Promise.withResolvers<{ revert: () => Promise<void> }>();
   const reverted: string[] = [];
   const lifecycle = createAgenticRecommendationsLifecycle<Context>({
     clock,
@@ -478,7 +468,7 @@ async function flush() {
 
   const cancellationClock = createClock();
   const cancellationDiagnostics: AgenticDiagnosticEvent[] = [];
-  const waiting = deferred<string>();
+  const waiting = Promise.withResolvers<string>();
   const cancellationLifecycle = createAgenticRecommendationsLifecycle<Context>({
     clock: cancellationClock,
     createRunId: () => "run-diagnostics-cancel",

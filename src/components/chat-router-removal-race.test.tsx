@@ -27,6 +27,7 @@
 // promise is still pending, and only THEN resolves it — deterministically
 // proving the switch truly preceded the completion, with no reliance on
 // real timers.
+import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -95,18 +96,27 @@ function sessionRow(id: string, familiarId: string, iso: string) {
   };
 }
 
-/** Controllable stand-in for an in-flight PATCH/DELETE: nothing runs until
- *  the test calls `settle()`, so the ordering (begin → switch → settle) is
- *  explicit and deterministic rather than relying on microtask timing. */
-function deferred<T>() {
-  let settle!: (value: T) => void;
-  const promise = new Promise<T>((resolve) => {
-    settle = resolve;
-  });
-  return { promise, settle };
-}
-
 let renderer: ReactTestRenderer;
+
+type CompactRouterFixture = Pick<ComponentProps<typeof ChatRouter>,
+  "familiar" | "familiars" | "sessions" | "onActiveSessionChange">;
+
+async function mountCompactRouter(props: CompactRouterFixture) {
+  const ref = { current: null as ChatRouterHandle | null };
+  await act(async () => {
+    renderer = create(
+      <ChatRouter
+        {...props}
+        ref={ref as never}
+        onSessionsDeleted={vi.fn()}
+        compact
+        syncUrlHash={false}
+        enableSplitPanes={false}
+      />,
+    );
+  });
+  return ref;
+}
 
 beforeEach(() => {
   vi.stubGlobal("window", {
@@ -274,22 +284,7 @@ describe("ChatRouter onBack is conditional on the removed session still being di
     const cody = familiar("cody", "Cody");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
     const sessionT = sessionRow("cody-t", "cody", "2026-01-05T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody]}
-          sessions={[sessionS, sessionT]}
-          onSessionsDeleted={vi.fn()}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody], sessions: [sessionS, sessionT] });
 
     await act(async () => {
       ref.current!.openSession("cody-s");
@@ -300,7 +295,7 @@ describe("ChatRouter onBack is conditional on the removed session still being di
     // would retain right now — a controllable promise stands in for the
     // PATCH request archiveChat awaits before ever calling this.
     const staleOnBack = chatView.latestProps!.onBack as (sessionId: string | null) => void;
-    const archivePatch = deferred<void>();
+    const archivePatch = Promise.withResolvers<void>();
 
     // The user switches to a different thread (T) under the SAME familiar
     // while the archive of S is still in flight.
@@ -313,7 +308,7 @@ describe("ChatRouter onBack is conditional on the removed session still being di
     // and fires the same onBack(sessionId) archiveChat always fires on
     // success, using the closure captured before the switch.
     await act(async () => {
-      archivePatch.settle();
+      archivePatch.resolve();
       await archivePatch.promise;
       staleOnBack("cody-s");
     });
@@ -329,22 +324,7 @@ describe("ChatRouter onBack is conditional on the removed session still being di
     const nova = familiar("nova", "Nova");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
     const sessionT = sessionRow("nova-t", "nova", "2026-01-01T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody, nova]}
-          sessions={[sessionS, sessionT]}
-          onSessionsDeleted={vi.fn()}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody, nova], sessions: [sessionS, sessionT] });
 
     await act(async () => {
       ref.current!.openSession("cody-s");
@@ -352,7 +332,7 @@ describe("ChatRouter onBack is conditional on the removed session still being di
     expect(ref.current!.currentSessionId()).toBe("cody-s");
 
     const staleOnBack = chatView.latestProps!.onBack as (sessionId: string | null) => void;
-    const archivePatch = deferred<void>();
+    const archivePatch = Promise.withResolvers<void>();
 
     // The user switches to a different familiar's thread (nova/T) while the
     // archive of cody's S is still in flight — exactly what RightChatPanel's
@@ -363,7 +343,7 @@ describe("ChatRouter onBack is conditional on the removed session still being di
     expect(ref.current!.currentSessionId()).toBe("nova-t");
 
     await act(async () => {
-      archivePatch.settle();
+      archivePatch.resolve();
       await archivePatch.promise;
       staleOnBack("cody-s");
     });
@@ -375,22 +355,7 @@ describe("ChatRouter onBack is conditional on the removed session still being di
   test("an onBack for the session still actually showing DOES navigate to the list — the conditional guard is not a blanket no-op", async () => {
     const cody = familiar("cody", "Cody");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody]}
-          sessions={[sessionS]}
-          onSessionsDeleted={vi.fn()}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody], sessions: [sessionS] });
 
     await act(async () => {
       ref.current!.openSession("cody-s");
@@ -412,22 +377,7 @@ describe("ChatRouter onVoiceSessionDiscarded is conditional the same way (cave-r
     const cody = familiar("cody", "Cody");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
     const sessionT = sessionRow("cody-t", "cody", "2026-01-05T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody]}
-          sessions={[sessionS, sessionT]}
-          onSessionsDeleted={vi.fn()}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody], sessions: [sessionS, sessionT] });
 
     await act(async () => {
       ref.current!.openSession("cody-s");
@@ -438,7 +388,7 @@ describe("ChatRouter onVoiceSessionDiscarded is conditional the same way (cave-r
     // DELETE ?ifEmpty=1 request would retain right now.
     const staleOnVoiceSessionDiscarded =
       chatView.latestProps!.onVoiceSessionDiscarded as (sessionId: string) => void;
-    const discardDelete = deferred<void>();
+    const discardDelete = Promise.withResolvers<void>();
 
     // User switches threads while the discard is still in flight.
     await act(async () => {
@@ -447,7 +397,7 @@ describe("ChatRouter onVoiceSessionDiscarded is conditional the same way (cave-r
     expect(ref.current!.currentSessionId()).toBe("cody-t");
 
     await act(async () => {
-      discardDelete.settle();
+      discardDelete.resolve();
       await discardDelete.promise;
       staleOnVoiceSessionDiscarded("cody-s");
     });
@@ -463,22 +413,7 @@ describe("ChatRouter onVoiceSessionDiscarded is conditional the same way (cave-r
     const nova = familiar("nova", "Nova");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
     const sessionT = sessionRow("nova-t", "nova", "2026-01-01T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody, nova]}
-          sessions={[sessionS, sessionT]}
-          onSessionsDeleted={vi.fn()}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody, nova], sessions: [sessionS, sessionT] });
 
     await act(async () => {
       ref.current!.openSession("cody-s");
@@ -487,7 +422,7 @@ describe("ChatRouter onVoiceSessionDiscarded is conditional the same way (cave-r
 
     const staleOnVoiceSessionDiscarded =
       chatView.latestProps!.onVoiceSessionDiscarded as (sessionId: string) => void;
-    const discardDelete = deferred<void>();
+    const discardDelete = Promise.withResolvers<void>();
 
     await act(async () => {
       ref.current!.openSession("nova-t");
@@ -495,7 +430,7 @@ describe("ChatRouter onVoiceSessionDiscarded is conditional the same way (cave-r
     expect(ref.current!.currentSessionId()).toBe("nova-t");
 
     await act(async () => {
-      discardDelete.settle();
+      discardDelete.resolve();
       await discardDelete.promise;
       staleOnVoiceSessionDiscarded("cody-s");
     });
@@ -507,22 +442,7 @@ describe("ChatRouter onVoiceSessionDiscarded is conditional the same way (cave-r
   test("an onVoiceSessionDiscarded for the session still actually showing DOES reset to a blank compose", async () => {
     const cody = familiar("cody", "Cody");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody]}
-          sessions={[sessionS]}
-          onSessionsDeleted={vi.fn()}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody], sessions: [sessionS] });
 
     await act(async () => {
       ref.current!.openSession("cody-s");
@@ -553,22 +473,7 @@ describe("stale-removal guards stay atomic even when a switch and the stale comp
     const cody = familiar("cody", "Cody");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
     const sessionT = sessionRow("cody-t", "cody", "2026-01-05T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody]}
-          sessions={[sessionS, sessionT]}
-          onSessionsDeleted={vi.fn()}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody], sessions: [sessionS, sessionT] });
 
     await act(async () => {
       ref.current!.openSession("cody-s");
@@ -592,22 +497,7 @@ describe("stale-removal guards stay atomic even when a switch and the stale comp
     const nova = familiar("nova", "Nova");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
     const sessionT = sessionRow("nova-t", "nova", "2026-01-01T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody, nova]}
-          sessions={[sessionS, sessionT]}
-          onSessionsDeleted={vi.fn()}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody, nova], sessions: [sessionS, sessionT] });
 
     await act(async () => {
       ref.current!.openSession("cody-s");
@@ -629,22 +519,7 @@ describe("stale-removal guards stay atomic even when a switch and the stale comp
     const cody = familiar("cody", "Cody");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
     const sessionT = sessionRow("cody-t", "cody", "2026-01-05T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody]}
-          sessions={[sessionS, sessionT]}
-          onSessionsDeleted={vi.fn()}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody], sessions: [sessionS, sessionT] });
 
     await act(async () => {
       ref.current!.openSession("cody-s");
@@ -679,24 +554,8 @@ describe("ChatRouter reports every distinct compose attempt even when sessionId 
   test("a second imperative newChat() while already on a blank compose (null -> null) still fires onActiveSessionChange again", async () => {
     const cody = familiar("cody", "Cody");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
     const onActiveSessionChange = vi.fn();
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody]}
-          sessions={[sessionS]}
-          onSessionsDeleted={vi.fn()}
-          onActiveSessionChange={onActiveSessionChange}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody], sessions: [sessionS], onActiveSessionChange });
 
     await act(async () => {
       ref.current!.openSession("cody-s");
@@ -727,24 +586,8 @@ describe("ChatRouter reports every distinct compose attempt even when sessionId 
   test("a promotion (null -> a real session id) still reports exactly once per actual value change — promotions do not bump composeInstance, so this fix never doubles that report", async () => {
     const cody = familiar("cody", "Cody");
     const sessionS = sessionRow("cody-s", "cody", "2026-01-01T00:00:00.000Z");
-    const ref = { current: null as ChatRouterHandle | null };
     const onActiveSessionChange = vi.fn();
-
-    await act(async () => {
-      renderer = create(
-        <ChatRouter
-          ref={ref as never}
-          familiar={cody}
-          familiars={[cody]}
-          sessions={[sessionS]}
-          onSessionsDeleted={vi.fn()}
-          onActiveSessionChange={onActiveSessionChange}
-          compact
-          syncUrlHash={false}
-          enableSplitPanes={false}
-        />,
-      );
-    });
+    const ref = await mountCompactRouter({ familiar: cody, familiars: [cody], sessions: [sessionS], onActiveSessionChange });
 
     // A real, unambiguous baseline session — sidesteps the chat-first boot
     // effect's own silent (unreported, "mount never notifies") auto-compose

@@ -35,7 +35,17 @@ describe("useHeatTip wiring", () => {
   it("portals one styled tooltip to document.body so overflow ancestors cannot clip it", () => {
     assert.match(hook, /createPortal\(/);
     assert.match(hook, /document\.body/);
-    assert.match(hook, /className="ui-tooltip"/, "reuses the ui-tooltip primitive");
+    assert.match(hook, /className="ui-tooltip ui-tooltip--data"/, "reuses the ui-tooltip primitive, dressed as a data tip");
+    assert.match(hook, /import "@\/styles\/heat-tip\.css";/, "the hook imports its own sheet");
+    const sheet = readFileSync(new URL("../styles/heat-tip.css", import.meta.url), "utf8");
+    for (const declaration of [
+      "border-radius: var(--radius-sm)",
+      "box-shadow: var(--shadow-popover)",
+      "font-size: var(--text-xs)",
+      "font-variant-numeric: tabular-nums",
+    ]) {
+      assert.ok(sheet.includes(declaration), `the data tip matches the chart tooltip: ${declaration}`);
+    }
   });
 
   it("dismisses on scroll/resize — fixed coordinates go stale", () => {

@@ -128,8 +128,7 @@
    1040px viewport media query became a measured-width mode class — a
    drag-to-split pane can be narrow while the window is wide. */
 .gh-workspace--split .gh-workspace-group { height:100%; }
-.gh-list-pane { min-width:0; height:100%; }
-.gh-detail-pane { min-width:0; height:100%; }
+.gh-list-pane, .gh-detail-pane { min-width:0; height:100%; }
 .gh-workspace-separator { margin:0 6px; }
 .gh-detail-holder {
   position:relative;

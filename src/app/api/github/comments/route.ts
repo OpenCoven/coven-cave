@@ -23,12 +23,11 @@ import { githubTokenIdentity } from "@/lib/server/github-item-cache";
 import { joinInFlightResponse } from "@/lib/server/join-inflight-response";
 import { restSource } from "@/lib/github-assigned-meta";
 import { upstreamFailureResponse } from "@/lib/server/upstream-answer";
+import { GITHUB_API_ORIGIN, readGitHubRest } from "@/lib/server/github-rest-read";
 import { upstreamFetch } from "@/lib/server/upstream-fetch";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const GH = "https://api.github.com";
 
 // owner/name — exactly one slash, each segment a safe GitHub identifier. The
 // barrier that keeps the value safe to interpolate into the API path.
@@ -126,17 +125,6 @@ function gqlReactions(raw: unknown): Reaction[] {
   return out;
 }
 
-async function ghFetch(path: string, token: string | null) {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await upstreamFetch("github", `${GH}${path}`, { headers, cache: "no-store" });
-  const data = await res.json().catch(() => null);
-  return { res, data };
-}
-
 /**
  * PR review summaries via REST (works unauthenticated). A "COMMENTED" review
  * with no body is just the container for inline thread comments already shown
@@ -144,7 +132,7 @@ async function ghFetch(path: string, token: string | null) {
  * always carry signal and are kept even when the body is empty.
  */
 async function fetchReviews(repo: string, number: number, token: string | null): Promise<ReviewRead<Review>> {
-  const { res, data } = await ghFetch(`/repos/${repo}/pulls/${number}/reviews?per_page=100`, token);
+  const { res, data } = await readGitHubRest(`/repos/${repo}/pulls/${number}/reviews?per_page=100`, token);
   if (!res.ok || !Array.isArray(data)) {
     throw new Error(`GitHub review summaries are unavailable (HTTP ${res.status}).`);
   }
@@ -190,7 +178,7 @@ async function fetchReviewThreads(owner: string, name: string, number: number, t
         }
       }
     }`;
-  const res = await upstreamFetch("github", `${GH}/graphql`, {
+  const res = await upstreamFetch("github", `${GITHUB_API_ORIGIN}/graphql`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -283,7 +271,7 @@ async function load(req: Request): Promise<Response> {
   try {
     // Conversation comments — REST, works unauthenticated. repo passed REPO_RE
     // and number is a positive integer, both safe to interpolate.
-    const { res, data } = await ghFetch(`/repos/${repo}/issues/${number}/comments?per_page=100`, token);
+    const { res, data } = await readGitHubRest(`/repos/${repo}/issues/${number}/comments?per_page=100`, token);
     if (!res.ok || !Array.isArray(data)) {
       return upstreamFailureResponse(res, "GitHub", `github error (${res.status})`, res.status === 403 ? 403 : 502);
     }

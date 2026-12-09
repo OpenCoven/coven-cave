@@ -247,7 +247,7 @@ assert.match(
 
 const popstateEffect =
   workspaceSource.match(
-    /useEffect\(\(\) => \{\s*const onPopState = \(\) => \{[\s\S]*?\};\s*window\.addEventListener\("popstate", onPopState\);[\s\S]*?\}, \[openChatHashTarget, showFamiliarChatList\]\);/,
+    /const onPopState = \(\) => \{[\s\S]*?\};\s*window\.addEventListener\("popstate", onPopState\);/,
   )?.[0] ?? "";
 
 assert.match(

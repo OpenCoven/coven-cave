@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 
 const section = readFileSync(new URL("./access-groups-section.tsx", import.meta.url), "utf8");
 const shell = readFileSync(new URL("./settings-shell.tsx", import.meta.url), "utf8");
-const inline = readFileSync(new URL("./familiar-studio-inline.tsx", import.meta.url), "utf8");
 const projectsView = readFileSync(new URL("./projects-view.tsx", import.meta.url), "utf8");
 const sections = readFileSync(new URL("./settings-sections.ts", import.meta.url), "utf8");
 
@@ -14,7 +13,6 @@ const sections = readFileSync(new URL("./settings-sections.ts", import.meta.url)
 // projects to a set of familiars at once.
 assert.match(section, /export function AccessGroupsSection/, "exports the access groups section");
 assert.doesNotMatch(shell, /<AccessGroupsSection/, "the shell does not duplicate access groups below the control sheet");
-assert.doesNotMatch(inline, /AccessGroupsSection/, "the inline studio no longer buries access groups");
 assert.match(
   projectsView,
   /<AccessGroupsSection familiars=\{resolvedFamiliars\} \/>/,

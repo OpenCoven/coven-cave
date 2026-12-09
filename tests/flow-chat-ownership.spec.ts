@@ -56,9 +56,9 @@ test("Flow runs stay separate until an explicit discussion is created", async ({
   } }));
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".shell-frame")).toBeVisible({ timeout: 30_000 });
-  const scope = (name: RegExp) => page.locator('.chat-scope-tabs [role="tab"]').filter({ hasText: name }).first();
-  await scope(/projects/i).click();
-  await scope(/chats/i).click();
+  // Chats is already selected, so bounce off Group chat to reach the list.
+  await page.locator(".chat-scope-tabs .chat-scope-group-btn").click();
+  await page.locator('.chat-scope-tabs [role="tab"]').filter({ hasText: /chats/i }).first().click();
   await expect(page.locator(".chat-session-card")).toHaveCount(1);
   await expect(page.locator(".chat-session-card")).toContainText("Flow: a human discussion");
   await page.getByRole("button", { name: "Session view options" }).click();
@@ -73,7 +73,7 @@ test("Flow runs stay separate until an explicit discussion is created", async ({
   await expect(dialog).toContainText("A retained execution finding.");
   expect(discussionsCreated).toBe(0);
   await page.screenshot({ path: testInfo.outputPath("flow-execution-transcript.png"), fullPage: true, animations: "disabled" });
-  for (const [theme, mode] of [["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;

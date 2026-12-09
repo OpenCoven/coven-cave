@@ -339,7 +339,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /useRef\(new Map<string, boolean>\(\)\)[\s\S]*useRef\(new Map<string, boolean>\(\)\)/,
+  /useRef\(\{\s*review: new Map<string, boolean>\(\),\s*terminal: new Map<string, boolean>\(\),/,
   "CodeView keeps review-rail and terminal open state in per-session ref Maps",
 );
 assert.match(
@@ -679,7 +679,6 @@ assert.match(
 
 const composer = await readFile(new URL("./code-composer.tsx", import.meta.url), "utf8");
 const newSession = await readFile(new URL("./code-new-session.tsx", import.meta.url), "utf8");
-const rail = await readFile(new URL("./code-session-rail.tsx", import.meta.url), "utf8");
 
 const tracker = await readFile(new URL("./code-tracker.tsx", import.meta.url), "utf8");
 const trackerStyles = await readFile(new URL("../styles/code-tracker.css", import.meta.url), "utf8");
@@ -702,46 +701,20 @@ assert.match(
   "the selected workbench receives the same queue and scope control the rail uses",
 );
 assert.match(
-  rail,
-  /const groups = queue\.groups;/,
-  "the rail renders the precomputed queue groups instead of regrouping sessions locally",
-);
-assert.doesNotMatch(
-  rail,
-  /groupCodeRailSessions/,
-  "the rail never re-runs session grouping — queue ownership stays in CodeView",
+  tracker,
+  /data-code-session-id=\{row\.id\}[\s\S]*?aria-current=\{row\.id === selected\?\.id \|\| undefined\}/,
+  "visible tracker buttons expose a stable session id and identify the selected session",
 );
 assert.match(
-  rail,
-  /aria-current=\{selected \? "true" : undefined\}[\s\S]*data-code-session-id=\{row\.id\}/,
-  "visible rail row buttons expose the same stable session-id marker the queue shortcuts walk",
-);
-assert.match(
-  rail,
-  /aria-label=\{open \? undefined : `Open \$\{title\} in \$\{group\.label\}, \$\{ACTIVITY_A11Y\[activity\]\}`\}/,
-  "collapsed session buttons identify the session, project, and activity without relying on color",
-);
-assert.match(
-  rail,
+  tracker,
   /<CodeReviewQueueControls[\s\S]*outsideCurrentFilter=\{queue\.outsideCurrentFilter\}/,
-  "open rail scope controls surface the outside-filter notice in the shared queue chrome",
+  "tracker controls surface sessions outside the current review filter",
 );
 assert.match(
-  rail,
-  /onClick=\{\(\) => \{\s*onExpand\?\.\(\);\s*onSelect\(row\.id\);/,
-  "collapsed session buttons expand before selection",
+  tracker,
+  /<section key=\{status\} aria-label=\{display\(status\)\}/,
+  "the active tracker names each activity group",
 );
-assert.match(
-  rail,
-  /const openRailClassName = onExpand \? "py-2" : "overflow-y-auto py-2";/,
-  "SurfaceRail-hosted sessions defer scrolling to the shared rail while the narrow standalone list remains scrollable",
-);
-assert.match(
-  rail,
-  /open \? openRailClassName : "items-center gap-1"/,
-  "the session navigation applies the layout-specific open-state scrolling contract",
-);
-
 
 assert.match(
   composer,
@@ -819,9 +792,9 @@ assert.match(
   "a kickoff stream failure surfaces as an error phase instead of an unhandled rejection (cave-kv8a)",
 );
 assert.match(
-  rail,
-  /onNewSession\?: \(\) => void;/,
-  "the rail exposes the + New session entry point",
+  tracker,
+  /aria-label="New session"[^>]*onClick=\{onNew\}/,
+  "the active tracker exposes the New session action",
 );
 assert.match(
   codeView,
@@ -1062,7 +1035,7 @@ assert.doesNotMatch(
   "ChatSurface must not regrow a code-surface branch",
 );
 assert.match(chatSurface, /hideThreadRail = false/, "ChatSurface's docked thread rail is driven only by hideThreadRail");
-assert.match(chatSurface, /\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}/, "Chat keeps Projects as its second primary tab");
+assert.doesNotMatch(chatSurface, /\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}/, "Chat has no Projects tab: it is a section of the Familiar page (#6731)");
 // The Code room and its rail swap are retired (cave-fh9so): one sidebar always,
 // with the chat surface docking its own threads rail beside the conversation.
 assert.match(

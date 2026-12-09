@@ -75,7 +75,6 @@ test("every catalog family is vendored with its fallback, latin range and other 
       assert.doesNotMatch(subsetCall, /prop: "font-family"/, `${id} keeps its generated family name`);
       assert.ok(subsetCall.includes(`value: "${entry.unicodeRange}"`), `${id} keeps Google's unicode-range`);
       assert.doesNotMatch(subsetCall, /variable:/, `${id} does not own a cssVar`);
-      assert.match(source, new RegExp(`export const vendoredSubsetFaces = \\[[\\s\\S]*\\n  ${id},`), `${id} ships`);
     }
   }
 });

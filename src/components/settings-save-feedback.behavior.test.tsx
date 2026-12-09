@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { act, create } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const flushAppPreferences = vi.hoisted(() => vi.fn());
@@ -25,15 +26,6 @@ class TestCustomEvent<T> extends Event {
     super(type);
     this.detail = init?.detail as T;
   }
-}
-
-function textContent(node: unknown): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textContent).join("");
-  if (node && typeof node === "object" && "children" in node) {
-    return textContent((node as { children: unknown }).children);
-  }
-  return "";
 }
 
 let previousWindow: unknown;

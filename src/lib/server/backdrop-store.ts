@@ -104,6 +104,36 @@ function normalizedMime(value: string): string {
   return value.split(";", 1)[0].trim().toLowerCase();
 }
 
+export async function readBackdropUpload(req: Request): Promise<{ bytes: Uint8Array; mime: string }> {
+  const mime = normalizedMime(req.headers.get("content-type") ?? "");
+  if (!(SAFE_BACKDROP_MIME_TYPES as readonly string[]).includes(mime)) {
+    throw new BackdropValidationError("unsupported backdrop image type", 415);
+  }
+
+  const contentLength = Number(req.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_BACKDROP_BYTES) {
+    throw new BackdropValidationError("backdrop image is too large", 413);
+  }
+
+  const reader = req.body?.getReader();
+  if (!reader) return { bytes: new Uint8Array(), mime };
+
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > MAX_BACKDROP_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw new BackdropValidationError("backdrop image is too large", 413);
+    }
+    chunks.push(value);
+  }
+  return { bytes: Buffer.concat(chunks, total), mime };
+}
+
 function etagFor(bytes: Uint8Array): string {
   const digest = createHash("sha256").update(bytes).digest("base64url");
   return `"sha256-${digest}"`;

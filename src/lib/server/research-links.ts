@@ -7,6 +7,7 @@
  * so re-saving the same page refreshes nothing and creates nothing.
  */
 
+import { createTransactionQueue } from "./atomic-write.ts";
 import { randomUUID } from "node:crypto";
 
 import {
@@ -186,15 +187,7 @@ function normalizeResearchLinkEnrichment(
     : undefined;
 }
 
-let writeMutex: Promise<unknown> = Promise.resolve();
-function withWriteMutex<T>(fn: () => Promise<T>): Promise<T> {
-  const next = writeMutex.then(fn, fn);
-  writeMutex = next.then(
-    () => undefined,
-    () => undefined,
-  );
-  return next;
-}
+const withWriteMutex = createTransactionQueue();
 
 const xArticleReservations = new Set<string>();
 

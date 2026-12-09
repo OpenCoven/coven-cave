@@ -8,8 +8,9 @@
  * table and the step sheet both edit through.
  */
 
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import type { CSSProperties } from "react";
-import type { ChartStepState } from "./chart-room-model";
+import type { ChartDecision, ChartStepState } from "./chart-room-model";
 
 /** A project's own colour, handed to CSS as a custom property. Board data, not
  *  a literal — the stylesheet owns every other colour in the room. */
@@ -80,4 +81,16 @@ export function ChartSelect({
       </select>
     </span>
   );
+}
+
+export function DecisionEvidence({ decision, ownerName }: { decision: ChartDecision; ownerName: (id: string | null) => string }) {
+  return <div className="cr-decision-evidence">
+    <p><strong>Next actor</strong> {decision.nextActor ? ownerName(decision.nextActor) : "Unspecified"}</p>
+    {decision.nextInstruction && <p>{decision.nextInstruction}</p>}
+    <DisclosurePanel summary="Why this?">
+      <ul>{decision.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>
+      <p>Each open task in this scope with an unresolved dependency on this step counts once, even if it also has other blockers. Decisions with more waiting tasks rank first. Ties use the oldest task update, then task ID.</p>
+      <p>Board task <code>{decision.stepId}</code></p>
+    </DisclosurePanel>
+  </div>;
 }

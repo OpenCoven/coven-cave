@@ -1,5 +1,7 @@
 # Research Reader Evidence Edge Design
 
+> **Disposition, 2026-12-09:** Shipped. Evidence Edge merged, then its components left this repository when Research became an external package. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Date:** 2026-08-28 · **Bead:** `cave-6gcw8` · **Status:** approved design, implementation pending
 
 The Research Reader already turns findings markdown into a structured document

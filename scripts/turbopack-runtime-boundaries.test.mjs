@@ -69,14 +69,18 @@ const expectedBoundaries = new Map([
   ["../src/lib/server/research-context-pack-store.ts", [
     ["readdir(/* turbopackIgnore: true */ layout.manifestsDir)", 2],
   ]],
-  ["../src/lib/server/research-resource-lexical-index.ts", [
+  ["../src/lib/server/research-resource-index-files.ts", [
     ["existsSync(/* turbopackIgnore: true */ candidate)", 1],
+    ["lstatSync(/* turbopackIgnore: true */ candidate)", 1],
+    ["chmodSync(/* turbopackIgnore: true */ candidate, FILE_MODE)", 1],
+  ]],
+  ["../src/lib/server/research-resource-lexical-index.ts", [
     ["path.resolve(/* turbopackIgnore: true */ options.file ?? lexicalIndexPath())", 2],
     ["existsSync(/* turbopackIgnore: true */ file)", 2],
     ["existsSync(/* turbopackIgnore: true */ `${file}${suffix}`)", 1],
   ]],
   ["../src/lib/server/research-resource-semantic-index.ts", [
-    ["existsSync(/* turbopackIgnore: true */ candidate)", 2],
+    ["existsSync(/* turbopackIgnore: true */ candidate)", 1],
     ["readdirSync(/* turbopackIgnore: true */ directory)", 2],
     ["path.resolve(/* turbopackIgnore: true */ options.file ?? semanticIndexPath())", 2],
     ["existsSync(/* turbopackIgnore: true */ candidate.file)", 1],

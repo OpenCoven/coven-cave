@@ -29,9 +29,11 @@ test("plain click selects only that familiar", () => {
   assert.deepEqual([...next], ["salem"]);
 });
 
-test("cmd-click adds to the selection", () => {
-  const next = toggleFamiliarSelection(new Set(["nova"]), "salem", true);
-  assert.deepEqual([...next].sort(), ["nova", "salem"]);
+test("cmd-click appends a new member while preserving the previous selection", () => {
+  const current = new Set(["nova", "cody"]);
+  const next = toggleFamiliarSelection(current, "salem", true);
+  assert.deepEqual([...next], ["nova", "cody", "salem"]);
+  assert.deepEqual([...current], ["nova", "cody"]);
 });
 
 test("cmd-click toggles off; emptying returns the All state", () => {

@@ -10,6 +10,7 @@
  * the sessions' ISO timestamps everywhere activity is displayed.
  */
 
+import { asciiSlug } from "./ascii-slug.ts";
 import { sessionDayKey } from "@/lib/session-pulse";
 import { activityHeatmapWindowDays } from "@/lib/activity-heatmap-window";
 import type { SessionRow } from "@/lib/types";
@@ -280,10 +281,7 @@ export function rankCollaborators(args: {
 
 /** "@handle" slug for the human card: lowercase, dash-joined, or "operator". */
 export function humanHandle(name: string | null | undefined): string {
-  const slug = (name ?? "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  const slug = asciiSlug(name ?? "");
   return slug || "operator";
 }
 

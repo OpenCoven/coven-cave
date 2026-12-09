@@ -9,6 +9,7 @@ const CATALOG_PATH = path.join(ROOT, "marketplace", "marketplace.json");
 const OUTPUT_PATH = path.join(ROOT, "src", "lib", "marketplace-logo-registry.gen.json");
 const ASSET_DIR = path.join(ROOT, "public", "marketplace-logos");
 const CHECK = process.argv.includes("--check");
+const COVEN_LOGO = "opencoven.png";
 
 const BRAND_ALIASES = {
   "chrome-devtools": "googlechrome",
@@ -102,12 +103,9 @@ async function build() {
         title: "OpenCoven",
         monogram: fallback,
         slug: "opencoven",
-        assetPath: "/marketplace-logos/opencoven.png",
-        source: "assets/brand/coven-logo.png",
+        assetPath: `/marketplace-logos/${COVEN_LOGO}`,
+        source: `public/marketplace-logos/${COVEN_LOGO}`,
       };
-      if (!brandAssets.has("opencoven.png")) {
-        brandAssets.set("opencoven.png", await readFile(path.join(ROOT, "assets/brand/coven-logo.png")));
-      }
       continue;
     }
     const brand = resolveBrand(plugin);
@@ -150,7 +148,10 @@ async function build() {
 
   await mkdir(ASSET_DIR, { recursive: true });
   const existingAssets = (await readdir(ASSET_DIR)).filter((name) => name.endsWith(".png")).sort();
-  const expectedAssets = [...brandAssets.keys()].sort();
+  if (!existingAssets.includes(COVEN_LOGO)) {
+    throw new Error(`The canonical OpenCoven logo is missing: ${COVEN_LOGO}`);
+  }
+  const expectedAssets = [COVEN_LOGO, ...brandAssets.keys()].sort();
 
   if (CHECK) {
     const actualRegistry = await readFile(OUTPUT_PATH, "utf8").catch(() => "");
@@ -171,7 +172,7 @@ async function build() {
   }
 
   await writeFile(OUTPUT_PATH, expectedRegistry);
-  for (const stale of existingAssets.filter((name) => !brandAssets.has(name))) {
+  for (const stale of existingAssets.filter((name) => !expectedAssets.includes(name))) {
     await unlink(path.join(ASSET_DIR, stale));
   }
   for (const [name, data] of brandAssets) {

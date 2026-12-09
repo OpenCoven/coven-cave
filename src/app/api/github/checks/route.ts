@@ -24,7 +24,7 @@ import { githubViewerLogin } from "@/lib/server/github-viewer";
 import { isPullRequestAuthor } from "@/lib/own-pr-review";
 import { joinInFlightResponse } from "@/lib/server/join-inflight-response";
 import { upstreamFailureResponse } from "@/lib/server/upstream-answer";
-import { upstreamFetch } from "@/lib/server/upstream-fetch";
+import { readGitHubRest } from "@/lib/server/github-rest-read";
 import { summarizeCheckSignals, summarizeChecks, type CheckRun } from "@/lib/github-checks";
 
 /** Pages of 100 check runs read for one head: a thousand runs. */
@@ -32,8 +32,6 @@ const MAX_RUN_PAGES = 10;
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const GH = "https://api.github.com";
 
 // owner/name — exactly one slash, each segment a safe GitHub identifier. The
 // barrier that keeps the value safe to interpolate into the API path.
@@ -62,17 +60,6 @@ function str(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value : null;
 }
 
-async function ghFetch(path: string, token: string | null) {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await upstreamFetch("github", `${GH}${path}`, { headers, cache: "no-store" });
-  const data = await res.json().catch(() => null);
-  return { res, data };
-}
-
 /** Identical concurrent asks share one set of GitHub calls (#5627). */
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -97,7 +84,7 @@ async function load(req: Request): Promise<Response> {
   try {
     // Resolve the PR's head SHA — repo passed REPO_RE, number is a positive
     // integer, both safe to interpolate.
-    const pr = await ghFetch(`/repos/${repo}/pulls/${number}`, token);
+    const pr = await readGitHubRest(`/repos/${repo}/pulls/${number}`, token);
     if (pr.res.status === 404) {
       return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     }
@@ -108,8 +95,8 @@ async function load(req: Request): Promise<Response> {
 
     const author = str((pr.data as { user?: { login?: unknown } } | null)?.user?.login);
     const [runsResp, statusResp, viewer] = await Promise.all([
-      ghFetch(`/repos/${repo}/commits/${sha}/check-runs?per_page=100`, token),
-      ghFetch(`/repos/${repo}/commits/${sha}/status`, token),
+      readGitHubRest(`/repos/${repo}/commits/${sha}/check-runs?per_page=100`, token),
+      readGitHubRest(`/repos/${repo}/commits/${sha}/status`, token),
       githubViewerLogin(token).catch(() => null),
     ]);
 
@@ -132,7 +119,7 @@ async function load(req: Request): Promise<Response> {
     const totalRuns = Number((runsResp.data as { total_count?: unknown } | null)?.total_count ?? rawRuns.length) || 0;
     let runsIncomplete = !runsResp.res.ok;
     for (let page = 2; runsResp.res.ok && rawRuns.length < totalRuns && page <= MAX_RUN_PAGES; page++) {
-      const next = await ghFetch(`/repos/${repo}/commits/${sha}/check-runs?per_page=100&page=${page}`, token);
+      const next = await readGitHubRest(`/repos/${repo}/commits/${sha}/check-runs?per_page=100&page=${page}`, token);
       const more = ((next.data as { check_runs?: unknown[] } | null)?.check_runs ?? []) as Array<Record<string, unknown>>;
       if (!next.res.ok || more.length === 0) break;
       rawRuns.push(...more);
