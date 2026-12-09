@@ -248,8 +248,10 @@ export function useRuntimeModelInventory(
     const url = params.size ? `${base}?${params.toString()}` : base;
     void fetch(url, { cache: "no-store", signal: controller.signal })
       .then(async (res) => {
-        if (res.status >= 500) throw new Error("Discovery unavailable");
-        const json: ModelResponse | null = res.ok ? await res.json() : null;
+        // Any refusal is transient for a scope that already has a list: a
+        // 408, 429 or a proxy's 401 must not empty it any more than a 503.
+        if (!res.ok) throw new Error("Discovery unavailable");
+        const json: ModelResponse | null = await res.json();
         if (cancelled || requestGeneration !== inventoryRequestGenerationRef.current) return;
         const inventory = isInventoryResponse(json, canonicalRuntime, inventoryFamiliarId) ? json : fallback;
         if (inventory !== fallback && inventory.discoveryIssue === "discovery-failed") {

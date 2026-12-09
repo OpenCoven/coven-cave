@@ -561,12 +561,16 @@ test("refresh retains scoped models on transport failure and accepts an authorit
   const menu = page.getByRole("menu", { name: "Model", exact: true });
   const model = menu.getByRole("menuitemradio", { name: CODEX_MODEL.label, exact: false });
   await expect(model).toBeVisible();
+  // Background reads share this route and carry no refresh flag, so record
+  // what arrives and assert after the click, not inside the handler.
+  const refreshFlags: (string | null)[] = [];
   await page.route("**/api/runtime-models/codex?*", route => {
-    expect(new URL(route.request().url()).searchParams.get("refresh")).toBe("1");
+    refreshFlags.push(new URL(route.request().url()).searchParams.get("refresh"));
     return route.fulfill({ status: 503, json: { ok: false } });
   });
   await menu.getByRole("menuitem", { name: "Refresh models", exact: true }).click();
   await expect(menu.getByRole("status")).toContainText(/cached/i);
+  expect(refreshFlags).toContain("1");
   await expect(model).toBeVisible();
   await page.route("**/api/runtime-models/codex?*", route => route.fulfill({ json: {
     ok: true, runtime: "codex", models: [], provenance: "runtime-managed", freshness: "runtime-managed", availability: "degraded", discoveryIssue: "no-models",

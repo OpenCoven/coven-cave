@@ -37,6 +37,7 @@ const methods: string[] = [];
 const signals: string[] = [];
 let spawns = 0;
 let primaryModel = "gpt-6.1-sol";
+let emptyList = false;
 const spawnImpl = ((_command: string, _args: string[], options: { env: NodeJS.ProcessEnv }) => {
   spawns++;
   assert.equal(options.env.TEST_SCOPE, "a");
@@ -53,8 +54,8 @@ const spawnImpl = ((_command: string, _args: string[], options: { env: NodeJS.Pr
     else if (request.method === "model/list") response = {
       id: request.id,
       result: {
-        data: [{ model: request.params.cursor ? "gpt-6-astra" : primaryModel }],
-        nextCursor: request.params.cursor ? null : "page-2",
+        data: emptyList ? [] : [{ model: request.params.cursor ? "gpt-6-astra" : primaryModel }],
+        nextCursor: emptyList || request.params.cursor ? null : "page-2",
       },
     };
     else response = { type: "control_response", response: {
@@ -98,6 +99,17 @@ const unavailable = await listCliRuntimeModels("codex", null, {
   spawnImpl: (() => { throw new Error("missing CLI"); }) as never,
 });
 assert.deepEqual(unavailable, { models: [], provenance: "unavailable" }, "failure never restores stale models");
+
+// A probe that succeeds and lists nothing is live and empty, which the route
+// reports as "no models". It must stay distinct from a failed probe above.
+clearCliRuntimeModelCache();
+emptyList = true;
+const empty = await listCliRuntimeModels("codex", "sage", dependencies);
+assert.deepEqual(empty, { models: [], provenance: "live" }, "an empty model/list is a live answer, not a failure");
+const spawnsAfterEmpty = spawns;
+await listCliRuntimeModels("codex", "sage", dependencies);
+assert.equal(spawns, spawnsAfterEmpty + 1, "an empty list is never cached");
+emptyList = false;
 
 for (const mode of ["timeout", "malformed", "oversized", "repeated-cursor", "broken-stdin"] as const) {
   clearCliRuntimeModelCache();
