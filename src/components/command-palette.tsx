@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@opencoven/ui/components/ui/input";
+import "@/styles/command-palette.css";
 import { FamiliarIcon } from "@/components/familiar-icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button as CaveAction } from "@/components/ui/button";

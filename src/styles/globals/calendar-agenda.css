@@ -82,22 +82,6 @@
   }
 }
 
-/* Mono keycap chip used by the command palette (footer hints + shortcut
-   rows) — one consistent kbd treatment instead of ad-hoc text. */
-.palette-kbd {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
-  padding: 0 var(--space-1);
-  min-height: 15px;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 9.5px;
-  line-height: 1.4;
-  color: var(--text-secondary);
-}
-
 /* ── Calendar agenda (timeline) ──────────────────────────────────────────────
    The agenda reads as one vertical thread per day: a date badge, then rows laid
    out on a [time · spine · body · cue] grid with a connecting rail behind the
