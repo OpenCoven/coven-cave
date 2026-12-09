@@ -758,8 +758,8 @@ export function WeavesView() {
                       Pattern “{paneState.data.patternDescriptor.name}” names{" "}
                       {paneState.data.patternDescriptor.protectedSurfaces.join(", ") ||
                         "no surfaces"}{" "}
-                      — a summary for legibility, never what decided. Every verdict above comes from
-                      the predicate.
+                      — a name for reading, never what decided. Every verdict above comes from
+                      the weave&apos;s own checks.
                     </p>
                   </aside>
                 ) : null}
