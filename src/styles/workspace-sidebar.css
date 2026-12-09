@@ -10,11 +10,13 @@
   min-width: 0;
   border-bottom: 0;
 }
+/* Groups are structure, not more surfaces: a heading and its rows, with
+   space between groups instead of a panel around each. */
 .workspace-sidebar.cnav .cnav__project-group {
-  margin: 0 var(--space-2) var(--space-2);
-  padding: var(--space-1);
-  border-radius: var(--radius-card);
-  background: var(--bg-subtle);
+  margin: 0 var(--space-2) var(--space-3);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .workspace-sidebar.cnav .cnav__project-heading {
   display: flex;
@@ -35,7 +37,7 @@
 .workspace-sidebar.cnav .cnav__project-group > ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
+  gap: 2px;
   margin: 0;
   padding: 0;
 }
@@ -68,25 +70,30 @@
   --cnav-gutter-mark: var(--space-5);
   --cnav-gutter-top: var(--space-2);
 }
+/* Rows are quiet at rest: no border, no fill. Pointing gives a row its
+   shape; the open chat takes a presence tint and a slim accent edge, so the
+   selection reads from across the room without boxing every row. */
 .workspace-sidebar.cnav .cnav__thread {
+  position: relative;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--border-hairline);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: var(--bg-raised);
+  background: transparent;
   color: var(--text-primary);
   transition: background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-standard);
 }
 .workspace-sidebar.cnav .cnav__thread:hover,
 .workspace-sidebar.cnav .cnav__thread:focus-within {
   background: var(--bg-hover);
-  border-color: var(--border-strong);
 }
 .workspace-sidebar.cnav .cnav__thread.is-active {
-  --cnav-active-background: color-mix(in oklch, var(--accent-presence) 10%, var(--bg-raised));
+  --cnav-active-background: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-base));
   background: var(--cnav-active-background);
-  border-color: var(--border-strong);
+  border-color: color-mix(in oklch, var(--accent-presence) 22%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent-presence);
 }
 .workspace-sidebar.cnav .cnav__thread::before,
 .workspace-sidebar.cnav .cnav__thread::after,
@@ -162,7 +169,15 @@
   border-radius: var(--radius-control);
   background: var(--bg-hover);
 }
+/* On the open chat the actions wear its tint, so they read as part of the row. */
+.workspace-sidebar.cnav .cnav__thread.is-active .cnav__row-actions {
+  background: var(--cnav-active-background);
+}
 @media (hover: none), (pointer: coarse) {
   .workspace-sidebar.cnav .cnav__row-actions { position: static; opacity: 1; pointer-events: auto; flex-wrap: wrap; }
   .workspace-sidebar.cnav .cnav__runtime { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-sidebar.cnav .cnav__thread { transition: none; }
 }
