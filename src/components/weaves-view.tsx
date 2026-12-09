@@ -31,6 +31,8 @@ import { WeaveMapCanvas } from "@/components/weave-map";
 import { WeaveRepair } from "@/components/weave-repair";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { useGlobalFamiliarScope } from "@/lib/use-global-familiar-scope";
+import { useMediaQuery } from "@/lib/use-viewport";
 import { proposalListModel } from "@/lib/proposal-flow";
 import type {
   AuditEntryView,
@@ -47,6 +49,7 @@ import {
   blockedMessage,
   degradedCause,
   groupDegradedByCause,
+  inFamiliarScope,
   matchesScope,
   pillForCoherence,
   railModel,
@@ -114,7 +117,17 @@ export function WeavesView() {
   // the clock, so it turns stale at staleAfter without waiting for a fetch.
   const [railRead, setRailRead] = useState<SurfaceState<WeaveListEntry[]>>({ kind: "loading" });
   const [now, setNow] = useState(() => Date.now());
-  const railState = useMemo(() => withFreshness(railRead, new Date(now)), [railRead, now]);
+  // Which familiars the page covers is the workspace's global selection, not
+  // a control of its own. The rail, tallies and default selection all read
+  // this filtered state, so no count describes a row the rail can't show.
+  // Until the selection is read the page stays loading rather than guessing.
+  const familiarScope = useGlobalFamiliarScope();
+  const railState = useMemo((): SurfaceState<WeaveListEntry[]> => {
+    const judged = withFreshness(railRead, new Date(now));
+    if (familiarScope === null) return { kind: "loading" };
+    if (judged.kind !== "ready") return judged;
+    return { ...judged, data: judged.data.filter((entry) => inFamiliarScope(entry, familiarScope)) };
+  }, [railRead, now, familiarScope]);
   // Background revalidation bookkeeping (refs: they gate reads, not renders).
   const lastReadAt = useRef(0);
   const inFlight = useRef(false);
@@ -139,6 +152,9 @@ export function WeavesView() {
   // Set when the map opens a thread; consumed after the row has rendered open.
   const [revealThreadId, setRevealThreadId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  // Folding the rail is a split-view affordance. A phone shows one pane at a
+  // time, so a rail folded on a desktop must not arrive there as a bare spine.
+  const split = useMediaQuery("(min-width: 768px)");
   const [narrowPane, setNarrowPane] = useState<"list" | "detail">("list");
   const [proposalsState, setProposalsState] = useState<SurfaceState<ProposalView[]>>({
     kind: "loading",
@@ -522,22 +538,24 @@ export function WeavesView() {
     setRevealThreadId(null);
   }, [revealThreadId, openThreadId]);
 
+  // The rail's own title row collapses it, and its spine brings it back
+  // (Chat's inner rail pattern). Remembered per device.
+  const toggleList = useCallback(() => {
+    setCollapsed((value) => {
+      try {
+        window.localStorage.setItem(LIST_COLLAPSED_KEY, value ? "0" : "1");
+      } catch {
+        // Storage unavailable: the toggle still works for this visit.
+      }
+      return !value;
+    });
+  }, []);
+
   const header = (
     <ThreadsHeader
       surface="weaves"
       proposalsHref={proposalsHref}
       pendingCount={pendingCount}
-      listCollapsed={collapsed}
-      onToggleList={() =>
-        setCollapsed((value) => {
-          try {
-            window.localStorage.setItem(LIST_COLLAPSED_KEY, value ? "0" : "1");
-          } catch {
-            // Storage unavailable: the toggle still works for this visit.
-          }
-          return !value;
-        })
-      }
       actions={
         railState.kind === "ready" ? (
           <span className="wv-head__refresh">
@@ -610,8 +628,48 @@ export function WeavesView() {
         .sort()
     : [];
 
+  // Chat's layout (#6743 follow-up): the rail is a full-height column at the
+  // page's edge, and the header, strip and detail sit beside it. On a phone
+  // the same elements stack and `data-pane` shows the list or the detail.
   return (
-    <div className="wv-page">
+    <div
+      className="wv-page wv-page--rail"
+      data-pane={narrowPane}
+      data-collapsed={collapsed && split ? "true" : "false"}
+    >
+      <WeaveRail
+        weaves={rail?.weaves ?? []}
+        degraded={rail?.degraded ?? []}
+        familiarIds={familiarScope ?? []}
+        collapsed={collapsed && split}
+        onToggle={toggleList}
+        scope={scope}
+        onScope={(next) => {
+          setScope(next);
+          setChosen(null);
+        }}
+        // A tally can apply a status the filter would otherwise hide for
+        // having one bucket; keep the filter so that scope can be cleared.
+        showStatusFilter={statusFilterUseful(entries) || scope.status !== null}
+        selectedWeaveId={selectedWeaveId}
+        selectedWard={selectedWard?.familiarId ?? null}
+        meta={railState.meta}
+        now={now}
+        onPrefetch={prefetchWeave}
+        onSelect={(id) => {
+          setOpenThreadId(null);
+          setTrace(null);
+          setChosen({ kind: "weave", id });
+          setNarrowPane("detail");
+        }}
+        onSelectWard={(familiarId) => {
+          setOpenThreadId(null);
+          setTrace(null);
+          setChosen({ kind: "ward", familiarId });
+          setNarrowPane("detail");
+        }}
+      />
+      <div className="wv-main">
       {header}
       <div className="wv-strip">
         <p className="wv-strip__lede">
@@ -652,42 +710,6 @@ export function WeavesView() {
         </ul>
       </div>
       <SurfaceBanners banners={railState.banners} />
-
-      <div
-        className="wv-grid"
-        data-pane={narrowPane}
-        data-collapsed={collapsed ? "true" : "false"}
-      >
-        <WeaveRail
-          weaves={rail?.weaves ?? []}
-          degraded={rail?.degraded ?? []}
-          familiars={rail?.familiars ?? []}
-          scope={scope}
-          onScope={(next) => {
-            setScope(next);
-            setChosen(null);
-          }}
-          // A tally can apply a status the filter would otherwise hide for
-          // having one bucket; keep the filter so that scope can be cleared.
-          showStatusFilter={statusFilterUseful(entries) || scope.status !== null}
-          selectedWeaveId={selectedWeaveId}
-          selectedWard={selectedWard?.familiarId ?? null}
-          meta={railState.meta}
-          now={now}
-          onPrefetch={prefetchWeave}
-          onSelect={(id) => {
-            setOpenThreadId(null);
-            setTrace(null);
-            setChosen({ kind: "weave", id });
-            setNarrowPane("detail");
-          }}
-          onSelectWard={(familiarId) => {
-            setOpenThreadId(null);
-            setTrace(null);
-            setChosen({ kind: "ward", familiarId });
-            setNarrowPane("detail");
-          }}
-        />
 
         <section
           aria-label="Weave detail"
