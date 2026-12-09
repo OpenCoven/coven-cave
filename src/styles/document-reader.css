@@ -7,7 +7,6 @@
   --reader-text-scale: var(--cave-reading-size-scale, 1);
   --document-reader-prose-measure: var(--cave-reading-width, 66ch);
   --document-reader-column-gutter: var(--space-8);
-  --document-reader-wide-measure: min(88ch, 100cqw);
 
   min-height: 0;
   height: 100%;
@@ -116,8 +115,6 @@
 }
 
 .document-reader__scroll {
-  /* Wide blocks measure this pane, excluding the Contents rail and gutters. */
-  container-type: inline-size;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -448,11 +445,12 @@ h6.document-reader__heading {
   overflow-wrap: anywhere;
 }
 
+/* Tables and code share the prose column's edges (#6726). They follow the
+ * Width preference and a manual resize with the text around them, and scroll
+ * inside the column rather than breaking out of it. */
 .document-reader__wide-block {
-  width: var(--document-reader-wide-measure);
-  max-width: 100cqw;
-  margin-inline: 50%;
-  transform: translateX(-50%);
+  width: 100%;
+  max-width: 100%;
 }
 
 .document-reader__table-frame {
