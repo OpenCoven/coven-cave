@@ -43,6 +43,7 @@ import { SettingsPage, SettingsRow } from "./settings-layout";
 import { ReviewsSettingsGroup } from "./settings-reviews";
 import { SetupStatusRow } from "./settings-setup";
 import { GeneralSettingsDataProvider, useGeneralSettingsData, type BackupSyncOverview } from "./settings-general-data";
+import { StorageSettingsGroup } from "./settings-storage";
 const AppearanceSection = dynamic(() => import("./settings-appearance").then((m) => m.AppearanceSection), { loading: SettingsSectionFallback });
 
 function SettingsSectionFallback() {
@@ -413,6 +414,7 @@ function GeneralSection() {
         <Link className={buttonVariants({ variant: "outline", className: "focus-ring" })} href="/?firstUse=1">Open assistant and project setup</Link>
       </SettingsGroup>
       <BackupSettingsGroup />
+      <StorageSettingsGroup />
       <SettingsGroup label="Installed capabilities" variant="ruled" panel={false}>
         <SettingsRow
           label="Skills, tools and connectors"
