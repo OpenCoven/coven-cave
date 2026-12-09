@@ -796,6 +796,8 @@ export const SUITES = {
     "src/lib/projects/projects-page-state.test.ts",
     "src/lib/projects/project-access-matrix.test.ts",
     "src/lib/projects/project-form-validation.test.ts",
+    "src/lib/projects/access-requests.test.ts",
+    "src/components/projects/projects-page.test.ts",
     "src/components/dnd-context-stable-ids.test.ts",
     "src/components/onboarding-bootstrap-overlay.test.ts",
     "src/components/onboarding-setup-banner.test.ts",
