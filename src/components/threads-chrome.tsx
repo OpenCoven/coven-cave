@@ -10,6 +10,7 @@
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
+import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "@/lib/icon";
 import type { StatusTrace, SurfaceBanner, SurfaceState } from "@/lib/weave-rail";
@@ -28,30 +29,39 @@ export function ThreadsHeader({
   listCollapsed,
   onToggleList,
   actions,
+  proposalsHref = "/proposals",
+  weavesHref = "/weaves",
 }: {
   surface: "weaves" | "proposals";
+  /** Where Review proposals goes; Weaves carries its own state along (#6746). */
+  proposalsHref?: string;
+  /** Where the way back to Weaves goes, restoring the weave the operator left. */
+  weavesHref?: string;
   /** null when the proposals queue could not be verified — no badge is shown. */
   pendingCount: number | null;
   listCollapsed: boolean;
   onToggleList: () => void;
   actions?: ReactNode;
 }) {
-  const toggleLabel = listCollapsed ? "Expand list" : "Collapse list";
+  // Named for this page's list, with a two-pane glyph, so it can't be read as
+  // the app sidebar's toggle sitting just beside it.
+  const listName = surface === "weaves" ? "weave list" : "proposal queue";
+  const toggleLabel = listCollapsed ? `Show ${listName}` : `Hide ${listName}`;
   return (
     <header className={`wv-head${actions ? " wv-head--actions" : ""}`}>
       <div className="wv-head__lead">
         <IconButton
-          icon="ph:sidebar-simple" size="md"
+          icon="ph:columns" size="md"
           onClick={onToggleList}
           aria-expanded={!listCollapsed}
           aria-label={toggleLabel}
           title={toggleLabel}
         />
         <nav className="wv-crumbs" aria-label="Breadcrumb">
-          <a className="wv-crumb focus-ring" href={MEMORIES_HREF}>
+          <Link className="wv-crumb focus-ring" href={MEMORIES_HREF}>
             <Icon name="ph:arrow-left" aria-hidden />
             Memories
-          </a>
+          </Link>
           <span className="wv-crumb-sep" aria-hidden>
             /
           </span>
@@ -60,9 +70,9 @@ export function ThreadsHeader({
               Weaves
             </span>
           ) : (
-            <a className="wv-crumb focus-ring" href="/weaves">
+            <Link className="wv-crumb focus-ring" href={weavesHref}>
               Weaves
-            </a>
+            </Link>
           )}
           {surface === "proposals" ? (
             <>
@@ -78,17 +88,17 @@ export function ThreadsHeader({
       </div>
       {actions}
       {surface === "weaves" ? (
-        <a className={buttonVariants({ variant: "primary", density: "compact", className: "focus-ring" })} href="/proposals">
+        <Link className={buttonVariants({ variant: "primary", density: "compact", className: "focus-ring" })} href={proposalsHref}>
           Review proposals
           {pendingCount !== null && pendingCount > 0 ? (
             <span className="wv-cta__badge">{pendingCount}</span>
           ) : null}
-        </a>
+        </Link>
       ) : (
-        <a className={buttonVariants({ variant: "outline", density: "compact", className: "focus-ring" })} href="/weaves">
+        <Link className={buttonVariants({ variant: "outline", density: "compact", className: "focus-ring" })} href={weavesHref}>
           <Icon name="ph:arrow-left" aria-hidden />
           Back to weaves
-        </a>
+        </Link>
       )}
     </header>
   );
