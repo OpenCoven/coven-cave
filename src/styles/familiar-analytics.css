@@ -1501,12 +1501,6 @@
   font-size: var(--text-2xs);
   color: var(--text-muted);
 }
-.fa-trend__spark { margin: 0; }
-.fa-trend__spark figcaption {
-  margin-top: var(--space-1);
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-}
 .fa-trend__empty { margin: 0; font-size: var(--text-2xs); color: var(--text-muted); }
 .fa-trend-chip {
   display: inline-flex;
@@ -1697,28 +1691,6 @@
   font-size: var(--text-2xs);
   color: var(--text-secondary);
 }
-.fa-thread-contexts { display: flex; justify-content: flex-end; gap: 5px; flex-wrap: wrap; }
-.fa-thread-pill {
-  font-size: var(--text-2xs);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-hairline);
-  color: var(--text-secondary);
-  text-transform: capitalize;
-}
-.fa-thread-pill b { font-weight: 600; color: var(--text-primary); }
-.fa-thread-pill--tight,
-.fa-thread-pill--excess {
-  border-color: color-mix(in oklch, var(--color-warning) 45%, transparent);
-  color: var(--color-warning);
-}
-.fa-thread-pill--tight b,
-.fa-thread-pill--excess b { color: inherit; }
-.fa-thread-pill--critical {
-  border-color: color-mix(in oklch, var(--color-danger) 50%, transparent);
-  color: var(--color-danger);
-}
-.fa-thread-pill--critical b { color: inherit; }
 
 /* ── Ledgers (report + session tables) ──────────────────────────────────── */
 .fa-ledger-tools {
@@ -2894,7 +2866,6 @@
   .fa-pulse-panel__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fa-thread-analysis__top { grid-template-columns: minmax(0, 1fr); }
   .fa-thread-context-card { align-items: flex-start; flex-direction: column; }
-  .fa-thread-contexts { justify-content: flex-start; }
   .fa-trust-modal { grid-template-columns: minmax(0, 1fr); align-items: flex-start; }
   .fa-trust-row { grid-template-columns: minmax(0, 1fr) auto auto auto; }
   .fa-trust-row__bar { grid-column: 1 / -1; grid-row: 2; }

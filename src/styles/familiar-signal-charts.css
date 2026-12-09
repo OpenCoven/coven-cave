@@ -1,0 +1,160 @@
+/* Confidence panel charts on the familiar analytics page
+   (src/components/familiar-signal-charts.tsx and its three chart bodies).
+   Imported by that component, so the sheet loads with the charts and no other
+   route pays for it. Chart chrome, the tooltip and the legend come from
+   src/styles/charts.css; this sheet only lays the plots out. Tokens only. */
+
+/* ── Thread metrics over time ──────────────────────────────────────────────── */
+.fa-signal-trend-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.fa-signal-trend__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+}
+/* Holds the plot's height while its body loads, so the panel does not jump.
+   The plot is kept short enough to sit whole in the panel's own window. */
+.fa-signal-trend__frame {
+  display: flex;
+  min-width: 0;
+  min-height: 148px;
+}
+.fa-signal-trend__frame > * {
+  flex: 1;
+  min-width: 0;
+}
+.fa-signal-trend__figure figcaption,
+.fa-metric-radar figcaption {
+  margin: 0;
+  font-size: var(--text-2xs);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+/* The table's seven columns keep their words whole and scroll inside this
+   region on a narrow panel; the page itself never scrolls sideways. */
+.fa-signal-trend__table {
+  overflow-x: auto;
+  border-radius: var(--radius-control);
+}
+.fa-signal-trend__table:focus-visible {
+  outline: var(--ring-width) solid var(--ring-focus);
+  outline-offset: var(--ring-offset);
+}
+.fa-signal-trend__table .fa-chart-table {
+  min-width: 34rem;
+}
+.fa-signal-trend__table .fa-chart-table th,
+.fa-signal-trend__table .fa-chart-table td {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+/* The trend card and the metric card are both raised one step above the panel. */
+.fa-trend .cave-chart,
+.fa-metric-radar .cave-chart,
+.fa-thread-context-card .cave-chart,
+.fa-trust-context .cave-chart {
+  --cave-chart-surface: var(--bg-elevated);
+}
+/* A line's key shows its dash as well as its colour, so it is wider than the
+   base's square mark. */
+.fa-signal-trend .cave-chart-legend__item > svg.fa-signal-trend__sample,
+.fa-metric-radar__key .cave-chart-legend__item > svg.fa-metric-radar__sample {
+  width: 22px;
+  height: var(--space-2);
+}
+.fa-signal-trend .cave-chart-legend {
+  justify-content: flex-start;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* ── Latest period against the one before ──────────────────────────────────── */
+.fa-thread-shape {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: stretch;
+}
+.fa-metric-radar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-elevated);
+}
+.fa-metric-radar__frame {
+  display: flex;
+  min-width: 0;
+  min-height: 204px;
+}
+.fa-metric-radar__frame > *,
+.fa-metric-radar__body {
+  flex: 1;
+  min-width: 0;
+}
+.fa-metric-radar__body {
+  display: flex;
+  flex-direction: column;
+}
+.fa-metric-radar__tick {
+  fill: var(--text-secondary);
+  font-size: var(--text-2xs);
+}
+.fa-metric-radar__key {
+  padding-top: var(--space-1);
+}
+
+/* ── Context pressure ──────────────────────────────────────────────────────── */
+.fa-pressure {
+  flex: none;
+  width: min(100%, 260px);
+  min-height: 88px;
+}
+/* The whole a count is read against. Recharts paints a bar's track in a fixed
+   light grey, which is a glare in dark mode. */
+.fa-pressure .recharts-bar-background-rectangle {
+  fill: var(--border-hairline);
+}
+/* In the trust dialog the chart shares a row with the report count. The row
+   wraps, so on a phone the chart takes a line of its own inside the card. */
+.fa-trust-context {
+  flex-wrap: wrap;
+}
+.fa-trust-context .fa-pressure {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+.fa-pressure__count {
+  fill: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.fa-pressure__meaning {
+  margin: var(--space-1) 0 0;
+  max-width: 220px;
+  font-size: var(--text-2xs);
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 720px) {
+  .fa-thread-shape {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fa-pressure {
+    width: 100%;
+  }
+  .fa-trust-context .fa-pressure {
+    flex-basis: 100%;
+  }
+}

@@ -1125,8 +1125,11 @@ describe("confidence from thread analysis + metric labeling", () => {
     assert.match(source, /className="fa-factor-info"/, "an info affordance explains each metric");
     assert.match(source, /adds up to \$\{Math\.round\(weight \* 100\)\} points of the headline score's 100/, "tooltips state each metric's max contribution, not a fixed share");
     assert.match(source, /confidence\.metrics\.map/, "bars render from the derived metric list");
-    assert.match(source, /aria-label="Context pressure distribution"/, "the context-pressure mix rides along");
-    assert.match(source, /CONTEXT_PRESSURE_HINT/, "context pills carry a plain-language legend tooltip");
+    assert.match(source, /<ContextPressureChart counts=\{confidence\.contextCounts\} \/>/, "the context-pressure mix rides along");
+    const signalData = readFileSync(new URL("../lib/familiar-signal-chart-data.ts", import.meta.url), "utf8");
+    assert.match(signalData, /CONTEXT_PRESSURE_MEANING/, "each context reading carries a plain-language meaning in the chart tooltip");
+    // The radar adds a shape to the metric rows; the rows stay, as the text of the same numbers.
+    assert.match(source, /<MetricRadarChart trends=\{trends\} \/>\s*<div className="fa-thread-score-grid">/, "the radar sits beside the metric rows, not in place of them");
     assert.match(source, /className="fa-thread-priorities"/, "the panel calls out prioritized areas for improvement");
     assert.match(source, /THREAD_METRIC_IMPROVEMENT_COPY/, "improvement cards carry concrete next steps");
     assert.match(source, /contributes \{contribution\.toFixed\(1\)\} points/, "metric cards expose weighted contribution");
@@ -1194,13 +1197,13 @@ describe("confidence from thread analysis + metric labeling", () => {
     assert.match(source, /trends=\{windowSignalTrends\}/, "trends use the selected window's persisted evidence");
     assert.match(source, /insufficient: "Not enough history yet"/, "insufficient history says so — no invented direction");
     assert.match(source, /fa-trend-verdict--\$\{overall\.direction\}/, "verdict chip carries its direction class");
-    // Tokens only: improving = presence accent, regressing = warning.
-    assert.match(source, /if \(direction === "improving"\) return "var\(--accent-presence\)"/, "improving uses the presence accent token");
-    assert.match(source, /if \(direction === "regressing"\) return "var\(--color-warning\)"/, "regressing uses the warning token");
     assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b(?![\w-])/, "no hard-coded hex colors in the view");
-    // Sparkline reuses the shared primitive (no new chart deps), with gaps kept.
-    assert.match(source, /<Sparkline points=\{points\} color=\{trendTokenFor\(overall\.direction\)\}/, "the trend sparkline reuses ui/sparkline");
-    assert.match(source, /value: bucket\.score/, "sparkline points come from bucket scores (nulls = honest gaps)");
+    // The trend is a line per metric on the chart system, drawn from the same
+    // buckets as the verdict, with a period that has no report left empty.
+    assert.match(source, /hasSignalTrend\(trends\) \? \(\s*<SignalTrendChart trends=\{trends\} \/>/, "the trend draws on the chart system once two periods have reports");
+    const trendData = readFileSync(new URL("../lib/familiar-signal-chart-data.ts", import.meta.url), "utf8");
+    assert.match(trendData, /confidence: bucket\.averages\.confidence/, "trend points come from bucket averages (nulls = honest gaps)");
+    assert.match(trendData, /score: bucket\.score/, "the weighted score rides along for the tooltip and the table");
     assert.match(source, /Trends appear once reports land on two different/, "sparse data explains itself");
     const faCss = readFileSync(new URL("../styles/familiar-analytics.css", import.meta.url), "utf8");
     assert.match(faCss, /\.fa-trend-verdict--improving \{ color: var\(--accent-presence\); \}/, "verdict improving tint is tokenized");
