@@ -39,8 +39,12 @@ export function ThreadsHeader({
   weavesHref?: string;
   /** null when the proposals queue could not be verified — no badge is shown. */
   pendingCount: number | null;
-  listCollapsed: boolean;
-  onToggleList: () => void;
+  /**
+   * The header's list toggle. Weaves leaves both out: its rail carries the
+   * toggle in its own title row, as Chat's inner rail does.
+   */
+  listCollapsed?: boolean;
+  onToggleList?: () => void;
   actions?: ReactNode;
 }) {
   // Named for this page's list, with a two-pane glyph, so it can't be read as
@@ -50,13 +54,15 @@ export function ThreadsHeader({
   return (
     <header className={`wv-head${actions ? " wv-head--actions" : ""}`}>
       <div className="wv-head__lead">
-        <IconButton
-          icon="ph:columns" size="md"
-          onClick={onToggleList}
-          aria-expanded={!listCollapsed}
-          aria-label={toggleLabel}
-          title={toggleLabel}
-        />
+        {onToggleList ? (
+          <IconButton
+            icon="ph:columns" size="md"
+            onClick={onToggleList}
+            aria-expanded={!listCollapsed}
+            aria-label={toggleLabel}
+            title={toggleLabel}
+          />
+        ) : null}
         <nav className="wv-crumbs" aria-label="Breadcrumb">
           <Link className="wv-crumb focus-ring" href={MEMORIES_HREF}>
             <Icon name="ph:arrow-left" aria-hidden />
