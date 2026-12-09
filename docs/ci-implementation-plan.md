@@ -156,7 +156,11 @@ it. #6807 stopped web dependency changes from starting the two macOS iOS
 workflows (`ios-transcript-regression`, `ios-release-toolchain`); both run for
 native changes and daily on `main`, while `ci.yml`'s iOS build still runs on
 dependency changes. Branch-cap enforcement stays on branch creation: a
-scheduled run would have to choose which branches to delete on its own. The single-PR plan below remains the design for a
+scheduled run would have to choose which branches to delete on its own. #6808
+adds `.github/workflows/codeql.yml` in place of CodeQL default setup, which
+scanned five languages on every pull-request push: pull requests now scan
+JavaScript/TypeScript and Actions, while `main` and a weekly run scan all five.
+It takes effect once the owner switches default setup off. The single-PR plan below remains the design for a
 later protection switch.
 
 Branch: `ci/cave-7kix8-8-lean-pr-gate`. One focused PR, merged through the
