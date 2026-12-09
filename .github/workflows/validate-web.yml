@@ -44,6 +44,9 @@ jobs:
       - run: pnpm test:app
       - run: pnpm test:api
       - run: pnpm test:mobile
+      # Pull requests run the Automations release canary only when a file it
+      # imports changes (#6805); every candidate and release runs it here.
+      - run: pnpm canary:automations-release
 
       - name: ${{ inputs.candidate && 'Build with Turbopack flake retry' || 'Build release web bundle' }}
         # Retries Turbopack flakes; a build-gate failure (exit 78) is not retried (#6087).

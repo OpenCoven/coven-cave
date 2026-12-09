@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { parse } from "yaml";
 
+import { VALIDATION_MATRIX } from "./ci-paths.mjs";
+
 const root = new URL("../", import.meta.url);
 const webValidationPath = "./.github/workflows/validate-web.yml";
 
@@ -66,7 +68,9 @@ test("each PR validation suite runs once, and Frontend build requires PR checks 
   const prSuites = pnpmCommands(prChecks)
     .filter((run) => run !== "pnpm install --frozen-lockfile")
     .map((run) => run.replace(/^pnpm /, ""));
-  const matrixSuites = ci.jobs["frontend-validation"].strategy.matrix.validation.map((lane) => lane.command);
+  // Select validation chooses the matrix from this list (#6805).
+  assert.equal(ci.jobs["frontend-validation"].strategy.matrix.validation, "${{ fromJSON(needs.paths.outputs.validation_lanes) }}");
+  const matrixSuites = VALIDATION_MATRIX.map((lane) => lane.command);
   assert.deepEqual(
     matrixSuites.filter((command) => prSuites.includes(command)),
     [],
@@ -142,6 +146,9 @@ test("candidate validation requires signed tag provenance and calls every deferr
     "pnpm test:app",
     "pnpm test:api",
     "pnpm test:mobile",
+    // Pull requests run the canary only when its imports change (#6805), so
+    // every candidate and release runs it.
+    "pnpm canary:automations-release",
   ]);
   assert.deepEqual(webChecks.env, {
     NEXT_PUBLIC_CAVE_CRAFTS: "${{ inputs.candidate && '1' || '' }}",

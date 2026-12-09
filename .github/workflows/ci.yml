@@ -145,6 +145,12 @@ jobs:
       e2e: ${{ steps.paths.outputs.e2e }}
       ios: ${{ steps.paths.outputs.ios }}
       docs: ${{ steps.paths.outputs.docs }}
+      conformance: ${{ steps.paths.outputs.conformance }}
+      windows: ${{ steps.paths.outputs.windows }}
+      canary: ${{ steps.paths.outputs.canary }}
+      agentic: ${{ steps.paths.outputs.agentic }}
+      full: ${{ steps.paths.outputs.full }}
+      validation_lanes: ${{ steps.paths.outputs.validation_lanes }}
       run_base_ref: ${{ steps.base_snapshot.outputs.run_base_ref }}
       run_base_sha: ${{ steps.base_snapshot.outputs.run_base_sha }}
     steps:
@@ -178,12 +184,24 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
+      # Conformance, Windows startup controls and the Automations canary run
+      # when a file they import changes; agentic E2E runs at release candidate
+      # and nightly (#6805). The `ci:full` label runs every lane. It is read
+      # live, so adding it and re-running the workflow (or pushing) applies it.
       - id: paths
         name: Select path-aware validation
         env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.expected_pr_number }}
           BASE_SHA: ${{ github.event_name == 'push' && github.event.before || steps.base_snapshot.outputs.run_base_sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || inputs.expected_sha || github.sha }}
-        run: node scripts/ci-paths.mjs --base "$BASE_SHA" --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          full=false
+          if [ -n "$PR_NUMBER" ]; then
+            full="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq 'any(.labels[]; .name == "ci:full")')"
+          fi
+          node scripts/ci-paths.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --full "$full" >> "$GITHUB_OUTPUT"
 
       - run: node scripts/check-conflict-markers.mjs
       - run: node --test scripts/ci-paths.test.mjs
@@ -389,7 +407,7 @@ jobs:
   frontend-validation:
     name: Frontend validation (${{ matrix.validation.name }})
     needs: paths
-    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.validation_lanes != '[]' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -397,11 +415,8 @@ jobs:
       matrix:
         # Lint, typecheck, test wiring and the app, API and mobile suites run
         # in PR checks; repeating them here doubled each PR's jobs (#6803).
-        validation:
-          - name: protocol conformance
-            command: test:conformance
-          - name: Automations release canary
-            command: canary:automations-release
+        # Select validation lists the lanes whose imports changed (#6805).
+        validation: ${{ fromJSON(needs.paths.outputs.validation_lanes) }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -432,7 +447,7 @@ jobs:
   windows-conformance:
     name: Frontend validation (Windows startup controls)
     needs: paths
-    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.windows == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:
@@ -600,7 +615,7 @@ jobs:
   frontend-e2e-agentic:
     name: Frontend E2E (agentic)
     needs: paths
-    if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.agentic == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -678,11 +693,14 @@ jobs:
           PATHS_RESULT: ${{ needs.paths.result }}
           FRONTEND_ENABLED: ${{ needs.paths.outputs.frontend }}
           PR_CHECKS_RESULT: ${{ needs.pr-checks.result }}
+          VALIDATION_LANES: ${{ needs.paths.outputs.validation_lanes }}
           FRONTEND_VALIDATION_RESULT: ${{ needs.frontend-validation.result }}
           FRONTEND_BUNDLE_RESULT: ${{ needs.frontend-bundle.result }}
+          WINDOWS_ENABLED: ${{ needs.paths.outputs.windows }}
           WINDOWS_CONFORMANCE_RESULT: ${{ needs.windows-conformance.result }}
           E2E_ENABLED: ${{ needs.paths.outputs.e2e }}
           FRONTEND_E2E_RESULT: ${{ needs.frontend-e2e.result }}
+          AGENTIC_ENABLED: ${{ needs.paths.outputs.agentic }}
           FRONTEND_E2E_AGENTIC_RESULT: ${{ needs.frontend-e2e-agentic.result }}
           IOS_ENABLED: ${{ needs.paths.outputs.ios }}
           IOS_RESULT: ${{ needs.ios.result }}
@@ -691,12 +709,20 @@ jobs:
           test "$PATHS_RESULT" = "success"
           if [ "$FRONTEND_ENABLED" = "true" ]; then
             test "$PR_CHECKS_RESULT" = "success"
-            test "$FRONTEND_VALIDATION_RESULT" = "success"
             test "$FRONTEND_BUNDLE_RESULT" = "success"
+          fi
+          # Any value but an empty lane list requires the matrix to succeed,
+          # so a missing selector output fails closed.
+          if [ "$VALIDATION_LANES" != "[]" ]; then
+            test "$FRONTEND_VALIDATION_RESULT" = "success"
+          fi
+          if [ "$WINDOWS_ENABLED" = "true" ]; then
             test "$WINDOWS_CONFORMANCE_RESULT" = "success"
           fi
           if [ "$E2E_ENABLED" = "true" ]; then
             test "$FRONTEND_E2E_RESULT" = "success"
+          fi
+          if [ "$AGENTIC_ENABLED" = "true" ]; then
             test "$FRONTEND_E2E_AGENTIC_RESULT" = "success"
           fi
           if [ "$IOS_ENABLED" = "true" ]; then
@@ -807,10 +833,14 @@ jobs:
           cargo test --locked
 
       - name: Report skipped suites
-        if: needs.paths.outputs.frontend != 'true' || needs.paths.outputs.rust != 'true' || needs.paths.outputs.e2e != 'true' || needs.paths.outputs.ios != 'true' || needs.paths.outputs.docs != 'true'
+        if: needs.paths.outputs.full != 'true'
         run: |
           echo "frontend=${{ needs.paths.outputs.frontend }}"
           echo "rust=${{ needs.paths.outputs.rust }}"
           echo "e2e=${{ needs.paths.outputs.e2e }}"
           echo "ios=${{ needs.paths.outputs.ios }} (${{ needs.ios.result }})"
           echo "docs=${{ needs.paths.outputs.docs }}"
+          echo "conformance=${{ needs.paths.outputs.conformance }}"
+          echo "windows=${{ needs.paths.outputs.windows }}"
+          echo "canary=${{ needs.paths.outputs.canary }}"
+          echo "agentic=${{ needs.paths.outputs.agentic }} (release candidate, nightly, or the ci:full label)"
