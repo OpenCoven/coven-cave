@@ -233,7 +233,8 @@ gh pr view <#> --json headRefOid,mergeable,mergeStateStatus,statusCheckRollup
 context. See
 [cross-environment validation](../../../docs/cross-environment.md) for the rollout.
 
-CodeQL can run through GitHub default setup but is advisory, not required.
+CodeQL can run from `.github/workflows/codeql.yml` (#6808) and is
+advisory, not required.
 A neutral conclusion is not a failure. Confirm current protection in
 `CLAUDE.md` and the GitHub API; a proposed replacement context does not remove
 the required `Frontend build` check.
