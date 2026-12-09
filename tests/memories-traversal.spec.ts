@@ -8,6 +8,16 @@ test("Relations preserves reader traversal and clears it when the familiar scope
   await openMemoriesFixture(page);
   await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
   await page.getByRole("button", { name: "Explore", exact: true }).click();
+  const rail = page.getByRole("complementary", { name: "Relations explorer" });
+  const graph = page.locator(".grimoire-graph-stage");
+  const bounds = await rail.boundingBox();
+  const stage = await graph.boundingBox();
+  expect(bounds && stage && bounds.x + bounds.width <= stage.x + 1).toBeTruthy();
+  await rail.getByRole("button", { name: "Collapse explorer" }).click();
+  const reopen = rail.getByRole("button", { name: "Explore", exact: true });
+  await expect(reopen).toBeFocused();
+  await reopen.press("Enter");
+  await expect(rail.getByRole("button", { name: "Collapse explorer" })).toBeFocused();
   await page.locator(".grimoire-graph-node").filter({ hasText: "Release decisions" }).click();
   await expect(page.getByRole("region", { name: "Selected: Release decisions" })).toBeVisible();
   await page.locator(".grimoire-graph-node").filter({ hasText: "Deployment guide" }).click({ modifiers: ["Meta"] });

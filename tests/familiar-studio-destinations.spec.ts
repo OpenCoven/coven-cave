@@ -117,7 +117,7 @@ test("Familiar Identity Open Contract reaches the focused Grimoire section", asy
   await expect(contract).toContainText("SOUL.md", { timeout: 30_000 });
 
   const handoff = waitForChatDocumentHandoff(page);
-  await contract.getByRole("button", { name: "Open contract →", exact: true }).click();
+  await contract.getByRole("button", { name: "Open contract", exact: true }).click();
   const request = await handoff;
   expect(new URL(request.url()).pathname).toBe("/");
   expect(new URL(request.url()).searchParams.get("mode")).toBe("familiar");
