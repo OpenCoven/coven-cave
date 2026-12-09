@@ -36,6 +36,9 @@ import {
   rankRailEntries,
   scopeForTally,
   searchMatchHint,
+  weaveVerdict,
+  threadVerdict,
+  WEAVES_GLOSSARY,
   weaveTallies,
   ALL_WEAVES_SCOPE,
 } from "./weave-rail.ts";
@@ -92,9 +95,10 @@ describe("pillForTension — every tension state maps to an honest pill", () => 
     assert.match(pill.detail, /last-known/i);
   });
 
-  it("frayed detail names the reason without dramatizing", () => {
-    assert.match(pillForTension(FRAYED).detail, /content-hash-mismatch/);
-    assert.match(pillForTension(FRAYED).detail, /repairable/i);
+  it("frayed detail says what it means for writes; the reason stays in the trace (#6749)", () => {
+    assert.match(pillForTension(FRAYED).detail, /wait for your approval/);
+    assert.doesNotMatch(pillForTension(FRAYED).detail, /content-hash-mismatch/);
+    assert.match(traceForTension(FRAYED, meta()).evidence.join("\n"), /content-hash-mismatch/, "no information lost");
   });
 });
 
@@ -637,5 +641,76 @@ describe("rail triage — search, one severity order, tallies that scope (#6748)
       assert.equal(entries.filter((e) => matchesScope(e, next)).length, tally.value, tally.key);
     }
     assert.equal(scopeForTally("clear")?.status, null, "all clear shows everything");
+  });
+});
+
+describe("plain language — short consequences, a separate next step, a glossary (#6749)", () => {
+  const INTERNAL = /\b(predicate|tension|severance|ceremony|strands? of commitment|cursor)\b/i;
+  const words = (text: string) => text.trim().split(/\s+/).length;
+  const tensions: TensionView[] = [HOLDS, FRAYED, SNAPPED, UNKNOWN, { state: "stale", lastKnown: HOLDS, observedAt: "2026-07-15T09:00:00Z" }];
+
+  it("every pill explains itself in at most 20 words without internal vocabulary", () => {
+    const pills = [
+      ...tensions.map(pillForTension),
+      ...(["coherent", "degraded", "broken", "unknown"] as const).map(pillForCoherence),
+    ];
+    for (const pill of pills) {
+      assert.ok(words(pill.detail) <= 20, `${pill.label}: ${pill.detail}`);
+      assert.doesNotMatch(pill.detail, INTERNAL, pill.label);
+    }
+  });
+
+  const weave = (coherence: WeaveDetail["coherence"], degradedSurfaces: string[] = []): WeaveDetail => ({
+    id: "w-1", familiarId: "nova", threadCount: 4, tensionRollup: HOLDS, coherence, degradedSurfaces,
+    weaveHash: "ab", threads: [], patternDescriptor: null, covenRef: null,
+  });
+
+  it("weave verdicts split the consequence from the next step", () => {
+    for (const coherence of ["coherent", "degraded", "broken", "unknown"] as const) {
+      const verdict = weaveVerdict(weave(coherence, coherence === "degraded" ? ["MEMORY.md"] : []));
+      assert.ok(words(verdict.consequence) <= 24, `${coherence}: ${verdict.consequence}`);
+      assert.doesNotMatch(verdict.consequence, INTERNAL, coherence);
+      if (coherence === "coherent") assert.equal(verdict.next, null, "nothing to do is not a step");
+      else {
+        assert.ok(verdict.next && words(verdict.next) <= 16, `${coherence}: ${verdict.next}`);
+        assert.doesNotMatch(verdict.next ?? "", INTERNAL, coherence);
+      }
+    }
+    const degraded = weaveVerdict(weave("degraded", ["MEMORY.md"]));
+    assert.match(degraded.consequence, /MEMORY\.md is read-only/);
+    assert.match(degraded.consequence, /3 of 4 threads still hold/);
+    assert.match(weaveVerdict(weave("degraded", ["A.md", "B.md"])).consequence, /A\.md and B\.md are read-only/);
+    // R1: unknown never reads healthy
+    assert.match(weaveVerdict(weave("unknown")).consequence, /can.t verify/i);
+  });
+
+  const thread = (tension: TensionView) => ({
+    id: "t-1", weaveId: "w-1", surface: "MEMORY.md", writer: "familiar:nova", tension,
+    holdsUnder: [], requiredStrands: {}, strandCount: 1, createdAt: null,
+  });
+
+  it("thread verdicts name the surface, say what happens to writes, then the next step", () => {
+    const frayed = threadVerdict(thread(FRAYED));
+    assert.match(frayed.consequence, /Writes to MEMORY\.md wait for your approval/);
+    assert.ok(frayed.next);
+    assert.match(threadVerdict(thread(SNAPPED)).consequence, /MEMORY\.md is read-only/);
+    const blocked = threadVerdict(thread(UNKNOWN));
+    assert.equal(blocked.tone, "blocked", "R1: unknown renders blocked");
+    assert.match(blocked.consequence, /no write through it counts as authorized/);
+    const holds = threadVerdict(thread(HOLDS));
+    assert.equal(holds.tone, "holds");
+    assert.equal(holds.next, null);
+    for (const tension of tensions) {
+      const verdict = threadVerdict(thread(tension));
+      assert.doesNotMatch(`${verdict.consequence} ${verdict.next ?? ""}`, INTERNAL, tension.state);
+    }
+  });
+
+  it("the glossary defines each term the page still shows", () => {
+    const terms = WEAVES_GLOSSARY.map((entry) => entry.term);
+    for (const term of ["Weave", "Thread", "Strand", "Holds", "Frayed", "Snapped", "Blocked", "Proposal", "Trace to source"]) {
+      assert.ok(terms.includes(term), term);
+    }
+    for (const entry of WEAVES_GLOSSARY) assert.ok(words(entry.meaning) <= 28, `${entry.term}: ${entry.meaning}`);
   });
 });

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { Popover, PopoverBody } from "@/components/ui/popover";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { pushHistoryUrl, replaceHistoryUrl } from "@/lib/history-url";
@@ -48,7 +49,6 @@ import {
   matchesScope,
   pillForCoherence,
   railModel,
-  shortHash,
   shouldRevalidate,
   sortWeavesWorstFirst,
   statusFilterUseful,
@@ -61,7 +61,8 @@ import {
   surfaceStateFromPayload,
   traceForTension,
   traceForWeave,
-  weaveSummaryLine,
+  weaveVerdict,
+  WEAVES_GLOSSARY,
   weaveTallies,
   scopeForTally,
   type StatusTrace,
@@ -557,6 +558,7 @@ export function WeavesView() {
 
   const entries = railState.data;
   const tallies = weaveTallies(entries, pendingCount ?? 0);
+  const verdict = paneState?.kind === "ready" ? weaveVerdict(paneState.data) : null;
   // A tally shows its rows: scope the list, reopen it if it was hidden, and on
   // a phone switch to the list pane where those rows are.
   const applyTally = (target: WeaveScope) => {
@@ -586,8 +588,9 @@ export function WeavesView() {
       {header}
       <div className="wv-strip">
         <p className="wv-strip__lede">
-          One familiar&apos;s enforced authority over its protected memory. Anything unverifiable
-          renders blocked, never healthy.
+          Who may change each familiar&apos;s protected memory, and whether that still holds.
+          Anything Cave can&apos;t verify shows as blocked, never healthy.{" "}
+          <GlossaryButton />
         </p>
         {/* Each count is the way to its rows (#6748): pressing one scopes the
             list to exactly what it counted, and "awaiting you" opens the queue. */}
@@ -715,15 +718,17 @@ export function WeavesView() {
                   />
                 ) : null}
                 <div className="wv-detail-head__main">
-                  <h2 className="wv-detail-title">
-                    {paneState.data.familiarId}
-                    <span className="wv-detail-hash">
-                      weave {shortHash(paneState.data.weaveHash)}
-                    </span>
-                  </h2>
-                  <p className="wv-detail-summary">{weaveSummaryLine(paneState.data)}</p>
+                  {/* The weave hash is evidence, not a title: it lives in the
+                      trace and on hover in the rail (#6749). */}
+                  <h2 className="wv-detail-title">{paneState.data.familiarId}</h2>
+                  <p className="wv-detail-summary">{verdict?.consequence}</p>
+                  {verdict?.next ? (
+                    <p className="wv-detail-next">
+                      <span className="wv-detail-next__label">Next step</span> {verdict.next}
+                    </p>
+                  ) : null}
                 </div>
-                <StatusPill pill={pillForCoherence(paneState.data.coherence)} />
+                <StatusPill pill={pillForCoherence(paneState.data.coherence)} explain />
                 <Button variant="ghost" size="sm" leadingIcon="ph:path" onClick={() => onTraceWeave(paneState.data)}>
                   Trace to source
                 </Button>
@@ -796,5 +801,42 @@ export function WeavesView() {
         </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * "How to read this page" (#6749): the surface's terms in plain words, one
+ * press away for keyboard, touch and pointer alike.
+ */
+function GlossaryButton() {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className="wv-glossary-btn focus-ring"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name="ph:question" aria-hidden />
+        How to read this page
+      </button>
+      <Popover open={open} onOpenChange={setOpen} anchorRef={anchor} placement="bottom-start" minWidth={320} ariaLabel="How to read this page">
+        <PopoverBody className="wv-explain">
+          <p className="wv-explain__title">How to read this page</p>
+          <dl className="wv-glossary">
+            {WEAVES_GLOSSARY.map((entry) => (
+              <div key={entry.term} className="wv-glossary__row">
+                <dt>{entry.term}</dt>
+                <dd>{entry.meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        </PopoverBody>
+      </Popover>
+    </>
   );
 }

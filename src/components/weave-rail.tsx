@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
 import { TraceDrawer } from "@/components/threads-chrome";
 import { IconButton } from "@/components/ui/icon-button";
+import { Popover, PopoverBody } from "@/components/ui/popover";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { ListRow } from "@opencoven/ui/components/ui/list-row";
 import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
@@ -57,25 +58,70 @@ const STATUS_FILTERS = [
   { value: "blocked", label: "Blocked" },
 ] as const;
 
+/**
+ * A pill whose meaning opens on click, tap, Enter or Space (#6749). A `title`
+ * reached only mouse users; this reaches everyone. Escape or a click outside
+ * closes it, and the Popover returns focus to the pill.
+ */
+function ExplainedPill({ pill, toneClass }: { pill: TensionPill; toneClass: string }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className={`wv-pill wv-pill--explain ${toneClass} focus-ring`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`${pill.label}: what this means`}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name={pill.icon} aria-hidden />
+        {pill.label}
+        <Icon name="ph:info" aria-hidden className="wv-pill__more" />
+      </button>
+      <Popover open={open} onOpenChange={setOpen} anchorRef={anchor} placement="bottom-end" minWidth={240} ariaLabel={pill.label}>
+        <PopoverBody className="wv-explain">
+          <p className="wv-explain__title">{pill.label}</p>
+          <p className="wv-explain__body">{pill.detail}</p>
+          <p className="wv-explain__more">Trace to source shows the evidence behind it.</p>
+        </PopoverBody>
+      </Popover>
+    </>
+  );
+}
+
 export function StatusPill({
   pill,
   quiet,
+  explain,
   onTrace,
   traceLabel,
 }: {
   pill: TensionPill;
   /** On a dense row an all-clear pill reads as decoration; render it as text. */
   quiet?: boolean;
+  /**
+   * Render as a button that opens the pill's meaning (#6749). Only where the
+   * pill is not inside another control; inside a row, the row's own detail
+   * view carries the explanation.
+   */
+  explain?: boolean;
   onTrace?: () => void;
   traceLabel?: string;
 }) {
   const toneClass = quiet && pill.tone === "holds" ? "wv-pill--quiet" : PILL_CLASS[pill.tone];
   return (
     <>
-      <span title={pill.detail} className={`wv-pill ${toneClass}`}>
-        <Icon name={pill.icon} aria-hidden />
-        {pill.label}
-      </span>
+      {explain ? (
+        <ExplainedPill pill={pill} toneClass={toneClass} />
+      ) : (
+        <span className={`wv-pill ${toneClass}`}>
+          <Icon name={pill.icon} aria-hidden />
+          {pill.label}
+        </span>
+      )}
       {onTrace ? (
         <IconButton
           icon="ph:path" size="md"

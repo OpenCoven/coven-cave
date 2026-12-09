@@ -91,7 +91,12 @@ assert.match(view, /SurfaceBanners banners=\{railState\.banners\}/, "banner stri
 assert.match(view, /TraceDrawer/, "trace drawer renders pill evidence");
 assert.match(view, /traceForWeave|traceForTension|traceForDegradedFamiliar/, "traces come from the view-model");
 // summary + tallies are derived, never counted inline
-assert.match(view, /weaveSummaryLine\(paneState\.data\)/, "the detail verdict comes from the view-model");
+assert.match(view, /weaveVerdict\(paneState\.data\)/, "the detail verdict comes from the view-model");
+// #6749: explanations reachable by keyboard and touch, not only on hover.
+assert.match(view, /<StatusPill pill=\{pillForCoherence\(paneState\.data\.coherence\)\} explain \/>/, "the weave's pill opens its meaning");
+assert.match(view, /How to read this page/, "the glossary is one press away");
+assert.doesNotMatch(rail, /title=\{pill\.detail\}/, "no pill explains itself only on hover");
+assert.match(rail, /aria-haspopup="dialog"/, "an explained pill says it opens something");
 assert.match(view, /weaveTallies\(entries, pendingCount \?\? 0\)/, "the overview counts come from the view-model");
 // a blocked proposals read must not make a thread claim a decision is pending
 assert.match(

@@ -12,6 +12,7 @@ import {
   type TensionView,
   type ThreadsEnvelope,
   type ThreadsMeta,
+  type ThreadView,
   type WeaveListEntry,
   type WeaveDetail,
   type WeaveSummary,
@@ -51,28 +52,28 @@ export function pillForTension(tension: TensionView): TensionPill {
       return {
         tone: "holds",
         label: "Holds",
-        detail: "All strands intact — the thread carries its full authority contract.",
+        detail: "Every required check passed, so this writer may change this file.",
         icon: "ph:check-circle",
       };
     case "frayed":
       return {
         tone: "frayed",
         label: "Frayed",
-        detail: `One strand failed (${tension.reason.kind}) — repairable; surfaced for your review.`,
+        detail: "A check failed. Writes to this file wait for your approval until it is repaired.",
         icon: "ph:warning",
       };
     case "snapped":
       return {
         tone: "snapped",
         label: "Snapped",
-        detail: `Terminal severance (${tension.reason.kind}) — a fresh authority ceremony is required.`,
+        detail: "This binding is cut. The file stays read-only until its writer is granted authority again.",
         icon: "ph:x-circle",
       };
     case "stale":
       return {
         tone: "stale",
         label: "Stale",
-        detail: "This observation is past its freshness window — showing last-known state.",
+        detail: "Observed too long ago to count as current. Showing the last-known state; decisions wait.",
         icon: "ph:clock-countdown",
       };
     case "unknown":
@@ -81,7 +82,7 @@ export function pillForTension(tension: TensionView): TensionPill {
       return {
         tone: "blocked",
         label: "Blocked",
-        detail: "Cannot verify this thread's tension — treated as blocked until evidence arrives.",
+        detail: "Cave cannot verify this thread, so it is treated as blocked until evidence arrives.",
         icon: "ph:shield-slash",
       };
   }
@@ -93,21 +94,21 @@ export function pillForCoherence(coherence: WeaveSummary["coherence"]): TensionP
       return {
         tone: "holds",
         label: "Coherent",
-        detail: "The weave's pattern predicate holds across its threads.",
+        detail: "Every thread holds, so each protected file has one verified writer.",
         icon: "ph:check-circle",
       };
     case "degraded":
       return {
         tone: "frayed",
         label: "Degraded",
-        detail: "Named surfaces are read-only until repair; the familiar continues elsewhere.",
+        detail: "Some protected files are read-only until repaired. The familiar keeps working elsewhere.",
         icon: "ph:warning",
       };
     case "broken":
       return {
         tone: "snapped",
         label: "Broken",
-        detail: "The pattern fundamentally does not hold — no authority can be exercised through it.",
+        detail: "This weave does not hold, so nothing can be written through it.",
         icon: "ph:x-circle",
       };
     case "unknown":
@@ -115,7 +116,7 @@ export function pillForCoherence(coherence: WeaveSummary["coherence"]): TensionP
       return {
         tone: "blocked",
         label: "Blocked",
-        detail: "Cannot verify the predicate's answer — treated as blocked, never healthy.",
+        detail: "Cave cannot verify this weave, so it is treated as blocked, never as healthy.",
         icon: "ph:shield-slash",
       };
   }
@@ -492,25 +493,113 @@ export function weaveTallies(entries: WeaveListEntry[], pendingCount: number): W
  * The weave detail's one-sentence verdict. It states what holds, what does
  * not, and what the operator can still rely on — never a bare status word.
  */
-export function weaveSummaryLine(weave: WeaveDetail): string {
-  const threads = `${weave.threadCount} thread${weave.threadCount === 1 ? "" : "s"}`;
+export type Verdict = {
+  /** What this means for writes, in one short sentence or two. */
+  consequence: string;
+  /** What the operator can do about it; null when nothing is asked. */
+  next: string | null;
+};
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * The weave detail's verdict (#6749): a consequence line, then a separate
+ * next step. It never says healthy without a coherent predicate (R1), and
+ * the technical detail it leaves out is in the trace.
+ */
+export function weaveVerdict(weave: WeaveDetail): Verdict {
+  const n = weave.threadCount;
+  const threads = `${n} thread${n === 1 ? "" : "s"}`;
   switch (weave.coherence) {
     case "coherent":
-      return `All ${threads} hold. Every protected surface has exactly one authorized writer, and each binding is backed by intact strands.`;
+      return { consequence: `All ${threads} hold, so every protected file has one verified writer.`, next: null };
     case "degraded": {
+      const names = weave.degradedSurfaces;
       const readOnly =
-        weave.degradedSurfaces.length > 0
-          ? weave.degradedSurfaces.join(", ")
-          : "One surface";
-      const holding = Math.max(weave.threadCount - weave.degradedSurfaces.length, 0);
-      return `${readOnly} is read-only until repair — a strand failed its check. ${holding} of ${weave.threadCount} threads still hold, so ${weave.familiarId} continues everywhere else.`;
+        names.length === 0
+          ? "One protected file is read-only"
+          : `${joinNames(names)} ${names.length === 1 ? "is" : "are"} read-only`;
+      const holding = Math.max(n - names.length, 0);
+      return {
+        consequence: `${readOnly} until repaired. ${holding} of ${threads} still hold, so ${weave.familiarId} keeps working elsewhere.`,
+        next: "Open the frayed thread below to see which check failed.",
+      };
     }
     case "broken":
-      return "The pattern does not hold. No authority can be exercised through this weave until it is re-woven.";
+      return {
+        consequence: "This weave does not hold, so nothing can be written through it.",
+        next: "Trace it to source to see which threads failed.",
+      };
     default:
-      return `Cave could not verify this weave's predicate, so nothing below is shown as healthy. State is withheld rather than guessed.`;
+      return {
+        consequence: "Cave can't verify this weave, so nothing here is shown as healthy.",
+        next: "Check that the Coven daemon is running, then Refresh.",
+      };
   }
 }
+
+export type ThreadVerdict = Verdict & {
+  tone: "holds" | "frayed" | "snapped" | "blocked";
+  icon: IconName;
+};
+
+/** One thread's verdict, shown where its pill is (#6749). */
+export function threadVerdict(thread: ThreadView): ThreadVerdict {
+  const tension = thread.tension;
+  switch (tension.state) {
+    case "holds":
+      return {
+        tone: "holds",
+        icon: "ph:check-circle",
+        consequence: `Every required check passed, so ${thread.writer} may write ${thread.surface}.`,
+        next: null,
+      };
+    case "frayed":
+      return {
+        tone: "frayed",
+        icon: "ph:warning",
+        consequence: `Writes to ${thread.surface} wait for your approval until a check passes again.`,
+        next: "Open the strands below to see what changed.",
+      };
+    case "snapped":
+      return {
+        tone: "snapped",
+        icon: "ph:x-circle",
+        consequence: `${thread.surface} is read-only. This binding was cut.`,
+        next: `Grant ${thread.writer} authority again in Coven to restore writes.`,
+      };
+    case "stale":
+      return {
+        tone: "blocked",
+        icon: "ph:clock-countdown",
+        consequence: "This was observed too long ago to count as current.",
+        next: "Refresh to read it again.",
+      };
+    default:
+      return {
+        tone: "blocked",
+        icon: "ph:shield-slash",
+        consequence: "Cave can't verify this thread, so no write through it counts as authorized.",
+        next: "Check that the Coven daemon is running, then Refresh.",
+      };
+  }
+}
+
+/** "How to read this page" (#6749): every term the surface still shows. */
+export const WEAVES_GLOSSARY: { term: string; meaning: string }[] = [
+  { term: "Weave", meaning: "A familiar's set of rules for who may change its protected memory files." },
+  { term: "Thread", meaning: "One rule in a weave: one protected file and the one writer allowed to change it." },
+  { term: "Strand", meaning: "One piece of evidence behind a thread, such as a content hash or a signature." },
+  { term: "Holds", meaning: "Every required check passed. Writes through the thread are authorized." },
+  { term: "Frayed", meaning: "A check failed. Writes wait for your approval until it is repaired." },
+  { term: "Snapped", meaning: "The binding was cut. The file is read-only until authority is granted again." },
+  { term: "Blocked", meaning: "Cave can't verify it, so it is never shown as healthy and decisions are off." },
+  { term: "Proposal", meaning: "A write that was held back for your decision. Approving it asks Coven to check it again." },
+  { term: "Trace to source", meaning: "The raw evidence behind a status: hashes, reasons, and where and when it was read." },
+];
 
 export type ThreadPaneModel = {
   weave: WeaveDetail;
