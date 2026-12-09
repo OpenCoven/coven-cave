@@ -88,9 +88,11 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // stay reachable in the wrapped error strip at phone width.
 // chart-gallery joins too (#6733): every chart variant has to fit a 390px
 // viewport without sideways scrolling, and the phone projects are the only
-// ones that measure it.
+// ones that measure it. Every `*-charts` spec joins it (#6738): a chart moved
+// onto the chart base has to be shown readable at phone width on the surface
+// that draws it.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|chart-gallery|canvas-viewport|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
+  /(?:mobile\/.*|chart-gallery|[a-z-]+-charts|canvas-viewport|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 
