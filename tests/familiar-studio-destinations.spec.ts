@@ -220,6 +220,10 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
     expect(narrow!.x + narrow!.width).toBeLessThanOrEqual(391);
     await page.screenshot({ path: test.info().outputPath(`settings-phone-${theme}-${mode}.png`), animations: "disabled" });
   }
+  // Five tabs can be wider than the pane (#6731): the strip scrolls and keeps
+  // the selected tab in view rather than clipping it.
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect(page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings", exact: true })).toBeInViewport({ ratio: 0.99 });
   // Tabs use manual activation: resizing must not hide keyboard focus while
   // the user explores a destination that has not been selected yet.
   const familiarTabs = page.getByRole("tablist", { name: "Familiar sections" });
