@@ -230,6 +230,7 @@ import {
 import { Modal } from "@/components/ui/modal";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
+import { FloatingNotice } from "@/components/ui/floating-notice";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import { startOmnigentRunFromBrowser } from "@/lib/omnigent/browser-run";
@@ -9103,7 +9104,20 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onPrev={findPrev}
         onClose={closeFind}
       />
-      {currentStarterConflict ? <aside className="first-use-nudge workspace-notice-surface" aria-label="Starter request needs review"><span>Your existing draft is kept. Use the incoming request instead?</span><Button variant="ghost" size="xs" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button><Button variant="ghost" size="xs" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button></aside> : null}
+      {currentStarterConflict ? (
+        <FloatingNotice
+          label="Starter request needs review"
+          title="Your existing draft is kept."
+          actions={
+            <>
+              <Button variant="primary" size="sm" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button>
+              <Button variant="ghost" size="sm" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button>
+            </>
+          }
+        >
+          <p>Use the incoming request instead?</p>
+        </FloatingNotice>
+      ) : null}
       <ToolProjectRootContext.Provider value={session?.project_root ?? projectRoot ?? null}>
       <FileLinkResolverContext.Provider value={fileLinkResolver}>
       <CodeReadingContext.Provider value={codeReading}>

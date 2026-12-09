@@ -84,6 +84,9 @@ import { WorkspacePanePage } from "@/components/workspace-pane-page";
 import { MobileBottomTabs } from "@/components/mobile-bottom-tabs";
 import { ChatBrowseFilter } from "@/components/chat-browse-filter";
 import { WorkspaceContextSwitcher, type WorkspaceContextSwitcherProps } from "@/components/workspace-context-switcher";
+import { FamiliarColumn } from "@/components/familiar-column";
+import { FloatingNotice, splitNoticeHeadline } from "@/components/ui/floating-notice";
+import { Icon } from "@/lib/icon";
 import { openGrimoireDoc } from "@/lib/grimoire-link";
 import {
   FamiliarStudioProvider,
@@ -4339,14 +4342,38 @@ export function Workspace() {
           aria-hidden={firstProjectGateOpen ? true : undefined}
           inert={firstProjectGateOpen || undefined}
         >
-          {pendingAgentsNewChat && pendingChatProblem ? <section role="region" aria-label="Pending chat needs review" className="first-use-nudge workspace-notice-surface"><div><p>{pendingChatProblem}</p>{pendingAgentsNewChat.projectRoot ? <p>Requested project: <code>{pendingAgentsNewChat.projectRoot}</code></p> : null}{pendingAgentsNewChat.familiarId ? <p>Requested actor: {pendingAgentsNewChat.familiarId}</p> : null}{pendingAgentsNewChat.initialPrompt ? <p>{pendingAgentsNewChat.initialPrompt}</p> : null}<p>Retry keeps this context. Using the saved default explicitly replaces the project and actor for this brief.</p></div><Button variant="ghost" size="xs" onClick={() => { setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button><Button variant="ghost" size="xs" onClick={firstUse.openGuide}>Review default context</Button><Button variant="ghost" size="xs" disabled={firstUse.payload?.resolution.kind !== "ready"} onClick={() => {
+          {pendingAgentsNewChat && pendingChatProblem ? (
+            <FloatingNotice
+              label="Pending chat needs review"
+              tone="warning"
+              title={splitNoticeHeadline(pendingChatProblem).headline}
+              actions={
+                <>
+                  <Button variant="primary" size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button>
+                  <Button variant="secondary" size="sm" disabled={firstUse.payload?.resolution.kind !== "ready"} onClick={() => {
             const payload = firstUse.payload;
             if (payload?.resolution.kind !== "ready" || !payload.project) return;
             const revised = { ...pendingAgentsNewChat, projectRoot: payload.project.root, familiarId: payload.resolution.context.actingFamiliarId, sourceSessionId: undefined };
             try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(revised)); } catch { /* The in-window request remains visible. */ }
             setPendingAgentsNewChat(revised);
             setPendingChatProblem(null);
-          }}>Use saved default context for this brief</Button><Button variant="ghost" size="xs" onClick={() => { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard pending chat</Button></section> : null}
+          }}>Use saved default context for this brief</Button>
+                  <Button variant="ghost" size="sm" onClick={firstUse.openGuide}>Review default context</Button>
+                  <Button variant="danger-ghost" size="sm" data-placement="end" aria-label="Discard pending chat" onClick={() => { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard</Button>
+                </>
+              }
+            >
+              {splitNoticeHeadline(pendingChatProblem).detail ? <p>{splitNoticeHeadline(pendingChatProblem).detail}</p> : null}
+              {pendingAgentsNewChat.projectRoot || pendingAgentsNewChat.familiarId ? (
+                <ul className="floating-notice__facts" aria-label="Requested context">
+                  {pendingAgentsNewChat.projectRoot ? <li><Icon name="ph:folder-open" width={12} aria-hidden /><span className="sr-only">Requested project:</span><code title={pendingAgentsNewChat.projectRoot}>{pendingAgentsNewChat.projectRoot}</code></li> : null}
+                  {pendingAgentsNewChat.familiarId ? <li><Icon name="ph:user-circle" width={12} aria-hidden /><span className="sr-only">Requested actor:</span>{pendingAgentsNewChat.familiarId}</li> : null}
+                </ul>
+              ) : null}
+              {pendingAgentsNewChat.initialPrompt ? <p className="floating-notice__quote">{pendingAgentsNewChat.initialPrompt}</p> : null}
+              <p>Retry keeps this context. Using the saved default replaces the project and actor for this brief.</p>
+            </FloatingNotice>
+          ) : null}
           {detailContent}
         </div>
       </div>
@@ -4554,6 +4581,14 @@ export function Workspace() {
         // The policy itself stays supported; Chat just no longer needs it.
         navPolicy="remembered"
         onNavOpenChange={setNavOpen}
+        familiarColumn={
+          <FamiliarColumn
+            familiars={resolvedFamiliars}
+            selectedIds={scopeIds}
+            onSelect={selectFamiliarScope}
+          />
+        }
+        onOpenSearch={() => openPalette()}
         rightChat={rightChat}
         onRightChatOpenChange={setRightChatOpen}
         topBar={({ navDrawerOpen }) => (
@@ -4570,7 +4605,10 @@ export function Workspace() {
                   because it swapped the whole sidebar component, it hid the
                   chat list on Home and every non-coding room on Chat. Both are
                   permanent sidebar rows now — see cave-fh9so. */}
-              <WorkspaceContextSwitcher {...workspaceContextProps} variant="titlebar" />
+              {/* Desktop: the familiar column at the window's edge is the
+                  selector (Shell's familiarColumn below); the dropdown stays
+                  for the mobile bar. */}
+              {isMobile ? <WorkspaceContextSwitcher {...workspaceContextProps} variant="titlebar" /> : null}
             </div>
             {!isMobile && splitTargets.length === 0 && (primaryStatusPageId === "surface:code" || primaryStatusPageId === "code") && (
               <div className="code-shell-header-slot" ref={setCodeHeaderTarget} />
@@ -4614,6 +4652,7 @@ export function Workspace() {
                 />
               }
               onOpenSearch={() => openPalette()}
+              showSearch={false}
               searchQuery={topSearchQuery}
               onSearchQueryChange={(query) => {
                 setTopSearchQuery(query);

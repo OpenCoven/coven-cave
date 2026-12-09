@@ -346,6 +346,8 @@ function ShellInner({
   listPolicy = "collapsible",
   panelShortcutOverrides,
   historyNavigation,
+  familiarColumn,
+  onOpenSearch,
 }: {
   nav: ReactNode;
   list?: ReactNode;
@@ -371,6 +373,14 @@ function ShellInner({
   listPolicy?: ShellListPolicy;
   panelShortcutOverrides?: Partial<PanelShortcutBindings>;
   historyNavigation?: WorkspaceHistoryNavigation;
+  /**
+   * The global familiar selection, as a column of avatars at the window's
+   * left edge (desktop). When given, the column also takes the sidebar toggle
+   * and the search button out of the title bar.
+   */
+  familiarColumn?: ReactNode;
+  /** Opens search (the command palette). Shown at the top of the familiar column. */
+  onOpenSearch?: () => void;
 }, ref: ForwardedRef<ShellHandle>) {
   const keys = useKeySymbols();
   const navRef = useRef<PanelImperativeHandle | null>(null);
@@ -491,6 +501,9 @@ function ShellInner({
     rightChatDrawerOpen: isMobile && mobileDrawer === "right-chat",
   };
   const renderedTopBar = typeof topBar === "function" ? topBar(mobileChromeState) : topBar;
+  // Desktop only: phones keep the mobile bar and its familiar control.
+  const showFamiliarColumn = Boolean(familiarColumn) && mounted && !isMobile;
+  const searchShortcutLabel = platformizeHint("⌘K", keys);
   const panelShortcuts = useMemo(
     () => getPanelShortcutBindings(panelShortcutOverrides),
     [panelShortcutOverrides],
@@ -1596,9 +1609,33 @@ function ShellInner({
           inside .menu-bar / .top-bar wrappers would short-circuit the walk and
           never drag. `deep` makes the whole subtree a drag region while
           clickable descendants still opt out. */}
+      <div className="shell-frame__row">
+      {showFamiliarColumn ? (
+        <aside className="shell-familiar-column" aria-label="Familiar selection">
+          <div className="shell-familiar-column__chrome">
+            {navToggle}
+            {onOpenSearch ? (
+              <CovenButton
+                type="button"
+                variant="ghost"
+                size="icon"
+                density="compact"
+                className="shell-top-toggle focus-ring"
+                aria-label="Search Cave"
+                title={`Search Cave (${searchShortcutLabel})`}
+                onClick={onOpenSearch}
+              >
+                <Icon name="ph:magnifying-glass" width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} aria-hidden />
+              </CovenButton>
+            ) : null}
+          </div>
+          {familiarColumn}
+        </aside>
+      ) : null}
+      <div className="shell-frame__main">
       <div className="shell-top" data-tauri-drag-region="deep">
         <div className="shell-titlebar-drag-lane" data-tauri-drag-region="deep" aria-hidden="true" />
-        {navToggle}
+        {showFamiliarColumn ? null : navToggle}
         <DesktopHistoryNav navigation={historyNavigation} />
         <div className="shell-top__bar" data-tauri-drag-region="deep">{renderedTopBar}</div>
         <ConnectionStatusMenu />
@@ -1632,6 +1669,8 @@ function ShellInner({
         ) : (
           horizontalGroup
         )}
+      </div>
+      </div>
       </div>
       {mobileTabs ?? null}
       <MobileDrawer
