@@ -20,7 +20,7 @@ import type { ConfirmProjectRootResult } from "@/lib/use-projects";
 
 /**
  * Per-project settings sheet — the registry-management surface behind both the
- * Chat → Projects rows and the Settings → Familiars → Projects tab. Renames the
+ * Familiar → Projects rows and the Settings → Familiars → Projects tab. Renames the
  * project, ties it to a GitHub repository (any spelling normalizeGitHubRepoUrl
  * understands; the canonical https link persists via updateRepoUrl), and removes
  * it from the registry (with a two-step confirm; the DELETE cascade revokes the

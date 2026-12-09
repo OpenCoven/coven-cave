@@ -26,6 +26,7 @@ export default function TrendChartBody({
   series,
   height,
   threshold,
+  yMax,
   fill,
   summary,
   formatX,
@@ -36,6 +37,7 @@ export default function TrendChartBody({
   series: TrendSeries[];
   height: number;
   threshold?: number;
+  yMax?: number;
   fill: boolean;
   summary: string;
   formatX?: (x: number) => string;
@@ -84,7 +86,7 @@ export default function TrendChartBody({
           hide
           domain={[
             (dataMin: number) => Math.min(0, dataMin),
-            (dataMax: number) => Math.max(dataMax, threshold ?? dataMax) || 1,
+            (dataMax: number) => Math.max(dataMax, threshold ?? dataMax, yMax ?? dataMax) || 1,
           ]}
         />
         <ChartTooltip

@@ -11,7 +11,7 @@ const globalPrimitives = readFileSync(
   "utf8",
 );
 const paletteStyles = readFileSync(
-  new URL("../styles/globals/command-palette.css", import.meta.url),
+  new URL("../styles/command-palette.css", import.meta.url),
   "utf8",
 );
 const workspace = readFileSync(
