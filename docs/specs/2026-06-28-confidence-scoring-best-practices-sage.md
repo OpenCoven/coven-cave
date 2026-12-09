@@ -1,5 +1,7 @@
 # Per-Response Confidence Scoring: Best-Practices Report
 
+> **Disposition, 2026-12-09:** Superseded. Research report, not a plan; the per-response event model it advised was retired and its in-chat band label never built; calibration arrived differently. Status text below this note is the original and is kept as history; see the [ledger](README.md#dispositions).
+
 **Author:** Sage (research familiar) · **Date:** 2026-06-28
 **Status:** Gating prerequisite for board card `2a79b61c` (blocks the "confidence scoring" coven skill)
 **Audience:** Echo, Astra, and Sage — for the joint metric decision that follows this report
