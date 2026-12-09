@@ -10,8 +10,8 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 // with a next step when the familiar has no sessions in the window. Every
 // source the page polls is page.route-mocked (COVEN_CAVE_E2E=1).
 //
-// Joins the phone projects through the `*-charts` entry in
-// MOBILE_SURFACE_SPECS, so it runs on desktop, Pixel 5 and iPhone 13.
+// Runs on desktop, Pixel 5 and iPhone 13: CHART_SURFACE_SPECS in
+// playwright.config.ts adds every `*-charts` spec to the phone projects.
 //
 // Screenshots: set CAVE_CHART_SHOT_DIR to keep dark, light and one palette
 // capture per project outside the working tree.
