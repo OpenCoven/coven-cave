@@ -13,6 +13,7 @@ import {
   type ThreadsEnvelope,
   type ThreadsMeta,
   type ThreadView,
+  type AuditEntryView,
   type WeaveListEntry,
   type WeaveDetail,
   type WeaveSummary,
@@ -193,6 +194,37 @@ export function surfaceStateFromPayload<T>(payload: unknown, now: Date = new Dat
     return { kind: "blocked", why: "meta-missing", message: blockedMessage("meta-missing"), meta };
   }
   return { kind: "ready", data: envelope.data, meta, banners: bannersFor(meta, now) };
+}
+
+/**
+ * Split a batched weave audit (#6750) into one state per thread. Each thread
+ * is judged on its own envelope, so a blocked lineage stays blocked beside a
+ * verified one. A blocked batch blocks every thread with its reason, and a
+ * thread the batch doesn't mention is blocked too — never a verified empty.
+ */
+export function auditStatesFromBatch(
+  payload: unknown,
+  threadIds: string[],
+  now: Date = new Date(),
+): Map<string, SurfaceState<AuditEntryView[]>> {
+  const batch = surfaceStateFromPayload<{ threads?: unknown }>(payload, now);
+  const result = new Map<string, SurfaceState<AuditEntryView[]>>();
+  for (const id of threadIds) {
+    if (batch.kind !== "ready") {
+      result.set(id, batch.kind === "loading" ? batch : { ...batch });
+      continue;
+    }
+    const threads = batch.data.threads;
+    const inner =
+      typeof threads === "object" && threads !== null ? (threads as Record<string, unknown>)[id] : undefined;
+    result.set(
+      id,
+      inner === undefined
+        ? { kind: "blocked", why: "unparseable", message: "This thread's audit was missing from the weave's read.", meta: batch.meta }
+        : surfaceStateFromPayload<AuditEntryView[]>(inner, now),
+    );
+  }
+  return result;
 }
 
 function bannersFor(meta: ThreadsMeta, now: Date): SurfaceBanner[] {

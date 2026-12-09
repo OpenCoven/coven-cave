@@ -130,3 +130,10 @@ assert.match(page, /<WeavesView \/>/, "the surface owns its own chrome");
 assert.match(page, /never healthy/, "page states the fail-closed rendering rule");
 
 console.log("weave-rail wiring: all assertions passed");
+
+// #6750: one audit read per weave, split per thread; early reads on intent.
+assert.match(view, /fetch\(`\/api\/weaves\/\$\{encodeURIComponent\(weaveId\)\}\/audit`/, "one audit request per opened weave");
+assert.doesNotMatch(view, /\/api\/threads\/\$\{encodeURIComponent\(thread\.id\)\}\/audit/, "no per-thread audit fan-out");
+assert.match(view, /auditStatesFromBatch\(payload, ids\)/, "each thread is judged on its own envelope");
+assert.match(view, /Date\.now\(\) - warm\.at < PREFETCH_TTL_MS/, "a prefetched read stands in only while young");
+assert.match(rail, /onFocus=\{selected \? undefined : \(\) => onPrefetch\?\.\(weave\.id\)\}/, "focus reads a weave early, like hover");
