@@ -243,6 +243,7 @@ export const SUITES = {
     "src/lib/daemon-desktop-auto-start.test.ts",
     "src/lib/daemon-recovery-presentation.test.ts",
     "src/lib/about-diagnostics.test.ts",
+    "src/lib/github-write-answer.test.ts",
     "src/lib/server/daemon-diagnostics.test.ts",
     "src/lib/daemon-diagnostics-export.test.ts",
     "src/lib/backup-passphrase-strength.test.ts",
