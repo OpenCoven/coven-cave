@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import { Icon } from "@/lib/icon";
 import {
+  groupDegradedByCause,
   matchesScope,
   pillForCoherence,
   shortHash,
@@ -40,7 +41,7 @@ const PILL_CLASS: Record<PillTone, string> = {
   neutral: "wv-pill--neutral",
 };
 
-const DEGRADED_FAMILIAR_PILL: TensionPill = {
+export const DEGRADED_FAMILIAR_PILL: TensionPill = {
   tone: "blocked",
   label: "Blocked",
   detail: "Ward config is unreadable, so protection cannot be verified.",
@@ -92,8 +93,10 @@ export function WeaveRail({
   onScope,
   showStatusFilter,
   selectedWeaveId,
+  selectedWard,
   meta,
   onSelect,
+  onSelectWard,
 }: {
   weaves: WeaveSummary[];
   degraded: DegradedFamiliarView[];
@@ -103,12 +106,19 @@ export function WeaveRail({
   /** Hidden when nothing needs attention — a filter with one bucket is noise. */
   showStatusFilter: boolean;
   selectedWeaveId: string | null;
+  /** The degraded familiar whose Repair view is open, if any. */
+  selectedWard: string | null;
   meta: ThreadsMeta;
   onSelect: (id: string) => void;
+  /** Opens the Repair view for a familiar whose ward can't be read. */
+  onSelectWard: (familiarId: string) => void;
 }) {
   const [tracedWard, setTracedWard] = useState<DegradedFamiliarView | null>(null);
   const visible = sortWeavesWorstFirst(weaves).filter((weave) => matchesScope(weave, scope));
   const visibleDegraded = degraded.filter((entry) => matchesScope(entry, scope));
+  // One cause, stated once: familiars that fail for the same reason share a
+  // group header instead of each repeating the daemon's sentence (#6744).
+  const causeGroups = groupDegradedByCause(visibleDegraded);
   const scoped = scope.query.trim().length > 0 || scope.familiar !== null || scope.status !== null;
   const total = weaves.length + degraded.length;
 
@@ -163,6 +173,61 @@ export function WeaveRail({
           </div>
         ) : (
           <ul className="wv-rows">
+            {/* R12: a familiar whose ward config is unreadable stays visible and
+                traceable, grouped under its cause at the top of the rail. Its row
+                opens a Repair view — never a weave, never a thread list — so it
+                can't be mistaken for a familiar whose state was verified. */}
+            {causeGroups.map((group) => (
+              <li key={group.cause.key} className="wv-cause">
+                <p className="wv-cause__head">
+                  <Icon name="ph:shield-slash" aria-hidden />
+                  <span className="wv-cause__title">{group.cause.title}</span>
+                  <span className="wv-cause__count">
+                    {group.entries.length} familiar{group.entries.length === 1 ? "" : "s"}
+                  </span>
+                </p>
+                <ul className="wv-rows wv-rows--nested" aria-label={group.cause.title}>
+                  {group.entries.map((entry) => {
+                    const selected = entry.familiarId === selectedWard;
+                    return (
+                      <ListRow
+                        key={`degraded:${entry.familiarId}:${entry.reason}`}
+                        selected={selected}
+                        className="wv-row wv-row--ward"
+                      >
+                        <div className="wv-row__split">
+                          <CovenButton
+                            variant="ghost"
+                            className="wv-row__btn focus-ring-inset"
+                            aria-current={selected ? "true" : undefined}
+                            onClick={() => onSelectWard(entry.familiarId)}
+                          >
+                            <span className="wv-row__line">
+                              <span className="wv-row__name">{entry.familiarId}</span>
+                              <StatusPill pill={DEGRADED_FAMILIAR_PILL} />
+                            </span>
+                            <span className="wv-row__line">
+                              <span className="wv-row__meta">ward unreadable — protection not verifiable</span>
+                            </span>
+                          </CovenButton>
+                          <IconButton
+                            icon="ph:path"
+                            size="md"
+                            className="wv-row__trace"
+                            onClick={() => setTracedWard(entry)}
+                            aria-label={`Trace ${entry.familiarId} ward unreadable to source`}
+                            title="Trace to source"
+                          />
+                        </div>
+                        {tracedWard?.familiarId === entry.familiarId ? (
+                          <TraceDrawer trace={traceForDegradedFamiliar(entry, meta)} onClose={() => setTracedWard(null)} />
+                        ) : null}
+                      </ListRow>
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
             {visible.map((weave) => {
               const selected = weave.id === selectedWeaveId;
               return (
@@ -203,36 +268,6 @@ export function WeaveRail({
                 </ListRow>
               );
             })}
-            {/* R12: a familiar whose ward config is unreadable gets a row of its
-                own — visible and traceable, with no selection or action, so it
-                can never be mistaken for a weave whose state was verified. */}
-            {visibleDegraded.map((entry) => (
-              <li key={`degraded:${entry.familiarId}:${entry.reason}`} className="wv-row">
-                <div className="wv-row__btn">
-                  <span className="wv-row__line">
-                    <span className="wv-row__name">{entry.familiarId}</span>
-                    <StatusPill
-                      pill={DEGRADED_FAMILIAR_PILL}
-                      onTrace={() => setTracedWard(entry)}
-                      traceLabel={`Trace ${entry.familiarId} ward unreadable to source`}
-                    />
-                  </span>
-                  <span className="wv-row__line">
-                    <span className="wv-row__meta">ward unreadable — protection not verifiable</span>
-                  </span>
-                  <span className="wv-row__warn wv-row__warn--wrap">
-                    <Icon name="ph:warning" aria-hidden />
-                    <span>
-                      Thread bindings are withheld rather than listed as an empty set — an empty
-                      list would read as “nothing to worry about”. {entry.error}
-                    </span>
-                  </span>
-                </div>
-                {tracedWard === entry ? (
-                  <TraceDrawer trace={traceForDegradedFamiliar(entry, meta)} onClose={() => setTracedWard(null)} />
-                ) : null}
-              </li>
-            ))}
           </ul>
         )}
       </div>

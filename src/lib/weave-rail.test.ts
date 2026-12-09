@@ -21,6 +21,10 @@ import {
   traceForTension,
   traceForWeave,
   traceForDegradedFamiliar,
+  degradedCause,
+  groupDegradedByCause,
+  repairModel,
+  statusFilterUseful,
 } from "./weave-rail.ts";
 import { makeThreadsMeta, okEnvelope, blockedEnvelope } from "./threads-read.ts";
 import type { DegradedFamiliarView, TensionView, ThreadsMeta, WeaveDetail, WeaveSummary } from "./threads-read.ts";
@@ -330,6 +334,82 @@ describe("rail + pane models", () => {
     assert.equal(shortHash("aabbccddeeff00112233"), "aabbccddeeff…");
     assert.equal(shortHash("aabb"), "aabb");
     assert.equal(shortHash(""), "(unavailable)");
+  });
+});
+
+describe("degraded familiar repair — one cause, one fix path (#6744)", () => {
+  const remnant = (familiarId: string, n: number): DegradedFamiliarView => ({
+    kind: "degraded-familiar",
+    familiarId,
+    reason: "ward-config-unparseable",
+    error: `ward.toml still carries a retired [protected].invariants remnant (${n} declaration(s)); move these declarations into [[identity_invariant]] tables`,
+  });
+  const other: DegradedFamiliarView = {
+    kind: "degraded-familiar",
+    familiarId: "charm",
+    reason: "ward-config-unparseable",
+    error: "missing field `principal_key_fingerprint`",
+  };
+
+  it("classifies the retired-invariants remnant regardless of its declaration count", () => {
+    const a = degradedCause(remnant("nova", 2));
+    const b = degradedCause(remnant("sage", 5));
+    assert.equal(a.id, "retired-invariants");
+    assert.equal(a.key, b.key);
+    assert.match(a.title, /retired format/);
+  });
+
+  it("classifies an unarchived backup as its own cause", () => {
+    const cause = degradedCause({
+      ...other,
+      error:
+        "ward.toml.v01.bak carries identity invariant declarations but active ward.toml has none; review the backup and migrate supported [[identity_invariant]] entries",
+    });
+    assert.equal(cause.id, "backup-invariants");
+  });
+
+  it("keeps an unrecognized error as its own group, keyed by reason and exact error", () => {
+    const cause = degradedCause(other);
+    assert.equal(cause.id, "other");
+    assert.notEqual(cause.key, degradedCause({ ...other, error: "different" }).key);
+    assert.notEqual(cause.key, degradedCause({ ...other, reason: "ward-config-unreadable" }).key);
+  });
+
+  it("groups shared causes once, largest group first, familiars in name order", () => {
+    const groups = groupDegradedByCause([remnant("sage", 5), other, remnant("nova", 2), remnant("astra", 1)]);
+    assert.equal(groups.length, 2);
+    assert.equal(groups[0]?.cause.id, "retired-invariants");
+    assert.deepEqual(groups[0]?.entries.map((e) => e.familiarId), ["astra", "nova", "sage"]);
+    assert.deepEqual(groups[1]?.entries.map((e) => e.familiarId), ["charm"]);
+  });
+
+  it("builds a repair model that names the file, the count, and copyable guidance", () => {
+    const model = repairModel(remnant("nova", 2));
+    assert.equal(model.declarationCount, 2);
+    assert.match(model.steps.join("\n"), /ward\.toml/);
+    assert.match(model.steps.join("\n"), /~\/\.coven\/workspaces\/familiars\/nova\//);
+    assert.match(model.example ?? "", /\[\[identity_invariant\]\]/);
+    assert.match(model.example ?? "", /fact = "name"/);
+    assert.match(model.example ?? "", /fact = "person"/);
+    assert.match(model.steps.at(-1) ?? "", /Check again/);
+  });
+
+  it("R12: the repair model never carries threads and keeps the daemon error verbatim", () => {
+    const model = repairModel(other);
+    assert.equal("threads" in model, false);
+    assert.equal(model.reported, other.error);
+    assert.equal(model.example, null);
+    assert.equal(model.declarationCount, null);
+  });
+
+  it("offers a status filter only when it can split the list", () => {
+    assert.equal(statusFilterUseful([remnant("nova", 2), other]), false, "all blocked: one bucket");
+    const coherent: WeaveSummary = {
+      id: "w-1", familiarId: "sage", threadCount: 1, tensionRollup: { state: "holds" },
+      coherence: "coherent", degradedSurfaces: [], weaveHash: "ab",
+    };
+    assert.equal(statusFilterUseful([coherent]), false, "all healthy: one bucket");
+    assert.equal(statusFilterUseful([coherent, other]), true);
   });
 });
 

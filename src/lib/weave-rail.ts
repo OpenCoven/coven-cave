@@ -423,3 +423,128 @@ export function paneModel(weave: WeaveDetail): ThreadPaneModel {
   );
   return { weave, threads };
 }
+
+// ---------------------------------------------------------------------------
+// Degraded familiar repair (#6744). A familiar whose ward config can't be read
+// is blocked (R12) — but "blocked" alone leaves the operator nowhere to go.
+// These builders turn the daemon's sanitized error into one named cause per
+// group and one repair path per familiar. They never produce threads: a
+// repair model describes what to change, not what the familiar may write.
+
+export type DegradedCauseId = "retired-invariants" | "backup-invariants" | "other";
+
+export type DegradedCause = {
+  /** Group key: familiars with the same key share one cause and one fix. */
+  key: string;
+  id: DegradedCauseId;
+  /** Short plain-language headline for the rail group. */
+  title: string;
+  /** What is wrong, in a sentence, without the daemon's vocabulary. */
+  explanation: string;
+};
+
+const RETIRED_INVARIANTS = /retired \[protected\]\.invariants remnant|v0\.1 \[protected\]\.invariants remnant/;
+const BACKUP_INVARIANTS = /ward\.toml\.v01\.bak carries identity invariant declarations/;
+
+export function degradedCause(entry: DegradedFamiliarView): DegradedCause {
+  if (RETIRED_INVARIANTS.test(entry.error)) {
+    return {
+      key: `${entry.reason}:retired-invariants`,
+      id: "retired-invariants",
+      title: "Ward config uses a retired format",
+      explanation:
+        "ward.toml still lists identity rules under [protected].invariants, a format Coven no longer reads. Until they move to [[identity_invariant]] tables, Coven can't load this familiar's protection rules.",
+    };
+  }
+  if (BACKUP_INVARIANTS.test(entry.error)) {
+    return {
+      key: `${entry.reason}:backup-invariants`,
+      id: "backup-invariants",
+      title: "Identity rules were left in a backup",
+      explanation:
+        "A migration backup (ward.toml.v01.bak) holds identity rules that the active ward.toml doesn't declare. Coven won't guess which rules should apply, so it can't load this familiar's protection rules.",
+    };
+  }
+  return {
+    key: `${entry.reason}:${entry.error}`,
+    id: "other",
+    title: "Ward config can't be read",
+    explanation:
+      "Coven couldn't parse this familiar's ward.toml, so it can't verify what the familiar is allowed to write.",
+  };
+}
+
+export type DegradedGroup = { cause: DegradedCause; entries: DegradedFamiliarView[] };
+
+/** Largest group first, then by headline; familiars by name inside a group. */
+export function groupDegradedByCause(entries: DegradedFamiliarView[]): DegradedGroup[] {
+  const groups = new Map<string, DegradedGroup>();
+  for (const entry of entries) {
+    const cause = degradedCause(entry);
+    const group = groups.get(cause.key);
+    if (group) group.entries.push(entry);
+    else groups.set(cause.key, { cause, entries: [entry] });
+  }
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      entries: [...group.entries].sort((a, b) => a.familiarId.localeCompare(b.familiarId)),
+    }))
+    .sort((a, b) => b.entries.length - a.entries.length || a.cause.title.localeCompare(b.cause.title));
+}
+
+export type RepairModel = {
+  cause: DegradedCause;
+  /** The daemon's sanitized error, verbatim — what Coven actually said. */
+  reported: string;
+  /** Retired declarations still to move, when the daemon counted them. */
+  declarationCount: number | null;
+  /** Ordered steps; the last one always returns to Check again. */
+  steps: string[];
+  /** Copyable TOML showing the target shape, when the cause has one. */
+  example: string | null;
+};
+
+const IDENTITY_INVARIANT_EXAMPLE = `[[identity_invariant]]
+fact = "name"
+operator = "equals"
+expected = "<familiar name>"
+
+[[identity_invariant]]
+fact = "person"
+operator = "equals"
+expected = "<your name>"`;
+
+export function repairModel(entry: DegradedFamiliarView): RepairModel {
+  const cause = degradedCause(entry);
+  const counted = /\((\d+) declaration\(s\)\)/.exec(entry.error);
+  const file = `ward.toml in ${entry.familiarId}'s workspace (usually ~/.coven/workspaces/familiars/${entry.familiarId}/)`;
+  const finish = "Save the file, then choose Check again.";
+  const rules =
+    "Add each rule back as an [[identity_invariant]] table with fact, operator and expected. Rules for name and person are both required; supported facts are name, person, pronouns, purpose and coven, and operators are equals and includes.";
+  let steps: string[];
+  if (cause.id === "retired-invariants") {
+    steps = [`Open ${file}.`, "Remove the invariants entries under [protected].", rules, finish];
+  } else if (cause.id === "backup-invariants") {
+    steps = [
+      `Open ward.toml.v01.bak beside the ${file}.`,
+      "Copy the identity rules you still want out of the backup.",
+      rules,
+      finish,
+    ];
+  } else {
+    steps = [`Open ${file}.`, "Fix the problem Coven reported below.", finish];
+  }
+  return {
+    cause,
+    reported: entry.error,
+    declarationCount: counted ? Number(counted[1]) : null,
+    steps,
+    example: cause.id === "other" ? null : IDENTITY_INVARIANT_EXAMPLE,
+  };
+}
+
+/** A status filter earns its place only when it can split the list. */
+export function statusFilterUseful(entries: WeaveListEntry[]): boolean {
+  return new Set(entries.map(weaveStatus)).size > 1;
+}

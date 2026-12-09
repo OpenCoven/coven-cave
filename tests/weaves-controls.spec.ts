@@ -129,3 +129,55 @@ test("an unreadable familiar exposes its own source trace when there are no sele
   await expect(trace).toHaveCount(0);
   await expect(opener).toBeFocused();
 });
+
+test("unreadable familiars share one cause and each opens a Repair view that can check again", async ({ page, isMobile }) => {
+  await mockWeaves(page);
+  const remnant = (familiarId: string, n: number) => ({
+    kind: "degraded-familiar", familiarId, reason: "ward-config-unparseable",
+    error: `ward.toml still carries a retired [protected].invariants remnant (${n} declaration(s)); move these declarations into [[identity_invariant]] tables`,
+  });
+  const ids = ["nova", "sage", "charm", "echo", "astra", "cody", "kitty", "salem", "thoth", "lucian"];
+  // Flipped just before Check again: the operator has fixed nova's ward.toml.
+  let repaired = false;
+  let readsAfterRepair = 0;
+  await page.route("**/api/weaves", route => {
+    if (repaired) readsAfterRepair += 1;
+    const data = !repaired
+      ? ids.map((id, i) => remnant(id, i + 1))
+      : [{ ...nova, id: "w-nova", familiarId: "nova", coherence: "coherent", degradedSurfaces: [] }, ...ids.slice(1).map((id, i) => remnant(id, i + 2))];
+    return route.fulfill({ json: observed(data) });
+  });
+  await page.goto("/weaves");
+  const rail = page.getByRole("region", { name: "Weaves", exact: true });
+  const group = rail.getByRole("list", { name: "Ward config uses a retired format" });
+  await expect(rail.getByText("10 familiars")).toBeVisible();
+  await expect(group.getByRole("listitem")).toHaveCount(10);
+  // The daemon's sentence is stated in the Repair view, not repeated per row.
+  await expect(rail.getByText(/\[\[identity_invariant\]\] tables/)).toHaveCount(0);
+  // Every entry is blocked, so a status filter could only produce an empty list.
+  await expect(rail.getByRole("group", { name: "Filter by status" })).toHaveCount(0);
+
+  await group.getByRole("button", { name: /^nova/ }).press("Enter");
+  const detail = page.getByRole("region", { name: "Weave detail" });
+  await expect(detail.getByRole("heading", { name: /nova/ })).toBeVisible();
+  await expect(detail.getByText("Ward config uses a retired format")).toBeVisible();
+  await expect(detail.getByText(/1 declaration still uses the old format/)).toBeVisible();
+  await expect(detail.getByText(/~\/\.coven\/workspaces\/familiars\/nova\//)).toBeVisible();
+  await expect(detail.getByText(/fact = "person"/)).toBeVisible();
+  // R12: a Repair view lists no threads and draws no map.
+  await expect(detail.getByRole("region", { name: "Threads" })).toHaveCount(0);
+  await expect(detail.getByRole("region", { name: "Weave map" })).toHaveCount(0);
+  await expect(detail.getByText(/The same cause blocks astra, charm/)).toBeVisible();
+  if (isMobile) await expect(detail.getByRole("button", { name: "Back to weaves" })).toBeVisible();
+
+  repaired = true;
+  await detail.getByRole("button", { name: "Check again" }).press("Enter");
+  // Repaired: the Repair view gives way to nova's verified weave read.
+  await expect(detail.getByRole("region", { name: "Weave map" })).toBeVisible();
+  await expect(detail.getByRole("heading", { name: /nova/i })).toBeVisible();
+  await expect(detail.getByText("Ward config uses a retired format")).toHaveCount(0);
+  if (isMobile) await detail.getByRole("button", { name: "Back to weaves" }).click();
+  await expect(rail.getByText("9 familiars")).toBeVisible();
+  expect(readsAfterRepair).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+});
