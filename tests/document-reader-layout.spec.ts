@@ -77,7 +77,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator("table")).toHaveCount(2);
 });
 
-test("wide blocks fit the reading pane and prose tables wrap before overflowing", async ({ page }) => {
+test("tables and code share the prose column and prose tables wrap before overflowing", async ({ page }) => {
   for (const theme of ["coven", "codex"]) {
     for (const mode of ["dark", "light"]) {
       await page.evaluate(({ theme, mode }) => {
@@ -87,16 +87,20 @@ test("wide blocks fit the reading pane and prose tables wrap before overflowing"
         await page.setViewportSize({ width, height: 900 });
         const geometry = await page.locator(".document-reader__scroll").evaluate((pane) => {
           const bounds = pane.getBoundingClientRect();
+          const column = pane.querySelector<HTMLElement>(".document-reader__column")!.getBoundingClientRect();
           return Array.from(pane.querySelectorAll<HTMLElement>(".document-reader__wide-block"), (block) => {
             const box = block.getBoundingClientRect();
             return {
               contained: box.left >= bounds.left - 1 && box.right <= bounds.right + 1,
+              // Tables and code share the prose column's edges (#6726).
+              aligned: Math.abs(box.left - column.left) <= 1 && Math.abs(box.right - column.right) <= 1,
               overflow: block.scrollWidth - block.clientWidth,
             };
           });
         });
         expect(geometry).toHaveLength(3);
         expect(geometry.every((block) => block.contained), `${theme}/${mode}/${width}`).toBe(true);
+        expect(geometry.every((block) => block.aligned), `${theme}/${mode}/${width} aligned`).toBe(true);
         if (width >= 900) expect(geometry[0].overflow).toBeLessThanOrEqual(1);
         expect(geometry[1].overflow).toBeGreaterThan(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

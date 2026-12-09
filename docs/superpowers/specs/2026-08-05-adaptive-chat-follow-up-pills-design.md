@@ -1,5 +1,7 @@
 # Adaptive chat follow-up pills design
 
+> **Disposition, 2026-12-09:** Shipped. Four follow-ups, save-link and recommended styling are on main; the plan's chat-follow-up-links.ts files never landed and v2 PR #4773 closed unmerged. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Status:** approved for implementation review  
 **Date:** 2026-08-05  
 **Surface:** chat composer footer and historical assistant turns  

@@ -1,5 +1,7 @@
 # Chat v1 Phase 1 — Verified Program Status (Discovery, Pairing, Health, Revocation)
 
+> **Disposition, 2026-12-09:** Shipped. Both mirrors closed 2026-09-09, so the banner's open-mirror claim and the body's NOT MET verdict are stale. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 > **Current refresh — 2026-09-04:** Phase 1 is complete in canonical Beads:
 > the implementation beads, `cave-23nmv` gate, and `cave-fz01p` epic are
 > closed with named successful gate evidence. GitHub #4818 and #4833 remain

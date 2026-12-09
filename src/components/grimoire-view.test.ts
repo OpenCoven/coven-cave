@@ -404,9 +404,7 @@ assert.match(docReader, /readerScrollMemory\.set\(docKey, progress\)/, "reading 
 assert.match(docReader, /LIVE_FOLLOW_INTERVAL_MS/, "an open memory file follows agent writes while it is read");
 assert.match(readerMarkdown, /export const ReaderWikiLinkContext = createContext<ReaderWikiLinks \| null>\(null\)/, "wiki-link handling is opt-in for other readers");
 assert.match(grimoireCss, /--document-reader-prose-measure: var\(--cave-reading-width, 66ch\)/, "the Library reader uses the shared reading measure unless the user customizes it");
-assert.match(grimoireCss, /--document-reader-wide-measure: min\(max\(88ch, var\(--document-reader-prose-measure\)\), 100cqw\);/, "tables and code in the Library never render narrower than its prose, nor wider than the pane");
-assert.match(grimoireCss, /\.grimoire-reader \.document-reader__scroll \{\s*container-type: inline-size;/, "100cqw measures the scrolling pane, so the Contents rail is not counted as room for tables and code");
-assert.match(grimoireCss, /\.grimoire-reader \.document-reader__wide-block \{\s*max-width: 100cqw;/, "wide blocks are capped at the pane's content box, which already excludes its gutters");
+assert.doesNotMatch(grimoireCss, /--document-reader-wide-measure|\.document-reader__wide-block/, "tables and code in the Library follow the shared reader column and its resize (#6726)");
 assert.match(docReader, /resizeKey="library"/, "every Library document shares one directly resizable width");
 assert.match(grimoireCss, /\.grimoire-reader \.document-reader__list--ordered \{\s*list-style: decimal;/, "numbered lists keep their numbers in the reader");
 assert.match(grimoireCss, /--document-reader-accent: var\(--accent-presence\)/, "the reader's active contents entry and links use the presence accent");
