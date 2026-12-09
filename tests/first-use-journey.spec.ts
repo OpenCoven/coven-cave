@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { advanceFirstUse, createFirstUseState, createQuickStartState, type FirstUseState } from "../src/lib/first-use";
 import { NO_CHAT_ATTENTION } from "../src/lib/chat-attention";
 import type { SessionRow } from "../src/lib/types";
-import { openChatFilter } from "./fixtures/chat-filter";
+import { columnFamiliar, familiarColumnShown, openChatFilter } from "./fixtures/chat-filter";
 import { chatComposerDraftKey } from "../src/lib/use-composer-draft";
 
 test.use({ serviceWorkers: "block" });
@@ -365,10 +365,14 @@ test("the reviewed familiar is restored into the global Chat filter", async ({ p
   await fixture(page, state);
   await page.goto("/?mode=chat");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("cave:workspace:familiar-filter:v1"))).toBe(JSON.stringify(["nova"]));
-  const filter = await openChatFilter(page);
-  await expect(filter.controls.getByRole("button", { name: /^Switch project:/ })).toHaveCount(0);
-  await expect(filter.controls.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
-  await filter.close();
+  if (familiarColumnShown(page)) {
+    await expect(columnFamiliar(page, "Nova")).toHaveAttribute("aria-pressed", "true");
+  } else {
+    const filter = await openChatFilter(page);
+    await expect(filter.controls.getByRole("button", { name: /^Switch project:/ })).toHaveCount(0);
+    await expect(filter.controls.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
+    await filter.close();
+  }
 });
 
 test("revoked defaults require repair and preserve their stable identities", async ({ page }) => {

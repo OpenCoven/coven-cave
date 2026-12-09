@@ -79,7 +79,7 @@ test("palette familiar selection opens a composer from Familiar → Projects", a
   await expect(page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
   await expect(page.getByTestId("chat-main")).not.toBeVisible();
   await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
-  await page.getByPlaceholder("Search Cave…").fill("Cody");
+  await page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox").fill("Cody");
   await page.getByRole("option").filter({ hasText: "Code Familiar" }).click();
   const main = page.getByTestId("chat-main");
   await expect(main.getByRole("textbox", { name: "Message", exact: true })).toHaveAttribute("placeholder", "Message Cody…");
@@ -261,7 +261,7 @@ test("late session recency cannot assign a project to an untagged send or its pr
   const pendingSend = new Promise<void>((resolve) => { releaseSend = resolve; });
   const sent: boolean[] = [];
   await setup(page, "cody", pendingSessions);
-  await expect(page.locator(".workspace-titlebar-context").getByRole("button", { name: /Switch familiar.*Cody/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Familiars", exact: true }).getByRole("button", { name: "Cody", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.route("**/api/chat/send", async (route) => {
     const body = route.request().postDataJSON();
     sent.push(!body.noProject && body.projectRoot === "/context/cody");
