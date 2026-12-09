@@ -144,8 +144,6 @@
 .first-use-file-preview code { font-size: var(--text-2xs); overflow-wrap: anywhere; }
 .first-use-preview-note { display: flex; align-items: flex-start; gap: var(--space-3); border-top: 1px solid var(--border-hairline); padding-top: var(--space-5); }
 .first-use-preview-note > svg { flex-shrink: 0; }
-.first-familiar-lede { color: var(--text-secondary); font-size: var(--text-sm); }
-.ui-modal-body:has(> .first-familiar-gate) { padding: var(--space-6); }
 .first-use-assistant-deck { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-2); }
 .first-use-assistant-deck .first-use-assistant-card {
   display: grid; grid-template-columns: auto minmax(0,1fr); align-content: start; align-items: center;
