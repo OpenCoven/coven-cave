@@ -104,7 +104,14 @@ assert.match(view, /binds one protected surface to one\s+writer/, "thread refere
 assert.match(chrome, /export function ThreadsHeader\(/, "both surfaces share one header");
 assert.match(chrome, /href=\{MEMORIES_HREF\}/, "Weaves breadcrumbs back to Memories");
 assert.match(chrome, /MEMORIES_HREF = "\/\?mode=grimoire"/, "the Memories parent path is the grimoire mode");
-assert.match(chrome, /href="\/proposals"/, "Weaves exposes the nested proposal decision queue");
+assert.match(chrome, /proposalsHref = "\/proposals"/, "Weaves exposes the nested proposal decision queue");
+// #6746: selection, scope and view live in the URL, written through the
+// history helpers so Next can still restore the entry.
+assert.match(view, /parseWeavesQuery\(window\.location\.search\)/, "the URL restores the Weaves state");
+assert.match(view, /pushHistoryUrl\(url\)/, "a new selection is a history entry");
+assert.match(view, /replaceHistoryUrl\(url\)/, "scope and view changes replace the entry");
+assert.match(view, /router\.push\(`\/proposals\?proposal=/, "Review it navigates in-app");
+assert.doesNotMatch(view, /window\.location\.href =/, "no full-page navigation");
 assert.match(chrome, /pendingCount !== null && pendingCount > 0/, "the badge is omitted when the queue is unverifiable");
 
 // --- page shell --------------------------------------------------------------
