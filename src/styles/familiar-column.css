@@ -5,6 +5,8 @@
 
 .shell-familiar-column {
   --familiar-column-avatar: calc(var(--space-8) + var(--space-1));
+  /* The gap between an avatar and its ring: the frame's own colour. */
+  --familiar-column-gap: var(--bg-base);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -13,8 +15,19 @@
   min-height: 0;
   padding-block: var(--space-1) var(--space-3);
   gap: var(--space-1);
-  background: var(--bg-base);
+  /* The window's own chrome shows through: the column is part of the frame,
+     not a panel on it. */
+  background: transparent;
   overflow: hidden;
+}
+
+/* macOS overlay title bar: the traffic lights and the drag strip own the
+   window's top edge, so the column starts below them, level with the body. */
+@media (min-width: 1024px) {
+  :root[data-tauri-titlebar] .shell-familiar-column {
+    --familiar-column-gap: var(--bg-raised);
+    padding-block-start: var(--shell-native-titlebar-height);
+  }
 }
 
 /* Toggle and search keep the title bar's control size, stacked. */
@@ -62,16 +75,16 @@
   /* The ring sits outside the avatar with a gap of the column's own surface,
      as in a server list: selected reads at a glance without recolouring the
      portrait. */
-  box-shadow: 0 0 0 2px var(--bg-base), 0 0 0 4px transparent;
+  box-shadow: 0 0 0 2px var(--familiar-column-gap), 0 0 0 4px transparent;
   transition:
     box-shadow var(--duration-fast) var(--ease-standard),
     transform var(--duration-fast) var(--ease-standard);
 }
 .familiar-column__btn:hover {
-  box-shadow: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--border-strong);
+  box-shadow: 0 0 0 2px var(--familiar-column-gap), 0 0 0 4px var(--border-strong);
 }
 .familiar-column__btn[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--accent-presence);
+  box-shadow: 0 0 0 2px var(--familiar-column-gap), 0 0 0 4px var(--accent-presence);
 }
 .familiar-column__btn:active { transform: scale(0.96); }
 

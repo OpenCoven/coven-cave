@@ -2,6 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
+/** Search: a button at the top of the familiar column on desktop, the top
+ *  bar's search box on phones. Both open the palette and take focus back. */
+const searchCave = (page: Page) => page.locator('[aria-label="Search Cave"]').filter({ visible: true }).first();
+
 async function openPalette(page: Page) {
   await page.context().addCookies([
     { name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" },
@@ -18,7 +22,7 @@ async function openPalette(page: Page) {
   // A server-rendered searchbox can appear before its click handler hydrates.
   await page.waitForFunction(() => performance.getEntriesByName("cave:first-interactive").length > 0);
   const palette = page.getByRole("dialog", { name: "Command palette" });
-  await page.getByRole("searchbox", { name: "Search Cave", exact: true }).click();
+  await searchCave(page).click();
   await expect(palette).toBeVisible();
   const input = palette.getByRole("combobox");
   await expect(input).toBeFocused();
@@ -43,7 +47,7 @@ test("failed chat search recovers with Retry and Escape returns focus", { tag: "
   expect(attempts).toBe(2);
   await page.keyboard.press("Escape");
   await expect(palette).toBeHidden();
-  await expect(page.getByRole("searchbox", { name: "Search Cave", exact: true })).toBeFocused();
+  await expect(searchCave(page)).toBeFocused();
 });
 
 test("typing a new query removes old hits while waiting for the response", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { openChatFilter } from "./fixtures/chat-filter.ts";
+import { chooseFamiliar } from "./fixtures/chat-filter.ts";
 import { installCompletedFirstUse } from "./fixtures/first-use.ts";
 import {
   createOnboardingBootstrapState,
@@ -138,15 +138,7 @@ export async function openThread(page: Page, letter: "A" | "B") {
 }
 
 export async function filterByFamiliar(page: Page, name: "Cody" | "Sage" | "All familiars") {
-  const filter = await openChatFilter(page);
-  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
-  const option = page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: name });
-  if (name === "All familiars") {
-    await option.click();
-  } else {
-    await option.locator(".familiar-switcher__checkbox").click();
-    await page.keyboard.press("Escape");
-  }
+  const filter = await chooseFamiliar(page, name, { add: true });
   await filter.close();
 }
 
