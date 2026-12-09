@@ -43,6 +43,9 @@ that diverge. It pairs with the conformance suite that enforces them.
 - **`ci:full`** — add this label to a pull request, then push or re-run the
   workflow, to run every lane, agentic E2E included. `Select validation` reads
   the label live.
+- **Nightly validation on `main`** — `ci.yml` runs on pull requests only.
+  The `Nightly validation` workflow runs the full candidate suite below on the
+  tip of `main` once a day, and `main-health` reads its verdict (#6806).
 - **Release-candidate matrix** — the `Release candidate` workflow runs the
   production frontend build, Playwright, Rust, conformance, packaged sidecar,
   and Windows-native checks. Its runtime matrix covers `ubuntu-24.04`,
