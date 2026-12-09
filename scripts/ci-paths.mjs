@@ -62,12 +62,12 @@ function parseArgs(argv) {
   return values;
 }
 
-// The run base is the base ref's live tip when the selector starts
-// (capture-ci-base-snapshot.mjs), but this job's checkout holds the base only
-// as it stood when the event fired. If another pull request merged while the
-// run waited for a runner, that tip is not in the checkout, and the diff below
-// used to die with "Invalid symmetric difference expression" on a pull request
-// whose own change was fine (#6785). Fetching the commit turns "cannot resolve
+// The run base is the base ref's live tip, read after this job's checkout
+// (capture-ci-base-snapshot.mjs). The checkout holds the base as it stood when
+// its own fetch ran. If another pull request merges between that fetch and the
+// read, the tip is not in the checkout, and the diff below used to die with
+// "Invalid symmetric difference expression" on a pull request whose own
+// change was fine (#6785). Fetching the commit turns "cannot resolve
 // the base" into a real comparison. The merge-tree freshness guard is a
 // separate check and still refuses a checkout that is stale in content.
 export function ensureBaseCommit(base, { remote = "origin", cwd = process.cwd() } = {}) {

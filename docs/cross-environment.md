@@ -77,11 +77,14 @@ Other cases remain visible for a maintainer:
 ### Base movement or a stale checkout
 
 `main` moving while a run waits for a runner is not a failure. `Select
-validation` takes the base ref's live tip, and its checkout holds `main` only
-as it stood when the event fired, so `scripts/ci-paths.mjs` fetches that
-commit before it diffs against it (#6785). GitHub does not refresh
-`refs/pull/<n>/merge` when the base moves, so the content guard keeps passing
-too. Two messages tell the remaining cases apart:
+validation` fetches every branch when its job starts, so a base that moved
+before then is already in the checkout. The exposed window is the checkout
+itself, usually a few seconds: the job takes the base ref's live tip after
+that fetch, and a merge that lands in between leaves the tip out of the
+checkout. `scripts/ci-paths.mjs` therefore fetches that commit before it diffs
+against it (#6785). GitHub does not refresh `refs/pull/<n>/merge` when the
+base moves, so the content guard keeps passing too. Two messages tell the
+remaining cases apart:
 
 - `cannot fetch the run base <sha> from origin`: the remote could not supply
   the base commit. Rerun the whole workflow; nothing is wrong with the PR.
@@ -89,9 +92,10 @@ too. Two messages tell the remaining cases apart:
   `refs/pull/<n>/merge`, usually because the PR head moved or the PR was
   reopened. A rerun reuses the old event; the PR needs a fresh event.
 
-A run created before #6785 merged still carries the old selector and fails with
-`Invalid symmetric difference expression` if `main` moves before its
-`Select validation` job starts. It needs a fresh push.
+A PR branch cut before #6785 merged still runs the old selector, which fails
+with `Invalid symmetric difference expression` when a merge lands in that
+window. Rerun the whole workflow: the new checkout fetches the moved base. A
+merge does not invalidate runs that are still waiting for a runner.
 
 GitHub excludes manual-dispatch job checks from required PR checks, even when
 they pass on the head SHA. Repository-token PR events also have approval
