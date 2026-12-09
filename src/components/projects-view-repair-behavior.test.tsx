@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { consumeProjectFocusPending, markProjectFocusPending } from "@/lib/chat-tab-events";
+import { consumeProjectFocusPending, markProjectFocusPending } from "@/lib/familiar-projects-events";
 import { ProjectsView } from "./projects-view";
 
 const observed = vi.hoisted(() => ({

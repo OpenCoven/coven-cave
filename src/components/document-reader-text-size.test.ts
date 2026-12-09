@@ -254,7 +254,7 @@ test("only reading content is scaled — chrome keeps its own size", () => {
   );
 });
 
-test("the shared reader uses character-based prose and a separate wide track", () => {
+test("the shared reader keeps every block on one character-based measure", () => {
   const sharedCss = readFileSync(new URL("../styles/document-reader.css", import.meta.url), "utf8");
 
   assert.match(
@@ -263,20 +263,17 @@ test("the shared reader uses character-based prose and a separate wide track", (
   );
   assert.match(
     sharedCss,
-    /--document-reader-wide-measure:\s*min\(\s*88ch,\s*100cqw\s*\)/,
-  );
-  assert.match(
-    sharedCss,
-    /\.document-reader__scroll\s*\{[^}]*container-type:\s*inline-size/,
-    "wide content measures the reading pane, excluding the Contents rail and gutters",
-  );
-  assert.match(
-    sharedCss,
     /\.document-reader__prose\s*\{[\s\S]*?max-width:\s*var\(--document-reader-prose-measure\)/,
   );
+  // Tables and code share the prose column's edges and scroll inside it (#6726).
   assert.match(
     sharedCss,
-    /\.document-reader__wide-block\s*\{[\s\S]*?width:\s*var\(--document-reader-wide-measure\)/,
+    /\.document-reader__wide-block\s*\{\s*width:\s*100%;\s*max-width:\s*100%;\s*\}/,
+  );
+  assert.doesNotMatch(
+    sharedCss,
+    /--document-reader-wide-measure|translateX\(-50%\)/,
+    "no block breaks out of the reading column",
   );
 });
 

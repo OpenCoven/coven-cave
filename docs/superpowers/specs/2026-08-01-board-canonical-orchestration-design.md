@@ -1,5 +1,7 @@
 # Board-Canonical Task Orchestration
 
+> **Disposition, 2026-12-09:** Shipped. Canonical dependencies and Chart Room consumption merged; the dependency overlay was retired under #6258 (commit 50b8b36a6). Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Status:** Approved for implementation planning
 
 **Bead:** `cave-wqzf2`
