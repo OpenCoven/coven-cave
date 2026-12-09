@@ -323,6 +323,9 @@ test("the charts stay inside their cells at this viewport, and a tap reads a day
   const dir = process.env.CAVE_CHART_SHOT_DIR;
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
+  // The frame is 1240px wide beside the rail: a desktop capture is taken wide
+  // enough to hold all of it.
+  if (testInfo.project.name === "desktop") await page.setViewportSize({ width: 1440, height: 900 });
   for (const [name, mode, theme] of [["dark", "dark", "coven"], ["light", "light", "coven"], ["claymorphism-dark", "dark", "claymorphism"]] as const) {
     await setTheme(page, mode, theme);
     await page.evaluate(() => document.querySelector(".bento-dash")?.scrollTo({ left: 0, top: 0 }));
