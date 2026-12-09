@@ -441,6 +441,7 @@ const contracts: RouteContract[] = [
   { route: "/workflows", methods: ["GET"], kind: "json" },
   { route: "/weaves", methods: ["GET"], kind: "json" },
   { route: "/weaves/[id]", methods: ["GET"], kind: "json" },
+  { route: "/weaves/[id]/audit", methods: ["GET"], kind: "json" },
   // CovenWiki Phase 2 (#5440): read-only manifest, wiki and page reads from the
   // local wiki store. No request body, no path parameter reaches the filesystem
   // unvalidated (slugs are shape-checked and the store rejects traversal).

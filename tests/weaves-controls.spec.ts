@@ -27,10 +27,20 @@ async function mockWeaves(page: Page) {
     };
     return route.fulfill({ json: observed({ ...summary, threads: [thread], patternDescriptor: null, covenRef: null }) });
   });
+  // One audit read per weave (#6750), each thread in its own envelope.
+  await page.route("**/api/weaves/*/audit", route => route.fulfill({ json: observed({ threads: { "memory-binding": observed([]) } }) }));
 }
 
 test("weave filters retain familiar scope and the detail view preserves presentation", async ({ page, isMobile }) => {
   await mockWeaves(page);
+  // Held from the start: hovering or focusing the Sage row reads it early
+  // (#6750), and that read must still be pending when the row is opened.
+  let finishRead!: () => void;
+  const waiting = new Promise<void>(resolve => { finishRead = resolve; });
+  await page.route("**/api/weaves/w-sage", async route => {
+    await waiting;
+    return route.fallback();
+  });
   await page.goto("/weaves");
   const rail = page.getByRole("region", { name: "Weaves", exact: true });
   const statuses = rail.getByRole("group", { name: "Filter by status" });
@@ -46,17 +56,13 @@ test("weave filters retain familiar scope and the detail view preserves presenta
   await expect(statuses.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   const detail = page.getByRole("region", { name: "Weave detail" });
   if (!isMobile) await expect(detail.getByRole("heading", { name: /Nova/ })).toBeVisible();
-  let finishRead!: () => void;
-  const waiting = new Promise<void>(resolve => { finishRead = resolve; });
-  await page.route("**/api/weaves/w-sage", async route => {
-    await waiting;
-    return route.fallback();
-  });
   const row = rail.getByRole("button", { name: /Sage/ });
   try {
     await row.press("Enter");
     await expect(detail).toHaveAttribute("aria-busy", "true");
     await expect(detail.getByRole("heading", { name: /Nova/ })).toHaveCount(0);
+    // The new weave's own rail summary heads the pane while it reads.
+    await expect(detail.getByRole("heading", { name: /Sage/ })).toBeVisible();
     await expect(detail.getByRole("group", { name: "Map presentation" })).toHaveCount(0);
   } finally {
     finishRead();
@@ -393,4 +399,38 @@ test("every pill explanation and the glossary are reachable by keyboard", async 
       .map((e) => e.outerHTML.slice(0, 160)),
   );
   expect(hoverOnly).toEqual([]);
+});
+
+test("opening a weave makes one audit read, and a blocked lineage still says so", async ({ page, isMobile }) => {
+  await mockWeaves(page);
+  const blockedAudit = { ...observed(null), blocked: true, why: "no-audit-store", meta: { ...observed(null).meta, verified: false } };
+  await page.route("**/api/weaves/*/audit", route => route.fulfill({ json: observed({ threads: { "memory-binding": blockedAudit } }) }));
+  const batch: string[] = [];
+  const perThread: string[] = [];
+  page.on("request", request => {
+    const url = new URL(request.url()).pathname;
+    if (/^\/api\/weaves\/[^/]+\/audit$/.test(url)) batch.push(url);
+    if (/^\/api\/threads\/[^/]+\/audit$/.test(url)) perThread.push(url);
+  });
+  await page.goto("/weaves?weave=w-nova");
+  const detail = page.getByRole("region", { name: "Weave detail" });
+  await expect(detail.getByRole("region", { name: "Threads" })).toBeVisible();
+  const thread = detail.getByRole("region", { name: "Threads" }).getByRole("button", { name: /MEMORY\.md/ });
+  await thread.click();
+  await expect(detail.getByText("The audit store is missing or unreadable.")).toBeVisible();
+  // StrictMode mounts effects twice under next dev; the production build reads once.
+  expect(new Set(batch).size).toBe(1);
+  expect(batch.length).toBeLessThanOrEqual(process.env.CI ? 1 : 2);
+  expect(perThread).toEqual([]);
+
+  // Hovering or focusing another weave reads it early, and opening it shows
+  // its own heading at once rather than a blank pane.
+  if (isMobile) await detail.getByRole("button", { name: "Back to weaves" }).click();
+  const rail = page.getByRole("region", { name: "Weaves", exact: true });
+  const sageRow = rail.getByRole("button", { name: /Sage/ });
+  const prefetch = page.waitForRequest(request => new URL(request.url()).pathname === "/api/weaves/w-sage");
+  if (isMobile) await sageRow.focus(); else await sageRow.hover();
+  await prefetch;
+  await sageRow.click();
+  await expect(detail.getByRole("heading", { name: "Sage" })).toBeVisible();
 });
