@@ -253,12 +253,11 @@ test.describe("chat threads rail", () => {
       await page.setViewportSize(viewport);
       await expect(surface).toBeVisible();
       if (viewport.width >= 1024) {
-        // The title bar carries Chat's filter, as on every other page (#6478).
-        // Its familiar matches the shared Nova selection (#6495).
-        const titleBar = page.getByRole("group", { name: "Filter chats", exact: true });
-        await expect(titleBar.getByRole("button", { name: /Switch project/ })).toHaveCount(0);
-        await expect(titleBar.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
-        await expect(visibleTrigger(page.locator("body")), `one familiar filter at ${viewport.width}px`).toHaveCount(1);
+        // The familiar column carries Chat's filter, as on every other page.
+        // It shows the shared Nova selection (#6495), and no dropdown repeats it.
+        const column = page.getByRole("navigation", { name: "Familiars", exact: true });
+        await expect(column.getByRole("button", { name: "Nova", exact: true })).toHaveAttribute("aria-pressed", "true");
+        await expect(visibleTrigger(page.locator("body")), `no familiar dropdown at ${viewport.width}px`).toHaveCount(0);
         await expect(page.getByRole("button", { name: /^Filter chats:/ })).toBeHidden();
         continue;
       }

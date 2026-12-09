@@ -4645,23 +4645,21 @@ export function Workspace() {
         onRightChatOpenChange={setRightChatOpen}
         topBar={({ navDrawerOpen }) => (
           <>
-            <div
-              className="workspace-titlebar-context"
-              // On Chat the two selectors filter the chat list; say so, since
-              // their own labels read "Switch project" and "Switch familiar".
-              role={mode === "chat" ? "group" : undefined}
-              aria-label={mode === "chat" ? "Filter chats" : undefined}
-            >
-              {/* The Home/Chat switcher used to sit here. It duplicated the
-                  sidebar's own Home row (both rendered active at once) and,
-                  because it swapped the whole sidebar component, it hid the
-                  chat list on Home and every non-coding room on Chat. Both are
-                  permanent sidebar rows now — see cave-fh9so. */}
-              {/* Desktop: the familiar column at the window's edge is the
-                  selector (Shell's familiarColumn below); the dropdown stays
-                  for the mobile bar. */}
-              {isMobile ? <WorkspaceContextSwitcher {...workspaceContextProps} variant="titlebar" /> : null}
-            </div>
+            {/* Desktop: the familiar column at the window's edge is the
+                selector (Shell's familiarColumn below). The mobile bar keeps
+                the dropdown. The Home/Chat switcher that once sat here
+                duplicated the sidebar's own rows; see cave-fh9so. */}
+            {isMobile ? (
+              <div
+                className="workspace-titlebar-context"
+                // On Chat the selector filters the chat list; say so, since
+                // its own label reads "Switch familiar".
+                role={mode === "chat" ? "group" : undefined}
+                aria-label={mode === "chat" ? "Filter chats" : undefined}
+              >
+                <WorkspaceContextSwitcher {...workspaceContextProps} variant="titlebar" />
+              </div>
+            ) : null}
             {!isMobile && splitTargets.length === 0 && (primaryStatusPageId === "surface:code" || primaryStatusPageId === "code") && (
               <div className="code-shell-header-slot" ref={setCodeHeaderTarget} />
             )}
