@@ -149,8 +149,10 @@ controls and the Automations canary only when a file they import changes,
 moves agentic E2E to release candidate, nightly and the `ci:full` label, and
 adds the canary to candidate and release web validation. #6804 leaves the
 full Pixel 5 and iPhone 13 browser projects to release candidate, nightly and
-`ci:full`, so pull-request E2E runs in four shards instead of six. The single-PR plan below remains the design for a
-later protection switch.
+`ci:full`, keeping only the chart specs on both phones for pull requests
+(#6738), so pull-request E2E runs 1,146 cases in four shards instead of 1,604
+in six. The single-PR plan below remains the design for a later protection
+switch.
 
 Branch: `ci/cave-7kix8-8-lean-pr-gate`. One focused PR, merged through the
 new single required context.

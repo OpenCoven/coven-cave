@@ -530,9 +530,10 @@ jobs:
       matrix:
         # The 133-case serial group can span an entire eighth (#6392).
         # Six partitions retain every case without splitting serial suites.
-        # Pull requests leave the full Pixel 5 and iPhone 13 projects to
-        # nightly, release candidate and ci:full, in four shards (#6804).
-        # Select validation chooses both.
+        # Pull requests run only the chart specs on Pixel 5 and iPhone 13
+        # (#6738) and leave the full phone projects to nightly, release
+        # candidate and ci:full, in four shards (#6804). Select validation
+        # chooses both.
         shard: ${{ fromJSON(needs.paths.outputs.e2e_shards) }}
     env:
       NEXT_PUBLIC_CAVE_CRAFTS: "1"

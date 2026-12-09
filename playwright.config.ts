@@ -147,14 +147,17 @@ writeFileSync(E2E_QUEUE_PROJECT_PATH, JSON.stringify({ version: 1, projectId: "e
 // Seed real durable progress rather than adding a production test bypass.
 mkdirSync(E2E_CAVE_HOME, { recursive: true });
 const firstFamiliarGate = process.env.CAVE_FIRST_FAMILIAR_E2E === "1";
-// Pull requests run desktop Chromium and the targeted WebKit/iPhone projects;
-// the full Pixel 5 and iPhone 13 projects run nightly, at release candidate
-// and with the ci:full label (#6804). Unset keeps every project.
+// Pull requests run desktop Chromium, the targeted WebKit/iPhone projects and
+// only the chart specs on Pixel 5 and iPhone 13, so a chart PR still proves
+// phone-width readability (#6738). The full phone projects run nightly, at
+// release candidate and with the ci:full label (#6804). Unset keeps every
+// project whole.
 const phoneProjectsSetting = process.env.CAVE_E2E_PHONE_PROJECTS ?? "true";
 if (phoneProjectsSetting !== "true" && phoneProjectsSetting !== "false") {
   throw new Error(`CAVE_E2E_PHONE_PROJECTS must be "true" or "false", got ${JSON.stringify(phoneProjectsSetting)}`);
 }
-const FULL_PHONE_PROJECTS = new Set(phoneProjectsSetting === "false" ? ["pixel-5", "iphone-13"] : []);
+const FULL_PHONE_PROJECTS = new Set(["pixel-5", "iphone-13"]);
+const narrowPhoneProjects = phoneProjectsSetting === "false";
 if (!firstFamiliarGate) writeFileSync(join(E2E_CAVE_HOME, "first-use.json"), JSON.stringify({
   version: 1, revision: 8, step: "complete", outcome: "plan",
   defaults: { projectId: "e2e-project", familiarIds: ["nova"], actingFamiliarId: "nova" },
@@ -372,7 +375,11 @@ export default defineConfig({
       testMatch: /right-chat-panel\.spec\.ts/,
       use: { ...devices["iPad Mini"] },
     },
-  ]).filter((project) => !FULL_PHONE_PROJECTS.has(project.name)),
+  ]).map((project) =>
+    narrowPhoneProjects && FULL_PHONE_PROJECTS.has(project.name)
+      ? { ...project, testMatch: CHART_SURFACE_SPECS }
+      : project,
+  ),
   webServer: {
     command: productionE2E
       ? `pnpm build && node scripts/start-playwright-production.mjs ${PORT}`
