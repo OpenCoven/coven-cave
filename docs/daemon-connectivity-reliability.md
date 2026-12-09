@@ -1,6 +1,6 @@
 # Daemon connectivity reliability
 
-Status: the `cave-58eoq` program's tracked work has merged (#4485, #4495, #4497, #4498, #4489/#4496/#4500/#4506, #4509, #4528); the residual risks below are owned by #6119, #6298 and #6303 where an owner is named.
+Status: the `cave-58eoq` program's tracked work has merged (#4485, #4495, #4497, #4498, #4489/#4496/#4500/#4506, #4509, #4528); the residual risks below name their owner. #6298 and #6119 are closed; #6303 owns the boundary proof, and the migrated-profile risk has no open owner.
 
 Last updated: 2026-10-20 (status lines reconciled with `main`, #6111)
 
@@ -245,7 +245,7 @@ prove are listed as unverified, not omitted.
 | Foreign owner | Health succeeds while launchd's job is not running (#5730) | Mutation owner (`alreadyRunning` + `serviceConflict`) → lifecycle `foreign-owned` | Report, offer Restart as the hand-back; no spawn, no kick | No automatic retry; the hand-back is `stopping` then kickstart | Service owns the daemon after Restart | `daemon-start.test.ts` "a healthy daemon serving while its service is not running is reported as a conflict", "restart hands a displaced daemon back…", "the restart hand-back projects stopping…" | unverified on this host without a launchd job for the synthetic home |
 | Clock jump (sleep/wake stand-in) | A timestamp from the future: `now < settledAt`, `now < lastAttemptAt`, `now < checkedAt` | Mutation owner, liveness policy, lifecycle owner; the supervisor's timers use `performance.now()` | Re-stamp the window to now | A refusal, wait or cooldown is at most one window after the jump; cached runtime evidence stamped in the future is re-probed | Recovery resumes one window after the jump, not when the clock catches up | `daemon-mutation-owner.behavior.test.ts` "a backwards clock jump after a timeout refuses for at most one window…"; `familiar-liveness.test.ts` backwards-jump block; `daemon-lifecycle-owner.behavior.test.ts` "a backwards clock jump makes runtime evidence stale…" | unverified: physical sleep/wake is not reproducible here |
 | Concurrent recovery | Second mutation request while one runs | Mutation owner | Start and recovery join; restart is refused by name | No duplicate spawn; the joined result is the one outcome | One ready pid under concurrent starts | `daemon-mutation-owner.behavior.test.ts` "a start, recovery or restart that arrives during a compatible mutation joins it", "a restart never joins a start or recovery…" | probe `concurrent-start` (three starts, one pid) |
-| Migrated or large profile | not detected by any automated path | unowned | n/a | n/a | n/a | none | unverified: no migrated-profile fixture exists; the maintainer's own profile readiness timeout stays with #6119 |
+| Migrated or large profile | not detected by any automated path | unowned | n/a | n/a | n/a | none | unverified: no migrated-profile fixture exists; the maintainer's own profile readiness timeout has had no open owner since #6119 closed (2026-10-31) |
 | Windows named-pipe faults | Shared native liveness poll and `SidecarStartupControl` | Native Windows supervision (#4485) | Bounded refillable recovery | As documented in the FMEA | n/a on this host | `windows-startup.yml` PR lane | unverified: release-host crash injection remains required |
 
 ## Failure-mode and effects analysis
@@ -429,7 +429,7 @@ shipped measurement contract.
 | Windows post-ready supervision and cross-platform fault injection are shipped; release-host validation remains a release gate | Release platform validation |
 | The in-app diagnostics export (#6298, slice 4) covers the sidecar's bounded event ring and owner state; the native recorder's `daemon-reliability-v1.json` is not in the bundle | Accepted boundary; the bundle names its scope in `manifest.retention.scope` |
 | Routine pull-request fault coverage is path-gated; documentation-only changes do not run the bounded harness | Accepted coverage boundary (#4896, closed; recorded in #5199) |
-| Migrated/large-profile readiness has no fixture and no automated detection; the maintainer's own profile produced a readiness timeout the empty-profile probe does not explain | #6119 retains it; a fixture needs a consented copy of a real profile |
+| Migrated/large-profile readiness has no fixture and no automated detection; the maintainer's own profile produced a readiness timeout the empty-profile probe does not explain | Unowned since #6119 closed (2026-10-31); needs a new issue and a consented copy of a real profile |
 | Exhaustive CLI spawn and socket/pipe security proof is incomplete; #4528 pinned the harness, Terminal, SSH-probe and installer boundaries | #6303 (decided under #6298 slice 5: a cross-cutting boundary audit, not a lifecycle slice) |
 | Direct loopback is intentionally sufficient for prompt-free browser REST and PTY access; this does not distinguish OS users on shared machines | Accepted product tradeoff in `cave-99eon` |
 | One-click repairs are not yet implemented for every classified failure | Follow from the issue whose evidence identifies the repair boundary |
