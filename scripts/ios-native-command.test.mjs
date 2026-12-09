@@ -131,6 +131,13 @@ await test('incomplete evidence stays available and fails visibly without follow
 
 await test('transcript workflow owns deadlines and uploads logs separately from frozen results', async () => {
   const workflow = parse(await readFile(path.join(root, '.github/workflows/ios-transcript-regression.yml'), 'utf8'));
+  // Web dependency changes no longer start a 40-minute macOS run; the lane runs
+  // for native changes and daily on main (#6807).
+  for (const dependencyFile of ['package.json', 'pnpm-lock.yaml']) {
+    assert.ok(!workflow.on.pull_request.paths.includes(dependencyFile), `${dependencyFile} does not trigger the transcript lane`);
+  }
+  assert.ok(workflow.on.pull_request.paths.includes('apps/ios/**'));
+  assert.match(workflow.on.schedule?.[0]?.cron ?? '', /^\d+ \d+ \* \* \*$/, 'the transcript lane runs daily');
   const job = workflow.jobs.transcript;
   const steps = job.steps;
   const native = steps.filter((s) => String(s.run).includes('xcodebuild test '));
