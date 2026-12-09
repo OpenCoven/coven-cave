@@ -9,6 +9,10 @@ name: CodeQL
 #
 # GitHub refuses this workflow's uploads while default setup is still enabled:
 # Val switches it off in Settings → Code security → Code scanning.
+#
+# The language split is safe only while CodeQL is not a required gate: a
+# `code_scanning` ruleset rule expects every category main uploads, so a
+# required gate with this split blocks every pull request (docs/codeql.md).
 on:
   pull_request:
     branches: [main]
