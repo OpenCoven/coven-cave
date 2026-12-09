@@ -925,8 +925,8 @@ export function Workspace() {
     () => true,
   );
   const moveChatNavigation = useCallback((direction: -1 | 1) => {
-    // Chat's scope strip gates this: the session trail is only what the user
-    // sees on the Sessions tab.
+    // Chat's scope gates this: the session trail is only what the user sees
+    // in the chat list, not in Group.
     if (!surfaceHistoryGateOpen(CHAT_SESSION_LEVEL)) return false;
     if (modeRef.current !== "chat" || !canMoveWorkspaceNavigation(chatNavigationHistoryRef.current, direction)) return false;
     const current = chatNavigationHistoryRef.current;
@@ -938,9 +938,10 @@ export function Workspace() {
     return true;
   }, []);
   // Back steps up exactly one level, deepest first: the chat session stack,
-  // then any in-surface level a surface registered (Chat's scope strip), then
-  // the mode. Without the middle step, Back from a chat sub-tab left the whole
-  // surface instead of returning to the previous tab.
+  // then any in-surface level a surface registered (the Familiar page's
+  // sections, leaving Group in Chat), then the mode. Without the middle step,
+  // Back from a section left the whole surface instead of returning to the
+  // previous one.
   const goBack = useCallback(() => {
     // The chat stack is browser-backed for shareable hashes, but never lets a
     // direct deep link (which has no app-owned predecessor) escape the app.

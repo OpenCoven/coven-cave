@@ -20,6 +20,8 @@ export type ChartStateProps = {
   status?: ChartStatus;
   /** What the chart shows, in lower case, for state copy: "session trend". */
   subject?: string;
+  /** What is missing when there is nothing to plot. Replaces the chart's own default. */
+  emptyHeadline?: ReactNode;
   /** The next step when there is nothing to plot. */
   emptyHint?: ReactNode;
   /** An action that resolves the empty state. Use <Button>. */
@@ -89,8 +91,9 @@ export function ChartError({
  */
 export function chartStateFor(isEmpty: boolean, props: ChartStateProps, emptyHeadline?: ReactNode): ReactNode | null {
   const { status = "ready", subject, emptyHint, emptyAction, errorDetail, onRetry } = props;
+  const headline = props.emptyHeadline ?? emptyHeadline;
   if (status === "loading") return <ChartLoading subject={subject} />;
   if (status === "error") return <ChartError subject={subject} detail={errorDetail} onRetry={onRetry} />;
-  if (isEmpty) return <ChartEmpty headline={emptyHeadline} hint={emptyHint} action={emptyAction} />;
+  if (isEmpty) return <ChartEmpty headline={headline} hint={emptyHint} action={emptyAction} />;
   return null;
 }

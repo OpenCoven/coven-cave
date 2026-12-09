@@ -193,6 +193,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
   const [freshManifest, setFreshManifest] = useState<HarnessCapabilityManifest | null>(null);
   const [rescanning, setRescanning] = useState(false);
   const [rescanError, setRescanError] = useState<string | null>(null);
+  const [serverLimit, setServerLimit] = useState(8);
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalog, setCatalog] = useState<McpServerInfo[] | null>(null);
   const [health, setHealth] = useState<Record<string, McpServerHealth> | null>(null);
@@ -350,9 +351,9 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
               {rescanError}
             </span>
           ) : hasPlugins ? (
-            "From the latest capability scan — rescan after editing your runtime's MCP config."
+            "Rescan after changing your runtime configuration."
           ) : (
-            "No plugins or MCP servers yet — connect a well-known server below, or bring your own."
+            "Choose a server below or connect a custom server."
           )}
         </span>
         <div className="familiar-mcp__status-actions">
@@ -388,7 +389,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
 
       <div className="familiar-mcp__catalog">
         <div className="familiar-mcp__catalog-title-row">
-          <h3 className="familiar-mcp__catalog-title">Well-known servers</h3>
+          <h3 className="familiar-mcp__catalog-title">Server directory</h3>
           <Button
             variant="ghost"
             size="xs"
@@ -415,14 +416,15 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
               aria-label="Search well-known servers"
               placeholder="Search servers…"
               value={catalogQuery}
-              onValueChange={setCatalogQuery}
+              onValueChange={value => { setCatalogQuery(value); setServerLimit(8); }}
               clearable
             />
             {visibleServers.length === 0 ? (
               <p className="familiar-mcp__catalog-note" role="status">No servers match “{catalogQuery.trim()}”.</p>
             ) : (
+              <>
               <ul className="familiar-mcp__catalog-rows">
-                {visibleServers.map((server) => (
+                {visibleServers.slice(0, serverLimit).map((server) => (
                   <CatalogServerRow
                     key={server.id}
                     server={server}
@@ -431,6 +433,12 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
                   />
                 ))}
               </ul>
+              {visibleServers.length > serverLimit ? (
+                <Button size="sm" variant="ghost" onClick={() => setServerLimit(limit => limit + 8)}>
+                  Show more servers ({visibleServers.length - serverLimit})
+                </Button>
+              ) : null}
+              </>
             )}
           </>
         )}

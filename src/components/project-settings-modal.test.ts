@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// Source contracts for the per-project settings sheet (Chat → Projects rows):
+// Source contracts for the per-project settings sheet (Familiar → Projects rows):
 // it ties a project to a GitHub repository through the shared repo-link
 // normalizer, persisting only the canonical https link via the caller's
 // updateRepoUrl (PUT /api/projects/[id]). The normalizer itself is

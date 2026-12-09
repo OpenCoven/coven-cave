@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/lib/icon";
 import {
   Popover,
@@ -182,6 +182,10 @@ export function ProjectPickerPopover({
   familiarLabel?: string | null;
   preferenceFamiliarId?: string | null;
 }) {
+  const filterRef = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (open) filterRef.current?.focus({ preventScroll: true });
+  }, [open]);
   const [query, setQuery] = useState("");
   const [showAllProjects, setShowAllProjects] = useState(false);
   const sortedProjects = useMemo(() => sortProjectsAlphabetically(projects), [projects]);
@@ -345,6 +349,7 @@ export function ProjectPickerPopover({
     >
       <PopoverBody>
         <input
+          ref={filterRef}
           type="text"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
