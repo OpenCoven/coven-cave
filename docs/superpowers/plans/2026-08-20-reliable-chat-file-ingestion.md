@@ -1,5 +1,7 @@
 # Reliable Chat File Ingestion Implementation Plan
 
+> **Disposition, 2026-12-09:** Shipped. Generic file payload handling merged in the #4758 squash; the closing verification note still says the work is uncommitted. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. **Checkbox state in this document is not evidence of completion. Verify what has shipped against code and merged PRs.**
 
 **Goal:** Preserve bounded HTML, JavaScript, archive, and other file payloads through Cave chat sends, transcript reloads, and retries, then materialize them as private files inside the local harness's granted runtime root.

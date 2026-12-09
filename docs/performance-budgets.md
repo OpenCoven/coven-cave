@@ -301,7 +301,7 @@ This is the important asymmetry. A benchmark that crashed emits no metric, and
 treating "no measurement" as "no breach" would turn every such outage into a
 green run — the failure mode is silent and looks exactly like success. The
 maintenance gate makes the same choice when a plane's entry is missing rather
-than `false`; see the `enforced !== true` note in `CLAUDE.md`.
+than `false`.
 
 **A measurement at the wrong fixture scale is no measurement.** Every enforced
 limit is a claim about a specific workload, so the report compares the profile
@@ -332,8 +332,8 @@ five ≤ 3,000 ms", a ceiling one descheduled iteration could decide. A run on a
 busy box produced a cold p95 of **16,058 ms against a p50 of 1,840 ms in the
 same run** — a 5x breach from scheduling noise, workload unchanged. A shared
 `ubuntu-24.04` runner is a busy box, and a nightly that goes red on noise is an
-outage rather than a budget; that is the `WORKTREE_WARNING_BUDGET` lesson
-(`cave-qpwx0`) applied one gate earlier.
+outage rather than a budget; that is the lesson of the retired worktree
+warning budget (`cave-qpwx0`, removed in #5574) applied one gate earlier.
 
 Raising the sample count is not the escape. A true p95 needs n ≥ 21 merely to
 stop being the maximum and roughly 100 to have any resolution, and one iteration

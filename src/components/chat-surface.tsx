@@ -15,10 +15,10 @@ import { useSurfaceHistory } from "@/lib/use-surface-history";
 import { CHAT_SESSION_LEVEL, registerSurfaceHistoryGate } from "@/lib/surface-history";
 import {
   GroupChatView,
-  ProjectsView,
   WorkspaceRail,
 } from "@/components/lazy-surfaces";
-import { CHAT_OPEN_PROJECTS_EVENT, CHAT_OPEN_COVEN_EVENT, CHAT_OPEN_CONVERSATION_EVENT, consumeCovenTabPending, consumeProjectsTabPending, hasFamiliarSettingsPending } from "@/lib/chat-tab-events";
+import { CHAT_OPEN_COVEN_EVENT, CHAT_OPEN_CONVERSATION_EVENT, consumeCovenTabPending, hasFamiliarSettingsPending } from "@/lib/chat-tab-events";
+import { hasFamiliarProjectsPending, openFamiliarProjects } from "@/lib/familiar-projects-events";
 import { requestDebugOpen, useChatDebugSnapshot } from "@/lib/chat-debug-store";
 import { SeparatorHandle } from "@/components/ui/separator-handle";
 import { PageTabs } from "@/components/ui/tabs";
@@ -76,8 +76,9 @@ const chatStorage = {
 
 // Memory is deliberately absent: familiar memory lives in the Familiars
 // surface and the Grimoire editor, not as a chat scope (cave-liut).
-// Keep the legacy familiar scope readable for navigation-history handoffs.
-type FamiliarsScope = "conversation" | "projects" | "coven" | "familiar";
+// Familiar and Projects are the Familiar page now. Their scopes stay readable
+// so a restored value redirects there instead of rendering nothing.
+type FamiliarsScope = "conversation" | "coven" | "familiar" | "projects";
 
 type Props = {
   familiars: Familiar[];
@@ -130,7 +131,6 @@ type Props = {
 /** The chat section tabs, shared by the strip and the phone chat-list sheet. */
 const CHAT_SECTION_ITEMS: Array<{ id: FamiliarsScope; label: string }> = [
   { id: "conversation", label: "Chats" },
-  { id: "projects", label: "Projects" },
 ];
 
 export function ChatSurface({
@@ -266,8 +266,8 @@ export function ChatSurface({
     },
     [onSessionsDeleted],
   );
-  // The scope strip is a navigation level, not view state: Back from Familiar
-  // should land on Projects, not leave Chat entirely. `select` records an
+  // The scope strip is a navigation level, not view state: Back from Group
+  // should land on Chats, not leave Chat entirely. `select` records an
   // entry (the tab strip itself); `show` lands without one, which is what
   // every cross-surface handoff below wants — those already push an entry on
   // a level the Workspace tracks, so recording a second here would cost the
@@ -281,8 +281,8 @@ export function ChatSurface({
     initial: initialScope,
   });
 
-  // The rail only exists on the conversation tab; Projects/Familiar are
-  // full-width surfaces of their own.
+  // The rail only exists on the conversation tab; Group is a full-width
+  // surface of its own.
   const railAvailable = !hideThreadRail && scope === "conversation";
   // Tell the title-bar button what to render. `available` is what keeps the
   // toggle off surfaces that have no rail, so it must be re-emitted whenever
@@ -296,9 +296,14 @@ export function ChatSurface({
   const setScope = showScope;
   // The Workspace traverses its chat-session stack before any registered level.
   // That ordering is right on the Sessions tab, where the session is what the
-  // user sees, and wrong everywhere else: from Projects or Familiar the Back
-  // press would walk an invisible session trail and leave the strip alone.
-  const [projectsRetryRoute, setProjectsRetryRoute] = useState<ProjectsRetryRoute | null>(null);
+  // user sees, and wrong everywhere else: from Group the Back press would walk
+  // an invisible session trail and leave the strip alone.
+  //
+  // A refused send is fixed on Familiar → Projects, which unmounts this
+  // surface. The retry carry is in memory and survives that, so coming back
+  // (the sidebar, Back, or a link) reopens the same chat with Retry intact.
+  // Read once per mount: a later carry belongs to the next visit.
+  const [projectsRetryRoute, setProjectsRetryRoute] = useState<ProjectsRetryRoute | null>(() => readProjectsRetryRoute());
   const previousRetryFamiliarRef = useRef(activeFamiliarId);
   useEffect(() => {
     if (previousRetryFamiliarRef.current !== activeFamiliarId) {
@@ -447,7 +452,13 @@ export function ChatSurface({
   // target must select the Familiar scope before its nested consumer can open
   // Settings; otherwise the first Chat mount stays on generic Sessions.
   useEffect(() => {
-    if (hasFamiliarSettingsPending() || scope === "familiar") {
+    if (scope === "projects") {
+      setScope("conversation");
+      openFamiliarProjects();
+      return;
+    }
+    // A pending Projects latch is left for the Familiar page to consume.
+    if (hasFamiliarSettingsPending() || hasFamiliarProjectsPending() || scope === "familiar") {
       setScope("conversation");
       window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "familiar" } }));
     }
@@ -493,26 +504,6 @@ export function ChatSurface({
     window.setTimeout(() => routerRef.current?.goToList(), 0);
     onPendingChatActionHandled();
   }, [onPendingChatActionHandled, onSetActiveFamiliar, pendingChatAction, routerRef]);
-
-  function startProjectChat(projectRoot: string) {
-    setScope("conversation");
-    window.setTimeout(() => routerRef.current?.newChat(projectRoot), 0);
-  }
-
-  useEffect(() => {
-    // Board→Projects handoffs fire the event from a surface where this
-    // listener isn't mounted yet — consume the retained latch on mount so the
-    // Projects tab opens even when the event loses the race (cave-c2zf; same
-    // shape as the coven-tab latch below).
-    const open = () => {
-      consumeProjectsTabPending();
-      setProjectsRetryRoute(readProjectsRetryRoute());
-      setScope("projects");
-    };
-    if (consumeProjectsTabPending()) open();
-    window.addEventListener(CHAT_OPEN_PROJECTS_EVENT, open);
-    return () => window.removeEventListener(CHAT_OPEN_PROJECTS_EVENT, open);
-  }, []);
 
   // The retired standalone `groupchat` mode now lands here as a tab: the
   // Workspace redirects it to chat and fires this event so the Group tab opens.
@@ -561,9 +552,7 @@ export function ChatSurface({
         value={scope}
         onChange={(s) => {
           selectScope(s);
-          if (s === "conversation" && !(scope === "projects" && projectsRetryRoute && readProjectsRetryRoute() === projectsRetryRoute)) {
-            window.setTimeout(() => routerRef.current?.goToList(), 0);
-          }
+          if (s === "conversation") window.setTimeout(() => routerRef.current?.goToList(), 0);
         }}
         items={CHAT_SECTION_ITEMS}
       />
@@ -572,7 +561,7 @@ export function ChatSurface({
             every other page; this copy is for narrower windows (#6478). */}
         <div className="chat-browse-filter__inline">{browseFilter}</div>
         {/* Group demoted from a co-equal tab (cave-xsq.5): the default chat
-            surface reads as a conversation (Sessions / Projects), and Group
+            surface reads as a conversation, and Group
             — broadcast one prompt to a coven — is a quiet icon here instead.
             Still one click, still activated by CHAT_OPEN_COVEN_EVENT. */}
         <button
@@ -588,7 +577,7 @@ export function ChatSurface({
         {/* Mobile / narrow-pane code-rail toggle. On desktop the rail is a
             third column; below the breakpoint there's no room, so it opens
             as a right-edge slide-over sheet (below). Scoped to the
-            conversation tab so it doesn't hover over the Projects list. */}
+            conversation tab so it doesn't hover over Group chat. */}
         {mobileRail && scope === "conversation" && (
           <CodeRailToggle
             open={mobileRailOpen}
@@ -647,14 +636,12 @@ export function ChatSurface({
       <div ref={contentRef} className="chat-surface__content flex min-h-0 min-w-0 flex-1">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* ── Header ──────────────────────────────────────────────────────
-            Chat keeps Projects discoverable as a first-class tab. The optional
-            browse filter lives here; acting-familiar and project choices for
-            a new chat remain in the launch/composer flow. */}
+            Projects lives on the Familiar page. The optional browse filter
+            lives here; acting-familiar and project choices for a new chat
+            remain in the launch/composer flow. */}
         {sectionHeader}
 
-        {scope === "projects" ? (
-          <ProjectsView sessions={sessions} familiars={familiars} onNewChat={startProjectChat} onSessionsChanged={onSessionsChanged} onSessionsDeleted={onSessionsDeleted} activeFamiliarId={activeFamiliarId} />
-        ) : scope === "coven" ? (
+        {scope === "coven" ? (
           // Group Chat ("coven") lives here as a first-class chat tab instead of
           // a standalone surface. It broadcasts one prompt to several familiars,
           // each answering in its own resumable session (see GroupChatView).
@@ -787,9 +774,7 @@ export function ChatSurface({
               onChange={(s) => {
                 setThreadsSheetOpen(false);
                 selectScope(s);
-                if (s === "conversation" && !(scope === "projects" && projectsRetryRoute && readProjectsRetryRoute() === projectsRetryRoute)) {
-                  window.setTimeout(() => routerRef.current?.goToList(), 0);
-                }
+                if (s === "conversation") window.setTimeout(() => routerRef.current?.goToList(), 0);
               }}
               items={CHAT_SECTION_ITEMS}
             />

@@ -22,7 +22,7 @@ The repository has moved past the written spec. What is already true on
 | --- | --- |
 | `PR checks` job in `.github/workflows/ci.yml` | **Shipped** (#4753, refined #5088) — always-reporting Ubuntu job: install, lint, typecheck, test wiring, app/API/mobile tests |
 | Classic branch protection | **Still requires `Frontend build`** — `PR checks` reports in parallel but is not yet the required context |
-| `.github/workflows/full-validation.yml` (reusable) | **Shipped** — frontend, rust, e2e (8 shards), e2e-agentic, runtime (Ubuntu/Windows/macOS), windows-native, fail-closed `Release candidate validated` rollup |
+| `.github/workflows/full-validation.yml` (reusable) | **Shipped** — frontend, rust, e2e (6 shards), e2e-agentic, runtime (Ubuntu/Windows/macOS), windows-native, fail-closed `Release candidate validated` rollup |
 | `.github/workflows/release-candidate.yml` | **Shipped** — signed RC-tag trigger + provenance gate calling `full-validation` |
 | `.github/workflows/release.yml` authorization | **Shipped** — `Authorize release promotion` job gates all publishing paths |
 | `scripts/release-promotion.mjs` + tests | **Shipped and wired** — tag parsing, tag verification, main ancestry, RC-run discovery, legacy recovery boundary |
@@ -75,7 +75,7 @@ push: tags vMAJOR.MINOR.PATCH-rc.N   (workflow_dispatch: diagnostics only)
   full-validation (reusable) ─────────────────────────────────────────┐
    ├─ frontend        ubuntu · every PR-checks command + build (retry) │
    ├─ rust            ubuntu · cargo check --locked + mobile-token test│
-   ├─ e2e             8 shards · Playwright Chromium + WebKit          │
+   ├─ e2e             6 shards · Playwright Chromium + WebKit          │
    ├─ e2e-agentic     flag-enabled Playwright journeys                 │
    ├─ runtime         ubuntu / windows / macOS · conformance + sidecar │
    ├─ windows-native  windows · Cargo lifecycle regression tests       │
