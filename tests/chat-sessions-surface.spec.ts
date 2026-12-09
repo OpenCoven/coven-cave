@@ -338,6 +338,79 @@ test.describe("sessions list", () => {
 });
 
 
+test.describe("sessions list at phone width", () => {
+  // Sets its own phone viewport, so it runs once, on the desktop project.
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "sets its own phone viewport");
+    // Toasts land over the top of a phone screen. Keep them out so a tap
+    // reaches the toolbar rather than a notice that happened to arrive.
+    await page.route("**/api/inbox**", (route) => route.fulfill({ json: { ok: true, items: [] } }));
+    await page.route("**/api/milestones**", (route) => route.fulfill({ json: { ok: true, awarded: [], keys: [] } }));
+    await openSessionsList(page);
+  });
+
+  test("every toolbar control is on screen and large enough to tap (#6776)", async ({ page }) => {
+    const toolbar = page.locator(".chat-sessions-toolbar");
+    const controls = {
+      "the filter field": toolbar.getByRole("searchbox", { name: "Filter sessions" }),
+      "global search": toolbar.getByRole("button", { name: "Search all chats globally" }),
+      "view options": toolbar.getByRole("button", { name: "Session view options" }),
+      "Select": toolbar.getByRole("button", { name: "Select multiple chats" }),
+      "Sort": toolbar.locator(".chat-sessions-sort"),
+      "the All filter": chip(page, "All"),
+    };
+    const viewport = page.viewportSize()!;
+    for (const [name, control] of Object.entries(controls)) {
+      await expect(control, name).toBeVisible();
+      const box = (await control.boundingBox())!;
+      expect(box.x, `${name} starts on screen`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${name} ends on screen`).toBeLessThanOrEqual(viewport.width);
+      expect(box.height, `${name} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+    // The bar wraps instead of running past the edge.
+    expect(await toolbar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // The filter field has room for its placeholder.
+    expect((await controls["the filter field"].boundingBox())!.width).toBeGreaterThanOrEqual(200);
+
+    // Grouping toggles sit above the bar and take the same touch height.
+    for (const label of ["Flat", "Project", "Date"]) {
+      const toggle = page.locator(".chat-list-group-tabs").getByRole("button", { name: label, exact: true });
+      expect((await toggle.boundingBox())!.height, `${label} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+
+    // The header row above the list: the familiar and project filter, and Group.
+    const header = {
+      "the chat filter": page.locator(".chat-browse-filter__inline .chat-browse-filter__trigger"),
+      "Group chat": page.locator(".chat-scope-group-btn").locator("visible=true").first(),
+    };
+    for (const [name, control] of Object.entries(header)) {
+      await expect(control, name).toBeVisible();
+      const box = (await control.boundingBox())!;
+      expect(box.height, `${name} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width, `${name} ends on screen`).toBeLessThanOrEqual(viewport.width);
+    }
+    expect((await header["Group chat"].boundingBox())!.width, "Group chat is wide enough to tap").toBeGreaterThanOrEqual(44);
+
+    // Sort is reachable: a tap opens its menu.
+    await controls.Sort.tap();
+    await expect(page.getByRole("menu", { name: "Sort sessions" })).toBeVisible();
+  });
+
+  test("status filters stay on one row that scrolls sideways", async ({ page }) => {
+    const status = page.locator(".chat-sessions-status");
+    const chips = status.locator(".chat-status-chip");
+    const tops = await chips.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size, "all chips share one row").toBe(1);
+    const last = chips.last();
+    await last.scrollIntoViewIfNeeded();
+    const box = (await last.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await chip(page, "Completed").tap();
+    await expect(rows(page)).toHaveCount(2);
+  });
+});
+
 test("200 sessions skip off-screen rendering while retaining focus, search and grouping", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop Sessions acceptance");
   const largeList = Array.from({ length: 200 }, (_, index) => ({
