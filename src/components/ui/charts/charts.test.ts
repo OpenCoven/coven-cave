@@ -67,6 +67,7 @@ assert.match(trendFacade, /ariaLabel \?\? summarizeTrend\(/, "TrendChart writes 
 // ── BarChart ──
 const barFacade = read("./bar-chart.tsx");
 const bar = read("./bar-chart.recharts.tsx");
+assert.match(bar, /<span>\{\(item\.payload as \{ label: string \}\)\.label\}<\/span>/, "the bar tooltip names the bar by its label, never by the series key");
 assert.match(barFacade, /defaultColor = "var\(--accent-presence\)"/, "BarChart keeps its default colour");
 assert.match(bar, /radius=\{\[4, 4, 0, 0\]\}/, "bars round at the data end and stay square at the baseline");
 assert.match(bar, /maxBarSize=\{24\}/, "bars are never thicker than 24px");

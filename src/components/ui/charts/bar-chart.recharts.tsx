@@ -41,15 +41,24 @@ export default function BarChartBody({
       <RechartsBarChart data={rows} margin={{ top: 8, right: 4, bottom: 0, left: 4 }} {...chartA11yProps(summary)}>
         <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={4} height={18} tick={{ fontSize: 10 }} />
         <YAxis hide domain={[0, (dataMax: number) => dataMax || 1]} />
+        {/* One series, so the row names the bar by its own label (the day, the
+            category) beside its value. The series key would only say "value". */}
         <ChartTooltip
           cursor
           content={
             <ChartTooltipContent
               hideIndicator
-              nameKey="label"
-              labelKey="label"
               hideLabel
-              valueFormatter={formatValue ? (value) => formatValue(Number(value)) : undefined}
+              formatter={(value, _name, item) => (
+                <div className="cave-chart-tooltip__item">
+                  <div className="cave-chart-tooltip__name">
+                    <span>{(item.payload as { label: string }).label}</span>
+                  </div>
+                  <span className="cave-chart-tooltip__value">
+                    {formatValue ? formatValue(Number(value)) : Number(value).toLocaleString()}
+                  </span>
+                </div>
+              )}
             />
           }
         />
