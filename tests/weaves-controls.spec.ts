@@ -87,11 +87,15 @@ test("weave filters retain familiar scope and the detail view preserves presenta
 
 test("an unavailable weave read exposes a retry that restores the verified list", async ({ page }) => {
   await mockWeaves(page);
-  await page.route("**/api/weaves", route => route.fulfill({ status: 503, json: {
+  // Unavailable until the operator retries. A flag rather than `times: 1`: a
+  // dev-mode double mount reads twice, and the second read must still fail.
+  let unavailable = true;
+  await page.route("**/api/weaves", route => unavailable ? route.fulfill({ status: 503, json: {
     blocked: true, why: "daemon-unreachable", data: null, meta: observed([]).meta,
-  } }), { times: 1 });
+  } }) : route.fallback());
   await page.goto("/weaves");
   await expect(page.getByRole("link", { name: "Open daemon settings" })).toHaveAttribute("href", "/settings?tab=daemon");
+  unavailable = false;
   await page.getByRole("button", { name: "Retry", exact: true }).press("Enter");
   await expect(page.getByRole("region", { name: "Weaves", exact: true }).getByRole("button", { name: /Nova/ })).toBeVisible();
 });
@@ -180,4 +184,39 @@ test("unreadable familiars share one cause and each opens a Repair view that can
   await expect(rail.getByText("9 familiars")).toBeVisible();
   expect(readsAfterRepair).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+});
+
+test("the rail turns stale on its own clock, revalidates, and Refresh reads on demand", async ({ page }) => {
+  await mockWeaves(page);
+  let reads = 0;
+  let hold: Promise<void> | null = null;
+  let release: () => void = () => {};
+  await page.route("**/api/weaves", async route => {
+    reads += 1;
+    if (hold) await hold;
+    // A daemon read with a short freshness window, so staleness arrives mid-test.
+    const meta = makeThreadsMeta({ adapter: "daemon", sourceCursor: `read-${reads}`, verified: true, ttlMs: 4_000 });
+    return route.fulfill({ json: okEnvelope([sage, nova], meta) });
+  });
+  await page.goto("/weaves");
+  const rail = page.getByRole("region", { name: "Weaves", exact: true });
+  await expect(rail.getByRole("button", { name: /Nova/ })).toBeVisible();
+  await expect(rail.getByText(/observed (just now|\d+s ago)/)).toBeVisible();
+  await page.evaluate(() => { (window as unknown as { __sameDocument: boolean }).__sameDocument = true; });
+
+  // Hold the background read so the stale state can be seen before it resolves.
+  hold = new Promise(resolve => { release = resolve; });
+  const stale = page.getByText("This view is past its freshness window — showing last-known state.");
+  await expect(stale).toBeVisible({ timeout: 10_000 });
+  await expect(rail.getByRole("button", { name: /Nova/ })).toBeVisible();
+  release();
+  hold = null;
+  await expect(stale).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
+
+  const before = reads;
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
+  await expect(rail.getByRole("button", { name: /Nova/ })).toBeVisible();
 });

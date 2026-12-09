@@ -11,7 +11,7 @@
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { ThreadPane } from "@/components/thread-pane";
 import {
@@ -44,8 +44,12 @@ import {
   pillForCoherence,
   railModel,
   shortHash,
+  shouldRevalidate,
   sortWeavesWorstFirst,
   statusFilterUseful,
+  msUntilStale,
+  MIN_REVALIDATE_GAP_MS,
+  withFreshness,
   surfaceStateFromPayload,
   traceForTension,
   traceForWeave,
@@ -56,12 +60,17 @@ import {
   type WeaveScope,
 } from "@/lib/weave-rail";
 
-async function fetchSurface<T>(url: string): Promise<SurfaceState<T>> {
+/**
+ * One read. Resolves null when the read was superseded (its signal aborted),
+ * so a late answer for a weave the operator already left can never land.
+ */
+async function fetchSurface<T>(url: string, signal?: AbortSignal): Promise<SurfaceState<T> | null> {
   try {
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await fetch(url, { cache: "no-store", signal });
     const payload: unknown = await res.json();
-    return surfaceStateFromPayload<T>(payload);
+    return signal?.aborted ? null : surfaceStateFromPayload<T>(payload);
   } catch {
+    if (signal?.aborted) return null;
     return {
       kind: "blocked",
       why: "daemon-unreachable",
@@ -84,7 +93,15 @@ type ResolvedSelection =
 
 export function WeavesView() {
   const { announce } = useAnnouncer();
-  const [railState, setRailState] = useState<SurfaceState<WeaveListEntry[]>>({ kind: "loading" });
+  // The rail as last read. `railState` below is the same read judged against
+  // the clock, so it turns stale at staleAfter without waiting for a fetch.
+  const [railRead, setRailRead] = useState<SurfaceState<WeaveListEntry[]>>({ kind: "loading" });
+  const [now, setNow] = useState(() => Date.now());
+  const railState = useMemo(() => withFreshness(railRead, new Date(now)), [railRead, now]);
+  // Background revalidation bookkeeping (refs: they gate reads, not renders).
+  const lastReadAt = useRef(0);
+  const inFlight = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [scope, setScope] = useState<WeaveScope>(ALL_WEAVES_SCOPE);
   const [chosen, setChosen] = useState<Selection | null>(null);
   // A Check again re-read keeps the last verified rail on screen while it runs.
@@ -106,8 +123,10 @@ export function WeavesView() {
   });
 
   const loadRail = useCallback(async () => {
-    setRailState({ kind: "loading" });
-    setRailState(await fetchSurface<WeaveListEntry[]>("/api/weaves"));
+    setRailRead({ kind: "loading" });
+    lastReadAt.current = Date.now();
+    const next = await fetchSurface<WeaveListEntry[]>("/api/weaves");
+    if (next) setRailRead(next);
   }, []);
 
   // Check again: re-read the rail without blanking it, then say what changed
@@ -115,10 +134,11 @@ export function WeavesView() {
   const recheckWard = useCallback(
     async (familiarId: string) => {
       setChecking(true);
+      lastReadAt.current = Date.now();
       const next = await fetchSurface<WeaveListEntry[]>("/api/weaves");
-      setRailState(next);
+      if (next) setRailRead(next);
       setChecking(false);
-      if (next.kind !== "ready") {
+      if (next?.kind !== "ready") {
         announce("Couldn't read weave state. Nothing is shown as verified.", "assertive");
         return;
       }
@@ -136,7 +156,9 @@ export function WeavesView() {
 
   useEffect(() => {
     void loadRail();
-    void fetchSurface<ProposalView[]>("/api/proposals").then(setProposalsState);
+    void fetchSurface<ProposalView[]>("/api/proposals").then((next) => {
+      if (next) setProposalsState(next);
+    });
   }, [loadRail]);
 
   // Lineage annotation set: proposal ids that still resolve to staged files.
@@ -205,16 +227,16 @@ export function WeavesView() {
       setPaneResult(null);
       return;
     }
-    let cancelled = false;
+    // Abort, not just ignore: leaving a weave cancels its read on the wire.
+    const controller = new AbortController();
     setPaneResult(null);
-    void fetchSurface<WeaveDetail>(`/api/weaves/${encodeURIComponent(selectedWeaveId)}`).then(
-      (state) => {
-        if (!cancelled) setPaneResult({ weaveId: selectedWeaveId, state });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
+    void fetchSurface<WeaveDetail>(
+      `/api/weaves/${encodeURIComponent(selectedWeaveId)}`,
+      controller.signal,
+    ).then((state) => {
+      if (state) setPaneResult({ weaveId: selectedWeaveId, state });
+    });
+    return () => controller.abort();
   }, [selectedWeaveId, paneAttempt]);
 
   // ward.audit rows for the open weave, read once per weave and keyed by thread.
@@ -235,20 +257,115 @@ export function WeavesView() {
       setWeaveAudit(new Map());
       return;
     }
-    let cancelled = false;
+    const controller = new AbortController();
     const threads = paneState.data.threads;
     void Promise.all(
       threads.map((thread) =>
-        fetchSurface<AuditEntryView[]>(`/api/threads/${encodeURIComponent(thread.id)}/audit`),
+        fetchSurface<AuditEntryView[]>(
+          `/api/threads/${encodeURIComponent(thread.id)}/audit`,
+          controller.signal,
+        ),
       ),
     ).then((states) => {
-      if (cancelled) return;
-      setWeaveAudit(new Map(threads.map((thread, i) => [thread.id, states[i]])));
+      if (controller.signal.aborted) return;
+      setWeaveAudit(
+        new Map(
+          threads.map((thread, i): [string, SurfaceState<AuditEntryView[]>] => [
+            thread.id,
+            states[i] ?? { kind: "loading" },
+          ]),
+        ),
+      );
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [paneState]);
+
+  // Background revalidation (#6745). The rail, the proposal queue and the open
+  // weave are read again together, so the badge, the rail and the detail never
+  // disagree about which observation they show. The last verified state stays
+  // on screen meanwhile — judged against the clock, so it wears the stale
+  // banner once it is past staleAfter — and a failed read replaces it with the
+  // blocked surface rather than leaving old state looking current.
+  const unmounted = useRef(new AbortController());
+  useEffect(() => {
+    const controller = new AbortController();
+    unmounted.current = controller;
+    return () => controller.abort();
+  }, []);
+  const revalidate = useCallback(
+    async (manual: boolean) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      if (manual) setRefreshing(true);
+      lastReadAt.current = Date.now();
+      const signal = unmounted.current.signal;
+      const weaveId = selectedWeaveId;
+      const [nextRail, nextProposals, nextPane] = await Promise.all([
+        fetchSurface<WeaveListEntry[]>("/api/weaves", signal),
+        fetchSurface<ProposalView[]>("/api/proposals", signal),
+        weaveId
+          ? fetchSurface<WeaveDetail>(`/api/weaves/${encodeURIComponent(weaveId)}`, signal)
+          : Promise.resolve(null),
+      ]);
+      inFlight.current = false;
+      if (signal.aborted) return;
+      if (nextRail) setRailRead(nextRail);
+      if (nextProposals) setProposalsState(nextProposals);
+      if (weaveId && nextPane) {
+        setPaneResult((current) =>
+          current === null || current.weaveId === weaveId ? { weaveId, state: nextPane } : current,
+        );
+      }
+      setRefreshing(false);
+      setNow(Date.now());
+      if (manual) {
+        announce(
+          nextRail?.kind === "ready"
+            ? "Weaves refreshed."
+            : "Couldn't read weave state. Nothing is shown as verified.",
+          nextRail?.kind === "ready" ? "polite" : "assertive",
+        );
+      }
+    },
+    [announce, selectedWeaveId],
+  );
+
+  // The clock: a slow tick for relative times, an exact wake at staleAfter so
+  // the stale banner is on time, and a wake when the page is seen again.
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 15_000);
+    const wake = () => setNow(Date.now());
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      window.clearInterval(tick);
+      window.removeEventListener("focus", wake);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, []);
+  useEffect(() => {
+    // Wake at staleAfter for the banner; once stale, wake again when the
+    // minimum gap between reads allows the background read to go out.
+    const untilStale = msUntilStale(railRead, new Date(now));
+    if (untilStale === null) return;
+    const wait = untilStale > 0 ? untilStale : lastReadAt.current + MIN_REVALIDATE_GAP_MS - now;
+    if (wait <= 0) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), wait + 50);
+    return () => window.clearTimeout(timer);
+  }, [railRead, now]);
+  useEffect(() => {
+    if (
+      shouldRevalidate({
+        state: railRead,
+        now: new Date(now),
+        lastAttemptAt: lastReadAt.current,
+        visible: document.visibilityState === "visible",
+        inFlight: inFlight.current || checking,
+      })
+    ) {
+      void revalidate(false);
+    }
+  }, [now, railRead, checking, revalidate]);
 
   // The map only asks "which threads have audited touches"; flatten for it.
   const auditRows = useMemo(
@@ -290,6 +407,21 @@ export function WeavesView() {
       pendingCount={pendingCount}
       listCollapsed={collapsed}
       onToggleList={() => setCollapsed((value) => !value)}
+      actions={
+        railState.kind === "ready" ? (
+          <span className="wv-head__refresh">
+            <Button
+              variant="ghost"
+              size="sm"
+              leadingIcon="ph:arrows-clockwise"
+              disabled={refreshing}
+              onClick={() => void revalidate(true)}
+            >
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </Button>
+          </span>
+        ) : undefined
+      }
     />
   );
 
@@ -373,6 +505,7 @@ export function WeavesView() {
           selectedWeaveId={selectedWeaveId}
           selectedWard={selectedWard?.familiarId ?? null}
           meta={railState.meta}
+          now={now}
           onSelect={(id) => {
             setOpenThreadId(null);
             setTrace(null);

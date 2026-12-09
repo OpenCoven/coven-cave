@@ -34,6 +34,8 @@
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border-hairline);
 }
+/* Refresh sits beside the primary action, not centred between the crumbs and it. */
+.wv-head__refresh { margin-left: auto; }
 .wv-head__lead {
   display: flex;
   align-items: center;
@@ -348,7 +350,9 @@
   font-size: var(--text-2xs);
   line-height: var(--leading-normal);
   color: var(--text-muted);
-  word-break: break-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wv-empty {
