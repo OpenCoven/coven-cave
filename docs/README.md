@@ -186,7 +186,7 @@ Point-in-time records. Read for intent, not for current behavior.
 
 ## Tombstone
 
-- [`codeql.md`](codeql.md) — the CodeQL Advanced workflow and required context, retired 2026-07-31 in three ordered steps; GitHub's default setup now scans, advisory only
+- [`codeql.md`](codeql.md) — the advisory CodeQL workflow (two languages on pull requests, five on `main` and weekly), the 2026-07-31 retirement of the earlier gated workflow, and why the language split must never become a required gate
 - [`mobile-memory.md`](mobile-memory.md) — Coven Memory's mobile routes, removed with the canonical memory vault in #5418 (2026-09-16)
 
 ---
@@ -207,5 +207,5 @@ Point-in-time records. Read for intent, not for current behavior.
 
 When you add a document here, add its line to the right section. When a document
 stops describing the product, move it to **Historical** rather than deleting it —
-and when you remove a subsystem, leave a tombstone like `codeql.md` instead of
-leaving a gap where the explanation used to be.
+and when you remove a subsystem, leave a tombstone like the History section of
+`codeql.md` instead of leaving a gap where the explanation used to be.
