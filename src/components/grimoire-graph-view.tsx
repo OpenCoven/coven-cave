@@ -1676,7 +1676,7 @@ export function GrimoireGraphView({
               <p className="text-[length:var(--text-sm)] leading-snug text-[var(--text-muted)]">
                 {scopedShortfall ? (
                   <>
-                    {scopedMemoryInWindow} of {scopeLabel}&rsquo;s {scopedMemoryTotal} memory files are in
+                    {scopedMemoryInWindow} of the {scopedMemoryTotal} memory files for {scopeLabel} are in
                     the scanned window — the {meta.memory.scanned} most recent of {meta.memory.total}{" "}
                     {meta.memory.scoped ? "for this familiar selection" : "across the coven"}.
                   </>
