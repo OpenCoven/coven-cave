@@ -64,6 +64,7 @@ assert.deepEqual(ciWorkflow.permissions, {
 });
 assert.deepEqual(ciWorkflow.jobs.build.needs, [
   "paths",
+  "pr-checks",
   "ios",
   "frontend-validation",
   "frontend-bundle",
@@ -106,14 +107,10 @@ assert.equal(
   "${{ github.event_name == 'push' && github.event.before || steps.base_snapshot.outputs.run_base_sha }}",
   "PR and dispatch path selection use the live base snapshot; only push uses event.before",
 );
+// Lint, typecheck, test wiring and the app, API and mobile suites run once, in
+// PR checks (#6803).
 assert.deepEqual(ciWorkflow.jobs["frontend-validation"].strategy.matrix.validation, [
-  { name: "lint", command: "lint" },
-  { name: "typecheck", command: "typecheck" },
-  { name: "test wiring", command: "check:tests-wired" },
   { name: "protocol conformance", command: "test:conformance" },
-  { name: "app tests", command: "test:app" },
-  { name: "API tests", command: "test:api" },
-  { name: "mobile tests", command: "test:mobile" },
   { name: "Automations release canary", command: "canary:automations-release" },
 ]);
 assert.equal(ciWorkflow.jobs["frontend-validation"].strategy["fail-fast"], false);
@@ -255,6 +252,8 @@ assert.equal(
 );
 const expectedSubordinateJobGuards = {
   paths: "github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha",
+  "pr-checks":
+    "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   ios:
     "needs.paths.outputs.ios == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-validation":
@@ -275,12 +274,12 @@ for (const [jobName, guard] of Object.entries(expectedSubordinateJobGuards)) {
     `${jobName} must not run a recovery dispatch after the branch head moves`,
   );
 }
+assert.equal(
+  frontendBuild.if,
+  "always()",
+  "Frontend build must always report rather than skip a mismatched recovery dispatch as success",
+);
 for (const job of [prChecks, frontendBuild]) {
-  assert.equal(
-    job.if,
-    job === frontendBuild ? "always()" : undefined,
-    `${job.name} must always report rather than skip a mismatched recovery dispatch as success`,
-  );
   const mismatchCheck = job.steps[0];
   assert.equal(
     mismatchCheck?.name,
@@ -339,6 +338,8 @@ const prerequisite = ciWorkflow.jobs.build.steps.find(
 );
 assert.ok(prerequisite, "the required Frontend build aggregates prerequisite job results");
 assert.match(prerequisite.run, /test "\$IOS_RESULT" = "success"/);
+assert.equal(prerequisite.env.PR_CHECKS_RESULT, "${{ needs.pr-checks.result }}");
+assert.match(prerequisite.run, /test "\$PR_CHECKS_RESULT" = "success"/);
 assert.match(prerequisite.run, /test "\$FRONTEND_VALIDATION_RESULT" = "success"/);
 assert.match(prerequisite.run, /test "\$FRONTEND_BUNDLE_RESULT" = "success"/);
 assert.match(prerequisite.run, /test "\$FRONTEND_E2E_RESULT" = "success"/);
@@ -349,6 +350,7 @@ const aggregateEnvironment = {
   ...process.env,
   PATHS_RESULT: "success",
   FRONTEND_ENABLED: "true",
+  PR_CHECKS_RESULT: "success",
   FRONTEND_VALIDATION_RESULT: "success",
   FRONTEND_BUNDLE_RESULT: "success",
   WINDOWS_CONFORMANCE_RESULT: "success",
@@ -360,6 +362,7 @@ const aggregateEnvironment = {
 };
 for (const field of [
   "PATHS_RESULT",
+  "PR_CHECKS_RESULT",
   "FRONTEND_VALIDATION_RESULT",
   "FRONTEND_BUNDLE_RESULT",
   "WINDOWS_CONFORMANCE_RESULT",
@@ -378,6 +381,7 @@ assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
   env: {
     ...aggregateEnvironment,
     FRONTEND_ENABLED: "false",
+    PR_CHECKS_RESULT: "skipped",
     FRONTEND_VALIDATION_RESULT: "skipped",
     FRONTEND_BUNDLE_RESULT: "skipped",
     WINDOWS_CONFORMANCE_RESULT: "skipped",

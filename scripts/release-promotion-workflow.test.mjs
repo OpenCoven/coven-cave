@@ -27,7 +27,7 @@ function dependsOn(jobs, name, prerequisite, seen = new Set()) {
   return needs(jobs[name]).some((dependency) => dependsOn(jobs, dependency, prerequisite, seen));
 }
 
-test("PR checks is an always-reporting merge-ref Linux gate during migration", async () => {
+test("PR checks is a merge-ref Linux gate that leaves deferred validation to candidates", async () => {
   const ci = await workflow("ci.yml");
   const job = ci.jobs["pr-checks"];
 
@@ -53,6 +53,41 @@ test("PR checks is an always-reporting merge-ref Linux gate during migration", a
     job.steps.map((step) => step.run ?? "").join("\n"),
     /\bpnpm build\b|build-with-retry|\bcargo\b|\bplaywright\b|conformance|sidecar|xcodebuild/i,
     "deferred validation must not consume routine PR capacity",
+  );
+});
+
+// PR checks already runs these suites; a Frontend validation lane running one
+// again doubles the jobs a pull request queues for (#6803). Frontend build
+// gates on PR checks instead, whenever frontend validation is selected.
+test("each PR validation suite runs once, and Frontend build requires PR checks (#6803)", async () => {
+  const ci = await workflow("ci.yml");
+  const prChecks = ci.jobs["pr-checks"];
+  const build = ci.jobs.build;
+  const prSuites = pnpmCommands(prChecks)
+    .filter((run) => run !== "pnpm install --frozen-lockfile")
+    .map((run) => run.replace(/^pnpm /, ""));
+  const matrixSuites = ci.jobs["frontend-validation"].strategy.matrix.validation.map((lane) => lane.command);
+  assert.deepEqual(
+    matrixSuites.filter((command) => prSuites.includes(command)),
+    [],
+    "a suite PR checks runs must not also run as a Frontend validation lane",
+  );
+
+  assert.equal(prChecks.needs, "paths");
+  assert.equal(
+    prChecks.if,
+    "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "PR checks runs when frontend validation is selected, and never for a moved recovery head",
+  );
+
+  assert.ok(needs(build).includes("pr-checks"), "Frontend build waits for PR checks");
+  const gate = build.steps.find((step) => step.name === "Require selected validation");
+  assert.equal(gate.env.PR_CHECKS_RESULT, "${{ needs.pr-checks.result }}");
+  const frontendBranch = gate.run.match(/if \[ "\$FRONTEND_ENABLED" = "true" \]; then\n([\s\S]*?)\n\s*fi/)?.[1] ?? "";
+  assert.match(
+    frontendBranch,
+    /test "\$PR_CHECKS_RESULT" = "success"/,
+    "a frontend change cannot pass Frontend build unless PR checks succeeded",
   );
 });
 
@@ -410,7 +445,7 @@ test("Phase 1 documentation preserves the live required context during migration
   assert.match(crossEnvironment, /requires `Frontend build`/);
   assert.match(crossEnvironment, /`PR checks`/);
   assert.match(mergeSkill, /- `Frontend build`/);
-  assert.match(mergeSkill, /`PR checks` now reports in parallel/);
+  assert.match(mergeSkill, /`PR checks` runs the shared lint, typecheck and unit suites once and feeds\n`Frontend build`/);
 });
 
 // ---------------------------------------------------------------------------

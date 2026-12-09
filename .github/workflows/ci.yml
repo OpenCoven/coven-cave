@@ -46,11 +46,15 @@ permissions:
   actions: read
 
 jobs:
-  # This context is introduced alongside Frontend build during the protection
-  # migration. It is deliberately non-path-aware: a required check must report
-  # for every PR before branch protection can safely be switched to it.
+  # The one home of lint, typecheck, test wiring and the app, API and mobile
+  # suites on a pull request. Frontend build requires it whenever frontend
+  # validation is selected; no Frontend validation lane repeats these commands,
+  # because each repeat is another job queued against the organisation's shared
+  # runner pool (#6803). Documentation-only changes skip it.
   pr-checks:
     name: PR checks
+    needs: paths
+    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -391,21 +395,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Lint, typecheck, test wiring and the app, API and mobile suites run
+        # in PR checks; repeating them here doubled each PR's jobs (#6803).
         validation:
-          - name: lint
-            command: lint
-          - name: typecheck
-            command: typecheck
-          - name: test wiring
-            command: check:tests-wired
           - name: protocol conformance
             command: test:conformance
-          - name: app tests
-            command: test:app
-          - name: API tests
-            command: test:api
-          - name: mobile tests
-            command: test:mobile
           - name: Automations release canary
             command: canary:automations-release
     steps:
@@ -661,7 +655,7 @@ jobs:
 
   build:
     name: Frontend build
-    needs: [paths, ios, frontend-validation, frontend-bundle, frontend-e2e, frontend-e2e-agentic, windows-conformance]
+    needs: [paths, pr-checks, ios, frontend-validation, frontend-bundle, frontend-e2e, frontend-e2e-agentic, windows-conformance]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -683,6 +677,7 @@ jobs:
         env:
           PATHS_RESULT: ${{ needs.paths.result }}
           FRONTEND_ENABLED: ${{ needs.paths.outputs.frontend }}
+          PR_CHECKS_RESULT: ${{ needs.pr-checks.result }}
           FRONTEND_VALIDATION_RESULT: ${{ needs.frontend-validation.result }}
           FRONTEND_BUNDLE_RESULT: ${{ needs.frontend-bundle.result }}
           WINDOWS_CONFORMANCE_RESULT: ${{ needs.windows-conformance.result }}
@@ -695,6 +690,7 @@ jobs:
           set -euo pipefail
           test "$PATHS_RESULT" = "success"
           if [ "$FRONTEND_ENABLED" = "true" ]; then
+            test "$PR_CHECKS_RESULT" = "success"
             test "$FRONTEND_VALIDATION_RESULT" = "success"
             test "$FRONTEND_BUNDLE_RESULT" = "success"
             test "$WINDOWS_CONFORMANCE_RESULT" = "success"
