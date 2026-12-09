@@ -27,6 +27,7 @@ export const EVIDENCE_JOB_PREFIXES = [
   "Frontend validation",
   "Frontend bundle",
   "Frontend E2E",
+  "PR checks",
 ];
 
 const SHA_RE = /^[0-9a-f]{40}$/i;
