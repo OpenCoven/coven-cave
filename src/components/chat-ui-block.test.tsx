@@ -48,8 +48,8 @@ vi.mock("@/components/ui/button", async (importOriginal) => {
   };
 });
 
-// ParentSize measures zero width under jsdom, so the donut's props stand in
-// for its pixels; the browser spec covers the real chart.
+// The donut's Recharts body loads on the client and needs a measured box, so
+// its props stand in for its pixels here; the browser spec covers the real chart.
 vi.mock("@/components/ui/charts/donut-chart", () => ({
   DonutChart: ({ data, size, ariaLabel }: { data: Array<{ label: string; value: number; color: string }>; size: number; ariaLabel?: string }) => (
     <svg data-donut-size={size} role="img" aria-label={ariaLabel}>
