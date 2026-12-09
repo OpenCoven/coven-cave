@@ -295,6 +295,40 @@
   white-space: normal;
   line-height: var(--leading-normal);
 }
+/* Unreadable familiars, grouped by cause (#6744). The cause is stated once in
+   the group head; each familiar is a one-line row that opens its Repair view,
+   with the trace affordance beside the row rather than nested in its button. */
+.wv-cause { list-style: none; }
+.wv-cause + .wv-cause,
+.wv-cause + .wv-row { margin-top: var(--space-2); }
+.wv-cause__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.wv-cause__head svg { flex: none; color: var(--text-muted); }
+.wv-cause__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wv-cause__count { flex: none; color: var(--text-muted); }
+.wv-rows--nested { padding: 0; }
+.wv-row__split {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-right: var(--space-2);
+}
+.wv-row__split > .wv-row__btn { flex: 1 1 auto; min-width: 0; }
+.wv-row__trace { flex: none; }
 .wv-row__stamp {
   display: flex;
   align-items: center;
@@ -479,6 +513,13 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 .wv-detail-head__main { flex: 1 1 auto; min-width: 0; }
+/* On a phone the title and summary keep most of the row; the status pill and
+   trace action wrap beneath them instead of squeezing the sentence into a
+   one-word column. */
+@media (max-width: 767px) {
+  .wv-detail-head { flex-wrap: wrap; }
+  .wv-detail-head__main { flex-basis: 70%; }
+}
 /* The proposal pane's header is a child of a COLUMN flex body — it must not
    grow, or it eats the free space above the evidence it introduces. */
 .wv-proposal-head { flex: none; min-width: 0; }
@@ -980,6 +1021,100 @@
   line-height: var(--leading-normal);
 }
 .wv-inset-block p.wv-why-empty { color: var(--text-secondary); }
+
+/* Repair view (#6744) — what to change for a familiar whose ward config can't
+   be read. Read-only: the actions are Copy example and Check again. */
+.wv-repair__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 76ch;
+}
+.wv-repair__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.wv-repair__text,
+.wv-repair__peers {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}
+.wv-repair__label {
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.wv-repair__reported {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.wv-repair__reported code,
+.wv-repair__code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.wv-repair__steps {
+  margin: 0;
+  list-style: decimal;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--text-primary);
+}
+.wv-repair__example {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+  overflow: hidden;
+}
+.wv-repair__example-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border-hairline);
+}
+.wv-repair__code {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  white-space: pre;
+}
+.wv-repair__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-hairline);
+}
+.wv-repair__note {
+  flex: 1 1 32ch;
+  min-width: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--text-muted);
+}
+.wv-repair__note svg { flex: none; }
 
 /* Proposals ---------------------------------------------------------------- */
 
