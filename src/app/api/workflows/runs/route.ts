@@ -3,8 +3,8 @@ import { clearRuns, listRuns, recordRun, type WorkflowRunRecord } from "@/lib/wo
 import type { WorkflowRunStepRecord } from "@/lib/workflows";
 import { isLocalOrigin } from "@/lib/server/local-origin";
 import {
+  clearRunHistory,
   resolveRunSource,
-  resolveWipe,
   validateSteps,
 } from "@/lib/server/run-history-guards";
 
@@ -63,12 +63,5 @@ export async function POST(req: Request) {
 /** Clear run history — one workflow's runs (`?workflowId=`) or the whole store (`?all=1`). */
 export async function DELETE(req: Request) {
   if (!isLocalOrigin(req)) return forbidden();
-  const params = new URL(req.url).searchParams;
-  const workflowId = params.get("workflowId") ?? undefined;
-  const wipe = resolveWipe(workflowId, params);
-  if (!wipe.ok) {
-    return NextResponse.json({ ok: false, error: wipe.error }, { status: 400 });
-  }
-  const cleared = await clearRuns(wipe.scopeId);
-  return NextResponse.json({ ok: true, cleared });
+  return clearRunHistory(req, "workflowId", clearRuns);
 }

@@ -420,23 +420,12 @@ export function CommandPalette({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, globalStateKey, searchAttempt]);
 
-  const removeScopeChip = (scope: SearchScope) => {
-    setRemovedScopeKeys((previous) => {
-      const next = new Set(previous);
-      next.add(scopeKey(scope));
-      return next;
-    });
+  const removeChip = (setRemovedKeys: typeof setRemovedScopeKeys, key: string) => {
+    setRemovedKeys((previous) => new Set(previous).add(key));
     setActiveIdx(0);
   };
-
-  const removeFilterChip = (filter: SearchFilter) => {
-    setRemovedFilterKeys((previous) => {
-      const next = new Set(previous);
-      next.add(filterKey(filter));
-      return next;
-    });
-    setActiveIdx(0);
-  };
+  const removeScopeChip = (scope: SearchScope) => removeChip(setRemovedScopeKeys, scopeKey(scope));
+  const removeFilterChip = (filter: SearchFilter) => removeChip(setRemovedFilterKeys, filterKey(filter));
 
   // Backspace with empty free text removes the final chip (scope or filter).
   const removeLastChip = () => {
@@ -509,37 +498,25 @@ export function CommandPalette({
     setActiveIdx(0);
     const t = setTimeout(() => inputRef.current?.focus(), 10);
 
-    let cancelled = false;
     const controller = new AbortController();
-
-    const loadBoardCorpus = async () => {
-      try {
-        const boardRes = await fetch("/api/board", { cache: "no-store", signal: controller.signal });
-        const board = await boardRes.json();
-        if (cancelled) return;
-        if (boardRes.ok && board?.ok && Array.isArray(board.cards)) setCards(board.cards);
-      } catch {
-        /* board search stays independently usable from its last snapshot */
-      }
+    const loadCorpus = async <Entry,>(
+      url: string,
+      key: string,
+      publish: (entries: Entry[]) => void,
+    ) => {
+      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+      const payload = await response.json();
+      if (controller.signal.aborted) return;
+      if (response.ok && payload?.ok && Array.isArray(payload[key])) publish(payload[key]);
     };
 
-    const loadFileMemoryCorpus = async () => {
-      try {
-        const fsRes = await fetch("/api/memory", { cache: "no-store", signal: controller.signal });
-        const fs = await fsRes.json();
-        if (cancelled) return;
-        if (fsRes.ok && fs?.ok && Array.isArray(fs.entries)) setFsMemory(fs.entries);
-      } catch {
-        /* file-memory search stays independently usable from its last snapshot */
-      }
-    };
-
+    // Each corpus retains its last usable snapshot if its refresh fails.
     void Promise.allSettled([
-      loadBoardCorpus(),
-      loadFileMemoryCorpus(),
+      loadCorpus<Card>("/api/board", "cards", setCards),
+      loadCorpus<FsMemoryEntry>("/api/memory", "entries", setFsMemory),
     ]);
 
-    return () => { cancelled = true; controller.abort(); clearTimeout(t); };
+    return () => { controller.abort(); clearTimeout(t); };
   }, [open]);
 
   // Keep the keyboard-highlighted option visible: arrowing past the bottom of

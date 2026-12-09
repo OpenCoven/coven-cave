@@ -11,9 +11,8 @@ import "@/styles/cave-composer.css";
 //
 // Runtime picks are familiar-level (the same /api/config contract the home
 // composer's selectRuntime uses) and apply from the next send — the send route
-// re-resolves the binding from current config per turn. The menus mirror
-// ComposerHostChip's Popover conventions; the chips themselves live in
-// ComposerContextChips (composer-context-pill.tsx).
+// re-resolves the binding from current config per turn. The triggers live
+// in ComposerContextChips (composer-context-pill.tsx).
 
 import { ModelInventoryFeedback, type ComposerModelInventory } from "@/components/model-inventory-feedback";
 import { Icon, type IconName } from "@/lib/icon";

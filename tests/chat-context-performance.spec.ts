@@ -73,9 +73,10 @@ test("familiar filtering preserves the open conversation and draft", async ({ pa
   await expect(composer).toHaveAttribute("placeholder", "Message Cody…");
 });
 
-test("palette familiar selection opens a composer from the Projects tab", async ({ page }) => {
+test("palette familiar selection opens a composer from Familiar → Projects", async ({ page }) => {
   await setup(page);
-  await page.locator(".chat-surface").getByRole("tab", { name: "Projects", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+9");
+  await expect(page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
   await expect(page.getByTestId("chat-main")).not.toBeVisible();
   await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
   await page.getByPlaceholder("Search Cave…").fill("Cody");
@@ -566,7 +567,7 @@ test("daily notes generate and backfill only missing active days", async ({ page
   expect(saved.has("2026-10-03")).toBe(false);
   await expect(page.getByRole("status").filter({ hasText: "1 note generated." }).first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("daily-notes-dark.png") });
-  await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "tide"; });
+  await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "claymorphism"; });
   await page.setViewportSize({ width: 740, height: 900 });
   await expect(generate).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("daily-notes-light-tide.png") });

@@ -1,7 +1,6 @@
 /* Settings → Client access. The rows themselves come from the shared
    access ledger (src/styles/access-ledger.css); this sheet owns what is
-   particular to client v1: the scope tags, the loading state and the two
-   degraded-state alerts. */
+   particular to client v1: the loading state and the degraded-state alerts. */
 
 .settings-client-access {
   container-name: settings-client-access;
@@ -26,31 +25,6 @@
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
-}
-
-/* Scope tags: the same pill as the ledger's tags, under the class the
-   behaviour tests address. */
-.settings-client-access__scopes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.settings-client-access__scopes li {
-  display: inline-flex;
-  align-items: center;
-  height: var(--space-5);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  line-height: 1;
 }
 
 .settings-client-access__alert {

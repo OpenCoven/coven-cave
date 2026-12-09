@@ -1,5 +1,7 @@
 # Global intelligent search and structured filtering design
 
+> **Disposition, 2026-12-09:** Shipped. All seven units merged and the command palette calls /api/search. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 Status: design direction approved; written-spec review pending
 Bead: `cave-ychtl`
 

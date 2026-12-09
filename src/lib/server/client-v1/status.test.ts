@@ -1,6 +1,7 @@
+import { captureTestEnv } from "../../testing/capture-test-env.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import test from "node:test";
 
 import { CLIENT_V1_DISCOVERY_FILE } from "./discovery.ts";
@@ -11,37 +12,20 @@ import {
   resolveClientV1OwnershipWaiverStatus,
   resolveClientV1Status,
 } from "./status.ts";
+import { ownedScratchRoot } from "./testing/owned-scratch-root.ts";
 
-const scratchPrefix = resolve(process.cwd(), ".scratch-client-v1-status-");
+const withScratchRoot = ownedScratchRoot(".scratch-client-v1-status-");
 const WAIVER_ENV = "COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP";
 const WAIVER_REASON_ENV = "COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP_REASON";
 const WAIVER_TOKEN = "i-accept-unverified-path-ownership";
 
 const ENV_KEYS = [WAIVER_ENV, WAIVER_REASON_ENV] as const;
-const originalEnv = new Map(ENV_KEYS.map((key) => [key, process.env[key]]));
+const restoreEnv = captureTestEnv(...ENV_KEYS);
 
 function setEnv(values: Partial<Record<(typeof ENV_KEYS)[number], string>>): void {
   for (const key of ENV_KEYS) delete process.env[key];
   for (const [key, value] of Object.entries(values)) {
     if (value !== undefined) process.env[key] = value;
-  }
-}
-
-function restoreEnv(): void {
-  for (const key of ENV_KEYS) {
-    const value = originalEnv.get(key);
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-}
-
-async function withScratchRoot(run: (root: string) => Promise<void>): Promise<void> {
-  const root = await mkdtemp(scratchPrefix);
-  try {
-    await run(root);
-  } finally {
-    assert.equal(resolve(root).startsWith(scratchPrefix), true);
-    await rm(root, { recursive: true, force: true });
   }
 }
 

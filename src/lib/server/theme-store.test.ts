@@ -48,7 +48,7 @@ try {
   assert.deepEqual(tokenUpdate.tokens, { "--bg-base": "#22110a" });
 
   const newerSelection = await themeStore.saveTheme({
-    themeId: "tide",
+    themeId: "claymorphism",
     modePreference: "dark",
     resolvedMode: "dark",
   });
@@ -62,7 +62,7 @@ try {
     }),
     (error: unknown) => {
       assert.ok(error instanceof preferencesStore.PreferencesConflictError);
-      assert.equal(error.current.appearance.theme.id, "tide");
+      assert.equal(error.current.appearance.theme.id, "claymorphism");
       return true;
     },
     "a delayed token write must not overwrite a newer remote or local selection",
@@ -75,7 +75,7 @@ try {
   );
 
   const persisted = JSON.parse(await readFile(preferencesFile, "utf8"));
-  assert.equal(persisted.appearance.theme.id, "tide");
+  assert.equal(persisted.appearance.theme.id, "claymorphism");
   assert.equal(persisted.appearance.theme.tokens["--bg-base"], undefined);
   assert.equal(persisted.general.celebrations, true);
   assert.equal(persisted.phone.mobileMode, true);

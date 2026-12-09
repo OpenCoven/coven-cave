@@ -31,10 +31,10 @@ const STRENGTH: Record<Strength, { label: string; color: string; rank: number }>
  *
  *   - the semantic tokens are three status hues plus the accent — four values
  *     with meanings ("danger", "success") that a tag named Gelato does not have;
- *   - `--chart-1..5` is a per-theme RAMP, not a categorical scale. Under
- *     `ghosty` it is five greys and under `claymorphism` five shades of one
- *     indigo, so mapping tags onto it would render them identical in exactly
- *     the themes a person is most likely to be using it in.
+ *   - `--chart-1..5` is a categorical scale of five, checked to stay apart
+ *     only in that order and only up to five. Eight tag hues do not fit it,
+ *     and any two tags can sit side by side, which the scale's neighbour
+ *     check does not cover.
  *
  * Collapsing eight categories onto four or five values removes the feature
  * rather than theming it, so the literals stay and the decision is recorded

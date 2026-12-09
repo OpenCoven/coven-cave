@@ -511,7 +511,7 @@ for (const [runtime, modelId] of [
     const menu = page.getByRole("menu", { name: "Model", exact: true });
     await expect(menu.getByText(/Couldn’t load .* models/)).toBeVisible();
     if (runtime === "codex") {
-      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
         await page.evaluate(({ theme, mode }) => {
           document.documentElement.dataset.theme = theme;
           document.documentElement.dataset.mode = mode;

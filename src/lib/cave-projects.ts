@@ -1,3 +1,4 @@
+import { createTransactionQueue } from "./server/atomic-write.ts";
 import { randomBytes } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -82,15 +83,7 @@ async function writeProjectsFile(filePath: string, data: string): Promise<void> 
 }
 
 // Serialize mutating operations so concurrent API calls don't clobber each other.
-let writeMutex: Promise<unknown> = Promise.resolve();
-function withWriteMutex<T>(fn: () => Promise<T>): Promise<T> {
-  const next = writeMutex.then(fn, fn);
-  writeMutex = next.then(
-    () => undefined,
-    () => undefined,
-  );
-  return next;
-}
+const withWriteMutex = createTransactionQueue();
 
 function withProjectsStore<T>(operation: () => Promise<T>, alsoStores: readonly string[] = []): Promise<T> {
   const own = process.env.CAVE_PROJECTS_PATH_OVERRIDE ? [] : ["cave-projects.json"];

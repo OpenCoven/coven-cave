@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
 import { inspectDaemonAddress } from "./daemon-socket-occupancy.ts";
 import { assessDaemonStartupCompatibility } from "./daemon-startup-contract.ts";
+import { closeEndpoint, daemonEndpointFixture } from "./testing/daemon-endpoint-fixture.ts";
 
 /**
  * Endpoint-level fault injection for daemon connectivity (cave-58eoq.4.1).
@@ -30,48 +29,7 @@ import { assessDaemonStartupCompatibility } from "./daemon-startup-contract.ts";
 
 const BOUND_MS = 1_000;
 
-/** Sockets that are only removed at process exit are how a suite leaks. */
-const cleanups: Array<() => void> = [];
-test.after(() => {
-  for (const cleanup of cleanups.reverse()) {
-    try {
-      cleanup();
-    } catch {
-      // Teardown must not turn a passing assertion into a failing suite.
-    }
-  }
-});
-
-function tempDir(): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "cave-endpoint-fault-"));
-  cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
-  return dir;
-}
-
-/**
- * A listenable address for this platform. Windows has no UNIX domain sockets;
- * the daemon uses a named pipe there, and `net` addresses both through `path`.
- * Building the address here is what lets the same case list run on both CI
- * legs instead of being quietly POSIX-only.
- */
-function addressFor(dir: string, name: string): string {
-  if (process.platform === "win32") {
-    return path.join("\\\\.\\pipe", `cave-endpoint-fault-${name}-${process.pid}`);
-  }
-  return path.join(dir, `${name}.sock`);
-}
-
-async function listenOn(socketPath: string): Promise<Server> {
-  const server = createServer(() => {
-    // Accepting is the whole point; the probe never sends a byte.
-  });
-  cleanups.push(() => server.close());
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(socketPath, () => resolve());
-  });
-  return server;
-}
+const { tempDir, addressFor, listenOn } = daemonEndpointFixture("cave-endpoint-fault");
 
 test("a real listener on the daemon address reads as occupied", async () => {
   const dir = tempDir();
@@ -81,7 +39,7 @@ test("a real listener on the daemon address reads as occupied", async () => {
   const occupancy = await inspectDaemonAddress({ socketPath: address, timeoutMs: BOUND_MS });
   assert.equal(occupancy, "occupied", "a completed connection is the only proof of occupancy");
 
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await closeEndpoint(server);
 });
 
 test("a duplicate launch against a held address is refused, not raced", async () => {
@@ -99,7 +57,7 @@ test("a duplicate launch against a held address is refused, not raced", async ()
     );
   }
 
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await closeEndpoint(server);
 });
 
 test("an address nothing ever bound is free, so a launch may proceed", async () => {
@@ -120,7 +78,7 @@ test("the endpoint of a departed owner is free once its socket is gone", async (
   const server = await listenOn(address);
   assert.equal(await inspectDaemonAddress({ socketPath: address, timeoutMs: BOUND_MS }), "occupied");
 
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await closeEndpoint(server);
 
   assert.equal(
     await inspectDaemonAddress({ socketPath: address, timeoutMs: BOUND_MS }),
@@ -156,7 +114,7 @@ test("addresses with spaces and Unicode are handled, not mangled", async () => {
     "an unusual but valid path must still detect its listener",
   );
 
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await closeEndpoint(server);
 });
 
 test("an over-long address is classified, never thrown", async () => {
@@ -200,7 +158,7 @@ test("the probe leaves no connection open on the daemon it probed", async () => 
   assert.ok(peak >= 1, "the probe must actually have connected");
   assert.equal(concurrent, 0, "a probe that holds its connection open starves the daemon");
 
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await closeEndpoint(server);
 });
 
 // ---------------------------------------------------------------------------

@@ -17,10 +17,12 @@ import { useCaveEventPlane } from "@/lib/use-cave-event-plane";
 import { noteCaveEventPollAvoided } from "@/lib/cave-event-plane-client";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 import { Icon } from "@/lib/icon";
+import { useSlashSearchShortcut } from "@/lib/use-slash-search-shortcut";
 import { type Card, type CardStatus, type CardPriority, STATUSES, PRIORITIES } from "@/lib/cave-board-types";
 import { boardProjectKey, boardProjectLabel, compareBoardProjectSections, defaultNewTaskStatus } from "@/lib/board-sections";
 import { cardMatchesBoardSearch } from "@/lib/board-search";
 import { arrayContentEqual } from "@/lib/array-content-equal";
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import { applyCardOps, hasCardOps, type CardPatch } from "@/lib/board-card-ops";
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -292,21 +294,7 @@ export function BoardView({
   // Abort any in-flight load when the board unmounts.
   useEffect(() => () => loadCtlRef.current?.abort(), []);
 
-  // "/" jumps to the task search (GitHub-style) while the board is shown,
-  // unless the user is already typing in a field or holding a modifier.
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      const el = searchRef.current;
-      if (!el) return;
-      e.preventDefault();
-      el.focus();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  useSlashSearchShortcut(searchRef);
   // The command palette can switch the board view directly (e.g. "Tasks: Gantt
   // timeline"); honor it live when the board is already mounted.
   useEffect(() => {
@@ -462,18 +450,10 @@ export function BoardView({
     onSelect: () => { setModalDefaultStatus(newTaskStatus); setModalOpen(true); },
   } as const;
   const toggleStatusFilter = useCallback((id: CardStatus) => {
-    setExcludedStatus((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
+    setExcludedStatus((prev) => toggleSetMember(prev, id));
   }, []);
   const toggleProjectFilter = useCallback((id: string) => {
-    setExcludedProject((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
+    setExcludedProject((prev) => toggleSetMember(prev, id));
   }, []);
 
   // The undo banner is transient — auto-dismiss ~5s after a clear.
@@ -647,7 +627,7 @@ export function BoardView({
       if (rewardClearRef.current) clearTimeout(rewardClearRef.current);
       rewardClearRef.current = setTimeout(() => setRewardCardId(null), 900);
     }
-    // Return the patch promise so bulkMove's Promise.all actually waits for
+    // Return the patch promise so the bulk edit actually waits for
     // the batch — bulkBusy used to clear while the PATCHes were still in
     // flight (cave-381s). Fire-and-forget callers are unaffected.
     return patchCard(id, patch);
@@ -767,32 +747,19 @@ export function BoardView({
     [cards],
   );
 
-  const bulkMove = async (status: CardStatus) => {
-    const ids = selectedCards().map((c) => c.id);
-    if (ids.length === 0) { cardSelect.exit(); return; }
-    setBulkBusy(true);
-    await Promise.all(ids.map((id) => moveCardToStatus(id, status)));
-    setBulkBusy(false);
+  const runBulkEdit = async (update: (id: string) => Promise<boolean>) => {
+    const selection = selectedCards();
+    if (selection.length > 0) {
+      setBulkBusy(true);
+      await Promise.all(selection.map(({ id }) => update(id)));
+      setBulkBusy(false);
+    }
     cardSelect.exit();
   };
 
-  const bulkAssign = async (familiarId: string) => {
-    const ids = selectedCards().map((c) => c.id);
-    if (ids.length === 0) { cardSelect.exit(); return; }
-    setBulkBusy(true);
-    await Promise.all(ids.map((id) => patchCard(id, { familiarId })));
-    setBulkBusy(false);
-    cardSelect.exit();
-  };
-
-  const bulkSetPriority = async (priority: CardPriority) => {
-    const ids = selectedCards().map((c) => c.id);
-    if (ids.length === 0) { cardSelect.exit(); return; }
-    setBulkBusy(true);
-    await Promise.all(ids.map((id) => patchCard(id, { priority })));
-    setBulkBusy(false);
-    cardSelect.exit();
-  };
+  const bulkMove = (status: CardStatus) => runBulkEdit((id) => moveCardToStatus(id, status));
+  const bulkAssign = (familiarId: string) => runBulkEdit((id) => patchCard(id, { familiarId }));
+  const bulkSetPriority = (priority: CardPriority) => runBulkEdit((id) => patchCard(id, { priority }));
 
   // Add one label to every selected card (skip cards that already have it).
   const bulkAddLabel = async (raw: string) => {

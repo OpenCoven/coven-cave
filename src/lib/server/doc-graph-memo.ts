@@ -1,3 +1,4 @@
+import { trimOldestMapEntries } from "../ordered-map-cache.ts";
 import type { DocGraph, GraphSourceDoc } from "../grimoire-graph.ts";
 import type { WikiDocIndex } from "../wiki-link-resolve.ts";
 
@@ -33,11 +34,7 @@ export function createDocGraphMemo(
       }
       const graph = buildGraph(docs, index);
       entries.set(scopeKey, { docs: snapshotDocs(docs), index: snapshotIndex(index), graph });
-      while (entries.size > maxScopes) {
-        const oldest = entries.keys().next().value;
-        if (oldest === undefined) break;
-        entries.delete(oldest);
-      }
+      trimOldestMapEntries(entries, maxScopes);
       return graph;
     },
   };

@@ -24,26 +24,19 @@ import {
 import type { FamiliarExecutionAnalytics } from "@/lib/familiar-execution-analytics";
 import type { FamiliarOutcome } from "@/lib/familiar-outcomes";
 import type { Familiar, SessionRow } from "@/lib/types";
-
-type FamiliarsResponse =
-  | { ok: true; familiars: Familiar[] }
-  | { ok: false; familiars?: Familiar[]; error?: string };
+import {
+  EMPTY_RETRO_SNAPSHOT,
+  fetchResource,
+  responseError,
+  type FamiliarsResponse,
+  type FileMemoryResponse,
+  type RetroApiResponse,
+  type SessionsResponse,
+} from "./familiar-report-data.ts";
 
 type ContractResponse =
   | { ok: true; report: ContractReport }
   | { ok: false; report?: ContractReport; error?: string };
-
-type SessionsResponse =
-  | { ok: true; sessions: SessionRow[] }
-  | { ok: false; sessions?: SessionRow[]; error?: string };
-
-type RetroApiResponse =
-  | { ok: true; snapshot: RetroRunsSnapshot }
-  | { ok: false; snapshot?: RetroRunsSnapshot; error?: string };
-
-type FileMemoryResponse =
-  | { ok: true; entries: FamiliarFileMemoryStat[] }
-  | { ok: false; entries?: FamiliarFileMemoryStat[]; error?: string };
 
 type SelfReportsResponse =
   | { ok: true; reports: ThreadSelfReport[]; total: number }
@@ -129,48 +122,8 @@ export type FamiliarAnalyticsModel = {
   errors: string[];
 };
 
-const EMPTY_SNAPSHOT: RetroRunsSnapshot = {
-  generatedAt: new Date(0).toISOString(),
-  summary: {
-    totalRuns: 0,
-    accepted: 0,
-    reverted: 0,
-    runningFamiliars: 0,
-    familiarsWithData: 0,
-    trackCounts: { synthesis: 0, prompt: 0, memory: 0 },
-    lastRun: null,
-  },
-  familiars: [],
-  runs: [],
-};
-
-type ApiEnvelope = { ok: boolean; error?: string };
-
-/**
- * Fetch a single analytics endpoint without ever rejecting. A non-2xx response
- * or a network/parse error degrades to `fallback` (which carries `ok: false`)
- * so one failing endpoint surfaces in the `errors` banner instead of blanking
- * the whole view.
- */
-async function fetchResource<T extends ApiEnvelope>(url: string, fallback: T): Promise<T> {
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) {
-      return { ...fallback, error: `HTTP ${res.status}` } as T;
-    }
-    // A null/undefined body degrades like a failed endpoint, not a crash.
-    return ((await res.json()) ?? { ...fallback, error: "empty response" }) as T;
-  } catch (err) {
-    return { ...fallback, error: err instanceof Error ? err.message : "request failed" } as T;
-  }
-}
-
 function retroStateFor(snapshot: RetroRunsSnapshot, familiarId: string): RetroFamiliarState | null {
   return snapshot.familiars.find((state) => state.familiarId === familiarId) ?? null;
-}
-
-function responseError(response: { ok: boolean; error?: string }, fallback: string): string | null {
-  return response.ok ? null : response.error ?? fallback;
 }
 
 export async function loadFamiliarAnalyticsData(familiarId: string): Promise<FamiliarAnalyticsData> {
@@ -229,7 +182,7 @@ export async function loadFamiliarAnalyticsData(familiarId: string): Promise<Fam
     fileEntries: fileMemoryReady
       ? fileMemoryJson.entries
       : [],
-    retroSnapshot: retroJson.snapshot ?? EMPTY_SNAPSHOT,
+    retroSnapshot: retroJson.snapshot ?? EMPTY_RETRO_SNAPSHOT,
     // `ok: true` says the request succeeded, not that the payload has the shape
     // its type claims — SelfReportsResponse is erased at runtime. Check it here
     // rather than let a non-array reach the aggregation (cave-p9dsb).

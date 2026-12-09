@@ -9,22 +9,6 @@ import { registerRoleSurface } from "./role-surfaces.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve(value: T): void;
-  reject(error: unknown): void;
-};
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((onResolve, onReject) => {
-    resolve = onResolve;
-    reject = onReject;
-  });
-  return { promise, resolve, reject };
-}
-
 function response(ok: boolean, body: unknown): Response {
   return {
     ok,
@@ -213,9 +197,9 @@ function RoleSurfaceSessionProbe({
 }
 
 test("selected content ignores a late response from the prior selection", async () => {
-  const pending = new Map<string, Deferred<string>>();
+  const pending = new Map<string, PromiseWithResolvers<string>>();
   const request = (scope: string) => {
-    const next = deferred<string>();
+    const next = Promise.withResolvers<string>();
     pending.set(scope, next);
     return next.promise;
   };
@@ -236,9 +220,9 @@ test("selected content ignores a late response from the prior selection", async 
 });
 
 test("familiar scope ignores a late failure from the prior familiar", async () => {
-  const pending = new Map<string, Deferred<string[]>>();
+  const pending = new Map<string, PromiseWithResolvers<string[]>>();
   const request = (scope: string) => {
-    const next = deferred<string[]>();
+    const next = Promise.withResolvers<string[]>();
     pending.set(scope, next);
     return next.promise;
   };
@@ -259,9 +243,9 @@ test("familiar scope ignores a late failure from the prior familiar", async () =
 });
 
 test("retry clears successful data while the fresh request is pending", async () => {
-  const requests: Deferred<string>[] = [];
+  const requests: PromiseWithResolvers<string>[] = [];
   const request = () => {
-    const next = deferred<string>();
+    const next = Promise.withResolvers<string>();
     requests.push(next);
     return next.promise;
   };
@@ -292,9 +276,9 @@ test("retry clears successful data while the fresh request is pending", async ()
 });
 
 test("retained revalidation keeps usable data while pending and when refresh fails", async () => {
-  const requests: Deferred<string>[] = [];
+  const requests: PromiseWithResolvers<string>[] = [];
   const request = () => {
-    const next = deferred<string>();
+    const next = Promise.withResolvers<string>();
     requests.push(next);
     return next.promise;
   };

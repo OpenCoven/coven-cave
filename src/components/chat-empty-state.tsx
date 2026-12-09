@@ -463,7 +463,7 @@ export function ChatEmptyState({
               Linked task
             </span>
             {linkedTasks.map((task) => (
-              <div key={task.id} className="cave-chat-empty-task cave-chat-empty-task--static">
+              <div key={task.id} className="cave-chat-empty-task">
                 <span className={`cave-chat-empty-task-status is-${task.status}`}>{task.status}</span>
                 <span className="cave-chat-empty-task-title">{task.title}</span>
               </div>

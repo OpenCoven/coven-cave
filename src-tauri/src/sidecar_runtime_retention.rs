@@ -15,6 +15,8 @@
 //! proves that no live process holds it. An unreadable lease directory or an
 //! unexpected lock error retains the generation.
 
+use super::wall_clock::unix_millis;
+use crate::sidecar_port_lock::lock_is_contended;
 use fs2::FileExt as Fs2FileExt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -30,20 +32,6 @@ const COMPLETION_MARKER_NAME: &str = ".complete.json";
 /// later retirement pass.
 pub(crate) struct RuntimeLease {
     _file: File,
-}
-
-fn lock_is_contended(error: &io::Error) -> bool {
-    let expected = fs2::lock_contended_error();
-    match (error.raw_os_error(), expected.raw_os_error()) {
-        (Some(actual), Some(expected)) => actual == expected,
-        _ => error.kind() == expected.kind(),
-    }
-}
-
-fn unix_millis(time: SystemTime) -> u128 {
-    time.duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis())
-        .unwrap_or(0)
 }
 
 fn lease_dir(cache_root: &Path, generation: &str) -> PathBuf {

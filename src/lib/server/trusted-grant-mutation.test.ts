@@ -23,6 +23,8 @@ try {
     requireTrustedHumanGrantMutation,
     requireTrustedHumanCanvasMutation,
     isVerifiedMobileRequest,
+    readGrantMutationPayload,
+    rejectRelayedApproval,
   } = await import("./trusted-grant-mutation.ts");
   const { updateMobileWriteAccess } = await import("../project-permissions.ts");
   const { GET: getMobilePermissions, PATCH: patchMobilePermissions } = await import(
@@ -81,6 +83,18 @@ try {
 
   assert.equal(isVerifiedMobileRequest(mobile()), true);
   assert.equal(isVerifiedMobileRequest(loopback()), false);
+
+  const directApprovalError = "approval must come directly from the human";
+  for (const payload of [{ familiarId: "nova" }, { proposedBy: "nova" }, { claimedHumanApproval: true }]) {
+    const declined = rejectRelayedApproval(payload, directApprovalError);
+    assert.equal(declined?.status, 403);
+    assert.deepEqual(await declined?.json(), { ok: false, error: directApprovalError });
+  }
+  assert.equal(rejectRelayedApproval({ claimedHumanApproval: false }, directApprovalError), null);
+  const invalid = await readGrantMutationPayload(loopback({}, { method: "POST", body: "invalid" }));
+  assert.ok(invalid instanceof Response);
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(await invalid.json(), { ok: false, error: "invalid JSON body" });
 
   // --- the toggles route ------------------------------------------------
 

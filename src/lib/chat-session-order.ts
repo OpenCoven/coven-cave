@@ -1,3 +1,4 @@
+import { readStoredStringArray } from "./local-json-storage.ts";
 import type { SessionRow } from "./types.ts";
 
 /** localStorage key for the Cave-local manual chat order. Like pins
@@ -9,17 +10,7 @@ export const CHAT_SESSION_ORDER_KEY = "cave:chat:session-order";
 /** Read the manually-ordered session ids; survives SSR (no window) and
  *  corrupt values. */
 export function readSessionOrder(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(CHAT_SESSION_ORDER_KEY);
-    if (raw === null) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((v): v is string => typeof v === "string")
-      : [];
-  } catch {
-    return [];
-  }
+  return readStoredStringArray(CHAT_SESSION_ORDER_KEY);
 }
 
 export function writeSessionOrder(order: readonly string[]): void {

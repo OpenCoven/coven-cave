@@ -307,12 +307,6 @@ assert.doesNotMatch(
   /\.cave-chat-linear \.cave-chat-thread \.cave-md > :is\(p, ul, ol, blockquote\)\s*\{[^}]*max-width/,
   "prose fills the column under the default Full reading width; the narrower presets cap .cave-md",
 );
-assert.match(
-  transcriptCss,
-  /\.cave-followup-card__why-popover \{[\s\S]*width:\s*min\(/,
-  "follow-up rationale should render in a bounded overlay instead of resizing the footer",
-);
-
 // ── Footer action family and send ────────────────────────────────────
 assert.match(
   controlRow,

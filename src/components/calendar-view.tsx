@@ -24,6 +24,7 @@ import { familiarAccent } from "@/lib/familiar-color";
 import { Icon } from "@/lib/icon";
 import { formatClock, formatDate } from "@/lib/datetime-format";
 import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
+import { useOutsidePress } from "@/lib/use-outside-press";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ import {
 import type { CodexAutomation } from "@/lib/codex-automations-types";
 import { readSurfaceResource } from "@/lib/surface-warmup-registry";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { useSyncedDetailSelection } from "@/lib/use-synced-detail-selection";
 import { useSurfacePreference } from "@/lib/surface-preferences";
 import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
 import {
@@ -1425,13 +1427,7 @@ function MiniMonthPopover({
   // Trap focus + Escape + restore focus to the trigger on close. Previously
   // Tab fell straight through to the calendar behind this dialog.
   useFocusTrap(true, ref, { onEscape: onClose });
-  useEffect(() => {
-    const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    window.addEventListener("mousedown", onClick);
-    return () => window.removeEventListener("mousedown", onClick);
-  }, [onClose]);
+  useOutsidePress(ref, onClose);
 
   const monthStart = view;
   const gridStart = startOfWeek(monthStart);
@@ -1792,21 +1788,7 @@ export function CalendarView({ itemsLoading = false, deadlineRead = "ready", onR
     [items, inScope],
   );
 
-  // Keep the open event detail panel in sync with live updates. `selectedItem`
-  // is a snapshot captured at click; without this, an SSE update/delete (or a
-  // mutation from elsewhere) leaves the panel showing stale status/fireAt/body,
-  // and a deleted item's panel lingers over a dead id — acting on it (Done /
-  // Snooze / Dismiss) fires a mutation against nothing. Mirrors the reconciler
-  // in automations-view.tsx: adopt the fresh item when it differs, else close.
-  useEffect(() => {
-    if (!selectedItem) return;
-    const fresh = scopedItems.find((it) => it.id === selectedItem.id);
-    if (fresh) {
-      if (JSON.stringify(fresh) !== JSON.stringify(selectedItem)) setSelectedItem(fresh);
-    } else {
-      setSelectedItem(null);
-    }
-  }, [scopedItems, selectedItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useSyncedDetailSelection(scopedItems, selectedItem?.id, setSelectedItem);
 
   const linkedItemOpened = useRef(false);
   useEffect(() => {

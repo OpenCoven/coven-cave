@@ -163,18 +163,13 @@ assert.match(
 );
 assert.match(
   boardInspector,
-  /CHAT_OPEN_PROJECTS_EVENT/,
-  "The task inspector should expose a path to the Projects surface",
+  /function openProjectsSurface\(\) \{[\s\S]{0,240}?openFamiliarProjects\(\);\s*\}/,
+  "The task inspector should expose a path to the Projects surface, on the Familiar page (#6731)",
 );
-assert.match(
+assert.doesNotMatch(
   boardInspector,
   /new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "chat" \} \}\)/,
-  "The task inspector's project action should navigate to Chat before opening the Projects tab",
-);
-assert.match(
-  boardInspector,
-  /window\.dispatchEvent\(new CustomEvent\(CHAT_OPEN_PROJECTS_EVENT\)\)/,
-  "The task inspector's project action should open the Projects tab",
+  "The task inspector's project action no longer routes through Chat",
 );
 assert.match(
   boardView,

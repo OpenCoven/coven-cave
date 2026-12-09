@@ -15,6 +15,21 @@ export function isVerifiedMobileRequest(req: Request): boolean {
   return req.headers.get(MOBILE_ACCESS_HEADER) === "1";
 }
 
+async function requireTrustedHumanMutation(
+  req: Request,
+  optIn: "allowMobileGrantMutations" | "allowMobileCanvasWrites",
+  phoneError: string,
+  desktopError: string,
+): Promise<Response | null> {
+  if (isLocalOrigin(req)) return null;
+  if (isVerifiedMobileRequest(req)) {
+    const access = await loadMobileWriteAccess();
+    if (access[optIn]) return null;
+    return NextResponse.json({ ok: false, error: phoneError }, { status: 403 });
+  }
+  return NextResponse.json({ ok: false, error: desktopError }, { status: 403 });
+}
+
 /**
  * Gate for human-confirmed grant mutations (direct grants, proposal
  * decisions). The local desktop (loopback) always qualifies. The human's
@@ -22,25 +37,14 @@ export function isVerifiedMobileRequest(req: Request): boolean {
  * `allowMobileGrantMutations` is enabled — the flag itself is mutable only
  * from the desktop (/api/mobile-permissions PATCH is loopback-gated), so the
  * phone can never widen its own authority. Familiar-relayed approval fields
- * are rejected separately by each route's rejectRelayedApproval guard.
+ * are rejected separately by the shared rejectRelayedApproval guard.
  */
 export async function requireTrustedHumanGrantMutation(req: Request): Promise<Response | null> {
-  if (isLocalOrigin(req)) return null;
-  if (isVerifiedMobileRequest(req)) {
-    const { allowMobileGrantMutations } = await loadMobileWriteAccess();
-    if (allowMobileGrantMutations) return null;
-    return NextResponse.json(
-      {
-        ok: false,
-        error:
-          "grant changes from the phone are disabled — enable \u201cAllow permission changes from phone\u201d in desktop Settings",
-      },
-      { status: 403 },
-    );
-  }
-  return NextResponse.json(
-    { ok: false, error: "grant changes must be confirmed from the local desktop" },
-    { status: 403 },
+  return requireTrustedHumanMutation(
+    req,
+    "allowMobileGrantMutations",
+    "grant changes from the phone are disabled — enable \u201cAllow permission changes from phone\u201d in desktop Settings",
+    "grant changes must be confirmed from the local desktop",
   );
 }
 
@@ -53,21 +57,33 @@ export async function requireTrustedHumanGrantMutation(req: Request): Promise<Re
  * every write lands here.
  */
 export async function requireTrustedHumanCanvasMutation(req: Request): Promise<Response | null> {
-  if (isLocalOrigin(req)) return null;
-  if (isVerifiedMobileRequest(req)) {
-    const { allowMobileCanvasWrites } = await loadMobileWriteAccess();
-    if (allowMobileCanvasWrites) return null;
+  return requireTrustedHumanMutation(
+    req,
+    "allowMobileCanvasWrites",
+    "canvas edits from the phone are disabled — enable “Allow canvas edits from phone” in desktop Settings",
+    "canvas edits must come from the local desktop",
+  );
+}
+
+/** Grant mutations require the human to confirm directly. */
+export function rejectRelayedApproval(payload: Record<string, unknown>, error: string): Response | null {
+  if (
+    payload.familiarId != null ||
+    payload.proposedBy != null ||
+    payload.claimedHumanApproval === true
+  ) {
     return NextResponse.json(
-      {
-        ok: false,
-        error:
-          "canvas edits from the phone are disabled — enable “Allow canvas edits from phone” in desktop Settings",
-      },
+      { ok: false, error },
       { status: 403 },
     );
   }
-  return NextResponse.json(
-    { ok: false, error: "canvas edits must come from the local desktop" },
-    { status: 403 },
-  );
+  return null;
+}
+
+export async function readGrantMutationPayload(req: Request): Promise<Record<string, unknown> | Response> {
+  try {
+    return (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ ok: false, error: "invalid JSON body" }, { status: 400 });
+  }
 }

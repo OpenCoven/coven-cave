@@ -59,6 +59,9 @@ const contracts: RouteContract[] = [
   { route: "/backup/sync", methods: ["GET", "PUT"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/backup/sync/run", methods: ["POST"], kind: "json", localOriginGuard: true },
   { route: "/board/[id]/chat", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
+  { route: "/board/[id]/claims", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
+  { route: "/board/[id]/handoff", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
+  { route: "/board/replay", methods: ["GET"], kind: "json" },
   { route: "/board/[id]/enhance", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/board/[id]/lifecycle", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/board/[id]", methods: ["GET", "PATCH", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded" },
@@ -507,8 +510,10 @@ function effectiveRouteSource(file: string, source: string): string {
   if (source.includes('from "@/lib/server/opencoven-submissions-host"')) {
     parts.push(readFileSync(path.join(apiRoot, "..", "..", "lib", "server", "opencoven-submissions-host.ts"), "utf8"));
   }
-  if (source.includes('from "@/lib/proposal-decision-body"')) {
-    parts.push(readFileSync(path.join(apiRoot, "..", "..", "lib", "proposal-decision-body.ts"), "utf8"));
+  if (/import \{ forwardProposalDecision \} from "\.\.\/proposal-decision-route";/.test(source)
+    && /return forwardProposalDecision\(req, params,/.test(executableSource(source))) {
+    parts.push(readFileSync(path.join(path.dirname(file), "..", "proposal-decision-route.ts"), "utf8"));
+    parts.push(readFileSync(path.join(root, "src", "lib", "proposal-decision-body.ts"), "utf8"));
   }
   // cave-lsj8u: /x/oauth/start is only wiring — its handlers are built by
   // createXOAuthStartRouteHandlers so they can be tested without a server.
@@ -533,12 +538,40 @@ function effectiveRouteSource(file: string, source: string): string {
   if (source.includes('from "@/lib/server/covenwiki-response"')) {
     parts.push(readFileSync(path.join(apiRoot, "..", "..", "lib", "server", "covenwiki-response.ts"), "utf8"));
   }
+  if (source.includes('import { createInboxItemPost } from "../item-update-response"')) {
+    const mutation = path.basename(path.dirname(file)) === "done" ? "markDone" : "dismissItem";
+    assert.ok(executableSource(source).includes(`export const POST = createInboxItemPost(${mutation});`));
+    parts.push(readFileSync(path.join(path.dirname(file), "..", "item-update-response.ts"), "utf8"));
+  }
   if (source.includes('from "./install-service"')) {
     parts.push(readFileSync(path.join(path.dirname(file), "install-service.ts"), "utf8"));
+  }
+  if (/import \{ applyCraftTransaction \} from "\.\.\/craft-transaction-route";/.test(source)
+    && /return applyCraftTransaction\(req,/.test(executableSource(source))) {
+    parts.push(readFileSync(path.join(path.dirname(file), "..", "craft-transaction-route.ts"), "utf8"));
   }
   // Core and Research link endpoints delegate to the same guarded handler.
   if (source.includes('from "@/lib/server/saved-links-route"')) {
     parts.push(readFileSync(path.join(root, "src", "lib", "server", "saved-links-route.ts"), "utf8"));
+  }
+  if (source.includes('from "@/lib/server/trusted-grant-mutation"') && /\breadGrantMutationPayload\b/.test(source)) {
+    assert.match(executableSource(source), /await readGrantMutationPayload\(req\);\s*if \(payload instanceof Response\) return payload;/);
+    parts.push(readFileSync(path.join(root, "src", "lib", "server", "trusted-grant-mutation.ts"), "utf8"));
+  }
+  const accessGroupReader = source.match(/from\s+"(\.\.?\/access-groups-route-shared)";/);
+  if (accessGroupReader) {
+    parts.push(readFileSync(path.resolve(path.dirname(file), `${accessGroupReader[1]}.ts`), "utf8"));
+  }
+  const automationReader = source.match(/import \{ (automationReadRoute|automationReadResponse) \} from "(\.\.\/(?:\.\.\/)?read-response\.ts)";/);
+  if (automationReader) {
+    const call = automationReader[1] === "automationReadRoute"
+      ? /export const GET = automationReadRoute\(readAutomation\w+\);/
+      : /return automationReadResponse\(result\);/;
+    assert.match(executableSource(source), call);
+    parts.push(readFileSync(path.resolve(path.dirname(file), automationReader[2]), "utf8"));
+  }
+  if (source.includes('from "@/lib/omnigent/read-fleet"')) {
+    parts.push(readFileSync(path.join(root, "src", "lib", "omnigent", "read-fleet.ts"), "utf8"));
   }
   return parts.join("\n");
 }

@@ -1,8 +1,49 @@
 import XCTest
 @testable import CovenCave
 
+private final class ChatCompletionURLProtocol: StubbedCaveURLProtocol {
+    override func startLoading() {
+        respond { request in
+            let response = HTTPURLResponse(url: try XCTUnwrap(request.url), statusCode: 200,
+                                           httpVersion: nil, headerFields: ["Content-Type": "text/event-stream"])!
+            let events = """
+            data: {"kind":"session","sessionId":"fixture-session"}
+
+            data: {"kind":"done","sessionId":"fixture-session"}
+
+            """
+            return (response, Data(events.utf8))
+        }
+    }
+}
+
 @MainActor
 final class ChatRetryDispatchTests: XCTestCase {
+    func testStreamCompletionReportsOneOutcomeAfterUpdatingTheThread() async {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ChatCompletionURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let client = CaveClient(connection: CaveConnection(host: "http://cave.test:3000"), session: session)
+
+        for revoke in [false, true] {
+            let chat = ChatThread(title: "Completion", familiarIds: ["nova"], projectRoot: "/repos/cave")
+            let settled = expectation(description: "delivery settles after completion callback")
+            var outcomes: [ChatSendOutcome] = []
+            chat.send("Check completion", onStreamResult: { result in
+                outcomes.append(result.outcome)
+                XCTAssertFalse(chat.isStreaming)
+                XCTAssertEqual(chat.messages.isEmpty, revoke)
+            }, liveDispatchLeaseIsCurrent: { true }, persistBeforeDispatch: { true },
+               persistAfterRollback: { true }, onDeliverySettled: { settled.fulfill() }, client: client) {
+                if revoke && chat.sessionIds["nova"] == "fixture-session" { chat.revokeAccess() }
+            }
+
+            await fulfillment(of: [settled], timeout: 5)
+            XCTAssertEqual(outcomes, [revoke ? .cancelled : .acknowledged])
+        }
+    }
+
     private func thread() -> ChatThread {
         let attemptId = UUID().uuidString
         let summary = ChatReasoningBlock(

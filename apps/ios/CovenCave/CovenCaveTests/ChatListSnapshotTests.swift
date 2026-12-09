@@ -461,7 +461,7 @@ final class ChatListSnapshotTests: XCTestCase {
     }
 
     private func project(_ id: String, root: String) -> ProjectInfo {
-        ProjectInfo(id: id, name: id, root: root, color: nil, updatedAt: nil, access: .write)
+        makeProject(id, id, root: root, access: .write)
     }
 
     private func chat(

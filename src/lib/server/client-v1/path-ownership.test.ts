@@ -14,6 +14,7 @@ import {
   parseClientV1WindowsAclReport,
   probeWindowsAcl,
   resetClientV1PathOwnershipCache,
+  WINDOWS_ACL_SCRIPT,
   type ClientV1PathOwnershipOptions,
   type ClientV1WindowsAclReport,
 } from "./path-ownership.ts";
@@ -732,7 +733,7 @@ test("the Windows ACL probe never retries a non-timeout or a third attempt", asy
       assert.equal((error as NodeJS.ErrnoException).code, "ETIMEDOUT");
       assert.equal("cmd" in error, false);
       assert.equal("stderr" in error, false);
-      assert.doesNotMatch(error.stack ?? "", /private/u);
+      assert.doesNotMatch(error.stack ?? "", /private (?:repeated timeout|command|stderr)|C:\\private\\discovery/u);
       return true;
     },
   );
@@ -1042,59 +1043,45 @@ test("the ACL probe is spawned without this process's environment", async () => 
   }
 });
 
-test("the ACL probe reads access rules as SIDs without account translation", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const { resolve } = await import("node:path");
-
-  for (const file of [
-    "src/lib/server/client-v1/path-ownership.ts",
-    "server.ts",
-  ]) {
-    const source = await readFile(resolve(process.cwd(), file), "utf8");
-    const script = /const WINDOWS_ACL_SCRIPT = `([\s\S]*?)`;/u.exec(source);
-    assert.ok(script, `${file} must define the Windows ACL probe`);
-    assert.match(
-      script![1],
-      /\$acl\.GetAccessRules\(\s*\$true,\s*\$true,\s*\[System\.Security\.Principal\.SecurityIdentifier\]\s*\)/u,
-      `${file} must request SID-backed rules directly`,
-    );
-    assert.doesNotMatch(
-      script![1],
-      /\.IdentityReference\.Translate\(/u,
-      `${file} must not perform blocking account-name translation`,
-    );
-    assert.doesNotMatch(
-      script![1],
-      /\$acl\.Access\b/u,
-      `${file} must not enumerate the account-translating Access property`,
-    );
-    assert.doesNotMatch(
-      script![1],
-      /\bGet-Item\b/u,
-      `${file} must not initialize the PowerShell filesystem provider to resolve the path`,
-    );
-    assert.match(
-      script![1],
-      /\[System\.IO\.Directory\]::Exists\(\$path\)[\s\S]*?\[System\.IO\.DirectoryInfo\]::new\(\$path\)[\s\S]*?\[System\.IO\.File\]::Exists\(\$path\)[\s\S]*?\[System\.IO\.FileInfo\]::new\(\$path\)/u,
-      `${file} must resolve the existing path through direct .NET filesystem APIs`,
-    );
-    assert.match(
-      script![1],
-      /\$rule\.IdentityReference\.Value -eq \$ownerRights\.Value[\s\S]*?\$rule\.FileSystemRights\), 0\) -band \$writableRights\) -eq 0[\s\S]*?continue/u,
-      `${file} must preserve a read-only OWNER RIGHTS rule while removing unsafe rules`,
-    );
-  }
+test("the ACL probe reads access rules as SIDs without account translation", () => {
+  assert.match(
+    WINDOWS_ACL_SCRIPT,
+    /\$acl\.GetAccessRules\(\s*\$true,\s*\$true,\s*\[System\.Security\.Principal\.SecurityIdentifier\]\s*\)/u,
+    `the shared ACL script must request SID-backed rules directly`,
+  );
+  assert.doesNotMatch(
+    WINDOWS_ACL_SCRIPT,
+    /\.IdentityReference\.Translate\(/u,
+    `the shared ACL script must not perform blocking account-name translation`,
+  );
+  assert.doesNotMatch(
+    WINDOWS_ACL_SCRIPT,
+    /\$acl\.Access\b/u,
+    `the shared ACL script must not enumerate the account-translating Access property`,
+  );
+  assert.doesNotMatch(
+    WINDOWS_ACL_SCRIPT,
+    /\bGet-Item\b/u,
+    `the shared ACL script must not initialize the PowerShell filesystem provider to resolve the path`,
+  );
+  assert.match(
+    WINDOWS_ACL_SCRIPT,
+    /\[System\.IO\.Directory\]::Exists\(\$path\)[\s\S]*?\[System\.IO\.DirectoryInfo\]::new\(\$path\)[\s\S]*?\[System\.IO\.File\]::Exists\(\$path\)[\s\S]*?\[System\.IO\.FileInfo\]::new\(\$path\)/u,
+    `the shared ACL script must resolve the existing path through direct .NET filesystem APIs`,
+  );
+  assert.match(
+    WINDOWS_ACL_SCRIPT,
+    /\$rule\.IdentityReference\.Value -eq \$ownerRights\.Value[\s\S]*?\$rule\.FileSystemRights\), 0\) -band \$writableRights\) -eq 0[\s\S]*?continue/u,
+    `the shared ACL script must preserve a read-only OWNER RIGHTS rule while removing unsafe rules`,
+  );
 });
 
-test("the ACL probe invokes no PowerShell cmdlets at all", async () => {
+test("the ACL probe invokes no PowerShell cmdlets at all", () => {
   // v0.4.2-rc.5 stalled on `Get-Item`; rc.6 moved the stall one statement on,
   // to `New-Object`. The common factor is the first CMDLET: command discovery
   // in the stripped probe environment never returns, while direct .NET member
   // calls never wait on it. So the script may use language keywords, operators
   // and .NET types only — every Verb-Noun token must be a function it defines.
-  const { readFile } = await import("node:fs/promises");
-  const { resolve } = await import("node:path");
-
   // PowerShell command names are case-insensitive, so `get-item` would stall
   // exactly like `Get-Item`: compare every Verb-Noun token lower-cased, after
   // dropping comments and string literals, which cannot invoke anything.
@@ -1120,23 +1107,16 @@ test("the ACL probe invokes no PowerShell cmdlets at all", async () => {
     "the detector must catch lower-case cmdlet spellings and ignore comments and strings",
   );
 
-  for (const file of [
-    "src/lib/server/client-v1/path-ownership.ts",
-    "server.ts",
-  ]) {
-    const source = await readFile(resolve(process.cwd(), file), "utf8");
-    const script = /const WINDOWS_ACL_SCRIPT = `([\s\S]*?)`;/u.exec(source)![1]!;
-    assert.deepEqual(
-      undefinedCommands(script),
-      [],
-      `${file} must not invoke cmdlets; each one triggers PowerShell command discovery`,
-    );
-    assert.doesNotMatch(
-      script,
-      /\|\s*(ForEach|Where|Select|ConvertTo|Sort)-/u,
-      `${file} must not pipe through cmdlets`,
-    );
-  }
+  assert.deepEqual(
+    undefinedCommands(WINDOWS_ACL_SCRIPT),
+    [],
+    `the shared ACL script must not invoke cmdlets; each one triggers PowerShell command discovery`,
+  );
+  assert.doesNotMatch(
+    WINDOWS_ACL_SCRIPT,
+    /\|\s*(ForEach|Where|Select|ConvertTo|Sort)-/u,
+    `the shared ACL script must not pipe through cmdlets`,
+  );
 });
 
 async function observeAclRepairPair(

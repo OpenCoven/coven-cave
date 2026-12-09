@@ -1,6 +1,8 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readFixtureJsonLines } from "../../../../lib/testing/chat-cli-fixture-files.ts";
+import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -80,32 +82,11 @@ await writeFile(claudeExecutable, process.platform === "win32" ? "" : "#!/bin/sh
   mode: 0o755,
 });
 
-async function readSse(response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const body = await response.text();
-  const events = body
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-  return { body, events };
-}
 
 function assertNoFabricatedAssistantResponse(body, events) {
   assert.doesNotMatch(body, /installed but not authenticated/i);
   assert.doesNotMatch(body, /produced no output/i);
   assert.ok(!events.some((event) => event.kind === "assistant_chunk"));
-}
-
-async function covenCalls() {
-  try {
-    return (await readFile(log, "utf8"))
-      .trim()
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
-  } catch {
-    return [];
-  }
 }
 
 try {
@@ -164,7 +145,7 @@ try {
       assert.match(error.message, /Claude Code CLI not found on PATH/);
       assert.doesNotMatch(error.message, /Coven CLI not found/i, "the copy blames Claude, not Coven");
       assert.ok(
-        !(await covenCalls()).some((args) => args[0] === "run" && args[1] === "claude"),
+        !(await readFixtureJsonLines(log)).some((args) => args[0] === "run" && args[1] === "claude"),
         "an unavailable Claude must never start `coven run claude`",
       );
       const done = events.findLast((event) => event.kind === "done");
@@ -179,7 +160,7 @@ try {
       // must NOT block; the fixture Coven then exits 1 and the failure stays
       // a truthful process failure, never a fabricated missing/auth verdict.
       assert.ok(
-        (await covenCalls()).some((args) => args[0] === "run" && args[1] === "claude"),
+        (await readFixtureJsonLines(log)).some((args) => args[0] === "run" && args[1] === "claude"),
         "a ready Claude launch reaches `coven run claude`",
       );
       assert.equal(error.code, "runtime_process_failed", JSON.stringify(events.slice(0, 6)));
@@ -192,7 +173,7 @@ try {
   refreshCovenBin();
   refreshCovenSpawnEnv();
   {
-    const callsBefore = (await covenCalls()).length;
+    const callsBefore = (await readFixtureJsonLines(log)).length;
     const { body, events } = await send("hello without coven");
     const error = events.find((event) => event.kind === "error");
     assert.ok(error, "a missing outer Coven produces a structured error event");
@@ -201,7 +182,7 @@ try {
     assert.doesNotMatch(error.message, /Claude Code CLI/i, "the copy blames Coven, not Claude");
     assertNoFabricatedAssistantResponse(body, events);
     assert.ok(
-      !(await covenCalls()).slice(callsBefore).some((args) => args[0] === "run" && args[1] === "claude"),
+      !(await readFixtureJsonLines(log)).slice(callsBefore).some((args) => args[0] === "run" && args[1] === "claude"),
       "a missing Coven never reaches the fixture at all",
     );
   }
@@ -216,7 +197,7 @@ try {
   refreshCovenBin();
   refreshCovenSpawnEnv();
   {
-    const raceCallsBefore = (await covenCalls()).length;
+    const raceCallsBefore = (await readFixtureJsonLines(log)).length;
     const { body, events } = await send("hello race");
     const error = events.find((event) => event.kind === "error");
     assert.ok(error, "a post-preflight inner launch failure produces a structured error event");
@@ -224,7 +205,7 @@ try {
     assert.match(error.message, /Claude Code CLI not found on PATH/);
     assertNoFabricatedAssistantResponse(body, events);
     assert.ok(
-      (await covenCalls()).slice(raceCallsBefore).some((args) => args[0] === "run" && args[1] === "claude"),
+      (await readFixtureJsonLines(log)).slice(raceCallsBefore).some((args) => args[0] === "run" && args[1] === "claude"),
       "the race case DID pass preflight and start Coven",
     );
   }

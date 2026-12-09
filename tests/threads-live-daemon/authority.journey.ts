@@ -48,7 +48,7 @@ test("pending window remains visible until daemon-confirmed application", async 
   await page.reload();
   // An empty queue is insufficient: the browser must show the confirmed result.
   await expect(page.getByRole("status").filter({ hasText: /applied/i })).toBeVisible();
-  for (const [theme, mode, width] of [["coven", "dark", 1280], ["coven", "light", 1280], ["tide", "dark", 390]] as const) {
+  for (const [theme, mode, width] of [["coven", "dark", 1280], ["coven", "light", 1280], ["claymorphism", "dark", 390]] as const) {
     await page.setViewportSize({ width, height: 900 });
     const preference = await page.request.patch(`${live.baseURL}/api/preferences`, {
       headers: live.headers, data: { appearance: { theme: { id: theme, modePreference: mode } } },

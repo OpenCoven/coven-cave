@@ -149,6 +149,17 @@ export type InstalledMap = Record<string, MarketplaceInstallationState>;
 
 export type PluginKind = "api" | "mcp" | "skill" | "prompt" | "craft" | "knowledge-pack";
 
+export function pluginKindPresentation(kind: PluginKind, surface: "card" | "detail"): { icon: IconName; label: string } {
+  switch (kind) {
+    case "knowledge-pack": return { icon: "ph:books", label: "Knowledge pack" };
+    case "craft": return { icon: "ph:package-bold", label: "Craft" };
+    case "mcp": return { icon: "ph:plug-bold", label: surface === "card" ? "MCP" : "MCP server" };
+    case "api": return { icon: "ph:cloud-bold", label: "API" };
+    case "prompt": return { icon: "ph:chat-centered-text", label: surface === "card" ? "Prompts" : "Prompt pack" };
+    default: return { icon: "ph:sparkle-bold", label: "Skill" };
+  }
+}
+
 export type MarketplacePlugin = {
   id: string;
   displayName: string;

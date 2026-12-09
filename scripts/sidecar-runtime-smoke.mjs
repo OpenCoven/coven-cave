@@ -675,7 +675,7 @@ async function main() {
     const preferencePatch = {
       appearance: {
         theme: {
-          id: "tide",
+          id: "claymorphism",
           modePreference: "light",
           resolvedMode: "light",
           tokens: { "--background": "#112233", "--foreground": "#f8fafc" },

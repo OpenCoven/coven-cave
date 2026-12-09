@@ -1,5 +1,6 @@
 "use client";
 
+import { asciiSlug } from "@/lib/ascii-slug";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 
 import { Button as CaveAction } from "@/components/ui/button";
@@ -140,7 +141,7 @@ function fmtAskTime(iso: string): string {
 
 /** A filename the OS will accept, derived from the familiar's name. */
 function exportFilename(label: string): string {
-  const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const slug = asciiSlug(label);
   return `${slug || "answer"}.md`;
 }
 

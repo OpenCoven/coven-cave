@@ -12,6 +12,7 @@ import {
   CHAT_ATTENTION_UNPROVEN_SCOPE,
   chatAttentionProjectionScopeKey,
   clearSessionAttentionRows,
+  chooseChatAttentionClearBaseline,
   createChatAttentionProjectionState,
   recordChatAttentionClear,
   settleChatAttentionClear,
@@ -204,17 +205,7 @@ test("an accepted canonical row wins over a stale event-carried baseline (clear-
   const baseSessions = [row("session-1", { attention: acceptedCanonicalB })];
   const staleEventBaselineA: ChatAttention = NO_CHAT_ATTENTION;
 
-  function resolveClearBaseline(sessionId: string, eventBaseline: ChatAttention | null | undefined) {
-    const acceptedRow = baseSessions.find((session) => session.id === sessionId);
-    // Mirrors the workspace guard: an accepted row with no attention record
-    // (minimal list mocks) must not crash the clear baseline resolution.
-    const acceptedCanonical = acceptedRow?.attention && acceptedRow.attention.state !== "none"
-      ? acceptedRow.attention
-      : null;
-    return acceptedCanonical ?? eventBaseline ?? acceptedRow?.attention;
-  }
-
-  const baseline = resolveClearBaseline("session-1", staleEventBaselineA);
+  const baseline = chooseChatAttentionClearBaseline(baseSessions[0].attention, staleEventBaselineA);
   assert.deepEqual(baseline, acceptedCanonicalB, "the accepted non-none row must win over the stale none event baseline");
 
   const recordResult = recordChatAttentionClear(
@@ -271,17 +262,7 @@ test("a cached canonical none records a modern clear and workspace reconciliatio
     baselineAttention: undefined,
   };
 
-  function resolveClearBaseline(sessionId: string, eventBaseline: ChatAttention | null | undefined) {
-    const acceptedRow = baseSessions.find((session) => session.id === sessionId);
-    // Mirrors the workspace guard: an accepted row with no attention record
-    // (minimal list mocks) must not crash the clear baseline resolution.
-    const acceptedCanonical = acceptedRow?.attention && acceptedRow.attention.state !== "none"
-      ? acceptedRow.attention
-      : null;
-    return acceptedCanonical ?? eventBaseline ?? acceptedRow?.attention;
-  }
-
-  const baseline = resolveClearBaseline(detail.sessionId, detail.baselineAttention);
+  const baseline = chooseChatAttentionClearBaseline(baseSessions[0].attention, detail.baselineAttention);
   assert.deepEqual(baseline, NO_CHAT_ATTENTION, "workspace should still pass through the cached none snapshot when it has no fresher baseline");
   assert.deepEqual(
     recordChatAttentionClear(
@@ -346,7 +327,7 @@ test("a cached row keeps the scope of the accepted request rather than its famil
   const sageScopeKey = chatAttentionProjectionScopeKey("sage");
   const novaScopeKey = chatAttentionProjectionScopeKey("nova");
 
-  const acceptedCanonical = acceptedNovaRow.attention.state !== "none" ? acceptedNovaRow.attention : null;
+  const acceptedCanonical = chooseChatAttentionClearBaseline(acceptedNovaRow.attention, undefined);
   const recordedScopeKey = acceptedScopeKeyBySessionId.get("session-nova-1") ?? CHAT_ATTENTION_UNPROVEN_SCOPE;
   assert.equal(
     recordedScopeKey,

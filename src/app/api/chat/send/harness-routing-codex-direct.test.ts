@@ -1,5 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { realpathSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -160,15 +161,6 @@ const codexCurrent = await writeExecutableShim("codex-current", codexShimSource(
 const codexFuture = await writeExecutableShim("codex-future", codexShimSource("9.9.9"));
 const covenShim = await writeExecutableShim("coven", covenShimSource);
 
-async function readSse(response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const body = await response.text();
-  const events = body
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-  return { body, events };
-}
 
 async function loggedCalls(file) {
   try {

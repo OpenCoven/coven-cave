@@ -60,14 +60,3 @@ export type StreamEvent =
        *  the runtime default was used. */
       model?: string | null;
     };
-
-/** Discriminator literal for every {@link StreamEvent} variant. */
-export type StreamEventKind = StreamEvent["kind"];
-
-/** Narrow a {@link StreamEvent} to a specific variant by its `kind`. */
-export function isStreamEvent<K extends StreamEventKind>(
-  ev: StreamEvent,
-  kind: K,
-): ev is Extract<StreamEvent, { kind: K }> {
-  return ev.kind === kind;
-}

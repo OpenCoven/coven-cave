@@ -305,21 +305,9 @@ assert.match(
 );
 
 assert.match(
-  dashboardCss,
-  /\.settings-overview-strip\s*\{[\s\S]*?display:\s*flex/,
-  "Settings overview highlight chips should sit inline with the title row where space allows",
-);
-
-assert.match(
   sections,
   /type SectionMeta = \{ id: Section; label: string; icon: string; description: string; accent: string \}/,
   "Settings sections should carry descriptions and accent metadata for a richer desktop-native nav",
-);
-
-assert.match(
-  sections,
-  /export const SECTION_HIGHLIGHTS: Record<Section, string\[\]>/,
-  "Settings should define section-specific summary points for the overview strip",
 );
 
 assert.match(
@@ -384,13 +372,7 @@ assert.match(
 
 assert.match(
   dashboardCss,
-  /\.settings-overview\s*\{[\s\S]*?display:\s*flex[\s\S]*?align-items:\s*center/,
-  "Settings overview should use a single-row desktop header",
-);
-
-assert.match(
-  dashboardCss,
-  /@media \(max-width: 767px\) \{[\s\S]*\.settings-overview\s*\{[\s\S]*display:\s*block[\s\S]*\.settings-overview-strip[\s\S]*flex-direction:\s*column/,
+  /@media \(max-width: 767px\) \{[\s\S]*\.settings-overview\s*\{[^}]*display:\s*block/,
   "Settings overview should stack on mobile",
 );
 

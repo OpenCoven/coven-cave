@@ -94,6 +94,19 @@ pub(super) struct BrowserBoundsIntent {
     pub(super) h: f64,
 }
 
+impl BrowserBoundsIntent {
+    pub(super) fn checked(sequence: u64, x: f64, y: f64, w: f64, h: f64) -> Result<Self, String> {
+        super::browser_bounds::validate_browser_geometry(&[x, y, w, h])?;
+        Ok(Self {
+            sequence,
+            x,
+            y,
+            w,
+            h,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum BrowserVisibility {
     Visible,

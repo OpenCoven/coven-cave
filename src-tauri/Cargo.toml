@@ -33,7 +33,6 @@ tauri-plugin-log = "2"
 # this stays cross-platform; the JS-side `native-notify` wrapper handles
 # the first-run permission prompt the OS surfaces.
 tauri-plugin-notification = "2"
-once_cell = "1"
 parking_lot = "0.12"
 rand = "0.8"
 tauri-plugin-os = "2"

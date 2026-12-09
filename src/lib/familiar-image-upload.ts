@@ -1,11 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import {
-  MAX_FAMILIAR_IMAGE_DATAURL_BYTES,
-  setFamiliarImage,
-  clearFamiliarImage,
-} from "@/lib/cave-familiar-images";
+import { AVATAR_IMAGE_MIME_TYPES, MAX_AVATAR_IMAGE_DATA_URL_BYTES } from "@/lib/avatar-image-policy";
+import { setFamiliarImage, clearFamiliarImage } from "@/lib/cave-familiar-images";
 import { useAnnouncer } from "@/components/ui/live-region";
 
 export type PreparedFamiliarImage = {
@@ -16,7 +13,7 @@ export type PreparedFamiliarImage = {
 
 /** Accepted upload types — shared by the Look-tab dropzone and the Studio
  *  header avatar button so both file pickers stay in lockstep. */
-export const FAMILIAR_IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/svg+xml";
+export const FAMILIAR_IMAGE_ACCEPT = AVATAR_IMAGE_MIME_TYPES.join(",");
 
 const DOWNSIZABLE_MIMES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const DOWNSIZE_DIMENSIONS = [1024, 768, 512, 384, 256];
@@ -24,7 +21,7 @@ const DOWNSIZE_QUALITIES = [0.86, 0.76, 0.66];
 
 export async function prepareFamiliarImage(file: File): Promise<PreparedFamiliarImage> {
   const dataUrl = await fileToDataUrl(file);
-  if (dataUrl.length <= MAX_FAMILIAR_IMAGE_DATAURL_BYTES || !DOWNSIZABLE_MIMES.has(file.type)) {
+  if (dataUrl.length <= MAX_AVATAR_IMAGE_DATA_URL_BYTES || !DOWNSIZABLE_MIMES.has(file.type)) {
     return { dataUrl, mime: file.type };
   }
 
@@ -57,7 +54,7 @@ async function downsizeFamiliarImage(file: File): Promise<{ dataUrl: string; mim
         const dataUrl = await blobToDataUrl(blob);
         const candidate = { dataUrl, mime: blob.type || mime };
         if (!smallest || dataUrl.length < smallest.dataUrl.length) smallest = candidate;
-        if (dataUrl.length <= MAX_FAMILIAR_IMAGE_DATAURL_BYTES) return candidate;
+        if (dataUrl.length <= MAX_AVATAR_IMAGE_DATA_URL_BYTES) return candidate;
       }
     }
   }

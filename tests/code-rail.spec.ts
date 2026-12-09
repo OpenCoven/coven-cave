@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { codingSession, openCodeRailChat, openRailSession, REPO_CHAT_ROOT, REPO_CHAT_SESSION, waitForChangesListResponse } from "./fixtures/coding-workbench";
 
 // The code rail (WorkspaceRail) rests CLOSED beside the chat conversation
 // (cave-xsq.7 — the conversation owns the pane); a repo-linked session shows
@@ -6,82 +7,12 @@ import { expect, test, type Page } from "@playwright/test";
 // explicit focus target); fresh edits nudge the pull tab twice without opening.
 // Daemon-less — onboarding dismissed, all endpoints mocked via page.route.
 
-const ISO = "2026-06-12T10:00:00.000Z";
 // WorkspaceRail is a client-only chunk. A cold next-dev compile can cross the
 // ordinary assertion budget after adjacent Code-surface modules grow, so only
 // the lazy mount gets the larger allowance; settled rail assertions stay fast.
 const RAIL_MOUNT_TIMEOUT = 60_000;
 
-const mkSession = (over: Record<string, unknown>) => ({
-  status: "running",
-  origin: "chat",
-  harness: "claude",
-  familiarId: "nova",
-  model: "openclaw-local",
-  runtime: "local",
-  exit_code: null,
-  archived_at: null,
-  created_at: ISO,
-  updated_at: ISO,
-  ...over,
-});
-
-// A repo-linked session (rail available) and a plain session (no project_root).
-const REPO_SESSION = mkSession({ id: "s-repo", title: "Refactor auth flow", project_root: "/repo/alpha" });
-const PLAIN_SESSION = mkSession({ id: "s-plain", title: "Brainstorm ideas", project_root: "" });
-const REPO_PROJECT = {
-  id: "repo-alpha",
-  name: "alpha",
-  root: "/repo/alpha",
-  access: "write",
-  createdAt: ISO,
-  updatedAt: ISO,
-};
-
-async function base(page: Page, sessions: unknown[]) {
-  await page.addInitScript(() => {
-    window.localStorage.setItem("cave:active-familiar", "nova");
-    // This session-list fixture browses across projects, independent of saved defaults.
-    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    window.localStorage.setItem("cave:familiar:nova:last-surface", "chat");
-    window.localStorage.setItem("cave:onboarding:dismissed", "1");
-    // Keep the rail unpinned so its default open/collapse behaviour is exercised.
-    window.localStorage.setItem("cave:code-rail:pinned:v1", "false");
-    // Nav is minimized-by-default; keep it expanded so the code rail keeps its
-    // room (a rail-width nav narrows the multi-pane chat layout).
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3", "1");
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3.two-pane", "1");
-  });
-  await page.route("**/api/familiars**", (route) =>
-    route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", icon: "ph:sparkle-fill" }] } }),
-  );
-  await page.route("**/api/sessions/list**", (route) =>
-    route.fulfill({ json: { ok: true, sessions } }),
-  );
-  await page.route("**/api/projects**", (route) =>
-    route.fulfill({ json: { ok: true, projects: [REPO_PROJECT] } }),
-  );
-  await page.route("**/api/daemon/status**", (route) =>
-    route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }),
-  );
-  await page.route("**/api/daemon/connection**", (route) =>
-    route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }),
-  );
-  await page.route("**/api/inbox**", (route) =>
-    route.fulfill({ json: { ok: true, items: [], unreadCount: 0 } }),
-  );
-  await page.route("**/api/chat/conversation/**", (route) =>
-    route.fulfill({
-      json: {
-        ok: true,
-        conversation: { turns: [{ id: "t1", role: "assistant", text: "On it.", createdAt: ISO }] },
-        context: {},
-      },
-    }),
-  );
-  await page.goto("/?mode=chat");
-  await page.waitForSelector(".chat-surface", { timeout: 30_000 });
-}
+const PLAIN_SESSION = codingSession({ id: "s-plain", title: "Brainstorm ideas", project_root: "" });
 
 // Mock /api/changes with a mutable file count so the test can flip 0 → N.
 async function routeChanges(page: Page, filesRef: { count: number; insertions?: number }) {
@@ -91,23 +22,8 @@ async function routeChanges(page: Page, filesRef: { count: number; insertions?: 
       status: "modified",
       insertions: filesRef.insertions ?? 1,
     }));
-    route.fulfill({ json: { ok: true, repo: true, repoRoot: "/repo/alpha", files } });
+    route.fulfill({ json: { ok: true, repo: true, repoRoot: REPO_CHAT_ROOT, files } });
   });
-}
-
-function waitForChangesListResponse(page: Page, projectRoot: string) {
-  return page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return url.pathname === "/api/changes" &&
-      url.searchParams.get("projectRoot") === projectRoot &&
-      !url.searchParams.has("path") &&
-      !url.searchParams.has("checkpoints") &&
-      !url.searchParams.has("branches");
-  });
-}
-
-async function openSession(page: Page, title: string) {
-  await page.locator(".chat-sidebar").getByText(title, { exact: false }).first().click();
 }
 
 test.describe("code rail beside chat", () => {
@@ -116,8 +32,8 @@ test.describe("code rail beside chat", () => {
   test("(a) plain chat with no project_root → no code rail", async ({ page }) => {
     const filesRef = { count: 0 };
     await routeChanges(page, filesRef);
-    await base(page, [PLAIN_SESSION]);
-    await openSession(page, "Brainstorm ideas");
+    await openCodeRailChat(page, [PLAIN_SESSION]);
+    await openRailSession(page, "Brainstorm ideas");
     // Give the hash-derivation + rail resolution a beat to settle.
     await page.waitForTimeout(800);
     await expect(page.locator(".workspace-rail")).toHaveCount(0);
@@ -126,9 +42,9 @@ test.describe("code rail beside chat", () => {
   test("collapsed Code overlays only a discreet tab; hover and focus reveal details and updates stay bounded", async ({ page }, testInfo) => {
     const filesRef = { count: 0, insertions: 1 };
     await routeChanges(page, filesRef);
-    const initialChangesResponse = waitForChangesListResponse(page, REPO_PROJECT.root);
-    await base(page, [REPO_SESSION]);
-    await openSession(page, "Refactor auth flow");
+    const initialChangesResponse = waitForChangesListResponse(page, REPO_CHAT_ROOT);
+    await openCodeRailChat(page, [REPO_CHAT_SESSION]);
+    await openRailSession(page, "Refactor auth flow");
     expect(await initialChangesResponse.then((response) => response.json())).toMatchObject({
       ok: true,
       files: [],
@@ -172,7 +88,7 @@ test.describe("code rail beside chat", () => {
       }
     });
     filesRef.count = 2;
-    const populatedChangesResponse = waitForChangesListResponse(page, REPO_PROJECT.root);
+    const populatedChangesResponse = waitForChangesListResponse(page, REPO_CHAT_ROOT);
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:changes-refresh")));
     expect(await populatedChangesResponse.then((response) => response.json())).toMatchObject({
       ok: true,
@@ -218,12 +134,12 @@ test.describe("code rail beside chat", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const filesRef = { count: 0 };
     await routeChanges(page, filesRef);
-    await base(page, [REPO_SESSION]);
-    await openSession(page, "Refactor auth flow");
+    await openCodeRailChat(page, [REPO_CHAT_SESSION]);
+    await openRailSession(page, "Refactor auth flow");
     const reopen = page.locator(".workspace-rail-reopen");
     await expect(reopen).toHaveAttribute("data-change-count", "0");
     await page.evaluate(() => {
-      document.documentElement.dataset.theme = "tide";
+      document.documentElement.dataset.theme = "claymorphism";
       document.documentElement.dataset.mode = "light";
     });
     filesRef.count = 1;
@@ -254,8 +170,8 @@ test.describe("code rail beside chat", () => {
       }),
     );
 
-    await base(page, [REPO_SESSION]);
-    await openSession(page, "Refactor auth flow");
+    await openCodeRailChat(page, [REPO_CHAT_SESSION]);
+    await openRailSession(page, "Refactor auth flow");
 
     // Closed at rest (cave-xsq.7) — open the rail via the reopen strip.
     await page.locator(".workspace-rail-reopen").click({ timeout: 30_000 });
@@ -314,8 +230,8 @@ test.describe("code rail beside chat", () => {
     test.skip(!!isMobile, "desktop-only");
     const filesRef = { count: 0 };
     await routeChanges(page, filesRef);
-    await base(page, [REPO_SESSION]);
-    await openSession(page, "Refactor auth flow");
+    await openCodeRailChat(page, [REPO_CHAT_SESSION]);
+    await openRailSession(page, "Refactor auth flow");
     // Closed at rest (cave-xsq.7) — the strip reopens the third-column Panel…
     await page.locator(".workspace-rail-reopen").click({ timeout: 30_000 });
     await expect(page.locator(".workspace-rail")).toBeVisible({ timeout: RAIL_MOUNT_TIMEOUT });
@@ -332,8 +248,8 @@ test.describe("code rail beside chat", () => {
     const filesRef = { count: 0 };
     await routeChanges(page, filesRef);
 
-    await base(page, [REPO_SESSION]);
-    await openSession(page, "Refactor auth flow");
+    await openCodeRailChat(page, [REPO_CHAT_SESSION]);
+    await openRailSession(page, "Refactor auth flow");
 
     // Closed at rest (cave-xsq.7) — open the rail via the reopen strip.
     await page.locator(".workspace-rail-reopen").click({ timeout: 30_000 });
@@ -378,8 +294,8 @@ test.describe("code rail beside chat", () => {
       });
     });
 
-    await base(page, [REPO_SESSION]);
-    await openSession(page, "Refactor auth flow");
+    await openCodeRailChat(page, [REPO_CHAT_SESSION]);
+    await openRailSession(page, "Refactor auth flow");
 
     await page.locator(".workspace-rail-reopen").click({ timeout: 30_000 });
     const rail = page.locator(".workspace-rail");

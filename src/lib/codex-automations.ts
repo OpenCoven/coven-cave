@@ -9,6 +9,7 @@
  * Files live at:  ~/.codex/automations/<id>/automation.toml
  */
 
+import { runProcessWrite } from "./server/keyed-transaction-lock.ts";
 import { readdir, readFile, writeFile, access, mkdir, rm, realpath } from "node:fs/promises";
 // Relative + explicit extension like the other local imports: this module is
 // exercised by a loaderless node:test run, where "@/" aliases don't resolve.
@@ -229,16 +230,8 @@ export function toCodexAutomationPayload(auto: CodexAutomationRecord): CodexAuto
 // Serialize read-modify-write sequences against automation TOMLs. Multiple
 // route handlers may patch the same file concurrently when the UI autosaves or
 // toggles status; the chain prevents last-writer-wins clobbering.
-declare global {
-  // eslint-disable-next-line no-var
-  var __codexAutomationWriteChain: Promise<unknown> | undefined;
-}
-
 function withCodexAutomationLock<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = globalThis.__codexAutomationWriteChain ?? Promise.resolve();
-  const next = prev.then(fn, fn);
-  globalThis.__codexAutomationWriteChain = next.catch(() => undefined);
-  return next;
+  return runProcessWrite("__codexAutomationWriteChain", fn);
 }
 
 export async function listCodexAutomations(): Promise<CodexAutomationRecord[]> {

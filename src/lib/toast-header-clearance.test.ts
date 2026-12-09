@@ -49,7 +49,7 @@ assert.equal(
   "subpixel edges round up so the gap never shrinks below the token",
 );
 
-for (const shared of [".ui-surface-toolbar", ".ui-view-header", ".surface-compact-header", ".gh-compact-header", ".chat-project-room__bar", ".chat-scope-tabs", ".grimoire-graph-toolbar"]) {
+for (const shared of [".ui-surface-toolbar", ".ui-view-header", ".surface-compact-header", ".gh-compact-header", ".chat-scope-tabs", ".grimoire-graph-toolbar"]) {
   assert.ok(TOAST_CLEARANCE_HEADER_SELECTOR.split(", ").includes(shared), `${shared} is measured`);
 }
 

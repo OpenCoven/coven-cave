@@ -1,8 +1,7 @@
-/* ── Conversation thread (shared overlay + tray) ─────────────────────────── */
+/* ── Quick Chat conversation thread ─────────────────────────── */
 .quick-chat-thread {
-  flex: 1 1 auto;
-  min-height: 132px;
-  max-height: 46vh;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -956,8 +955,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .split-host__guide { transition: none; }
-  .chat-split__preview { transition: none; }
+  .split-host__guide, .chat-split__preview { transition: none; }
 }
 
 .split-host__mobile-switcher {

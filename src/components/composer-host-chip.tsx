@@ -2,23 +2,11 @@
 
 import "@/styles/cave-composer.css";
 
-// Composer Host chip — shared by the chat composer and the home composer.
-// A popover picker over the registered-host registry (/api/hosts) with live
-// status dots per host and a connect-new-host flow. Self-contained: owns the
-// lazy registry fetch and the connect dialog; the parent only supplies the
-// current value and receives picks. Selection semantics stay the parent's
-// concern (per-session, fail-closed server-side resolution — see #2337).
-
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Input } from "@opencoven/ui/components/ui/input";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import {
-  Popover,
-  PopoverBody,
-  PopoverLabel,
-} from "@/components/ui/popover";
 import { LOCAL_HOST_ID, type ChatHostOption } from "@/lib/chat-hosts";
 import "@/styles/composer-host-chip.css";
 
@@ -292,84 +280,5 @@ export function ComposerHostChoices({
         Connect new host
       </button>
     </div>
-  );
-}
-
-export function ComposerHostChip({
-  value,
-  onPick,
-  disabled,
-}: {
-  /** LOCAL_HOST_ID or an ssh host id — see chat-hosts. */
-  value: string;
-  onPick: (id: string) => void;
-  disabled?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [connectOpen, setConnectOpen] = useState(false);
-  const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const { options, load, removeHost } = useComposerHosts(value);
-
-  const current = options.find((option) => option.id === value);
-  const label = current?.label ?? value;
-  const status = current ? hostStatusKind(current) : "unknown";
-
-  return (
-    <>
-      <button
-        ref={anchorRef}
-        type="button"
-        className="cave-composer-select cave-composer-host-chip"
-        disabled={disabled}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title={`Host: ${label}`}
-        onClick={() => {
-          void load();
-          setOpen((v) => !v);
-        }}
-      >
-        <Icon name="ph:desktop" width={13} aria-hidden />
-        <span className="cave-composer-select__label">Host</span>
-        <span className={`cave-host-dot cave-host-dot--${status}`} aria-hidden />
-        <span className="cave-composer-select__value">{label}</span>
-        <Icon name="ph:caret-down-bold" width={10} aria-hidden className="cave-composer-select__chevron" />
-      </button>
-      <Popover
-        open={open}
-        onOpenChange={setOpen}
-        anchorRef={anchorRef}
-        placement="top-start"
-        minWidth={240}
-        ariaLabel="Chat host"
-      >
-        <PopoverBody ariaLabel="Chat host">
-          <PopoverLabel>Run this chat on</PopoverLabel>
-          <ComposerHostChoices
-            options={options}
-            value={value}
-            onRemoveHost={(host) => void removeHost(host)}
-            onPick={(id) => {
-              onPick(id);
-              setOpen(false);
-            }}
-            onConnectNew={() => {
-              setOpen(false);
-              setConnectOpen(true);
-            }}
-          />
-        </PopoverBody>
-      </Popover>
-      {connectOpen && (
-        <ConnectHostDialog
-          returnFocusTo={anchorRef}
-          onClose={() => setConnectOpen(false)}
-          onConnected={(host) => {
-            onPick(host);
-            void load(true);
-          }}
-        />
-      )}
-    </>
   );
 }

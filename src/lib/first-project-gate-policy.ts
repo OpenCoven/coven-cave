@@ -29,13 +29,6 @@ export type FirstProjectGatePolicy = {
   blockChatLaunch: boolean;
 };
 
-export function preferredFirstProjectGateFamiliarId(
-  activeFamiliarId: string | null,
-  visibleFamiliars: readonly FamiliarLike[],
-): string | null {
-  return activeFamiliarId ?? visibleFamiliars[0]?.id ?? null;
-}
-
 export function resolveFirstProjectGatePolicy(
   input: FirstProjectGatePolicyInput,
 ): FirstProjectGatePolicy {

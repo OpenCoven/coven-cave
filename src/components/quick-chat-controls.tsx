@@ -1,5 +1,6 @@
 "use client";
 
+import { focusTextareaAfterEdit } from "@/lib/prompt-placeholders";
 import "@/styles/cave-composer.css";
 import { Textarea } from "@opencoven/ui/components/ui/textarea";
 import { ModelInventoryFeedback } from "@/components/model-inventory-feedback";
@@ -402,16 +403,7 @@ export function QuickChatComposer({
       const ins = promptInsertion(p);
       recordPromptRecent(p.id);
       onDraftChange(ins.text);
-      requestAnimationFrame(() => {
-        const el = composerRef?.current;
-        if (!el) return;
-        el.focus();
-        if (ins.selectStart !== undefined && ins.selectEnd !== undefined) {
-          el.setSelectionRange(ins.selectStart, ins.selectEnd);
-        } else {
-          el.setSelectionRange(ins.text.length, ins.text.length);
-        }
-      });
+      focusTextareaAfterEdit(composerRef, ins);
     },
     [onDraftChange, composerRef],
   );

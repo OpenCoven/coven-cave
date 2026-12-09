@@ -359,7 +359,7 @@
 
 /* ── Component classes ───────────────────────────────────────────────────────
  * Several vendored components style themselves with semantic class names
- * (`records-table`, `insight-chart-tooltip`, `primitive-icon-button`, …) that
+ * (`records-table`, `insight-chart-stage`, `primitive-icon-button`, …) that
  * live in the upstream site's own global stylesheet rather than in the
  * component files. Without them RecordsTable renders as an unstyled table with
  * collapsed columns, so they are ported here rather than left behind.
@@ -816,64 +816,6 @@ a:hover .animated-underline:after {
 .insight-chart-stage {
   overflow: hidden;
 }
-.insight-chart-cursor {
-  z-index: 4;
-  background: var(--bui-ink);
-  opacity: 0.26;
-  pointer-events: none;
-  width: 1px;
-  position: absolute;
-  top: 0;
-  bottom: 0;
-}
-.insight-chart-tooltip-anchor {
-  z-index: 5;
-  pointer-events: none;
-  position: absolute;
-  top: 8px;
-  transform: translate(-50%);
-}
-.insight-chart-tooltip {
-  border: 1px solid var(--bui-line-strong);
-  min-width: 154px;
-  color: var(--bui-tooltip-fg);
-  background: var(--bui-tooltip-bg);
-  box-shadow: var(--bui-shadow-overlay);
-  border-radius: var(--bui-radius-card);
-  padding: 9px 10px;
-  font-size: var(--text-sm);
-}
-.insight-chart-tooltip-time {
-  color: var(--bui-tooltip-muted);
-  margin-bottom: 7px;
-  font-size: var(--text-xs);
-  display: block;
-}
-.insight-chart-tooltip-row {
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-4);
-  line-height: 1.65;
-  display: flex;
-}
-.insight-chart-tooltip-label {
-  color: var(--bui-tooltip-fg);
-  align-items: center;
-  gap: 7px;
-  display: inline-flex;
-}
-.insight-chart-tooltip-row strong {
-  color: var(--bui-tooltip-muted);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-}
-.insight-chart-tooltip-dot {
-  border-radius: 50%;
-  flex: 0 0 8px;
-  width: 8px;
-  height: 8px;
-}
-
 /* Status pills in FilterTable, and the linked-company affordance in
    RecordsTable. These were missed by the first sweep of upstream's sheet
    because the class names are held in constants (`PILLS[...].cls`) rather than

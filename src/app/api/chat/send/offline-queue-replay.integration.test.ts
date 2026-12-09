@@ -1,5 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readChatSseEvents as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import http from "node:http";
 import path from "node:path";
 import { mkdir, rm } from "node:fs/promises";
@@ -61,14 +62,6 @@ async function closeHub(): Promise<void> {
   await new Promise<void>((resolve, reject) => closing.close((error) => (error ? reject(error) : resolve())));
 }
 
-async function readSse(response: Response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const events = (await response.text())
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-  return events;
-}
 
 try {
   await rm(scratchRoot, { recursive: true, force: true });

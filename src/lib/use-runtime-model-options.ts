@@ -313,11 +313,3 @@ export function useRuntimeModelInventory(
     refresh,
   };
 }
-
-/** Compatibility projection for menus that do not yet render provenance. */
-export function useRuntimeModelOptions(
-  runtime: string,
-  familiarId?: string | null,
-): RuntimeModelOption[] {
-  return useRuntimeModelInventory(runtime, familiarId).models;
-}

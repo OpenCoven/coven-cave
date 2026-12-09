@@ -74,7 +74,7 @@ assert.match(workspace, /commitMode\("grimoire", "journal"\)/, "workspace histor
 assert.match(workspace, /onViewChange=\{selectGrimoireView\}/, "Journal tab selection records the workspace destination");
 assert.match(chatSurface, /mode: "groupchat"/, "the Group tab records its workspace navigation destination");
 assert.match(workspace, /pendingChatNavigationDirectionRef/, "workspace restores chat hashes without replaying a push on popstate");
-assert.match(workspace, /restoreWorkspaceNavigation\(currentChatHistory, chatEntry, expectedDirection\)/, "browser popstate restores the matching chat entry");
+assert.match(workspace, /publishChatNavigationHistory\(restoreWorkspaceNavigation\(chatNavigationHistoryRef\.current, chatEntry, expectedDirection\)\)/, "browser popstate restores the matching chat entry");
 assert.match(workspace, /chatHashRestoredForCurrentModeRef/, "workspace Back to Chat restores its addressable chat hash after remounting");
 assert.match(workspace, /suppressInitialChatHistoryPushRef/, "a direct chat deep link stays within app-owned history");
 assert.match(workspace, /cave:chat-history-replace/, "workspace tracks a list replace without leaving stale chat controls");
