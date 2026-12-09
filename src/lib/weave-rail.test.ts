@@ -29,6 +29,9 @@ import {
   msUntilStale,
   shouldRevalidate,
   REVALIDATE_INTERVAL_MS,
+  parseWeavesQuery,
+  weavesQuery,
+  weavesHrefFrom,
 } from "./weave-rail.ts";
 import { makeThreadsMeta, okEnvelope, blockedEnvelope } from "./threads-read.ts";
 import type { DegradedFamiliarView, TensionView, ThreadsMeta, WeaveDetail, WeaveSummary } from "./threads-read.ts";
@@ -488,6 +491,47 @@ describe("freshness over time — the stale banner does not wait for a fetch (#6
       "a source that answers stale is not re-read in a tight loop",
     );
     assert.equal(shouldRevalidate({ ...base, state: alreadyStale, now: at(5_000) }), true);
+  });
+});
+
+describe("Weaves URL state — selection, scope and view survive a reload (#6746)", () => {
+  const empty = { selection: null, thread: null, scope: { query: "", familiar: null, status: null }, view: "map" } as const;
+
+  it("round-trips a weave, its open thread, the scope and the list view", () => {
+    const state = {
+      selection: { kind: "weave", id: "w nova/1" },
+      thread: "memory-binding",
+      scope: { query: "MEMORY", familiar: "nova", status: "attention" },
+      view: "list",
+    } as const;
+    const query = weavesQuery(state);
+    assert.equal(query, "?weave=w+nova%2F1&thread=memory-binding&q=MEMORY&familiar=nova&status=attention&view=list");
+    assert.deepEqual(parseWeavesQuery(query), state);
+  });
+
+  it("round-trips a Repair view for an unreadable familiar", () => {
+    const state = { ...empty, selection: { kind: "ward", familiarId: "charm" } } as const;
+    assert.equal(weavesQuery(state), "?ward=charm");
+    assert.deepEqual(parseWeavesQuery("?ward=charm"), state);
+  });
+
+  it("writes nothing for the default state", () => {
+    assert.equal(weavesQuery(empty), "");
+    assert.deepEqual(parseWeavesQuery(""), empty);
+  });
+
+  it("drops what it cannot honour instead of guessing", () => {
+    // a weave wins over a ward; a thread needs a weave; unknown status and view are ignored
+    assert.deepEqual(parseWeavesQuery("?weave=w-1&ward=charm"), { ...empty, selection: { kind: "weave", id: "w-1" } });
+    assert.deepEqual(parseWeavesQuery("?ward=charm&thread=t-1"), { ...empty, selection: { kind: "ward", familiarId: "charm" } });
+    assert.deepEqual(parseWeavesQuery("?status=healthyish&view=grid&weave="), empty);
+    assert.deepEqual(parseWeavesQuery("?status=blocked").scope.status, "blocked");
+  });
+
+  it("builds a sanitized return link from a carried weaves query", () => {
+    assert.equal(weavesHrefFrom("?weave=w-1&thread=t-1&evil=1"), "/weaves?weave=w-1&thread=t-1");
+    assert.equal(weavesHrefFrom(null), "/weaves");
+    assert.equal(weavesHrefFrom("https://elsewhere.example/?weave=w-1"), "/weaves");
   });
 });
 

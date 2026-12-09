@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 // Proposal approval flow (spec §3.7, threads-986.17.6): staged
 // DegradeToProposal writes from ~/.coven/pending/, decided by the principal.
 // The UI only forwards decisions — the daemon re-validates, applies or
@@ -41,7 +43,7 @@ import {
 import type { ProposalTerminalReceipt } from "@/lib/proposal-terminal";
 import "./proposal-terminal.css";
 import type { ProposalView } from "@/lib/threads-read";
-import { blockedMessage, surfaceStateFromPayload, type SurfaceState } from "@/lib/weave-rail";
+import { blockedMessage, surfaceStateFromPayload, weavesHrefFrom, type SurfaceState } from "@/lib/weave-rail";
 
 async function fetchProposals(): Promise<SurfaceState<ProposalView[]>> {
   try {
@@ -472,10 +474,14 @@ export function ProposalApproval() {
 
   // A weave's "Review it" deep-links straight at the staged write it named, so
   // the operator lands on the decision rather than on a queue to search.
-  const requestedProposalId = useMemo(() => {
-    if (typeof window === "undefined") return null;
-    return new URLSearchParams(window.location.search).get("proposal");
-  }, []);
+  // Read through the router, not window.location: on an in-app navigation from
+  // Weaves (#6746) the address bar still shows Weaves while this page renders.
+  const searchParams = useSearchParams();
+  const requestedProposalId = searchParams.get("proposal");
+  // Weaves passes its own query along so every way back returns to the weave
+  // and thread the operator came from; weavesHrefFrom keeps only Weaves' keys
+  // and can only point at /weaves.
+  const weavesHref = weavesHrefFrom(searchParams.get("from"));
 
   const model = responseState.kind === "ready" ? proposalListModel(responseState.data) : null;
   const queue = useMemo(() => (model ? [...model.ok, ...model.corrupt] : []), [model]);
@@ -498,6 +504,7 @@ export function ProposalApproval() {
           && !current.banners.some(banner => banner.kind === "stale");
       }} onRefresh={() => void load()} />}
       surface="proposals"
+      weavesHref={weavesHref}
       pendingCount={pendingCount}
       listCollapsed={collapsed}
       onToggleList={() => setCollapsed((value) => !value)}
@@ -523,9 +530,9 @@ export function ProposalApproval() {
           rule="Decisions stay disabled while the queue is unverifiable. Anything already staged remains staged."
           onRetry={() => void load()}
         >
-          <a className={buttonVariants({ variant: "outline", density: "compact", className: "focus-ring" })} href="/weaves">
+          <Link className={buttonVariants({ variant: "outline", density: "compact", className: "focus-ring" })} href={weavesHref}>
             Inspect weaves
-          </a>
+          </Link>
         </BlockedSurface>
       </div>
     );
@@ -549,10 +556,10 @@ export function ProposalApproval() {
               No write is waiting on your decision. The daemon answered and the queue is empty —
               Verified empty, not an error.
             </p>
-            <a className={buttonVariants({ variant: "outline", density: "compact", className: "focus-ring" })} href="/weaves">
+            <Link className={buttonVariants({ variant: "outline", density: "compact", className: "focus-ring" })} href={weavesHref}>
               <Icon name="ph:arrow-left" aria-hidden />
               Inspect weaves
-            </a>
+            </Link>
             <p className="wv-blocked__meta">
               observed {responseState.meta.observedAt} · cursor {responseState.meta.sourceCursor} ·
               adapter {responseState.meta.adapter}

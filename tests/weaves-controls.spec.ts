@@ -220,3 +220,45 @@ test("the rail turns stale on its own clock, revalidates, and Refresh reads on d
   await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
   await expect(rail.getByRole("button", { name: /Nova/ })).toBeVisible();
 });
+
+test("a weave, its thread and the list view survive a reload, Back/Forward and a trip to Proposals", async ({ page, isMobile }) => {
+  await mockWeaves(page);
+  await page.route("**/api/proposals?view=outcomes", route => route.fulfill({ json: observed([]) }));
+  await page.goto("/weaves?weave=w-sage&thread=memory-binding&view=list");
+  const detail = page.getByRole("region", { name: "Weave detail" });
+  await expect(detail.getByRole("heading", { name: /Sage/ })).toBeVisible();
+  await expect(detail.getByRole("button", { name: /MEMORY\.md/, expanded: true })).toBeVisible();
+  await expect(detail.getByRole("group", { name: "Map presentation" }).getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+
+  // A new selection is a history entry; Back and Forward retrace it.
+  if (isMobile) await detail.getByRole("button", { name: "Back to weaves" }).click();
+  const rail = page.getByRole("region", { name: "Weaves", exact: true });
+  await rail.getByRole("button", { name: /Nova/ }).click();
+  await expect(page).toHaveURL(/[?&]weave=w-nova/);
+  await expect(detail.getByRole("heading", { name: /Nova/ })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/[?&]weave=w-sage&thread=memory-binding/);
+  await expect(detail.getByRole("heading", { name: /Sage/ })).toBeVisible();
+  await page.goForward();
+  await expect(detail.getByRole("heading", { name: /Nova/ })).toBeVisible();
+
+  // Proposals carries the Weaves state, and its way back restores it.
+  await page.getByRole("link", { name: /Review proposals/ }).click();
+  await expect(page).toHaveURL(/\/proposals\?from=/);
+  await page.getByRole("link", { name: "Back to weaves" }).click();
+  await expect(page).toHaveURL(/\/weaves\?weave=w-nova/);
+  await expect(detail.getByRole("heading", { name: /Nova/ })).toBeVisible();
+});
+
+test("the weave list toggle is named for the list and remembered", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the list toggle collapses the split, which phones do not show");
+  await mockWeaves(page);
+  await page.goto("/weaves");
+  const hide = page.getByRole("button", { name: "Hide weave list" });
+  await hide.click();
+  await expect(page.getByRole("button", { name: "Show weave list" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("region", { name: "Weaves", exact: true })).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Show weave list" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Weaves", exact: true })).toBeHidden();
+});

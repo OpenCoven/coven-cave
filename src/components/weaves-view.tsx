@@ -12,6 +12,8 @@ import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { pushHistoryUrl, replaceHistoryUrl } from "@/lib/history-url";
 import { Icon } from "@/lib/icon";
 import { ThreadPane } from "@/components/thread-pane";
 import {
@@ -50,6 +52,9 @@ import {
   msUntilStale,
   MIN_REVALIDATE_GAP_MS,
   withFreshness,
+  parseWeavesQuery,
+  weavesQuery,
+  type WeavesSelection,
   surfaceStateFromPayload,
   traceForTension,
   traceForWeave,
@@ -85,7 +90,10 @@ async function fetchSurface<T>(url: string, signal?: AbortSignal): Promise<Surfa
  * selection: it opens a Repair view and never a weave read, so nothing about
  * it can be mistaken for verified thread state (R12).
  */
-type Selection = { kind: "weave"; id: string } | { kind: "ward"; familiarId: string };
+type Selection = WeavesSelection;
+
+/** Remembered per device: an operator who hides the list wants it hidden next time. */
+const LIST_COLLAPSED_KEY = "cave:weaves:list-collapsed";
 
 type ResolvedSelection =
   | { kind: "weave"; weave: WeaveSummary }
@@ -93,6 +101,7 @@ type ResolvedSelection =
 
 export function WeavesView() {
   const { announce } = useAnnouncer();
+  const router = useRouter();
   // The rail as last read. `railState` below is the same read judged against
   // the clock, so it turns stale at staleAfter without waiting for a fetch.
   const [railRead, setRailRead] = useState<SurfaceState<WeaveListEntry[]>>({ kind: "loading" });
@@ -392,21 +401,93 @@ export function WeavesView() {
     [paneState],
   );
 
+  // URL state (#6746). Read once on mount and on Back/Forward; written as the
+  // operator chooses. A new weave, ward or thread is a new history entry, so
+  // Back retraces selections; scope and view changes replace the entry, so
+  // typing a search doesn't bury the previous page under keystrokes.
+  const applyUrl = useCallback(() => {
+    const parsed = parseWeavesQuery(window.location.search);
+    setChosen(parsed.selection);
+    setOpenThreadId(parsed.thread);
+    setScope(parsed.scope);
+    setMapAsList(parsed.view === "list");
+    setNarrowPane(parsed.selection ? "detail" : "list");
+    setTrace(null);
+    return parsed;
+  }, []);
+  // State, not a ref: writing must wait until the parsed URL has committed, or
+  // the first write would replace the link with the initial empty state.
+  const [urlReady, setUrlReady] = useState(false);
+  const written = useRef<{ selection: string; thread: string | null } | null>(null);
+  useEffect(() => {
+    const parsed = applyUrl();
+    written.current = { selection: JSON.stringify(parsed.selection), thread: parsed.thread };
+    try {
+      setCollapsed(window.localStorage.getItem(LIST_COLLAPSED_KEY) === "1");
+    } catch {
+      // Storage unavailable: start expanded.
+    }
+    setUrlReady(true);
+    const onPop = () => {
+      const next = applyUrl();
+      written.current = { selection: JSON.stringify(next.selection), thread: next.thread };
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [applyUrl]);
+
+  // The query this page writes, shared with Proposals so its way back lands on
+  // the same weave and thread. Only an explicit choice is written: the default
+  // selection is derived, so a bare /weaves keeps following the worst row.
+  const urlState = useMemo(
+    () => ({
+      selection: chosen,
+      thread: chosen?.kind === "weave" ? openThreadId : null,
+      scope,
+      view: mapAsList ? ("list" as const) : ("map" as const),
+    }),
+    [chosen, openThreadId, scope, mapAsList],
+  );
+  const query = weavesQuery(urlState);
+  useEffect(() => {
+    if (!urlReady) return;
+    if (query === window.location.search || (query === "" && window.location.search === "")) return;
+    const url = `${window.location.pathname}${query}${window.location.hash}`;
+    const key = { selection: JSON.stringify(urlState.selection), thread: urlState.thread };
+    const moved =
+      written.current !== null &&
+      (written.current.selection !== key.selection || written.current.thread !== key.thread);
+    written.current = key;
+    if (moved) pushHistoryUrl(url);
+    else replaceHistoryUrl(url);
+  }, [query, urlState, urlReady]);
+
   const openProposal = useCallback(
     (threadId: string) => {
       const proposalId = stagedByThread.get(threadId);
       if (!proposalId) return;
-      window.location.href = `/proposals?proposal=${encodeURIComponent(proposalId)}`;
+      const from = query ? `&from=${encodeURIComponent(query)}` : "";
+      router.push(`/proposals?proposal=${encodeURIComponent(proposalId)}${from}`);
     },
-    [stagedByThread],
+    [stagedByThread, query, router],
   );
 
   const header = (
     <ThreadsHeader
       surface="weaves"
+      proposalsHref={query ? `/proposals?from=${encodeURIComponent(query)}` : "/proposals"}
       pendingCount={pendingCount}
       listCollapsed={collapsed}
-      onToggleList={() => setCollapsed((value) => !value)}
+      onToggleList={() =>
+        setCollapsed((value) => {
+          try {
+            window.localStorage.setItem(LIST_COLLAPSED_KEY, value ? "0" : "1");
+          } catch {
+            // Storage unavailable: the toggle still works for this visit.
+          }
+          return !value;
+        })
+      }
       actions={
         railState.kind === "ready" ? (
           <span className="wv-head__refresh">
@@ -637,7 +718,12 @@ export function WeavesView() {
                     stagedThreadIds={stagedThreadIds}
                     knownProposalIds={knownProposalIds}
                     auditByThread={weaveAudit}
-                    onToggleThread={(id) => setOpenThreadId(id === openThreadId ? null : id)}
+                    onToggleThread={(id) => {
+                      // Opening a thread on the default weave makes that weave an
+                      // explicit choice, so the thread can be written to the URL.
+                      if (chosen === null && selected) setChosen({ kind: "weave", id: selected.id });
+                      setOpenThreadId(id === openThreadId ? null : id);
+                    }}
                     onTraceThread={onTraceThread}
                     onOpenProposal={openProposal}
                   />
