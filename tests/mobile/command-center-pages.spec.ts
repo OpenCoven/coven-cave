@@ -114,6 +114,9 @@ test.describe("mobile command center pages", () => {
         labels,
         search: {
           inputWidth: input.getBoundingClientRect().width,
+          collapsed: style.opacity === "0",
+          // A tap in the middle of the field must land on the input itself.
+          tapTarget: document.elementFromPoint(form.left + form.width / 2, form.top + form.height / 2) === input,
           placeholderWidth: context.measureText(input.placeholder).width,
           formWidth: Math.round(form.width),
           formHeight: Math.round(form.height),
@@ -129,8 +132,8 @@ test.describe("mobile command center pages", () => {
         expect(label.tabHeight, `${where}: "${label.text}" keeps its touch target`).toBeGreaterThanOrEqual(44);
       }
       // Either the placeholder fits, or the field has collapsed to its icon.
-      const collapsed = search.inputWidth <= 1;
-      if (!collapsed) expect(search.inputWidth, `${where}: placeholder fits`).toBeGreaterThanOrEqual(Math.ceil(search.placeholderWidth));
+      if (!search.collapsed) expect(search.inputWidth, `${where}: placeholder fits`).toBeGreaterThanOrEqual(Math.ceil(search.placeholderWidth));
+      expect(search.tapTarget, `${where}: a tap on the field reaches its input`).toBe(true);
       expect(search.formHeight, `${where}: search keeps its touch target`).toBeGreaterThanOrEqual(44);
       expect(search.formWidth, `${where}: search keeps its touch target`).toBeGreaterThanOrEqual(44);
     };
@@ -143,8 +146,8 @@ test.describe("mobile command center pages", () => {
     await expect(tabs.getByRole("tab", { name: "Calendar", exact: true })).toHaveAttribute("aria-selected", "true");
     await expectFits("Calendar");
 
-    // The collapsed field still opens search.
-    await page.locator(".top-bar__search").click();
+    // Tapping the field, collapsed or not, opens search.
+    await page.getByRole("searchbox", { name: "Search Cave", exact: true }).click();
     await expect(page.getByRole("dialog").first()).toBeVisible();
   });
 
