@@ -191,6 +191,10 @@ export function surfaceStateFromPayload<T>(payload: unknown, now: Date = new Dat
     // R8: an unverified success is a contract violation — blocked.
     return { kind: "blocked", why: "meta-missing", message: blockedMessage("meta-missing"), meta };
   }
+  return { kind: "ready", data: envelope.data, meta, banners: bannersFor(meta, now) };
+}
+
+function bannersFor(meta: ThreadsMeta, now: Date): SurfaceBanner[] {
   const banners: SurfaceBanner[] = [];
   if (meta.adapter === "fixtures") {
     banners.push({
@@ -204,7 +208,60 @@ export function surfaceStateFromPayload<T>(payload: unknown, now: Date = new Dat
       message: "This view is past its freshness window — showing last-known state.",
     });
   }
-  return { kind: "ready", data: envelope.data, meta, banners };
+  return banners;
+}
+
+// ---------------------------------------------------------------------------
+// Freshness over time (#6745). A response is judged fresh when it arrives,
+// but a page left open keeps showing it. These re-judge it against the clock
+// so the stale banner (R9) appears at staleAfter without waiting for another
+// fetch, and so the view knows when to read again.
+
+/** Re-derive a ready state's banners at `now`. Loading and blocked pass through. */
+export function withFreshness<T>(state: SurfaceState<T>, now: Date): SurfaceState<T> {
+  if (state.kind !== "ready") return state;
+  const banners = bannersFor(state.meta, now);
+  const same =
+    banners.length === state.banners.length &&
+    banners.every((banner, i) => banner.kind === state.banners[i]?.kind);
+  return same ? state : { ...state, banners };
+}
+
+/** Milliseconds until a ready state goes stale; 0 once it has; null when not ready. */
+export function msUntilStale(state: SurfaceState<unknown>, now: Date): number | null {
+  if (state.kind !== "ready") return null;
+  const staleAfter = Date.parse(state.meta.staleAfter);
+  if (!Number.isFinite(staleAfter)) return 0;
+  return Math.max(staleAfter - now.getTime(), 0);
+}
+
+/** A verified read older than this is re-read even inside its freshness window. */
+export const REVALIDATE_INTERVAL_MS = 60_000;
+
+/**
+ * Background reads never come closer together than this, even when a source
+ * answers with a state that is already stale — that must show the stale
+ * banner, not turn the page into a polling loop.
+ */
+export const MIN_REVALIDATE_GAP_MS = 5_000;
+
+/**
+ * Whether to read again in the background: only for a page someone can see,
+ * only after a first read settled, never while one is already in flight, and
+ * then when the state has gone stale or the interval has passed.
+ */
+export function shouldRevalidate(input: {
+  state: SurfaceState<unknown>;
+  now: Date;
+  lastAttemptAt: number;
+  visible: boolean;
+  inFlight: boolean;
+}): boolean {
+  if (!input.visible || input.inFlight || input.state.kind === "loading") return false;
+  const sinceLast = input.now.getTime() - input.lastAttemptAt;
+  if (sinceLast < MIN_REVALIDATE_GAP_MS) return false;
+  if (sinceLast >= REVALIDATE_INTERVAL_MS) return true;
+  return msUntilStale(input.state, input.now) === 0;
 }
 
 /** Approvals and other decisions are disabled whenever the surface cannot verify freshly (R3/R5/R9). */

@@ -28,8 +28,15 @@ assert.match(rail, /quiet=\{weaveStatus\(weave\) === "healthy"\}/, "quiet derive
 assert.match(rail, /onTrace/, "pill exposes a trace callback");
 assert.match(rail, /Trace to source/, "trace affordance is labeled");
 // evidence-first metadata rendered on the surface
-assert.match(rail, /meta\.sourceCursor/, "rail shows the source cursor");
-assert.match(rail, /meta\.observedAt/, "rail shows the observation time");
+// #6745: the footer says how old the observation is; the exact time and the
+// source cursor live in every trace, where they are read in full.
+assert.match(rail, /<RelativeTime iso=\{meta\.observedAt\} now=\{now\}/, "rail shows the observation age");
+assert.match(chrome, /cursor \{trace\.source\.cursor\} · observed \{trace\.source\.observedAt\}/, "the trace carries the cursor and exact time");
+// freshness is judged against the clock, not only when a read lands
+assert.match(view, /withFreshness\(railRead, new Date\(now\)\)/, "the rail turns stale at staleAfter without a fetch");
+assert.match(view, /shouldRevalidate\(\{/, "background reads go through the view-model guard");
+assert.match(view, /new AbortController\(\)/, "superseded reads are aborted, not just ignored");
+assert.match(view, /"Weaves refreshed\."/, "a manual refresh is announced");
 // referent-bound vocabulary: weave counts threads, never conversations
 assert.match(rail, /thread\{weave\.threadCount === 1 \? "" : "s"\}/, "rail counts threads");
 assert.match(rail, /read-only until repair/, "degraded surfaces render the read-only rule");
