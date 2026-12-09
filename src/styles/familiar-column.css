@@ -67,7 +67,10 @@
   height: var(--familiar-column-avatar);
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  /* The same corner every familiar avatar uses (FamiliarAvatar's default),
+     so the column follows Settings → Appearance → Corner radius. The ring is
+     a box-shadow, so it takes this shape too. */
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -125,7 +128,7 @@
 .familiar-column__avatar {
   width: var(--familiar-column-avatar);
   height: var(--familiar-column-avatar);
-  border-radius: 50%;
+  border-radius: var(--radius-control);
 }
 
 @media (prefers-reduced-motion: reduce) {
