@@ -11,7 +11,8 @@ edit before sending. They come from three places, merged by id (later wins):
 1. **Built-ins** — `src/lib/prompt-defaults.ts`, always present, even offline.
 2. **Marketplace prompt packs** — `marketplace/plugins/<pack>/prompts/*.md`,
    resolved at scan time once the pack is tracked-installed (install is
-   track-only; the files ship in the repo).
+   track-only; Cave downloads the pack's verified payload on first use and
+   reuses the cache offline).
 3. **Your own templates** — `~/.coven/prompts/*.md`, saved from the app.
 
 Merge precedence is **user > pack > built-in**, so you can retune a shipped
