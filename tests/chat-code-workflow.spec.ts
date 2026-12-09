@@ -5,6 +5,7 @@ import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { catalogForRuntime, runtimeModelInventoryScope } from "../src/lib/runtime-models";
 import { chatComposerDraftKey } from "../src/lib/use-composer-draft";
 import { installCompletedFirstUse } from "./fixtures/first-use";
+import { waitForChangesListResponse } from "./fixtures/coding-workbench";
 
 const ISO = "2026-08-11T05:00:00.000Z";
 const PROJECT_ROOT = "/repo/alpha";
@@ -731,17 +732,6 @@ function expectBoundsNear(actual: Bounds, expected: Bounds, tolerance = 1) {
   }
 }
 
-function waitForChangesListResponse(page: Page, projectRoot: string) {
-  return page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return url.pathname === "/api/changes" &&
-      url.searchParams.get("projectRoot") === projectRoot &&
-      !url.searchParams.has("path") &&
-      !url.searchParams.has("checkpoints") &&
-      !url.searchParams.has("branches");
-  });
-}
-
 async function finishAnimations(page: Page, selector: string) {
   await page.locator(selector).first().evaluate(async (element) => {
     await Promise.all(
@@ -891,7 +881,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await setTheme(page, "coven", "light");
   await capture(page, testInfo, "02-wide-light-chat");
 
-  await setTheme(page, "tide", "dark");
+  await setTheme(page, "claymorphism", "dark");
   await capture(page, testInfo, "03-wide-tide-chat");
 
   await setTheme(page, "coven", "dark");

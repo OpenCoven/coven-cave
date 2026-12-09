@@ -76,7 +76,7 @@ test("Connect uses the failed runtime and reaps its temporary terminal", async (
   expect(sends[1].prompt).toBe(sends[0].prompt);
 });
 
-for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
   test(`Vault recovery keeps Chat mounted in ${theme}/${mode}`, async ({ page }, testInfo) => {
     const { chat, sends } = await setup(page, true);
     await page.evaluate(([theme, mode]) => {

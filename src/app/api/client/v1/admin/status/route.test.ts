@@ -1,3 +1,4 @@
+import { captureTestEnv } from "../../../../../../lib/testing/capture-test-env.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -20,20 +21,12 @@ const ENV_KEYS = [
   WAIVER_ENV,
   WAIVER_REASON_ENV,
 ] as const;
-const originalEnv = new Map(ENV_KEYS.map((key) => [key, process.env[key]]));
+const restoreEnv = captureTestEnv(...ENV_KEYS);
 
 function setEnv(values: Partial<Record<(typeof ENV_KEYS)[number], string>>): void {
   for (const key of ENV_KEYS) delete process.env[key];
   for (const [key, value] of Object.entries(values)) {
     if (value !== undefined) process.env[key] = value;
-  }
-}
-
-function restoreEnv(): void {
-  for (const key of ENV_KEYS) {
-    const value = originalEnv.get(key);
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
   }
 }
 

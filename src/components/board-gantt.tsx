@@ -1,5 +1,6 @@
 "use client";
 
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DisclosureList } from "@/components/ui/disclosure";
@@ -164,12 +165,7 @@ export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelec
   // timeline can be narrowed (e.g. only Blocked) or de-cluttered (hide Done).
   const [hiddenCats, setHiddenCats] = useState<Set<GanttCategory>>(() => new Set());
   const toggleCat = (cat: GanttCategory) =>
-    setHiddenCats((prev) => {
-      const next = new Set(prev);
-      if (next.has(cat)) next.delete(cat);
-      else next.add(cat);
-      return next;
-    });
+    setHiddenCats((prev) => toggleSetMember(prev, cat));
   // Drag an undated task from the tray onto the timeline to schedule it. dropDay
   // is the day-offset under the cursor while dragging (drives a drop-hint line).
   const [dropDay, setDropDay] = useState<number | null>(null);

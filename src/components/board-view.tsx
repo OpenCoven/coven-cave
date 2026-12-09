@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { SurfaceFocusButton } from "@/components/ui/surface-focus";
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
@@ -16,10 +17,12 @@ import { useCaveEventPlane } from "@/lib/use-cave-event-plane";
 import { noteCaveEventPollAvoided } from "@/lib/cave-event-plane-client";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 import { Icon } from "@/lib/icon";
+import { useSlashSearchShortcut } from "@/lib/use-slash-search-shortcut";
 import { type Card, type CardStatus, type CardPriority, STATUSES, PRIORITIES } from "@/lib/cave-board-types";
 import { boardProjectKey, boardProjectLabel, compareBoardProjectSections, defaultNewTaskStatus } from "@/lib/board-sections";
 import { cardMatchesBoardSearch } from "@/lib/board-search";
 import { arrayContentEqual } from "@/lib/array-content-equal";
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import { applyCardOps, hasCardOps, type CardPatch } from "@/lib/board-card-ops";
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -212,8 +215,7 @@ export function BoardView({
     })();
   }, [pendingBridgeStart, sessions]);
 
-  // "Clear done" flow: an inline confirm gate, and a transient undo banner that
-  // snapshots the cleared cards so they can be re-created via POST.
+  // Pause refresh while confirming a column clear. Undo restores the stored cards.
   const [clearConfirm, setClearConfirm] = useState(false);
   const [clearedBanner, setClearedBanner] = useState<{ snapshot: Card[] } | null>(null);
   // Transient undo for a gantt drag/drop reschedule — snapshots the prior dates
@@ -221,6 +223,7 @@ export function BoardView({
   // Async CRUD results are announced for AT: the visual toasts/banners are
   // aria-silent, and only kanban's drag flow had an announcer before.
   const { announce } = useAnnouncer();
+  const confirm = useConfirm();
   const [rescheduleUndo, setRescheduleUndo] = useState<{ id: string; title: string; prev: Partial<Card> } | null>(null);
   // Card that just moved to Done — drives the kanban's one-shot reward flare,
   // then clears so a re-render can't replay it.
@@ -291,21 +294,7 @@ export function BoardView({
   // Abort any in-flight load when the board unmounts.
   useEffect(() => () => loadCtlRef.current?.abort(), []);
 
-  // "/" jumps to the task search (GitHub-style) while the board is shown,
-  // unless the user is already typing in a field or holding a modifier.
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      const el = searchRef.current;
-      if (!el) return;
-      e.preventDefault();
-      el.focus();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  useSlashSearchShortcut(searchRef);
   // The command palette can switch the board view directly (e.g. "Tasks: Gantt
   // timeline"); honor it live when the board is already mounted.
   useEffect(() => {
@@ -429,10 +418,6 @@ export function BoardView({
     );
   }, [cards, familiarsById, searchQuery, activeFamiliarId, scopeFamiliarIds, deletePending, excludedStatus, excludedProject]);
 
-  // Done cards in the CURRENT scope (the filtered set the user is viewing) —
-  // the exact set "Clear done" operates on.
-  const doneCards = useMemo(() => filtered.filter((c) => c.status === "done"), [filtered]);
-
   // ── Toolbar filter dropdown options ─────────────────────────────────────────
   // The menu narrows by the dimension the board is grouped by (status by
   // default, project when grouping by project). Project options are the distinct
@@ -461,22 +446,14 @@ export function BoardView({
   }, []);
   const newTaskStatus = defaultNewTaskStatus(STATUSES, excludedStatus);
   const newTaskAction = {
-    id: "new-task", label: "New task", placement: "primary", icon: "ph:plus",
+    id: "new-task", label: "New task", placement: "primary", icon: "ph:list-plus", iconOnly: true,
     onSelect: () => { setModalDefaultStatus(newTaskStatus); setModalOpen(true); },
   } as const;
   const toggleStatusFilter = useCallback((id: CardStatus) => {
-    setExcludedStatus((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
+    setExcludedStatus((prev) => toggleSetMember(prev, id));
   }, []);
   const toggleProjectFilter = useCallback((id: string) => {
-    setExcludedProject((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
+    setExcludedProject((prev) => toggleSetMember(prev, id));
   }, []);
 
   // The undo banner is transient — auto-dismiss ~5s after a clear.
@@ -650,7 +627,7 @@ export function BoardView({
       if (rewardClearRef.current) clearTimeout(rewardClearRef.current);
       rewardClearRef.current = setTimeout(() => setRewardCardId(null), 900);
     }
-    // Return the patch promise so bulkMove's Promise.all actually waits for
+    // Return the patch promise so the bulk edit actually waits for
     // the batch — bulkBusy used to clear while the PATCHes were still in
     // flight (cave-381s). Fire-and-forget callers are unaffected.
     return patchCard(id, patch);
@@ -745,7 +722,9 @@ export function BoardView({
 
   const removeCard = async (id: string) => {
     const card = cards.find((c) => c.id === id);
-    if (card) deleteCards([card]);
+    if (!card) return;
+    if (id === workCardId) setWorkCardId(null);
+    deleteCards([card]);
   };
 
   // ── Bulk select (kanban + table) ────────────────────────────────────────────
@@ -768,32 +747,19 @@ export function BoardView({
     [cards],
   );
 
-  const bulkMove = async (status: CardStatus) => {
-    const ids = selectedCards().map((c) => c.id);
-    if (ids.length === 0) { cardSelect.exit(); return; }
-    setBulkBusy(true);
-    await Promise.all(ids.map((id) => moveCardToStatus(id, status)));
-    setBulkBusy(false);
+  const runBulkEdit = async (update: (id: string) => Promise<boolean>) => {
+    const selection = selectedCards();
+    if (selection.length > 0) {
+      setBulkBusy(true);
+      await Promise.all(selection.map(({ id }) => update(id)));
+      setBulkBusy(false);
+    }
     cardSelect.exit();
   };
 
-  const bulkAssign = async (familiarId: string) => {
-    const ids = selectedCards().map((c) => c.id);
-    if (ids.length === 0) { cardSelect.exit(); return; }
-    setBulkBusy(true);
-    await Promise.all(ids.map((id) => patchCard(id, { familiarId })));
-    setBulkBusy(false);
-    cardSelect.exit();
-  };
-
-  const bulkSetPriority = async (priority: CardPriority) => {
-    const ids = selectedCards().map((c) => c.id);
-    if (ids.length === 0) { cardSelect.exit(); return; }
-    setBulkBusy(true);
-    await Promise.all(ids.map((id) => patchCard(id, { priority })));
-    setBulkBusy(false);
-    cardSelect.exit();
-  };
+  const bulkMove = (status: CardStatus) => runBulkEdit((id) => moveCardToStatus(id, status));
+  const bulkAssign = (familiarId: string) => runBulkEdit((id) => patchCard(id, { familiarId }));
+  const bulkSetPriority = (priority: CardPriority) => runBulkEdit((id) => patchCard(id, { priority }));
 
   // Add one label to every selected card (skip cards that already have it).
   const bulkAddLabel = async (raw: string) => {
@@ -827,10 +793,22 @@ export function BoardView({
     urgent: "Urgent", high: "High", medium: "Medium", low: "Low",
   };
 
-  const handleClearDone = async () => {
-    const snapshot = doneCards;
-    setClearConfirm(false);
+  const handleClearDone = async (columnCards: Card[]) => {
+    const snapshot = columnCards.filter(card => card.status === "done");
     if (snapshot.length === 0) return;
+    setClearConfirm(true);
+    let approved;
+    try {
+      approved = await confirm({
+        title: `Clear ${snapshot.length} completed ${snapshot.length === 1 ? "task" : "tasks"}?`,
+        body: "Only the tasks shown in this Done column will be removed. You can undo this briefly.",
+        confirmLabel: "Clear done",
+        danger: true,
+      });
+    } finally {
+      setClearConfirm(false);
+    }
+    if (!approved) return;
     const ids = new Set(snapshot.map((c) => c.id));
     invalidateSurfaceResources("board:cards");
     // Optimistic remove + drop selection if it pointed at a cleared card.
@@ -985,7 +963,9 @@ export function BoardView({
         // the server's "in project settings" copy.
         const message = folderProjectId
           ? confirmFolderInPlaceMessage(chatProjectById(folderProjectId, projects)?.name)
-          : json.error ?? "failed to open task work";
+          : json.code === "project_access_denied" && card?.projectId
+            ? "This familiar cannot access the project. Choose an authorized familiar or restore its grant in project settings."
+            : json.error ?? "Couldn’t open task work. Review the task’s project and familiar, then retry.";
         setChatLinkFolderConfirm(folderProjectId ? { message, projectId: folderProjectId } : null);
         // A refusal can record what the task now waits on (#6562); show it
         // without waiting for a board reload, which the open drawer defers.
@@ -1021,12 +1001,7 @@ export function BoardView({
     // a grant revoked after the session was created cannot be reopened from
     // the Board without a fresh authorization check. Unscoped legacy cards
     // have no project boundary to revalidate and can keep the direct path.
-    const openLinkedSessionDirectly = (sessionId: string) => {
-      if (isMobile) {
-        const linkedSession = sessions.find((session) => session.id === sessionId);
-        onJumpToSession?.(sessionId, linkedSession?.familiarId ?? card.familiarId ?? null);
-        return;
-      }
+    const showTaskConversation = () => {
       setSelectedCardId(null);
       pendingWorkFocusIdRef.current = id;
       setWorkCardId(id);
@@ -1038,11 +1013,11 @@ export function BoardView({
     // since, a busy start), the task opens directly, as it did before.
     const reservedUnscoped = unscopedSession !== null && card.nativeSessionId === unscopedSession;
     if (unscopedSession && !reservedUnscoped) {
-      openLinkedSessionDirectly(unscopedSession);
+      showTaskConversation();
       return;
     }
     if (unscopedSession && !card.cwd) {
-      openLinkedSessionDirectly(unscopedSession);
+      showTaskConversation();
       return;
     }
 
@@ -1052,23 +1027,14 @@ export function BoardView({
       setChatLinkError(null);
       setChatLinkErrorCardId(null);
       setChatLinkFolderConfirm(null);
-      openLinkedSessionDirectly(unscopedSession);
+      showTaskConversation();
       return;
     }
     if (!started) return;
     if (started.bridge === "native-chat" && started.initialPrompt) {
       setPendingBridgeStart({ cardId: id, sessionId: started.sessionId, initialPrompt: started.initialPrompt, initialModelOverride: started.initialModelOverride });
     }
-    // Native Chat needs TaskWorkCockpit to hand the first prompt to ChatView.
-    // Jumping straight to the mobile session view would discard that one-shot
-    // handoff before a local conversation exists.
-    if (isMobile && started.bridge !== "native-chat") {
-      onJumpToSession?.(started.sessionId, started.familiarId);
-      return;
-    }
-    setSelectedCardId(null);
-    pendingWorkFocusIdRef.current = id;
-    setWorkCardId(id);
+    showTaskConversation();
   };
 
   // Honour `#work-<id>`: Chat's start page and the GitHub view send a native
@@ -1195,41 +1161,70 @@ export function BoardView({
     ? familiars.find((familiar) => familiar.id === (workSession?.familiarId ?? workCard.familiarId)) ?? null
     : null;
 
+  const inspector = selectedCard && (
+    <BoardInspector
+      // Remount per card: the drawer's title/notes are uncontrolled
+      // (defaultValue + save-on-blur), so switching cards while open must
+      // reset them — otherwise a blur writes card A's text onto card B.
+      key={selectedCard.id}
+      card={selectedCard} familiars={familiars} sessions={sessions} projects={projects}
+      onClose={() => setSelectedCardId(null)}
+      onPatch={patchCard}
+      onMoveStatus={moveCardToStatus}
+      onDelete={removeCard}
+      onCardReplaced={(next) => setCards((prev) => prev.map((c) => (c.id === next.id ? next : c)))}
+      onOpenTaskWork={openTaskWork}
+      onOpenUrl={onOpenUrl}
+      chatLinking={chatLinkingId === selectedCard.id}
+      chatLinkError={chatLinkingId === null && chatLinkErrorCardId === selectedCard.id ? chatLinkError : null}
+      onConfirmFolder={
+        chatLinkConfirmsFolder && chatLinkErrorCardId === selectedCard.id
+          ? confirmTaskFolderAndRetry
+          : undefined
+      }
+      confirmingFolder={confirmingTaskFolder}
+      onUseHarnessFix={
+        chatLinkErrorCardId === selectedCard.id ? useHarnessForTaskChat : undefined
+      }
+    />
+  );
+
   if (workCard) {
     return (
-      <TaskWorkCockpit
-        card={workCard}
-        familiar={workFamiliar}
-        sessions={sessions}
-        daemonRunning={daemonRunning}
-        onClose={() => setWorkCardId(null)}
-        onOpenDetails={() => {
-          pendingWorkFocusIdRef.current = null;
-          setWorkCardId(null);
-          setSelectedCardId(workCard.id);
-        }}
-        onRefreshSessions={onSessionsChanged}
-        onSessionsDeleted={onSessionsDeleted}
-        onSessionDeleted={() => {
-          setCards((previous) => previous.map((card) =>
-            card.id === workCard.id ? { ...card, sessionId: null } : card));
-          setWorkCardId(null);
-        }}
-        onUnlinkSession={() => patchCard(workCard.id, { sessionId: null })}
-        initialPrompt={
-          pendingBridgeStart?.cardId === workCard.id && pendingBridgeStart.sessionId === workCard.sessionId
-            ? pendingBridgeStart.initialPrompt
-            : null
-        }
-        initialModelOverride={
-          pendingBridgeStart?.cardId === workCard.id && pendingBridgeStart.sessionId === workCard.sessionId
-            ? pendingBridgeStart.initialModelOverride
-            : undefined
-        }
-        onSlashCommand={onSlashFromChat}
-        onOpenOnboarding={onOpenOnboarding}
-        onOpenUrl={onOpenUrl}
-      />
+      <>
+        <TaskWorkCockpit
+          key={workCard.id}
+          statusLabel={STATUS_TOOLBAR_LABELS[workCard.status]}
+          card={workCard}
+          familiar={workFamiliar}
+          sessions={sessions}
+          daemonRunning={daemonRunning}
+          onClose={() => setWorkCardId(null)}
+          onOpenDetails={() => setSelectedCardId(workCard.id)}
+          onRefreshSessions={onSessionsChanged}
+          onSessionsDeleted={onSessionsDeleted}
+          onSessionDeleted={() => {
+            setCards((previous) => previous.map((card) =>
+              card.id === workCard.id ? { ...card, sessionId: null } : card));
+            setWorkCardId(null);
+          }}
+          onUnlinkSession={() => patchCard(workCard.id, { sessionId: null })}
+          initialPrompt={
+            pendingBridgeStart?.cardId === workCard.id && pendingBridgeStart.sessionId === workCard.sessionId
+              ? pendingBridgeStart.initialPrompt
+              : null
+          }
+          initialModelOverride={
+            pendingBridgeStart?.cardId === workCard.id && pendingBridgeStart.sessionId === workCard.sessionId
+              ? pendingBridgeStart.initialModelOverride
+              : undefined
+          }
+          onSlashCommand={onSlashFromChat}
+          onOpenOnboarding={onOpenOnboarding}
+          onOpenUrl={onOpenUrl}
+        />
+        {inspector}
+      </>
     );
   }
 
@@ -1238,6 +1233,19 @@ export function BoardView({
       <SurfaceToolbar
         title="Tasks"
         className="board-header"
+        navigation={queueSlot ? (
+          <PageTabs
+            className="board-header-tabs"
+            ariaLabel="Tasks tabs"
+            idPrefix="tasks"
+            value={activeTab}
+            onChange={selectActiveTab}
+            items={[
+              { id: "tasks" as const, label: "Tasks" },
+              { id: "queue" as const, label: "Queue" },
+            ]}
+          />
+        ) : null}
         search={activeTab === "tasks" ? (
           <BoardTokenSearch
             value={searchQuery}
@@ -1249,20 +1257,6 @@ export function BoardView({
         ) : undefined}
         filters={(
           <>
-            {queueSlot ? (
-              <PageTabs
-                className="board-header-tabs"
-
-                ariaLabel="Tasks tabs"
-                idPrefix="tasks"
-                value={activeTab}
-                onChange={selectActiveTab}
-                items={[
-                  { id: "tasks" as const, label: "Tasks" },
-                  { id: "queue" as const, label: "Queue" },
-                ]}
-              />
-            ) : null}
             {activeTab === "tasks" ? (
               <>
           {/* Grouping drives status columns (kanban) / status rows (table) when
@@ -1336,20 +1330,20 @@ export function BoardView({
           {/* Kanban/Table toggle — hidden on phones; BoardCardStack
               replaces both at <768px (see render branch below). */}
           <div className="board-view-toggle hidden md:flex" role="group" aria-label="Tasks view mode">
-            <button type="button" aria-label="Kanban view"
+            <button type="button" aria-label="Kanban view" title="Kanban view" aria-pressed={viewMode === "kanban"}
               className={`board-view-toggle-btn${viewMode === "kanban" ? " board-view-toggle-btn--active" : ""}`}
               onClick={() => setViewMode("kanban")}>
               <Icon name="ph:columns" width={14} />
             </button>
-            <button type="button" aria-label="Table view"
+            <button type="button" aria-label="Table view" title="Table view" aria-pressed={viewMode === "table"}
               className={`board-view-toggle-btn${viewMode === "table" ? " board-view-toggle-btn--active" : ""}`}
               onClick={() => setViewMode("table")}>
               <Icon name="ph:rows" width={14} />
             </button>
-            <button type="button" aria-label="Timeline view"
+            <button type="button" aria-label="Timeline view" title="Timeline view" aria-pressed={viewMode === "gantt"}
               className={`board-view-toggle-btn${viewMode === "gantt" ? " board-view-toggle-btn--active" : ""}`}
               onClick={() => setViewMode("gantt")}>
-              <Icon name="ph:chart-bar-bold" width={14} />
+              <Icon name="ph:chart-bar" width={14} />
             </button>
           </div>
 
@@ -1366,27 +1360,6 @@ export function BoardView({
             onSelectAll={clearFilters}
             hiddenCount={filterCount}
           />
-          {clearConfirm ? (
-            <div className="board-clear-confirm" role="group" aria-label="Confirm clear done tasks">
-              <CovenButton
-                variant="destructive"
-                density="compact"
-                type="button"
-                onClick={() => void handleClearDone()}
-              >
-                <Icon name="ph:trash" width={13} />
-                Clear {doneCards.length} done
-              </CovenButton>
-              <CovenButton
-                variant="outline"
-                density="compact"
-                type="button"
-                onClick={() => setClearConfirm(false)}
-              >
-                Cancel
-              </CovenButton>
-            </div>
-          ) : null}
           {toolbarDeleteConfirm && hasSelection ? (
             <div className="board-icon-wrap">
               <div className="board-confirm-scrim" onClick={() => setToolbarDeleteConfirm(false)} />
@@ -1411,26 +1384,13 @@ export function BoardView({
             id: "select-tasks",
             label: cardSelect.selectMode ? "Stop selecting" : "Select tasks",
             placement: "visible" as const,
-            icon: "ph:check-square" as const,
+            icon: "ph:check" as const,
+            iconOnly: true,
+            outlined: true,
             active: cardSelect.selectMode,
             onSelect: () => cardSelect.setSelectMode(!cardSelect.selectMode),
           }] : []),
-          {
-            id: "clear-or-delete-tasks",
-            label: cardSelect.selectMode ? "Delete selected" : "Clear done",
-            placement: "overflow",
-            icon: "ph:trash",
-            disabled: cardSelect.selectMode ? !hasSelection : doneCards.length === 0,
-            onSelect: () => {
-              if (cardSelect.selectMode) {
-                if (hasSelection) setToolbarDeleteConfirm(true);
-              } else if (doneCards.length > 0) {
-                setClearConfirm(true);
-              }
-            },
-          },
         ] : [newTaskAction]}
-        overflowAriaLabel="More task actions"
       />
 
       {activeTab === "queue" && queueSlot ? (
@@ -1637,7 +1597,7 @@ export function BoardView({
               <button
                 type="button"
                 disabled={bulkBusy || cardSelect.selectedCount === 0}
-                onClick={() => void bulkDelete()}
+                onClick={() => setToolbarDeleteConfirm(true)}
                 className="focus-ring h-6 box-border inline-flex items-center gap-1 rounded border border-[var(--color-danger)]/50 bg-[var(--color-danger)]/10 px-1.5 text-[length:var(--text-xs)] text-[var(--color-danger)] hover:bg-[var(--color-danger)]/15 disabled:opacity-50"
               >
                 <Icon name="ph:trash-bold" width={11} aria-hidden />
@@ -1671,7 +1631,7 @@ export function BoardView({
                 onClick={() => { setModalDefaultStatus("backlog"); setModalOpen(true); }}
                 className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--accent-presence)] px-3 text-[length:var(--text-sm)] font-medium text-[var(--accent-presence-foreground)] transition-opacity hover:opacity-85"
               >
-                <Icon name="ph:plus-bold" width={12} />
+                <Icon name="ph:list-plus" width={12} />
                 New task
               </button>
             </div>
@@ -1719,7 +1679,7 @@ export function BoardView({
                 subtitle="Switch scope from the familiar menu, or add a task for this one."
                 actions={
                   <Button
-                    leadingIcon="ph:plus"
+                    leadingIcon="ph:list-plus"
                     onClick={() => { setModalDefaultStatus("backlog"); setModalOpen(true); }}
                   >
                     New task
@@ -1731,6 +1691,7 @@ export function BoardView({
         ) : isMobile ? (
           <BoardCardStack cards={filtered} familiars={familiars} sessions={sessions}
             hiddenStatuses={excludedStatus}
+            onClearDone={handleClearDone}
             selectedCardId={selectedCardId}
             onSelect={setSelectedCardId}
             onMoveStatus={moveCardToStatus}
@@ -1740,6 +1701,7 @@ export function BoardView({
         ) : viewMode === "kanban" ? (
           <BoardKanban cards={filtered} familiars={familiars} projects={projects} sessions={sessions}
             hiddenStatuses={excludedStatus}
+            onClearDone={handleClearDone}
             groupBy={effectiveGroupBy} selectedCardId={selectedCardId}
             onSelect={setSelectedCardId} onMoveStatus={moveCardToStatus}
             selectMode={cardSelect.selectMode} isSelected={cardSelect.isSelected} onToggleSelect={cardSelect.toggle}
@@ -1774,34 +1736,7 @@ export function BoardView({
         )}
       </div>
 
-      {/* Inspector drawer */}
-      {selectedCard && (
-        <BoardInspector
-          // Remount per card: the drawer's title/notes are uncontrolled
-          // (defaultValue + save-on-blur), so switching cards while open must
-          // reset them — otherwise a blur writes card A's text onto card B.
-          key={selectedCard.id}
-          card={selectedCard} familiars={familiars} sessions={sessions} projects={projects}
-          onClose={() => setSelectedCardId(null)}
-          onPatch={patchCard}
-          onMoveStatus={moveCardToStatus}
-          onDelete={removeCard}
-          onCardReplaced={(next) => setCards((prev) => prev.map((c) => (c.id === next.id ? next : c)))}
-          onOpenTaskWork={openTaskWork}
-          onOpenUrl={onOpenUrl}
-          chatLinking={chatLinkingId === selectedCard.id}
-          chatLinkError={chatLinkingId === null && !selectedCard.sessionId ? chatLinkError : null}
-          onConfirmFolder={
-            chatLinkConfirmsFolder && chatLinkErrorCardId === selectedCard.id
-              ? confirmTaskFolderAndRetry
-              : undefined
-          }
-          confirmingFolder={confirmingTaskFolder}
-          onUseHarnessFix={
-            chatLinkErrorCardId === selectedCard.id ? useHarnessForTaskChat : undefined
-          }
-        />
-      )}
+      {inspector}
 
       {deletePending ? (
         <UndoToast

@@ -522,34 +522,21 @@ export function parseTailscaleServeStatus(
   }
 }
 
-function normalizeServeHost(host: string) {
+function parseServeEndpoint(host: string) {
   const trimmed = host.trim();
   const candidate = /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;
   try {
-    const normalized = new URL(candidate).host;
-    return normalized.endsWith(":443") ? normalized.slice(0, -4) : normalized;
+    const url = new URL(candidate);
+    return { host: url.host.replace(/:443$/, ""), port: url.port || "443" };
   } catch {
-    return trimmed.endsWith(":443") ? trimmed.slice(0, -4) : trimmed;
+    return { host: trimmed.replace(/:443$/, ""), port: trimmed.match(/:(\d+)$/)?.[1] ?? "443" };
   }
 }
 
-function serveEndpointPort(host: string) {
-  const trimmed = host.trim();
-  const candidate = /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
-  try {
-    return new URL(candidate).port || "443";
-  } catch {
-    return trimmed.match(/:(\d+)$/)?.[1] ?? "443";
-  }
-}
-
-function serveRouteProtocol(status: TailscaleServeStatus, host: string) {
+function serveRouteProtocol(status: TailscaleServeStatus, host: string, port: string) {
   const scheme = host.match(/^([a-z][a-z\d+.-]*):\/\//i)?.[1].toLowerCase();
-  const port = serveEndpointPort(host);
   const tcp = status.TCP?.[port];
   if (tcp && typeof tcp === "object") {
     const isHttps = tcp.HTTPS === true;
@@ -854,6 +841,25 @@ export function serveRouteOwnedByBackend(status: unknown, backendUrl: string): b
   const backends = enumerateServeProxyBackends(status, backendUrl);
   return backends.length > 0
     && backends.every((backend) => backend.kind === "loopback" && backend.target === desired);
+}
+
+export async function probeLoopbackBackend(target: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1200);
+  try {
+    await fetch(new URL("/api/familiars", target), {
+      headers: { accept: "application/json" },
+      redirect: "manual",
+      signal: controller.signal,
+    });
+    // Any HTTP response proves that a different instance is alive. In
+    // particular, 401/403 are healthy credential boundaries, not stale routes.
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function assessServeOwnership(
@@ -1383,8 +1389,9 @@ function inspectServeRoutes(status: unknown, backendUrl: string): ServeRouteInsp
       if (!handler?.Proxy || normalizeProxyTarget(handler.Proxy) !== wantTarget) continue;
       const normalizedPath = path.startsWith("/") ? path : `/${path}`;
       const suffix = normalizedPath === "/" ? "/" : normalizedPath;
-      if (serveRouteProtocol(typedStatus ?? {}, host) === "https") {
-        httpsUrl ??= `https://${normalizeServeHost(host)}${suffix}`;
+      const endpoint = parseServeEndpoint(host);
+      if (serveRouteProtocol(typedStatus ?? {}, host, endpoint.port) === "https") {
+        httpsUrl ??= `https://${endpoint.host}${suffix}`;
       } else {
         hasNonHttpsRoute = true;
       }

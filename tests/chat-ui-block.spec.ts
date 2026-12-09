@@ -170,7 +170,9 @@ test("three coven:ui fixtures render natively in light and dark", async ({ page 
   await expect(status.getByRole("row")).toHaveCount(7);
   await expect(dashboard.getByRole("heading", { name: "Weekly delivery" })).toBeVisible();
   await expect(dashboard.locator("progress")).toHaveAttribute("value", "68");
-  await expect(dashboard.locator(".cave-chart svg")).toBeVisible();
+  // The bar chart is one image whose label carries every value, with one bar per day.
+  await expect(dashboard.getByRole("img", { name: /^Merged PRs per day: Mon 4, Tue \d+, Wed \d+, Thu \d+, Fri \d+$/ })).toBeVisible();
+  await expect(dashboard.locator(".cave-chart .recharts-bar-rectangle")).toHaveCount(5);
   // Prose between blocks survives; no raw fence or markup leaks into the turn.
   await expect(chat.getByText("And the current service status:", { exact: true })).toBeVisible();
   await expect(chat).not.toContainText("```coven:ui");
@@ -183,7 +185,7 @@ test("three coven:ui fixtures render natively in light and dark", async ({ page 
     await capture(status, testInfo, `status-table-${mode}`);
     await capture(dashboard, testInfo, `mini-dashboard-${mode}`);
   }
-  await setTheme(page, "dark", "tide");
+  await setTheme(page, "dark", "claymorphism");
   await capture(pricing, testInfo, "pricing-calculator-tide-dark");
   await capture(status, testInfo, "status-table-tide-dark");
   await capture(dashboard, testInfo, "mini-dashboard-tide-dark");
@@ -299,7 +301,7 @@ test("the layout catalog renders with native semantics and stacks in a narrow pa
     await setTheme(page, mode);
     await capture(block, testInfo, `release-brief-${mode}`);
   }
-  await setTheme(page, "dark", "tide");
+  await setTheme(page, "dark", "claymorphism");
   await capture(block, testInfo, "release-brief-tide-dark");
   // A pane narrower than 18rem stacks the grid's cells instead of clipping them.
   await block.evaluate((element) => { element.style.width = "16rem"; });
@@ -320,7 +322,7 @@ test("the data catalog renders trends, a sparkline, a donut and badge cells", as
   await expect(spark.locator(".spark")).toHaveCSS("position", "relative");
   const donut = block.locator("figure.chat-ui-donut");
   await expect(donut.getByRole("img", { name: "Review load: Cody 9 (50%), Nova 6 (33%), Val 3 (17%)" })).toBeVisible();
-  await expect(donut.locator("svg path")).toHaveCount(3);
+  await expect(donut.locator(".recharts-pie-sector")).toHaveCount(3);
   await expect(donut.getByRole("listitem")).toHaveText(["Cody9 (50%)", "Nova6 (33%)", "Val3 (17%)"]);
   await expect(block.getByRole("table", { name: "Service health" }).locator("td .chat-ui-badge")).toHaveText(["healthy", "down"]);
   await expect(chat.getByText("Prose after the block.", { exact: true })).toBeVisible();
@@ -328,7 +330,7 @@ test("the data catalog renders trends, a sparkline, a donut and badge cells", as
     await setTheme(page, mode);
     await capture(block, testInfo, `delivery-pulse-${mode}`);
   }
-  await setTheme(page, "dark", "tide");
+  await setTheme(page, "dark", "claymorphism");
   await capture(block, testInfo, "delivery-pulse-tide-dark");
 });
 
@@ -350,7 +352,7 @@ test("tabs and a text input drive local State, and the draft only prefills", asy
     await setTheme(page, mode);
     await capture(block, testInfo, `release-draft-${mode}`);
   }
-  await setTheme(page, "dark", "tide");
+  await setTheme(page, "dark", "claymorphism");
   await capture(block, testInfo, "release-draft-tide-dark");
 
   // Arrow keys move between tabs, and Enter selects one.

@@ -30,7 +30,7 @@ const FAMILIAR = {
   icon: "ph:sparkle-fill",
 };
 
-const card = (over: Record<string, unknown>) => ({
+const card = (over: { id: string; title: string; sessionId?: string }) => ({
   notes: "",
   status: "running",
   priority: "high",
@@ -74,10 +74,10 @@ const WORK_SESSION = {
   updated_at: ISO,
 };
 
-/** Every matching task handoff POST, so unrelated background sends are ignored. */
-type SendLog = { count: number };
+/** All chat sends observed during this task journey. */
+type SendLog = { count: number; sessions?: string[] };
 
-async function openBoard(page: Page, cards: unknown[], sessions: unknown[], sends?: SendLog) {
+async function openBoard(page: Page, cards: unknown[], sessions: unknown[], sends?: SendLog, historyText = "On it.") {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
@@ -105,7 +105,7 @@ async function openBoard(page: Page, cards: unknown[], sessions: unknown[], send
     route.fulfill({
       json: {
         ok: true,
-        conversation: { turns: [{ id: "t1", role: "assistant", text: "On it.", createdAt: ISO }] },
+        conversation: { turns: historyText ? [{ id: "t1", role: "assistant", text: historyText, createdAt: ISO }] : [] },
         context: {},
       },
     }),
@@ -126,8 +126,8 @@ async function openBoard(page: Page, cards: unknown[], sessions: unknown[], send
   );
   await page.route("**/api/chat/send**", (route) => {
     if (sends && route.request().method() === "POST") {
-      const body = route.request().postDataJSON() as { prompt?: unknown };
-      if (body.prompt === "Add the Coven stateless spoke protocol.") sends.count += 1;
+      sends.count += 1;
+      sends.sessions?.push(String(route.request().postDataJSON().sessionId));
     }
     return route.fulfill({ json: { ok: true } });
   });
@@ -269,11 +269,9 @@ test.describe("Task Work cockpit fit", () => {
     expect(chatHost!.width).toBeLessThan(body!.width);
   });
 
-  // The Group is keyed by the pane set, so opening the rail REMOUNTS ChatView.
-  // Its auto-send guard is an instance ref, so before the remount-proof handoff
-  // latch that remount re-sent the task's first prompt.
+  // The initial task handoff remains one-shot while inspecting linked work.
   test("opening the code rail does not re-send the task's first prompt", async ({ page }) => {
-    const sends: SendLog = { count: 0 };
+    const sends: SendLog = { count: 0, sessions: [] };
     await openBoard(page, [FRESH_CARD], [], sends);
     await openCockpit(page, "Start work");
 
@@ -281,13 +279,114 @@ test.describe("Task Work cockpit fit", () => {
 
     await page.locator(".task-work-cockpit .workspace-rail-reopen").click();
     await expect(page.locator(".task-work-cockpit .workspace-rail")).toBeVisible({ timeout: 15_000 });
-    // Collapse again, then reopen: three remounts of the same live handoff.
+    // Collapse again, then reopen the same live handoff.
     await page.getByLabel("Collapse code rail").click();
-    await expect(page.locator(".task-work-cockpit .workspace-rail-reopen")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".task-work-cockpit .workspace-rail-reopen")).toBeFocused({ timeout: 15_000 });
     await page.locator(".task-work-cockpit .workspace-rail-reopen").click();
     await expect(page.locator(".task-work-cockpit .workspace-rail")).toBeVisible({ timeout: 15_000 });
     await page.waitForTimeout(800);
 
-    expect(sends.count, "the first prompt is sent exactly once across rail remounts").toBe(1);
+    expect(sends.count).toBe(1);
+    expect(sends.sessions).toEqual(["s-bridge"]);
   });
 });
+
+for (const [width, height] of [[1440, 900], [1024, 768], [740, 820]]) {
+  test(`resumed task keeps its draft and reading position at ${width}px`, async ({ page }) => {
+    const title = "Review the task conversation and its linked work across the workspace ".repeat(3).trim();
+    const sends = { count: 0 };
+    const text = Array.from({ length: 80 }, (_, index) => `Review paragraph ${index + 1}.`).join("\n\n");
+    const github = [{ id: "linked-repo", kind: "repo", repo: "example/task", title: "Related repository", url: "https://github.com/example/task" }];
+    await openBoard(page, [{ ...LINKED_CARD, title, github }], [{ ...WORK_SESSION, title }], sends, text);
+    await page.setViewportSize({ width, height });
+    await openCockpit(page, "linked");
+    const cockpit = page.locator(".task-work-cockpit");
+    const transcript = cockpit.locator(".cave-chat-transcript");
+    const composer = cockpit.getByRole("textbox", { name: /message/i }).first();
+    const details = cockpit.getByRole("button", { name: "Task details" });
+    await expect(cockpit).toHaveAttribute("data-task-id", LINKED_CARD.id);
+    await expect(cockpit).toHaveAttribute("data-session-id", WORK_SESSION.id);
+    await expect(cockpit.getByText(title, { exact: true })).toHaveCount(1);
+    await expect(cockpit.getByRole("region", { name: "Linked GitHub work" })).toContainText("Related repository");
+    await expect(transcript).toContainText("Review paragraph 80.");
+    await composer.fill("Keep this draft with the task");
+    await transcript.hover();
+    await page.mouse.wheel(0, -12000);
+    await expect.poll(() => transcript.evaluate(el => el.scrollTop)).toBe(0);
+    await transcript.hover();
+    await page.mouse.wheel(0, 160);
+    await expect.poll(() => transcript.evaluate(el => el.scrollTop)).toBe(160);
+    const inlineClose = cockpit.getByRole("button", { name: "Collapse code rail" });
+    const showCode = cockpit.getByRole("button", { name: "Show code rail" }).first();
+    await expect(inlineClose.or(showCode).first()).toBeVisible();
+    if (await inlineClose.isVisible()) await inlineClose.press("Enter");
+    await showCode.press("Enter");
+    const sheet = page.getByRole("dialog", { name: "Code rail" });
+    if (await sheet.isVisible()) await page.keyboard.press("Escape");
+    else await inlineClose.click();
+    await expect(showCode).toBeFocused();
+    await expect(composer).toHaveValue("Keep this draft with the task");
+    await expect.poll(() => transcript.evaluate(el => el.scrollTop)).toBe(160);
+    await details.click();
+    const inspector = page.getByRole("dialog", { name: "Card inspector" });
+    await expect(inspector.getByRole("button", { name: /Open conversation/ })).toBeInViewport();
+    await expect(inspector.getByRole("button", { name: /Links and files.*1 link/ })).toHaveAttribute("aria-expanded", "true");
+    const model = inspector.getByRole("button", { name: /Runtime model/ });
+    await expect(model).toHaveAttribute("aria-expanded", "false");
+    await model.press("Enter");
+    await expect(inspector.getByText("This task's linked work session keeps its current model.")).toBeVisible();
+    await model.press("Escape");
+    await expect(model).toBeFocused();
+    await expect(model).toHaveAttribute("aria-expanded", "false");
+    expect(await inspector.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(details).toBeFocused();
+    await expect(composer).toHaveValue("Keep this draft with the task");
+    await expect.poll(() => transcript.evaluate(el => el.scrollTop)).toBe(160);
+    // The header reflows across this breakpoint. Track the actual passage
+    // being read, since its scrollTop can change while the text stays put.
+    const passage = transcript.getByText("Review paragraph 9.", { exact: true });
+    await expect(passage).toBeInViewport();
+    await page.setViewportSize({ width: width === 740 ? 1024 : 740, height });
+    await expect(composer).toHaveValue("Keep this draft with the task");
+    await expect(cockpit).toHaveAttribute("data-session-id", WORK_SESSION.id);
+    await expect(passage).toBeInViewport();
+    await cockpit.getByRole("button", { name: "Tasks", exact: true }).click();
+    await expect(page.locator(`[data-card-id="${LINKED_CARD.id}"]`).first()).toBeFocused();
+    expect(sends.count).toBe(0);
+  });
+}
+
+test("an empty linked task opens a reachable composer without sending", async ({ page }) => {
+  const sends = { count: 0 };
+  await openBoard(page, [LINKED_CARD], [WORK_SESSION], sends, "");
+  await page.setViewportSize({ width: 740, height: 820 });
+  await openCockpit(page, "linked");
+  const cockpit = page.locator(".task-work-cockpit");
+  await expect(cockpit).toHaveAttribute("data-session-id", WORK_SESSION.id);
+  const composer = cockpit.getByRole("textbox", { name: /message/i }).first();
+  await expect(composer).toBeInViewport();
+  await composer.fill("My first message");
+  await expect(composer).toHaveValue("My first message");
+  expect(sends.count).toBe(0);
+});
+
+for (const refusal of [
+  { code: "project_access_denied", status: 403, error: "Access denied", action: /Retry/, explanation: /restore its grant/ },
+  { code: "project_root_unconfirmed", status: 409, error: "Confirm folder", action: /Confirm folder/, explanation: /folder to continue/ },
+  { code: "unsupported_harness", status: 503, error: "Unsupported harness copilot. Configured harnesses: codex.", action: /Use Codex/, explanation: /Unsupported harness copilot/ },
+]) {
+  test(`a linked task explains ${refusal.code} in its inspector before sending`, async ({ page }) => {
+    const sends = { count: 0 };
+    await openBoard(page, [{ ...LINKED_CARD, projectId: "repo-alpha" }], [WORK_SESSION], sends);
+    await page.route("**/api/board/*/chat", route => route.fulfill({
+      status: refusal.status, json: { ok: false, code: refusal.code, error: refusal.error, projectId: "repo-alpha" },
+    }));
+    const drawer = page.getByRole("dialog", { name: "Card inspector" });
+    await drawer.locator(".board-drawer-chat-card--linked").click();
+    await expect(drawer).toContainText(refusal.explanation);
+    await expect(drawer.getByRole("button", { name: refusal.action })).toBeVisible();
+    await expect(page.locator(".task-work-cockpit")).toHaveCount(0);
+    expect(sends.count).toBe(0);
+  });
+}

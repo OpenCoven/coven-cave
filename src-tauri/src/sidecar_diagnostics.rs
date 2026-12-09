@@ -1,4 +1,5 @@
 use super::reliability_metrics::write_private_atomic;
+use super::wall_clock::unix_millis;
 use fs2::FileExt;
 use rand::{rngs::OsRng, RngCore};
 use serde_json::{json, Value};
@@ -7,7 +8,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime};
 
 pub(super) const CORRELATION_ID_ENV: &str = "COVEN_CAVE_CORRELATION_ID";
 pub(super) const DIAGNOSTIC_GENERATION_ENV: &str = "COVEN_CAVE_DIAGNOSTIC_GENERATION";
@@ -73,10 +74,7 @@ impl SidecarDiagnosticContext {
         error_classification: Option<&'static str>,
         os_error_code: Option<i32>,
     ) -> Value {
-        let timestamp_unix_ms = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_millis())
-            .unwrap_or_default();
+        let timestamp_unix_ms = unix_millis(SystemTime::now());
         json!({
             "schemaVersion": 1,
             "eventId": format!(

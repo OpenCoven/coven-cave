@@ -6,16 +6,24 @@
 // compose the identical PATH, prime the same cache, share one subprocess
 // between concurrent callers, and leave the event loop free while it runs.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { syncBuiltinESMExports } from "node:module";
+import { mock } from "node:test";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {
+// Capture a deterministic home before discovery records its version-manager
+// roots. Live Node installations can start, change, or time out between probes.
+const fixtureHome = path.join(os.tmpdir(), `coven-discovery-home-${randomUUID()}`);
+const home = mock.method(os, "homedir", () => fixtureHome);
+syncBuiltinESMExports();
+const {
   covenSpawnEnv,
   covenSpawnEnvAsync,
   refreshCovenSpawnEnv,
   refreshCovenSpawnEnvAsync,
   runnableNodeToolchainDirsAsync,
-} from "./coven-bin.ts";
+} = await import("./coven-bin.ts");
 
 const probesSource = await readFile(
   new URL("./server/onboarding-prerequisite-probes.ts", import.meta.url),
@@ -162,6 +170,8 @@ assert.match(
 }
 
 if (process.platform === "win32") {
+  home.mock.restore();
+  syncBuiltinESMExports();
   console.log("coven-bin-async-discovery.test.ts: skipped behavioral cases (no POSIX login shell)");
 } else {
   const dir = await mkdtemp(path.join(os.tmpdir(), "coven-async-discovery-"));
@@ -186,6 +196,8 @@ if (process.platform === "win32") {
     }
   };
   try {
+    process.env.COVEN_HOME = path.join(dir, "coven");
+    process.env.COVEN_CAVE_HOME = path.join(dir, "cave");
     process.env.SHELL = shell;
     process.env.PATH = launchBin;
 
@@ -297,6 +309,8 @@ if (process.platform === "win32") {
       else process.env[key] = value;
     }
     refreshCovenSpawnEnv({ discoveryDeadline: 0, now: () => 1 });
+    home.mock.restore();
+    syncBuiltinESMExports();
     await rm(dir, { recursive: true, force: true });
   }
 }

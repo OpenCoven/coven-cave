@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { resolveProjectGrantTarget } from "@/lib/server/project-grant-targets";
 import {
   isVerifiedMobileRequest,
+  readGrantMutationPayload,
+  rejectRelayedApproval,
   requireTrustedHumanGrantMutation,
 } from "@/lib/server/trusted-grant-mutation";
 
@@ -22,28 +24,6 @@ import {
 } from "@/lib/project-permissions";
 
 export const dynamic = "force-dynamic";
-
-function rejectRelayedApproval(payload: Record<string, unknown>): Response | null {
-  if (
-    payload.familiarId != null ||
-    payload.proposedBy != null ||
-    payload.claimedHumanApproval === true
-  ) {
-    return NextResponse.json(
-      { ok: false, error: "grant changes must be confirmed directly by the human" },
-      { status: 403 },
-    );
-  }
-  return null;
-}
-
-async function readPayload(req: Request): Promise<Record<string, unknown> | Response> {
-  try {
-    return (await req.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ ok: false, error: "invalid JSON body" }, { status: 400 });
-  }
-}
 
 function grantInput(payload: Record<string, unknown>) {
   const targetFamiliarId = typeof payload.targetFamiliarId === "string"
@@ -131,9 +111,9 @@ export async function POST(req: Request) {
   // Local desktop always; the paired phone only behind the desktop opt-in.
   const blocked = await requireTrustedHumanGrantMutation(req);
   if (blocked) return blocked;
-  const payload = await readPayload(req);
+  const payload = await readGrantMutationPayload(req);
   if (payload instanceof Response) return payload;
-  const rejected = rejectRelayedApproval(payload);
+  const rejected = rejectRelayedApproval(payload, "grant changes must be confirmed directly by the human");
   if (rejected) return rejected;
   if (payload.repairOrphans === true) {
     const integrity = await repairOrphanProjectPermissions();
@@ -187,9 +167,9 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const blocked = await requireTrustedHumanGrantMutation(req);
   if (blocked) return blocked;
-  const payload = await readPayload(req);
+  const payload = await readGrantMutationPayload(req);
   if (payload instanceof Response) return payload;
-  const rejected = rejectRelayedApproval(payload);
+  const rejected = rejectRelayedApproval(payload, "grant changes must be confirmed directly by the human");
   if (rejected) return rejected;
   const input = grantInput(payload);
   if (!input) {

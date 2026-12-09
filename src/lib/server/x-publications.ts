@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { lstat, mkdir, open, readFile, rename } from "node:fs/promises";
+import { open, readFile, rename } from "node:fs/promises";
 import path from "node:path";
 
 import { caveHome } from "../coven-paths.ts";
@@ -8,6 +8,7 @@ import { writeJsonAtomic } from "./atomic-write.ts";
 import { corruptAsidePath } from "./corrupt-aside.ts";
 import { isValidFamiliarId } from "./familiar-id.ts";
 import { acquireProcessIntentLock } from "./process-intent-lock.ts";
+import { assertRegularFileOrMissing, ensureRealDirectory, newestXRecordsFirst } from "./x-storage.ts";
 
 /**
  * Durable record of every X post this install has drafted or sent.
@@ -113,42 +114,11 @@ function assertPublishableText(value: unknown): asserts value is string {
   }
 }
 
-async function pathKind(target: string): Promise<"missing" | "file" | "directory" | "other"> {
-  try {
-    const info = await lstat(/* turbopackIgnore: true */ target);
-    if (info.isSymbolicLink()) return "other";
-    if (info.isFile()) return "file";
-    if (info.isDirectory()) return "directory";
-    return "other";
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing";
-    throw error;
-  }
-}
-
-async function ensureRealDirectory(target: string): Promise<void> {
-  let kind = await pathKind(target);
-  if (kind === "missing") {
-    await mkdir(/* turbopackIgnore: true */ target, { recursive: true });
-    kind = await pathKind(target);
-  }
-  if (kind !== "directory") {
-    throw new Error(`X publication storage path is not a directory or is a symlink: ${target}`);
-  }
-}
-
-async function assertRegularFileOrMissing(target: string): Promise<void> {
-  const kind = await pathKind(target);
-  if (kind !== "missing" && kind !== "file") {
-    throw new Error(`X publication storage file must be a regular file, not a symlink: ${target}`);
-  }
-}
-
 async function withPublicationsLock<T>(
   familiarId: string,
   operation: () => Promise<T>,
 ): Promise<T> {
-  await ensureRealDirectory(publicationsRoot());
+  await ensureRealDirectory(publicationsRoot(), "X publication storage");
   const release = await acquireProcessIntentLock({
     intentsDirectory: `${publicationsPath(familiarId)}.locks`,
     timeoutMs: LOCK_TIMEOUT_MS,
@@ -234,7 +204,7 @@ function parsePublicationsFileText(text: string, familiarId: string): XPublicati
  */
 async function loadPublicationsFile(familiarId: string): Promise<XPublicationsFile> {
   const target = publicationsPath(familiarId);
-  await assertRegularFileOrMissing(target);
+  await assertRegularFileOrMissing(target, "X publication storage");
   let text: string;
   try {
     text = await readFile(/* turbopackIgnore: true */ target, "utf8");
@@ -251,8 +221,8 @@ async function loadPublicationsFile(familiarId: string): Promise<XPublicationsFi
 }
 
 async function savePublicationsFile(familiarId: string, file: XPublicationsFile): Promise<void> {
-  await ensureRealDirectory(publicationsRoot());
-  await assertRegularFileOrMissing(publicationsPath(familiarId));
+  await ensureRealDirectory(publicationsRoot(), "X publication storage");
+  await assertRegularFileOrMissing(publicationsPath(familiarId), "X publication storage");
   await writeJsonAtomic(publicationsPath(familiarId), file);
 }
 
@@ -310,9 +280,9 @@ async function writeConfirmationKey(target: string, exclusive: boolean): Promise
  * cannot span), and the bounded window from `CONFIRMATION_TOKEN_TTL_MS`.
  */
 async function confirmationKey(): Promise<Buffer> {
-  await ensureRealDirectory(publicationsRoot());
+  await ensureRealDirectory(publicationsRoot(), "X publication storage");
   const target = confirmationKeyPath();
-  await assertRegularFileOrMissing(target);
+  await assertRegularFileOrMissing(target, "X publication storage");
   const stored = await readConfirmationKey(target);
   if (stored.kind === "ok") return stored.key;
 
@@ -451,7 +421,7 @@ export async function listXPublications(familiarId: string): Promise<XPublicatio
   assertFamiliarId(familiarId);
   return withPublicationsLock(familiarId, async () => {
     const file = await loadPublicationsFile(familiarId);
-    return [...file.publications].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return newestXRecordsFirst(file.publications);
   });
 }
 

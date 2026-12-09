@@ -3,8 +3,8 @@
  *
  * Canonical modes are the surfaces the Workspace detail pane actually renders
  * standalone. Alias modes are compatibility vocabulary: they stay accepted
- * everywhere a mode string travels (`?mode=` deep links, persisted
- * last-surface restore, `cave:navigate-mode` events, the ⌘K palette,
+ * everywhere a mode string travels (`?mode=` deep links,
+ * `cave:navigate-mode` events, the ⌘K palette,
  * drag-to-split payloads) but always land on a canonical surface — usually a
  * specific tab or section of it. Aliases must never appear as peer
  * destinations in nav UI.
@@ -65,7 +65,7 @@ export const CANONICAL_WORKSPACE_MODES: readonly CanonicalWorkspaceMode[] = [
  *   `groupchat` opens Chat's Group tab, `journal` opens Memories' Journal
  *   tab, `flow` (retired surface) lands on Routines, and `code` / `github`
  *   open the Coding familiar's Coding Desk room (cave-cc5r) — old
- *   `?mode=code` deep links and persisted last-surface strings keep landing on
+ *   `?mode=code` deep links keep landing on
  *   the workbench, now behind the room's role gate; `github` additionally
  *   requests the Activity tab from Workspace.setMode.
  * - Kept in `mode` state as tab/section selectors: the render branch mounts

@@ -225,8 +225,12 @@ assert.match(
   "Text size buttons should expose the selected scale to assistive tech",
 );
 
-// Reading line-spacing applies app-wide (chat/library/memory render outside
-// Settings), so its controller must be mounted in the root layout.
+// Reading and corner-radius preferences apply outside Settings.
+assert.match(
+  layout,
+  /<AppearancePreferencesController \/>/,
+  "Root layout should replay appearance on load and across tabs",
+);
 assert.match(
   fontSettings,
   /Line spacing/,
@@ -236,11 +240,6 @@ assert.match(
   fontSettings,
   /aria-pressed=\{leading === option\}/,
   "Line spacing buttons should expose the selected level to assistive tech",
-);
-assert.match(
-  layout,
-  /<ReadingLeadingController \/>/,
-  "Root layout should mount the reading line-spacing controller so saved spacing applies on load",
 );
 assert.match(
   fontSettings,
@@ -253,11 +252,6 @@ assert.match(
   "Letter spacing buttons should expose the selected level to assistive tech",
 );
 assert.match(
-  layout,
-  /<ReadingTrackingController \/>/,
-  "Root layout should mount the reading letter-spacing controller so saved tracking applies on load",
-);
-assert.match(
   fontSettings,
   /Text alignment/,
   "Typography (FontSettings) should expose a Text alignment control",
@@ -266,11 +260,6 @@ assert.match(
   fontSettings,
   /aria-pressed=\{align === option\}/,
   "Text alignment buttons should expose the selected level to assistive tech",
-);
-assert.match(
-  layout,
-  /<ReadingAlignController \/>/,
-  "Root layout should mount the reading text-alignment controller so saved alignment applies on load",
 );
 assert.match(
   fontSettings,
@@ -283,11 +272,6 @@ assert.match(
   "Max reading width buttons should expose the selected level to assistive tech",
 );
 assert.match(
-  layout,
-  /<ReadingWidthController \/>/,
-  "Root layout should mount the reading-width controller so saved width applies on load",
-);
-assert.match(
   fontSettings,
   /Font weight/,
   "Typography (FontSettings) should expose a Font weight control",
@@ -298,11 +282,6 @@ assert.match(
   "Font weight buttons should expose the selected level to assistive tech",
 );
 assert.match(
-  layout,
-  /<ReadingWeightController \/>/,
-  "Root layout should mount the reading font-weight controller so saved weight applies on load",
-);
-assert.match(
   fontSettings,
   /Hyphenation/,
   "Typography (FontSettings) should expose a Hyphenation control",
@@ -311,11 +290,6 @@ assert.match(
   fontSettings,
   /aria-pressed=\{hyphens === option\}/,
   "Hyphenation buttons should expose the selected state to assistive tech",
-);
-assert.match(
-  layout,
-  /<ReadingHyphensController \/>/,
-  "Root layout should mount the reading hyphenation controller so saved setting applies on load",
 );
 assert.doesNotMatch(
   fontSettings,
@@ -349,11 +323,6 @@ assert.match(
   settings,
   /Corner radius/,
   "Appearance settings should expose a Corner radius control",
-);
-assert.match(
-  layout,
-  /<CornerRadiusController \/>/,
-  "Root layout should mount the corner-radius controller so saved radius applies on load",
 );
 assert.match(
   themeBootScript,
@@ -410,8 +379,8 @@ assert.doesNotMatch(
 
 assert.match(
   themes,
-  /\[data-theme="pastel-dreams"\]\s*\{[\s\S]*--font-sans:\s*var\(--font-open-sans\)[\s\S]*--font-mono:\s*var\(--font-ibm-plex-mono\)[\s\S]*--radius:\s*1\.5rem[\s\S]*--radius-control:\s*18px[\s\S]*--shadow-popover:[\s\S]*--cave-reading-leading:\s*1\.7/,
-  "Pastel Dreams should carry TweakCN typography, radius, shadow, and reading-spacing tokens, not just colors",
+  /\[data-theme="claymorphism"\]\s*\{[\s\S]*--font-sans:\s*var\(--font-public-sans\)[\s\S]*--font-mono:\s*var\(--font-roboto-mono\)[\s\S]*--radius:\s*1\.25rem[\s\S]*--radius-control:\s*16px[\s\S]*--shadow-popover:[\s\S]*--cave-reading-leading:\s*1\.6/,
+  "TweakCN palettes (Claymorphism since Pastel Dreams retired, #6724) carry typography, radius, shadow, and reading-spacing tokens, not just colors",
 );
 
 // ── Manual resync button + per-token overrides ───────────────────────────────

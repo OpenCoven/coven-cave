@@ -1,5 +1,6 @@
 "use client";
 
+import { setMemberPresence } from "@/lib/toggle-set-member";
 import { Input } from "@opencoven/ui/components/ui/input";
 import { Textarea } from "@opencoven/ui/components/ui/textarea";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
@@ -296,12 +297,7 @@ export function CraftCreateDrawer({ open, onClose, onCreated, seed = null }: Pro
   }, [selectedRoleIds]);
 
   const selectRole = useCallback((roleId: string, checked: boolean) => {
-    setSelectedRoleIds((current) => {
-      const next = new Set(current);
-      if (checked) next.add(roleId);
-      else next.delete(roleId);
-      return next;
-    });
+    setSelectedRoleIds((current) => setMemberPresence(current, roleId, checked));
   }, []);
 
   // Preview-before-save (docs/craft-ux.md F3): the extraction builder is pure

@@ -207,195 +207,6 @@
   color: var(--text-muted);
 }
 
-
-
-/* ── Details strip ───────────────────────────────────────────────────────── */
-
-.coven-tab__details-toggle {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-2) var(--space-5);
-  border: none;
-  border-bottom: 1px solid var(--border-hairline);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  user-select: none;
-}
-
-.coven-tab__details-toggle:hover {
-  background: color-mix(in oklch, var(--text-primary) 3%, transparent);
-}
-
-.coven-tab__details-chevron {
-  flex: none;
-  color: var(--text-muted);
-  transition: transform var(--duration-fast) var(--ease-standard);
-}
-
-.coven-tab__details-toggle[aria-expanded="true"] .coven-tab__details-chevron {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .coven-tab__details-chevron {
-    transition: none;
-  }
-}
-
-.coven-tab__details-kicker {
-  flex: none;
-  font-size: var(--text-2xs);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.coven-tab__details-preview {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.coven-tab__details {
-  display: grid;
-  flex: none;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-5);
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.coven-tab__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.coven-tab__field-label {
-  font-size: var(--text-2xs);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.coven-tab__field-input {
-  width: 100%;
-  min-height: 32px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-raised) 70%, transparent);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--text-base);
-  outline: none;
-}
-
-textarea.coven-tab__field-input {
-  min-height: 56px;
-  resize: vertical;
-}
-
-.coven-tab__field-input::placeholder {
-  color: var(--text-muted);
-}
-
-.coven-tab__details-meta {
-  grid-column: 1 / -1;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-
-/* Threads: per-participant pinned sessions with a Debug jump-off. */
-.coven-tab__threads {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.coven-tab__threads-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.coven-tab__thread-row {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.coven-tab__thread-name {
-  overflow: hidden;
-  max-width: 12rem;
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.coven-tab__thread-debug {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 24px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease;
-}
-
-.coven-tab__thread-debug:hover {
-  color: var(--text-primary);
-  border-color: var(--accent-presence);
-}
-
-/* ── Thread extras ───────────────────────────────────────────────────────── */
-
-/* "…replying" line, aligned with message bodies (same grid as a turn row). */
-.coven-tab__typing {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-
-.coven-tab__typing::before {
-  content: "";
-}
-
-@media (max-width: 720px) {
-  /* Track the narrower mobile turn grid (38px avatars). */
-  .coven-tab__typing {
-    grid-template-columns: 38px minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-}
-
 /* ── Composer ────────────────────────────────────────────────────────────── */
 
 .coven-tab__composer-field {
@@ -998,7 +809,9 @@ textarea.coven-tab__field-input {
   color: var(--color-danger-soft);
 }
 
-.coven-section__collapse {
+.coven-section__collapse,
+.coven-roster__move,
+.coven-roster__remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1715,20 +1528,6 @@ textarea.coven-tab__field-input {
   color: var(--text-muted);
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.coven-roster__move,
-.coven-roster__remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
 }
 
 .coven-roster__move:disabled {

@@ -44,6 +44,22 @@ import {
 import { ownStartupWorkerShutdown, coordinateStartupWorkerShutdown } from "./src/lib/server/startup-worker-shutdown.ts";
 import type { CaveEventPlanePublisher } from "./src/lib/server/cave-event-plane-publisher.ts";
 import type { ClientV1DiscoveryPublication } from "./src/lib/server/client-v1/status.ts";
+import {
+  exclusivityFindings,
+  resolveUnverifiedOwnershipWaiver,
+  sanitizedWindowsAclProbeTimeout,
+  sharedOwnershipRefusal,
+  unverifiableOwnershipRefusal,
+  unverifiedOwnershipDisclosure,
+  UNVERIFIED_OWNERSHIP_ENV,
+  UNVERIFIED_OWNERSHIP_REASON_ENV,
+  UNVERIFIED_OWNERSHIP_TOKEN,
+  WINDOWS_ACL_PROBE_MAX_ATTEMPTS,
+  WINDOWS_ACL_PROBE_TIMEOUT_MS,
+  WINDOWS_ACL_SCRIPT,
+  windowsAclProbeTimedOut,
+  windowsAclProbeTimeoutStage,
+} from "./src/lib/server/client-v1/path-ownership.ts";
 import { createDeviceAccessStore } from "./src/lib/server/device-access/store.ts";
 import { createDeviceAccessGateway } from "./src/lib/server/device-access/gateway.ts";
 import { deferDeviceAccessStore } from "./src/lib/server/device-access/deferred.ts";
@@ -294,255 +310,7 @@ function clientV1DiscoveryFile(): string {
   return join(standaloneCaveHome(), CLIENT_V1_DISCOVERY_FILE);
 }
 
-// Existing standalone ownership copy. path-ownership.ts remains the authority;
-// discovery.test.ts pins this script so packaging changes cannot weaken it.
-const WINDOWS_SYSTEM_SID = "S-1-5-18";
-const WINDOWS_ADMINISTRATORS_SID = "S-1-5-32-544";
-const WINDOWS_OWNER_RIGHTS_SID = "S-1-3-4";
-const WINDOWS_WRITABLE_RIGHTS_MASK = 0x500d_0156;
-const WINDOWS_ACL_PROBE_TIMEOUT_MS = 12_000;
-const WINDOWS_ACL_PROBE_MAX_ATTEMPTS = 2;
 const WINDOWS_ACL_PUBLICATION_BUDGET_MS = 24_000;
-
-// The unverified-ownership waiver, inlined from path-ownership.ts for the same
-// reason as the script below. See that module for why it is shaped this way;
-// discovery.test.ts pins every part of it byte-for-byte, because a copy that
-// drifts is a copy that opts out on terms the module never agreed to.
-const UNVERIFIED_OWNERSHIP_ENV = "COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP";
-const UNVERIFIED_OWNERSHIP_REASON_ENV = "COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP_REASON";
-const UNVERIFIED_OWNERSHIP_TOKEN = "i-accept-unverified-path-ownership";
-const UNVERIFIED_OWNERSHIP_MIN_REASON = 12;
-
-type UnverifiedOwnershipWaiver =
-  | { granted: true; reason: string }
-  | { granted: false; note: string };
-
-function resolveUnverifiedOwnershipWaiver(
-  env: Record<string, string | undefined>,
-): UnverifiedOwnershipWaiver {
-  const requested = env[UNVERIFIED_OWNERSHIP_ENV]?.trim() ?? "";
-  if (!requested) {
-    return {
-      granted: false,
-      note:
-        `If the DACL genuinely cannot be read on this host — PowerShell in `
-        + `Constrained Language Mode, or no powershell.exe under %SystemRoot% — `
-        + `set ${UNVERIFIED_OWNERSHIP_ENV}=${UNVERIFIED_OWNERSHIP_TOKEN} and `
-        + `${UNVERIFIED_OWNERSHIP_REASON_ENV} to a sentence naming who accepted `
-        + `that and why. It waives only an unreadable DACL, never one that was `
-        + `read and found shared.`,
-    };
-  }
-  if (requested !== UNVERIFIED_OWNERSHIP_TOKEN) {
-    return {
-      granted: false,
-      note:
-        `${UNVERIFIED_OWNERSHIP_ENV} is set, but not to the waiver: the only `
-        + `accepted value is the exact string ${UNVERIFIED_OWNERSHIP_TOKEN}. A `
-        + `boolean-shaped value ("1", "true", "yes") never waives this check.`,
-    };
-  }
-  const reason = env[UNVERIFIED_OWNERSHIP_REASON_ENV]?.trim() ?? "";
-  if (reason.length < UNVERIFIED_OWNERSHIP_MIN_REASON) {
-    return {
-      granted: false,
-      note:
-        `${UNVERIFIED_OWNERSHIP_ENV} is set, but ${UNVERIFIED_OWNERSHIP_REASON_ENV} `
-        + `must carry at least ${UNVERIFIED_OWNERSHIP_MIN_REASON} characters naming `
-        + `who accepted an unverified path and why. The waiver stays closed `
-        + `without that attribution.`,
-    };
-  }
-  return { granted: true, reason };
-}
-
-function unverifiableOwnershipRefusal(
-  subject: string,
-  path: string,
-  cause: Error,
-  note: string,
-): string {
-  return `${subject} ownership could not be verified on Windows: ${cause.message}. `
-    + `Refusing ${path}; inspect it with: icacls "${path}". ${note}`;
-}
-
-function unverifiedOwnershipDisclosure(
-  subject: string,
-  path: string,
-  cause: Error,
-  reason: string,
-): string {
-  return `SECURITY WAIVER — ${subject} is being used UNVERIFIED. Its DACL could not `
-    + `be read on this host (${cause.message}), and ${UNVERIFIED_OWNERSHIP_ENV} is `
-    + `set, so ${path} is trusted on the operator's word alone: reason given — `
-    + `${reason}. Any principal that can write ${path} can mint credentials or `
-    + `point a paired client at another server. Unset ${UNVERIFIED_OWNERSHIP_ENV} `
-    + `to restore the check.`;
-}
-
-function sharedOwnershipRefusal(
-  subject: string,
-  path: string,
-  findings: string[],
-  waiver: UnverifiedOwnershipWaiver,
-): string {
-  return `${subject} is not exclusive to the current user: ${findings.join("; ")}. `
-    + `Refusing ${path}; inspect it with: icacls "${path}"`
-    + (waiver.granted
-      ? `. ${UNVERIFIED_OWNERSHIP_ENV} does not cover a DACL that was read: this `
-        + `one was, and it is shared. Repair it with: icacls "${path}" /reset`
-      : "");
-}
-
-const WINDOWS_ACL_SCRIPT = `
-$ErrorActionPreference = 'Stop'
-[Console]::Error.WriteLine('acl-probe:start')
-# Cmdlets are off limits in this script. Whichever cmdlet came first (the
-# provider item lookup in one release, the object constructor in the next)
-# never returned in the stripped probe environment: command discovery is what
-# stalls, not the work. Direct .NET member calls, language keywords and
-# operators do not wait on it.
-$path = $env:COVEN_CAVE_CLIENT_V1_ACL_PATH
-$isDirectory = [System.IO.Directory]::Exists($path)
-if ($isDirectory) {
-  $item = [System.IO.DirectoryInfo]::new($path)
-} elseif ([System.IO.File]::Exists($path)) {
-  $item = [System.IO.FileInfo]::new($path)
-} else {
-  throw 'ACL path does not exist.'
-}
-[Console]::Error.WriteLine('acl-probe:item')
-$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-$system = [System.Security.Principal.SecurityIdentifier]::new('${WINDOWS_SYSTEM_SID}')
-$admins = [System.Security.Principal.SecurityIdentifier]::new('${WINDOWS_ADMINISTRATORS_SID}')
-$ownerRights = [System.Security.Principal.SecurityIdentifier]::new('${WINDOWS_OWNER_RIGHTS_SID}')
-$writableRights = [uint32]${WINDOWS_WRITABLE_RIGHTS_MASK}
-$trusted = @($me.Value, $system.Value, $admins.Value)
-[Console]::Error.WriteLine('acl-probe:identity')
-
-function Read-State {
-  param($target)
-  [Console]::Error.WriteLine('acl-probe:read-state')
-  $acl = $target.GetAccessControl('Access,Owner')
-  [Console]::Error.WriteLine('acl-probe:acl')
-  # Keep account-name lookup out of the security boundary: orphaned or remote
-  # principals can make IdentityReference.Translate block on Windows.
-  $aces = @()
-  foreach ($entry in @($acl.GetAccessRules(
-    $true,
-    $true,
-    [System.Security.Principal.SecurityIdentifier]
-  ))) {
-    $aces += [pscustomobject]@{
-      sid = $entry.IdentityReference.Value
-      type = [string]$entry.AccessControlType
-      # FileSystemRights is signed; generic rights can set its sign bit.
-      # Reinterpret the bits rather than using a checked numeric conversion.
-      rights = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int]$entry.FileSystemRights), 0)
-    }
-  }
-  [Console]::Error.WriteLine('acl-probe:rules')
-  return [pscustomobject]@{
-    owner = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
-    protected = [bool]$acl.AreAccessRulesProtected
-    aces = $aces
-  }
-}
-
-function Test-Exclusive {
-  param($state)
-  if (-not $state.protected) { return $false }
-  if ($state.owner -ne $me.Value) { return $false }
-  foreach ($ace in $state.aces) {
-    if ($ace.type -ne 'Allow') { return $false }
-    if ($trusted -contains $ace.sid) { continue }
-    if ($ace.sid -eq $ownerRights.Value -and
-        (([uint32]$ace.rights -band $writableRights) -eq 0)) { continue }
-    return $false
-  }
-  return $true
-}
-
-function Format-JsonString {
-  param([string]$value)
-  $builder = [System.Text.StringBuilder]::new()
-  [void]$builder.Append('"')
-  foreach ($char in $value.ToCharArray()) {
-    $code = [int]$char
-    if ($char -eq '"') { [void]$builder.Append('\\"') }
-    elseif ($char -eq '\\') { [void]$builder.Append('\\\\') }
-    elseif ($code -lt 32) { [void]$builder.Append(('\\u{0:x4}' -f $code)) }
-    else { [void]$builder.Append($char) }
-  }
-  [void]$builder.Append('"')
-  return $builder.ToString()
-}
-
-function Format-JsonBool {
-  param([bool]$value)
-  if ($value) { return 'true' } else { return 'false' }
-}
-
-$state = Read-State $item
-[Console]::Error.WriteLine('acl-probe:initial-state')
-$repaired = $false
-$removed = @()
-if (-not (Test-Exclusive $state)) {
-[Console]::Error.WriteLine('acl-probe:repair')
-  foreach ($ace in $state.aces) {
-    if ($trusted -contains $ace.sid) { continue }
-    if ($ace.sid -eq $ownerRights.Value -and
-        (([uint32]$ace.rights -band $writableRights) -eq 0)) { continue }
-    if ($removed -notcontains $ace.sid) { $removed += $ace.sid }
-  }
-  $acl = $item.GetAccessControl('Access')
-  if ($state.owner -ne $me.Value) {
-    $acl.SetOwner($me)
-  }
-  $acl.SetAccessRuleProtection($true, $false)
-  # Enumerate the explicit post-protection rules in the same SID-native form.
-  foreach ($rule in @($acl.GetAccessRules(
-    $true,
-    $false,
-    [System.Security.Principal.SecurityIdentifier]
-  ))) {
-    if (
-      $rule.IdentityReference.Value -eq $ownerRights.Value -and
-      [string]$rule.AccessControlType -eq 'Allow' -and
-      (([BitConverter]::ToUInt32([BitConverter]::GetBytes([int]$rule.FileSystemRights), 0) -band $writableRights) -eq 0)
-    ) {
-      continue
-    }
-    [void]$acl.RemoveAccessRuleSpecific($rule)
-  }
-  $inheritance = if ($isDirectory) { 'ContainerInherit, ObjectInherit' } else { 'None' }
-  foreach ($sid in @($me, $system, $admins)) {
-    $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new(
-      $sid, 'FullControl', $inheritance, 'None', 'Allow'))
-  }
-  $item.SetAccessControl($acl)
-[Console]::Error.WriteLine('acl-probe:repair-written')
-  $repaired = $true
-  $state = Read-State $item
-}
-
-[Console]::Error.WriteLine('acl-probe:complete')
-$aceJson = @()
-foreach ($ace in $state.aces) {
-  $aceJson += ('{"sid":' + (Format-JsonString $ace.sid) +
-    ',"type":' + (Format-JsonString $ace.type) +
-    ',"rights":' + ([uint32]$ace.rights).ToString([System.Globalization.CultureInfo]::InvariantCulture) + '}')
-}
-$removedJson = @()
-foreach ($sid in $removed) { $removedJson += (Format-JsonString $sid) }
-# Written straight to stdout so nothing travels the output pipeline at all.
-[Console]::Out.WriteLine('{"self":' + (Format-JsonString $me.Value) +
-  ',"owner":' + (Format-JsonString $state.owner) +
-  ',"protected":' + (Format-JsonBool $state.protected) +
-  ',"repaired":' + (Format-JsonBool $repaired) +
-  ',"removed":[' + ($removedJson -join ',') + ']' +
-  ',"aces":[' + ($aceJson -join ',') + ']}')
-`;
 
 const standaloneVerifiedWindowsPaths = new Set<string>();
 // Paths admitted UNVERIFIED under the operator's waiver. Separate from the set
@@ -576,52 +344,9 @@ function discoveryPublicationFailure(
   standaloneDiscoveryPublicationFailures.set(error, category);
   const cause = error.cause;
   const timeoutStage =
-    cause && typeof cause === "object" ? windowsAclProbeTimeoutStages.get(cause) : undefined;
+    cause && typeof cause === "object" ? windowsAclProbeTimeoutStage(cause) : undefined;
   if (timeoutStage) standaloneDiscoveryAclProbeTimeoutStages.set(error, timeoutStage);
   return error;
-}
-
-function standaloneWindowsAclProbeTimedOut(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const failure = error as { code?: unknown; killed?: unknown; signal?: unknown };
-  return failure.code === "ETIMEDOUT"
-    || (failure.killed === true && failure.signal === "SIGTERM");
-}
-
-const WINDOWS_ACL_PROBE_STAGES = new Set([
-  "start",
-  "item",
-  "identity",
-  "read-state",
-  "acl",
-  "rules",
-  "initial-state",
-  "repair",
-  "repair-written",
-  "complete",
-]);
-const windowsAclProbeTimeoutStages = new WeakMap<object, string>();
-
-function sanitizedWindowsAclProbeTimeout(error: unknown): NodeJS.ErrnoException {
-  const stderr =
-    error && typeof error === "object" && "stderr" in error
-      ? Buffer.isBuffer(error.stderr)
-        ? error.stderr.toString("utf8")
-        : typeof error.stderr === "string"
-          ? error.stderr
-          : ""
-      : "";
-  let stage = "launch";
-  for (const match of stderr.matchAll(/^acl-probe:([a-z-]+)\r?$/gmu)) {
-    if (WINDOWS_ACL_PROBE_STAGES.has(match[1]!)) stage = match[1]!;
-  }
-  const sanitized = Object.assign(new Error(`Windows ACL probe timed out at ${stage}.`), {
-    code: "ETIMEDOUT",
-    killed: true,
-    signal: "SIGTERM",
-  });
-  windowsAclProbeTimeoutStages.set(sanitized, stage);
-  return sanitized;
 }
 
 function assertStandaloneWindowsExclusive(
@@ -693,7 +418,7 @@ function assertStandaloneWindowsExclusive(
         );
         break;
       } catch (error) {
-        const timedOut = standaloneWindowsAclProbeTimedOut(error);
+        const timedOut = windowsAclProbeTimedOut(error);
         if (attempt + 1 >= WINDOWS_ACL_PROBE_MAX_ATTEMPTS || !timedOut) {
           if (timedOut) throw sanitizedWindowsAclProbeTimeout(error);
           throw error;
@@ -745,28 +470,7 @@ function assertStandaloneWindowsExclusive(
     return;
   }
 
-  const trusted = new Set([report.self, WINDOWS_SYSTEM_SID, WINDOWS_ADMINISTRATORS_SID]);
-  const findings: string[] = [];
-  if (report.owner !== report.self) {
-    findings.push(`owned by ${report.owner}, not ${report.self}`);
-  }
-  if (!report.protected) findings.push("its DACL still inherits from the parent");
-  const foreign = report.aces
-    .filter((ace) =>
-      ace.type !== "Allow"
-      || (
-        !trusted.has(ace.sid)
-        && !(
-          ace.sid === WINDOWS_OWNER_RIGHTS_SID
-          && Number.isInteger(ace.rights)
-          && ((ace.rights as number) & WINDOWS_WRITABLE_RIGHTS_MASK) === 0
-        )
-      )
-    )
-    .map((ace) => `${ace.type}:${ace.sid}`);
-  if (foreign.length > 0) {
-    findings.push(`access granted to ${[...new Set(foreign)].join(", ")}`);
-  }
+  const findings = exclusivityFindings(report);
   if (findings.length > 0) {
     // Keep refusal diagnostics bounded; raw paths, principals and ACLs stay out.
     console.warn(`[windows-acl-state] ${JSON.stringify({

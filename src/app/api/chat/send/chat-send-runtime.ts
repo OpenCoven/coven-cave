@@ -1,28 +1,11 @@
 import { constants } from "node:fs";
 import { access, realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import { loadConversation } from "@/lib/cave-conversations";
 import { callDaemon } from "@/lib/coven-daemon";
 import {
   familiarWorkspacesRoot,
   readFamiliarWorkspaces,
 } from "@/lib/coven-paths";
-
-/** Resolve the local cwd recorded when a conversation was first created. */
-export async function conversationCwd(sessionId?: string): Promise<string | undefined> {
-  if (!sessionId) return undefined;
-  try {
-    const conv = await loadConversation(sessionId);
-    const runtime = conv?.runtime;
-    if (runtime?.startsWith("local:")) {
-      const cwd = runtime.slice("local:".length).trim();
-      return cwd || undefined;
-    }
-  } catch {
-    /* fall back to the caller's default */
-  }
-  return undefined;
-}
 
 type DaemonSessionRow = { id?: string; project_root?: string };
 

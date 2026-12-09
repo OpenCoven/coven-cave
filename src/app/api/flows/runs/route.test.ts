@@ -16,7 +16,6 @@ const guards = await readFile(
 // Shared guard module exists with the forge-resistance primitives.
 assert.match(guards, /export function validateSteps</, "guards expose step validation");
 assert.match(guards, /export function resolveRunSource\(/, "guards expose source resolution");
-assert.match(guards, /export function resolveWipe\(/, "guards expose wipe resolution");
 assert.match(guards, /MAX_RUN_STEPS\b/, "guards define a step count cap");
 assert.match(guards, /MAX_RUN_STEPS_BYTES\b/, "guards define a step byte cap");
 
@@ -47,7 +46,6 @@ for (const [name, route] of [
     /export async function DELETE\(req: Request\) \{\s*if \(!isLocalOrigin\(req\)\) return forbidden\(\);/,
     `${name} DELETE rejects non-loopback requests`,
   );
-  assert.match(route, /resolveWipe\(/, `${name} DELETE routes through the safe-wipe guard`);
   // Steps are bounded on write.
   assert.match(route, /validateSteps</, `${name} POST bounds the steps array`);
   assert.match(route, /status: 413/, `${name} returns 413 on oversized steps`);
@@ -85,9 +83,11 @@ try {
   process.env.COVEN_CAVE_HOME = path.join(root, "cave");
   delete process.env.COVEN_FLOW_RUNS_PATH;
   delete process.env.COVEN_CAVE_AUTH_TOKEN;
-  const { POST, PATCH } = await import("./route.ts");
+  process.env.COVEN_WORKFLOW_RUNS_PATH = path.join(root, "workflow-runs.json");
+  const { POST, PATCH, DELETE: deleteFlowRuns } = await import("./route.ts");
+  const { POST: recordWorkflowRun, DELETE: deleteWorkflowRuns } = await import("../../workflows/runs/route.ts");
   const { loadInbox } = await import("../../../../lib/cave-inbox.ts");
-  const request = (method, body) => new Request("http://localhost/api/flows/runs", {
+  const request = (method, body, family = "flows") => new Request(`http://localhost/api/${family}/runs`, {
     method, headers: { "content-type": "application/json", host: "localhost" },
     body: JSON.stringify(body),
   });
@@ -117,8 +117,26 @@ try {
   items = (await loadInbox()).items;
   assert.equal(items.filter((item) => item.status === "fired").length, 1,
     "terminal POST follows the same parent notification policy");
+
+  for (const workflowId of ["one", "two"]) {
+    const response = await recordWorkflowRun(request("POST", { workflowId, kind: "dry-run", status: "plan" }, "workflows"));
+    assert.equal(response.status, 200);
+  }
+  for (const [route, remove, scopeParam, scopeId, rest] of [
+    ["flows", deleteFlowRuns, "flowId", "mission-flow", 2],
+    ["workflows", deleteWorkflowRuns, "workflowId", "one", 1],
+  ]) {
+    const wipe = (query = "", headers = { host: "localhost" }) =>
+      remove(new Request(`http://localhost/api/${route}/runs${query}`, { method: "DELETE", headers }));
+    assert.equal((await wipe("?all=1", { host: "remote.example" })).status, 403);
+    const bareWipe = await wipe();
+    assert.equal(bareWipe.status, 400);
+    assert.match((await bareWipe.json()).error, /requires \?all=1/);
+    assert.deepEqual(await (await wipe(`?${scopeParam}=${scopeId}&all=1`)).json(), { ok: true, cleared: 1 });
+    assert.deepEqual(await (await wipe(`?${scopeParam}=&all=1`)).json(), { ok: true, cleared: rest });
+  }
 } finally {
-  for (const key of ["COVEN_HOME", "COVEN_CAVE_HOME", "COVEN_FLOW_RUNS_PATH", "COVEN_CAVE_AUTH_TOKEN"]) {
+  for (const key of ["COVEN_HOME", "COVEN_CAVE_HOME", "COVEN_FLOW_RUNS_PATH", "COVEN_WORKFLOW_RUNS_PATH", "COVEN_CAVE_AUTH_TOKEN"]) {
     if (savedEnv[key] === undefined) delete process.env[key];
     else process.env[key] = savedEnv[key];
   }

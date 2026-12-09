@@ -407,7 +407,3 @@ export function workspacePageKey(
 export function isWorkspacePageId(value: string): value is WorkspacePageId {
   return workspacePageDefinition(value) !== null;
 }
-
-export function canonicalWorkspacePageId(mode: WorkspaceMode): WorkspacePageId {
-  return resolveWorkspaceModeAlias(mode);
-}

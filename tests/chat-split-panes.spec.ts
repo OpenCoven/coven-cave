@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { seedChatAcrossProjects } from "./fixtures/chat-scope";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // Route fixtures must also own requests after a production-page reload.
@@ -49,16 +50,7 @@ async function setup(page: Page) {
     familiarIds: ["nova"],
     actingFamiliarId: "nova",
   });
-  await page.addInitScript(() => {
-    window.localStorage.setItem("cave:active-familiar", "nova");
-    // Both split candidates must stay visible across projects.
-    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    window.localStorage.setItem("cave:familiar:nova:last-surface", "chat");
-    window.localStorage.setItem("cave:onboarding:dismissed", "1");
-    // Keep the nav expanded so the chat surface keeps its full width.
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3", "1");
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3.two-pane", "1");
-  });
+  await seedChatAcrossProjects(page, "nova");
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({
       json: {

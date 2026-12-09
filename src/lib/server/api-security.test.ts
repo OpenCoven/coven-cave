@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { captureTestEnv } from "../testing/capture-test-env.ts";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
@@ -13,12 +14,7 @@ import {
   rejectResearchMediaRequest,
 } from "./api-security.ts";
 
-const ORIGINAL_SIDECAR_TOKEN = process.env.COVEN_CAVE_AUTH_TOKEN;
-
-function restoreEnv() {
-  if (ORIGINAL_SIDECAR_TOKEN === undefined) delete process.env.COVEN_CAVE_AUTH_TOKEN;
-  else process.env.COVEN_CAVE_AUTH_TOKEN = ORIGINAL_SIDECAR_TOKEN;
-}
+const restoreEnv = captureTestEnv("COVEN_CAVE_AUTH_TOKEN");
 
 function request(headers: HeadersInit) {
   return new Request("http://x/", { headers });

@@ -59,6 +59,7 @@
 //! cache then reads as undecryptable, purges itself, and refills — degraded,
 //! but never wrong. macOS and Windows use their persistent native stores.
 
+use super::wall_clock::{now_unix_ms, unix_millis_saturated};
 use super::*;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
@@ -68,7 +69,7 @@ use sha2::Sha256;
 use std::collections::VecDeque;
 use std::io::Write;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 use tauri::Webview;
 use zeroize::Zeroizing;
 
@@ -224,14 +225,6 @@ pub(super) struct OfflineCacheContext {
     root: PathBuf,
     instance_id: String,
     secret: Zeroizing<[u8; KEY_BYTES]>,
-}
-
-fn now_unix_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis()
-        .min(u128::from(u64::MAX)) as u64
 }
 
 fn hex_encode(bytes: &[u8]) -> String {
@@ -641,13 +634,7 @@ fn collect_entries(context: &OfflineCacheContext) -> Result<Vec<EntryFile>, Stri
             files.push(EntryFile {
                 path: entry.path(),
                 bytes: metadata.len(),
-                modified_unix_ms: metadata
-                    .modified()
-                    .unwrap_or(UNIX_EPOCH)
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_millis()
-                    .min(u128::from(u64::MAX)) as u64,
+                modified_unix_ms: unix_millis_saturated(metadata.modified().unwrap_or(UNIX_EPOCH)),
             });
         }
     }
@@ -734,13 +721,10 @@ fn sweep_staging_files(context: &OfflineCacheContext) {
 }
 
 fn modified_unix_ms(path: &Path) -> u64 {
-    std::fs::metadata(path)
+    let modified = std::fs::metadata(path)
         .and_then(|metadata| metadata.modified())
-        .unwrap_or(UNIX_EPOCH)
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis()
-        .min(u128::from(u64::MAX)) as u64
+        .unwrap_or(UNIX_EPOCH);
+    unix_millis_saturated(modified)
 }
 
 /// How recently anything under an instance's tree changed.

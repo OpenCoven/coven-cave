@@ -1,4 +1,5 @@
 import {
+  CORNER_RADIUS_KEY,
   DEFAULT_CORNER_RADIUS,
   applyCornerRadius,
   readCornerRadius,
@@ -6,12 +7,12 @@ import {
 import { applyBackdropToDocument, readBackdropPrefs } from "./cave-backdrop";
 import { applyFontPair, readFontPairPref } from "./font-storage";
 import { DEFAULT_FONT_PAIR_ID } from "./font-catalog";
-import { DEFAULT_READING_ALIGN, applyReadingAlign, readReadingAlign } from "./reading-align";
-import { DEFAULT_READING_HYPHENS, applyReadingHyphens, readReadingHyphens } from "./reading-hyphens";
-import { DEFAULT_READING_LEADING, applyReadingLeading, readReadingLeading } from "./reading-leading";
-import { DEFAULT_READING_TRACKING, applyReadingTracking, readReadingTracking } from "./reading-tracking";
-import { DEFAULT_READING_WEIGHT, applyReadingWeight, readReadingWeight } from "./reading-weight";
-import { DEFAULT_READING_WIDTH, applyReadingWidth, readReadingWidth } from "./reading-width";
+import { DEFAULT_READING_ALIGN, READING_ALIGN_KEY, applyReadingAlign, readReadingAlign } from "./reading-align";
+import { DEFAULT_READING_HYPHENS, READING_HYPHENS_KEY, applyReadingHyphens, readReadingHyphens } from "./reading-hyphens";
+import { DEFAULT_READING_LEADING, READING_LEADING_KEY, applyReadingLeading, readReadingLeading } from "./reading-leading";
+import { DEFAULT_READING_TRACKING, READING_TRACKING_KEY, applyReadingTracking, readReadingTracking } from "./reading-tracking";
+import { DEFAULT_READING_WEIGHT, READING_WEIGHT_KEY, applyReadingWeight, readReadingWeight } from "./reading-weight";
+import { DEFAULT_READING_WIDTH, READING_WIDTH_KEY, applyReadingWidth, readReadingWidth } from "./reading-width";
 import { applyScreenScale, readScreenScale } from "./screen-magnification";
 import {
   READER_TEXT_SCALE_DEFAULT_INDEX,
@@ -20,6 +21,38 @@ import {
 } from "./reader-text-scale";
 import { readAppPreferences } from "./app-preferences";
 import type { CustomThemeData } from "./preferences-schema";
+
+function appearanceApplier<Value>(
+  read: () => Value,
+  fallback: Value,
+  apply: (value: Value, options: { persist: false }) => void,
+): (preserveDefaults?: boolean) => void {
+  return (preserveDefaults = false) => {
+    const value = read();
+    if (!preserveDefaults || value !== fallback) apply(value, { persist: false });
+  };
+}
+
+// Keep the same order for first hydration and for authoritative preference replay.
+const rootAppearancePreferences = new Map([
+  [READING_LEADING_KEY, appearanceApplier(readReadingLeading, DEFAULT_READING_LEADING, applyReadingLeading)],
+  [READING_TRACKING_KEY, appearanceApplier(readReadingTracking, DEFAULT_READING_TRACKING, applyReadingTracking)],
+  [READING_ALIGN_KEY, appearanceApplier(readReadingAlign, DEFAULT_READING_ALIGN, applyReadingAlign)],
+  [READING_WIDTH_KEY, appearanceApplier(readReadingWidth, DEFAULT_READING_WIDTH, applyReadingWidth)],
+  [READING_WEIGHT_KEY, appearanceApplier(readReadingWeight, DEFAULT_READING_WEIGHT, applyReadingWeight)],
+  [READING_HYPHENS_KEY, appearanceApplier(readReadingHyphens, DEFAULT_READING_HYPHENS, applyReadingHyphens)],
+  [CORNER_RADIUS_KEY, appearanceApplier(readCornerRadius, DEFAULT_CORNER_RADIUS, applyCornerRadius)],
+]);
+
+/** Apply cached appearance after hydration and replay one preference on a cross-tab write. */
+export function syncAppearanceStorage(): () => void {
+  for (const apply of rootAppearancePreferences.values()) apply();
+  const onStorage = ({ key }: StorageEvent) => {
+    if (key !== null) rootAppearancePreferences.get(key)?.();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
 
 function cssName(name: string): string {
   return name.startsWith("--") ? name : `--${name}`;
@@ -52,20 +85,7 @@ export function reapplyIndependentAppearance(
   applyScreenScale(readScreenScale(), { persist: false });
   const size = loadScaleIndex();
   if (!preserveDefaults || size !== READER_TEXT_SCALE_DEFAULT_INDEX) applyReadingSize(size);
-  const leading = readReadingLeading();
-  if (!preserveDefaults || leading !== DEFAULT_READING_LEADING) applyReadingLeading(leading, { persist: false });
-  const tracking = readReadingTracking();
-  if (!preserveDefaults || tracking !== DEFAULT_READING_TRACKING) applyReadingTracking(tracking, { persist: false });
-  const align = readReadingAlign();
-  if (!preserveDefaults || align !== DEFAULT_READING_ALIGN) applyReadingAlign(align, { persist: false });
-  const width = readReadingWidth();
-  if (!preserveDefaults || width !== DEFAULT_READING_WIDTH) applyReadingWidth(width, { persist: false });
-  const weight = readReadingWeight();
-  if (!preserveDefaults || weight !== DEFAULT_READING_WEIGHT) applyReadingWeight(weight, { persist: false });
-  const hyphens = readReadingHyphens();
-  if (!preserveDefaults || hyphens !== DEFAULT_READING_HYPHENS) applyReadingHyphens(hyphens, { persist: false });
-  const corner = readCornerRadius();
-  if (!preserveDefaults || corner !== DEFAULT_CORNER_RADIUS) applyCornerRadius(corner, { persist: false });
+  for (const apply of rootAppearancePreferences.values()) apply(preserveDefaults);
   const backdrop = readBackdropPrefs();
   if (!preserveDefaults || backdrop.enabled) applyBackdropToDocument(backdrop, undefined);
 }

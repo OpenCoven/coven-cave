@@ -42,6 +42,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { copyText } from "@/lib/clipboard";
 import {
+  createFocusTrapPortalLayers,
   FocusTrapOwnerHiddenContext,
   PortalLayerDepthContext,
   PortalLayerRootContext,
@@ -328,12 +329,11 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     const trigger = makeElement("voice-trigger", activeHolder);
     const option = makeElement("portaled-voice-option", activeHolder);
     const container = makeContainer([trigger], activeHolder);
-    let registered = true;
-    const portalLayers = {
-      register: () => () => {},
-      contains: (node) => registered && node === option,
-      elements: () => registered ? [makeContainer([option], activeHolder)] : [],
-    };
+    const portalLayers = createFocusTrapPortalLayers();
+    const portal = makeContainer([option], activeHolder) as unknown as HTMLElement;
+    const removeFirst = portalLayers.register(portal);
+    const removeSecond = portalLayers.register(portal);
+    expect(portalLayers.elements()).toEqual([portal]);
     act(() => {
       renderer = create(<TrapProbe probeId="config" active containTabFocus portalLayers={portalLayers} onEscape={() => {}} />, {
         createNodeMock: () => container,
@@ -343,7 +343,10 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     option.focus();
     win.dispatchFocusin();
     expect(activeHolder.current).toBe(option);
-    registered = false;
+    removeFirst();
+    expect(portalLayers.contains(option as unknown as Node)).toBe(true);
+    removeSecond();
+    expect(portalLayers.elements()).toEqual([]);
     trigger.focus();
     win.dispatchKeydown({ key: "Tab" });
     option.focus();

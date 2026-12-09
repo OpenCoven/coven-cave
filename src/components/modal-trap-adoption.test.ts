@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const FILES = [
   "command-palette.tsx",
   "board-inspector.tsx",
-  "onboarding-overlay.tsx",
+  "onboarding-bootstrap-overlay.tsx",
   "github-view.tsx",
   "github-action-popover.tsx",
   "ui/modal.tsx",

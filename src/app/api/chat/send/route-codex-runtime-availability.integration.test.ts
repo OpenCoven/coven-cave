@@ -1,5 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { waitForFixtureMarker } from "../../../../lib/testing/chat-cli-fixture-files.ts";
+import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -147,27 +149,6 @@ if (process.platform === "win32") {
   process.env.COVEN_BIN = shimExecutable;
 }
 
-async function readSse(response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const body = await response.text();
-  const events = body
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-  return { body, events };
-}
-
-async function waitForText(file, timeoutMs = 5_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      return await readFile(file, "utf8");
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-  }
-  assert.fail(`timed out waiting for fixture marker ${file}`);
-}
 
 async function clearFile(file) {
   await unlink(file).catch(() => undefined);
@@ -654,7 +635,7 @@ try {
       runId: cancelledRunId,
     }),
   }));
-  await waitForText(cancelReady);
+  await waitForFixtureMarker(cancelReady);
   assert.equal(requestChatStop(cancelledRunId), true, "the explicit Stop registry signal reaches the live run");
   const { events: cancelledEvents } = await readSse(cancelResponse);
   assert.equal(
@@ -693,7 +674,7 @@ try {
       runId: cancelledPartialRunId,
     }),
   }));
-  await waitForText(cancelReady);
+  await waitForFixtureMarker(cancelReady);
   assert.equal(requestChatStop(cancelledPartialRunId), true);
   const { events: cancelledPartialEvents } = await readSse(cancelPartialResponse);
   const cancelledPartialDone = cancelledPartialEvents.findLast((event) => event.kind === "done");

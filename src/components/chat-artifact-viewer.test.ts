@@ -117,7 +117,11 @@ assert.doesNotMatch(
 // flagging this — it is deliberate.
 assert.match(src, /if \(e\.source !== frameRef\.current\?\.contentWindow\) return;/, "sandbox messages are authenticated by frame identity");
 assert.doesNotMatch(src, /e\.origin !== window\.location\.origin/, "no origin-equality check (opaque-origin messages carry origin 'null')");
-assert.match(src, /useLayoutEffect\(\(\) => \{[\s\S]*CANVAS_INSPECTOR_READY_MESSAGE_TYPE/, "bootstrap listener is installed in layout effect");
+assert.match(
+  src,
+  /useLayoutEffect\(\(\) => \{[\s\S]{0,1000}?canvasInspectorBootstrapPort\(event, frameRef\.current\?\.contentWindow, inspectorGeneration\);\s*if \(port\) channel\.acceptBootstrap\(port\);\s*\}\s*window\.addEventListener\("message", onBootstrap\);/,
+  "the layout effect registers a listener that accepts only the shared bootstrap check's port",
+);
 assert.match(src, /createCanvasInspectorChannel/, "viewer delegates first-port and loaded-handshake lifecycle to the channel controller");
 assert.match(
   src,

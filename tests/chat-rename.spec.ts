@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { seedChatAcrossProjects } from "./fixtures/chat-scope";
 
 // The chat header carries an explicit, labeled rename button beside the title
 // (aria-label "Rename chat"). Clicking it opens the inline title editor;
@@ -31,15 +32,7 @@ async function setup(page: Page): Promise<{ patched: () => unknown }> {
   let currentTitle = SESSION.title;
   let patchedBody: unknown;
 
-  await page.addInitScript(() => {
-    window.localStorage.setItem("cave:active-familiar", "nova");
-    // This session-list fixture browses across projects, independent of saved defaults.
-    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    window.localStorage.setItem("cave:familiar:nova:last-surface", "chat");
-    window.localStorage.setItem("cave:onboarding:dismissed", "1");
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3", "1");
-    window.localStorage.setItem("cave:shell:min-applied:cave.shell.widths.v3.two-pane", "1");
-  });
+  await seedChatAcrossProjects(page, "nova");
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", icon: "ph:sparkle-fill" }] } }),
   );

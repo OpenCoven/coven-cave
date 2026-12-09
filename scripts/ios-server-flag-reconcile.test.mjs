@@ -6,25 +6,11 @@
 // to pass.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { blockAfter } from "./ios-source-block.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
 const models = await read("apps/ios/CovenCave/CovenCave/Models/Models.swift");
-
-/** Extract a brace-balanced block starting at `marker` (which ends at its `{`). */
-function blockAfter(src, marker) {
-  const start = src.indexOf(marker);
-  if (start < 0) return null;
-  let depth = 0;
-  for (let i = start + marker.length - 1; i < src.length; i += 1) {
-    if (src[i] === "{") depth += 1;
-    else if (src[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return src.slice(start, i + 1);
-    }
-  }
-  return null;
-}
 
 // -- The wire model must carry the server's pinned flag ---------------------
 // Without decoding `pinned` the fold can never learn that another client

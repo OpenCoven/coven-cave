@@ -1,6 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 
+/** Compare paths lexically after the caller has applied its own resolution policy. */
+export function isPathWithinRoot(root: string, candidate: string): boolean {
+  const relative = path.relative(root, candidate);
+  return relative === "" || (
+    relative !== ".." &&
+    !relative.startsWith(".." + path.sep) &&
+    !path.isAbsolute(relative) &&
+    !relative.split(path.sep).includes("..")
+  );
+}
+
 /**
  * Canonicalize a path through the filesystem even when it does not (fully)
  * exist, for allow-list containment checks.

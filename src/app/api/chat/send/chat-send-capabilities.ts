@@ -1,3 +1,4 @@
+import { setNewestMapEntry, trimOldestMapEntries } from "@/lib/ordered-map-cache";
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -27,9 +28,6 @@ import type { OpenCodeRunCapabilities } from "@/lib/opencode-compatibility";
 import { evaluateRuntimeAvailability } from "@/lib/runtime-availability";
 
 let modelFlagProbe: Promise<HelpProbeOutcome> | null = null;
-let permissionFlagProbe: Promise<boolean> | null = null;
-let addDirFlagProbe: Promise<boolean> | null = null;
-let speedFlagProbe: Promise<boolean> | null = null;
 let openCodeModelFlagProbe: Promise<boolean> | null = null;
 const DEFAULT_CAPABILITY_PROBE_TIMEOUT_MS = 2_500;
 const WINDOWS_CAPABILITY_PROBE_TIMEOUT_MS = 6_000;
@@ -490,13 +488,8 @@ async function probeOpenCodeRunContract(env: NodeJS.ProcessEnv): Promise<OpenCod
  * participates; the command-shell wrappers are never trusted as launchers.
  */
 function rememberOpenCodeFileIdentity(key: string, identity: string): void {
-  openCodeFileIdentities.delete(key);
-  openCodeFileIdentities.set(key, identity);
-  while (openCodeFileIdentities.size > MAX_OPENCODE_FILE_IDENTITIES) {
-    const oldest = openCodeFileIdentities.keys().next().value;
-    if (oldest === undefined) break;
-    openCodeFileIdentities.delete(oldest);
-  }
+  setNewestMapEntry(openCodeFileIdentities, key, identity);
+  trimOldestMapEntries(openCodeFileIdentities, MAX_OPENCODE_FILE_IDENTITIES);
 }
 
 async function hashFile(file: string): Promise<string> {
@@ -583,11 +576,7 @@ function pruneVerifiedOpenCodeCapabilities(now: number): void {
   for (const [key, evidence] of verifiedOpenCodeCapabilities) {
     if (evidence.expiresAt <= now) verifiedOpenCodeCapabilities.delete(key);
   }
-  while (verifiedOpenCodeCapabilities.size > MAX_VERIFIED_OPENCODE_CAPABILITIES) {
-    const oldest = verifiedOpenCodeCapabilities.keys().next().value;
-    if (oldest === undefined) break;
-    verifiedOpenCodeCapabilities.delete(oldest);
-  }
+  trimOldestMapEntries(verifiedOpenCodeCapabilities, MAX_VERIFIED_OPENCODE_CAPABILITIES);
 }
 
 function discardVerifiedOpenCodeCapabilities(scope: string, launcherIdentity: string): void {
@@ -694,21 +683,21 @@ export function covenRunSupportsModel(): Promise<boolean> {
   return covenRunModelFlagOutcome().then((outcome) => outcome.ok && outcome.matched);
 }
 
-export function covenRunSupportsPermission(): Promise<boolean> {
-  let launch;
-  try {
-    launch = covenLaunchCommand();
-  } catch {
-    return Promise.resolve(false);
-  }
-  const { command, fixedArgs } = launch;
-  return (permissionFlagProbe ??= probeHelp(
-    command,
-    [...fixedArgs, "run", "--help"],
-    covenRunSupportsPermissionFlag,
-    covenWrapperSpawnEnv(harnessSpawnEnv()),
-  ));
+function cachedCovenRunHelpProbe(matches: (help: string) => boolean): () => Promise<boolean> {
+  let pending: Promise<boolean> | undefined;
+  return () => {
+    let launch;
+    try {
+      launch = covenLaunchCommand();
+    } catch {
+      return Promise.resolve(false);
+    }
+    const { command, fixedArgs } = launch;
+    return (pending ??= probeHelp(command, [...fixedArgs, "run", "--help"], matches, covenWrapperSpawnEnv(harnessSpawnEnv())));
+  };
 }
+
+export const covenRunSupportsPermission = cachedCovenRunHelpProbe(covenRunSupportsPermissionFlag);
 
 export function covenRunSupportsWriteScope(): Promise<boolean> {
   let launch;
@@ -722,39 +711,11 @@ export function covenRunSupportsWriteScope(): Promise<boolean> {
     .then((outcome) => outcome.complete && covenRunSupportsWriteScopeFlag(outcome.output));
 }
 
-export function covenRunSupportsAddDir(): Promise<boolean> {
-  let launch;
-  try {
-    launch = covenLaunchCommand();
-  } catch {
-    return Promise.resolve(false);
-  }
-  const { command, fixedArgs } = launch;
-  return (addDirFlagProbe ??= probeHelp(
-    command,
-    [...fixedArgs, "run", "--help"],
-    covenRunSupportsAddDirFlag,
-    covenWrapperSpawnEnv(harnessSpawnEnv()),
-  ));
-}
+export const covenRunSupportsAddDir = cachedCovenRunHelpProbe(covenRunSupportsAddDirFlag);
 
 /** `coven run --speed`: the Speed control's wire flag. Probed the same way as
  * --permission so the model-state and send routes agree on what is offered. */
-export function covenRunSupportsSpeed(): Promise<boolean> {
-  let launch;
-  try {
-    launch = covenLaunchCommand();
-  } catch {
-    return Promise.resolve(false);
-  }
-  const { command, fixedArgs } = launch;
-  return (speedFlagProbe ??= probeHelp(
-    command,
-    [...fixedArgs, "run", "--help"],
-    covenRunSupportsSpeedFlag,
-    covenWrapperSpawnEnv(harnessSpawnEnv()),
-  ));
-}
+export const covenRunSupportsSpeed = cachedCovenRunHelpProbe(covenRunSupportsSpeedFlag);
 
 /** Hermes runs directly, so probe its own CLI rather than coven run. */
 export function hermesHelpSupportsModel(help: string): boolean {

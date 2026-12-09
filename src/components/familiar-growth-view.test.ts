@@ -33,8 +33,13 @@ describe("Familiar growth view", () => {
   });
 
   it("renders the 14-day session pulse in the report", () => {
-    assert.match(report, /<PulseBars/);
     assert.match(report, /buildSessionPulse/);
+    // Drawn by the shared bar chart (#6738): a keyboard path to each day, not a pointer-only tip.
+    assert.match(report, /<BarChart\b/);
+    assert.doesNotMatch(report, /<PulseBars|from "recharts"/);
+    assert.match(report, /ariaLabel=\{pulseSummary\(pulse, familiarName\)\}/, "the chart is described by its data");
+    assert.match(report, /totalSessions14d === 0 \? \[\]/, "a window with no sessions shows the empty state, not empty columns");
+    assert.match(report, /emptyHint=\{[\s\S]{0,500}?href="\/\?mode=chat"/, "the empty state offers a next step");
   });
 
   it("shows week-over-week movement on the sessions tile", () => {
@@ -108,7 +113,7 @@ describe("Familiar growth view", () => {
       /loadCanonicalMemoryList|covenEntries/,
       "the retired vault loader and its entries are gone",
     );
-    assert.match(view, /getJson<FileMemoryResponse>\("\/api\/memory"/);
+    assert.match(view, /fetchResource<FileMemoryResponse>\("\/api\/memory"/);
     assert.match(
       view,
       /memoryAvailability:\s*fileMemoryReady \? "ready" : "unavailable"/,

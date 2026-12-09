@@ -680,13 +680,8 @@ fn sidecar_cleanup_is_idempotent_when_no_child_is_running() {
 const UNIX_PARENT_DEATH_HELPER_ROLE: &str = "COVEN_CAVE_TEST_PARENT_DEATH_ROLE";
 
 #[cfg(unix)]
-#[test]
-fn unix_parent_death_parent_helper() {
-    use std::io::{BufRead, BufReader, Write};
-
-    if std::env::var(UNIX_PARENT_DEATH_HELPER_ROLE).as_deref() != Ok("parent") {
-        return;
-    }
+fn spawn_watched_sidecar_fixture() -> (Child, String) {
+    use std::io::{BufRead, BufReader};
 
     let mut command = Command::new("sh");
     command
@@ -702,6 +697,19 @@ fn unix_parent_death_parent_helper() {
     BufReader::new(child.stdout.take().expect("child stdout"))
         .read_line(&mut readiness)
         .expect("read child readiness");
+    (child, readiness)
+}
+
+#[cfg(unix)]
+#[test]
+fn unix_parent_death_parent_helper() {
+    use std::io::Write;
+
+    if std::env::var(UNIX_PARENT_DEATH_HELPER_ROLE).as_deref() != Ok("parent") {
+        return;
+    }
+
+    let (child, readiness) = spawn_watched_sidecar_fixture();
     println!("PARENT_READY {} {}", child.id(), readiness.trim());
     std::io::stdout().flush().expect("flush parent readiness");
 
@@ -775,22 +783,7 @@ fn repeated_abrupt_parent_exit_reaps_the_exact_sidecar_process_group() {
 #[cfg(unix)]
 #[test]
 fn normal_cleanup_closes_the_parent_lease_and_reaps_the_sidecar_group() {
-    use std::io::{BufRead, BufReader};
-
-    let mut command = Command::new("sh");
-    command
-        .args([
-            "-c",
-            "sleep 30 & descendant=$!; echo CHILD_READY $descendant; cat >/dev/null; kill -KILL 0",
-        ])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    configure_unix_sidecar_parent_watchdog(&mut command);
-    let mut child = command.spawn().expect("spawn watched sidecar fixture");
-    let mut readiness = String::new();
-    BufReader::new(child.stdout.take().expect("child stdout"))
-        .read_line(&mut readiness)
-        .expect("read child readiness");
+    let (child, readiness) = spawn_watched_sidecar_fixture();
     let fields = readiness.split_whitespace().collect::<Vec<_>>();
     assert_eq!(fields.first(), Some(&"CHILD_READY"), "{readiness}");
     let descendant_pid: i32 = fields[1].parse().expect("numeric descendant pid");

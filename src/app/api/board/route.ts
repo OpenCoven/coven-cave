@@ -30,13 +30,18 @@ export const dynamic = "force-dynamic";
 const STATUS_VALUES = new Set<CardStatus>(STATUSES);
 const PRIORITY_VALUES = new Set<CardPriority>(PRIORITIES);
 
-export async function GET() {
+export async function GET(request?: Request) {
   // Settle running tasks whose session provably ended before listing, so the
   // Board never shows a finished run as Running (#6562). Throttled and
   // fail-open: an unreachable daemon leaves every card as it is, and a slow
   // sweep holds the list for at most a couple of seconds.
   await reconcileStaleTaskRunsBriefly();
-  const board = await loadBoard();
+  let board;
+  try {
+    board = await loadBoard({ requireComplete: request?.headers.get("x-cave-complete-board") === "1" });
+  } catch {
+    return NextResponse.json({ ok: false, error: "The complete Board could not be read." }, { status: 503 });
+  }
   // Lean list: Enhance proposal history is loaded per card by the inspector
   // from GET /api/board/<id> (#5690).
   return NextResponse.json({ ok: true, cards: board.cards.map(toBoardListCard) });

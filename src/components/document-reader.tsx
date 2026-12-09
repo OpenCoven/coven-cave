@@ -1,5 +1,6 @@
 "use client";
 
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import {
   Fragment,
   createElement,
@@ -424,12 +425,7 @@ export function DocumentReader<TBlock, TLede = TBlock>({
   };
 
   const toggleSection = (id: string) => {
-    setOpenSections((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    setOpenSections((current) => toggleSetMember(current, id));
   };
 
   const onTocKeyDown = (

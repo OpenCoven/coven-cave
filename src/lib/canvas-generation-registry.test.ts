@@ -15,16 +15,6 @@ import {
 
 const identity = { id: "art-1", createdAt: "2026-07-20T12:00:00.000Z" };
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 function startInput(runId: string): CanvasGenerationStart {
   return {
     runId,
@@ -58,7 +48,7 @@ function flush(): Promise<void> {
 test.beforeEach(() => resetCanvasGenerationRegistryForTests());
 
 test("generation continues after its only subscriber unsubscribes", async () => {
-  const gate = deferred<ReturnType<typeof terminalResult>>();
+  const gate = Promise.withResolvers<ReturnType<typeof terminalResult>>();
   const execute: CanvasGenerationExecutor = async ({ progress }) => {
     progress({ phase: "generating", streamChars: 12 });
     return gate.promise;
@@ -76,7 +66,7 @@ test("generation continues after its only subscriber unsubscribes", async () => 
 });
 
 test("a returning subscriber reattaches to active progress without aborting", () => {
-  const gate = deferred<ReturnType<typeof terminalResult>>();
+  const gate = Promise.withResolvers<ReturnType<typeof terminalResult>>();
   let signal: AbortSignal | undefined;
   const execute: CanvasGenerationExecutor = async ({ progress, signal: runSignal }) => {
     signal = runSignal;
@@ -111,7 +101,7 @@ test("terminal result remains replayable until the matching run consumes it", as
 });
 
 test("explicit stop is the only cancellation and ignores stale completion", async () => {
-  const gate = deferred<ReturnType<typeof terminalResult>>();
+  const gate = Promise.withResolvers<ReturnType<typeof terminalResult>>();
   let signal: AbortSignal | undefined;
   startCanvasGeneration(startInput("run-1"), async (context) => {
     signal = context.signal;
@@ -135,7 +125,7 @@ test("stop during repairing still cancels the active generation", () => {
   startCanvasGeneration(startInput("run-1"), async (context) => {
     signal = context.signal;
     context.progress({ phase: "repairing" });
-    return deferred<ReturnType<typeof terminalResult>>().promise;
+    return Promise.withResolvers<ReturnType<typeof terminalResult>>().promise;
   });
 
   assert.equal(getCanvasGenerationSnapshot().phase, "repairing");
@@ -145,7 +135,7 @@ test("stop during repairing still cancels the active generation", () => {
 });
 
 test("stop during saving is a no-op and cannot discard the committed artifact", async () => {
-  const gate = deferred<ReturnType<typeof terminalResult>>();
+  const gate = Promise.withResolvers<ReturnType<typeof terminalResult>>();
   let signal: AbortSignal | undefined;
   startCanvasGeneration(startInput("run-1"), async (context) => {
     signal = context.signal;
@@ -170,7 +160,7 @@ test("stop during saving is a no-op and cannot discard the committed artifact", 
 });
 
 test("a second start cannot replace one active run", () => {
-  const gate = deferred<ReturnType<typeof terminalResult>>();
+  const gate = Promise.withResolvers<ReturnType<typeof terminalResult>>();
   const execute: CanvasGenerationExecutor = async () => gate.promise;
   const first = startCanvasGeneration(startInput("run-1"), execute);
   const second = startCanvasGeneration(startInput("run-2"), execute);

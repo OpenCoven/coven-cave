@@ -145,11 +145,12 @@ ACTIVE mission is never posted there. Terminal states still are; they have
 earned the interruption.
 
 **The row's liveness comes from the server, not from the record.** The stored
-record cannot say whether a mission is still running: its terminal detection
-and its watchdog both live in the mounted ChatView for that session, so
-navigating away leaves an armed record nobody will ever clear. A surface built
-on the record alone would therefore keep reporting "in progress" for work that
-finished — wrong precisely when it is being relied on. So the popover only
+record alone cannot say whether a mission is still running. Terminal detection
+and the watchdog now run in the workspace-level `AutoMissionSupervisor`
+(#5227), which reads each armed mission's transcript every 60 seconds whether
+or not its chat is open, but a record can still lag the work between checks. A
+surface built on the record alone could therefore report "in progress" for work
+that finished — wrong precisely when it is being relied on. So the popover only
 decorates sessions the server already reports as running (`hasActiveChatRun`,
 projected as `status: "running"` through `/api/sessions/list`), and when the run
 ends the row stops existing rather than going stale.
@@ -202,18 +203,6 @@ skips the form and takes the whole signal with them.
 - The preference digest is a bounded list, not a synthesized profile. A
   periodic summarization pass would resolve contradictions and generalize
   mission-specific notes into principles.
-- **The notification does not actually survive walking away.** Terminal-marker
-  detection and the watchdog are both effects inside the ChatView mounted on
-  that exact session: switch chats and the view re-hydrates for the new
-  session, leave chat and it unmounts, and in either case nothing is watching
-  the mission any more. The `done` ping then fires only when you next open that
-  chat — which is the one moment you no longer need telling. The stream itself
-  survives (it accumulates in the module-scope live registry), so the work is
-  not lost; only the promise to come and get you is. Closing this needs
-  supervision to move out of ChatView — a workspace-level watcher over armed
-  missions, reading their transcripts without the chat being open — which is a
-  bigger change than the visibility work above and is why the running-processes
-  row takes its liveness from the server instead of from the record.
 - A mission row has no cancel; see the section above for why, and `/auto stop`
   inside the chat for the sanctioned end.
 - A mission can arrive at a partial result (it got 60% of the way there) or at

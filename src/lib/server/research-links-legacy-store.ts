@@ -38,6 +38,7 @@ import {
   type XArticleSnapshot,
 } from "../x-articles.ts";
 import { xArticleContentSha256 } from "./x-article-content-sha.ts";
+import { syncDirectory, writeAllFileBytes } from "./atomic-write.ts";
 
 export const MAX_SAVED_LINKS = 10_000;
 export const MAX_RESEARCH_LINKS_FILE_BYTES = 256 * 1024 * 1024;
@@ -401,28 +402,6 @@ function assertAcceptedMode(mode: number): "private" | "historical" {
   fail("legacy saved-links store permissions are unsafe");
 }
 
-async function syncDirectory(directory: string): Promise<void> {
-  let handle: FileHandle | null = null;
-  try {
-    handle = await open(directory, constants.O_RDONLY);
-    await handle.sync();
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code ?? "";
-    if (!new Set(["EINVAL", "EISDIR", "ENOTSUP"]).has(code)) throw error;
-  } finally {
-    await handle?.close().catch(() => {});
-  }
-}
-
-async function writeAll(handle: FileHandle, bytes: Uint8Array): Promise<void> {
-  let offset = 0;
-  while (offset < bytes.byteLength) {
-    const { bytesWritten } = await handle.write(bytes, offset, bytes.byteLength - offset, null);
-    if (bytesWritten <= 0) throw new Error("legacy saved-links write made no progress");
-    offset += bytesWritten;
-  }
-}
-
 async function readBounded(
   target: string,
   validateHistorical?: (bytes: Uint8Array) => void,
@@ -550,7 +529,7 @@ export async function writeResearchLinksVerified(
     ) {
       fail("legacy saved-links temporary publication is unsafe");
     }
-    await writeAll(handle, bytes);
+    await writeAllFileBytes(handle, bytes, "legacy saved-links write made no progress");
     await handle.sync();
     await handle.close();
     handle = null;

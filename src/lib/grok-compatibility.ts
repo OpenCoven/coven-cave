@@ -5,6 +5,7 @@
  * registry can add a tool envelope only after a local capability probe has
  * established that the installed launcher advertises that protocol.
  */
+import { readRegistryResponse } from "./registry-response-deadline.ts";
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import * as fs from "node:fs/promises";
@@ -720,41 +721,25 @@ function trustedBundle(bundle: GrokSchemaBundle, checkpoint?: GrokRegistryCheckp
   return !checkpoint || bundle.sequence > checkpoint.sequence || (bundle.sequence === checkpoint.sequence && grokSchemaBundlePayloadHash(bundle) === checkpoint.payloadHash);
 }
 
-/** The refresh deadline covers headers and an indefinitely open response body. */
-async function fetchGrokSchemaBundle(
+function fetchGrokSchemaBundle(
   url: string,
   fetcher: typeof globalThis.fetch,
   timeoutMs: number,
 ): Promise<string> {
-  const controller = new AbortController();
-  let response: Response | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let timedOut = false;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-      void response?.body?.cancel().catch(() => undefined);
-      reject(new Error("registry refresh timed out"));
-    }, timeoutMs);
-  });
-  try {
-    return await Promise.race([
-      (async () => {
-        response = await fetcher(url, {
-          signal: controller.signal,
-          credentials: "omit",
-          redirect: "error",
-          headers: { accept: "application/json" },
-        });
-        if (timedOut || !response.ok) throw new Error("untrusted registry response");
-        return readBoundedRegistryBody(response);
-      })(),
-      deadline,
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+  return readRegistryResponse(
+    (signal) => fetcher(url, {
+      signal,
+      credentials: "omit",
+      redirect: "error",
+      headers: { accept: "application/json" },
+    }),
+    (response) => {
+      if (!response.ok) throw new Error("untrusted registry response");
+      return readBoundedRegistryBody(response);
+    },
+    timeoutMs,
+    "registry refresh timed out",
+  );
 }
 
 export async function resolveGrokCompatibility(capabilities: GrokRunCapabilities, source: RegistrySource = configuredGrokRegistrySource()): Promise<GrokCompatibility> {

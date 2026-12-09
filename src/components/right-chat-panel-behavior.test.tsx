@@ -59,6 +59,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { rightChatSessionRow as sessionRow } from "@/lib/testing/right-chat-session-row";
 
 const router = vi.hoisted(() => ({
   calls: {
@@ -176,7 +177,7 @@ describe("authorized fix-thread handoffs", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const reads = [];
     vi.mocked(fetch).mockImplementation(() => {
-      const read = deferred();
+      const read = Promise.withResolvers();
       reads.push(read);
       return read.promise;
     });
@@ -184,7 +185,7 @@ describe("authorized fix-thread handoffs", () => {
     try {
       renderer = await renderPanel(launchProps());
       await act(async () => { vi.advanceTimersByTime(4_000); });
-      await act(async () => reads[0].settle({ ok: true, status: 200, headers: new Headers(), json: async () => ({ ok: true, sessions: [] }) }));
+      await act(async () => reads[0].resolve({ ok: true, status: 200, headers: new Headers(), json: async () => ({ ok: true, sessions: [] }) }));
       expect(router.calls.newChat).toHaveLength(1);
       expect(reads).toHaveLength(1);
     } finally {
@@ -246,13 +247,13 @@ describe("authorized fix-thread handoffs", () => {
   });
 
   test("waits for its own roster and surfaces failure with retry instead of sending to a fallback", async () => {
-    const pending = deferred();
+    const pending = Promise.withResolvers();
     vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
     const props = launchProps();
     const renderer = await renderPanel(props);
     expect(isLoadingFrame(renderer)).toBe(true);
     expect(router.calls.newChat).toEqual([]);
-    await act(async () => pending.settle({ ok: false, json: async () => ({ ok: false }) }));
+    await act(async () => pending.resolve({ ok: false, json: async () => ({ ok: false }) }));
     expect(JSON.stringify(renderer.toJSON())).toContain("Couldn't load chats");
     expect(router.calls.newChat).toEqual([]);
     await act(async () => renderer.root.findAllByType(Button).find((button) => button.props.children === "Retry").props.onClick());
@@ -270,17 +271,17 @@ describe("authorized fix-thread handoffs", () => {
   });
 
   test("discards an outgoing actor's late roster while a newer fix launch is waiting", async () => {
-    const outgoing = deferred();
-    const incoming = deferred();
+    const outgoing = Promise.withResolvers();
+    const incoming = Promise.withResolvers();
     vi.mocked(fetch).mockImplementationOnce(() => outgoing.promise).mockImplementationOnce(() => incoming.promise);
     const props = launchProps();
     const renderer = await renderPanel(props);
     const nextProps = { ...props, launchRequest: { ...props.launchRequest, familiarId: "cody", initialPrompt: "Second fix", nonce: 2 } };
     await update(renderer, nextProps);
-    await act(async () => outgoing.settle({ ok: true, json: async () => ({ ok: true, sessions: [] }) }));
+    await act(async () => outgoing.resolve({ ok: true, json: async () => ({ ok: true, sessions: [] }) }));
     expect(isLoadingFrame(renderer)).toBe(true);
     expect(router.calls.newChat).toEqual([]);
-    await act(async () => incoming.settle({ ok: true, json: async () => ({ ok: true, sessions: [] }) }));
+    await act(async () => incoming.resolve({ ok: true, json: async () => ({ ok: true, sessions: [] }) }));
     expect(router.calls.newChat).toEqual([["/code/cave", "Second fix", "cody", "chat", { thinkingEffort: "high" }]]);
     await act(async () => renderer.unmount());
   });
@@ -301,25 +302,6 @@ describe("authorized fix-thread handoffs", () => {
 
 function familiar(id: string, display_name = id) {
   return { id, display_name, role: "familiar" };
-}
-
-function sessionRow(
-  id: string,
-  overrides: { familiarId: string; created_at: string; updated_at: string } & Record<string, unknown>,
-) {
-  return {
-    id,
-    project_root: "/work/right-chat",
-    harness: "codex",
-    title: id,
-    status: "completed",
-    exit_code: null,
-    archived_at: null,
-    attention: { state: "none", since: null, reason: null },
-    origin: "chat",
-    hasLocalConversation: false,
-    ...overrides,
-  };
 }
 
 function baseProps(overrides: Record<string, unknown> = {}) {
@@ -399,18 +381,6 @@ function isLoadingFrame(renderer: ReactTestRenderer): boolean {
  *  `sessionIdAttr`'s router-selection check. */
 function switcherTitle(renderer: ReactTestRenderer): string {
   return threadSwitcher(renderer).props.title as string;
-}
-
-/** Controllable stand-in for an in-flight archive/delete/discard request:
- *  nothing below runs until the test calls `settle()`, so "begin removal on
- *  S, switch to T, then resolve" is an explicit, deterministic sequence
- *  instead of a timing assumption. */
-function deferred<T = void>() {
-  let settle!: (value: T) => void;
-  const promise = new Promise<T>((resolve) => {
-    settle = resolve;
-  });
-  return { promise, settle };
 }
 
 beforeEach(() => {
@@ -802,7 +772,7 @@ describe("async removal race: a stale archive/delete/discard completion after sw
     // after the switch below would read a DIFFERENT closure, but the real
     // archiveChat call only ever holds the one it captured at its own start.
     const staleOnSessionRemoved = router.latestProps!.onSessionRemoved as (id: string, reason: string) => void;
-    const archivePatch = deferred<void>();
+    const archivePatch = Promise.withResolvers<void>();
 
     // The user switches to a different thread (T) under the SAME familiar
     // while the archive of S is still in flight — the thread switcher
@@ -818,7 +788,7 @@ describe("async removal race: a stale archive/delete/discard completion after sw
     // — and fires the same onSessionRemoved(id, reason) archiveChat always
     // fires on success, via the closure captured before the switch.
     await act(async () => {
-      archivePatch.settle();
+      archivePatch.resolve();
       await archivePatch.promise;
       staleOnSessionRemoved("cody-s", "archived");
     });
@@ -852,7 +822,7 @@ describe("async removal race: a stale archive/delete/discard completion after sw
     expect(switcherTitle(renderer)).toBe("cody-s");
 
     const staleOnSessionRemoved = router.latestProps!.onSessionRemoved as (id: string, reason: string) => void;
-    const archivePatch = deferred<void>();
+    const archivePatch = Promise.withResolvers<void>();
 
     // The user switches to a DIFFERENT familiar (nova) while cody's S is
     // still being archived — a real familiar switch, driven the same way
@@ -863,7 +833,7 @@ describe("async removal race: a stale archive/delete/discard completion after sw
     expect(switcherTitle(renderer)).toBe("nova-t");
 
     await act(async () => {
-      archivePatch.settle();
+      archivePatch.resolve();
       await archivePatch.promise;
       staleOnSessionRemoved("cody-s", "archived");
     });
@@ -889,12 +859,12 @@ describe("async removal race: a stale archive/delete/discard completion after sw
     expect(sessionIdAttr(renderer)).toBe("cody-s");
 
     const staleOnSessionRemoved = router.latestProps!.onSessionRemoved as (id: string, reason: string) => void;
-    const archivePatch = deferred<void>();
+    const archivePatch = Promise.withResolvers<void>();
 
     // No switch this time — the panel is still on cody-s when the archive
     // settles, exactly like the existing non-deferred archive test above.
     await act(async () => {
-      archivePatch.settle();
+      archivePatch.resolve();
       await archivePatch.promise;
       staleOnSessionRemoved("cody-s", "archived");
       (router.latestProps!.onActiveSessionChange as (id: string | null) => void)(null);

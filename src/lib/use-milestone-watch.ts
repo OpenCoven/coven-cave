@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { fetchUncachedJsonOrNull } from "@/lib/shared-json-fetch";
 import { covenStreak, deriveRenown } from "@/lib/familiar-renown";
 import {
   dueCovenMilestones,
@@ -28,16 +29,6 @@ import { usePausablePoll } from "@/lib/use-pausable-poll";
 
 const CHECK_INTERVAL_MS = 10 * 60_000;
 
-async function getJson<T>(url: string): Promise<T | null> {
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
 export function useMilestoneWatch(enabled = true) {
   const busyRef = useRef(false);
 
@@ -45,14 +36,14 @@ export function useMilestoneWatch(enabled = true) {
     if (busyRef.current) return;
     busyRef.current = true;
     try {
-      const ledger = await getJson<{ ok?: boolean; awarded?: string[] }>("/api/milestones");
+      const ledger = await fetchUncachedJsonOrNull<{ ok?: boolean; awarded?: string[] }>("/api/milestones");
       if (!ledger?.ok || !Array.isArray(ledger.awarded)) return;
       const awarded = new Set(ledger.awarded);
 
       const [familiarsRes, sessionsRes, memoryRes] = await Promise.all([
-        getJson<{ ok?: boolean; familiars?: Familiar[] }>("/api/familiars"),
-        getJson<{ ok?: boolean; sessions?: SessionRow[] }>("/api/sessions/list"),
-        getJson<{ ok?: boolean; entries?: { familiarId?: string }[] }>("/api/memory"),
+        fetchUncachedJsonOrNull<{ ok?: boolean; familiars?: Familiar[] }>("/api/familiars"),
+        fetchUncachedJsonOrNull<{ ok?: boolean; sessions?: SessionRow[] }>("/api/sessions/list"),
+        fetchUncachedJsonOrNull<{ ok?: boolean; entries?: { familiarId?: string }[] }>("/api/memory"),
       ]);
       const familiars = familiarsRes?.ok ? (familiarsRes.familiars ?? []) : [];
       const sessions = sessionsRes?.ok ? (sessionsRes.sessions ?? []) : [];

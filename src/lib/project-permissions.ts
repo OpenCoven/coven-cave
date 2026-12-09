@@ -15,7 +15,7 @@ import {
   type PrivateStateOverlap,
 } from "./cave-private-state.ts";
 import { withCaveHomeReconciledStore, withCaveHomeReconciledStores } from "./server/cave-home-migration.ts";
-import { writeJsonAtomic } from "./server/atomic-write.ts";
+import { createTransactionQueue, writeJsonAtomic } from "./server/atomic-write.ts";
 
 import { loadProjects, projectForRoot, withProjectRegistryMutex, type ProjectRootChangeGuard } from "./cave-projects.ts";
 import type { CaveProject } from "./cave-projects-types.ts";
@@ -242,15 +242,7 @@ async function writeJsonFile(filePath: string, value: unknown): Promise<void> {
   await writeFile(filePath, JSON.stringify(value, null, 2), "utf8");
 }
 
-let writeMutex: Promise<unknown> = Promise.resolve();
-function withWriteMutex<T>(fn: () => Promise<T>): Promise<T> {
-  const next = writeMutex.then(fn, fn);
-  writeMutex = next.then(
-    () => undefined,
-    () => undefined,
-  );
-  return next;
-}
+const withWriteMutex = createTransactionQueue();
 
 function withProjectPermissionsStore<T>(operation: () => Promise<T>): Promise<T> {
   if (process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE) return operation();

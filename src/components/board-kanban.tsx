@@ -11,6 +11,7 @@ import type { CaveProject } from "@/lib/cave-projects";
 import { NO_PROJECT_KEY, boardProjectKey, boardProjectLabel, compareBoardProjectSections, visibleStatusSections } from "@/lib/board-sections";
 import { ProjectAvatar } from "@/components/project-avatar";
 import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import type { GroupBy } from "@/components/board-table";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
@@ -49,6 +50,7 @@ type Props = {
   selectMode?: boolean;
   isSelected?: (id: string) => boolean;
   onToggleSelect?: (id: string) => void;
+  onClearDone?: (cards: Card[]) => void;
   onNewCard: (status: CardStatus) => void;
   /** Per-status WIP limits + setter. Shown/edited in status-grouping mode,
       where a column's count is the unambiguous total for that status. */
@@ -165,7 +167,7 @@ function WipBadge({
   );
 }
 
-export function BoardKanban({ cards, familiars, projects, sessions, groupBy, selectedCardId, onSelect, onMoveStatus, selectMode = false, isSelected, onToggleSelect, onNewCard, wipLimits, onSetWipLimit, onQuickAdd, onJumpToSession, onOpenTaskChat, chatLinkingId, rewardCardId, hiddenStatuses }: Props) {
+export function BoardKanban({ cards, familiars, projects, sessions, groupBy, selectedCardId, onSelect, onMoveStatus, selectMode = false, isSelected, onToggleSelect, onNewCard, onClearDone, wipLimits, onSetWipLimit, onQuickAdd, onJumpToSession, onOpenTaskChat, chatLinkingId, rewardCardId, hiddenStatuses }: Props) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<CardStatus | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
@@ -575,6 +577,10 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
                             <WipBadge status={col.id} count={rows.length} limit={wipLimit} onSet={onSetWipLimit!} />
                           ) : (
                             <span className="board-kanban-column-count">{rows.length}</span>
+                          )}
+                          {col.id === "done" && onClearDone && (
+                            <IconButton icon="ph:trash" aria-label="Clear done tasks" title="Clear done tasks"
+                              disabled={rows.length === 0} onClick={() => onClearDone(rows)} />
                           )}
                           <button
                             type="button"

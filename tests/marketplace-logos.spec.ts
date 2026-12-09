@@ -120,8 +120,8 @@ test("marketplace cards and details show brand marks with resilient monograms", 
   await expect(failedBrandLogo).toHaveText("BB");
 
   for (const theme of [
-    { id: "tide", mode: "dark" as const },
-    { id: "tide", mode: "light" as const },
+    { id: "claymorphism", mode: "dark" as const },
+    { id: "claymorphism", mode: "light" as const },
     { id: "ember", mode: "dark" as const },
   ]) {
     await setTheme(page, theme.id, theme.mode);

@@ -12,24 +12,20 @@ const hook = readFileSync(new URL("../lib/use-review-requests.ts", import.meta.u
 const emptyState = readFileSync(new URL("./chat-empty-state.tsx", import.meta.url), "utf8");
 const dashboard = readFileSync(new URL("./chat-new-dashboard.tsx", import.meta.url), "utf8");
 
-test("the snapshot is one-shot, abort-guarded, focus-refreshed — never polled", () => {
-  assert.match(hook, /new AbortController\(\)/, "the load allocates an abort controller");
-  assert.match(hook, /controller\.signal\.aborted/, "aborted responses are ignored");
-  // A refocus refreshes live, past the shared remount cache (#5663).
-  assert.match(hook, /const refresh = useCallback\(\(\) => load\(true\), \[load\]\);\s*useRefreshOnFocus\(refresh, \{ enabled \}\)/, "the snapshot refreshes on window refocus");
-  assert.doesNotMatch(hook, /setInterval/, "the starting page must not poll");
+test("the group uses the shared launcher lifecycle", () => {
+  assert.match(hook, /useChatLauncherSnapshot\(readReviewRequests, false, enabled\)/);
 });
 
-test("no token, a rejected token, or a thrown fetch all resolve to absence", () => {
+test("no token or unsuccessful token response resolves to absence", () => {
   assert.match(
     hook,
-    /const ok = Boolean\(json\.ok\) && Boolean\(json\.configured\);/,
+    /const configured = Boolean\(data\?\.ok\) && Boolean\(data\?\.configured\);/,
     "the group needs BOTH a successful read and a configured token",
   );
   assert.match(
     hook,
-    /\} catch \{[\s\S]{0,300}setConfigured\(false\);[\s\S]{0,80}setItems\(\[\]\);/,
-    "a thrown fetch degrades to an empty snapshot",
+    /items: configured && Array\.isArray\(data\?\.items\) \? data\.items : \[\]/,
+    "an unconfigured source contributes no rows",
   );
   assert.match(hook, /(?:fetch|sharedJsonFetch(?:<[^>]*>)?)\("\/api\/github\/assigned"/, "reads the established assigned route");
 });

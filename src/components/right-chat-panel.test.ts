@@ -54,7 +54,7 @@ assert.match(source, /aria-label="New Chat panel chat"/, "the compact header exp
 assert.match(source, /aria-label="Close Chat panel"/, "the compact header exposes Close");
 assert.match(
   shellCss,
-  /\.right-chat \.home-dash__board-head,[\s\S]*?\.right-chat \.cave-sf,[\s\S]*?display: none;/,
+  /\.right-chat \.home-dash__board-head,[^{}]*?\.right-chat \.cave-sf\s*\{[^}]*display: none;/,
   "the narrow new-chat panel keeps the composer and removes the full-width dashboard chrome",
 );
 assert.match(

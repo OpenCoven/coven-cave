@@ -202,26 +202,6 @@ function trustedTerminalResults(
   return terminals;
 }
 
-function settleInterruptedResults(
-  results: readonly TurnResult[],
-  trustedTerminals: ReadonlyMap<string, TurnResult>,
-): TurnResult[] {
-  return results.map((result) => {
-    if (result.state !== "running") return result;
-    return trustedTerminals.get(result.id) ?? { ...result, state: "pending" };
-  });
-}
-
-function settleFailedResults(
-  results: readonly TurnResult[],
-  trustedTerminals: ReadonlyMap<string, TurnResult>,
-): TurnResult[] {
-  return results.map((result) => {
-    if (result.state !== "running") return result;
-    return trustedTerminals.get(result.id) ?? { ...result, state: "attention" };
-  });
-}
-
 function settleResults(
   status: StreamingTurnStatus,
   authoredResults: readonly TurnResult[],
@@ -229,9 +209,12 @@ function settleResults(
 ): TurnResult[] {
   const merged = mergeResults(authoredResults, verifiedResults);
   const terminals = trustedTerminalResults(verifiedResults);
-  if (status === "interrupted") return settleInterruptedResults(merged, terminals);
-  if (status === "failed") return settleFailedResults(merged, terminals);
-  return merged;
+  if (status !== "interrupted" && status !== "failed") return merged;
+  const fallback = status === "interrupted" ? "pending" : "attention";
+  return merged.map((result) => {
+    if (result.state !== "running") return result;
+    return terminals.get(result.id) ?? { ...result, state: fallback };
+  });
 }
 
 export function createStreamingTurnViewModel(input: StreamingTurnInput): StreamingTurnViewModel {

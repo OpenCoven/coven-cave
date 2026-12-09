@@ -20,9 +20,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { SeparatorHandle } from "@/components/ui/separator-handle";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
 import {
-  CHAT_SESSION_DRAG_END,
   CHAT_SESSION_DRAG_MIME,
-  CHAT_SESSION_DRAG_START,
   CHAT_SPLIT_PRIMARY,
   chatDropPreviewRect,
   chatDropZoneLabel,
@@ -31,6 +29,7 @@ import {
   emitChatSessionDragStart,
   resolveChatDropZone,
   type ChatDropZone,
+  listenForChatSessionDrag,
   type ChatSessionDragDetail,
   type ChatSplitAxis,
   type ChatSplitSizes,
@@ -114,20 +113,12 @@ export function ChatSplitHost({
 
   React.useEffect(() => {
     if (!enableDrop) return;
-    const onStart = (e: Event) => {
-      const detail = (e as CustomEvent<ChatSessionDragDetail>).detail;
+    return listenForChatSessionDrag((detail) => {
       if (detail?.sessionId) setDrag(detail);
-    };
-    const onEnd = () => {
+    }, () => {
       setDrag(null);
       setZone(null);
-    };
-    window.addEventListener(CHAT_SESSION_DRAG_START, onStart);
-    window.addEventListener(CHAT_SESSION_DRAG_END, onEnd);
-    return () => {
-      window.removeEventListener(CHAT_SESSION_DRAG_START, onStart);
-      window.removeEventListener(CHAT_SESSION_DRAG_END, onEnd);
-    };
+    });
   }, [enableDrop]);
 
   const zoneFromPointer = React.useCallback((e: React.DragEvent): ChatDropZone | null => {

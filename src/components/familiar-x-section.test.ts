@@ -28,7 +28,11 @@ assert.match(source, /oauthFlowId/);
 assert.match(source, /oauthOutcome/);
 assert.doesNotMatch(source, /accessToken|refreshToken/, "connection UI must never handle credentials");
 
-assert.ok((source.match(/<Switch\b/g) ?? []).length >= 2, "both grants use switches");
+assert.match(
+  source,
+  /X_GRANT_OPTIONS\.map\(\(option\) => \(\s*<div[\s\S]*?<Switch\b[\s\S]*?onCheckedChange=\{\(\) => void toggleGrant\(option\)\}/,
+  "both grants use the shared switch and pass their own capability",
+);
 assert.match(source, /import \{ Switch \} from "@opencoven\/ui\/components\/ui\/switch"/);
 assert.match(source, /\[grant\]: enabled \? true : null/, "grant patches write true or delete with null");
 assert.match(
@@ -49,10 +53,12 @@ assert.match(
   "disconnect completion is correlated against both its request and OAuth generation",
 );
 
+assert.match(source, /capability: "research", grant: "xResearchEnabled", scope: "tweet\.read"/);
+assert.match(source, /capability: "publish", grant: "xPublishEnabled", scope: "tweet\.write"/);
 assert.match(
   source,
-  /!connection\.scopes\.includes\("tweet\.write"\)[\s\S]{0,300}startOAuth\("publish", "xPublishEnabled"\)/,
-  "publish enablement upgrades OAuth before writing the grant",
+  /!enabled && \(!connection\?\.connected \|\| !connection\.scopes\.includes\(scope\)\)[\s\S]{0,120}startOAuth\(capability, grant\)[\s\S]{0,120}saveGrant\(grant, !enabled\)/,
+  "enabling a grant without its scope upgrades OAuth before writing the grant",
 );
 assert.match(
   source,

@@ -1,5 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -100,15 +101,6 @@ const launcher = process.platform === "win32"
   : "#!/bin/sh\nexec node \"$(dirname \"$0\")/opencode-shim.mjs\" \"$@\"";
 await writeFile(shimPath, launcher, { mode: 0o755 });
 
-async function readSse(response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const body = await response.text();
-  const events = body
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-  return { body, events };
-}
 
 try {
   // Other route modules can initialize Cave's augmented PATH before this

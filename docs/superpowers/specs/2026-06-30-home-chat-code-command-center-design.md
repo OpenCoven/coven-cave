@@ -1,5 +1,7 @@
 # Home, Chat, and Code Command Center — Design
 
+> **Disposition, 2026-12-09:** Shipped. Shared command-control contract merged the same day; status still reads as pre-review. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Date:** 2026-06-30
 **Status:** Approved design; pending spec review
 **Surfaces:** `HomeComposer`, `ChatSurface` / `ChatView`, `CodeView`, Quick Chat

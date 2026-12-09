@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
+import { useSlashSearchShortcut } from "@/lib/use-slash-search-shortcut";
 import { requestGlobalSearch } from "@/lib/global-search-request";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 import { useDateTimePrefs } from "@/lib/datetime-format";
@@ -135,21 +136,7 @@ export function FamiliarsView({
     return () => requestGate.unmount();
   }, []);
 
-  // "/" jumps to the search (GitHub-style) while this surface is shown — but
-  // never when the user is already typing in a field or holding a modifier.
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      const el = searchRef.current;
-      if (!el) return;
-      e.preventDefault();
-      el.focus();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  useSlashSearchShortcut(searchRef);
 
   const applyFileMemory = useCallback((fileJson: FileMemoryResponse) => {
     setFileMemoryState((current) =>

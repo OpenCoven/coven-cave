@@ -162,24 +162,21 @@ assert.match(
 );
 
 // ───────── Detail panel reconciles with live items (cave-latd) ─────────
-// `selectedItem` is a snapshot captured at click; an effect keyed on
-// [items, selectedItem?.id] adopts the fresh copy when it changes and closes
-// the panel when the item is gone — so it never shows stale status/fireAt and
-// never lingers over a deleted id (acting on which fires against nothing).
 assert.match(
   view,
-  /const fresh = scopedItems\.find\(\(it\) => it\.id === selectedItem\.id\)/,
-  "the open detail panel looks up its fresh copy in the scoped live items",
+  /useSyncedDetailSelection\(scopedItems, selectedItem\?\.id, setSelectedItem\)/,
+  "the open detail panel reconciles against the scoped live items",
 );
+const selection = await readFile(new URL("../lib/use-synced-detail-selection.ts", import.meta.url), "utf8");
 assert.match(
-  view,
-  /JSON\.stringify\(fresh\) !== JSON\.stringify\(selectedItem\)\) setSelectedItem\(fresh\)/,
-  "the reconciler adopts the fresh item only when its content changed",
-);
-assert.match(
-  view,
-  /const fresh = scopedItems\.find[\s\S]{0,220}\} else \{\s*\n\s*setSelectedItem\(null\)/,
+  selection,
+  /const fresh = rows\.find\(\(row\) => row\.id === selectedId\) \?\? null;/,
   "a deleted item closes the panel instead of lingering over a dead id",
+);
+assert.match(
+  selection,
+  /if \(current\?\.id !== selectedId \|\| current === fresh\) return current;[\s\S]*?JSON\.stringify\(current\) === JSON\.stringify\(fresh\) \? current : fresh/,
+  "the shared reconciler preserves a newer selection and adopts fresh content only when it changed",
 );
 
 // ───────── a11y: reschedules are announced; chips name their familiar ─────────

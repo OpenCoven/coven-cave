@@ -9,7 +9,7 @@
   border-radius: var(--radius-control);
   background: var(--bg-sunken);
 }
-.hc-modes > :is([role="tab"], .hc-mode) {
+.hc-modes > [role="tab"] {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -26,28 +26,26 @@
   font-size: var(--text-sm);
   line-height: var(--leading-tight);
 }
-.hc-modes > :is([role="tab"], .hc-mode) svg { width: var(--icon-md); height: var(--icon-md); flex: none; }
-/* An open preview can retain radio segments while Fast Refresh replaces its CSS. */
-.hc-modes > .hc-mode > input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.hc-modes :is(.cv-tab-label, .hc-mode-label) { max-inline-size: 0; overflow: hidden; }
+.hc-modes > [role="tab"] svg { width: var(--icon-md); height: var(--icon-md); flex: none; }
+.hc-modes .cv-tab-label { max-inline-size: 0; overflow: hidden; }
 
-.hc-modes > :is([aria-selected="true"], .hc-mode:has(:checked)) {
+.hc-modes > [role="tab"][aria-selected="true"] {
   background: var(--bg-elevated);
   color: var(--text-primary);
   border-color: var(--border-strong);
 }
-.hc-modes > :is([aria-selected="true"], .hc-mode:has(:checked)) svg { color: var(--accent-presence); }
-.hc-modes > :is([aria-selected="true"], .hc-mode:has(:checked)) :is(.cv-tab-label, .hc-mode-label),
-.hc-modes > :is(:focus-visible, .hc-mode:has(:focus-visible)) :is(.cv-tab-label, .hc-mode-label) { max-inline-size: none; margin-inline-start: var(--space-1); }
+.hc-modes > [role="tab"][aria-selected="true"] svg { color: var(--accent-presence); }
+.hc-modes > [role="tab"][aria-selected="true"] .cv-tab-label,
+.hc-modes > [role="tab"]:focus-visible .cv-tab-label { max-inline-size: none; margin-inline-start: var(--space-1); }
 @media (hover: hover) {
-  .hc-modes > :is([role="tab"]:enabled, .hc-mode:has(:enabled)):hover { color: var(--text-primary); background: var(--bg-hover); }
-  .hc-modes > :is([role="tab"]:enabled, .hc-mode:has(:enabled)):hover :is(.cv-tab-label, .hc-mode-label) { max-inline-size: none; margin-inline-start: var(--space-1); }
+  .hc-modes > [role="tab"]:enabled:hover { color: var(--text-primary); background: var(--bg-hover); }
+  .hc-modes > [role="tab"]:enabled:hover .cv-tab-label { max-inline-size: none; margin-inline-start: var(--space-1); }
 }
-.hc-modes > :is([role="tab"]:focus-visible, .hc-mode:has(:focus-visible)) { outline: var(--ring-width) solid var(--ring-focus); outline-offset: 0; }
-.hc-modes > :is([role="tab"]:disabled, .hc-mode:has(:disabled)) { opacity: var(--opacity-disabled); }
+.hc-modes > [role="tab"]:focus-visible { outline: var(--ring-width) solid var(--ring-focus); outline-offset: 0; }
+.hc-modes > [role="tab"]:disabled { opacity: var(--opacity-disabled); }
 @container (max-width: 620px) {
-  .hc-modes > :is([role="tab"], .hc-mode) { min-height: var(--touch-target); min-inline-size: var(--touch-target); }
+  .hc-modes > [role="tab"] { min-height: var(--touch-target); min-inline-size: var(--touch-target); }
 }
 @media (pointer: coarse) {
-  .hc-modes > :is([role="tab"], .hc-mode) { min-height: var(--touch-target); min-inline-size: var(--touch-target); }
+  .hc-modes > [role="tab"] { min-height: var(--touch-target); min-inline-size: var(--touch-target); }
 }

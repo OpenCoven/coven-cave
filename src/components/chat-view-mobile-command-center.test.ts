@@ -197,8 +197,8 @@ assert.match(
 
 assert.match(
   source,
-  /\{linkedContext\?\.task \? \(\s*<MobileHeaderTask task=\{linkedContext\.task\} onOpenTask=\{onOpenTask\} \/>/,
-  "Mobile chat header should render the linked task chip when the chat is tied to a task",
+  /\{!taskTitle && linkedContext\?\.task \? \(\s*<MobileHeaderTask task=\{linkedContext\.task\} onOpenTask=\{onOpenTask\} \/>/,
+  "Mobile chat shows its linked task unless the cockpit already provides the task title",
 );
 
 assert.match(

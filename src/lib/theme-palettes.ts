@@ -1,5 +1,5 @@
 /**
- * 12-theme roster metadata + swatch lookup for the appearance settings UI.
+ * 7-theme roster metadata + swatch lookup for the appearance settings UI.
  * The actual palette CSS lives in `src/app/globals.css`; this module
  * mirrors the accent values and a representative background swatch
  * per (theme, mode) so the settings grid can preview each card.
@@ -13,17 +13,12 @@ import type { Mode } from "./theme-storage.ts";
 
 export const THEME_IDS = [
   "coven",
-  "tide",
   "ember",
   "slate",
   "ghosty",
   "claymorphism",
   "claude",
   "codex",
-  "pastel-dreams",
-  "snow",
-  "contrast",
-  "solstice",
 ] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -45,12 +40,6 @@ export const THEME_META: Record<ThemeId, ThemeMeta> = {
     description: "Lavender-inked grimoire. The house default; mind the runes.",
     hue: 291, accentDark: "#9386d0", accentLight: "#6859ac",
     bgDark: "#121212", bgLight: "#f5f5f5",
-  },
-  tide: {
-    name: "Tide",
-    description: "Moontide blue. Cold, deliberate, mostly underwater.",
-    hue: 245, accentDark: "#5FB0FF", accentLight: "#2E6FC9",
-    bgDark: "oklch(0.10 0.035 245)", bgLight: "oklch(0.97 0.020 240)",
   },
   ember: {
     name: "Vintage Paper",
@@ -87,30 +76,6 @@ export const THEME_META: Record<ThemeId, ThemeMeta> = {
     description: "Codex black. Void-dark monochrome; the cursor blinks back.",
     hue: 0, accentDark: "#ececec", accentLight: "#0d0d0d",
     bgDark: "#0d0d0d", bgLight: "#ffffff",
-  },
-  "pastel-dreams": {
-    name: "Pastel Dreams",
-    description: "Soft violet pastels with lifted white surfaces.",
-    hue: 263, accentDark: "#c0aafd", accentLight: "#9377e6",
-    bgDark: "#1c1917", bgLight: "#f7f3f9",
-  },
-  snow: {
-    name: "Snow",
-    description: "First-snow hush. Powder-blue light over midnight ice.",
-    hue: 237, accentDark: "#4aade5", accentLight: "#1b6ca8",
-    bgDark: "#03152d", bgLight: "#f8fafc",
-  },
-  contrast: {
-    name: "High Contrast",
-    description: "Maximum-legibility ward. True black and white, nothing whispered.",
-    hue: 0, accentDark: "#ffd60a", accentLight: "#0f62fe",
-    bgDark: "#000000", bgLight: "#ffffff",
-  },
-  solstice: {
-    name: "Solstice",
-    description: "Midsummer gold leaf on long shadow. The light that lingers.",
-    hue: 85, accentDark: "#e3b341", accentLight: "#7a5c00",
-    bgDark: "oklch(0.145 0.020 85)", bgLight: "oklch(0.975 0.016 90)",
   },
 };
 

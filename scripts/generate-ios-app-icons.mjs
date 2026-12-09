@@ -18,8 +18,9 @@
 // to rebuild iOS without rediscovering both constraints above.
 //
 // Usage: node scripts/generate-ios-app-icons.mjs <composed-tile.png> [out-dir]
-import { mkdir, readdir } from "node:fs/promises";
+import { mkdir, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const [tile, outDirArg] = process.argv.slice(2);
@@ -27,31 +28,24 @@ if (!tile) {
   console.error("usage: generate-ios-app-icons.mjs <composed-tile.png> [out-dir]");
   process.exit(1);
 }
-const outDir = outDirArg ?? "src-tauri/icons/ios";
+const catalogDir = new URL(
+  "../apps/ios/CovenCave/CovenCave/Assets.xcassets/AppIcon.appiconset/",
+  import.meta.url,
+);
+const outDir = outDirArg ?? fileURLToPath(catalogDir);
+const { images } = JSON.parse(await readFile(new URL("Contents.json", catalogDir), "utf8"));
 
-// Slot -> pixel size. Derived from the committed set; the filename alone is not
-// a reliable source (AppIcon-512@2x is 1024, and several slots repeat a size
-// under a `-1` suffix that the asset catalog references separately).
-const SLOTS = {
-  "AppIcon-20x20@1x.png": 20,
-  "AppIcon-20x20@2x-1.png": 40,
-  "AppIcon-20x20@2x.png": 40,
-  "AppIcon-20x20@3x.png": 60,
-  "AppIcon-29x29@1x.png": 29,
-  "AppIcon-29x29@2x-1.png": 58,
-  "AppIcon-29x29@2x.png": 58,
-  "AppIcon-29x29@3x.png": 87,
-  "AppIcon-40x40@1x.png": 40,
-  "AppIcon-40x40@2x-1.png": 80,
-  "AppIcon-40x40@2x.png": 80,
-  "AppIcon-40x40@3x.png": 120,
-  "AppIcon-512@2x.png": 1024,
-  "AppIcon-60x60@2x.png": 120,
-  "AppIcon-60x60@3x.png": 180,
-  "AppIcon-76x76@1x.png": 76,
-  "AppIcon-76x76@2x.png": 152,
-  "AppIcon-83.5x83.5@2x.png": 167,
-};
+// The catalog owns slot sizes and lets equal pixel sizes share the same PNG.
+const slots = new Map();
+for (const { filename, size, scale } of images) {
+  const [width, height] = size.split("x").map(Number);
+  const pixels = width * Number(scale.slice(0, -1));
+  if (width !== height || !Number.isSafeInteger(pixels) || pixels < 1 ||
+      (slots.has(filename) && slots.get(filename) !== pixels)) {
+    throw new Error(`Inconsistent AppIcon slot: ${filename} (${size}, ${scale})`);
+  }
+  slots.set(filename, pixels);
+}
 
 // The usage string offers an out-dir, so honour it for a path that does not
 // exist yet: sharp's toFile() does not create parents, and without this the
@@ -67,7 +61,7 @@ const master = await sharp(tile)
   .toBuffer();
 
 let written = 0;
-for (const [name, size] of Object.entries(SLOTS)) {
+for (const [name, size] of slots) {
   await sharp(master)
     .resize(size, size, { fit: "fill" })
     .removeAlpha()
@@ -79,14 +73,14 @@ for (const [name, size] of Object.entries(SLOTS)) {
 // Fail loudly if the directory holds a slot this table does not know about —
 // silently leaving a stale icon behind is how a half-updated set ships.
 const present = (await readdir(outDir)).filter((f) => f.endsWith(".png"));
-const unknown = present.filter((f) => !(f in SLOTS));
+const unknown = present.filter((f) => !slots.has(f));
 if (unknown.length > 0) {
   console.error(`✗ unmanaged icons in ${outDir}: ${unknown.join(", ")}`);
   process.exit(1);
 }
 
 // Verify what was actually produced rather than trusting the pipeline.
-for (const [name, size] of Object.entries(SLOTS)) {
+for (const [name, size] of slots) {
   const meta = await sharp(path.join(outDir, name)).metadata();
   if (meta.hasAlpha || meta.channels !== 3) {
     console.error(`✗ ${name} has alpha (channels=${meta.channels}) — Apple rejects this`);

@@ -137,7 +137,7 @@ test("an attachment-only message can send with Familiar workspace once reading f
 const PALETTES: ReadonlyArray<{ theme: string; mode: "dark" | "light" }> = [
   { theme: "coven", mode: "dark" },
   { theme: "coven", mode: "light" },
-  { theme: "tide", mode: "dark" },
+  { theme: "claymorphism", mode: "dark" },
   { theme: "ember", mode: "light" },
 ];
 

@@ -332,105 +332,7 @@
   color: var(--text-primary);
 }
 
-/* Base control pill — still used by the standalone ComposerHostChip. */
-.cave-composer-select {
-  height: 30px;
-  border-radius: var(--radius-control);
-  border-color: color-mix(in oklch, var(--foreground) 10%, transparent);
-  background: color-mix(in oklch, var(--bg-surface) 50%, transparent);
-  color: var(--text-secondary);
-  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--foreground) 8%, transparent);
-}
-
-.cave-composer-select {
-  position: relative;
-  display: inline-flex;
-  /* Content-sized (compact) pill — icon · label · value · chevron sit snug, and
-     the row's spare width falls to the trailing edge before Send. */
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 240px;
-  padding: 0 11px;
-  font-size: var(--text-xs);
-  line-height: 1;
-  cursor: pointer;
-  isolation: isolate;
-}
-
-.cave-composer-select svg {
-  flex-shrink: 0;
-  color: var(--text-secondary);
-}
-
-.cave-composer-select__label {
-  color: var(--text-muted);
-}
-
-.cave-composer-select__value {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cave-composer-select:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.cave-composer-select:focus-within {
-  border-color: color-mix(in oklch, var(--accent-presence) 54%, var(--border-strong));
-  box-shadow:
-    0 0 0 2px color-mix(in oklch, var(--accent-presence) 22%, transparent),
-    inset 0 1px 0 color-mix(in oklch, var(--foreground) 8%, transparent);
-}
-
-.cave-composer-select__chevron {
-  /* Inline (right after the value) so the pill hugs its content, matching the
-     reference — rather than pinned to a stretched pill's far edge. */
-  position: relative;
-  z-index: 0;
-  margin-left: -1px;
-  color: var(--text-muted) !important;
-  pointer-events: none;
-}
-
-/* ── Composer Options menu ──────────────────────────────────────────────────
-   One icon-only trigger collapses the response controls (Host · Access · Model
-   · Thinking · Speed) into a single popover of inline radiogroups. */
-.composer-options__trigger {
-  color: var(--text-secondary);
-}
-
-.composer-options__trigger[aria-expanded="true"] {
-  border-color: color-mix(in oklch, var(--accent-presence) 45%, var(--border-strong));
-  background: var(--bg-raised);
-  color: var(--text-primary);
-}
-
-/* Non-default indicator: a small accent dot on the trigger's top-right corner. */
-.composer-options__dot {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-presence);
-  box-shadow: 0 0 0 2px var(--bg-surface);
-}
-
-.composer-options__panel {
-  padding: var(--space-1);
-}
-
-/* Prompt-snippets action folded into the composer overflow (cave-xsq.4): a
-   full-width menu item at the top of the options panel, divided from the
-   settings sections below. */
+/* Full-width save action in the grouped response options. */
 .composer-options__action {
   display: flex;
   align-items: center;
@@ -515,211 +417,6 @@
   font-size: var(--text-base);
   color: var(--text-primary);
   box-shadow: 0 8px 24px color-mix(in oklch, var(--bg-base) 60%, transparent);
-}
-
-.cave-chat-model-wrap {
-  position: relative;
-  min-width: 0;
-  flex: 0 1 auto;
-}
-
-.cave-chat-model-control {
-  display: inline-flex;
-  height: 22px;
-  max-width: min(30vw, 280px);
-  min-width: 0;
-  align-items: center;
-  gap: 5px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--bg-surface) 72%, transparent);
-  padding: 0 7px;
-  color: var(--text-secondary);
-  font-size: 10.5px;
-  line-height: 1;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-.cave-chat-model-control:hover,
-.cave-chat-model-control[aria-expanded="true"] {
-  border-color: color-mix(in oklch, var(--accent-presence) 45%, var(--border-strong));
-  background: color-mix(in oklch, var(--accent-presence) 9%, var(--bg-raised));
-  color: var(--text-primary);
-}
-
-.cave-chat-model-control svg {
-  flex-shrink: 0;
-  color: var(--accent-presence);
-}
-
-.cave-chat-model-control__model {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-}
-
-.cave-chat-model-control__state {
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-.cave-chat-model-popover {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 80;
-  width: min(320px, calc(100vw - 32px));
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--glass-elevated);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  padding: 9px;
-  box-shadow: 0 14px 34px color-mix(in oklch, var(--bg-base) 64%, transparent);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-}
-
-.cave-chat-model-popover__picker {
-  margin-bottom: var(--space-1);
-}
-
-.cave-chat-model-popover__heading {
-  margin: 0 0 6px;
-  color: var(--text-muted);
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.cave-chat-model-popover__options {
-  list-style: none;
-  margin: 0 0 6px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.cave-chat-model-popover__option {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-2);
-  align-items: center;
-  width: 100%;
-  padding: 5px 7px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--text-xs);
-  text-align: left;
-  cursor: pointer;
-}
-
-.cave-chat-model-popover__option:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--bg-base) 40%, transparent);
-  border-color: var(--border-hairline);
-}
-
-.cave-chat-model-popover__option[aria-checked="true"] {
-  border-color: var(--border-strong);
-  background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
-}
-
-.cave-chat-model-popover__option:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.cave-chat-model-popover__option-id {
-  grid-column: 1 / -1;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  overflow-wrap: anywhere;
-}
-
-.cave-chat-model-popover__custom {
-  margin: 0 0 var(--space-1);
-}
-
-.cave-chat-model-popover__custom-label {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-}
-
-.cave-chat-model-popover__custom-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
-}
-
-.cave-chat-model-popover__custom-input {
-  min-width: 0;
-  padding: 5px 7px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg-base);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-}
-
-.cave-chat-model-popover__custom-apply {
-  padding: 5px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  font-size: 10.5px;
-  cursor: pointer;
-}
-
-.cave-chat-model-popover__custom-apply:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.cave-chat-model-popover__divider {
-  margin: 7px 0;
-  border: none;
-  border-top: 1px solid var(--border-hairline);
-}
-
-.cave-chat-model-popover__row {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 10px;
-  align-items: baseline;
-  padding: 3px 0;
-}
-
-.cave-chat-model-popover__row span {
-  color: var(--text-muted);
-}
-
-.cave-chat-model-popover__row strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-}
-
-.cave-chat-model-popover p {
-  margin: 7px 0 0;
-  border-top: 1px solid var(--border-hairline);
-  padding-top: 7px;
-  color: var(--text-muted);
-  line-height: 1.35;
 }
 
 .cave-composer-shell {
@@ -963,18 +660,6 @@
   }
 }
 
-/* Frosted-glass fallbacks for the model popover — split from the shared
-   glass blocks in cave-chat.css (#3264). */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .cave-chat-model-popover { background: var(--bg-elevated); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .cave-chat-model-popover {
-    background: var(--bg-elevated);
-    backdrop-filter: none;
-  }
-}
-
 /* Composer dictation (voice new-chat): live-partial caption + pulsing mic. */
 .hc-dictation-caption {
   padding: 0 var(--space-4) var(--space-2);
@@ -1021,7 +706,7 @@
   opacity: 0.4;
 }
 
-/* Shared add-actions trigger on Home and in conversations. */
+/* Composer add-actions trigger. */
 .cave-composer-plus {
   display: grid;
   place-items: center;
@@ -1094,13 +779,11 @@
   padding-left: var(--space-2);
 }
 
-.composer-plus__panel .ui-popover-body { padding: var(--space-2); max-height: min(32rem, 70dvh); overflow-y: auto; }
-.composer-plus__panel .ui-popover-label { font: 500 var(--text-xs) var(--font-sans); color: var(--text-secondary); text-transform: none; letter-spacing: normal; padding: var(--space-2) var(--space-2) var(--space-1); }
-.composer-plus__panel .ui-popover-item, .composer-actions__panel .ui-popover-item, .ui-popover-submenu:has(.composer-plus__item) .ui-popover-item { min-height: var(--space-8); border-radius: var(--radius-control); }
+.composer-actions__panel .ui-popover-item, .ui-popover-submenu:has(.composer-plus__item) .ui-popover-item { min-height: var(--space-8); border-radius: var(--radius-control); }
 .composer-plus__description { display: block; white-space: normal; font-size: var(--text-xs); color: var(--text-secondary); margin-top: var(--space-1); }
 .composer-plus__shortcut { padding-inline: var(--space-1); color: var(--text-secondary); background: var(--bg-base); border-radius: var(--radius-sm); font: var(--text-xs) var(--font-mono); }
 @media (pointer: coarse) {
-  .composer-plus__panel .ui-popover-item, .composer-actions__panel .ui-popover-item, .ui-popover-submenu:has(.composer-plus__item) .ui-popover-item { min-height: var(--touch-target); }
+  .composer-actions__panel .ui-popover-item, .ui-popover-submenu:has(.composer-plus__item) .ui-popover-item { min-height: var(--touch-target); }
 }
 
 .composer-plus__item {

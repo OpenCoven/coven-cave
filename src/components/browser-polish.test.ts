@@ -200,10 +200,17 @@ assert.match(
   /struct BrowserLifecycleState\(Arc<Mutex<BrowserLifecycleInner>>\)/,
   "Rust shares ordered native browser lifecycle intent across detached workers",
 );
+const navigateCommand = rustBrowser.match(/^pub fn browser_navigate[(][\s\S]*?^}/m)?.[0] ?? "";
+const applyIntent = rustBrowser.match(/^fn apply_browser_intent[(][\s\S]*?^}/m)?.[0] ?? "";
 assert.match(
-  rustBrowser,
-  /pub fn browser_navigate[\s\S]{0,1800}schedule_browser_reconcile\(app, lifecycle, identity\.native_label\);[\s\S]{0,100}Ok\(\(\)\)/,
-  "browser navigation accepts and schedules native work without waiting on a slow WebView2 call",
+  navigateCommand,
+  /apply_browser_intent\(app, lifecycle, identity, \|inner, native_label\| \{\s*record_navigation_intent\(inner, native_label, sequence, url, read_only_url, bounds\)/,
+  "navigation records the requested state through the shared intent helper",
+);
+assert.match(
+  applyIntent,
+  /let updated = \{\s*let mut inner = lifecycle\.lock\(\)\?;\s*identity\.revalidate\(&mut inner\)\?;\s*record\(&mut inner, &identity\.native_label\)\s*\};\s*if updated \{\s*schedule_browser_reconcile\(app, lifecycle, identity\.native_label\);\s*\}\s*Ok\(\(\)\)/,
+  "the helper releases the lock and schedules accepted native work without waiting on WebView2",
 );
 assert.match(
   rustBrowser,
@@ -294,7 +301,11 @@ assert.match(
     "the hiding platforms are Windows and Linux",
   );
 }
-assert.match(rustBrowser, /fn browser_bounds_within_client[\s\S]{0,900}!x\.is_finite\(\)[\s\S]{0,500}browser bounds must be finite/, "invalid browser bounds fail closed");
+assert.match(rustBrowser, /fn validate_browser_geometry[\s\S]{0,200}value\.is_finite\(\)[\s\S]{0,150}browser bounds must be finite/, "invalid browser geometry fails closed");
+for (const name of ["browser_navigate", "browser_set_bounds"]) {
+  const command = rustBrowser.match(new RegExp("^pub fn " + name + "\\([\\s\\S]*?^}", "m"))?.[0] ?? "";
+  assert.match(command, /browser_identity[\s\S]*BrowserBoundsIntent::checked[\s\S]*apply_browser_intent/, name + " authorizes its caller and validates bounds before recording the intent");
+}
 assert.match(rustBrowser, /fn ensure_browser[\s\S]{0,1200}offscreen_browser_creation_bounds[\s\S]*owner_window\s*\.add_child/, "first-created WebViews use the same bounded geometry policy");
 assert.match(rustBrowser, /fn offscreen_browser_creation_bounds[\s\S]{0,600}browser_bounds_within_client/, "offscreen creation bounds are derived from the bounded geometry policy");
 assert.match(rustBrowser, /fn show_webview_at[\s\S]{0,1200}browser_bounds_within_client[\s\S]*set_bounds/, "existing WebViews use the bounded geometry policy");

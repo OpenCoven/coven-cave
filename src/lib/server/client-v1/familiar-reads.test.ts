@@ -2,18 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { ContractFiles } from "../../familiar-contract.ts";
-import {
-  buildFamiliarExecutionAnalytics,
-  EXECUTION_ATTEMPT_SCHEMA_VERSION,
-  normalizeExecutionAttemptSnapshot,
-  type ExecutionAttemptSnapshotV1,
-} from "../../familiar-execution-analytics.ts";
+import { buildFamiliarExecutionAnalytics } from "../../familiar-execution-analytics.ts";
 import { parseClientV1JsonObject } from "./contract.ts";
 import {
   parseClientV1FamiliarAnalyticsQuery,
   projectClientV1FamiliarAnalytics,
   projectClientV1FamiliarContract,
 } from "./familiar-reads.ts";
+import { snapshot } from "./testing/familiar-analytics-fixture.ts";
 
 const SOUL = `# SOUL.md - Who I Am
 
@@ -157,29 +153,6 @@ human_review = ["publish a finding"]
 });
 
 // ── Analytics ─────────────────────────────────────────────────────────────────
-
-function snapshot(overrides: Record<string, unknown> = {}): ExecutionAttemptSnapshotV1 {
-  const value = normalizeExecutionAttemptSnapshot({
-    schemaVersion: EXECUTION_ATTEMPT_SCHEMA_VERSION,
-    attemptId: "ea1_test",
-    familiarId: "scribe",
-    sessionId: "session-test",
-    turnId: "turn-test",
-    attemptNumber: 1,
-    execution: { kind: "assistant-response", origin: "chat" },
-    timing: { completedAt: "2026-08-18T09:00:00.000Z" },
-    outcome: { status: "succeeded" },
-    provenance: {
-      source: "live",
-      sourceSchema: "execution-attempt-v1",
-      capturedAt: "2026-08-18T09:00:00.000Z",
-    },
-    coverage: { knownFields: [] },
-    ...overrides,
-  });
-  assert.ok(value);
-  return value;
-}
 
 const NOW = new Date("2026-08-18T10:00:00.000Z");
 

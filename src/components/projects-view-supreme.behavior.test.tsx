@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { effectiveProjectAccess } from "@/lib/project-permissions";
@@ -67,15 +68,6 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 function response(body: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response;
-}
-
-function textContent(node: unknown): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textContent).join("");
-  if (node && typeof node === "object" && "children" in node) {
-    return textContent((node as { children: unknown }).children);
-  }
-  return "";
 }
 
 async function settle(): Promise<void> {
