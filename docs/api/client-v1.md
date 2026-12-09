@@ -7,15 +7,16 @@ without that client being part of the Cave build and without it being handed
 the desktop shell's own per-launch secret.
 
 **Read the scope line before you read anything else.** As of this commit the
-surface is sixteen routes: a credential-free health handshake, three pairing
+surface is seventeen routes: a credential-free health handshake, three pairing
 routes that walk a client through create, secret-authorized poll/exchange, and
 finally "holding a bearer", five administrator routes that let the Cave's own
-settings UI see and decide those requests and read status, and **seven
+settings UI see and decide those requests and read status, and **eight
 canonical reads** a bearer actually opens — familiars, one familiar's contract,
-one familiar's analytics, projects, conversations, one conversation, and that
-conversation's messages.
+one familiar's analytics, projects, conversations, one conversation, that
+conversation's messages, and Watch access.
 
-Every read is a `GET` and requires the `chat:read` scope. The four list reads
+Every read is a `GET`. Seven require the `chat:read` scope; `watch.access.read`
+requires `watch:read`. The four list reads
 are paged with an opaque cursor; `conversations.read` returns one record and
 rejects paging parameters. **Everything else is still unbuilt**: there is no
 write route, no streaming route, no attachment route, and the other five scopes
@@ -41,7 +42,7 @@ handling are visible at all.
 | Byte-pinned export of all of the above, plus example envelopes | [`contract-fixture.json`](../../src/lib/server/client-v1/contract-fixture.json) and its `.sha256` |
 | Normative deterministic HPKE handoff bytes | [`hpke-bound-v1-vectors.json`](../../src/lib/server/client-v1/hpke-bound-v1-vectors.json) and [`hpke-bound-v1-vectors.sha256`](../../src/lib/server/client-v1/hpke-bound-v1-vectors.sha256) |
 | Who may reach which route, and from where | [`src/proxy.ts`](../../src/proxy.ts) and [`src/proxy-helpers.ts`](../../src/proxy-helpers.ts) |
-| Per-route request and response shapes | the thirteen `route.ts` files under `src/app/api/client/v1/` |
+| Per-route request and response shapes | the seventeen `route.ts` files under `src/app/api/client/v1/` |
 | Storage, lifetimes, hashing | `pairing-store.ts`, `credential-store.ts`, `instance-id.ts` |
 | The discovery record a client reads to find the endpoint | [`server.ts`](../../server.ts) — **not** `client-v1/discovery.ts`, which nothing in production calls |
 
@@ -53,7 +54,7 @@ constants should vendor the fixture, not re-type the tables below.
 
 `scripts/client-v1-doc-contract.test.mjs` pins *this document* to both — every
 route file on disk and every entry in the contract's `publicRoutes`, every
-scope, and every error code must appear here, so a fourteenth route cannot land
+scope, and every error code must appear here, so an eighteenth route cannot land
 undocumented. It also compares the operation table in *Capability discovery*
 against the fixture record by record, so a method, path or authority class that
 moves fails here rather than leaving a client author reading a table that
@@ -164,7 +165,7 @@ and must be a safe positive integer. Ciphertext is canonical base64url of
 
 The route's ordinary body remains outside the credential plaintext. Cave reads
 at most 65,536 exact body bytes, hashes those bytes with SHA-256, and
-reconstructs the request for the route. All seven currently protected
+reconstructs the request for the route. All ten currently protected
 operations require an empty body.
 
 ### Canonical route and binary AAD
@@ -634,13 +635,13 @@ Changing from the previous declaration to this one:
 The mapping is total and canonical (`httpStatusForClientV1ErrorCode` in
 `responses.ts`); a route cannot serve `not_found` with a 200 or a 410. All
 fourteen codes are part of the contract, but only the ones marked *in use*
-are reachable on the thirteen routes that exist.
+are reachable on the seventeen routes that exist.
 
 | Code | HTTP | In use | What a client should do |
 |---|---|---|---|
 | `invalid_request` | 400 | yes | Fix the request. Never retry unchanged — the body or a field failed validation. On the canonical reads it also covers an unsupported or repeated query parameter, an out-of-range `limit`, and a cursor this Cave did not mint. |
 | `unauthorized` | 401 | yes | On pairing routes: the pairing secret is missing, malformed, or wrong, or the loopback stamp is absent. On the canonical reads: the bearer is missing, malformed, unknown, or revoked — or the loopback stamp is absent. On admin routes: the sidecar token is wrong. Do not retry with the same credential. |
-| `scope_denied` | 403 | yes | A credential that exists but was not granted the scope the route requires — `chat:read` on every canonical read. Also returned by admin mutations whose `Origin`/`Referer` is not same-origin. Re-pair with the scope; retrying is pointless. |
+| `scope_denied` | 403 | yes | A credential that exists but was not granted the scope the route requires — `chat:read` on seven canonical reads, `watch:read` on Watch access. Also returned by admin mutations whose `Origin`/`Referer` is not same-origin. Re-pair with the scope; retrying is pointless. |
 | `ownership_refused` | 403 | yes | The Cave cannot verify exclusive ownership of the store a route must use — on Windows, the DACL probe failed or found another principal with access, and no waiver is in force. A host condition, not a client failure: do not retry; the operator must repair the store (`icacls <path> /reset`). Not retryable. |
 | `not_found` | 404 | yes | The id does not exist. For pairing this includes "expired long enough ago to have been evicted"; for a conversation it also covers an id that could never name one. |
 | `conflict` | 409 | yes | The resource is in a state that refuses this operation — a pairing already exchanged (`details.reason: "pairing_replayed"`) or already decided (`"pairing_already_decided"`). |
@@ -651,7 +652,7 @@ are reachable on the thirteen routes that exist.
 | `internal_error` | 500 | yes | Retryable where the route says so — see the exchange route, where a failed credential write restores the pairing precisely so a retry works. On the canonical reads it is **not** retryable: it means a stored record could not be projected, and the store answers the same way next second. |
 | `service_unavailable` | 503 | yes | The Cave cannot answer right now. On admin routes it means neither packaged sidecar authorization nor the proxy's tokenless-development authorization is available, and is not fixable by retrying; on `GET /familiars` it means the daemon roster could not be read and **is** retryable. |
 | `reconcile_required` | 409 | yes | The client's position is no longer valid against canonical state. Today that is exactly one case: a messages cursor naming a turn that has left the conversation's active branch (`details.reason: "resume_from_canonical_state"`). Not retryable — restart the read. |
-| `incompatible_version` | 426 | no | Reserved. Version incompatibility is currently discovered by reading `minimumClientVersion` off `/health`, not by being told. |
+| `incompatible_version` | 426 | yes | Returned with `details.reason: "hpke_binding_required"` when the authority mode is `enforce` and a protected operation arrives unbound. Version incompatibility itself is still discovered by reading `minimumClientVersion` off `/health`, not by being told. |
 
 ## Reaching the API at all
 
@@ -689,7 +690,7 @@ the check fails closed: every route that depends on it answers 401 or 403.
 That branch also *skips* the mobile-access gate, which is why a phone reaching
 in over Tailscale Serve gets the 403 above rather than a mobile-auth prompt.
 
-`clientV1IngressKind` also classifies the seven canonical read paths, as
+`clientV1IngressKind` also classifies the eight canonical read paths, as
 `authenticated` rather than public. That classification is a **demotion**, not a
 promotion: `proxy()` skips the mobile-access gate and returns *before* the
 sidecar-token block, so on those paths the route's own bearer check is the only
@@ -702,9 +703,9 @@ which validates and opens it before the route runs. A request presenting neither
 receives the proxy's bare `401 {"ok":false,"error":"unauthorized"}`. See *When
 the authenticated routes land*.
 
-Ten of the sixteen routes re-check the stamp in the route itself, via
+Eleven of the seventeen routes re-check the stamp in the route itself, via
 `runtime.authenticator.isTrustedLoopback`, and answer `unauthorized` in the
-envelope when it fails: all three pairing routes and all seven canonical reads.
+envelope when it fails: all three pairing routes and all eight canonical reads.
 The other six take their locality from the proxy alone — `GET /health`
 deliberately, because it returns no user data and no paths, and the five admin
 routes because `proxy.ts` gives that family its own hard direct-loopback gate
@@ -1038,15 +1039,16 @@ ten and lock out both.
 
 ## Canonical read routes
 
-The six resource families the inventory advertises to a paired bearer —
+The seven resource families the inventory advertises to a paired bearer —
 `"familiars"`, `"familiar-contract"`, `"familiar-analytics"`, `"projects"`,
-`"conversations"`, `"conversation-messages"` — four of them served as paged
-reads over `"cursors"` and two as single records per familiar. Every one of
-them is a `GET`, requires the `chat:read` scope, and projects a store the Cave
-itself reads, so a paired client and the desktop never disagree about what
-exists.
+`"conversations"`, `"conversation-messages"`, `"watch-access"` — four of them
+served as paged reads over `"cursors"`, two as single records per familiar and
+one as the presenting client's own Watch credential check. Every one of them is
+a `GET` and projects a store the Cave itself reads, so a paired client and the
+desktop never disagree about what exists. Six require the `chat:read` scope;
+`watch-access` requires `watch:read`.
 
-Seven operations, not six: `conversations.list` and `conversations.read` are
+Eight operations, not seven: `conversations.list` and `conversations.read` are
 separately invokable and share the `conversations` family, which is why the
 `operations` list is the one to branch on. The two familiar detail reads carry
 families of their own — `familiar-contract`, `familiar-analytics` — rather than
@@ -2021,7 +2023,7 @@ Client-side rules that fall out of the above:
 Stated because a client author will otherwise discover them by writing code
 against something that is not there.
 
-- **Reads only.** The seven canonical reads are the whole authenticated surface.
+- **Reads only.** The eight canonical reads are the whole authenticated surface.
   There is no way to send a message, create a conversation, upload an
   attachment, or act on a task through this API, and the five write scopes are
   recorded on a credential and read by nothing.
@@ -2060,7 +2062,8 @@ analytics reads. The wiring they inherited is not the obvious
 default, and it is the same wiring the next one will inherit — read this before
 adding a route here.
 
-`CLIENT_V1_AUTHENTICATED_PATHS` now holds exactly those seven paths. **Matching
+`CLIENT_V1_AUTHENTICATED_PATHS` now holds exactly eight paths: those seven and
+`/api/client/v1/watch/access`. **Matching
 it is a demotion, not a promotion**: `proxy()` computes the ingress kind before
 the mobile-access gate, skips that gate for any client-v1 match, and returns
 before the sidecar-token block ever runs. The proxy still requires a
