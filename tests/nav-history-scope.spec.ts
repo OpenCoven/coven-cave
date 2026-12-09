@@ -10,8 +10,8 @@ import { installCompletedFirstUse } from "./fixtures/first-use";
 // stayed invisible — and the truncation rule.
 //
 // They drive the Familiar page's strip (Identity / Skills / MCP / Projects /
-// Settings). Chat's own strip is down to Chats since Projects moved to the
-// Familiar page (#6731), so it has no second tab to traverse.
+// Settings). Chat has no strip since Projects moved to the Familiar page
+// (#6731); its one remaining level, leaving Group chat, is covered below.
 //
 // Daemon-less (COVEN_CAVE_E2E=1): onboarding is dismissed via localStorage and
 // every surface is driven through page.route mocks.
@@ -118,13 +118,35 @@ test.describe("section strip history", () => {
     await gotoFamiliar(page);
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
     await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Projects", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("tablist", { name: "Chat sections" })).toHaveCount(0);
 
     await page.keyboard.press("ControlOrMeta+9");
     await expectTab(page, "Projects");
     await backButton(page).click();
     await expect(page.locator(".chat-surface")).toBeVisible();
   });
+});
+
+test("leaving Group chat with its button records one step: Back returns to Group", async ({ page }) => {
+  await gotoFamiliar(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
+  const group = page.locator(".chat-surface .chat-scope-tabs").getByRole("button", { name: /^Group chat/ });
+  await expect(group).toHaveAttribute("aria-pressed", "false", { timeout: 30_000 });
+
+  await group.click();
+  await expect(group).toHaveAttribute("aria-pressed", "true");
+  // The button is the way back: there is no Chats tab to click. From the
+  // keyboard, focus stays on it instead of falling to the page body.
+  await group.press("Enter");
+  await expect(group).toHaveAttribute("aria-pressed", "false");
+  await expect(group).toBeFocused();
+
+  // One step back is Group again; the step before that is the Chat it was
+  // opened from.
+  await backButton(page).click();
+  await expect(group).toHaveAttribute("aria-pressed", "true");
+  await backButton(page).click();
+  await expect(group).toHaveAttribute("aria-pressed", "false");
 });
 
 test("standalone Settings traverses browser history @canonical-history", async ({ page }) => {

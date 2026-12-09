@@ -104,3 +104,28 @@
   .memory-document-tab button { min-block-size: var(--touch-target); }
   .memory-document-tab__close { min-inline-size: var(--touch-target); }
 }
+
+/* On a phone the familiar select and the search shared one row with two icon
+   buttons, which left neither label room: "Following 3 familiars" and "Search
+   documents…" were both cut. The search takes the next row (#6779). */
+@container grimoire (max-width: 480px) {
+  .grimoire-header .surface-compact-search { order: 1; flex: 1 0 100%; }
+}
+
+/* Touch targets (design language §9, #6779). Navigator rows and section
+   toggles are full-width, so they only need the height. The navigator's own
+   icon button grows where the navigator is a full-width list; its collapsed
+   desktop rail is 44px wide including padding and keeps the compact size. */
+@media (pointer: coarse) {
+  .grimoire-header .surface-compact-actions .ui-icon-btn {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+  .grimoire-navigator [data-rail-item] { min-height: var(--touch-target); }
+  @container grimoire (max-width: 879px) {
+    .grimoire-navigator .ui-icon-btn {
+      min-width: var(--touch-target);
+      min-height: var(--touch-target);
+    }
+  }
+}
