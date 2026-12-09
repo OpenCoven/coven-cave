@@ -1,6 +1,6 @@
 # Native UI tier for chat (`coven:ui`)
 
-Status: the parser and the Main Chat renderer are on `main`, merged in #6073 (2026-10-24). The catalog is complete (#6062, through #6229, #6234 and #6238). Every surface without the native tier shows readable text instead: Quick Chat, the expanded reader, iOS and every Copy (#6060, completed 2026-10-26). Whether any of them should become interactive is #6280. Familiar prompt changes are a separate follow-up (#6063), and no familiar has been taught the syntax yet.
+Status: the parser and the Main Chat renderer are on `main`, merged in #6073 (2026-10-24). The catalog is complete (#6062, through #6229, #6234 and #6238). Every surface without the native tier shows readable text instead: Quick Chat, the expanded reader, iOS and every Copy (#6060, completed 2026-10-26). Val decided on 2026-11-01 that all of them stay read-only (#6280), so interaction remains exclusive to Main Chat. Familiar prompt changes were declined (#6063, closed as not planned on 2026-11-12), and no familiar has been taught the syntax.
 
 Cave chat had two UI tiers. Fixed `coven:` marker cards are native and safe but have no layout or state. Sandboxed HTML/React artifacts are powerful but ignore Cave's tokens and look foreign. The native UI tier sits between them: a familiar composes a small typed catalog of components, and Cave validates the markup and draws it with its own components and design tokens, progressively, while the reply streams.
 
@@ -124,7 +124,7 @@ Caps: 20,000 characters per block, 400 components, 24 levels of nesting, 100 tab
 ## Familiar prompt rollout
 
 The prompt change from spike #5931 is excluded. Familiar selection and rollout
-require Val's decision on #5947 and a separate change.
+need a new issue: #5947 and #6063 are closed.
 
 ## Not in v0
 
