@@ -280,6 +280,7 @@ export const SUITES = {
     "scripts/codemods/tokenize-tsx-design.test.mjs",
     "scripts/eslint/design-system-plugin.test.mjs",
     "scripts/bundle-budget.test.mjs",
+    "scripts/postcss-drop-color-mix-fallback.test.mjs",
     "scripts/cave-performance-report.test.mjs",
     "scripts/chat-stream-performance.test.mjs",
     "scripts/shell-boot-performance.test.mjs",
