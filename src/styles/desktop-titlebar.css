@@ -16,6 +16,41 @@
   min-height: 0;
   min-width: 0;
 }
+
+/* With the familiar column, the window reads in two depths. The column is
+   the darkest layer, the window's edge. Everything beside it (title bar,
+   sidebar, content) sits on one floor that meets the column with rounded
+   inner corners, the same edge the content card shows inside it. */
+@media (min-width: 1024px) {
+  .shell-frame {
+    --familiar-column-bg: color-mix(in oklch, var(--shell-floor) 72%, black);
+  }
+  :root[data-mode="light"] .shell-frame {
+    --familiar-column-bg: color-mix(in oklch, var(--shell-floor) 93%, black);
+  }
+  /* Browser layout: the floor carries the rounded inner corners. The macOS
+     overlay title bar keeps its own inset body card for that edge (below),
+     and its drag strip would cover the floor's top corner anyway. */
+  :root:not([data-tauri-titlebar]) .shell-frame__row:has(> .shell-familiar-column) {
+    background: var(--familiar-column-bg);
+  }
+  :root:not([data-tauri-titlebar]) .shell-frame__row:has(> .shell-familiar-column) > .shell-frame__main {
+    border-start-start-radius: var(--radius-panel);
+    border-end-start-radius: var(--radius-panel);
+    background: var(--shell-floor);
+    /* Clip paint, not overflow: popovers that hang from the title bar must
+       still escape the floor. */
+    overflow: clip;
+  }
+  /* The floor paints the frame tone once; the layers inside it stay clear so
+     its rounded corners show. */
+  :root:not([data-tauri-titlebar]) .shell-frame__row:has(> .shell-familiar-column) > .shell-frame__main :is(.shell-top, .shell-body, .shell-root) {
+    background: transparent;
+  }
+  :root[data-tauri-titlebar] .shell-familiar-column {
+    background: var(--familiar-column-bg);
+  }
+}
 @media (min-width: 1024px) {
   :root[data-tauri-titlebar] {
     --shell-native-titlebar-height: calc(var(--space-10) + var(--space-2));
@@ -190,6 +225,13 @@
        from --bg-base, so every palette tracks. */
     background: color-mix(in oklch, var(--bg-panel) 88%, black);
     border-inline-end: 1px solid var(--border-hairline);
+    /* The rail is a tab off the window's edge: square where it meets the
+       edge, rounded where it faces the content, and inset by the same gutter
+       as the content card so their curves line up. */
+    border-block: 1px solid var(--border-hairline);
+    border-start-end-radius: var(--radius-panel);
+    border-end-end-radius: var(--radius-panel);
+    margin-block: var(--space-2);
   }
   /* Light surfaces need less push to read as recessed. */
   :root[data-mode="light"] .shell-compact-nav {

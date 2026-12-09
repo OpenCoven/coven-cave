@@ -1616,7 +1616,7 @@
 .wv-rail .wv-listhead { border-bottom: 0; padding-bottom: var(--space-2); }
 
 /* Groups: a muted label with its count, as Chat's "Awaiting you 32". */
-.wv-rail .wv-rows { display: grid; gap: var(--space-1); padding: 0 var(--space-2) var(--space-3); }
+.wv-rail .wv-rows { display: grid; gap: 2px; padding: 0 var(--space-2) var(--space-3); }
 .wv-rail .wv-rows--nested { padding: 0; }
 .wv-rail .wv-cause + .wv-cause,
 .wv-rail .wv-cause + .wv-row,
@@ -1631,22 +1631,25 @@
   font-weight: 500;
   color: var(--text-muted);
 }
-/* A cause group is one panel, like Chat's project groups: its head names the
-   cause once and its familiars sit inside as cards. */
+/* A cause group is structure, like Chat's project groups: its head names the
+   cause once and its familiars follow, with space between groups instead of
+   a panel around each. */
 .wv-rail .wv-cause {
-  padding: var(--space-1);
-  border-radius: var(--radius-card);
-  background: var(--bg-panel);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .wv-rail .wv-cause__head { padding: var(--space-1) var(--space-2) var(--space-2); }
-.wv-rail .wv-rows--nested { display: grid; gap: var(--space-1); }
+.wv-rail .wv-rows--nested { display: grid; gap: 2px; }
 
-/* Rows are cards: hairline border on the raised surface, a lifted border on
-   hover, and the open row tinted with presence instead of an edge bar. */
+/* Rows match Chat's: quiet at rest, shaped by pointing, and the open row
+   tinted with presence and marked with a slim accent edge. --wv-row-bg stays
+   opaque (mixed over the rail's own --bg-base) because the trace action wears
+   it as a mask over the row's text. */
 .wv-rail .wv-row {
-  --wv-row-bg: var(--bg-raised);
+  --wv-row-bg: var(--bg-base);
   position: relative;
-  border: 1px solid var(--border-hairline);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: var(--wv-row-bg);
   transition:
@@ -1656,12 +1659,11 @@
 .wv-rail .wv-row:hover,
 .wv-rail .wv-row:focus-within {
   --wv-row-bg: var(--bg-hover);
-  border-color: var(--border-strong);
 }
 .wv-rail .wv-row[data-selected="true"] {
-  --wv-row-bg: color-mix(in oklch, var(--accent-presence) 10%, var(--bg-raised));
-  border-color: var(--border-strong);
-  box-shadow: none;
+  --wv-row-bg: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-base));
+  border-color: color-mix(in oklch, var(--accent-presence) 22%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent-presence);
 }
 .wv-rail .wv-row__btn,
 .wv-rail .wv-row__btn:hover { background: transparent; }

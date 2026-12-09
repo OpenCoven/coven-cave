@@ -131,7 +131,9 @@ test("a long familiar name keeps its full accessible name in the column and the 
   const column = await page.locator(".shell-familiar-column").boundingBox();
   const body = await page.locator(".shell-body").boundingBox();
   expect(column!.x + column!.width).toBeLessThanOrEqual(body!.x);
-  await expect(page.locator(".shell-top")).toHaveJSProperty("scrollWidth", await page.locator(".shell-top").evaluate((node) => node.clientWidth));
+  // Read both widths in one frame: the bar settles as fonts and avatars load,
+  // so a width captured earlier goes stale.
+  await expect.poll(() => page.locator(".shell-top").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: test.info().outputPath("reference-long-context.png") });
 });
 

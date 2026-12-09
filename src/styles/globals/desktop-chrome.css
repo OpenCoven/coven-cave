@@ -19,9 +19,9 @@
   min-height: 34px;
   gap: var(--space-2);
   padding-inline: var(--space-3);
-  /* Seamless title bar: the strip shares the app canvas — no band color, no
-     border seam. Structure below it reads as one continuous surface. */
-  background: var(--bg-base);
+  /* Seamless title bar: the strip is part of the frame — the same tone as the
+     sidebar and the familiar column, no border seam. */
+  background: var(--shell-floor);
   border-bottom: 0;
   /* Was overflow: hidden — the desktop notification-bell popover now hangs
      from the menu bar, and clipping ancestors would truncate it to the slim
@@ -347,7 +347,9 @@
      control: hairline square, transparent at rest (cave-e3ui follow-up). */
   width: 28px;
   height: 28px;
-  border: 1px solid var(--border-hairline);
+  /* Icon-only at rest: the frame carries no boxes. Hover and focus give the
+     control its shape. */
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-muted);
@@ -358,8 +360,8 @@
 .shell-top-toggle:hover,
 .shell-top-toggle:focus-visible {
   color: var(--text-primary);
-  background: var(--bg-raised);
-  border-color: var(--border-strong);
+  background: var(--bg-hover);
+  border-color: var(--border-hairline);
 }
 
 .shell-top-toggle:active {
@@ -385,11 +387,10 @@
   flex: 0 0 auto;
 }
 
-/* Open state: accent-tinted to match the panel it controls. */
+/* Open state: the filled glyph already says "open"; the control reads one
+   step brighter rather than as an accent chip competing with the content. */
 .shell-top-toggle--active {
-  color: var(--accent-presence);
-  background: color-mix(in oklch, var(--accent-presence) 16%, var(--bg-base));
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, var(--border-hairline));
+  color: var(--text-primary);
 }
 
 /* ────────────────────────────────────────────────
