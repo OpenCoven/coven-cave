@@ -364,16 +364,3 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-inner-rail__resize::after { transition: none; }
 }
-
-/* One header band. While the docked thread list is showing, its own header
-   already titles this view "Chats", so the one-tab strip beside it repeated
-   the same word. The tab stays wherever it does a job: in Group chat (it is
-   the way back), and when the list is collapsed or folded into a sheet. */
-@container chat-surface (min-width: 680px) {
-  .chat-surface:has(> .chat-inner-rail) .chat-scope-tabs[data-section="conversation"] [role="tablist"] {
-    display: none;
-  }
-  .chat-surface:has(> .chat-inner-rail) .chat-scope-tabs[data-section="conversation"] {
-    justify-content: flex-end;
-  }
-}
