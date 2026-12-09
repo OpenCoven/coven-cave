@@ -1,5 +1,9 @@
 # Authoring assist: templating & agentic assistance across stitches, skills, and crafts
 
+> **Historical.** All seven paths below are marked landed. The "today" sections
+> and the standing table describe the code before they landed; read the
+> surfaces themselves for current behavior.
+
 Cave has three authoring surfaces where a user turns intent into a durable
 artifact: **stitches** (pins → sewn Knowledge Vault entry), **skills**
 (Marketplace → Build → `SKILL.md`), and **crafts** (role loadouts drafted into

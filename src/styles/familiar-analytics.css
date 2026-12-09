@@ -2764,14 +2764,6 @@
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
   gap: var(--space-4);
 }
-.fa-runtime-row {
-  grid-template-columns: minmax(0, 10rem) minmax(5rem, 1fr) minmax(0, 14rem);
-}
-.fa-runtime-row__detail {
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-  text-align: right;
-}
 .fa-runtime-coverage,
 .fa-runtime-attempts {
   margin: 0;
@@ -2850,12 +2842,8 @@
 }
 
 @media (max-width: 720px) {
-  .fa-runtime-row,
   .fa-runtime-attempt {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .fa-runtime-row__detail {
-    text-align: left;
   }
   .fa-runtime-attempt .fa-primary-btn {
     justify-self: start;
@@ -3462,25 +3450,6 @@
 /* ── issue 6357: one meaning per colour ─────────────────────────────────────── */
 /* Neutral: counts, tokens, durations, selection. Tone borders only for good/bad. */
 .fa-pulse-stat--neutral { border-left-color: var(--border-hairline); --fa-tone: var(--text-primary); }
-.fa-runtime-row__provider {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-}
-/* Pass vs fail reads in greyscale too: the fail remainder is hatched, the pass
-   fill is solid, and the rate is always written beside the bar. */
-.fa-runtime-row__bar {
-  background: repeating-linear-gradient(
-    135deg,
-    color-mix(in oklch, var(--color-danger) 45%, transparent) 0 3px,
-    color-mix(in oklch, var(--color-danger) 15%, transparent) 3px 6px
-  );
-}
-/* Fewer than five attempts: still shown, but too thin to compare on. */
-.fa-runtime-row--thin { opacity: 0.6; }
-.fa-runtime-row--thin .fa-runtime-row__bar i { background: color-mix(in oklch, var(--color-success) 55%, var(--bg-raised)); }
 .fa-runtime-coverage .fa-runtime-coverage__gap { color: var(--text-secondary); }
 .fa-modal-facts__value--zero { color: var(--text-muted); }
 .fa-trust-row--head > span {

@@ -1,0 +1,109 @@
+/* Runtime performance charts on the familiar analytics page
+   (src/components/familiar-runtime-charts.tsx and its two chart bodies).
+   Imported by that component, so the sheet loads with the charts and no other
+   route pays for it. Chart chrome, the tooltip and the legend come from
+   src/styles/charts.css; this sheet only lays the plots out. Tokens only. */
+
+/* A chart and the table that holds the same numbers. */
+.fa-chart-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The charts sit on the foot panel and on the full-view overlay, not on a
+   card, so the centre of a line's point and the ring round a hovered one take
+   that surface. */
+.fa-foot-panel .fa-chart-block .cave-chart {
+  --cave-chart-surface: var(--bg-elevated);
+}
+.fa-overlay .fa-chart-block .cave-chart {
+  --cave-chart-surface: var(--bg-base);
+}
+
+/* ── Runs per day ──────────────────────────────────────────────────────────── */
+/* Holds the height of both plots while the chart body loads and when there is
+   nothing to plot, so the panel does not jump. */
+.fa-run-days__frame {
+  display: flex;
+  min-width: 0;
+  min-height: 352px;
+}
+.fa-run-days__frame > * {
+  flex: 1;
+  min-width: 0;
+}
+.fa-run-days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.fa-run-days__plot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+}
+.fa-run-days__plot figcaption,
+.fa-run-days__note {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/* ── Success rate by model and by harness ──────────────────────────────────── */
+/* The whole a rate is read against. Recharts paints a bar's track in a fixed
+   light grey, which is a glare in dark mode. */
+.fa-runtime-slices .recharts-bar-background-rectangle {
+  fill: var(--border-hairline);
+}
+.fa-runtime-slices__name {
+  fill: var(--text-primary);
+  font-family: var(--font-mono);
+}
+.fa-runtime-slices__rate {
+  fill: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fa-runtime-slices__meta {
+  fill: var(--text-muted);
+}
+/* A slice name can be a long model id; the tooltip wraps it instead of growing. */
+.fa-runtime-slices__tip .cave-chart-tooltip__item {
+  align-items: baseline;
+}
+.fa-runtime-slices__tip .cave-chart-tooltip__value {
+  max-width: 12rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ── The table that holds a chart's numbers ────────────────────────────────── */
+.fa-chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.fa-chart-table th,
+.fa-chart-table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border-hairline);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.fa-chart-table th:first-child {
+  text-align: left;
+}
+.fa-chart-table th {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.fa-chart-table td {
+  color: var(--text-primary);
+}

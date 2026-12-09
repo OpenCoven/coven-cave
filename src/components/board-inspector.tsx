@@ -52,7 +52,7 @@ import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-ru
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { HarnessFixActions } from "@/components/harness-fix-actions";
 import { parseHarnessFailure } from "@/lib/harness-failure";
-import { CHAT_OPEN_PROJECTS_EVENT, markProjectsTabPending } from "@/lib/chat-tab-events";
+import { openFamiliarProjects } from "@/lib/familiar-projects-events";
 import { useDateTimePrefs, formatDate, formatClock } from "@/lib/datetime-format";
 import {
   cancelSystemBrowserUrlWindow,
@@ -96,13 +96,9 @@ const NEXT_MOVES: Record<CardLifecycle, LifecycleMove[]> = {
 };
 
 function openProjectsSurface() {
-  // Latch BEFORE the mode flip: a freshly-mounting ChatSurface consumes it on
-  // mount, so the Projects tab opens even when the event loses the race (cave-c2zf).
-  markProjectsTabPending();
-  window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
-  window.setTimeout(() => {
-    window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT));
-  }, 0);
+  // Familiar → Projects. The helper latches before the mode flip, so the page
+  // opens its Projects section even when the event loses the race (cave-c2zf).
+  openFamiliarProjects();
 }
 
 type Props = {
