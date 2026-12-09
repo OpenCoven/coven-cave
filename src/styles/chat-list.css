@@ -423,6 +423,11 @@
     flex: none;
     padding-inline: var(--space-3);
   }
+  /* The Group entry in the header row above the list. */
+  .chat-scope-group-btn {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
 }
 
 @media (max-width: 767px) {

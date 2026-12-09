@@ -378,6 +378,19 @@ test.describe("sessions list at phone width", () => {
       expect((await toggle.boundingBox())!.height, `${label} is tall enough to tap`).toBeGreaterThanOrEqual(44);
     }
 
+    // The header row above the list: the familiar and project filter, and Group.
+    const header = {
+      "the chat filter": page.locator(".chat-browse-filter__inline .chat-browse-filter__trigger"),
+      "Group chat": page.locator(".chat-scope-group-btn").locator("visible=true").first(),
+    };
+    for (const [name, control] of Object.entries(header)) {
+      await expect(control, name).toBeVisible();
+      const box = (await control.boundingBox())!;
+      expect(box.height, `${name} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width, `${name} ends on screen`).toBeLessThanOrEqual(viewport.width);
+    }
+    expect((await header["Group chat"].boundingBox())!.width, "Group chat is wide enough to tap").toBeGreaterThanOrEqual(44);
+
     // Sort is reachable: a tap opens its menu.
     await controls.Sort.tap();
     await expect(page.getByRole("menu", { name: "Sort sessions" })).toBeVisible();
