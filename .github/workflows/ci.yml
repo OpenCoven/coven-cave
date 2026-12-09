@@ -150,6 +150,9 @@ jobs:
       canary: ${{ steps.paths.outputs.canary }}
       agentic: ${{ steps.paths.outputs.agentic }}
       full: ${{ steps.paths.outputs.full }}
+      phones: ${{ steps.paths.outputs.phones }}
+      e2e_shards: ${{ steps.paths.outputs.e2e_shards }}
+      e2e_shard_total: ${{ steps.paths.outputs.e2e_shard_total }}
       validation_lanes: ${{ steps.paths.outputs.validation_lanes }}
       run_base_ref: ${{ steps.base_snapshot.outputs.run_base_ref }}
       run_base_sha: ${{ steps.base_snapshot.outputs.run_base_sha }}
@@ -517,7 +520,7 @@ jobs:
         run: node scripts/build-with-retry.mjs
 
   frontend-e2e:
-    name: Frontend E2E (${{ matrix.shard }}/6)
+    name: Frontend E2E (${{ matrix.shard }}/${{ needs.paths.outputs.e2e_shard_total }})
     needs: paths
     if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
@@ -527,7 +530,10 @@ jobs:
       matrix:
         # The 133-case serial group can span an entire eighth (#6392).
         # Six partitions retain every case without splitting serial suites.
-        shard: [1, 2, 3, 4, 5, 6]
+        # Pull requests leave the full Pixel 5 and iPhone 13 projects to
+        # nightly, release candidate and ci:full, in four shards (#6804).
+        # Select validation chooses both.
+        shard: ${{ fromJSON(needs.paths.outputs.e2e_shards) }}
     env:
       NEXT_PUBLIC_CAVE_CRAFTS: "1"
     steps:
@@ -567,6 +573,8 @@ jobs:
         id: e2e
         env:
           PLAYWRIGHT_SHARD: ${{ matrix.shard }}
+          PLAYWRIGHT_SHARD_TOTAL: ${{ needs.paths.outputs.e2e_shard_total }}
+          CAVE_E2E_PHONE_PROJECTS: ${{ needs.paths.outputs.phones }}
         run: |
           set -euo pipefail
 
@@ -591,7 +599,7 @@ jobs:
           fi
 
           node scripts/playwright-ci-evidence.mjs \
-            --shard="$PLAYWRIGHT_SHARD/6" \
+            --shard="$PLAYWRIGHT_SHARD/$PLAYWRIGHT_SHARD_TOTAL" \
             --workers=1
 
       - name: Preserve Playwright execution evidence
@@ -844,3 +852,4 @@ jobs:
           echo "windows=${{ needs.paths.outputs.windows }}"
           echo "canary=${{ needs.paths.outputs.canary }}"
           echo "agentic=${{ needs.paths.outputs.agentic }} (release candidate, nightly, or the ci:full label)"
+          echo "phones=${{ needs.paths.outputs.phones }} (full Pixel 5 and iPhone 13 projects: release candidate, nightly, or the ci:full label)"

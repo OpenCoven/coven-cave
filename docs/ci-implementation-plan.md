@@ -147,7 +147,9 @@ approved trimming the fanout without the protection switch, one row per PR
 now requires `PR checks`. #6805 runs protocol conformance, Windows startup
 controls and the Automations canary only when a file they import changes,
 moves agentic E2E to release candidate, nightly and the `ci:full` label, and
-adds the canary to candidate and release web validation. The single-PR plan below remains the design for a
+adds the canary to candidate and release web validation. #6804 leaves the
+full Pixel 5 and iPhone 13 browser projects to release candidate, nightly and
+`ci:full`, so pull-request E2E runs in four shards instead of six. The single-PR plan below remains the design for a
 later protection switch.
 
 Branch: `ci/cave-7kix8-8-lean-pr-gate`. One focused PR, merged through the

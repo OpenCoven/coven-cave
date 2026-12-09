@@ -285,6 +285,7 @@ export const SUITES = {
     "scripts/shell-boot-performance.test.mjs",
     "scripts/doctor-exec-performance.test.mjs",
     "scripts/soak-performance.test.mjs",
+    "scripts/e2e-phone-projects.test.mjs",
     "scripts/native-harness-teardown.test.mjs",
     "scripts/native-harness-command.test.mjs",
     "scripts/ios-performance-trace.test.mjs",
@@ -2353,6 +2354,8 @@ const STRIP_TYPES_MJS = new Set([
   "scripts/shell-boot-performance.test.mjs",
   "scripts/doctor-exec-performance.test.mjs",
   "scripts/soak-performance.test.mjs",
+  // imports playwright.config.ts to read its project list (#6804)
+  "scripts/e2e-phone-projects.test.mjs",
   "scripts/release-macos-signing.test.mjs",
   "scripts/tweet-thread-protocol-drift.test.mjs",
   // imports the TypeScript Client v1 HPKE test codec

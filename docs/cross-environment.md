@@ -23,6 +23,11 @@ that diverge. It pairs with the conformance suite that enforces them.
   `ci.yml`, the shared Node setup or the selector change (#6805). Agentic E2E
   runs at release candidate and nightly. Candidates and releases run every
   lane, the canary included.
+- **Browser tests on pull requests** — `Frontend E2E` runs desktop Chromium
+  and the targeted WebKit and iPhone projects in four shards. The full Pixel 5
+  and iPhone 13 projects run at release candidate, nightly and with `ci:full`,
+  in six shards (#6804). Locally, every project runs unless
+  `CAVE_E2E_PHONE_PROJECTS=false`.
 - **`ci:full`** — add this label to a pull request, then push or re-run the
   workflow, to run every lane, agentic E2E included. `Select validation` reads
   the label live.

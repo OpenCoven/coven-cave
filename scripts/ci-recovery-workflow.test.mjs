@@ -158,16 +158,26 @@ const defaultE2e = ciWorkflow.jobs["frontend-e2e"].steps.find(
   (step) => step.name === "Validate end-to-end behavior",
 );
 assert.ok(defaultE2e, "CI keeps default-off end-to-end coverage");
-assert.deepEqual(ciWorkflow.jobs["frontend-e2e"].strategy.matrix.shard, [1, 2, 3, 4, 5, 6]);
+// Pull requests leave the full Pixel 5 and iPhone 13 projects to nightly,
+// release candidate and ci:full, in four shards instead of six (#6804).
+assert.equal(ciWorkflow.jobs["frontend-e2e"].name, "Frontend E2E (${{ matrix.shard }}/${{ needs.paths.outputs.e2e_shard_total }})");
+assert.equal(ciWorkflow.jobs["frontend-e2e"].strategy.matrix.shard, "${{ fromJSON(needs.paths.outputs.e2e_shards) }}");
 assert.equal(ciWorkflow.jobs["frontend-e2e"].strategy["fail-fast"], false);
+for (const output of ["phones", "e2e_shards", "e2e_shard_total"]) {
+  assert.equal(paths.outputs[output], `\${{ steps.paths.outputs.${output} }}`, `Select validation exports ${output}`);
+}
 assert.deepEqual(
   defaultE2e.env,
-  { PLAYWRIGHT_SHARD: "${{ matrix.shard }}" },
-  "the shard number is available to both the runner and its diagnostics",
+  {
+    PLAYWRIGHT_SHARD: "${{ matrix.shard }}",
+    PLAYWRIGHT_SHARD_TOTAL: "${{ needs.paths.outputs.e2e_shard_total }}",
+    CAVE_E2E_PHONE_PROJECTS: "${{ needs.paths.outputs.phones }}",
+  },
+  "the shard, the shard count and the phone-project choice reach the runner and its diagnostics",
 );
 assert.match(
   defaultE2e.run,
-  /node scripts\/playwright-ci-evidence\.mjs \\\n\s+--shard="\$PLAYWRIGHT_SHARD\/6" \\\n\s+--workers=1/,
+  /node scripts\/playwright-ci-evidence\.mjs \\\n\s+--shard="\$PLAYWRIGHT_SHARD\/\$PLAYWRIGHT_SHARD_TOTAL" \\\n\s+--workers=1/,
   "default end-to-end coverage is distributed across named, independently retryable runners",
 );
 assert.match(
