@@ -169,11 +169,17 @@ export function selectionOutputs(paths, { full = false, closures } = {}) {
   const validationLanes = VALIDATION_MATRIX
     .filter((entry) => lanes[entry.lane])
     .map(({ name, command }) => ({ name, command }));
+  // Without the full Pixel 5 and iPhone 13 projects, four shards carry the
+  // pull-request E2E suite (#6804).
+  const shardTotal = everything ? 6 : 4;
   return {
     ...classes,
     ...lanes,
     full: everything,
+    phones: everything,
     validation_lanes: JSON.stringify(validationLanes),
+    e2e_shards: JSON.stringify(Array.from({ length: shardTotal }, (_, index) => index + 1)),
+    e2e_shard_total: shardTotal,
   };
 }
 

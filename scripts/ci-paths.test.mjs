@@ -343,6 +343,11 @@ test("Select validation publishes the lane matrix and honours ci:full", () => {
   assert.equal(ui.validation_lanes, "[]");
   assert.equal(ui.windows, false);
   assert.equal(ui.agentic, false);
+  // Pull requests leave the full phone projects to nightly and release, in
+  // four shards instead of six (#6804).
+  assert.equal(ui.phones, false);
+  assert.equal(ui.e2e_shards, "[1,2,3,4]");
+  assert.equal(ui.e2e_shard_total, 4);
 
   const canary = selectionOutputs(["src/lib/automations/history-export.ts"], { closures });
   assert.deepEqual(JSON.parse(canary.validation_lanes), [
@@ -350,9 +355,11 @@ test("Select validation publishes the lane matrix and honours ci:full", () => {
   ]);
 
   for (const everything of [selectionOutputs(["docs/x.md"], { closures, full: true }), selectionOutputs(null, { closures })]) {
-    for (const key of ["frontend", "rust", "e2e", "ios", "docs", "conformance", "windows", "canary", "agentic", "full"]) {
+    for (const key of ["frontend", "rust", "e2e", "ios", "docs", "conformance", "windows", "canary", "agentic", "full", "phones"]) {
       assert.equal(everything[key], true, key);
     }
+    assert.equal(everything.e2e_shards, "[1,2,3,4,5,6]");
+    assert.equal(everything.e2e_shard_total, 6);
     assert.deepEqual(JSON.parse(everything.validation_lanes).map((lane) => lane.command), [
       "test:conformance",
       "canary:automations-release",
