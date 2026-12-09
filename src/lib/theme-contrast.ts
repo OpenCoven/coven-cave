@@ -77,7 +77,8 @@ function parseNumberOrPercent(token: string, percentScale: number): number {
   return parseFloat(trimmed);
 }
 
-function parseOklch(value: string): Rgba | null {
+/** An oklch() literal as OKLab, before any clipping to sRGB. */
+function parseOklchLab(value: string): Oklab | null {
   const m = value.match(/^oklch\(\s*([^)]+)\)$/i);
   if (!m) return null;
   const [core, alphaPart] = m[1].split("/");
@@ -89,7 +90,12 @@ function parseOklch(value: string): Rgba | null {
   const alpha = alphaPart ? parseNumberOrPercent(alphaPart, 1) : 1;
   if (![L, C, hRaw, alpha].every(Number.isFinite)) return null;
   const hRad = (hRaw * Math.PI) / 180;
-  return oklabToRgb({ L, a: C * Math.cos(hRad), b: C * Math.sin(hRad), alpha });
+  return { L, a: C * Math.cos(hRad), b: C * Math.sin(hRad), alpha };
+}
+
+function parseOklch(value: string): Rgba | null {
+  const lab = parseOklchLab(value);
+  return lab ? oklabToRgb(lab) : null;
 }
 
 function parseRgbFunc(value: string): Rgba | null {
@@ -147,13 +153,38 @@ function splitTopLevel(input: string): string[] {
  * color-mix(in oklch|srgb, A p%?, B p%?). Mixing with `transparent` keeps the
  * other color's channels and scales alpha (CSS treats transparent's channels
  * as missing). Opaque pairs interpolate in the requested space — oklch uses
- * LCh with shorter-arc hue interpolation, matching browser behavior.
+ * LCh with shorter-arc hue interpolation, matching browser behavior, or the
+ * longer arc when the mix says `in oklch longer hue` (the chart series tokens
+ * reach violet, pink and blue that way).
  */
 function parseColorMix(value: string, resolve: (v: string) => Rgba | null): Rgba | null {
-  const m = value.match(/^color-mix\(\s*in\s+(oklch|oklab|srgb)\s*,(.+)\)$/i);
+  const mixed = mixColors(value, resolve);
+  if (!mixed) return null;
+  return "L" in mixed ? oklabToRgb(mixed) : mixed;
+}
+
+/**
+ * An operand as OKLab, unclipped where the value is authored in an OKLab-based
+ * space. A browser interpolates out-of-gamut operands as they are and maps
+ * only the final colour to the display, so clipping a nested mix first gives
+ * a different colour than the one that ships.
+ */
+function operandOklab(value: string, resolve: (v: string) => Rgba | null): Oklab | null {
+  const literal = parseOklchLab(value);
+  if (literal) return literal;
+  const nested = /^color-mix\(/i.test(value) ? mixColors(value, resolve) : null;
+  if (nested && "L" in nested) return nested;
+  const rgb = nested ?? resolve(value);
+  return rgb ? rgbToOklab(rgb) : null;
+}
+
+/** One color-mix(): OKLab for an oklch or oklab mix, clipped sRGB for an srgb or transparent mix. */
+function mixColors(value: string, resolve: (v: string) => Rgba | null): Oklab | Rgba | null {
+  const m = value.match(/^color-mix\(\s*in\s+(oklch|oklab|srgb)(?:\s+(shorter|longer)\s+hue)?\s*,(.+)\)$/i);
   if (!m) return null;
   const space = m[1].toLowerCase();
-  const args = splitTopLevel(m[2]);
+  const longerHue = m[2]?.toLowerCase() === "longer";
+  const args = splitTopLevel(m[3]);
   if (args.length !== 2) return null;
 
   const parseArg = (arg: string): { color: string; weight: number | null } => {
@@ -179,11 +210,10 @@ function parseColorMix(value: string, resolve: (v: string) => Rgba | null): Rgba
     return { ...solid, alpha: solid.alpha * (aTransparent ? wb : wa) };
   }
 
-  const ca = resolve(a.color);
-  const cb = resolve(b.color);
-  if (!ca || !cb) return null;
-
   if (space === "srgb") {
+    const ca = resolve(a.color);
+    const cb = resolve(b.color);
+    if (!ca || !cb) return null;
     return {
       r: ca.r * wa + cb.r * wb,
       g: ca.g * wa + cb.g * wb,
@@ -192,18 +222,20 @@ function parseColorMix(value: string, resolve: (v: string) => Rgba | null): Rgba
     };
   }
 
-  const la = rgbToOklab(ca);
-  const lb = rgbToOklab(cb);
+  const la = operandOklab(a.color, resolve);
+  const lb = operandOklab(b.color, resolve);
+  if (!la || !lb) return null;
+  const alpha = la.alpha * wa + lb.alpha * wb;
   if (space === "oklab") {
-    return oklabToRgb({
+    return {
       L: la.L * wa + lb.L * wb,
       a: la.a * wa + lb.a * wb,
       b: la.b * wa + lb.b * wb,
-      alpha: ca.alpha * wa + cb.alpha * wb,
-    });
+      alpha,
+    };
   }
 
-  // oklch: interpolate L/C plus hue along the shorter arc; an achromatic
+  // oklch: interpolate L/C plus hue along the requested arc; an achromatic
   // endpoint (C≈0) adopts the other endpoint's hue.
   const toLch = (lab: Oklab) => ({
     L: lab.L,
@@ -216,17 +248,15 @@ function parseColorMix(value: string, resolve: (v: string) => Rgba | null): Rgba
   let ha = A.C < EPS ? B.h : A.h;
   let hb = B.C < EPS ? A.h : B.h;
   let diff = hb - ha;
-  if (diff > 180) hb -= 360;
+  if (longerHue) {
+    if (diff > 0 && diff < 180) ha += 360;
+    else if (diff > -180 && diff <= 0) hb += 360;
+  } else if (diff > 180) hb -= 360;
   else if (diff < -180) hb += 360;
   const L = A.L * wa + B.L * wb;
   const C = A.C * wa + B.C * wb;
   const h = ((ha * wa + hb * wb) * Math.PI) / 180;
-  return oklabToRgb({
-    L,
-    a: C * Math.cos(h),
-    b: C * Math.sin(h),
-    alpha: ca.alpha * wa + cb.alpha * wb,
-  });
+  return { L, a: C * Math.cos(h), b: C * Math.sin(h), alpha };
 }
 
 const NAMED: Record<string, Rgba> = {

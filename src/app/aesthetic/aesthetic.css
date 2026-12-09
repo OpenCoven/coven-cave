@@ -4,3 +4,19 @@
   gap: var(--space-5);
   padding: var(--space-5);
 }
+
+.aesthetic-see-also {
+  max-width: 600px;
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+}
+.aesthetic-see-also a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.aesthetic-see-also a:focus-visible {
+  outline: 2px solid var(--ring-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}

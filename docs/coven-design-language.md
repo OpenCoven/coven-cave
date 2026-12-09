@@ -190,6 +190,40 @@ reduced motion); `EmptyState` for nothing-here; `ErrorState` (`role="alert"`,
 danger accent) for failure — with a retry action wherever retrying makes
 sense.
 
+### Charts
+One chart system: shadcn/ui charts on Recharts, ported to Cave tokens in
+`src/components/ui/chart.tsx` and `src/styles/charts.css`. The gallery at
+`/aesthetic/charts` shows every variant with data and empty; copy from it.
+
+- **Use the ready-made charts first**: `TrendChart`, `BarChart` and
+  `DonutChart` in `src/components/ui/charts/`. Keep `Sparkline`, `PulseBars`
+  and the heatmap tip for marks too small for a plot; their tips match the
+  chart tooltip.
+- **A new chart is two files**: a light facade and a `*.recharts.tsx` body
+  loaded with `next/dynamic` (`ssr: false`). Only a body may import `recharts`
+  or the chart base, so no route pays for Recharts before a chart renders
+  (`chart-import-boundary.test.ts`).
+- **Colour**: series take `--chart-1` … `--chart-5` in order, through a
+  `ChartConfig`. Stop at five; fold the rest into "Other". They are mixed from
+  the state colours and checked for contrast and colour-blind separation on
+  the default surfaces (`src/lib/chart-palette.test.ts`). A state colour means
+  a state, never "series 4". Text stays in text tokens.
+- **Never colour alone**: two or more series get a legend; the tooltip names
+  every series; the value leads. The legend follows the `ChartConfig` order.
+  Radar and radial charts take `ChartKey` below the plot instead, because a
+  legend inside a polar plot sits on top of its rings.
+- **Every chart** passes `chartA11yProps(summary)` (one image with a sentence
+  that carries the data, plus arrow-key access to each point) and
+  `useChartMotion()` (no animation under reduced motion), keeps the focus
+  ring, uses tabular figures, and works at 390px.
+- **Marks**: 2px lines, a 10% area wash, bars at most 24px thick with a 4px
+  rounded data end, a gap in the surface between parts of a ring, solid
+  hairline grids. A dashed line means a threshold and nothing else.
+- **States**: `ChartEmpty`, `ChartLoading` and `ChartError` hold the chart's
+  height. Empty says what is missing and what to do next; an error offers
+  Retry.
+- **Chart real data.** Never invent, smooth or pad a series to fill a plot.
+
 ## 4. Voice
 
 The witchiness operates on **two levels, deliberately dosed**:

@@ -108,6 +108,9 @@ const ROUTE_INVENTORY = {
   // reference, not a destination. It renders the vendored Beautiful UI set so a
   // palette switch can be checked against all 19 at once (docs/beautiful-ui.md).
   "/aesthetic/beautiful": { kind: "dev-only" },
+  // The chart gallery: every chart variant with data and empty, for the same
+  // contributor audience (docs/coven-design-language.md, "Charts").
+  "/aesthetic/charts": { kind: "dev-only" },
   // CovenWiki Phase 2 (#5440) ships the read-only render route with no
   // navigation entry: nothing links /wikis yet and its empty state points at
   // the generate CLI. Classified dev-only until a Phase 3 entry point exists;
