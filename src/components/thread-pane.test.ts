@@ -36,7 +36,7 @@ assert.match(pane, /every write fails closed/, "zero-channel thread states the f
 // descriptor is derived, labeled, and never the verdict
 assert.match(view, /Pattern descriptor \(derived\)/, "descriptor aside is labeled derived");
 assert.match(view, /never what decided/, "descriptor copy denies enforcement authority");
-assert.match(view, /verdict above comes from\s+the predicate/, "predicate named as the authority");
+assert.match(view, /verdict above comes from\s+the weave&apos;s own checks/, "the checks are named as the authority, not the pattern (R2)");
 
 // frayed and snapped copy: honest, calm, actionable, with the consequence
 // #6749: verdict copy lives in the view-model, consequence first, then the

@@ -99,8 +99,8 @@ export function StrandInspector({
         <div className="wv-subhead">
           <h4>Strands</h4>
           <span className="wv-subhead__rule">
-            Each strand is one fiber of commitment — a thread survives a channel only if its
-            strands survive that channel
+            Each strand is one piece of evidence. A thread holds on a channel only while the strands
+            that channel needs pass
           </span>
           <Button variant="ghost" size="sm" leadingIcon="ph:path" onClick={onTraceThread}>
             Trace verdict
@@ -117,8 +117,8 @@ export function StrandInspector({
           <ul className="wv-strands">
             {strandsState.data.length === 0 ? (
               <li className="wv-chips__none">
-                No strands — this thread carries no commitments, so required-strand checks fray it on
-                every structured channel.
+                No strands, so every channel that needs evidence fails its check and the thread
+                frays there.
               </li>
             ) : (
               strandsState.data.map((strand) => {
@@ -157,7 +157,7 @@ export function StrandInspector({
       </section>
 
       <section aria-label="Audit lineage">
-        <h4 className="wv-subhead__title-only">Lineage — ward.audit entries for this thread</h4>
+        <h4 className="wv-subhead__title-only">Lineage — what the audit log recorded for this thread</h4>
         {auditState.kind === "loading" ? (
           <p className="wv-quiet">Reading audit lineage…</p>
         ) : auditState.kind === "blocked" ? (
@@ -190,9 +190,14 @@ export function StrandInspector({
           </ol>
         )}
         {auditState.kind === "ready" ? (
-          <p className="wv-blocked__meta">
-            cursor {auditState.meta.sourceCursor} · observed {auditState.meta.observedAt}
-          </p>
+          // The cursor and exact time are evidence, not reading (#6749): one
+          // press away, never removed.
+          <details className="wv-source">
+            <summary className="focus-ring">Source</summary>
+            <p className="wv-blocked__meta">
+              cursor {auditState.meta.sourceCursor} · observed {auditState.meta.observedAt}
+            </p>
+          </details>
         ) : null}
       </section>
     </div>
