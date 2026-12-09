@@ -605,3 +605,72 @@ export function repairModel(entry: DegradedFamiliarView): RepairModel {
 export function statusFilterUseful(entries: WeaveListEntry[]): boolean {
   return new Set(entries.map(weaveStatus)).size > 1;
 }
+
+// ---------------------------------------------------------------------------
+// URL state (#6746). Selection, the open thread, the rail scope and the map
+// presentation live in the query string so a reload, a shared link or Back
+// lands where the operator was. Parsing honours only what it recognises and
+// drops the rest — a malformed link opens the default view, never a guess.
+
+export type WeavesSelection = { kind: "weave"; id: string } | { kind: "ward"; familiarId: string };
+
+export type WeavesUrlState = {
+  selection: WeavesSelection | null;
+  /** Only meaningful with a weave selection. */
+  thread: string | null;
+  scope: WeaveScope;
+  view: "map" | "list";
+};
+
+const WEAVE_STATUSES: readonly WeaveStatus[] = ["healthy", "attention", "blocked"];
+
+function param(params: URLSearchParams, key: string): string | null {
+  const value = params.get(key);
+  return value && value.trim().length > 0 ? value : null;
+}
+
+export function parseWeavesQuery(search: string): WeavesUrlState {
+  const params = new URLSearchParams(search);
+  const weave = param(params, "weave");
+  const ward = param(params, "ward");
+  const status = param(params, "status");
+  const selection: WeavesSelection | null = weave
+    ? { kind: "weave", id: weave }
+    : ward
+      ? { kind: "ward", familiarId: ward }
+      : null;
+  return {
+    selection,
+    thread: selection?.kind === "weave" ? param(params, "thread") : null,
+    scope: {
+      query: params.get("q") ?? "",
+      familiar: param(params, "familiar"),
+      status: WEAVE_STATUSES.includes(status as WeaveStatus) ? (status as WeaveStatus) : null,
+    },
+    view: params.get("view") === "list" ? "list" : "map",
+  };
+}
+
+/** The query string for a Weaves state, "" for the default view. Keys in a fixed order. */
+export function weavesQuery(state: WeavesUrlState): string {
+  const params = new URLSearchParams();
+  if (state.selection?.kind === "weave") params.set("weave", state.selection.id);
+  if (state.selection?.kind === "ward") params.set("ward", state.selection.familiarId);
+  if (state.selection?.kind === "weave" && state.thread) params.set("thread", state.thread);
+  if (state.scope.query) params.set("q", state.scope.query);
+  if (state.scope.familiar) params.set("familiar", state.scope.familiar);
+  if (state.scope.status) params.set("status", state.scope.status);
+  if (state.view === "list") params.set("view", "list");
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+/**
+ * The way back to Weaves from a page that carried its query (Proposals'
+ * `from`). Re-parsed and re-written, so only Weaves' own keys survive and a
+ * carried value can never point anywhere but /weaves.
+ */
+export function weavesHrefFrom(carried: string | null): string {
+  if (!carried || !carried.startsWith("?")) return "/weaves";
+  return `/weaves${weavesQuery(parseWeavesQuery(carried))}`;
+}
