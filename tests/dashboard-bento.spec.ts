@@ -215,7 +215,9 @@ test("carousel leads with the coven aggregate and pages through top familiars", 
   await page.getByRole("button", { name: "Next familiar chart" }).click();
   await expect(page.locator(".bd-carousel-name")).toContainText("Sage");
   await expect(dots.nth(1)).toHaveAttribute("aria-current", "true");
-  await expect(page.locator(".bd-spark-line")).toHaveCount(5);
+  // One chart is drawn at a time: the slide in view, described for assistive technology.
+  await expect(page.locator(".bd-carousel").getByRole("img", { name: /^Sessions per day for Sage, / })).toBeVisible();
+  await expect(page.locator(".bd-carousel .recharts-area-curve")).toHaveCount(1);
 
   // Dots jump directly.
   await page.getByRole("button", { name: "Show Nova" }).click();
