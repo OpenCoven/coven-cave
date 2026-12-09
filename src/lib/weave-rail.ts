@@ -388,11 +388,7 @@ const COHERENCE_SEVERITY: Record<CoherenceView, number> = {
 };
 
 export function sortWeavesWorstFirst(weaves: WeaveSummary[]): WeaveSummary[] {
-  return [...weaves].sort(
-    (a, b) =>
-      COHERENCE_SEVERITY[b.coherence] - COHERENCE_SEVERITY[a.coherence] ||
-      a.familiarId.localeCompare(b.familiarId),
-  );
+  return rankRailEntries(weaves);
 }
 
 export type WeaveScope = { query: string; familiar: string | null; status: WeaveStatus | null };
@@ -405,7 +401,63 @@ export function matchesScope(entry: WeaveListEntry, scope: WeaveScope): boolean 
   const q = scope.query.trim().toLowerCase();
   if (q === "") return true;
   if (entry.familiarId.toLowerCase().includes(q)) return true;
-  return "kind" in entry ? false : entry.weaveHash.toLowerCase().startsWith(q);
+  // R12: an unreadable familiar has no threads to search; its cause is what
+  // the operator sees in the rail, so that is what search can find.
+  if ("kind" in entry) return degradedCause(entry).title.toLowerCase().includes(q);
+  if (entry.weaveHash.toLowerCase().startsWith(q)) return true;
+  // #6748: what the weave binds. The summary carries its threads' surfaces
+  // and writers, so this covers every weave, loaded or not.
+  const bound = [...entry.degradedSurfaces, ...(entry.surfaces ?? []), ...(entry.writers ?? [])];
+  return bound.some((value) => value.toLowerCase().includes(q));
+}
+
+/**
+ * Why a weave matched a search, when it wasn't by its name or hash: the
+ * surface or writer that did, so a row found by "MEMORY.md" says so.
+ */
+export function searchMatchHint(entry: WeaveListEntry, query: string): string | null {
+  const q = query.trim().toLowerCase();
+  if (q === "" || "kind" in entry) return null;
+  if (entry.familiarId.toLowerCase().includes(q) || entry.weaveHash.toLowerCase().startsWith(q)) return null;
+  const surface = [...entry.degradedSurfaces, ...(entry.surfaces ?? [])].find((v) => v.toLowerCase().includes(q));
+  if (surface) return `binds ${surface}`;
+  const writer = (entry.writers ?? []).find((v) => v.toLowerCase().includes(q));
+  return writer ? `written by ${writer}` : null;
+}
+
+/**
+ * One severity order for the whole rail (#6748). A familiar whose ward can't
+ * be read protects nothing verifiably, so it ranks above every weave; weaves
+ * then follow coherence. Ties sort by familiar so the order is stable.
+ */
+const UNREADABLE_SEVERITY = 5;
+
+export function railSeverity(entry: WeaveListEntry): number {
+  return "kind" in entry ? UNREADABLE_SEVERITY : COHERENCE_SEVERITY[entry.coherence];
+}
+
+export function rankRailEntries<T extends WeaveListEntry>(entries: T[]): T[] {
+  return [...entries].sort(
+    (a, b) => railSeverity(b) - railSeverity(a) || a.familiarId.localeCompare(b.familiarId),
+  );
+}
+
+/**
+ * The scope a tally applies when pressed. It clears search and familiar so
+ * the list shows exactly the rows the tally counted. Pending proposals live
+ * in the queue, not the rail, so that tally has no rail scope.
+ */
+export function scopeForTally(key: WeaveTally["key"]): WeaveScope | null {
+  switch (key) {
+    case "attention":
+      return { query: "", familiar: null, status: "attention" };
+    case "blocked":
+      return { query: "", familiar: null, status: "blocked" };
+    case "clear":
+      return { ...ALL_WEAVES_SCOPE };
+    case "pending":
+      return null;
+  }
 }
 
 /**
