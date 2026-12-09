@@ -6,7 +6,17 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { classifyCiPaths, importClosure, laneClosures, selectionOutputs, selectValidationLanes } from "./ci-paths.mjs";
+import {
+  AGENTIC_SPECS,
+  classifyCiPaths,
+  E2E_SPEC_LIMIT,
+  e2eGraph,
+  importClosure,
+  laneClosures,
+  selectChangedSpecs,
+  selectionOutputs,
+  selectValidationLanes,
+} from "./ci-paths.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./ci-paths.mjs", import.meta.url));
 
@@ -492,4 +502,191 @@ test("a base already in the checkout is not fetched again", () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+// Pull requests run only the Playwright specs they change (#6822).
+const specGraph = () => ({
+  specs: new Map([
+    ["tests/board.spec.ts", new Set(["tests/board.spec.ts", "tests/fixtures/board.ts", "tests/fixtures/shared.ts"])],
+    ["tests/chat.spec.ts", new Set(["tests/chat.spec.ts", "tests/fixtures/shared.ts"])],
+    ["tests/mobile/sheet.spec.ts", new Set(["tests/mobile/sheet.spec.ts"])],
+    ["tests/agentic-enhance.spec.ts", new Set(["tests/agentic-enhance.spec.ts"])],
+  ]),
+  harness: new Set(["playwright.config.ts", "scripts/ports.mjs", "tests/warmup.setup.ts", "tests/fixtures/soak.ts"]),
+});
+
+test("a pull request selects the specs it changes and the specs that import a changed helper", () => {
+  const graph = specGraph();
+  assert.deepEqual(selectChangedSpecs(["tests/chat.spec.ts", "src/components/chat.tsx"], graph), {
+    mode: "specs",
+    specs: ["tests/chat.spec.ts"],
+    reason: "1 changed spec",
+  });
+  assert.deepEqual(
+    selectChangedSpecs(["tests/fixtures/board.ts"], graph).specs,
+    ["tests/board.spec.ts"],
+    "a helper edit runs the specs that import it",
+  );
+  assert.deepEqual(
+    selectChangedSpecs(["tests/fixtures/shared.ts", "tests/mobile/sheet.spec.ts"], graph).specs,
+    ["tests/board.spec.ts", "tests/chat.spec.ts", "tests/mobile/sheet.spec.ts"],
+    "the list is sorted and has no duplicates",
+  );
+});
+
+test("source-only changes, deleted specs and files no project loads select no browser job", () => {
+  const graph = specGraph();
+  for (const paths of [
+    ["src/components/chat.tsx", "src/styles/chat.css", "docs/x.md"],
+    ["tests/removed.spec.ts"],
+    ["tests/first-familiar.gate.ts", "tests/qualification/playwright.golden.config.ts", "tests/threads-live-daemon/fixture.ts"],
+    ["tests/threads-live-daemon/README.md", "tests/threads-live-daemon/compatibility.json"],
+    [],
+  ]) {
+    assert.deepEqual(selectChangedSpecs(paths, graph), { mode: "none", specs: [], reason: "no spec changed" }, paths.join(" "));
+  }
+});
+
+test("a change a file list cannot prove falls back to the pull-request suite", () => {
+  const graph = specGraph();
+  for (const harness of [
+    "playwright.config.ts",
+    "scripts/ports.mjs",
+    "tests/warmup.setup.ts",
+    "tests/fixtures/soak.ts",
+    "package.json",
+    "pnpm-lock.yaml",
+    ".github/actions/setup-cave-node/action.yml",
+    "scripts/playwright-ci-image.sh",
+    "scripts/playwright-ci-image.test.mjs",
+    "scripts/install-playwright-ci.sh",
+  ]) {
+    const selection = selectChangedSpecs([harness, "tests/chat.spec.ts"], graph);
+    assert.equal(selection.mode, "suite", harness);
+    assert.match(selection.reason, /harness/, harness);
+    assert.deepEqual(selection.specs, ["tests/chat.spec.ts"], "the selected specs are still reported");
+  }
+  // A spec can name an asset by string, which the import graph cannot see.
+  const asset = selectChangedSpecs(["tests/fixtures/sample-paper.pdf"], graph);
+  assert.equal(asset.mode, "suite");
+  assert.match(asset.reason, /asset/);
+});
+
+test("more specs than one runner carries, or an unsafe file name, falls back to the suite", () => {
+  const many = (count) => {
+    const specs = new Map();
+    for (let index = 0; index < count; index += 1) {
+      const name = `tests/s${String(index).padStart(2, "0")}.spec.ts`;
+      specs.set(name, new Set([name, "tests/fixtures/hub.ts"]));
+    }
+    return { specs, harness: new Set() };
+  };
+  assert.equal(E2E_SPEC_LIMIT, 20);
+  const atLimit = selectChangedSpecs(["tests/fixtures/hub.ts"], many(20));
+  assert.equal(atLimit.mode, "specs");
+  assert.equal(atLimit.specs.length, 20);
+  const over = selectChangedSpecs(["tests/fixtures/hub.ts"], many(21));
+  assert.equal(over.mode, "suite");
+  assert.match(over.reason, /21 specs/);
+
+  for (const name of ["tests/a b.spec.ts", "tests/$(id).spec.ts", "tests/a;b.spec.ts", "tests/.hidden.spec.ts", "tests/a'b.spec.ts"]) {
+    const graph = { specs: new Map([[name, new Set([name])]]), harness: new Set() };
+    const unsafe = selectChangedSpecs([name], graph);
+    assert.equal(unsafe.mode, "suite", name);
+    assert.match(unsafe.reason, /file name/, name);
+  }
+});
+
+test("Select validation publishes one browser mode for a pull request", () => {
+  const closures = { conformance: new Set(), windows: new Set(), canary: new Set() };
+  const options = { closures, changedSpecs: true, e2e: specGraph() };
+
+  const none = selectionOutputs(["src/components/chat.tsx", "src/styles/chat.css"], options);
+  assert.equal(none.frontend, true);
+  assert.equal(none.e2e, false, "a source-only pull request has no browser job");
+  assert.equal(none.e2e_mode, "none");
+  assert.equal(none.e2e_specs, "[]");
+  assert.equal(none.agentic, false);
+
+  const specs = selectionOutputs(["tests/mobile/sheet.spec.ts", "src/components/sheet.tsx"], options);
+  assert.equal(specs.e2e, true);
+  assert.equal(specs.e2e_mode, "specs");
+  assert.equal(specs.e2e_specs, '["tests/mobile/sheet.spec.ts"]');
+  assert.equal(specs.e2e_shards, "[1]", "one job carries the changed specs");
+  assert.equal(specs.e2e_shard_total, 1);
+  // The phone projects stay whole: the file list bounds the run, and
+  // tests/mobile has no desktop owner.
+  assert.equal(specs.phones, true);
+  assert.equal(specs.full, false);
+  assert.equal(specs.agentic, false);
+
+  const agentic = selectionOutputs([AGENTIC_SPECS[0]], options);
+  assert.equal(agentic.e2e_mode, "specs");
+  assert.equal(agentic.agentic, true, "only the agentic job runs the flag-on half of these specs");
+
+  const harness = selectionOutputs(["pnpm-lock.yaml"], options);
+  assert.equal(harness.e2e, true);
+  assert.equal(harness.e2e_mode, "suite");
+  assert.equal(harness.e2e_specs, "[]");
+  assert.equal(harness.e2e_shards, "[1,2,3,4]");
+  assert.equal(harness.e2e_shard_total, 4);
+  assert.equal(harness.phones, false);
+
+  // The suite narrows the phone projects, which would drop a changed phone
+  // spec, so a fallback that selected specs keeps the phones whole.
+  const fallback = selectionOutputs(["playwright.config.ts", "tests/mobile/sheet.spec.ts"], options);
+  assert.equal(fallback.e2e_mode, "suite");
+  assert.equal(fallback.e2e_specs, "[]");
+  assert.equal(fallback.phones, true);
+
+  for (const everything of [selectionOutputs(["docs/x.md"], { ...options, full: true }), selectionOutputs(null, options)]) {
+    assert.equal(everything.e2e, true);
+    assert.equal(everything.e2e_mode, "full");
+    assert.equal(everything.e2e_specs, "[]");
+    assert.equal(everything.e2e_shards, "[1,2,3,4,5,6]");
+    assert.equal(everything.phones, true);
+    assert.equal(everything.agentic, true);
+  }
+});
+
+test("a push keeps the path-based browser selection", () => {
+  const closures = { conformance: new Set(), windows: new Set(), canary: new Set() };
+  const ui = selectionOutputs(["src/components/chat.tsx"], { closures });
+  assert.equal(ui.e2e, true);
+  assert.equal(ui.e2e_mode, "suite");
+  assert.equal(ui.e2e_specs, "[]");
+  assert.equal(ui.e2e_shards, "[1,2,3,4]");
+  assert.equal(ui.phones, false);
+  const docs = selectionOutputs(["docs/x.md"], { closures });
+  assert.equal(docs.e2e, false);
+  assert.equal(docs.e2e_mode, "none");
+});
+
+test("the browser graph is computed from the real tree", () => {
+  const graph = e2eGraph();
+  assert.ok(graph.specs.size > 100, `expected the Playwright specs, got ${graph.specs.size}`);
+  const safe = /^tests\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.spec\.ts$/;
+  for (const [spec, closure] of graph.specs) {
+    assert.match(spec, safe);
+    assert.ok(closure.has(spec));
+    for (const file of closure) assert.ok(file.startsWith("tests/"), `${spec} closure stays under tests/: ${file}`);
+  }
+  assert.ok(graph.specs.has("tests/mobile/settings-picker-title.spec.ts"));
+  assert.ok(graph.specs.get("tests/browser-tabs.spec.ts").has("tests/fixtures/first-use.ts"));
+  assert.equal([...graph.specs.keys()].some((spec) => /^tests\/(?:qualification|threads-live-daemon)\//.test(spec)), false);
+  for (const file of ["playwright.config.ts", "scripts/ports.mjs", "tests/warmup.setup.ts", "scripts/playwright-ci-evidence.mjs", "scripts/start-playwright-production.mjs"]) {
+    assert.ok(graph.harness.has(file), `the harness includes ${file}`);
+  }
+  assert.ok(graph.harness.size < 200, `the harness should be a bounded slice, got ${graph.harness.size}`);
+  for (const spec of AGENTIC_SPECS) assert.ok(graph.specs.has(spec), spec);
+  // The agentic job names the same files.
+  const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  assert.ok(workflow.includes(`playwright-ci-evidence.mjs ${AGENTIC_SPECS.join(" ")} `));
+  // The hub fixture reaches more specs than one runner carries.
+  assert.equal(selectChangedSpecs(["tests/fixtures/first-use.ts"], graph).mode, "suite");
+  assert.deepEqual(selectChangedSpecs(["tests/mobile/settings-picker-title.spec.ts"], graph), {
+    mode: "specs",
+    specs: ["tests/mobile/settings-picker-title.spec.ts"],
+    reason: "1 changed spec",
+  });
 });

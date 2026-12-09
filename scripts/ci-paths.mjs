@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -114,8 +114,8 @@ export function importClosure(entries, { read, exists }) {
   return seen;
 }
 
-export function laneClosures(root = REPOSITORY_ROOT) {
-  const io = {
+function treeIo(root) {
+  return {
     read: (file) => readFileSync(path.join(root, file), "utf8"),
     exists: (file) => {
       try {
@@ -125,6 +125,10 @@ export function laneClosures(root = REPOSITORY_ROOT) {
       }
     },
   };
+}
+
+export function laneClosures(root = REPOSITORY_ROOT) {
+  const io = treeIo(root);
   return Object.fromEntries(
     Object.entries(LANE_ENTRIES).map(([lane, entries]) => [lane, importClosure(entries, io)]),
   );
@@ -150,6 +154,77 @@ export function selectValidationLanes(paths, { closures = laneClosures(), full =
   };
 }
 
+// A pull request runs only the Playwright specs it changes, in one job; a
+// pull request that changes none runs no browser job (#6822). The full matrix
+// runs at release candidate, at release, nightly and with the `ci:full` label.
+// A spec is selected when it changed or when it imports, through other files
+// under tests/, a file that changed. A source change alone selects nothing:
+// most specs reach most of src/, so following it would select the whole suite.
+export const E2E_SPEC_LIMIT = 20;
+// The agentic job alone runs the flag-on half of these specs.
+export const AGENTIC_SPECS = ["tests/agentic-enhance.spec.ts", "tests/research-desk-tabs.spec.ts"];
+// A file list cannot prove a change to what every browser run shares, so
+// these fall back to the pull-request suite: the Playwright configuration and
+// what it imports, the setup project, the evidence runner, the production
+// server start, the image scripts, dependencies and the shared Node setup.
+const E2E_HARNESS_ENTRIES = [
+  "playwright.config.ts",
+  "tests/warmup.setup.ts",
+  "scripts/playwright-ci-evidence.mjs",
+  "scripts/start-playwright-production.mjs",
+];
+const E2E_HARNESS_PATH =
+  /^(?:playwright\.config|package\.json$|pnpm-lock\.yaml$|\.github\/actions\/setup-cave-node\/|scripts\/(?:install-playwright-ci|playwright-ci-image)(?:\.sh|\.test\.mjs)$)/;
+// Suites with their own configuration, which the default one never loads.
+const E2E_FOREIGN_PATH = /^tests\/(?:qualification|threads-live-daemon)\//;
+const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
+// File names reach a runner's argument list, so only plain ones are passed on.
+const SAFE_SPEC_PATH = /^tests\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.spec\.ts$/;
+
+function listSpecs(root, directory = "tests") {
+  const found = [];
+  for (const entry of readdirSync(path.join(root, directory), { withFileTypes: true })) {
+    const file = `${directory}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (entry.name !== "node_modules" && !E2E_FOREIGN_PATH.test(`${file}/`)) found.push(...listSpecs(root, file));
+    } else if (file.endsWith(".spec.ts")) found.push(file);
+  }
+  return found.sort();
+}
+
+/** Each spec's imports under tests/, and the files every browser run shares. */
+export function e2eGraph(root = REPOSITORY_ROOT) {
+  const io = treeIo(root);
+  const underTests = { read: io.read, exists: (file) => file.startsWith("tests/") && io.exists(file) };
+  return {
+    specs: new Map(listSpecs(root).map((spec) => [spec, importClosure([spec], underTests)])),
+    harness: importClosure(E2E_HARNESS_ENTRIES, io),
+  };
+}
+
+/**
+ * The browser run a pull request needs: `none`, `specs` (one job runs
+ * exactly these files) or `suite` (the pull-request suite).
+ */
+export function selectChangedSpecs(paths, graph = e2eGraph(), limit = E2E_SPEC_LIMIT) {
+  const changed = paths.map((value) => value.trim()).filter(Boolean);
+  const changedTests = changed.filter((file) => file.startsWith("tests/"));
+  const specs = [...graph.specs]
+    .filter(([, closure]) => changedTests.some((file) => closure.has(file)))
+    .map(([spec]) => spec)
+    .sort();
+  const suite = (reason) => ({ mode: "suite", specs, reason });
+  const harness = changed.find((file) => graph.harness.has(file) || E2E_HARNESS_PATH.test(file));
+  if (harness) return suite(`harness change: ${harness}`);
+  // A spec can name an asset by string, which the import graph cannot see.
+  const asset = changedTests.find((file) => !CODE_FILE.test(file) && !E2E_FOREIGN_PATH.test(file));
+  if (asset) return suite(`asset change: ${asset}`);
+  if (specs.some((spec) => !SAFE_SPEC_PATH.test(spec))) return suite("a selected spec has an unexpected file name");
+  if (specs.length > limit) return suite(`${specs.length} specs selected, more than one runner carries (${limit})`);
+  if (specs.length === 0) return { mode: "none", specs, reason: "no spec changed" };
+  return { mode: "specs", specs, reason: `${specs.length} changed spec${specs.length === 1 ? "" : "s"}` };
+}
+
 // The matrix entries of ci.yml's Frontend validation job, keyed by lane.
 export const VALIDATION_MATRIX = [
   { lane: "conformance", name: "protocol conformance", command: "test:conformance" },
@@ -159,8 +234,10 @@ export const VALIDATION_MATRIX = [
 /**
  * Every output Select validation publishes. `paths` is null when there is no
  * usable base; that and `full` (the `ci:full` label) select everything.
+ * `changedSpecs` is set for a pull request, which runs only the specs it
+ * changes; without it the browser suite is selected by path, as on a push.
  */
-export function selectionOutputs(paths, { full = false, closures } = {}) {
+export function selectionOutputs(paths, { full = false, closures, changedSpecs = false, e2e, log } = {}) {
   const everything = full || paths === null;
   const classes = everything
     ? { frontend: true, rust: true, e2e: true, ios: true, docs: true }
@@ -169,17 +246,34 @@ export function selectionOutputs(paths, { full = false, closures } = {}) {
   const validationLanes = VALIDATION_MATRIX
     .filter((entry) => lanes[entry.lane])
     .map(({ name, command }) => ({ name, command }));
-  // Without the full Pixel 5 and iPhone 13 projects, four shards carry the
-  // pull-request E2E suite (#6804).
-  const shardTotal = everything ? 6 : 4;
+  let mode = everything ? "full" : classes.e2e ? "suite" : "none";
+  let specs = [];
+  let phones = everything;
+  if (changedSpecs && !everything) {
+    const selection = selectChangedSpecs(paths, e2e ?? e2eGraph());
+    mode = selection.mode;
+    classes.e2e = mode !== "none";
+    if (mode === "specs") specs = selection.specs;
+    // The file list bounds the run, and tests/mobile has no desktop owner, so
+    // the phone projects stay whole whenever a spec was selected. The suite
+    // narrows them, which would otherwise drop a changed phone spec.
+    phones = selection.specs.length > 0;
+    lanes.agentic = selection.specs.some((spec) => AGENTIC_SPECS.includes(spec));
+    log?.(`browser tests: ${mode} (${selection.reason})`);
+  }
+  // One job carries the changed specs. Without the full Pixel 5 and iPhone 13
+  // projects, four shards carry the pull-request E2E suite (#6804).
+  const shardTotal = mode === "full" ? 6 : mode === "specs" ? 1 : 4;
   return {
     ...classes,
     ...lanes,
     full: everything,
-    phones: everything,
+    phones,
     validation_lanes: JSON.stringify(validationLanes),
     e2e_shards: JSON.stringify(Array.from({ length: shardTotal }, (_, index) => index + 1)),
     e2e_shard_total: shardTotal,
+    e2e_mode: mode,
+    e2e_specs: JSON.stringify(specs),
   };
 }
 
@@ -189,7 +283,7 @@ function parseArgs(argv) {
     const key = argv[index];
     const value = argv[index + 1];
     if (!key?.startsWith("--") || value == null) {
-      throw new Error("usage: ci-paths.mjs --base <sha> --head <sha> [--full true|false]");
+      throw new Error("usage: ci-paths.mjs --base <sha> --head <sha> [--full true|false] [--changed-specs true|false]");
     }
     values[key.slice(2)] = value;
   }
@@ -232,10 +326,16 @@ function changedPaths(base, head) {
 }
 
 function main() {
-  const { base = "", head = "", full = "false" } = parseArgs(process.argv.slice(2));
+  const { base = "", head = "", full = "false", "changed-specs": changedSpecs = "false" } = parseArgs(process.argv.slice(2));
   if (!head) throw new Error("head SHA is required");
   if (full !== "true" && full !== "false") throw new Error("--full must be true or false");
-  const result = selectionOutputs(changedPaths(base, head), { full: full === "true" });
+  if (changedSpecs !== "true" && changedSpecs !== "false") throw new Error("--changed-specs must be true or false");
+  // Standard output is the job's output file, so the reason goes to the log.
+  const result = selectionOutputs(changedPaths(base, head), {
+    full: full === "true",
+    changedSpecs: changedSpecs === "true",
+    log: (message) => process.stderr.write(`[ci-paths] ${message}\n`),
+  });
   for (const [name, enabled] of Object.entries(result)) {
     process.stdout.write(`${name}=${enabled}\n`);
   }

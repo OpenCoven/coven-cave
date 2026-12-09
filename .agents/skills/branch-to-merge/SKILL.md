@@ -244,9 +244,11 @@ each listed context to be complete and successful. A pass tied to an earlier
 SHA, or a pending, cancelled, stale, missing, or failed context, is incomplete;
 do not merge until the exact current head has the required pass.
 
-The path-aware `Frontend build` job runs Playwright daemon-less
-(`COVEN_CAVE_E2E=1`) when user-facing paths change, so e2e specs must dismiss
+CI runs Playwright daemon-less (`COVEN_CAVE_E2E=1`), so e2e specs must dismiss
 onboarding and mock APIs via `page.route(...)` rather than expect a live daemon.
+A pull request runs only the specs it changes, and no browser job when it
+changes none (#6822). For a source-only change, run the specs that cover it
+locally before pushing, or add the `ci:full` label.
 
 Then read the review threads. Conversation resolution is **no longer** a merge
 gate, which makes reading them a discipline rather than a requirement — and the
