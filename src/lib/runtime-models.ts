@@ -237,8 +237,12 @@ export function catalogForRuntime(runtime: string): RuntimeModelCatalog | null {
   const curated = RUNTIME_MODEL_CATALOG[canonicalRuntime];
   if (curated) return curated;
   // Registry-synced runtimes without a curated list get the runtime-managed
-  // treatment: no menu, free-text only (same branch as openclaw above).
-  if (REGISTRY_RUNTIMES.some((entry) => entry.id === canonicalRuntime)) {
+  // treatment: no menu, free-text only (same branch as openclaw above). The
+  // Antigravity CLI gets the same until its live model list lands (#6851).
+  if (
+    canonicalRuntime === "agy" ||
+    REGISTRY_RUNTIMES.some((entry) => entry.id === canonicalRuntime)
+  ) {
     return {
       runtime: canonicalRuntime,
       provider: null,
