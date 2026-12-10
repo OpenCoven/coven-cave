@@ -172,7 +172,7 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /withForwardableRuntimeCliControls\(\s*\n\s*modelControlCapabilities\(binding\.harness, desiredModel\)[\s\S]*?forwardableControlParameters,\s*\n\s*\);/,
+  /withForwardableRuntimeCliControls\(\s*\n\s*modelControlCapabilities\(binding\.harness, desiredModel, \{ models: agyInventoryModels \}\)[\s\S]*?forwardableControlParameters,\s*\n\s*\);/,
   "the send route drops the Speed control when it cannot forward it, so a pick is rejected rather than silently ignored",
 );
 assert.match(

@@ -13,6 +13,7 @@ import { listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
 import {
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
+  AGY_EFFORT_CONTROL_PARAMETER,
   COVEN_SPEED_CONTROL_PARAMETER,
   modelControlCapabilities,
   withForwardableRuntimeCliControls,
@@ -242,12 +243,14 @@ export async function GET(req: Request) {
     : [true, true];
   const buildAccess = chatBuildAccessFor({ harness: state.harness, localBinding: buildLocalBinding, writeScopeSupported, permissionForwarding });
   const controls = withForwardableRuntimeCliControls(
-    modelControlCapabilities(state.harness, state.effectiveModel)
+    modelControlCapabilities(state.harness, state.effectiveModel, { models: inventory.models })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     new Set<string>([
       ...(speedForwardable ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
       ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
       ...(reasoningGates.copilot ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
+      // AGY chats launch directly on this host (#6852), which forwards --effort.
+      ...(state.harness === "agy" && localBinding ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
     ]),
   );
   return NextResponse.json({

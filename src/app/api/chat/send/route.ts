@@ -102,6 +102,7 @@ import {
   type AgyFailureKind,
 } from "@/lib/agy-chat";
 import { agyLaunchCommand, agyPreflight, agyPreflightMessage } from "@/lib/agy-bin";
+import { listAgyModelInventory } from "@/lib/server/agy-models";
 import {
   parseGrokCompatibilityEvent,
   probeGrokRunCapabilities,
@@ -392,6 +393,7 @@ import {
   appliedModelControls,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
+  AGY_EFFORT_CONTROL_PARAMETER,
   COVEN_SPEED_CONTROL_PARAMETER,
   modelControlCapabilities,
   withForwardableRuntimeCliControls,
@@ -3164,6 +3166,7 @@ async function postAdmittedChat(
     ...(speedForwardingEnabled ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
     ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
+    ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
   ]);
   const { desiredModel, modelState, invalidSavedModel, suppressedSavedModel } = resolveSendModelMetadata({
     body,
@@ -3330,12 +3333,18 @@ async function postAdmittedChat(
     ? cleanModelId(desiredModel)?.replace(/^google\//i, "") || null
     : null;
   const agyModelLaunch = agySelectedModel ? splitAgyModelEffort(agySelectedModel) : null;
+  // The effort choices are the selected family's own (#6851). A turn uses
+  // the last good list and runs `agy models` only when there has never been
+  // one; with no list there is no effort control.
+  const agyInventoryModels = agySelectedModel
+    ? (await listAgyModelInventory(body.familiarId, { staleOk: true }).catch(() => null))?.models
+    : undefined;
   // Controls are negotiated after model resolution and before any prompt or
   // argv is built. A native Hermes control is available only for its verified
   // Responses API transport; the CLI path must fail closed rather than quietly
   // turning a provider setting into prompt prose.
   const controlCapabilities = withForwardableRuntimeCliControls(
-    modelControlCapabilities(binding.harness, desiredModel)
+    modelControlCapabilities(binding.harness, desiredModel, { models: agyInventoryModels })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     forwardableControlParameters,
   );
