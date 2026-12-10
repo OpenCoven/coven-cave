@@ -18,7 +18,7 @@ const sidebarFooter = readFileSync(new URL("./sidebar-footer.tsx", import.meta.u
 
 assert.deepEqual(
   sidebarDestinations().map(({ id }) => id),
-  ["chat", "familiar", "board", "calendar", "inbox", "browser", "canvas", "grimoire"],
+  ["chat", "familiar", "projects", "board", "calendar", "inbox", "browser", "canvas", "grimoire"],
   "sidebar destinations stay policy-driven, with Chat first",
 );
 assert.match(
@@ -32,7 +32,7 @@ assert.match(
   "SidebarMinimal takes its rows from the shared sidebarDestinations() policy",
 );
 for (const [section, expected] of Object.entries({
-  workspace: ["chat", "familiar"],
+  workspace: ["chat", "familiar", "projects"],
   planning: ["board", "calendar", "inbox"],
   explore: ["browser", "canvas", "grimoire"],
 })) {
@@ -72,7 +72,7 @@ assert.doesNotMatch(
 
 assert.deepEqual(
   paletteDestinations().map(({ id }) => id),
-  ["browser", "calendar", "chat", "familiar", "inbox", "board", "canvas", "marketplace", "grimoire"],
+  ["browser", "calendar", "chat", "familiar", "projects", "inbox", "board", "canvas", "marketplace", "grimoire"],
   "Palette destinations stay policy-driven",
 );
 assert.match(

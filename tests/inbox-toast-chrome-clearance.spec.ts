@@ -305,3 +305,21 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
   await toast.getByRole("button", { name: /^Dismiss:/ }).click();
   await expect(toast).toBeHidden();
 });
+
+test.describe("toast actions on a phone", () => {
+  // Sets its own phone viewport, so it runs once, on the desktop project.
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("Snooze and Open are as tall as the dismiss button beside them (#6800)", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "sets its own phone viewport");
+    await boot(page);
+    const toast = page.locator(TOAST, { hasText: "Mission complete" }).first();
+    await expect(toast).toBeVisible({ timeout: 30_000 });
+    for (const name of [/^Snooze/, "Open", /^Dismiss/]) {
+      const box = await toast.getByRole("button", { name }).boundingBox();
+      if (!box) throw new Error(`${name} did not lay out`);
+      expect(box.height, `${name} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+      expect(box.width, `${name} is wide enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+  });
+});

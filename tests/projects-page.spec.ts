@@ -1,0 +1,388 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { openProject, openProjectsPage, projectRow } from "./fixtures/projects-page";
+
+// The Projects page (#6811): an index of every registered project in three
+// views, and one page per project. Runs daemonless against the stateful
+// fixture in tests/fixtures/projects-page.ts, and in the phone projects too:
+// the page folds its columns by its own width.
+
+// UTC matches the fixture's noon clock, so day groups never straddle midnight.
+test.use({ serviceWorkers: "block", timezoneId: "UTC" });
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 600;
+
+/** One option of the Rows / Grid / Access switch. */
+const viewOption = (page: Page, name: "Rows" | "Grid" | "Access") =>
+  page.getByRole("radio", { name: `View: ${name}` }).or(page.getByRole("button", { name: `View: ${name}` })).first();
+
+const rowNames = (page: Page) =>
+  page.locator(".cave-projects__row:not(.cave-projects__row--head) .cave-projects__open").allTextContents();
+
+test("the index lists every project with its status, and filters, searches and sorts", async ({ page }) => {
+  await openProjectsPage(page);
+
+  await expect(page.getByRole("heading", { level: 2, name: "Projects" })).toBeVisible();
+  await expect(page.locator(".cave-projects__summary")).toHaveText("5 projects · 1 active · 1 needs you");
+  await expect(page.locator(".cave-projects__row:not(.cave-projects__row--head)")).toHaveCount(5);
+
+  // Most recently active first; a project nobody has worked in reads Quiet.
+  await expect.poll(() => rowNames(page)).toEqual(["Coven Cave", "Coven Docs", "Atlas", "Coven UI", "nova"]);
+  await expect(projectRow(page, "Coven Cave").locator(".cave-projects__status")).toHaveText("2 running");
+  await expect(projectRow(page, "Coven Docs").locator(".cave-projects__status")).toHaveText("Idle");
+  await expect(projectRow(page, "Atlas").locator(".cave-projects__status")).toHaveText("Quiet");
+
+  // Status tabs carry counts and narrow the list.
+  const filters = page.getByRole("tablist", { name: "Filter projects by status" });
+  await expect(filters.getByRole("tab", { name: /^Needs you/ })).toContainText("1");
+  await filters.getByRole("tab", { name: /^Needs you/ }).click();
+  await expect.poll(() => rowNames(page)).toEqual(["Coven Cave"]);
+  await filters.getByRole("tab", { name: /^All/ }).click();
+
+  // Search matches name, path and repository, and its empty state clears.
+  const search = page.getByRole("searchbox", { name: "Filter projects" });
+  await search.fill("acme");
+  await expect.poll(() => rowNames(page)).toEqual(["Atlas"]);
+  await search.fill("zzz");
+  await expect(page.getByText("No projects match “zzz”")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.locator(".cave-projects__row:not(.cave-projects__row--head)")).toHaveCount(5);
+
+  // Sorting by name flips on a second press and says so to assistive tech.
+  const nameHeader = page.getByRole("columnheader", { name: /^Project/ });
+  await nameHeader.getByRole("button").click();
+  await expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
+  await expect.poll(() => rowNames(page)).toEqual(["Atlas", "Coven Cave", "Coven Docs", "Coven UI", "nova"]);
+  await nameHeader.getByRole("button").click();
+  await expect(nameHeader).toHaveAttribute("aria-sort", "descending");
+  await expect.poll(async () => (await rowNames(page))[0]).toBe("nova");
+});
+
+test("pinning floats a project to the top and survives a return visit", async ({ page }) => {
+  await openProjectsPage(page);
+  await projectRow(page, "Atlas").hover();
+  await projectRow(page, "Atlas").getByRole("button", { name: "Pin Atlas" }).click();
+  await expect.poll(async () => (await rowNames(page))[0]).toBe("Atlas");
+  await expect(projectRow(page, "Atlas").getByRole("button", { name: "Unpin Atlas" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.goto("/?mode=projects");
+  await expect(page.locator(".cave-projects")).toBeVisible({ timeout: 180_000 });
+  await expect.poll(async () => (await rowNames(page))[0]).toBe("Atlas");
+
+  // The card grid gives pinned projects their own section.
+  await viewOption(page, "Grid").click();
+  const pinned = page.locator(".cave-projects__section", { has: page.getByRole("button", { name: /^Pinned/ }) });
+  await expect(pinned.locator(".cave-projects__card")).toHaveCount(1);
+  await expect(pinned.locator(".cave-projects__card")).toContainText("Atlas");
+});
+
+test("the card grid groups by organization and remembers the view", async ({ page }) => {
+  await openProjectsPage(page);
+  await viewOption(page, "Grid").click();
+
+  const openCoven = page.locator(".cave-projects__section", { has: page.getByRole("button", { name: /^OpenCoven/ }) });
+  await expect(openCoven.locator(".cave-projects__card")).toHaveCount(3);
+  await expect(page.locator(".cave-projects__heat").first()).toHaveAttribute("aria-label", /chat/);
+
+  // Collapsing a section swaps its cards for a peek of the names.
+  await openCoven.getByRole("button", { name: /^OpenCoven/ }).click();
+  await expect(openCoven.getByRole("button", { name: /^OpenCoven/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(openCoven.locator(".cave-projects__card")).toHaveCount(0);
+  await expect(openCoven.locator(".cave-projects__section-peek")).toContainText("Coven Cave");
+
+  // A search opens every section again so no match hides.
+  await page.getByRole("searchbox", { name: "Filter projects" }).fill("docs");
+  await expect(page.locator(".cave-projects__card")).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Filter projects" }).fill("");
+
+  await page.goto("/?mode=projects");
+  await expect(page.locator(".cave-projects")).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator(".cave-projects__cards").first()).toBeVisible();
+  await expect(page.locator(".cave-projects__table")).toHaveCount(0);
+});
+
+test("the access matrix cycles a familiar's own grant and marks group access", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  await viewOption(page, "Access").click();
+
+  const cell = (familiar: string, project: string) =>
+    page.getByRole("button", { name: new RegExp(`^${familiar} on ${project}:`) });
+
+  // Cody has no grant of its own: the Coders group gives it Full, drawn dashed.
+  await expect(cell("Cody", "Coven Cave")).toHaveText("Full · group");
+  await expect(cell("Cody", "Coven Cave")).toHaveAttribute("data-inherited", "true");
+  await expect(cell("Cody", "Coven Cave")).toHaveAccessibleName(/Full via the Coders group/);
+
+  // none → read → full → none, each step written to the server.
+  const target = cell("Echo", "Atlas");
+  await expect(target).toHaveText("—");
+  await target.click();
+  await expect(target).toHaveText("Read");
+  await expect.poll(() => store.grants.find((g) => g.familiarId === "echo" && g.projectId === "repo-atlas")?.access).toBe("read");
+  await target.click();
+  await expect(target).toHaveText("Full");
+  await expect.poll(() => store.grants.find((g) => g.familiarId === "echo" && g.projectId === "repo-atlas")?.access).toBe("write");
+  await target.click();
+  await expect(target).toHaveText("—");
+  await expect.poll(() => store.grants.some((g) => g.familiarId === "echo" && g.projectId === "repo-atlas")).toBe(false);
+  // Every edit named the level it was made over, so the server could refuse a stale one.
+  expect(
+    store.requests
+      .filter((r) => r.path === "/api/project-grants")
+      .map((r) => (r.body as { expectedAccess?: unknown }).expectedAccess),
+  ).toEqual([null, "read", "write"]);
+
+  // A project name opens that project on its Access tab.
+  await page.locator(".cave-projects__matrix-open", { hasText: "Coven Docs" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Coven Docs" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^Access/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("an edit over a grant that changed elsewhere is refused and the matrix catches up", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  await viewOption(page, "Access").click();
+  const target = page.getByRole("button", { name: /^Echo on Coven Docs:/ });
+  await expect(target).toHaveText("—");
+
+  // Another surface grants Echo Full while this page still shows no access.
+  store.grants.push({ familiarId: "echo", projectId: "repo-docs", access: "write" });
+  await target.click();
+
+  // The server refuses the stale edit; the grant made elsewhere survives and the cell shows it.
+  await expect(page.locator("[aria-live=assertive]").filter({ hasText: "Access changed somewhere else, so that change wasn’t saved." })).toHaveCount(1);
+  await expect(target).toHaveText("Full");
+  expect(store.grants.filter((g) => g.familiarId === "echo" && g.projectId === "repo-docs")).toEqual([
+    { familiarId: "echo", projectId: "repo-docs", access: "write" },
+  ]);
+});
+
+test("a private-state project never takes Full from the matrix", async ({ page }) => {
+  const store = await openProjectsPage(page, { privateStateProjectIds: ["ws-nova"], grants: [] });
+  await viewOption(page, "Access").click();
+  const target = page.getByRole("button", { name: /^Echo on nova:/ });
+  await target.click();
+  await expect(target).toHaveText("Read");
+  // The next press removes the grant instead of asking for a level the folder can't take.
+  await target.click();
+  await expect(target).toHaveText("—");
+  expect(store.requests.some((r) => (r.body as { access?: string }).access === "write")).toBe(false);
+});
+
+test("a project page shows what waits on you and acts on it", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  await openProject(page, "Coven Cave");
+
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Coven Cave");
+  await expect(page.locator(".cave-projects__status--pill")).toHaveText("2 running");
+  const waiting = page.getByRole("region", { name: "Tasks waiting on you" });
+  await expect(waiting).toContainText("2 tasks are waiting on you");
+
+  // Approve completes the task; Retry queues the failed one again.
+  await waiting.getByRole("button", { name: /^Approve “Ship the access matrix”/ }).click();
+  await expect.poll(() => store.cards.find((c) => c.id === "card-review-1")?.lifecycle).toBe("completed");
+  await expect(waiting).toContainText("1 task is waiting on you");
+  await waiting.getByRole("button", { name: /^Retry “Fix the flaky soak lane”/ }).click();
+  await expect.poll(() => store.cards.find((c) => c.id === "card-failed-1")?.lifecycle).toBe("queued");
+  await expect(waiting).toHaveCount(0);
+  expect(store.requests.find((r) => r.path.endsWith("/card-failed-1/lifecycle"))?.body).toEqual({ to: "queued", retry: true });
+
+  // Recent chats and who is here.
+  await expect(page.locator(".cave-projects__chat-row").first()).toContainText("Rail refactor pairing");
+  const here = page.locator(".cave-projects__here-row");
+  await expect(here).toHaveCount(3);
+  await expect(here.filter({ hasText: "Cody" })).toContainText("Full · group");
+
+  // Back returns to the index.
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: "Projects" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Projects" })).toBeVisible();
+});
+
+test("the Chats and Tasks tabs list the project's work and add a task", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  await openProject(page, "Coven Cave");
+
+  await page.getByRole("tab", { name: /^Chats/ }).click();
+  await expect(page.getByRole("region", { name: "Today’s chats" }).locator(".cave-projects__chat-row")).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Yesterday’s chats" })).toContainText("Soak lane triage");
+  await expect(page.getByRole("region", { name: "Earlier’s chats" })).toContainText("Token drift sweep");
+
+  // New task jumps to the Tasks tab with the composer focused.
+  await page.getByRole("button", { name: "New task", exact: true }).click();
+  const title = page.getByRole("textbox", { name: "New task" });
+  await expect(title).toBeFocused();
+  await expect(page.getByRole("list", { name: "Open tasks" }).getByRole("listitem")).toHaveCount(4);
+
+  // A title too short to act on is refused in words.
+  await title.fill("Fix");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.locator(".ui-field__error")).toHaveText("A few more words, so a familiar knows what to do.");
+  expect(store.requests.some((r) => r.path === "/api/board")).toBe(false);
+
+  await title.fill("Document the access matrix");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByRole("list", { name: "Open tasks" })).toContainText("Document the access matrix");
+  await expect(title).toHaveValue("");
+  expect(store.requests.find((r) => r.path === "/api/board")?.body).toEqual({
+    title: "Document the access matrix",
+    projectId: "repo-cave",
+    familiarId: null,
+  });
+});
+
+test("the Access tab names each familiar's reach and sets them all at once", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  await openProject(page, "Coven Docs");
+  await page.getByRole("tab", { name: /^Access/ }).click();
+
+  const row = (name: string) => page.locator(".cave-projects__access-row", { hasText: name });
+  await expect(row("Nova").locator(".cave-projects__chip[data-on]")).toHaveText(["read files"]);
+  await expect(row("Echo").getByRole("button")).toHaveText("No access");
+
+  await page.getByRole("group", { name: "Set every familiar’s own grant" }).getByRole("button", { name: "Full" }).click();
+  await expect(row("Echo").getByRole("button")).toHaveText("Full");
+  await expect(row("Echo").locator(".cave-projects__chip[data-on]")).toHaveCount(4);
+  await expect.poll(() => store.grants.filter((g) => g.projectId === "repo-docs" && g.access === "write").length).toBe(3);
+
+  await page.getByRole("group", { name: "Set every familiar’s own grant" }).getByRole("button", { name: "None" }).click();
+  await expect(page.getByText("No familiar can see this project yet.")).toBeVisible();
+  await expect.poll(() => store.grants.some((g) => g.projectId === "repo-docs")).toBe(false);
+});
+
+test("Settings renames, confirms the folder and removes in two steps", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  // Coven UI has no confirmed folder yet.
+  await openProject(page, "Coven UI");
+  await expect(page.getByRole("region", { name: "Folder not confirmed" })).toBeVisible();
+  await expect(page.locator(".cave-projects__actions").getByRole("button", { name: "New chat" })).toBeDisabled();
+
+  await page.getByRole("tab", { name: /^Settings/ }).click();
+  await page.getByRole("button", { name: "Confirm folder" }).click();
+  await expect(page.getByRole("region", { name: "Project folder" })).toContainText("Folder confirmed");
+
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(save).toBeDisabled();
+  await page.getByRole("textbox", { name: "Name" }).fill("Coven Interface");
+  await save.click();
+  await expect(page.getByRole("heading", { level: 2, name: "Coven Interface" })).toBeVisible();
+  await expect.poll(() => store.projects.find((p) => p.id === "repo-ui")?.name).toBe("Coven Interface");
+
+  // Removal asks twice, and Cancel backs out.
+  await page.getByRole("button", { name: "Remove project" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Remove project" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove project" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+
+  await expect(page.getByRole("heading", { level: 2, name: "Projects" })).toBeVisible();
+  await expect(page.locator(".cave-projects__summary")).toContainText("4 projects");
+  expect(store.projects.some((p) => p.id === "repo-ui")).toBe(false);
+});
+
+test("the New project dialog validates, registers the folder and grants access", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  await page.getByRole("button", { name: "New project" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("textbox", { name: "Folder" })).toBeFocused();
+
+  // Nothing is sent until the folder is absolute and new.
+  await dialog.getByRole("button", { name: "Add project" }).click();
+  await expect(dialog.getByText("Choose a folder or type its path.")).toBeVisible();
+  await dialog.getByRole("textbox", { name: "Folder" }).fill("code/app");
+  await expect(dialog.getByText(/^Use an absolute path/)).toBeVisible();
+  await dialog.getByRole("textbox", { name: "Folder" }).fill("/workspace/coven-cave/");
+  await expect(dialog.getByText("Already registered as Coven Cave.")).toBeVisible();
+  expect(store.requests).toHaveLength(0);
+
+  // The name follows the folder until someone types their own.
+  await dialog.getByRole("textbox", { name: "Folder" }).fill("/workspace/grimoire");
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("grimoire");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Grimoire");
+  await dialog.getByRole("textbox", { name: "Folder" }).fill("/workspace/grimoire-app");
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Grimoire");
+  await dialog.getByRole("textbox", { name: "GitHub repository" }).fill("OpenCoven/grimoire");
+  // The active familiar's access is offered once the roster has loaded, and starts at Full.
+  await expect(dialog.getByText("Nova’s access")).toBeVisible();
+  await dialog.getByRole("button", { name: "Add project" }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(projectRow(page, "Grimoire")).toBeVisible();
+  expect(store.requests.find((r) => r.path === "/api/projects")?.body).toMatchObject({
+    name: "Grimoire",
+    root: "/workspace/grimoire-app",
+    repoUrl: "OpenCoven/grimoire",
+  });
+  await expect.poll(() => store.grants.find((g) => g.projectId.startsWith("repo-new"))).toMatchObject({
+    familiarId: "nova",
+    access: "write",
+  });
+
+  // Undo takes the registration back.
+  await page.getByRole("status").filter({ hasText: "Added Grimoire." }).getByRole("button", { name: /Undo/ }).click();
+  await expect(projectRow(page, "Grimoire")).toHaveCount(0);
+  expect(store.projects.some((p) => p.name === "Grimoire")).toBe(false);
+});
+
+test("a failed load says so and recovers on Retry; an empty registry invites the first project", async ({ page }) => {
+  await openProjectsPage(page, { failProjectLoads: 50 });
+  await expect(page.getByText("Couldn’t load projects")).toBeVisible();
+  await page.unroute("**/api/projects**");
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [] } }));
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("No projects yet")).toBeVisible();
+  await page.getByRole("main").getByRole("button", { name: "New project" }).last().click();
+  await expect(page.getByRole("dialog")).toContainText("New project");
+});
+
+test("keyboard: slash filters, arrows move through rows, Enter opens, N starts a project", async ({ page }) => {
+  test.skip(isPhone(page), "hardware-keyboard shortcuts");
+  await openProjectsPage(page);
+  await expect(page.locator(".cave-projects__row:not(.cave-projects__row--head)")).toHaveCount(5);
+
+  await page.locator(".cave-projects__summary").click();
+  await page.keyboard.press("/");
+  await expect(page.getByRole("searchbox", { name: "Filter projects" })).toBeFocused();
+  await page.keyboard.type("coven-");
+  await expect(page.locator(".cave-projects__row:not(.cave-projects__row--head)")).toHaveCount(3);
+  // Escape clears the query first; typing "n" in the field never opens the dialog.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("searchbox", { name: "Filter projects" })).toHaveValue("");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.locator(".cave-projects__summary").click();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("button", { name: "Coven Cave", exact: true })).toBeFocused();
+  await page.keyboard.press("j");
+  await expect(page.getByRole("button", { name: "Coven Docs", exact: true })).toBeFocused();
+  await page.keyboard.press("k");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 2, name: "Coven Cave" })).toBeVisible();
+
+  // The workspace's own Back returns from the project to the index.
+  await page.getByRole("button", { name: "Go back" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Projects" })).toBeVisible();
+  await page.locator(".cave-projects__summary").click();
+  await page.keyboard.press("n");
+  await expect(page.getByRole("dialog")).toContainText("New project");
+});
+
+test("the page never scrolls sideways, at any tab", async ({ page }) => {
+  await openProjectsPage(page);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await expect(page.getByRole("button", { name: "Coven Cave", exact: true })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(1);
+
+  await viewOption(page, "Grid").click();
+  await expect(page.locator(".cave-projects__card").first()).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(1);
+  await viewOption(page, "Rows").click();
+
+  await openProject(page, "Coven Cave");
+  for (const tab of ["Overview", "Chats", "Tasks", "Access", "Settings"]) {
+    await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
+    await expect(page.getByRole("tabpanel")).toBeVisible();
+    expect(await overflow(), `${tab} tab`).toBeLessThanOrEqual(1);
+    // Nothing inside the panel is wider than the panel either.
+    const inner = await page.getByRole("tabpanel").evaluate((panel) => panel.scrollWidth - panel.clientWidth);
+    expect(inner, `${tab} panel`).toBeLessThanOrEqual(1);
+  }
+});

@@ -292,7 +292,7 @@ assert.match(
 assert.match(workspaceSource, /requestedProjectId = requestedWorkspaceProjectId\([\s\S]{0,130}authority\.registeredProjects,[\s\S]*?resolveActorProjectAccess\(\s*result\.familiarId,\s*requestedProjectId,\s*request\.projectRoot/, "explicit-root grants belong to the chosen actor");
 assert.doesNotMatch(workspaceSource, /selectWorkspaceProject\(requestedProjectId\)/, "opening a requested project leaves browsing scope intact");
 assert.ok(
-  (projectSetupSource.match(/publishProjectAccessChanged\(project\.id\)/g) ?? []).length >= 2,
+  projectSetupSource.includes("publishProjectAccessChanged(project.id)") && projectSetupSource.includes("publishProjectAccessChanged(resolvedProject.id)"),
   "project setup invalidates successful direct and group grant mutations",
 );
 assert.match(

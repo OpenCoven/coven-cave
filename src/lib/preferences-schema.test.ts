@@ -750,6 +750,24 @@ assert.equal(defaults.appearance.backdrop.style, "off");
   assert.equal(off.general.quickChatShortcut, false, "and back off");
 }
 
+{
+  // The workflow builder studio is an explicit opt-in while #6396 keeps new
+  // surfaces out of the default product (#6821).
+  assert.equal(normalizeCavePreferences({}).general.workflowBuilder, false, "off by default");
+  assert.equal(
+    normalizeCavePreferences({ general: { workflowBuilder: 1 } }).general.workflowBuilder,
+    false,
+    "only a literal true turns it on",
+  );
+  const on = applyPreferencesPatch(
+    normalizeCavePreferences({}),
+    validatePreferencesPatch({ general: { workflowBuilder: true } }),
+  );
+  assert.equal(on.general.workflowBuilder, true);
+  assert.equal(on.general.quickChatShortcut, false, "other general preferences stay put");
+  assert.throws(() => validatePreferencesPatch({ general: { workflowBuilder: "yes" } }));
+}
+
 for (const style of ["waves", "letter-glitch"]) {
   const patch = validatePreferencesPatch({ appearance: { backdrop: { style, enabled: true } } });
   const saved = applyPreferencesPatch(defaults, patch);

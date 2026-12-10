@@ -100,6 +100,11 @@
     min-inline-size: var(--touch-target);
     min-block-size: var(--touch-target);
   }
+  /* Snooze and Open were 27 to 28px tall beside a 44px dismiss button. */
+  .inbox-toast__action {
+    min-block-size: var(--touch-target);
+    min-inline-size: var(--touch-target);
+  }
 }
 
 .inbox-toast-stack {

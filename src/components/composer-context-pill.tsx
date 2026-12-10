@@ -18,6 +18,7 @@ import {
   ComposerModelControlPopover,
   ComposerModelPopover,
   ComposerRuntimePopover,
+  selectedModelMissingFromInventory,
   ControlChipIcon,
   composerControlChips,
   controlChipLabel,
@@ -27,6 +28,7 @@ import {
 } from "@/components/composer-runtime-chip";
 import { GitBranchMenuPopover, useBranchPr } from "@/components/composer-git-chip";
 import { ComposerEnvironmentPopover } from "@/components/composer-environment-popover";
+import { localCodexBackendInfo } from "@/lib/local-codex";
 import { RuntimeLogo, runtimeDisplayName } from "@/components/runtime-logo";
 import { useChangesSummary } from "@/lib/use-changes-summary";
 import { sortProjectsAlphabetically, type CaveProject } from "@/lib/cave-projects-types";
@@ -148,7 +150,7 @@ export function useComposerContextActions(config: ComposerContextProps) {
 
   const runtimeName = runtimeDisplayName(config.runtime);
   const reportedModel = runtimeModelLabel(config.modelValue, config.modelOptions);
-  const modelLabel = reportedModel ?? "Runtime default";
+  const modelLabel = reportedModel ?? (localCodexBackendInfo(config.runtime) ? "Choose model" : "Harness default");
   const controlChips = useMemo(
     () => composerControlChips(config.modelCapabilities ?? []),
     [config.modelCapabilities],
@@ -338,6 +340,8 @@ export function ComposerContextChips(props: ComposerContextProps) {
     ? projectAccessLabel(context.selectedProject.access)
     : null;
   const modelLabel = context.modelLabel ?? context.runtimeName;
+  const savedModelMissing = selectedModelMissingFromInventory(props.modelValue, props.modelOptions, props.modelInventory);
+  const modelWarning = savedModelMissing ? `${modelLabel} is still selected for the next message but is no longer listed by this harness.` : undefined;
 
   return (
     <div
@@ -401,8 +405,8 @@ export function ComposerContextChips(props: ComposerContextProps) {
         disabled={props.disabled || context.config.modelDisabled}
         aria-haspopup="menu"
         aria-expanded={menu === "runtime"}
-        aria-label={`Runtime: ${context.runtimeName} — change runtime`}
-        title={`Runtime: ${context.runtimeName}`}
+        aria-label={`Choose harness, current selection ${context.runtimeName}`}
+        title={`Choose harness, current selection ${context.runtimeName}`}
         onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "runtime" ? null : "runtime")); }}
       >
         <span className="cave-context-chip__lead cave-runtime-chip__logo" aria-hidden>
@@ -420,12 +424,13 @@ export function ComposerContextChips(props: ComposerContextProps) {
         disabled={props.disabled || context.config.modelDisabled}
         aria-haspopup="menu"
         aria-expanded={menu === "model"}
-        aria-label={!context.modelReported ? "Selected model: Runtime default (not reported yet) — change model" : `Selected model: ${modelLabel} — change model`}
-        title={!context.modelReported ? "The runtime has not reported a model yet" : `Selected for the next message: ${modelLabel}`}
+        aria-label={!context.modelReported ? `Selected model: ${modelLabel} (not reported yet) — change model` : `Selected model: ${modelLabel} — change model`}
+        aria-description={modelWarning}
+        title={modelWarning ?? (!context.modelReported ? "The harness has not reported a model yet" : `Selected for the next message: ${modelLabel}`)}
         onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "model" ? null : "model")); }}
       >
         <span className="cave-context-chip__lead" aria-hidden>
-          <Icon name="ph:cube" width={13} aria-hidden />
+          <Icon name={savedModelMissing ? "ph:warning-circle" : "ph:cube"} width={13} aria-hidden />
         </span>
         <span className="cave-context-chip__text">{modelLabel}</span>
         <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />

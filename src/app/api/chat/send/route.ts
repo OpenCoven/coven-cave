@@ -327,6 +327,7 @@ import {
 } from "@/lib/familiar-runtime";
 import { resolveRequestedRuntime, sshHostRegistry } from "@/lib/chat-hosts";
 import { hasGitHubTokenInEnv, parseConnectorIds, prepareTurnConnectors } from "@/lib/connectors";
+import { parseWorkflowBuilderContext } from "@/lib/flow/flow-builder-context";
 import { hasGhStoredLogin } from "@/lib/server/gh-login-status";
 import {
   parseCostUsd,
@@ -526,6 +527,10 @@ type SendBody = {
   /** Provenance for a brand-new conversation (e.g. "eval"). Stamped on the
    *  conversation file once, when it's first created. */
   origin?: SessionOrigin;
+  /** The workflow builder's draft when this chat is attached to it (#6821).
+   *  Untrusted: re-validated and bounded by parseWorkflowBuilderContext. It
+   *  only adds prompt context; it authorizes nothing. */
+  workflowBuilder?: unknown;
 };
 
 type OfflineChatQueuePayload = Pick<
@@ -2887,6 +2892,7 @@ async function postAdmittedChat(
   // With no GitHub token in that env, the desktop's stored gh login counts
   // (#5845); only `gh auth status` is asked, no token is read or injected.
   const requestedConnectors = parseConnectorIds(body.connectors);
+  const workflowBuilder = parseWorkflowBuilderContext(body.workflowBuilder);
   const connectorEnv = !sshRuntime && localRuntimePlan ? localRuntimePlan.env : null;
   const githubStoredLogin =
     connectorEnv !== null &&
@@ -3547,7 +3553,7 @@ async function postAdmittedChat(
                       filesSupported: imagesSupported,
                       attachmentFilePaths,
                     }),
-                    { modelControls: promptModelControls, connectors: turnConnectors },
+                    { modelControls: promptModelControls, connectors: turnConnectors, workflowBuilder },
                     { origin: generationOrigin },
                   ),
                   mentionedFiles,
