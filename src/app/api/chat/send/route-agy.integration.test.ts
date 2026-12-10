@@ -48,6 +48,10 @@ if (args[0] === "usage") {
   if (mode === "signed-out") { process.stderr.write(read("usage-signed-out.stderr.txt")); process.exit(1); }
   process.stdout.write(read("usage.json")); process.exit(0);
 }
+if (args[0] === "models") {
+  process.stderr.write(read("models.stderr.txt"));
+  process.stdout.write(read("models.stdout.txt")); process.exit(0);
+}
 fs.appendFileSync(process.env.AGY_ARGV_LOG, JSON.stringify(args) + "\\n");
 const resumed = args.includes("--conversation");
 let stream = "turn-tools", exit = 0;
@@ -155,6 +159,29 @@ try {
     ["--model", "gemini-4-neon", "--effort", "low"]);
   assert.match(badModel.body, /rejected the selected model or effort/);
   assert.doesNotMatch(badModel.body, /Available models|Gemini 4 Neon \(High\)/, "AGY's own error text is never relayed");
+
+  // A family's effort comes from its own `agy models` entries (#6851): an
+  // effort it lists is forwarded, and one it lacks is refused before a turn.
+  process.env.AGY_TEST_MODE = "turn";
+  await readSse(await send({
+    prompt: "x",
+    modelOverride: "gemini-4-neon",
+    modelOverrideScope: "next-message",
+    modelControls: { reasoning: "xhigh" },
+  }));
+  const effortArgs = (await argvCalls()).at(-1);
+  assert.deepEqual(effortArgs.slice(effortArgs.indexOf("--model"), effortArgs.indexOf("--model") + 4),
+    ["--model", "gemini-4-neon", "--effort", "xhigh"]);
+  const callsBeforeRefusal = (await argvCalls()).length;
+  const refused = await send({
+    prompt: "x",
+    modelOverride: "gemini-4-carbon",
+    modelOverrideScope: "next-message",
+    modelControls: { reasoning: "xhigh" },
+  });
+  assert.equal(refused.status, 400);
+  assert.equal((await refused.json()).code, "model_control_unsupported");
+  assert.equal((await argvCalls()).length, callsBeforeRefusal, "an unlisted effort never starts a turn");
 
   // A refused command is reported as a notice, and the turn still completes.
   process.env.AGY_TEST_MODE = "denied";

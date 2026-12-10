@@ -1661,6 +1661,7 @@ export const SUITES = {
     "src/lib/server/claude-models.test.ts",
     "src/lib/server/claude-opus5-routability.test.ts",
     "src/lib/server/copilot-models.test.ts",
+    "src/lib/server/agy-models.test.ts",
     "src/lib/server/cli-runtime-models.test.ts",
     "src/lib/server/grok-models.test.ts",
     "src/lib/server/hermes-models.test.ts",
@@ -1852,6 +1853,7 @@ export const SUITES = {
     "src/lib/grok-build.test.ts",
     "src/lib/agy-chat.test.ts",
     "src/lib/agy-bin.test.ts",
+    "src/lib/agy-models.test.ts",
     "src/lib/runtime-availability.test.ts",
     "src/lib/grok-compatibility.test.ts",
     "src/lib/codex-runtime-availability.test.ts",
@@ -2401,6 +2403,7 @@ export const SUITE_PREFLIGHTS = {
 
 const ALIAS_LOADER = new Set([
   "src/lib/agy-bin.test.ts",
+  "src/lib/server/agy-models.test.ts",
   "src/components/role-surface-host-state.test.ts",
   "src/components/ui/popover.test.ts",
   "src/app/api/chat/groups/route.test.ts",

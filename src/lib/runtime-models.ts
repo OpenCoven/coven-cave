@@ -26,6 +26,9 @@ export type RuntimeModelOption = {
   /** Discovery's configured backing model for an alias. Used only for menu
    * ordering; neither a launch ID nor confirmation of the served model. */
   configuredModelId?: string;
+  /** Efforts this model family accepts, when its runtime lists them per
+   * family (the Antigravity CLI, #6851). Absent for every other runtime. */
+  efforts?: string[];
 };
 
 export type RuntimeModelInventoryProvenance =
@@ -162,6 +165,7 @@ const DYNAMIC_INVENTORY_RUNTIMES = new Set([
   "grok",
   "hermes",
   "opencode",
+  "agy",
 ]);
 const INVENTORY_FAMILIAR_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
@@ -238,7 +242,8 @@ export function catalogForRuntime(runtime: string): RuntimeModelCatalog | null {
   if (curated) return curated;
   // Registry-synced runtimes without a curated list get the runtime-managed
   // treatment: no menu, free-text only (same branch as openclaw above). The
-  // Antigravity CLI gets the same until its live model list lands (#6851).
+  // Antigravity CLI has no catalog either: its menu is the live `agy models`
+  // list (#6851), and an empty or failed list leaves the runtime default.
   if (
     canonicalRuntime === "agy" ||
     REGISTRY_RUNTIMES.some((entry) => entry.id === canonicalRuntime)

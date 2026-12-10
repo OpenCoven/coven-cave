@@ -42,6 +42,7 @@ const DYNAMIC_INVENTORY_RUNTIMES = new Set([
   "opencode",
   "grok",
   "hermes",
+  "agy",
 ]);
 const INVENTORY_REFRESH_MS = 60_000;
 const PROVENANCE = new Set<RuntimeModelInventoryProvenance>([
