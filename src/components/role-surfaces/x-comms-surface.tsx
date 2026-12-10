@@ -73,6 +73,9 @@ import { Segmented } from "./x-comms/segmented";
 import { SlotPicker } from "./x-comms/slot-picker";
 import type { XComposerActions, XGenerateState } from "./x-comms/types";
 
+// The room sheet links first: this sheet overrides its .role-surface-columns
+// and .role-surface-drawer-toggle rules at equal specificity (#6775).
+import "@/styles/globals/surface-role-rooms.css";
 import "@/styles/globals/surface-x-comms.css";
 
 const FamiliarXSection = dynamic(
